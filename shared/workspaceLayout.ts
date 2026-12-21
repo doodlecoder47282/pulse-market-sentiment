@@ -9,9 +9,9 @@
 //   - A rectangle is { x, y, w, h } in columns and rows. Rows are ROW_PX tall (or stretched to fit the screen
 //     height on desktop and wide, fitRowPx), with GAP_PX between cells.
 //   - Moving or resizing a panel snaps to the grid and never goes under the panel's minimum size or past the last
-//     column. A panel it lands on goes to the free spot nearest its own place (often the one the moved panel left),
-//     and nothing else moves; when pushing what it lands on down (recursively) moves the board less, that is done
-//     instead (a nudge of one row). Panels never overlap. Nothing is pulled up on its own: gaps stay until the user
+//     column. A panel it lands on swaps into the place the moved panel left, or goes to the free spot nearest its
+//     own place, or is pushed straight down: whichever has the smallest largest single move, and swap and nearest
+//     only when no panel moves more rows than its own height plus the moved one's. Panels never overlap. Nothing is pulled up on its own: gaps stay until the user
 //     runs Auto-arrange (owner review 2026-12-20, R-W7: "dragging one panel sends another to the bottom").
 //   - A new panel goes into the first free spot near the top (within a screen of rows), at its default size or, if
 //     only a smaller hole is free there, at the largest size down to its minimum that fits; failing that it goes on
@@ -106,43 +106,169 @@ export function nearestFree(occupied: readonly Rect[], size: Size, cols: number,
   return best ?? { x: int(from.x, 0, cols - w), y: bottom };
 }
 
-/** Cells moved, summed over the board: across plus down for each panel that changed place. */
-function cellsMoved(before: readonly Item[], after: readonly Item[], skip: string): number {
+/** How far one panel moved: rows down, plus half the columns across (a step aside keeps the board's length), plus
+ *  the columns it was narrowed by. */
+const moveOf = (a: Rect, b: Rect) => Math.abs(a.x - b.x) / 2 + Math.abs(a.y - b.y) + Math.abs(a.w - b.w);
+
+/** The largest single move and the sum of moves over the board, leaving out `skip` (the panel the user moved). */
+function moveScore(before: readonly Item[], after: readonly Item[], skip: string): { max: number; sum: number } {
   const was = new Map(before.map((i) => [i.id, i]));
-  let n = 0;
+  let max = 0, sum = 0;
   for (const a of after) {
     const b = was.get(a.id);
     if (!b || a.id === skip) continue;
-    n += Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    const d = moveOf(a, b);
+    max = Math.max(max, d); sum += d;
   }
-  return n;
+  return { max, sum };
+}
+
+/** True when no panel but `skip` moved more rows than its own height plus `extra` (the moved panel's height). */
+export function withinReach(before: readonly Item[], after: readonly Item[], skip: string, extra: number): boolean {
+  const was = new Map(before.map((i) => [i.id, i]));
+  return after.every((a) => { const b = was.get(a.id); return !b || a.id === skip || Math.abs(a.y - b.y) <= b.h + extra; });
+}
+
+const onGrid = (items: readonly Item[], cols: number) => items.every((i) => i.x >= 0 && i.x + i.w <= cols && i.y >= 0 && i.y <= MAX_Y);
+
+// The free spot nearest `h` for any width from its own down to `minW` (fewest cells moved, narrowing counted; then
+// the wider), or null.
+// Only rows within `reach` of the panel's own row are searched.
+function nearestNarrowed(occupied: readonly Rect[], h: Item, minW: number, cols: number, reach: number): Item | null {
+  let best: Item | null = null, bestD = Infinity;
+  const y0 = Math.max(0, h.y - reach), y1 = h.y + reach;
+  // Only what could touch the window is looked at.
+  const near = occupied.filter((o) => o.y < y1 + h.h && o.y + o.h > y0);
+  for (let w = Math.min(h.w, cols); w >= Math.min(minW, h.w); w--) {
+    const narrowed = h.w - w;
+    if (narrowed >= bestD) break;
+    for (let y = y0; y <= y1; y++) {
+      const dy = Math.abs(y - h.y);
+      if (dy + narrowed >= bestD) continue;
+      for (let x = 0; x + w <= cols; x++) {
+        const d = Math.abs(x - h.x) / 2 + dy + narrowed;
+        if (d >= bestD) continue;
+        const r = { x, y, w, h: h.h };
+        if (!near.some((o) => overlaps(o, r))) { best = { ...h, x, y, w }; bestD = d; }
+      }
+    }
+  }
+  return best;
 }
 
 /**
- * Put `id` at `target` (clamped). Each panel it lands on goes to the free spot nearest its own place and nothing else
- * moves; when pushing what it lands on straight down (and what that lands on) moves fewer cells in all, that is done
- * instead. Returns new items; the input is not changed.
+ * Settle displaced panels. `out` holds the panels in place; those in `fixed` do not move again. Each panel of
+ * `pending` (taken in reading order) goes to the free spot nearest it when that is within `reach` and `near` is on,
+ * else straight down under what fixed it lands on; a panel never moved that it lands on joins `pending`. Every panel
+ * placed is fixed, so each moves at most once and this ends. Changes `out` in place.
  */
-export function placeItem(items: readonly Item[], id: string, target: Rect, min: Size, cols: number): Item[] {
+function settle(out: Item[], fixed: Set<string>, pending: Item[], cols: number, minW: (o: Item) => number, reachRows: (o: Item) => number, near: boolean): void {
+  const queue = [...pending];
+  while (queue.length) {
+    queue.sort((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : 1));
+    const h = queue.shift()!;
+    const n = near ? nearestNarrowed(out, h, minW(h), cols, reachRows(h)) : null;
+    if (n) { out.push(n); fixed.add(n.id); continue; }
+    const u = { ...h };
+    for (;;) {
+      const f = out.filter((o) => fixed.has(o.id) && overlaps(o, u));
+      if (!f.length) break;
+      u.y = Math.max(...f.map((o) => o.y + o.h));
+    }
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (!fixed.has(out[i].id) && overlaps(out[i], u)) queue.push(...out.splice(i, 1));
+    }
+    out.push(u); fixed.add(u.id);
+  }
+}
+
+/**
+ * Put `id` at `target` (clamped). Several ways to settle what it lands on are tried, and the one whose largest single
+ * move is smallest wins (then the fewest cells moved in all, then the order below):
+ *   - swap: one panel landed on takes the moved panel's old place (narrowed to fit there, never under its minimum
+ *     from `minOf`); the rest go as in nearest;
+ *   - nearest: each panel landed on goes to the free spot nearest its own place (narrowed if that is nearer); one
+ *     with no such spot in reach goes straight under, and what it lands on settles the same way;
+ *   - block: everything from the highest panel landed on down moves down by one amount, keeping its order;
+ *   - push: what it lands on goes straight down, and so on (always possible; the fallback).
+ * Swap, nearest and block count only when no panel moves more rows than its own height plus the moved panel's height, so a
+ * drag never sends a panel to the bottom of the board (owner review 2026-12-20, R-W7). Returns new items; the input is
+ * not changed.
+ */
+export function placeItem(items: readonly Item[], id: string, target: Rect, min: Size, cols: number, minOf?: (id: string) => Size): Item[] {
+  const out = placeAt(items, id, target, min, cols, minOf);
+  if (out.inReach) return out.items;
+  // Nothing in reach: a drop that covers only the bottom rows (under half) of a panel above it lands just under that
+  // panel instead, when that keeps every panel in reach (a drop a row too high over a tall panel).
+  const r = clampRect(target, min, cols);
+  const edge = items.filter((o) => o.id !== id && overlaps(o, r) && o.y < r.y && o.y + o.h - r.y <= Math.floor(o.h / 2));
+  if (!edge.length) return out.items;
+  const y = Math.max(...edge.map((o) => o.y + o.h));
+  const snapped = placeAt(items, id, { ...target, y }, min, cols, minOf);
+  return snapped.inReach ? snapped.items : out.items;
+}
+
+function placeAt(items: readonly Item[], id: string, target: Rect, min: Size, cols: number, minOf?: (id: string) => Size): { items: Item[]; inReach: boolean } {
   const base = items.map((i) => ({ ...i }));
   const it0 = base.find((i) => i.id === id);
-  if (!it0) return base;
+  if (!it0) return { items: base, inReach: true };
   const others = base.filter((o) => o.id !== id);
   const r = clampRect(target, min, cols);
   // Never dropped below the bottom of everything else: rows under the board's last panel hold nothing.
   const moved: Item = { id, ...r, y: Math.min(r.y, totalRows(others)) };
   const hit = readingOrder(others.filter((o) => overlaps(o, moved)));
-  // Each panel landed on, to the free spot nearest it (the moved panel's old place is free now).
   const hitIds = new Set(hit.map((h) => h.id));
-  const near: Item[] = [moved, ...others.filter((o) => !hitIds.has(o.id)).map((o) => ({ ...o }))];
-  for (const h of hit) near.push({ ...h, ...nearestFree(near, h, cols, h) });
+  const minW = (o: Item) => int(minOf ? minOf(o.id).w : o.w, 1, cols);
+  const reachRows = (o: Item) => o.h + moved.h;
+  const rest = () => others.filter((o) => !hitIds.has(o.id)).map((o) => ({ ...o }));
+  const candidates: Item[][] = [];
+  const ok = (c: Item[]) => c.length === items.length && !anyOverlap(c) && onGrid(c, cols) && withinReach(items, c, id, moved.h);
+  if (hit.length > 0) {
+    // Swap: one panel landed on into the moved panel's old place.
+    const area = (o: Rect) => Math.max(0, Math.min(o.x + o.w, moved.x + moved.w) - Math.max(o.x, moved.x)) * Math.max(0, Math.min(o.y + o.h, moved.y + moved.h) - Math.max(o.y, moved.y));
+    for (const h0 of [...hit].sort((a, b) => area(b) - area(a)).slice(0, 4)) {
+      const tried = new Set<string>();
+      swap: for (let w = Math.min(h0.w, cols); w >= Math.min(minW(h0), h0.w); w--) {
+        for (const x0 of [it0.x, it0.x + it0.w - w]) {
+          const x = int(x0, 0, cols - w);
+          const k = `${x},${w}`;
+          if (tried.has(k)) continue;
+          tried.add(k);
+          const sw: Item = { ...h0, x, y: it0.y, w };
+          if (overlaps(sw, moved)) continue;
+          const out: Item[] = [moved, ...rest()];
+          const fixed = new Set([id]);
+          // What the swapped panel lands on in the old place is displaced too.
+          const bumped: Item[] = [];
+          for (let i = out.length - 1; i >= 0; i--) if (out[i].id !== id && overlaps(out[i], sw)) bumped.push(...out.splice(i, 1));
+          out.push(sw); fixed.add(sw.id);
+          settle(out, fixed, [...hit.filter((h) => h.id !== h0.id), ...bumped], cols, minW, reachRows, true);
+          if (ok(out)) { candidates.push(out); break swap; }
+        }
+      }
+    }
+    // Nearest, and nearest with pushing for what has no spot near it.
+        const mixed: Item[] = [moved, ...rest()];
+    settle(mixed, new Set([id]), hit, cols, minW, reachRows, true);
+    if (ok(mixed)) candidates.push(mixed);
+    // Block: everything from the highest panel landed on down moves down by one amount, so their order holds.
+    const top = Math.min(...hit.map((h) => h.y));
+    const d = moved.y + moved.h - top;
+    const blk = base.map((i) => (i.id === id ? { ...moved } : i.y >= top || hitIds.has(i.id) ? { ...i, y: i.y + d } : { ...i }));
+    if (ok(blk)) candidates.push(blk);
+  }
   // The push: what it lands on goes straight down, and so on.
   const push = base.map((i) => (i.id === id ? { ...moved } : { ...i }));
   pushFrom(push, push.find((i) => i.id === id)!, new Set([id]));
-  const pick = hit.length === 0 || cellsMoved(items, near, id) <= cellsMoved(items, push, id) ? near : push;
+  candidates.push(push);
+  let pick = candidates[0], best = moveScore(items, pick, id);
+  for (const c of candidates.slice(1)) {
+    const s = moveScore(items, c, id);
+    if (s.max < best.max || (s.max === best.max && s.sum < best.sum)) { pick = c; best = s; }
+  }
   // In the input's order, so a caller that lists panels by index sees the same list.
   const byId = new Map(pick.map((i) => [i.id, i]));
-  return items.map((i) => byId.get(i.id)!);
+  return { items: items.map((i) => byId.get(i.id)!), inReach: withinReach(items, pick, id, moved.h) };
 }
 
 /**
@@ -176,26 +302,26 @@ export function withinBounds(items: readonly Rect[]): boolean {
   return items.every((r) => r.y >= 0 && r.y <= MAX_Y && r.h >= 1 && r.h <= MAX_H);
 }
 
-export function moveItem(items: readonly Item[], id: string, x: number, y: number, min: Size, cols: number): Item[] {
+export function moveItem(items: readonly Item[], id: string, x: number, y: number, min: Size, cols: number, minOf?: (id: string) => Size): Item[] {
   const it = items.find((i) => i.id === id);
   if (!it) return items.map((i) => ({ ...i }));
-  return placeItem(items, id, { x, y, w: it.w, h: it.h }, min, cols);
+  return placeItem(items, id, { x, y, w: it.w, h: it.h }, min, cols, minOf);
 }
 
-export function resizeItem(items: readonly Item[], id: string, w: number, h: number, min: Size, cols: number): Item[] {
+export function resizeItem(items: readonly Item[], id: string, w: number, h: number, min: Size, cols: number, minOf?: (id: string) => Size): Item[] {
   const it = items.find((i) => i.id === id);
   if (!it) return items.map((i) => ({ ...i }));
   // A wider panel that would pass the last column keeps its left edge and stops at the grid's edge.
   const minW = int(min.w, 1, cols);
   const cw = int(w, minW, Math.max(minW, cols - it.x));
-  return placeItem(items, id, { x: it.x, y: it.y, w: cw, h }, min, cols);
+  return placeItem(items, id, { x: it.x, y: it.y, w: cw, h }, min, cols, minOf);
 }
 
 /** Keyboard: arrows move by one cell, Shift with arrows resizes by one cell. */
-export function nudge(items: readonly Item[], id: string, dx: number, dy: number, resize: boolean, min: Size, cols: number): Item[] {
+export function nudge(items: readonly Item[], id: string, dx: number, dy: number, resize: boolean, min: Size, cols: number, minOf?: (id: string) => Size): Item[] {
   const it = items.find((i) => i.id === id);
   if (!it) return items.map((i) => ({ ...i }));
-  return resize ? resizeItem(items, id, it.w + dx, it.h + dy, min, cols) : moveItem(items, id, it.x + dx, it.y + dy, min, cols);
+  return resize ? resizeItem(items, id, it.w + dx, it.h + dy, min, cols, minOf) : moveItem(items, id, it.x + dx, it.y + dy, min, cols, minOf);
 }
 
 /** The top-left free spot for `size`: the lowest row first, then the leftmost column. */

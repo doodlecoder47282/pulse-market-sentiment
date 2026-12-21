@@ -172,7 +172,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   };
 
   // ── Pointer: drag the header to move, the corner to resize ──
-  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean } | null>(null);
+  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean; cell?: string } | null>(null);
   const onDown = (e: RPointerEvent, id: string, mode: "move" | "resize") => {
     if (cls === "phone" || readOnly || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button,input,a,select")) return;
@@ -189,8 +189,12 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const dy = snapCells(e.clientY - d.sy, rowPx + gap);
     if (!d.moved && dx === 0 && dy === 0) return;
     d.moved = true;
+    // The layout is worked out once per cell the pointer reaches, not on every pointer event.
+    const cell = `${dx},${dy}`;
+    if (d.cell === cell) return;
+    d.cell = cell;
     const min = minOf(d.id);
-    setPreview(d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols));
+    setPreview(d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols, minOf) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols, minOf));
   };
   const onUp = () => {
     const d = drag.current;
@@ -222,7 +226,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
       e.preventDefault(); e.stopPropagation();
       const base = preview ?? layout;
       if (cls === "phone") { if (a[1] !== 0) setPreview(phoneMove(base, id, a[1] as -1 | 1)); return; }
-      setPreview(nudge(base, id, a[0], a[1], e.shiftKey, minOf(id), cols));
+      setPreview(nudge(base, id, a[0], a[1], e.shiftKey, minOf(id), cols, minOf));
     }
   };
 

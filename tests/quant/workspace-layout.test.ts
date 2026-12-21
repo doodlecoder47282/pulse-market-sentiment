@@ -103,6 +103,58 @@ test("dragging one panel never sends another to the bottom when a spot near it i
   }
 });
 
+test("R-W7 review: on Confluence, Game plan dragged onto the Price chart (or nudged right once) keeps the board 39 rows", () => {
+  const b = presetBoard("confluence")!;
+  const lay = boardLayout(b, "desktop");
+  const key = (id: string) => b.panels.find((p) => p.id === id)!.key;
+  const minOf = (id: string) => panelMeta(key(id))!.min.desktop;
+  const gp = lay.find((i) => key(i.id) === "game-plan")!, pc = lay.find((i) => key(i.id) === "price-chart")!;
+  const drag = moveItem(lay, gp.id, pc.x, pc.y, minOf(gp.id), 12, minOf);
+  assert.equal(totalRows(drag), totalRows(lay), "the board is no taller (it grew 39 to 48 with a 5 x 9 hole before)");
+  assert.deepEqual([byId(drag, pc.id).x, byId(drag, pc.id).y], [gp.x, gp.y], "the Price chart swaps into Game plan's old place");
+  assert.ok(byId(drag, pc.id).w >= minOf(pc.id).w, "never under its minimum width");
+  for (const o of lay) if (o.id !== gp.id && o.id !== pc.id) assert.deepEqual(byId(drag, o.id), o, `${key(o.id)} keeps its place`);
+  assert.equal(anyOverlap(drag), false);
+  const nud = nudge(lay, gp.id, 1, 0, false, minOf(gp.id), 12, minOf);
+  assert.equal(totalRows(nud), totalRows(lay), "one ArrowRight: the board is no taller");
+  assert.equal(byId(nud, pc.id).y, pc.y, "the Price chart stays on its row (it went to row 39 before)");
+  assert.equal(anyOverlap(nud), false);
+});
+
+test("R-W7 property: on every preset and screen class, a panel dropped on any other (or nudged) moves none more than its own height plus the dropped one's", () => {
+  let n = 0;
+  for (const pr of PRESETS) {
+    const b = presetBoard(pr.key)!;
+    for (const cls of ["tablet", "desktop", "wide"] as const) {
+      const cols = CLASS_COLS[cls];
+      const lay = boardLayout(b, cls);
+      const minOf = (id: string) => panelMeta(b.panels.find((p) => p.id === id)!.key)!.min[cls];
+      const check = (out: Item[], a: Item, what: string) => {
+        n++;
+        assert.equal(anyOverlap(out), false, `${what}: no overlap`);
+        const mv = byId(out, a.id);
+        for (const o of out) {
+          assert.ok(o.x >= 0 && o.x + o.w <= cols && o.y >= 0 && o.y <= MAX_Y, `${what}: ${o.id} on the grid`);
+          assert.ok(o.w >= minOf(o.id).w && o.h >= minOf(o.id).h, `${what}: ${o.id} not under its minimum`);
+          if (o.id === a.id) continue;
+          const was = byId(lay, o.id);
+          assert.ok(Math.abs(o.y - was.y) <= was.h + mv.h, `${what}: ${o.id} moved ${was.y} -> ${o.y}, more than ${was.h} + ${mv.h} rows`);
+        }
+      };
+      for (const a of lay) {
+        for (const t of lay) {
+          if (a.id === t.id) continue;
+          for (const [dx, dy] of [[0, 0], [1, 1], [0, 2], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            check(moveItem(lay, a.id, t.x + dx, t.y + dy, minOf(a.id), cols, minOf), a, `${pr.key} ${cls} ${a.id} onto ${t.id} +${dx},${dy}`);
+          }
+        }
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) check(nudge(lay, a.id, dx, dy, false, minOf(a.id), cols, minOf), a, `${pr.key} ${cls} nudge ${a.id} ${dx},${dy}`);
+      }
+    }
+  }
+  assert.ok(n > 3000, `${n} drops checked`);
+});
+
 test("a new panel lands in the first free spot near the top, shrinks to fit a hole there, or goes on top (R-W7)", () => {
   // A free 6 x 6 spot at the top right: the new panel goes there at its default size.
   const items: Item[] = [{ id: "a", x: 0, y: 0, w: 6, h: 6 }, { id: "b", x: 0, y: 6, w: 12, h: 30 }];

@@ -3784,6 +3784,38 @@ if (PARTS.has("W")) {
       console.log(`${okD ? "PASS" : "FAIL"} workspace drag keeps the others in place at ${W}px: gs-3 (heat map) ${from.x},${from.y} -> ${moved.x},${moved.y}; gs-1 (price chart) it landed on ${onto.x},${onto.y} -> ${hit.x},${hit.y}; untouched panels in place ${kept.length} of 3 (${kept.join(", ")}); board rows ${rows0} -> ${rows1}; overlap ${wsOverlap(s1) ?? "none"}`);
       if (!okD) failed = true;
     } catch (e) { failed = true; console.log(`FAIL workspace drag keeps the others in place at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
+    // The review's case (R-W7): on Confluence, Game plan (c-1, 5 wide) dropped on the Price chart (c-2, 7 wide). The
+    // chart swaps into Game plan's old place (narrowed to fit), nothing else moves, the board grows no taller (it went
+    // from 39 to 48 rows, the chart to row 39, before).
+    try {
+      await wsPick(p, "preset-confluence");
+      await p.evaluate(() => window.scrollTo(0, 0));
+      const s0 = await wsPanelState(p);
+      const g = await p.evaluate(() => { const el = document.querySelector('[data-testid="ws-grid"]'); const r = el.getBoundingClientRect(); const pn = document.querySelector('[data-testid="ws-panel"]'); return { w: r.width, cols: Number(document.querySelector('[data-testid="ws-root"]').getAttribute("data-cols")), gap: Number(pn.getAttribute("data-gap")) }; });
+      const step = (g.w - g.gap * (g.cols - 1)) / g.cols + g.gap;
+      const from = s0.find((x) => x.id === "c-1"), onto = s0.find((x) => x.id === "c-2");
+      const hb = await p.locator('[data-testid="ws-panel-handle-c-1"]').boundingBox();
+      const sx = hb.x + Math.min(40, hb.width / 2), sy = hb.y + hb.height / 2;
+      await p.mouse.move(sx, sy);
+      await p.mouse.down();
+      const dx = (onto.x - from.x) * step;
+      for (let k = 1; k <= 8; k++) { await p.mouse.move(sx + (dx * k) / 8, sy); await p.waitForTimeout(40); }
+      await p.mouse.up();
+      await p.waitForTimeout(500);
+      const s1 = await wsPanelState(p);
+      const moved = s1.find((x) => x.id === "c-1"), hit = s1.find((x) => x.id === "c-2");
+      const rest = s0.filter((x) => x.id !== "c-1" && x.id !== "c-2");
+      const kept = rest.filter((a) => { const b2 = s1.find((x) => x.id === a.id); return b2 && a.x === b2.x && a.y === b2.y; });
+      const rows0 = Math.max(...s0.map((x) => x.y + x.h)), rows1 = Math.max(...s1.map((x) => x.y + x.h));
+      const far = s1.filter((x) => x.id !== "c-1").map((x) => ({ x, was: s0.find((y) => y.id === x.id) })).filter(({ x, was }) => was && Math.abs(x.y - was.y) > was.h + moved.h);
+      const okC = moved.x === onto.x && moved.y === onto.y && hit.y === from.y && kept.length === rest.length && rows1 <= rows0 && far.length === 0 && !wsOverlap(s1);
+      console.log(`${okC ? "PASS" : "FAIL"} workspace drag on Confluence at ${W}px: Game plan ${from.x},${from.y} -> ${moved.x},${moved.y}; the Price chart it landed on ${onto.x},${onto.y} ${onto.w}x${onto.h} -> ${hit.x},${hit.y} ${hit.w}x${hit.h}; untouched panels in place ${kept.length} of ${rest.length}; board rows ${rows0} -> ${rows1}; moved past its height ${far.length}; overlap ${wsOverlap(s1) ?? "none"}`);
+      if (!okC) failed = true;
+      await p.click('[data-testid="ws-board-menu"]');
+      await p.click('[data-testid="ws-board-reset"]');
+      await p.click('[data-testid="ws-board-reset-confirm"]');
+      await p.waitForTimeout(400);
+    } catch (e) { failed = true; console.log(`FAIL workspace drag on Confluence at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
     // Add panel: coloured groups; a new panel at the top, in view.
     try {
       await wsPick(p, "preset-gex-sniper");
