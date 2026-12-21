@@ -2681,3 +2681,28 @@ R-D1 to R-D4.
 
 Count: 59 items (4 across tabs, 7 Signals, 17 Chart, 15 Workspace, 5 Outlook, 11 Models; seven of them are
 cases of R-X1) and 6 owner decisions.
+
+### After tracing, checking and grading (2026-12-20, late evening)
+
+Four read-only investigators traced every item through the code, a fifth agent checked and graded them, and a
+sixth applied its corrections. The full plan, one defined fix per item, is in `docs/review-2026-12-20/` (start
+with its README). Where the tables above and the plan differ, the plan is right. The corrections that matter:
+
+- **R-S1, R-S2:** "30 points away" is the after-close state (the close against the pin saved at 3:30 PM). Models,
+  when closed, shows the map as read when the page was opened. It is not a kept morning read.
+- **R-X1:** "floor" and "ceiling" are three calculations, one of them the opposite kind of level. A rename cannot
+  fix it; what the names mean is owner decision R-D7.
+- **R-W1:** a Workspace panel has no minimise. The empty space comes from a collapse inside a card in a fixed cell.
+- **R-W12:** the Greek map's labels are saved levels, and with no saved file the server returns eleven fixed
+  prices (`server/heatseekerLevels.ts`).
+- **R-W13:** "XL band" is the ACCEL band. The band "PIN" is whichever band centre is within 0.05% of the price,
+  so it sits at the price by construction; it is not the map's pin.
+- **R-W14:** the owner's line is garbled and has two readings (R-D15).
+- **R-C1:** withdrawn by the owner in the same breath.
+- **R-C7:** confirmed and reproduced: "Latest alerts" has no expiry test.
+- **R-C13:** the dates on the unusual volume areas card are trading sessions, not option expiries.
+- **R-M9:** by design: the image always draws five weekdays. The day rule is owner decision R-D10.
+- **R-S6, R-C8, R-W5:** #384 already builds most of the long-dated scan; one item now covers only the gap.
+
+New ids from the plan: R-X5; R-S8 to R-S11; R-C18 to R-C24; R-W16 to R-W23; R-O6, R-O7; R-M12 to R-M16; owner
+decisions R-D7 to R-D18.

@@ -4058,3 +4058,20 @@ No code changed and nothing calls a model or a feed yet. tests/quant/no-advice-l
 - Not traced: the Chart's per-ticker levels, the Workspace level bands and pin, the GEX sniper.
 - Not verified: nothing was checked against a live payload.
 - Next step: the owner reads the proposal; then step 3 of it (the set-and-time chip) on Signals and Models first.
+
+## 2026-12-20, late evening: the review's plan traced, checked, graded and filed (same branch, #386)
+
+Objective (owner, 9:09 PM ET): every item defined with how it will be solved, agents checking agents, and a grade
+of the framework. Documentation only.
+- Done: docs/review-2026-12-20/ (README, four plan files, GRADE.md). Four read-only investigators traced the items
+  through the code; a fifth agent opened 40 of their code claims (33 true, 6 partly, 1 false), checked coverage
+  against the transcript, conflicts, overlap with #366 and #380 to #384, and graded; a sixth applied its 23
+  corrections. docs/LEVEL_SOURCES.md and the fix list corrected.
+- Grades: Signals and shared A-, Outlook and Models B+, Chart B, Workspace B; the owner's framework B- (diagnosis
+  A-, wish list C, "all in one go" D).
+- Also done on #366 (feat/thermal-map-restyle): the map's lower level is tagged "Swing below", not "Floor".
+- Not verified: nothing was seen on the live site. Causes marked LIKELY or UNKNOWN in the plan need a payload.
+- Blockers: the site (R-D5); owner decisions R-D7 (what floor and ceiling are), R-D10, R-D16 and the merge order
+  R-D6 come first.
+- Next step: Wave 1, item 1 of the README's build order (no seeded levels shown as levels: R-W12 with R-W20),
+  which waits on nothing.
