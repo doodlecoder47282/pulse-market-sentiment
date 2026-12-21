@@ -508,8 +508,9 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // A long card shows its top: up to its key part's end where it marks one, else up to the height for its width.
   const maxH = cardImageMaxH(W);
   let cutAt: number | null = null;
-  // A marked key part is kept whole up to the tallest picture (CARD_IMAGE_MAX_H), even past the height for its width.
-  if (H > maxH) cutAt = keyAt != null && keyAt >= 240 && keyAt <= CARD_IMAGE_MAX_H ? keyAt : maxH;
+  // A marked key part is kept whole up to the tallest picture (CARD_IMAGE_MAX_H), even past the height for its width;
+  // one longer still (a phone's chart notes) is shown as far as that.
+  if (H > maxH) cutAt = keyAt != null && keyAt >= 240 ? Math.min(keyAt, CARD_IMAGE_MAX_H) : maxH;
   const cut = cutAt != null || st.held;
   if (cutAt != null) { H = cutAt; root.style.height = `${H}px`; root.style.overflow = "hidden"; }
 
