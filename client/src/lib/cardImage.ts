@@ -513,18 +513,18 @@ async function pageFontsReady(): Promise<void> {
 // ── The reflow: a desktop card laid out at a chat's width ─────────────────────────────────────────────────────────
 //
 // A chat shows the picture about 550 px wide, so a card drawn 964 px wide on a desktop had 5 to 7 px text there. A card
-// wider than REFLOW_MIN is laid out again at REFLOW_W (480 px: with the frame the picture is 528 px wide, so the phone
-// layout's 11 px text reads at 11.5 px in a 550 px chat preview; at 560 it read at 9.9) in an off-screen frame of that width that holds the page's own
+// wider than REFLOW_MIN is laid out again at REFLOW_W (440 px: with the frame the picture is 488 px wide, so the phone
+// layout's 10 px chart labels read at 11.3 px in a 550 px chat preview; at 560 its 11 px text read at 9.9) in an off-screen frame of that width that holds the page's own
 // style sheets, so the page's responsive rules give it its phone layout (one column, the phone's sizes). Its charts are
 // drawn again at their new width by their own library (recharts and lightweight-charts follow their box: the page's
 // chart is set to that width for a moment, captured, and given its width back). A card that does not fit that width
 // (a layout fixed in px) is drawn as it stands, at a higher scale.
 
 /** The width a desktop card is laid out at for its picture, and the narrowest card that is laid out again. */
-export const REFLOW_W = 480;
-const REFLOW_MIN = 500;
+export const REFLOW_W = 440;
+const REFLOW_MIN = 450;
 /** The page's charts that redraw at their box's width: recharts' responsive box and the lightweight-charts card. */
-const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight']";
+const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight'], [data-bc-chart-host]";
 
 interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number; width: number }
 
@@ -622,6 +622,9 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
       pairTrees(n, c, origOf);
       return c;
     });
+    // A canvas sized by its style (width 100%) keeps the page's pixel size as its own: in the copy its bitmap is made
+    // tiny (its pixels are read from the page's canvas), so it does not hold the card wider than the frame.
+    for (const c of cards) for (const cv of Array.from(c.querySelectorAll("canvas"))) if (cv.style.width) { cv.width = 1; cv.height = 1; }
     // What the person typed or chose (not in the attributes), and the open state of a <details>.
     for (const [c, o] of origOf) {
       if (o instanceof HTMLInputElement) { const i = c as HTMLInputElement; if (o.type === "checkbox" || o.type === "radio") i.checked = o.checked; else i.value = o.value; }
@@ -727,8 +730,17 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   if (!shown.length) throw new Error("the card is not on the page");
   const rects = shown.map((n) => n.getBoundingClientRect());
   const wide = Math.ceil(Math.max(...rects.map((r) => r.width)));
-  // A desktop card is laid out again at a chat's width; a phone card is drawn as it is.
-  const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;
+  // Whether the card has padding and an edge of its own: one with neither is padded in the picture (below).
+  const bareOf = (el: Element) => {
+    const fcs = css(el);
+    const padL = parseFloat(fcs.paddingLeft) || 0, padT = parseFloat(fcs.paddingTop) || 0;
+    // A card with its own border keeps its edge on the panel's edge (its padding is inside it).
+    const edged = (parseFloat(fcs.borderLeftWidth) || 0) > 0 && (rgba(fcs.borderLeftColor)?.[3] ?? 0) > 0.05;
+    return !edged && (padL < 8 || padT < 6);
+  };
+  const PAD = 12;
+  // A desktop card is laid out again at a chat's width (its padding inside that width); a phone card is drawn as it is.
+  const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W - (bareOf(shown[0]) ? PAD * 2 : 0)) : null;
   const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
   const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0) };
@@ -737,13 +749,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   let bare = false;
   try {
     const src = rf ? rf.cards : shown;
-    {
-      const fcs = css(src[0]);
-      const padL = parseFloat(fcs.paddingLeft) || 0, padT = parseFloat(fcs.paddingTop) || 0;
-      // A card with its own border keeps its edge on the panel's edge (its padding is inside it).
-      const edged = (parseFloat(fcs.borderLeftWidth) || 0) > 0 && (rgba(fcs.borderLeftColor)?.[3] ?? 0) > 0.05;
-      bare = !edged && (padL < 8 || padT < 6);
-    }
+    bare = bareOf(src[0]);
     const parts = src.map((n, i) => {
       const c = cloneTree(n, st, null) as HTMLElement | null;
       if (!c) return null;
@@ -781,7 +787,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // A card with no inner padding (a board panel's body, the 0DTE Greek map) gets the panel's padding in the picture,
   // so its first line and its edges do not sit on the rounded panel's edge.
   if (bare) {
-    const pad = W < 480 ? 12 : 16;
+    const pad = PAD;
     const wrap = document.createElement("div");
     wrap.setAttribute("style", `box-sizing:border-box;padding:${pad}px;width:${W + pad * 2}px`);
     wrap.appendChild(root);
