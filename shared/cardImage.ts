@@ -14,16 +14,73 @@ export const CARD_IMAGE_NOTICE = "Not financial advice.";
 /** The ribbon on a picture taken on the demo edition (its figures are the sample server's, not Schwab's). */
 export const CARD_IMAGE_SAMPLE = "Sample data";
 
-/** Where a card's figures come from, by card key, where it is not Schwab (AGENTS.md: the owner's approved exceptions). */
-const SOURCES: Record<string, string> = {
-  "chart-insiders": "SEC EDGAR filings",
+// Where a card's figures come from, said in the footer (AGENTS.md: Schwab for equities and options, FINRA for dark
+// pool, SEC EDGAR for insiders). Decided per registered card key from what the card reads (its /api reads and the
+// server modules behind them), and per tab for the tabs with no Customize stack. A card or tab with no decided source
+// prints "Not financial advice." alone: the footer never names a source a card does not read.
+const SCHWAB = "Schwab data";
+/** Schwab's prices and chains with a published release calendar (CPI, jobs, FOMC; shared/macroCalendar.ts, server/econWeek.ts). */
+const SCHWAB_CAL = "Schwab data and economic calendars";
+/** The cards whose every figure is Schwab's (prices, chains, the desk's own records built from them). */
+export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
+  "whale-flow", "tracked-signals", "pc-flow", "mag7", "canary", "thermal-heatmap", "order-flow", "regime-panel", "depth-skew-flow", "odte-tracker", "ml-accuracy",
+  "outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "chart-market",
+  "models-lead", "models-opening", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit",
+  "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds",
+  "heat-header", "heat-grid", "heat-bands", "heat-profile", "heat-sticky", "odte-forward",
+  "desk-close", "desk-board", "desk-playbook", "desk-intraday", "desk-vix", "desk-gamma", "desk-level-record", "desk-odte-map", "desk-chart-levels", "desk-regime-ahead", "desk-edge", "desk-sizer",
+  "gex-heatmap", "greek-map", "game-plan", "options-flow", "ticker-flow", "flow-alerts", "net-premium", "flow-tide", "contract-chart", "watchlist",
+];
+/** Cards that read Schwab and another source, each naming every source it draws (the footer says all of them). */
+const MIXED: Record<string, string> = {
+  // Whale alerts and FINRA's inferred off-exchange levels (/api/active-flow), with Schwab's sampled levels.
   "chart-active-flow": "Schwab and FINRA data",
   "off-exchange": "Schwab and FINRA data",
+  // The workspace price chart's overlays: FINRA's inferred levels and Schwab's sampled ones (chartOverlays.tsx).
+  "price-chart": "Schwab and FINRA data",
+  // The chart: overlays (FINRA), insider markers (SEC EDGAR), the earnings date (Nasdaq calendar), the news overlay.
+  "chart-price": "Schwab, FINRA, SEC EDGAR, Nasdaq and news data",
+  // One ticker: its read with the earnings date (/api/ticker-calendar, Nasdaq) and its off-exchange card (FINRA).
+  "chart-ticker": "Schwab, FINRA and Nasdaq data",
+  // The model view's event band (/api/econ-week) and the week board's days list the week's releases.
+  "models-view": SCHWAB_CAL,
+  "models-week-days": SCHWAB_CAL,
+  // Windows ahead: FOMC, CPI and jobs dates (/api/vol-calendar); release replay, setups and protocols read the tier-1 calendar.
+  "outlook-windows": SCHWAB_CAL,
+  "desk-events": SCHWAB_CAL,
+  "desk-setups": SCHWAB_CAL,
+  "desk-protocols": SCHWAB_CAL,
 };
-/** The footer's right side: "Schwab data · Not financial advice." (the sample edition says "Sample data"). */
-export function cardImageFooter(opts: { key?: string | null; sample?: boolean }): string {
-  const src = opts.sample ? CARD_IMAGE_SAMPLE : (opts.key && SOURCES[opts.key]) || "Schwab data";
-  return `${src} · ${CARD_IMAGE_NOTICE}`;
+/** Every registered card key's source (null: none decided, the notice alone). */
+export const CARD_IMAGE_SOURCES: Readonly<Record<string, string | null>> = {
+  ...Object.fromEntries(CARD_IMAGE_SCHWAB_ONLY.map((k) => [k, SCHWAB])),
+  ...MIXED,
+  // Insider filings: SEC EDGAR Form 4 only.
+  "chart-insiders": "SEC EDGAR filings",
+};
+/** The tabs with no Customize stack (TabImageBar): one source for every card the tab lists. */
+export const CARD_IMAGE_TAB_SOURCES: Readonly<Record<string, string | null>> = {
+  // server/cosmos.ts: NOAA's space weather and the sky positions worked out on the server.
+  cosmos: "NOAA and sky tables",
+  // /api/news (news feeds), /api/earnings (Nasdaq calendar), /api/earnings-iv (Schwab chains).
+  news: "News feeds, Nasdaq and Schwab data",
+  // Take Five reads no market data.
+  takefive: null,
+  // /api/edgelab/brief, /api/fred, /api/cot and the Schwab reads (skew, IV against RV, gamma curve).
+  edgelab: "Schwab, FRED and CFTC data",
+  // Coinbase and Kraken candles, pump.fun launches, DEX and on-chain readers (server/crypto*.ts).
+  crypto: "Coinbase, Kraken, pump.fun and public crypto data",
+};
+/** A card's source: by its key when it has one, else by its tab; null when none is decided. */
+export function cardImageSource(opts: { key?: string | null; tab?: string | null }): string | null {
+  if (opts.key) return Object.prototype.hasOwnProperty.call(CARD_IMAGE_SOURCES, opts.key) ? CARD_IMAGE_SOURCES[opts.key] : null;
+  if (opts.tab) return Object.prototype.hasOwnProperty.call(CARD_IMAGE_TAB_SOURCES, opts.tab) ? CARD_IMAGE_TAB_SOURCES[opts.tab] : null;
+  return null;
+}
+/** The footer's right side: "Schwab data · Not financial advice." (the sample edition says "Sample data"; no source: the notice alone). */
+export function cardImageFooter(opts: { key?: string | null; tab?: string | null; sample?: boolean }): string {
+  const src = opts.sample ? CARD_IMAGE_SAMPLE : cardImageSource(opts);
+  return src ? `${src} · ${CARD_IMAGE_NOTICE}` : CARD_IMAGE_NOTICE;
 }
 /** Said under a card cut at the height cap. */
 export const CARD_IMAGE_CUT = "Continues in the app";

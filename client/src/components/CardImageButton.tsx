@@ -11,13 +11,16 @@ import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Loader2, X } from "lucide-react";
 import { handOverImage, SHARE_SAID, type ShareOutcome } from "@/lib/imageHandOff";
 import { useIsDemo } from "@/lib/useEdition";
+import { CARD_IMAGE_SOURCES } from "@shared/cardImage";
 
 /** What a button pictures: the card's node(s), found at the click (`self` is the button pressed). */
 export interface CardImageSource {
   title: string;
   ticker?: string | null;
-  /** The card's registry key, when it has one (names a source other than Schwab in the footer). */
+  /** The card's registry key, when it has one (names the card's data source in the footer). */
   key?: string | null;
+  /** The tab it was listed from, when it has no key (TabImageBar: the tab's source). */
+  tab?: string | null;
   nodes: (self: HTMLElement | null) => HTMLElement[];
   /** The card's Copy for AI text, drawn if the capture does not work. */
   aiText?: () => string;
@@ -49,7 +52,7 @@ export function useCardImage() {
       let nodes: HTMLElement[] = [];
       try { nodes = src.nodes(self).filter((n) => n && n.isConnected); } catch { nodes = []; }
       if (!nodes.length) throw new Error("the card is not drawn");
-      const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, aiText: src.aiText ?? null, sample: demo };
+      const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, tab: src.tab ?? null, aiText: src.aiText ?? null, sample: demo };
       return import("@/lib/cardImage").then((m) => m.madeForHandOver(target));
     });
     void handOverImage(made, setShown, (o) => { const h = window.__bcCardImage; if (h?.last) h.last.outcome = o; })
@@ -84,7 +87,7 @@ export function CardImageShown({ url, onClose }: { url: string | null; onClose: 
 export function CardImageButton({ source, testId, className, size = "h-11 w-11 lg:h-8 lg:w-8" }: { source: CardImageSource; testId: string; className?: string; size?: string }) {
   const { run, busy, said, shown, close } = useCardImage();
   return (
-    <span className={`relative inline-flex ${className ?? ""}`} data-bc-image-skip="">
+    <span className={`relative inline-flex ${className ?? ""}`} data-bc-image-skip="" data-bc-image-key={source.key ?? undefined}>
       <button type="button" onClick={(e) => run(source, e.currentTarget)} disabled={busy} data-testid={testId}
         aria-label={`Copy image of ${source.title}`} title="Copy image"
         className={`inline-flex ${size} shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted/30 hover:text-foreground disabled:opacity-60`}>
@@ -224,12 +227,19 @@ export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement)
   return kept;
 }
 
-/** The list entries for the cards `discoverCards` finds (ids "tab-<n>"), for a tab without a stack or beside one. */
-export function discoveredEntries(root: HTMLElement | null, skip?: (el: HTMLElement) => boolean): CardImageEntry[] {
+/**
+ * The list entries for the cards `discoverCards` finds (ids "tab-<n>"), for a tab without a stack or beside one. Each
+ * names its source by the card it is (its own Copy image button's key, or its data-card when that is a registered key),
+ * else by `tab` (a tab with no stack); with neither the footer says the notice alone.
+ */
+export function discoveredEntries(root: HTMLElement | null, skip?: (el: HTMLElement) => boolean, tab?: string | null): CardImageEntry[] {
   return discoverCards(root, skip).map((el, i) => {
     const title = innerCardTitle(el);
     const slug = (el.getAttribute("data-card") ?? title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "card";
-    return { id: `tab-${i + 1}-${slug}`, title, inner: false, source: { title, nodes: () => (el.isConnected ? [el] : []) } };
+    const keys = new Set(Array.from(el.querySelectorAll("[data-bc-image-key]")).map((x) => x.getAttribute("data-bc-image-key") || "").filter(Boolean));
+    const own = el.getAttribute("data-card");
+    const key = keys.size === 1 ? [...keys][0] : own && Object.prototype.hasOwnProperty.call(CARD_IMAGE_SOURCES, own) ? own : null;
+    return { id: `tab-${i + 1}-${slug}`, title, inner: false, source: { title, key, tab: key ? null : tab ?? null, nodes: () => (el.isConnected ? [el] : []) } };
   });
 }
 
@@ -241,7 +251,7 @@ export function TabImageBar({ tab }: { tab: string }) {
   return (
     <div className="flex justify-end" data-bc-image-skip="" data-testid={`tab-image-bar-${tab}`}>
       <CardImageMenu tab={tab} toolClass="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]"
-        entries={(self) => discoveredEntries((self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null)} />
+        entries={(self) => discoveredEntries((self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null, undefined, tab)} />
     </div>
   );
 }

@@ -6,9 +6,11 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   CARD_IMAGE_AS_TEXT, CARD_IMAGE_CUT, CARD_IMAGE_MAX_BYTES, CARD_IMAGE_MAX_H, CARD_IMAGE_MAX_PIXELS, CARD_IMAGE_SAID, CARD_IMAGE_SAMPLE,
+  CARD_IMAGE_NOTICE, CARD_IMAGE_SCHWAB_ONLY, CARD_IMAGE_SOURCES, CARD_IMAGE_TAB_SOURCES, cardImageSource,
   cardImageAsOf, cardImageFile, cardImageFooter, cardImageMaxH, cardImageOpens, cardImageScale, cardImageSmaller, cardImageTextLines, cardImageTitle,
 } from "../../shared/cardImage.ts";
 import { BANNED_WORDS_RE } from "../../shared/gamePlanRules.ts";
+import { PANEL_KEYS } from "../../shared/workspacePanels.ts";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -31,6 +33,43 @@ test("the title, the file name and the footer", () => {
   assert.equal(cardImageFooter({ key: "chart-insiders" }), "SEC EDGAR filings · Not financial advice.");
   assert.equal(cardImageFooter({ key: "chart-active-flow" }), "Schwab and FINRA data · Not financial advice.");
   for (const s of [CARD_IMAGE_CUT, CARD_IMAGE_AS_TEXT, CARD_IMAGE_SAMPLE, ...Object.values(CARD_IMAGE_SAID), cardImageFooter({}), cardImageAsOf(Date.now())]) assert.ok(!BANNED_WORDS_RE.test(s), s);
+});
+
+test("the footer names only the sources a card reads: Schwab alone only for the Schwab-only list, every key and tab decided", () => {
+  const keys = PANEL_KEYS;
+  // Every registered card key and every tab with no stack has a decided source (a string or null), and nothing else is listed.
+  for (const k of keys) assert.ok(Object.prototype.hasOwnProperty.call(CARD_IMAGE_SOURCES, k), `no decided source for card ${k}`);
+  for (const k of Object.keys(CARD_IMAGE_SOURCES)) assert.ok(keys.includes(k), `source for a card that is not registered: ${k}`);
+  for (const t of ["cosmos", "news", "takefive", "edgelab", "crypto"]) assert.ok(Object.prototype.hasOwnProperty.call(CARD_IMAGE_TAB_SOURCES, t), `no decided source for tab ${t}`);
+  // "Schwab data" alone only on the explicit Schwab-only list; any other mention of Schwab names its other sources too.
+  for (const k of keys) {
+    const f = cardImageFooter({ key: k });
+    assert.equal(f.startsWith("Schwab data ·"), CARD_IMAGE_SCHWAB_ONLY.includes(k), `${k}: ${f}`);
+    if (/Schwab/.test(f) && !CARD_IMAGE_SCHWAB_ONLY.includes(k)) assert.match(f, /^Schwab[^·]*( and |, )/, `${k}: ${f}`);
+  }
+  for (const [t, src] of Object.entries(CARD_IMAGE_TAB_SOURCES)) {
+    const f = cardImageFooter({ tab: t });
+    assert.ok(!f.startsWith("Schwab data ·"), `${t}: ${f}`);
+    assert.equal(f, src ? `${src} · ${CARD_IMAGE_NOTICE}` : CARD_IMAGE_NOTICE);
+  }
+  // The tabs whose cards are not Schwab's: crypto, news and cosmos never say Schwab data alone; mixed cards name each source.
+  assert.ok(!/^Schwab data/.test(cardImageFooter({ tab: "crypto" })) && /Coinbase/.test(cardImageFooter({ tab: "crypto" })));
+  assert.match(cardImageFooter({ tab: "cosmos" }), /NOAA/);
+  assert.match(cardImageFooter({ key: "chart-price" }), /FINRA/);
+  assert.match(cardImageFooter({ key: "desk-events" }), /economic calendars/);
+  assert.match(cardImageFooter({ key: "models-week-days" }), /economic calendars/);
+  // A card with no known source (a key not registered, no key and no tab, Take Five): the notice alone.
+  assert.equal(cardImageFooter({ key: "not-a-card" }), CARD_IMAGE_NOTICE);
+  assert.equal(cardImageFooter({}), CARD_IMAGE_NOTICE);
+  assert.equal(cardImageFooter({ tab: "takefive" }), CARD_IMAGE_NOTICE);
+  assert.equal(cardImageSource({ key: "flow-tide", tab: "crypto" }), "Schwab data");
+  // The demo prints its own source.
+  assert.equal(cardImageFooter({ tab: "crypto", sample: true }), "Sample data · Not financial advice.");
+  for (const k of keys) assert.ok(!BANNED_WORDS_RE.test(cardImageFooter({ key: k })), k);
+  // The tab list passes its tab, a discovered card its own key (client/src/components/CardImageButton.tsx).
+  const btn = read("client/src/components/CardImageButton.tsx");
+  assert.ok(btn.includes(", undefined, tab)"), "TabImageBar passes its tab");
+  assert.match(btn, /data-bc-image-key=\{source\.key/);
 });
 
 test("the picture's scale: 2x, more for a narrow card, less where it would pass the pixel cap", () => {

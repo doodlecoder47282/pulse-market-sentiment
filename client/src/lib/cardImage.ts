@@ -54,8 +54,10 @@ export interface CardTarget {
   ticker?: string | null;
   /** The card's Copy for AI text, drawn when the capture does not work; the node's own text when there is none. */
   aiText?: (() => string) | null;
-  /** The card's registry key (names a source other than Schwab in the footer). */
+  /** The card's registry key (names the card's data source in the footer, shared/cardImage.ts cardImageSource). */
   key?: string | null;
+  /** The tab the card was listed from when it has no key (a tab with no Customize stack: its source). */
+  tab?: string | null;
   /** Taken on the demo edition: the picture carries a "Sample data" ribbon and says so in the footer. */
   sample?: boolean;
 }
@@ -732,7 +734,7 @@ async function textPicture(t: CardTarget, fr0: Omit<Frame, "cut">, nodeText: str
 export async function makeCardImage(t: CardTarget, now: number = Date.now()): Promise<CardImage> {
   const t0 = performance.now();
   const fr0 = { title: String(t.title || "Card").replace(/\s+/g, " ").trim(), ticker: t.ticker ? String(t.ticker).trim().toUpperCase() : null, asOf: cardImageAsOf(now),
-    sample: !!t.sample, footer: cardImageFooter({ key: t.key, sample: t.sample }) };
+    sample: !!t.sample, footer: cardImageFooter({ key: t.key, tab: t.tab, sample: t.sample }) };
   const nodeText = t.nodes.map((n) => n.innerText || n.textContent || "").join("\n").trim();
   await pageFontsReady();
   try {
