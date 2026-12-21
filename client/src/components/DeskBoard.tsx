@@ -97,7 +97,7 @@ export default function DeskBoard() {
       {/* From 1920 px the rows sit at the left and the notes beside them, so a ticker's levels stay near its name. */}
       <CardContent className="space-y-3 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-6 wide:gap-y-3 wide:space-y-0 wide:[&>*]:col-span-2 wide:[&>*]:min-w-0 wide:[&>p]:col-span-1 wide:[&>p]:col-start-2">
         {spx && <PlainRead testId="desk-board-plain" read={{ answer: boardAnswer(spx.label, spx.price, spx), detail: `${prefix}${plainLevelName(b.tech.text)} ${plainLevelName(b.vix.text)} ${plainLevelName(b.note)}` }} />}
-        <div className="grid gap-2 md:grid-cols-2 3xl:max-w-[88rem]">
+        <div className="grid gap-2 md:grid-cols-2 3xl:max-w-[88rem] 4xl:max-w-none">
           <CaseBox c={b.cases.bull} tone="bull" />
           <CaseBox c={b.cases.bear} tone="bear" />
         </div>

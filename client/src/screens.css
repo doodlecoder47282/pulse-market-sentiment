@@ -74,3 +74,13 @@
    gets the width and a screenful of strikes. */
 [data-heat-split] [data-testid="heatseeker-levels"] { grid-template-columns: minmax(0, 1fr); }
 [data-heat-split] [data-testid="heatseeker-totals"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Flow alerts (review of #380): the rows go two across in a panel at least 1,100 px wide and three from 1,700 px, by
+   the panel's own width, so the same panel in a narrow Workspace place keeps one column. */
+.flow-alerts-host { container-type: inline-size; }
+@container (min-width: 1100px) {
+  .flow-alerts-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container (min-width: 1700px) {
+  .flow-alerts-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

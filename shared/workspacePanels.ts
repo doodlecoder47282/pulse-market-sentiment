@@ -448,13 +448,15 @@ export const PRESETS: readonly Preset[] = [
     // chart. The first five keep their ids (f-1 is still the unusual-flow table); the two new ones come after.
     key: "flow", name: "Flow", ticker: "SPY",
     panels: [
+      // Review of #380 at 1920 px: Off-exchange (a short list) 5 rows and the unusual-flow table 8, so neither card
+      // leaves a band of empty board under it.
       // Tablet: Active flow across the grid; Off-exchange beside Net premium; Flow alerts; the unusual-activity rows
       // beside the Contract chart; the unusual-flow table.
-      { key: "options-flow", desktop: [0, 26, 12, 10], tablet: [0, 51, 6, 10], phone: 5 },
-      { key: "off-exchange", desktop: [8, 0, 4, 6], tablet: [0, 16, 3, 10], phone: 2 },
+      { key: "options-flow", desktop: [0, 26, 12, 8], tablet: [0, 51, 6, 8], phone: 5 },
+      { key: "off-exchange", desktop: [8, 0, 4, 5], tablet: [0, 16, 3, 10], phone: 2 },
       { key: "flow-alerts", desktop: [0, 16, 7, 10], tablet: [0, 26, 6, 10], phone: 3 },
-      { key: "net-premium", desktop: [8, 6, 4, 10], tablet: [3, 16, 3, 10], phone: 1 },
-      { key: "contract-chart", desktop: [0, 36, 12, 15], tablet: [3, 36, 3, 15], phone: 6 },
+      { key: "net-premium", desktop: [8, 5, 4, 11], tablet: [3, 16, 3, 10], phone: 1 },
+      { key: "contract-chart", desktop: [0, 34, 12, 15], tablet: [3, 36, 3, 15], phone: 6 },
       { key: "chart-active-flow", desktop: [0, 0, 8, 16], tablet: [0, 0, 6, 16], phone: 0 },
       { key: "ticker-flow", desktop: [7, 16, 5, 10], tablet: [0, 36, 3, 15], phone: 4 },
     ],

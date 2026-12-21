@@ -116,8 +116,9 @@ test("wide: and ultra: are the wide tier on a tab's own page, never on the Works
 test("on the wide tier each card is composed for the width: figures beside their chart, tables at their own width, notes in columns", () => {
   // Signals: the two level cards share the row, and from 2560 px the rest card's rows go two across.
   const today = src("client/src/components/TodayCard.tsx");
-  assert.match(today, /className="space-y-3 wide:grid wide:grid-cols-2 [^"]*" data-testid="today-levels"/);
-  assert.match(today, /className="bc-card bc-rest ultra:grid ultra:grid-cols-2 /);
+  assert.match(today, /\$\{sn\.shown\.length > 0 \? "wide:grid-cols-2 ultra:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]" : "wide:grid-cols-1"\}`\} data-testid="today-levels"/);
+  assert.match(today, /bc-card bc-rest \$\{sn\.shown\.length > 0 \? "ultra:grid ultra:grid-cols-2 /);
+  assert.match(today, /: "wide:grid wide:grid-cols-3 wide:gap-x-10/, "SNIPR with no level: the levels three across under it (review of #380)");
   // The projection: the chart (896 px) with the three figures beside it; its detail in three columns.
   const proj = src("client/src/components/StockProjectionCard.tsx");
   assert.match(proj, /wide:grid wide:grid-cols-\[minmax\(0,56rem\)_minmax\(0,1fr\)\][^"]*" data-testid="stock-projection-picture"/);

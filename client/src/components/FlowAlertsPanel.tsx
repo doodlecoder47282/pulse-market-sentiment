@@ -372,7 +372,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5">
+      <div className="flow-alerts-host rounded-lg border border-amber-500/20 bg-amber-500/5">
         {/* Header */}
         <div className="batcave-flow-alerts-header flex items-center gap-2 px-4 py-3"
           data-testid="flow-alerts-header">
@@ -474,8 +474,10 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
                 </div>
               </div>
             ) : (
-              /* Alert rows */
-              <div className="space-y-1.5 max-h-60 overflow-y-auto">
+              /* Alert rows: two across when the panel is at least 1,100 px wide, three from 1,700 px (screens.css,
+                 a container query on the panel's own width, so a narrow board panel keeps one column), so a row's
+                 time and its message stay close (review of #380: at 2560 px each message sat in the left 40%). */
+              <div className="flow-alerts-rows flex max-h-60 flex-col gap-1.5 overflow-y-auto" data-testid="flow-alerts-rows">
                 {alerts.map((alert) => (
                   <AlertRow key={alert.id} alert={alert} onDismiss={dismissAlert} trackedIds={trackedIds} />
                 ))}
