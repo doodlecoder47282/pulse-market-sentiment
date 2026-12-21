@@ -1,0 +1,173 @@
+// server/outlookWindowRecord.ts
+//
+// The Outlook tab's week-by-week record (owner's review of 2026-12-20, R-O4), kept in SQLite; the rules are in
+// shared/outlookWindowRecord.ts. Once a week, at the first read of a regular session from 9:35 AM ET, it saves each
+// window's priced range and the nearest levels the Outlook picture draws, from the same two reads the tab makes (the
+// 60-day $SPX chain audit and the level board) and through the same shared functions, so what is saved is what was
+// shown. It grades them later from Schwab's settled daily $SPX bars. Read-only data: no message, no order.
+// Off in the demo edition (its prices are made up). Never throws into a route.
+import { sqlite } from "./storage";
+import { editionFromEnv } from "../shared/edition";
+import { etDate } from "../shared/exchangeCalendar";
+import { dailyBarEtDate } from "../shared/macroCalendar";
+import {
+  gradeLevel, gradeWindow, outlookRecordView, saveDue, settledBars, weekOf, weekRowsFrom,
+  type AuditJson, type BoardJson, type DayBar, type LevelOutcome, type OutlookRecordView, type WeekRecord,
+} from "../shared/outlookWindowRecord";
+
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS outlook_weeks (
+    week TEXT PRIMARY KEY,
+    day TEXT NOT NULL,
+    saved_ms INTEGER NOT NULL,
+    spot REAL NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS outlook_week_windows (
+    week TEXT NOT NULL,
+    from_day TEXT NOT NULL,
+    to_day TEXT NOT NULL,
+    expiry TEXT NOT NULL,
+    lo REAL NOT NULL,
+    hi REAL NOT NULL,
+    graded_close REAL,
+    high REAL, high_day TEXT, low REAL, low_day TEXT,
+    PRIMARY KEY (week, expiry)
+  );
+  CREATE TABLE IF NOT EXISTS outlook_week_levels (
+    week TEXT NOT NULL,
+    name TEXT NOT NULL,
+    level_set TEXT NOT NULL,
+    value REAL NOT NULL,
+    side TEXT NOT NULL,
+    outcome TEXT,
+    reached_day TEXT,
+    PRIMARY KEY (week, name, value)
+  );
+`);
+
+const SYMBOL = "$SPX";
+const isDemo = () => editionFromEnv() === "demo";
+export const OFF_IN_DEMO = "the sample edition saves nothing";
+
+function savedWeeks(): string[] {
+  return (sqlite.prepare("SELECT week FROM outlook_weeks").all() as { week: string }[]).map((r) => r.week);
+}
+
+let saving: Promise<boolean> | null = null;
+/** Saves this week's read when it is due. False when it is not due, off, or the reads were not current. */
+export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<boolean> {
+  if (isDemo()) return false;
+  try {
+    if (!saveDue(nowMs, savedWeeks())) return false;
+    if (saving) return saving;
+    saving = (async () => {
+      const { internalJson } = await import("./internalApi");
+      const { buildDeskBoard } = await import("./deskBoard");
+      const [audit, board] = await Promise.all([
+        internalJson<AuditJson>(`/api/chain-audit?symbol=${encodeURIComponent(SYMBOL)}&dte=60`),
+        buildDeskBoard(nowMs) as unknown as Promise<BoardJson>,
+      ]);
+      if (!audit || !board) return false;
+      const rows = weekRowsFrom(audit, board, nowMs);
+      if (!rows) return false;
+      const day = etDate(nowMs), week = weekOf(day);
+      const tx = sqlite.transaction(() => {
+        const r = sqlite.prepare("INSERT OR IGNORE INTO outlook_weeks (week, day, saved_ms, spot) VALUES (?, ?, ?, ?)").run(week, day, nowMs, rows.spot);
+        if (!r.changes) return false;
+        const w = sqlite.prepare("INSERT OR IGNORE INTO outlook_week_windows (week, from_day, to_day, expiry, lo, hi) VALUES (?, ?, ?, ?, ?, ?)");
+        for (const x of rows.windows) w.run(week, x.from, x.to, x.expiry, x.lo, x.hi);
+        const l = sqlite.prepare("INSERT OR IGNORE INTO outlook_week_levels (week, name, level_set, value, side) VALUES (?, ?, ?, ?, ?)");
+        for (const x of rows.levels) l.run(week, x.name, x.set, x.value, x.side);
+        return true;
+      });
+      return tx() as boolean;
+    })().catch(() => false).finally(() => { saving = null; });
+    return saving;
+  } catch {
+    return false;
+  }
+}
+
+function readWeeks(): WeekRecord[] {
+  const weeks = sqlite.prepare("SELECT week, day, saved_ms, spot FROM outlook_weeks ORDER BY week ASC").all() as any[];
+  const wins = sqlite.prepare("SELECT * FROM outlook_week_windows ORDER BY expiry ASC").all() as any[];
+  const lvls = sqlite.prepare("SELECT * FROM outlook_week_levels ORDER BY value DESC").all() as any[];
+  return weeks.map((w) => ({
+    save: { week: w.week, day: w.day, savedMs: w.saved_ms, spot: w.spot },
+    windows: wins.filter((x) => x.week === w.week).map((x) => ({
+      week: x.week, from: x.from_day, to: x.to_day, expiry: x.expiry, lo: x.lo, hi: x.hi,
+      grade: x.graded_close == null ? null : { close: x.graded_close, high: x.high, highDay: x.high_day, low: x.low, lowDay: x.low_day },
+    })),
+    levels: lvls.filter((x) => x.week === w.week).map((x) => ({
+      week: x.week, name: x.name, set: x.level_set, value: x.value, side: x.side,
+      grade: x.outcome == null ? null : { outcome: x.outcome as LevelOutcome, reachedDay: x.reached_day },
+    })),
+  }));
+}
+
+/** Grades every open row the settled bars now cover. `bars` were read at `readAtMs`. Returns how many rows it graded. */
+export function gradeOutlookWeeks(bars: readonly DayBar[], readAtMs: number): number {
+  const settled = settledBars(bars, readAtMs);
+  let n = 0;
+  const gw = sqlite.prepare("UPDATE outlook_week_windows SET graded_close = ?, high = ?, high_day = ?, low = ?, low_day = ? WHERE week = ? AND expiry = ? AND graded_close IS NULL");
+  const gl = sqlite.prepare("UPDATE outlook_week_levels SET outcome = ?, reached_day = ? WHERE week = ? AND name = ? AND value = ? AND outcome IS NULL");
+  for (const w of readWeeks()) {
+    for (const r of w.windows) {
+      if (r.grade) continue;
+      const g = gradeWindow(r, w.save.day, settled);
+      if (g) n += gw.run(g.close, g.high, g.highDay, g.low, g.lowDay, w.save.week, r.expiry).changes;
+    }
+    for (const l of w.levels) {
+      if (l.grade) continue;
+      const g = gradeLevel(l, w.save.day, settled);
+      if (g) n += gl.run(g.outcome, g.reachedDay, w.save.week, l.name, l.value).changes;
+    }
+  }
+  return n;
+}
+
+const GRADE_EVERY_MS = 30 * 60_000;
+let lastGradeTry = 0;
+async function gradeIfDue(nowMs: number): Promise<void> {
+  if (nowMs - lastGradeTry < GRADE_EVERY_MS) return;
+  const open = sqlite.prepare("SELECT (SELECT COUNT(*) FROM outlook_week_windows WHERE graded_close IS NULL) + (SELECT COUNT(*) FROM outlook_week_levels WHERE outcome IS NULL) AS n").get() as { n: number };
+  if (!open.n) return;
+  lastGradeTry = nowMs;
+  const { getPriceHistory } = await import("./schwab");
+  const { settledEndDateMs } = await import("./dailyBarsSettled");
+  const ph = await getPriceHistory(SYMBOL, "month", 3, "daily", 1, false, { endDateMs: settledEndDateMs(nowMs) });
+  if (!ph.candles?.length || ph.stale) return;
+  const bars: DayBar[] = ph.candles.map((c) => ({ date: dailyBarEtDate(c.datetime, etDate), high: c.high, low: c.low, close: c.close }));
+  gradeOutlookWeeks(bars, ph.asOfMs ?? nowMs);
+}
+
+/** The record for the card. Also the place a due save and a due grading pass start; neither holds the answer up. */
+export async function getOutlookRecord(nowMs: number = Date.now()): Promise<OutlookRecordView> {
+  if (isDemo()) return outlookRecordView([], OFF_IN_DEMO);
+  void recordOutlookWeek(nowMs);
+  try { await gradeIfDue(nowMs); } catch { /* graded on a later read */ }
+  try { return outlookRecordView(readWeeks()); } catch { return outlookRecordView([], "the record's tables could not be read"); }
+}
+
+// One try every 5 minutes while a save is due, at most three a session, so a week is saved even when nobody opens the
+// tab. Each try is the tab's own two reads (the chain audit is held 30 seconds, the board for its own hold).
+const TRY_EVERY_MS = 5 * 60_000;
+const TRIES_A_SESSION = 3;
+let timer: ReturnType<typeof setInterval> | null = null;
+const tries = new Map<string, number>();
+export function startOutlookWeekRecorder(): void {
+  if (timer || isDemo()) return;
+  timer = setInterval(() => {
+    const now = Date.now();
+    try {
+      if (!saveDue(now, savedWeeks())) return;
+      const day = etDate(now);
+      const n = tries.get(day) ?? 0;
+      if (n >= TRIES_A_SESSION) return;
+      tries.clear();
+      tries.set(day, n + 1);
+      void recordOutlookWeek(now);
+    } catch { /* tried again at the next tick */ }
+  }, TRY_EVERY_MS);
+  timer.unref?.();
+}

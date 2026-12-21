@@ -19,14 +19,20 @@ test("the sentence names the nearest line each way, in whole points, and nothing
   for (const s of [outlookSentence([L("above", 5, "a"), L("below", -5, "b")])!]) assert.ok(!/will|should|expect|target|likely/i.test(s), "no forecast wording");
 });
 
-test("the page prints the sentence above the picture and the names beside it, not on it", () => {
+test("the page prints the sentence above the picture; the picture tags each level and the list beside it names its set", () => {
   const p = ["Outlook.tsx", "outlook/outlookData.tsx", "outlook/OutlookCards.tsx"].map((f) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8")).join("\n");
-  assert.ok(p.indexOf('data-testid="outlook-sentence"') < p.indexOf('data-testid="outlook-chart"'));
-  const chart = p.slice(p.indexOf('data-testid="outlook-chart"'), p.indexOf('data-testid="outlook-nearest"'));
-  assert.ok(!/more here|plainLevelName\(l\.short\)|nearestRow\(/.test(chart), "no level name is drawn on the picture");
-  assert.match(chart, />now \{px\(spot!\)\}</, "the picture still carries the price");
+  assert.ok(p.indexOf('data-testid="outlook-sentence"') < p.indexOf('testId="outlook-chart"'));
+  // Owner's review of 2026-12-20 (R-O2): a price chart with a line out to each named level. The picture is the shared
+  // one (client/src/components/RangeChart.tsx), which draws the price and each level's tag as ordinary text.
+  const chart = p.slice(p.indexOf('testId="outlook-chart"'), p.indexOf('data-testid="outlook-nearest"'));
+  assert.match(p, /<RangeChart chart=\{range\.wide\} narrow=\{range\.narrow\} px=\{px\} testId="outlook-chart"/);
+  assert.ok(!/more here/.test(chart));
+  const pic = readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8");
+  assert.match(pic, />now \{px\(c\.spot\)\}</, "the picture still carries the price");
+  assert.match(pic, /data-word-budget="data"/, "the picture is data, not card words");
+  assert.doesNotMatch(pic, /<text /, "labels are ordinary text over the drawing, so they keep their size on a phone");
   const list = p.slice(p.indexOf('data-testid="outlook-nearest"'), p.indexOf("range option prices imply (one standard deviation"));
-  assert.match(list, /filter\(\(l\) => l\.side === "above"\)\.map\(nearRow\)[\s\S]*Price now[\s\S]*filter\(\(l\) => l\.side === "below"\)\.map\(nearRow\)/);
+  assert.match(list, /nearest\.above\.map\(nearRow\)[\s\S]*Price now[\s\S]*nearest\.below\.map\(nearRow\)/);
   // Straight alpha (review of #353): a row's extra levels read "+2 more" (shared/outlookCompact.ts nearestRow).
-  assert.match(p, /\{l\.also > 0 \? <span className="text-muted-foreground"> \{nearestRow\(l\)\.more\}<\/span> : null\}/);
+  assert.match(p, /\{r\.more \? <span className="text-muted-foreground"> \{r\.more\}<\/span> : null\}/);
 });

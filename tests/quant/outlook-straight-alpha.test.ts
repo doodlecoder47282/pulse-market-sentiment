@@ -104,7 +104,6 @@ test("moved, not deleted: the subtitle, legend, list, table, notes and window li
   for (const s of [
     "Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.",
     "range option prices imply (one standard deviation; not a forecast)",
-    "expiry: taller, more open interest",
     "The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line.",
     "A level is a mapped price, not a target.",
     "The level board could not be read (the request failed); its levels are missing from this list.",
@@ -125,7 +124,8 @@ test("moved, not deleted: the subtitle, legend, list, table, notes and window li
   const chartCard = o.slice(o.indexOf('data-card="outlook-chart"'), o.indexOf('<CardDetails id="outlook-chart"'));
   assert.match(chartCard, /data-testid="outlook-sentence"/);
   assert.match(chartCard, /data-testid="outlook-next-events">\{nextChip\}</);
-  assert.match(chartCard, /data-testid="outlook-chart"[^\n]*data-word-budget="data"/);
+  assert.match(chartCard, /<RangeChart [^\n]*testId="outlook-chart"/);
+  assert.match(read("client/src/components/RangeChart.tsx"), /data-testid=\{testId\} data-word-budget="data"/, "the picture is data, not card words");
   assert.doesNotMatch(chartCard, /range option prices imply \(one standard deviation/);
   assert.doesNotMatch(chartCard, /data-testid="outlook-not-drawn"/);
   // Every level and every expiry: only behind the tap; state chips on the card.
@@ -137,7 +137,9 @@ test("moved, not deleted: the subtitle, legend, list, table, notes and window li
   for (const chip of ["{oiChip}", "{dteChip}", ">no open interest read<"]) assert.ok(expCard.includes(chip), chip);
   // Windows: one row each; the largest-expiry lines and the range note behind the tap.
   const winCard = o.slice(o.indexOf('data-card="outlook-windows"'), o.indexOf('<CardDetails id="outlook-windows"'));
-  assert.match(winCard, /const r = windowRow\(w\);/);
+  // The rows come from the card's face (shared/outlookFace.ts windowsFace), which keeps the card within its budget.
+  assert.match(winCard, /const r = face\.rows\[k\];/);
+  assert.match(winCard, /data-testid="outlook-windows-line">\{face\.line\}</);
   assert.doesNotMatch(winCard, /windowLines\(w\)|WINDOW_RANGE_NOTE/);
   // Nothing on the cards says buy, sell, take or will (house rule).
   const code = o.split("\n").filter((l) => !/^\s*(\/\/|\{\/\*)/.test(l)).join("\n");

@@ -76,7 +76,13 @@ export function expirySummary(contracts: OutlookContract[], spot: number): Expir
 }
 
 /** A mapped level from any tool, with the tool named. */
-export interface OutlookLevelIn { price: number; label: string; source: string }
+export interface OutlookLevelIn {
+  price: number; label: string; source: string;
+  /** The level board's keys for the names in `label`, in the same order ("pdh", "pp", "wallAbove"); the records are counted by them. */
+  keys?: string[];
+  /** The date the level belongs to (max pain of an expiry: that expiry). */
+  untilIso?: string | null;
+}
 export interface OutlookLevel extends OutlookLevelIn {
   /** Points from the price: positive above it, negative below. */
   distPts: number;
@@ -208,7 +214,7 @@ export interface OutlookChart {
    * within OUTLOOK_GROUP_PCT of each other are ONE line and one label (they sit on the same pixels of a
    * months-long picture): `short` is the name shown, `also` how many more levels are in that group.
    */
-  levels: Array<OutlookLevel & { y: number; short: string; also: number }>;
+  levels: Array<OutlookLevel & { y: number; short: string; also: number; key: string | null }>;
   /** Levels without a line of their own (further out, outside the axis, or sharing a drawn line): counted, never silently dropped. */
   levelsNotDrawn: number;
   expiries: Array<{ expiry: string; x: number; share: number | null }>;
@@ -230,12 +236,18 @@ export function shortLevelName(label: string, preferOption = false): string {
   const pick = (preferOption ? parts.find((x) => OPTION_NAME.test(x)) : undefined) ?? parts[0];
   return pick.replace(/\s+[\d,]+(?:\.\d+)?$/, "").trim();
 }
+/** The board key of the name shortLevelName picks, when the level carries its keys. */
+export function shortLevelKey(l: { label: string; keys?: string[] }, preferOption = false): string | null {
+  const parts = l.label.split(" + ");
+  const at = preferOption ? parts.findIndex((x) => OPTION_NAME.test(x)) : -1;
+  return l.keys?.[at >= 0 ? at : 0] ?? null;
+}
 /** How many names a label carries ("a + b + c" is three). */
 const namesIn = (label: string) => label.split(" + ").length;
 
 /** Nearest-first levels on one side, joined into groups no wider than `widthPts`; each group is named by an option-map level when it has one. */
-function groupLevels(sorted: OutlookLevel[], widthPts: number): Array<OutlookLevel & { short: string; also: number }> {
-  const out: Array<OutlookLevel & { short: string; also: number }> = [];
+function groupLevels(sorted: OutlookLevel[], widthPts: number): Array<OutlookLevel & { short: string; also: number; key: string | null }> {
+  const out: Array<OutlookLevel & { short: string; also: number; key: string | null }> = [];
   let i = 0;
   while (i < sorted.length) {
     const members = [sorted[i]];
@@ -243,7 +255,7 @@ function groupLevels(sorted: OutlookLevel[], widthPts: number): Array<OutlookLev
     while (j < sorted.length && Math.abs(sorted[j].price - sorted[i].price) <= widthPts) members.push(sorted[j++]);
     const head = members.find(fromOptionMap) ?? members[0];
     const names = members.reduce((n, m) => n + namesIn(m.label), 0);
-    out.push({ ...head, short: shortLevelName(head.label, fromOptionMap(head)), also: names - 1 });
+    out.push({ ...head, short: shortLevelName(head.label, fromOptionMap(head)), also: names - 1, key: shortLevelKey(head, fromOptionMap(head)) });
     i = j;
   }
   return out;
@@ -309,6 +321,18 @@ export function outlookSentence(lines: Array<{ side: OutlookLevel["side"]; distP
   return at ? at.trim() : null;
 }
 
+/**
+ * Every level the page lists, before ranking: the board's (shared/outlook.ts boardOutlookLevels), max pain of the next
+ * three expiries that have open interest, and the collar's live strikes. One function, so the page and the weekly
+ * record (server/outlookWindowRecord.ts) save and draw the same levels.
+ */
+export function outlookLevelInputs(fromBoard: readonly OutlookLevelIn[], expiries: readonly ExpiryRow[], today: string, collar: readonly OutlookLevelIn[] = []): OutlookLevelIn[] {
+  const ins: OutlookLevelIn[] = [...fromBoard];
+  for (const e of expiries.filter((x) => x.expiry >= today && x.maxPain != null && x.oi > 0).slice(0, 3)) ins.push({ price: e.maxPain!, label: `max pain, ${shortDate(e.expiry)} expiry`, source: "open interest", untilIso: e.expiry });
+  ins.push(...collar);
+  return ins;
+}
+
 export function collarLevels(c: CollarIn | null | undefined): { levels: OutlookLevelIn[]; note: string | null } {
   if (!c) return { levels: [], note: null };
   // The page's own words: the server's note for other panels ends "shown as historical reference only", and here nothing is shown.
@@ -347,13 +371,13 @@ export function boardOutlookLevels(i: BoardLevelsIn): { levels: OutlookLevelIn[]
   if (i.withoutOptions == null) return { levels: [], optionsNote: "The board sent no level list for this index, so its levels are not listed." };
   const isLandmark = (k: string) => LANDMARK_KEYS.includes(k);
   const keysOf = (l: BoardLine) => (l.key ?? "").split("+").filter(Boolean);
-  const out: OutlookLevelIn[] = i.withoutOptions.filter((l) => l && !keysOf(l).some(isLandmark)).map((l) => ({ price: l.price, label: l.label, source: "level board" }));
+  const out: OutlookLevelIn[] = i.withoutOptions.filter((l) => l && !keysOf(l).some(isLandmark)).map((l) => ({ price: l.price, label: l.label, source: "level board", keys: keysOf(l) }));
   const withLandmark = (i.all ?? []).filter((l) => l && keysOf(l).some(isLandmark));
   if (!withLandmark.length) return { levels: out, optionsNote: null };
   if (i.optionsState !== "ok") {
     return { levels: out, optionsNote: `Option-map levels (walls, pin, flip, straddle range) are left out: the board's option map is ${i.optionsState ?? "not current"}${i.optionsReason ? ` (${i.optionsReason})` : ""}.` };
   }
-  for (const l of withLandmark) out.push({ price: l.price, label: l.label, source: keysOf(l).every(isLandmark) ? "option map" : "option map, joined with board levels within a few points" });
+  for (const l of withLandmark) out.push({ price: l.price, label: l.label, source: keysOf(l).every(isLandmark) ? "option map" : "option map, joined with board levels within a few points", keys: keysOf(l) });
   return { levels: out, optionsNote: null };
 }
 
