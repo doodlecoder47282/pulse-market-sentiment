@@ -15,6 +15,7 @@ import { timeToExpiry, type SettlementStyle } from "./timeToExpiry";
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { bucketGexByDte, buildOiBasis, chainReadMs, gammaWeighting } from "../shared/gammaBasis";
 import { fetchMarketHeadlineFeed, type HeadlineFeed } from "./news";
+import { isSampleEdition } from "./sampleCalendars";
 
 const UA = "Mozilla/5.0 (compatible; SentimentDash/1.0)";
 
@@ -293,6 +294,8 @@ export function parseFearGreed(d: any, nowMs: number = Date.now()): { value: num
 
 /** CNN Fear & Greed (undocumented but stable JSON endpoint). Context only: never a price/options/sizing input. */
 export async function cnnFearGreed(): Promise<{ value: number; label: string; source: string; asOf: string | null; stale: boolean } | null> {
+  // The sample edition makes no request (server/sampleCalendars.ts): no reading, the same as a failed read.
+  if (isSampleEdition()) return null;
   try {
     const d = await fetchJson(
       "https://production.dataviz.cnn.io/index/fearandgreed/graphdata",
@@ -458,6 +461,13 @@ export function summarizeSocial(
  *  tone, a heuristic). Social media: a weak, context-only source (see
  *  server/sources/registry.ts), never a price, greeks, options or sizing input. */
 export async function gatherSocial(): Promise<SocialSentiment> {
+  // The sample edition makes no request (server/sampleCalendars.ts): both streams are not read, on every call.
+  if (isSampleEdition()) {
+    return summarizeSocial([
+      { name: "StockTwits SPY (not read in the sample edition)", posts: null },
+      { name: "StockTwits VIX (not read in the sample edition)", posts: null, invertTone: true },
+    ]);
+  }
   const settle = async (name: string, p: Promise<SocialPost[]>, invertTone = false): Promise<CollectedSocialSource> => {
     try { return { name, posts: await p, invertTone }; } catch { return { name, posts: null, invertTone }; }
   };
