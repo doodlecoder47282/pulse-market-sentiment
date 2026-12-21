@@ -297,3 +297,24 @@ test("the server's grouped SQL reader gives the rows path's sums, cached and unc
   sameRollup(rollupFromAggs(r.held, r.byDay, "1D"), premiumRollup([...rows.filter((x) => x.symbol === "SPY"), ...extra], "1D"), "after a new live step");
   assert.ok(PREMIUM_AGG_SQL.includes(PRINT_SIDE_SQL));
 });
+
+// ── Contract chart (owner review, Dec 20, 2026, R-C15) ─────────────────────────────────────────────────────────
+test("contract chart: a contract with only untimed volume says so with the count; an expired contract is marked", async () => {
+  const { noTimedVolumeLine, contractExpired, CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
+  assert.equal(noTimedVolumeLine({ state: "none", baseline: 41200, day: "2026-12-18" }), "No volume timed: 41,200 contracts had traded before the first read on Dec 18, 2026, and none were added after it.");
+  assert.equal(noTimedVolumeLine({ state: "none", baseline: 0, day: "2026-12-18" }), "No volume timed: no contracts were added after the first read on Dec 18, 2026.");
+  assert.equal(noTimedVolumeLine({ state: "ok", baseline: 5, day: "2026-12-18" }), null);
+  assert.equal(contractExpired("2026-12-18", "2026-12-21"), true);
+  assert.equal(contractExpired("2026-12-21", "2026-12-21"), false, "expiry day itself is not yet expired by date");
+  assert.match(CONTRACT_CHART_EXACT, /exact counts/);
+  assert.match(CONTRACT_CHART_EXACT, /estimate/);
+});
+
+test("contract chart: the sample record lists every expiry, and one expiry narrows the list", async () => {
+  process.env.BATCAVE_EDITION = process.env.BATCAVE_EDITION ?? "";
+  const { sampleRows } = await import("../../server/netPremiumSample");
+  const rows = sampleRows("NVDA", Date.parse("2026-12-11T20:30:00Z"), 1);
+  const exp = [...new Set(rows.map((r) => r.expiry))].sort();
+  assert.ok(exp.length >= 3, "several expiries in one session");
+  assert.ok(exp[exp.length - 1] > "2026-12-31", "one past the near dates");
+});

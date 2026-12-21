@@ -441,7 +441,33 @@ export function askShareOf(rows: ReadonlyArray<{ vol: number; last: number | nul
   return { askShare: all > 0 ? ask / all : null, sided: all };
 }
 
-export interface StoredContractsResponse { symbol: string; day: string | null; state: "ok" | "not_read"; sample: boolean; contracts: StoredContract[]; total: number; reason: string | null }
+export interface StoredContractsResponse {
+  symbol: string; day: string | null; state: "ok" | "not_read"; sample: boolean; contracts: StoredContract[]; total: number; reason: string | null;
+  /** Every expiry the session's record holds, soonest first, with its contract count (absent on older servers). */
+  expiries?: Array<{ expiry: string; contracts: number }>;
+  /** The expiry the list was narrowed to; null for the busiest of every expiry. */
+  expiry?: string | null;
+}
+
+/**
+ * Why a stored contract's chart has no volume bars, in plain words (owner review, Dec 20, 2026, R-C15). The record
+ * times only the contracts added between two reads of the chain; what had traded before the contract's first read
+ * that day has no time and is not drawn. Null when bars were timed.
+ */
+export function noTimedVolumeLine(c: Pick<StoredChartResponse, "state" | "baseline" | "day">): string | null {
+  if (c.state !== "none") return null;
+  const day = c.day ? fullDate(c.day) : "that session";
+  return c.baseline > 0
+    ? `No volume timed: ${c.baseline.toLocaleString("en-US")} contracts had traded before the first read on ${day}, and none were added after it.`
+    : `No volume timed: no contracts were added after the first read on ${day}.`;
+}
+
+/** A contract whose expiry has passed (before `today`, a New York date), for the picker's "expired" mark (R-C7). */
+export const contractExpired = (expiry: string, today: string): boolean => expiry < today;
+
+/** What the contract chart is and is not, said once (R-C15: "is it exact?"). */
+export const CONTRACT_CHART_EXACT =
+  "How exact this is: the volume bars are exact counts of contracts added between two reads of Schwab's chain, in five-minute steps. The side of each step (at the ask, at the bid) is an estimate from its last trade. The price line is one last price per step, so a step's high and low are not known. Volume traded before the contract's first read that day has no time and is not drawn.";
 
 export interface StoredChartResponse {
   key: string; occ: string; symbol: string | null; expiry: string | null; strike: number | null; side: "C" | "P" | null;

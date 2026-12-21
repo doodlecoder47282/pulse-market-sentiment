@@ -12,7 +12,8 @@ import OdteContractChart from "@/components/OdteContractChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { strikeText } from "@shared/flowRead";
-import { usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
+import { CONTRACT_CHART_EXACT, contractExpired, noTimedVolumeLine, usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
+import { etDate } from "@shared/exchangeCalendar";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
@@ -27,6 +28,7 @@ const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => 
  */
 function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: string; symbol: string; contracts: StoredContract[]; chosen: StoredContract | null; extra: StoredContract | null; onPick: (occ: string) => void }) {
   const watched = useWatched();
+  const today = etDate(Date.now());
   const items = extra ? [extra, ...contracts] : contracts;
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -47,6 +49,7 @@ function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: 
             <span className="flex min-w-0 items-center gap-1.5">
               <ContractChip symbol={symbol} type={x.side} strike={x.strike} expiry={x.expiry} watched={watched} />
               {x === extra && <span className="text-[11px] text-muted-foreground">from a flow row</span>}
+              {contractExpired(x.expiry, today) && <span className="rounded border border-border/50 px-1 text-[11px] text-muted-foreground" data-testid={`${id}-expired`}>expired</span>}
             </span>
             <span className="flex shrink-0 items-center gap-3 font-mono text-muted-foreground">
               <span title="open interest at the last read that carried it">OI {x.oi != null ? (x.oi >= 10_000 ? `${(x.oi / 1000).toFixed(1)}K` : x.oi.toLocaleString("en-US")) : "n/a"}</span>
@@ -63,9 +66,12 @@ function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: 
 function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
   const symbol = (ticker || "SPY").toUpperCase();
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
+  // One expiry of the record, or the busiest contracts of every expiry (R-C15: the list stopped at the near dates).
+  const [expiry, setExpiry] = useState<string | null>(null);
   const list = useQuery<StoredContractsResponse>({
-    queryKey: ["/api/net-premium/contracts", symbol],
-    queryFn: async () => (await apiRequest("GET", `/api/net-premium/contracts?symbol=${encodeURIComponent(symbol)}`)).json(),
+    queryKey: expiry ? ["/api/net-premium/contracts", symbol, expiry] : ["/api/net-premium/contracts", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/net-premium/contracts?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}`)).json(),
+    placeholderData: (prev) => prev,
     refetchInterval: visible ? livePoll(60_000) : false,
     staleTime: 30_000,
     retry: 1,
@@ -75,7 +81,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   // A contract a flow row asked for (HMDI-4 row menu) that is not in the list: charted from its own latest session.
   const [extra, setExtra] = useState<StoredContract | null>(null);
   // A new ticker (or a list without the chosen contract) starts on its busiest contract.
-  useEffect(() => { setOcc(null); setExtra(null); }, [symbol]);
+  useEffect(() => { setOcc(null); setExtra(null); setExpiry(null); }, [symbol]);
   // "Contract chart" from a flow row's menu: this panel shows that contract once its ticker is this panel's.
   const intent = useContractIntent(instanceId);
   useEffect(() => {
@@ -112,7 +118,14 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   if (sample) lines.push("Sample data: made-up contract steps for the demo edition. Not real trades.");
   if (list.isError) lines.push(`Not read: the request to this server failed (${String((list.error as Error)?.message ?? list.error).slice(0, 120)}).`);
   if (list.data?.state === "not_read") lines.push(`Not read: ${list.data.reason ?? "no record"}. Contracts are recorded only while their chain is read.`);
-  if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}; the list shows the ${contracts.length} with the most premium.`);
+  const expiries = list.data?.expiries ?? [];
+  const today = etDate(Date.now());
+  const noTimed = c && !isExtra ? noTimedVolumeLine(c) : null;
+  if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}${expiry ? ` expiring ${fullDate(expiry)}` : ""}; the list shows the ${contracts.length} with the most premium.`);
+  if (expiries.length) lines.push(`Expiries in the record for that session (n=${expiries.length}): ${expiries.map((e) => `${fullDate(e.expiry)} (${e.contracts} contract${e.contracts === 1 ? "" : "s"}${contractExpired(e.expiry, today) ? ", expired" : ""})`).join("; ")}. The record holds only the expiries whose chain the server read, and a contract only once it traded 250 contracts that day; a later expiry not listed was not recorded, not absent from the market.`);
+  if (list.data?.day && list.data.day < today) lines.push(`The session drawn is ${fullDate(list.data.day)}, the latest one in the record for ${symbol}: its chain has not been recorded in a session since.`);
+  if (noTimed) lines.push(noTimed);
+  lines.push(CONTRACT_CHART_EXACT);
   if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c && c.state !== "ok" ? ` (${c.reason ?? "nothing recorded"}; the record keeps a contract once it trades 250 contracts in a day while its chain is read)` : ""}.`);
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
@@ -130,8 +143,18 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
         <Chip tone="quiet">estimate</Chip>
         {sample ? <Chip tone="sample" testId={`${id}-state`}>sample data</Chip>
           : state === "not_read" || (isExtra && state === "none") ? <Chip tone="bad" testId={`${id}-state`}>{isExtra ? "not recorded" : "not read"}</Chip>
-          : day ? <Chip tone="quiet" testId={`${id}-state`}>{fullDate(day)}</Chip> : null}
+          : day ? <Chip tone="quiet" testId={`${id}-state`}>{`session ${fullDate(day)}`}</Chip> : null}
       </div>
+      {expiries.length > 1 && (
+        <div className="hscroll-contain flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={`Expiry of ${symbol} contracts`} data-testid={`${id}-expiries`} data-word-budget="data" data-bc-image-controls="">
+          {[null, ...expiries.map((e) => e.expiry)].map((e) => (
+            <button key={e ?? "all"} type="button" aria-pressed={expiry === e} onClick={() => { setExpiry(e); setOcc(null); setExtra(null); }} data-testid={`${id}-expiry-${e ?? "all"}`}
+              className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] tabular-nums lg:min-h-[30px] ${expiry === e ? "border-foreground/50 bg-foreground/[0.10] text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+              {e ? `${fullDate(e)}${contractExpired(e, today) ? " · expired" : ""}` : "Busiest, any expiry"}
+            </button>
+          ))}
+        </div>
+      )}
       {state === "not_read" && !isExtra ? (
         <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
       ) : contracts.length || isExtra ? (
@@ -142,12 +165,13 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
           {isExtra && (state === "not_read" || state === "none") ? (
             <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>{state === "none" ? "Not in the record: no five-minute step added contracts for this contract." : "Not in the record: no five-minute steps for this contract in the last ten sessions."}</p>
           ) : chosen && (
-            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470)) : undefined}
+            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470 - (expiries.length > 1 ? 50 : 0))) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}
               meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
                 last: c?.last ?? null, spot: NaN, bid: c?.bid ?? null, ask: c?.ask ?? null, mid: c?.bid != null && c?.ask != null ? (c.bid + c.ask) / 2 : null,
                 volume: chosen.volume + chosen.baseline, openInterest: c?.oi ?? undefined, notional: c?.premium }} />
           )}
+          {noTimed && <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-no-timed`}><span data-word-budget="data">{noTimed}</span></p>}
           {c && total > 0 && (
             <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
               premium <span data-word-budget="data">{usdShort(c.premium)}</span> · OI <span data-word-budget="data">{c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}</span>

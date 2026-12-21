@@ -167,10 +167,17 @@ export function flowTide(range: PremiumRange, nowMs = Date.now(), set: "market" 
 }
 
 
+function expiryCounts(list: readonly StoredContract[]): Array<{ expiry: string; contracts: number }> {
+  const m = new Map<string, number>();
+  for (const c of list) m.set(c.expiry, (m.get(c.expiry) ?? 0) + 1);
+  return [...m].map(([expiry, contracts]) => ({ expiry, contracts })).sort((a, b) => a.expiry.localeCompare(b.expiry));
+}
+
 /** The stored contracts of `symbol` in the latest session it has, busiest first by premium (at most `limit`). */
-export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40): StoredContractsResponse {
-  const pick = (day: string | null, list: StoredContract[], total: number, sample: boolean): StoredContractsResponse =>
-    ({ symbol, day, state: day ? "ok" : "not_read", sample, contracts: list.slice(0, limit), total, reason: day ? null : `no contract record for ${symbol} in the last ten sessions` });
+export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40, expiry: string | null = null): StoredContractsResponse {
+  // Every expiry the session's record holds, so one beyond the busiest 40 contracts can be picked (R-C15).
+  const pick = (day: string | null, list: StoredContract[], total: number, sample: boolean, expiries: Array<{ expiry: string; contracts: number }> = []): StoredContractsResponse =>
+    ({ symbol, day, state: day ? "ok" : "not_read", sample, contracts: list.slice(0, limit), total, expiries, expiry, reason: day ? null : `no contract record for ${symbol} in the last ten sessions` });
   if (isDemo()) {
     const rows = sampleRows(symbol, nowMs, 1);
     const day = rows[0]?.day ?? null;
@@ -184,15 +191,19 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
       const a = rowsBy.get(r.occ) ?? []; a.push(r); rowsBy.set(r.occ, a);
     }
     for (const c of by.values()) Object.assign(c, askShareOf(rowsBy.get(c.occ) ?? []));
-    const list = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
-    return pick(day, list, list.length, true);
+    const all = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
+    const list = expiry ? all.filter((c) => c.expiry === expiry) : all;
+    return pick(day, list, list.length, true, expiryCounts(all));
   }
   const day = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE symbol = ?`).get(symbol) as { d: string | null } | undefined)?.d ?? null;
   if (!day) return pick(null, [], 0, false);
-  const list = sqlite.prepare(
-    `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
-     FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`,
-  ).all(day, symbol, limit) as StoredContract[];
+  const list = (expiry
+    ? sqlite.prepare(
+      `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
+       FROM contract_vol_5m WHERE day = ? AND symbol = ? AND expiry = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`).all(day, symbol, expiry, limit)
+    : sqlite.prepare(
+      `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
+       FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`).all(day, symbol, limit)) as StoredContract[];
   // For the picker: each listed contract's open interest at its last read that carried one, and its at-ask share.
   try {
     const q = sqlite.prepare(`SELECT vol, last, bid, ask, oi FROM contract_vol_5m WHERE day = ? AND occ = ? ORDER BY step`);
@@ -203,8 +214,9 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
       Object.assign(c, { oi }, askShareOf(rs));
     }
   } catch { /* the picker shows "n/a" for these */ }
-  const total = (sqlite.prepare(`SELECT COUNT(DISTINCT occ) AS n FROM contract_vol_5m WHERE day = ? AND symbol = ?`).get(day, symbol) as { n: number }).n;
-  return pick(day, list, total, false);
+  const expiries = sqlite.prepare(`SELECT expiry, COUNT(DISTINCT occ) AS contracts FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY expiry ORDER BY expiry`).all(day, symbol) as Array<{ expiry: string; contracts: number }>;
+  const total = expiries.reduce((a, e) => a + e.contracts, 0);
+  return pick(day, list, expiry ? expiries.find((e) => e.expiry === expiry)?.contracts ?? 0 : total, false, expiries);
 }
 
 
@@ -326,7 +338,8 @@ export function registerNetPremiumRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const symbol = storedSymbol(req.query.symbol);
     if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
-    try { res.json(storedContracts(symbol)); }
+    const expiry = typeof req.query.expiry === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.expiry) ? req.query.expiry : null;
+    try { res.json(storedContracts(symbol, Date.now(), 40, expiry)); }
     catch (e: any) { res.status(500).json({ error: "stored_contracts_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/net-premium/contract", (req, res) => {

@@ -40,6 +40,7 @@ import {
 
 import AsOfNote from "@/components/AsOfNote";
 import { pivotName } from "@shared/pivotNames";
+import { leanRead, LEAN_HOW } from "@shared/leanRead";
 type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
 interface OutlookVerdict {
@@ -137,6 +138,8 @@ interface TickerOutlookResponse {
       socialBias: number | null;
       positioningBias: number;
       composite: number;
+      scored?: number;
+      headlines?: number;
       edgeType: OutlookVerdict["edgeType"];
     };
   };
@@ -378,6 +381,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
   const v = q.data?.verdict;
   const dir: Direction = v?.direction ?? "NEUTRAL";
+  const roll = q.data?.alpha.rollup;
+  const lr = v && roll ? leanRead({ ticker, composite: roll.composite, scored: roll.scored, headlines: roll.headlines ?? q.data?.alpha.news.events.length, newsRead: !(q.data!.alpha.news.events.length === 0 && q.data!.alpha.news.warnings.length > 0) }) : null;
 
   return (
     <div
@@ -412,19 +417,21 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
             {v && (
               <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                {/* "No read" is not "neutral" (owner review, Dec 20, 2026, R-C4): with no headline scored the score is
+                    exactly 0, which is missing data. The reason sits under the headline on this ticker. */}
                 <span
-                  className={`font-mono text-3xl font-black tracking-tight sm:text-4xl ${dirText(dir)}`}
-                  data-testid="text-headline-direction"
+                  className={`font-mono text-3xl font-black tracking-tight sm:text-4xl ${lr?.kind === "no_read" ? "text-muted-foreground" : dirText(dir)}`}
+                  data-testid="text-headline-direction" data-lean-kind={lr?.kind}
                 >
-                  {v.direction}
+                  {lr?.headline ?? v.direction}
                 </span>
-                {/* The lean itself, against its line. The old "42/100" was the lean rescaled into 25-70 and printed as
-                    if out of 100, so a read with no lean still showed 42. */}
-                <span className="font-mono text-2xl font-bold text-foreground" data-testid="text-headline-lean">
-                  lean {(q.data?.alpha.rollup.composite ?? 0) > 0 ? "+" : ""}{q.data?.alpha.rollup.composite ?? 0}
-                </span>
+                {lr?.kind !== "no_read" && (
+                  <span className="font-mono text-2xl font-bold text-foreground" data-testid="text-headline-lean">
+                    lean {(q.data?.alpha.rollup.composite ?? 0) > 0 ? "+" : ""}{q.data?.alpha.rollup.composite ?? 0}
+                  </span>
+                )}
                 <span className="text-xs uppercase tracking-wider text-muted-foreground" title="Headline tone and chatter tone on a scale of -100 to 100. The 25 line is hand-set.">
-                  needs 25 either way · hand-set
+                  {lr?.kind === "no_read" ? "news and chatter tone" : "needs 25 either way · hand-set"}
                 </span>
                 {v.edgeType && v.edgeType !== "none" && (
                   <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${dirBorder(dir)} ${dirText(dir)}`}>
@@ -439,7 +446,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 className="mt-2 max-w-3xl text-sm font-medium leading-snug text-foreground/90"
                 data-testid="text-plain-thesis"
               >
-                {plainEnglishThesis(v, ticker, cal.data)}
+                {lr && lr.kind !== "up" && lr.kind !== "down" ? lr.why : plainEnglishThesis(v, ticker, cal.data)}
               </p>
             )}
             {v && (
@@ -497,6 +504,12 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
       {expanded && (
         <div className="space-y-3 p-3 sm:p-4">
+          {v && (
+            <details className="max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-how">
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, and why most tickers sit inside the line</summary>
+              <div className="mt-1 space-y-1">{lr && <p>{lr.why}</p>}{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}</div>
+            </details>
+          )}
           {q.isLoading && !q.data && (
             <div className="flex h-16 items-center justify-center text-xs text-muted-foreground">
               building outlook…
@@ -721,7 +734,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                       alpha news ({q.data.alpha.news.events.length})
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">
-                      bias {q.data.alpha.rollup.newsBias > 0 ? "+" : ""}
+                      tone {q.data.alpha.rollup.newsBias > 0 ? "+" : ""}
                       {q.data.alpha.rollup.newsBias}
                     </div>
                   </div>
