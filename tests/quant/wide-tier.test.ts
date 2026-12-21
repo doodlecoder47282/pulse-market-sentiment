@@ -136,7 +136,9 @@ test("on the wide tier each card is composed for the width: figures beside their
   const desk = src("client/src/components/TradeDesk.tsx");
   assert.match(desk, /wide:grid wide:grid-cols-\[minmax\(0,1fr\)_auto\][^"]*" data-testid=\{`pivot-chart-row-\$\{symbol\}`\}/);
   assert.match(desk, /const wideCls = colCount === 3 \? "wide:w-\[52rem\]" : colCount === 2 \? "wide:w-\[36rem\]" : "wide:w-\[24rem\]";/);
-  assert.match(desk, /<div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">/);
+  assert.match(desk, /<div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl wide:mx-auto">/, "the gamma ladder kept to its width, centred");
+  assert.match(desk, /data-testid="gamma-notes"/, "the gamma map's three notes across the card");
+  assert.match(readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8"), /wide:grid wide:grid-cols-3[^"]*" data-testid="models-scenarios"/, "the model's three paths across the card");
   // The level board's rows start under the cases whether or not the plain read is drawn.
   assert.match(src("client/src/components/DeskBoard.tsx"), /\$\{spx \? "wide:row-start-3" : "wide:row-start-2"\}/);
   // Outlook: each window a tile across the card.
