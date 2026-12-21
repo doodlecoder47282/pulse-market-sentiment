@@ -25,6 +25,9 @@ import { lastRecordedReadMs } from "./contractVolume";
 import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
+import { historyView, isHistoryRange, type HistoryRange, type PremiumDay, type PremiumHistoryView } from "../shared/premiumHistory";
+import { initPremiumDaily, readPremiumDays, savePremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
+import { sessionCloseMs } from "../shared/exchangeCalendar";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
 export const LIVE_MAX_AGE_MS = 15 * 60_000;
@@ -63,6 +66,11 @@ async function warmFinishedSessions(): Promise<void> {
         try { reader.dayPart(sym, day, dte, now()); } catch { /* a failed read is tried again on the next pass or request */ }
         await new Promise((r) => setTimeout(r, 250));
       }
+    }
+    // Keep each finished session's sums for the longer views (R-C16), so the history grows with no one looking.
+    if (historyReady) for (const sym of new Set([...WARM_TICKERS, ...FLOW_TIDE_SYMBOLS])) {
+      try { savePremiumDays(sqlite as unknown as HistoryDb, sym, finishedPremiumDays(sym, now()), now()); } catch { /* tried again on the next pass */ }
+      await new Promise((r) => setTimeout(r, 100));
     }
   } finally { warming = false; }
 }
@@ -227,6 +235,60 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
   };
 }
 
+// ── Longer views (R-C16): each finished session's sums kept as one row, with the underlying's close ───────────────────
+
+const historyReady = isDemo() ? false : initPremiumDaily(sqlite as unknown as HistoryDb);
+const DAY_DONE_AFTER_CLOSE_MS = 35 * 60_000;
+const dayFinished = (day: string, nowMs: number) => { const c = sessionCloseMs(day); return day < etDate(nowMs) || (c != null && nowMs > c + DAY_DONE_AFTER_CLOSE_MS); };
+
+/** The finished sessions the five-minute record still holds for `symbol`, as day rows (no close yet). */
+export function finishedPremiumDays(symbol: string, nowMs: number): PremiumDay[] {
+  let held: string[];
+  let byDay: Map<string, { aggs: PremiumAgg[]; coverage: CoveragePart }>;
+  if (isDemo()) { const rows = sampleRows(symbol, nowMs, 10); held = sessionsHeld(rows); byDay = partsFromRows(rows); }
+  else ({ held, byDay } = reader.read([symbol], 10, null, nowMs));
+  const out: PremiumDay[] = [];
+  for (const day of held) {
+    if (!dayFinished(day, nowMs)) continue;
+    const t = rollupFromAggs([day], byDay, "1D");
+    out.push({ day, netCall: t.netCall, netPut: t.netPut, total: t.total, classifiedPct: t.classifiedPct, steps: t.steps, close: null });
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+
+const historyHeld = new Map<string, { at: number; v: PremiumHistoryView }>();
+type Closes = (symbol: string) => Promise<Map<string, number>>;
+const schwabCloses: Closes = async (symbol) => {
+  const out = new Map<string, number>();
+  try {
+    const { getPriceHistory } = await import("./schwab");
+    const h = await getPriceHistory(symbol, "year", 1, "daily", 1);
+    for (const c of h.candles ?? []) if (Number.isFinite(c.close)) out.set(etDate(c.datetime + 12 * 3600_000), c.close);
+  } catch { /* closes stay not read; the rows are still kept */ }
+  return out;
+};
+
+/** The 1M, 3M or 1Y view: saves what the record holds, then reads every kept row. */
+export async function premiumHistory(symbol: string, range: HistoryRange, nowMs = Date.now(), closesFor: Closes = schwabCloses): Promise<PremiumHistoryView> {
+  const key = `${symbol}|${range}`;
+  const hit = historyHeld.get(key);
+  if (hit && nowMs - hit.at < 5 * 60_000) return hit.v;
+  const fresh = finishedPremiumDays(symbol, nowMs);
+  let days: PremiumDay[];
+  if (isDemo()) days = fresh;
+  else if (!historyReady) return historyView(symbol, range, [], false, "the history table could not be opened");
+  else { savePremiumDays(sqlite as unknown as HistoryDb, symbol, fresh, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); }
+  if (days.some((d) => d.close == null)) {
+    const closes = await closesFor(symbol);
+    if (!isDemo() && closes.size) setCloses(sqlite as unknown as HistoryDb, symbol, closes);
+    days = days.map((d) => (d.close == null && closes.has(d.day) ? { ...d, close: closes.get(d.day)! } : d));
+  }
+  const v = historyView(symbol, range, days, isDemo(), days.length ? null : `no finished session of ${symbol} is in the record: its option chain was not read while the market was open`);
+  if (historyHeld.size > 200) historyHeld.clear();
+  historyHeld.set(key, { at: nowMs, v });
+  return v;
+}
+
 const rangeOf = (v: unknown): PremiumRange | null => (v == null || v === "" ? "1D" : v === "1D" || v === "5D" ? v : null);
 
 export function registerNetPremiumRoutes(app: Express): void {
@@ -242,6 +304,14 @@ export function registerNetPremiumRoutes(app: Express): void {
     if (!range) return res.status(400).json({ error: "bad_range", message: "range must be 1D or 5D" });
     try { res.json(netPremium(symbol, range)); }
     catch (e: any) { res.status(500).json({ error: "net_premium_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
+  app.get("/api/net-premium/history", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const symbol = storedSymbol(req.query.symbol);
+    if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
+    if (!isHistoryRange(req.query.range)) return res.status(400).json({ error: "bad_range", message: "range must be 1M, 3M or 1Y" });
+    try { res.json(await premiumHistory(symbol, req.query.range)); }
+    catch (e: any) { res.status(500).json({ error: "premium_history_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/flow-tide", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
