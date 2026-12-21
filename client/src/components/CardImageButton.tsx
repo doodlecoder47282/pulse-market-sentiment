@@ -7,7 +7,8 @@
 //     of their Details row, inside the row's own height.
 // The capture is client/src/lib/cardImage.ts, loaded only when a button is pressed; the hand-over (clipboard, share
 // sheet, download, or press and hold in the iPhone app) is client/src/lib/imageHandOff.ts, started in the click itself.
-import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Image as ImageIcon, Loader2, X } from "lucide-react";
 import { handOverImage, SHARE_SAID, type ShareOutcome } from "@/lib/imageHandOff";
 import { useIsDemo } from "@/lib/useEdition";
@@ -106,13 +107,24 @@ export interface CardImageEntry { id: string; title: string; inner: boolean; sou
  * The stack toolbar's "Image" button and its list. The list is read from the page when it opens (the cards drawn now,
  * and the cards inside each that carry their own name), so it costs nothing until it is opened.
  */
-export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entries: (self: HTMLElement | null) => CardImageEntry[]; toolClass: string }) {
+export function CardImageMenu({ tab, entries, toolClass, portal = false }: { tab: string; entries: (self: HTMLElement | null) => CardImageEntry[]; toolClass: string;
+  /** Drawn on the page's top layer (fixed, under the button): for a button inside a card, whose later cards would paint over the list. */
+  portal?: boolean }) {
   const { run, busy, said, shown, close } = useCardImage();
   const [list, setList] = useState<CardImageEntry[] | null>(null);
   const box = useRef<HTMLSpanElement | null>(null);
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!list || !portal) return;
+    const place = () => { const r = box.current?.getBoundingClientRect(); if (r) setAt({ top: Math.round(r.bottom + 4), right: Math.max(8, Math.round(window.innerWidth - r.right)) }); };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [list, portal]);
   useEffect(() => {
     if (!list) return;
-    const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setList(null); };
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (box.current && !box.current.contains(t) && !menu.current?.contains(t)) setList(null); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setList(null); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
@@ -121,7 +133,7 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
   const open = () => { if (list) { setList(null); return; } try { setList(entries(box.current)); } catch { setList([]); } };
   // A menu's keys: the first card takes the focus when the list opens; the arrows, Home and End move between cards.
   const menu = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { if (list?.length) menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true }); }, [list]);
+  useEffect(() => { if (list?.length) menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true }); }, [list, at]);
   const keys = (e: RKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []);
     if (!items.length) return;
@@ -139,9 +151,10 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />}
         Image
       </button>
-      {list && (
-        <div ref={menu} onKeyDown={keys} role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`}
-          className="absolute right-0 top-full z-40 mt-1 max-h-[60vh] w-[min(320px,calc(100vw-32px))] overflow-y-auto rounded-lg border border-border/60 bg-background p-1 shadow-xl">
+      {list && (!portal || at) && wrapPortal(portal, (
+        <div ref={menu} onKeyDown={keys} role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`} data-bc-image-skip=""
+          style={portal && at ? { position: "fixed", top: at.top, right: at.right } : undefined}
+          className={`${portal ? "z-50" : "absolute right-0 top-full z-40 mt-1"} max-h-[60vh] w-[min(320px,calc(100vw-32px))] overflow-y-auto rounded-lg border border-border/60 bg-background p-1 shadow-xl`}>
           <p className="px-2 py-1.5 text-[13px] text-muted-foreground">Copy a card as an image</p>
           {list.length === 0 && <p className="px-2 py-1.5 text-[13px] text-muted-foreground">No card is drawn yet.</p>}
           {list.map((e) => (
@@ -153,12 +166,15 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
             </button>
           ))}
         </div>
-      )}
+      ))}
       <CardImageSaid said={said} testId={`widgets-image-said-${tab}`} />
       <CardImageShown url={shown} onClose={close} />
     </span>
   );
 }
+
+/** The list on the page's top layer (document.body) when asked, else where it is. */
+function wrapPortal(on: boolean, node: ReactNode): ReactNode { return on && typeof document !== "undefined" ? createPortal(node, document.body) : node; }
 
 /** A card's own name inside a stack card: its first heading, else its id in words. */
 export function innerCardTitle(el: HTMLElement): string {
@@ -268,7 +284,7 @@ export function discoveredEntries(root: HTMLElement | null, skip?: (el: HTMLElem
 export function TabImageBar({ tab }: { tab: string }) {
   return (
     <span className="inline-flex shrink-0" data-bc-image-skip="" data-testid={`tab-image-bar-${tab}`}>
-      <CardImageMenu tab={tab} toolClass="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]"
+      <CardImageMenu tab={tab} portal toolClass="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]"
         entries={(self) => discoveredEntries((self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null, undefined, tab)} />
     </span>
   );

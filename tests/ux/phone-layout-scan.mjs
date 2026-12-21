@@ -6731,6 +6731,12 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
     await p.locator(`[data-testid="widgets-image-menu-${tab}"]`).waitFor({ timeout: 8000 });
   };
   await p.evaluate(() => window.scrollTo(0, 0));
+  // The list is read once, from the cards drawn when it opens: on Models the model view and the nearest level draw
+  // after their reads, so they are waited for (at 1024 px they were not yet drawn in two runs of #383).
+  if (tab === "models") {
+    await p.locator('[data-testid="batcave-chart"]').first().waitFor({ timeout: 45000 }).catch(() => {});
+    await p.waitForFunction(() => !/reading…/.test(document.querySelector('[data-testid="models-opening-read"]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
+  }
   const tb = await p.locator(`[data-testid="widgets-image-${tab}"]`).first().boundingBox().catch(() => null);
   await open();
   const items = await p.evaluate((tab) => Array.from(document.querySelectorAll(`[data-testid="widgets-image-menu-${tab}"] [data-testid^="widgets-image-item-"]`)).map((el) => {
