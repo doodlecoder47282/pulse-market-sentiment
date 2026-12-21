@@ -417,3 +417,22 @@ test("the Workspace is a tab of its own: its root plans only that tab, and every
   const wf = src(".github/workflows/quant-fixes.yml");
   for (const l of ["workspace keyboard move at 1024px:", "workspace saving states at 1024px:", "workspace phone arrange at 390px:"]) assert.ok(wf.includes(l), l);
 });
+
+// 2026-12-21, run 50816754997: the base build's sample server was compared seconds after it started while head's had
+// been warmed. Its first Models page had no pre-market read yet, so the Opening re-read card was 48 px shorter.
+test("a base-versus-head shard starts both sample servers together and warms both the same way", () => {
+  const wf = src(".github/workflows/quant-fixes.yml");
+  const head = wf.indexOf('node dist/index.cjs > "$DEMO_LOG"'), baseStart = wf.indexOf("PORT=5074"), t0 = wf.indexOf("SERVER_T0=$(date +%s)");
+  assert.ok(head > 0 && head < baseStart && baseStart < t0, "the base server starts beside the head's, before the shared start time is taken");
+  assert.equal(wf.split("PORT=5074").length, 2, "started once");
+  assert.match(wf, /PORT=5074 HOST=127\.0\.0\.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK"/, "on the same clock setting");
+  assert.equal(wf.split('for pth in "${WARM_PATHS[@]}"').length, 3, "one list of routes, read on both servers");
+  assert.match(wf, /WARM_PATHS=\([^)]*\/api\/models\/opening-read/);
+  assert.match(wf, /curl -s -o \/dev\/null -m 60 "\$BASE_DEMO_URL\$pth"/);
+  const scanAt = wf.indexOf('BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=');
+  assert.ok(wf.indexOf('"$BASE_DEMO_URL$pth"') < scanAt, "warmed before the scan");
+  // The scan's own account of a difference: it reads the anchors as the measures do, and never swallows its error.
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  assert.match(scan, /async function cmpDiag\(anchors\) \{[\s\S]{0,900}sel\.startsWith\("\^"\)/);
+  assert.doesNotMatch(scan, /evaluate\(cmpDiag, \w+\)\.catch\(\(\) => null\)/);
+});

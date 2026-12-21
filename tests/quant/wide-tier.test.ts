@@ -204,3 +204,9 @@ test("Part W4 gates chart labels, pinned blocks, table rows and line length with
   assert.match(scan, /if \(view === "workspace"\) \{[\s\S]{0,400}await p\.setViewportSize\(\{ width, height: Math\.max\(height, shotH\) \}\)/);
   assert.match(scan, /39-wide-view-\$\{view\}-\$\{width\}-\$\{tag\}\.png/);
 });
+
+test("a paragraph's own cap on the wide tier is marked important: index.css's rule for <main> p (110ch) outranks a utility", () => {
+  const ml = src("client/src/components/MLProjectionPanel.tsx");
+  assert.match(ml, /<p className="[^"]*3xl:!max-w-\[66ch\]" data-testid="text-ml-band-label">/);
+  assert.match(ml, /<span className="[^"]*3xl:max-w-\[66ch\]">\{verdictText\}<\/span>/, "a span is not under that rule");
+});

@@ -411,7 +411,14 @@ jobs:
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
           NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
+          # The base build (origin/main) starts with it, so the two sample servers a comparison reads are the same age.
+          if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
+            (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
+          fi
           SERVER_T0=$(date +%s)
+          # The data routes read once on each server before its first page. The opening re-read is among them: its first
+          # request starts the server's first read and answers without it.
+          WARM_PATHS=(/api/snapshot /api/trade-environment /api/regime /api/gamma-levels /api/models /api/models/opening-read /api/heatseeker /api/iv-rv /api/chain-audit /api/edgelab/briefing "/api/heatmap/thermal?symbol=%24SPX&greek=gex" "/api/odte/map?symbol=%24SPX" /api/flow/preview)
           # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
           # it (its screenshot step installed 1.48.2 before every later browser step).
           for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
@@ -643,7 +650,7 @@ jobs:
           else
             # A shard without the API checks still gives the browser the warm sample edition it always had: the data
             # routes read once, and the server up at least 45 s (the API checks' own wait) before the first page.
-            for pth in /api/snapshot /api/trade-environment /api/regime /api/gamma-levels /api/models /api/heatseeker /api/iv-rv /api/chain-audit /api/edgelab/briefing "/api/heatmap/thermal?symbol=%24SPX&greek=gex" "/api/odte/map?symbol=%24SPX" /api/flow/preview; do
+            for pth in "${WARM_PATHS[@]}"; do
               curl -s -o /dev/null -m 60 "$B$pth" || true
             done
             left=$((45 - ($(date +%s) - SERVER_T0)))
@@ -1462,8 +1469,18 @@ jobs:
           # head-only checks.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
-            (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
+            # Started with the head's server, above; warmed here as the head's was (the same routes, up at least 45 s).
+            # Unwarmed, it was compared seconds after it started: on 2026-12-21 its first Models page had no pre-market
+            # read yet and the Opening re-read card was 48 px shorter than head's, with no change of layout.
             for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5074/api/health >/dev/null 2>&1 && BASE_DEMO_URL=http://127.0.0.1:5074 && break; sleep 1; done
+          fi
+          if [ -n "$BASE_DEMO_URL" ]; then
+            for pth in "${WARM_PATHS[@]}"; do
+              curl -s -o /dev/null -m 60 "$BASE_DEMO_URL$pth" || true
+            done
+            left=$((45 - ($(date +%s) - SERVER_T0)))
+            if [ "$left" -gt 0 ]; then sleep "$left"; fi
+            echo "base sample edition warmed: ${#WARM_PATHS[@]} routes read, up $(($(date +%s) - SERVER_T0)) s, the same age as the head's"
           fi
           echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
           ;; esac
