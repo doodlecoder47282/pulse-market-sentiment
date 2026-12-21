@@ -3993,6 +3993,35 @@ if (PARTS.has("W")) {
   } catch (e) { failed = true; console.log(`FAIL workspace owner review checks at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 
+// Review of #380: on the Flow preset (sample data) no full-width empty band stands between panels. Since #384 Flow
+// alerts opens on "Abnormal only" and the unusual-activity rows on "None flagged"; drawn to their content, the two cards
+// left about 200 px of empty board across the page above Options flow. Every panel is drawn (the window grown to the
+// board); a band is a run of the board's height that no drawn card covers, over WS_BAND_MAX px.
+const WS_BAND_MAX = 40;
+if (PARTS.has("W")) for (const [width, height] of [[1440, 900], [1920, 1080]]) {
+  let ctx = null;
+  try {
+    const o = await wsOpen({ width, height });
+    ctx = o.ctx;
+    await wsPick(o.p, "preset-flow");
+    const r = await wsWhole(o.p, () => o.p.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((el) => { const b = el.getBoundingClientRect(); return { key: el.getAttribute("data-panel-key"), top: b.top + scrollY, bottom: b.bottom + scrollY }; }).sort((a, b) => a.top - b.top);
+      const bands = [];
+      let reach = cards.length ? cards[0].bottom : 0, above = cards.length ? cards[0].key : "";
+      for (const c of cards.slice(1)) {
+        if (c.top - reach > 0) bands.push({ px: Math.round(c.top - reach), above, below: c.key });
+        if (c.bottom > reach) { reach = c.bottom; above = c.key; }
+      }
+      return { n: cards.length, bands };
+    }));
+    const bad = r.bands.filter((x) => x.px > WS_BAND_MAX);
+    const ok = r.n >= 5 && bad.length === 0;
+    console.log(`${ok ? "PASS" : "FAIL"} workspace Flow preset with no empty band at ${width}px: ${r.n} panels; gaps across the board ${r.bands.map((x) => `${x.px} px under ${x.above}`).join(", ") || "none"}; over ${WS_BAND_MAX} px: ${bad.length}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL workspace Flow preset with no empty band at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
 if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsRows, null, 1));
 
 // ── Part W2: Customize on the fixed tabs (HMDI-3, docs/HMDI_FRAMEWORK.md section 4) ───────────────────────────

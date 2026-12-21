@@ -262,6 +262,9 @@ function placeAt(items: readonly Item[], id: string, target: Rect, min: Size, co
     const d = moved.y + moved.h - top;
     const blk = base.map((i) => (i.id === id ? { ...moved } : i.y >= top || hitIds.has(i.id) ? { ...i, y: i.y + d } : { ...i }));
     if (ok(blk)) candidates.push(blk);
+    // The same, leaving in place what ends above the drop (a short panel beside a tall one the drop lands on).
+    const blk2 = base.map((i) => (i.id === id ? { ...moved } : hitIds.has(i.id) || (i.y >= top && i.y + i.h > moved.y) ? { ...i, y: i.y + d } : { ...i }));
+    if (ok(blk2)) candidates.push(blk2);
   }
   // The push: what it lands on goes straight down, and so on.
   const push = base.map((i) => (i.id === id ? { ...moved } : { ...i }));
