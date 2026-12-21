@@ -205,6 +205,8 @@ interface CloneState {
   caveats: Array<{ text: string; el: HTMLElement }>;
   /** How much wider a box that scrolls sideways may make the card when it is opened (up to a chat's width). */
   roomX: number;
+  /** Rows replaced by something shorter (a control row's chips): the boxes around them lose their set heights. */
+  loose: HTMLElement[];
 }
 
 /** Logical twins of the physical properties (the cards are written left to right, so the physical ones say it all). */
@@ -346,13 +348,7 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
     if ((dx || dy) && c.nodeType === Node.ELEMENT_NODE && ch.nodeType === Node.ELEMENT_NODE) scrolled(c as HTMLElement, ch as Element, dx, dy);
     kids.push({ o: ch, c });
   }
-  // A chart card's picture leads with its chart: what is marked to follow the chart (its level banner) goes after it.
-  const marked = (k: { o: Node }, a: string) => k.o.nodeType === Node.ELEMENT_NODE && (k.o as Element).hasAttribute(a);
-  const chartAt = kids.findIndex((k) => marked(k, "data-bc-image-chart"));
-  if (chartAt > 0) {
-    const later = kids.slice(0, chartAt).filter((k) => marked(k, "data-bc-image-after-chart"));
-    if (later.length) { const rest = kids.filter((k) => !later.includes(k)); rest.splice(rest.indexOf(kids[chartAt]) + 1, 0, ...later); kids.splice(0, kids.length, ...rest); }
-  }
+  chartFirst(kids);
   for (const k of kids) copy.appendChild(k.c);
   // A box drawn as it stands that hides more to its right fades out at its right edge, so a cut column reads as more
   // to scroll to and not as a broken table.
@@ -368,6 +364,18 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   return copy;
 }
 
+/** A chart card's picture leads with its chart: what is marked to follow the chart (its level banner) goes after it. */
+function chartFirst<T extends { o: Node }>(kids: T[]): void {
+  const marked = (k: T, a: string) => k.o.nodeType === Node.ELEMENT_NODE && (k.o as Element).hasAttribute(a);
+  const chartAt = kids.findIndex((k) => marked(k, "data-bc-image-chart"));
+  if (chartAt <= 0) return;
+  const later = kids.slice(0, chartAt).filter((k) => marked(k, "data-bc-image-after-chart"));
+  if (!later.length) return;
+  const rest = kids.filter((k) => !later.includes(k));
+  rest.splice(rest.indexOf(kids[chartAt]) + 1, 0, ...later);
+  kids.splice(0, kids.length, ...rest);
+}
+
 /** A control row drawn as one line of what is chosen in it (pressed, selected or active controls, a select's choice). */
 function controlChips(el: Element, st: CloneState): HTMLElement | null {
   const on: string[] = [];
@@ -377,6 +385,7 @@ function controlChips(el: Element, st: CloneState): HTMLElement | null {
   if (!on.length) return null;
   st.families.add("dm sans");
   const row = document.createElement("div");
+  st.loose.push(row);
   row.setAttribute("style", `display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px;font:600 12px/1.2 ${SANS};letter-spacing:0.02em`);
   for (const t of on) {
     const chip = document.createElement("span");
@@ -773,14 +782,18 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W - (bareOf(shown[0]) ? PAD * 2 : 0)) : null;
   const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
-  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0) };
+  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0), loose: [] };
   let root: HTMLElement;
   // Whether the card has padding and an edge of its own (read while its reflow frame is still there).
   let bare = false;
   try {
     const src = rf ? rf.cards : shown;
     bare = bareOf(src[0]);
-    const parts = src.map((n, i) => {
+    // A card drawn as several nodes (a bare stack's parts) leads with its chart too.
+    const order = src.map((o, i) => ({ o: o as Node, i }));
+    chartFirst(order);
+    const parts = order.map(({ o, i }) => {
+      const n = o as HTMLElement;
       const c = cloneTree(n, st, null) as HTMLElement | null;
       if (!c) return null;
       // The card at the top left of the picture, wherever it sat on the page.
@@ -802,6 +815,8 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // Opened boxes: every box between them and the card grows with them.
   const grow = (el: HTMLElement | null, f: (x: HTMLElement) => void) => { for (let p = el; p; p = p.parentElement) { f(p); if (p === root) break; } };
   for (const el of st.openY) grow(el.parentElement, (p) => { p.style.height = "auto"; p.style.maxHeight = "none"; });
+  // A control row drawn as one line of chips: the boxes around it lose the height its buttons gave them.
+  for (const el of st.loose) grow(el.parentElement, (p) => { p.style.height = "auto"; p.style.minHeight = "0px"; });
   let extraW = 0;
   const wideBoxes = new Map<HTMLElement, number>();
   for (const { el, extra } of st.openX) grow(el, (p) => wideBoxes.set(p, Math.max(wideBoxes.get(p) ?? 0, extra)));
