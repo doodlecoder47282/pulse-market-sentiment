@@ -9,7 +9,7 @@ import { fullDate } from "@shared/fullDate";
 import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
 import { structureDetailLines, structureLine, structuresStateLine, STRUCTURE_RULES, type StructuresView } from "@shared/structures";
-import { StructuresList } from "@/components/flow/StructuresList";
+import { StructuresByHorizon, StructuresList } from "@/components/flow/StructuresList";
 import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
 
 const FACE = 5;
@@ -44,7 +44,7 @@ export default function StructuresPanel({ ticker, instanceId, size }: PanelProps
       ) : stateLine ? (
         <p className="text-[13px] leading-snug text-foreground/90" data-testid="structures-state-text">{stateLine}</p>
       ) : (
-        <StructuresList rows={face.slice(0, FACE)} testId="structures-panel-list" />
+        <StructuresByHorizon rows={face} per={3} testId="structures-panel-list" />
       )}
       {v && (
         <CardDetails
@@ -60,7 +60,7 @@ export default function StructuresPanel({ ticker, instanceId, size }: PanelProps
           }}
           aiExtra={v.rows.map((x) => `Structure${x.face ? "" : " (Details only)"}: ${structureLine(x)}`)}
         >
-          {face.length > FACE && <StructuresList rows={face.slice(FACE)} testId="structures-panel-more" />}
+          {face.length > 0 && <StructuresList rows={face} testId="structures-panel-more" />}
           {off.length > 0 && <StructuresList rows={off} testId="structures-panel-off" />}
         </CardDetails>
       )}

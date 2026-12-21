@@ -9,6 +9,8 @@ import { fullDate } from "@shared/fullDate";
 import { strikeText, monthDay } from "@shared/flowRead";
 import { basisText, deltaLine, eachText, kindText, netLine, oiChip, structureHeader, type Structure } from "@shared/structures";
 import { SideTag, QuietTag } from "./FlowBits";
+import { byHorizon } from "@shared/bigOrders";
+import { etDate } from "@shared/exchangeCalendar";
 import "./flow.css";
 
 const ink = (t: "C" | "P") => (t === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]");
@@ -71,6 +73,31 @@ export function StructureCard({ s }: { s: Structure }) {
       </div>
       {s.why && <div className="mt-1 text-[12px] leading-5 text-muted-foreground" data-testid="structure-why">Details only: {s.why}</div>}
     </li>
+  );
+}
+
+/**
+ * The structures grouped by horizon, the largest first in each (owner review, Dec 20, 2026, R-C8: "large long-dated
+ * spreads, grouped, the biggest per horizon"). A structure goes by its latest leg's expiry; empty horizons are left out.
+ */
+export function StructuresByHorizon({ rows, per = 2, day, testId = "structures-horizons" }: { rows: Structure[]; per?: number; day?: string; testId?: string }) {
+  const groups = byHorizon([], rows, day ?? etDate(), per).filter((g) => g.structures.length);
+  const all = byHorizon([], rows, day ?? etDate(), 1e6);
+  return (
+    <div className="space-y-3" data-testid={testId}>
+      {groups.map((g) => {
+        const n = all.find((x) => x.id === g.id)?.structures.length ?? g.structures.length;
+        return (
+          <section key={g.id} className="space-y-1.5" data-testid={`${testId}-${g.id}`} data-count={n}>
+            <header className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border/30 pb-1">
+              <span className="min-w-0 truncate"><span className="text-[13px] font-semibold text-foreground">{g.label}</span><span className="ml-1.5 text-[11px] tabular-nums text-muted-foreground">{g.span}</span></span>
+              <span className="flex-none text-[12px] tabular-nums text-muted-foreground">{n > g.structures.length ? `${g.structures.length} of ${n}` : n}</span>
+            </header>
+            <StructuresList rows={g.structures} testId={`${testId}-${g.id}-list`} />
+          </section>
+        );
+      })}
+    </div>
   );
 }
 

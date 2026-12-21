@@ -26,7 +26,7 @@ import { structureLine, structuresStateLine, STRUCTURE_RULES } from "@shared/str
 import { largestKeys, repeatCounts, repeatTag } from "@shared/flowRead";
 import { etDate } from "@shared/exchangeCalendar";
 import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
-import { StructuresList } from "@/components/flow/StructuresList";
+import { StructuresByHorizon, StructuresList } from "@/components/flow/StructuresList";
 import { BigOrdersBody, useBigOrders } from "@/components/flow/BigOrders";
 
 /** The Active Flow reply for a ticker; the chart's overlays read the same one (same key, one fetch). */
@@ -344,7 +344,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           {structText ? (
             <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-structures-state-text">{structText}</p>
           ) : (
-            <StructuresList rows={structs.slice(0, FACE_ROWS)} testId="flow-structures-list" />
+            <StructuresByHorizon rows={structs} per={2} day={etDate(r.readAtMs)} testId="flow-structures-list" />
           )}
           <CardDetails
             id="chart-flow-structures"
@@ -359,7 +359,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             }}
             aiExtra={r.structures.rows.map((x) => `Structure${x.face ? "" : " (Details only)"}: ${structureLine(x)}`)}
           >
-            {structs.length > FACE_ROWS && <StructuresList rows={structs.slice(FACE_ROWS)} testId="flow-structures-more" />}
+            {structs.length > 0 && <StructuresList rows={structs} testId="flow-structures-more" />}
             {r.structures.rows.some((x) => !x.face) && <StructuresList rows={r.structures.rows.filter((x) => !x.face)} testId="flow-structures-off" />}
           </CardDetails>
         </Card>
