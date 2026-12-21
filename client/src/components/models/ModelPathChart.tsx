@@ -497,7 +497,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   return (
     <div className="min-w-0" data-testid="batcave-chart-block">
-      <div ref={ref} className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
+      <div ref={ref} data-bc-chart-host="" className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
             No paths to draw. The model sent no price or no path for this view.

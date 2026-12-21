@@ -524,7 +524,10 @@ async function pageFontsReady(): Promise<void> {
 export const REFLOW_W = 440;
 const REFLOW_MIN = 450;
 /** The page's charts that redraw at their box's width: recharts' responsive box and the lightweight-charts card. */
-const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight'], [data-bc-chart-host]";
+const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight'], div.bc-chart, [data-bc-chart-host]";
+/** How far past the frame's edge a card may reach and still count as fitting: an open section's edge light sits 8 px
+ *  outside its box (margin-inline -8px), as it does on the page; the picture pads a bare card by more than that. */
+const FIT_SLACK = 16;
 
 interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number; width: number }
 /** Why the last card could not be laid out again (the widest thing that held it wide), for the scan. */
@@ -655,7 +658,7 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
     const hostCopies = cards.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>(CHART_HOSTS)));
     const hostStyle = hostCopies.map((h) => h.getAttribute("style"));
     for (const h of hostCopies) h.style.setProperty("overflow", "hidden", "important");
-    const tooWide = () => cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4);
+    const tooWide = () => cards.some((c) => c.scrollWidth > w + FIT_SLACK || c.getBoundingClientRect().width > w + 4);
     let wider = tooWide();
     if (wider) {
       // Once more with what the page fixes in px allowed to shrink (a table's min-content, an SVG's set width).
@@ -664,7 +667,7 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
       doc.head.appendChild(st);
       await frameTick();
       wider = tooWide();
-      if (wider) reflowWhy = widest(cards.find((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4) ?? cards[0], w);
+      if (wider) reflowWhy = widest(cards.find((c) => c.scrollWidth > w + FIT_SLACK || c.getBoundingClientRect().width > w + 4) ?? cards[0], w + FIT_SLACK - 4);
     }
     hostCopies.forEach((h, i) => { const v = hostStyle[i]; if (v == null) h.removeAttribute("style"); else h.setAttribute("style", v); });
     if (wider) { done(); return null; }
