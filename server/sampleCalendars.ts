@@ -10,10 +10,17 @@
 // same parsers the live edition uses, like the sample insider filings (server/insiderSample.ts, server/fixtures/sec).
 //
 // Dates: each fixture is a four-week template block, Monday 2026-11-30 to Friday 2026-12-25 (Eastern). A date maps
-// to the template day 28*k days before it (same weekday, same place in the block), so the sample always has a full
-// calendar around today, and the output is a function of the Eastern date alone (the demo clock moves it with the
-// rest of the sample). A copy that lands on a market holiday is dropped. Release titles carry the reference period
-// of the date they land on ({REF_MONTH}: the month before; {REF_QUARTER}: the quarter before).
+// to the template day 28*k days before it (same weekday, same place in the block), so the sample has a full calendar
+// around every date, and the fixture rows are a function of the Eastern date alone (the demo clock moves it with the
+// rest of the sample). What a page shows still depends on the hour: the news calendar keeps events from six hours
+// back, so a morning release drops off the list later in the day, as it does in the live edition. A copy that lands
+// on a market holiday is dropped. Release titles carry the reference period of the date they land on ({REF_MONTH}:
+// the month before; {REF_MONTH2}: two months before, for JOLTS and trade; {REF_QUARTER}: the quarter before;
+// {GDP_ESTIMATE}: Advance, Second or Third by the month of the quarter).
+//
+// Every row is marked as a sample where it shows: calendar events carry sample: true and "(sample fixture)" after
+// the source name, the source panel names each fixture source "(sample fixture)", and earnings rows are sample
+// dates with no figures (no EPS forecast, estimate count or market cap).
 //
 // The live and investor editions never call anything here (each reader checks isSampleEdition() first).
 // Imports stay light (no database, no network package) so tests load it directly.
@@ -61,8 +68,11 @@ export function fillPeriod(text: string, iso: IsoDate): string {
   const qy = q === 0 ? y - 1 : y;
   return text
     .replace(/\{REF_MONTH\}/g, `${MONTHS[pm]} ${py}`)
+    .replace(/\{REF_MONTH2\}/g, `${MONTHS[(m + 10) % 12]} ${m <= 1 ? y - 1 : y}`)
     .replace(/\{REF_MON\}/g, `${MONTHS[pm].slice(0, 3)}/${py}`)
-    .replace(/\{REF_QUARTER\}/g, `${QUARTERS[pq]} Quarter ${qy}`);
+    .replace(/\{REF_QUARTER\}/g, `${QUARTERS[pq]} Quarter ${qy}`)
+    // GDP: the advance estimate in the first month of a quarter, then the second and third (BEA's usual order).
+    .replace(/\{GDP_ESTIMATE\}/g, ["Advance", "Second", "Third"][m % 3]);
 }
 
 // ── Fixture files ──────────────────────────────────────────────────────────
@@ -168,3 +178,12 @@ export function sampleTreasuryJson(nowMs: number = Date.now()): { data: any[] } 
 
 /** The reason shown where the sample edition skips a third-party source (headlines, posts, CNN, SEC feeds). */
 export const SAMPLE_NOT_READ = "not read in the sample edition (it makes no network requests)";
+
+/** The mark on every fixture row and source where it shows. */
+export const SAMPLE_FIXTURE = "sample fixture";
+/** A calendar row from a fixture: the source says so, and sample: true. */
+export function markSample<T extends { source: string }>(e: T): T & { sample: true } {
+  return { ...e, source: e.source.includes(SAMPLE_FIXTURE) ? e.source : `${e.source} (${SAMPLE_FIXTURE})`, sample: true };
+}
+/** The news sources the sample edition answers from fixtures. */
+export const SAMPLE_FIXTURE_SOURCE_IDS: readonly string[] = ["bls_calendar", "bea_calendar", "nasdaq_econ", "treasury_auctions"];

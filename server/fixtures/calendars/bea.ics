@@ -6,12 +6,12 @@ X-WR-TIMEZONE:US-Eastern
 BEGIN:VEVENT
 UID:sample-bea-trade
 DTSTART;TZID=US-Eastern:20261203T083000
-SUMMARY:U.S. International Trade in Goods and Services, {REF_MONTH}
+SUMMARY:U.S. International Trade in Goods and Services, {REF_MONTH2}
 END:VEVENT
 BEGIN:VEVENT
 UID:sample-bea-gdp
 DTSTART;TZID=US-Eastern:20261222T083000
-SUMMARY:Gross Domestic Product (Third Estimate), {REF_QUARTER}
+SUMMARY:Gross Domestic Product ({GDP_ESTIMATE} Estimate), {REF_QUARTER}
 END:VEVENT
 BEGIN:VEVENT
 UID:sample-bea-pio

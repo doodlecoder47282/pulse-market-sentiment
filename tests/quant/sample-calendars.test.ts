@@ -48,6 +48,93 @@ test("sample: the template block maps every date to the same weekday in the bloc
     assert.ok(t >= SAMPLE_BLOCK_START && t < addDays(SAMPLE_BLOCK_START, 28), d);
   }
   assert.equal(fillPeriod("CPI for {REF_MONTH}; {REF_QUARTER}; {REF_MON}", "2027-01-13"), "CPI for December 2026; Fourth Quarter 2026; Dec/2026");
+  // JOLTS and trade lag two months; GDP rotates advance, second, third by the month of the quarter.
+  assert.equal(fillPeriod("JOLTS for {REF_MONTH2}", "2026-12-01"), "JOLTS for October 2026");
+  assert.equal(fillPeriod("{REF_MONTH2}", "2027-01-05"), "November 2026");
+  assert.equal(fillPeriod("{REF_MONTH2}", "2027-02-02"), "December 2026");
+  assert.equal(fillPeriod("{GDP_ESTIMATE} Estimate, {REF_QUARTER}", "2027-01-28"), "Advance Estimate, Fourth Quarter 2026");
+  assert.equal(fillPeriod("{GDP_ESTIMATE}", "2027-02-25"), "Second");
+  assert.equal(fillPeriod("{GDP_ESTIMATE}", "2026-12-22"), "Third");
+});
+
+test("sample: reference periods on the fixture titles", () => {
+  const bls = sampleIcsEvents("bls.ics", MON);
+  const bea = sampleIcsEvents("bea.ics", MON);
+  const on = (list: typeof bls, day: string, re: RegExp) => list.find((e) => etDate(e.startMs) === day && re.test(e.summary))?.summary;
+  assert.equal(on(bls, "2026-12-01", /^Job Openings/), "Job Openings and Labor Turnover Survey for October 2026");
+  assert.equal(on(bls, "2026-12-10", /^Consumer Price/), "Consumer Price Index for November 2026");
+  assert.equal(on(bea, "2026-12-03", /International Trade/), "U.S. International Trade in Goods and Services, October 2026");
+  // GDP is not "Third Estimate" every four weeks.
+  const gdp = sampleIcsEvents("bea.ics", Date.parse("2027-03-01T15:00:00Z")).filter((e) => /^Gross Domestic Product/.test(e.summary)).map((e) => e.summary.replace(/\), .*/, ")"));
+  assert.ok(new Set(gdp).size >= 2, gdp.join("; "));
+  for (const e of [...bls, ...bea]) assert.doesNotMatch(e.summary, /\{[A-Z_0-9]+\}/, e.summary);
+});
+
+test("sample: every fixture row and source is marked as a sample where it shows", async () => {
+  const news = await asSample(MON, () => buildNewsSnapshot());
+  const fixture = news.calendar.filter((e) => ["bls_calendar", "bea_calendar", "nasdaq_econ", "treasury_auctions"].includes(String(e.sourceId)));
+  assert.ok(fixture.length > 20);
+  for (const e of fixture) {
+    assert.equal(e.sample, true, e.id);
+    assert.match(e.source, /\(sample fixture\)$/, e.id);
+  }
+  for (const id of ["bls_calendar", "bea_calendar", "nasdaq_econ", "treasury_auctions"]) {
+    const st = news.sources.find((x) => x.id === id)!;
+    assert.equal(st.sample, true, id);
+    assert.match(st.name, /\(sample fixture\)$/, id);
+    assert.match(String(st.reason), /sample fixture/, id);
+  }
+  // The Trade Desk "Scheduled releases today" row (eventsOnEtDate): each sample release says so.
+  const today = eventsOnEtDate(news.calendar, "2026-12-21");
+  assert.ok(today.length > 0);
+  for (const ev of today) assert.match(ev.label, /\(sample\)$/, ev.label);
+  // A live row (no sample flag) is unchanged.
+  assert.equal(eventsOnEtDate([{ kind: "ECON", title: "Consumer Price Index for November 2026", when: Math.floor(MON / 1000), whenLabel: "x", importance: "HIGH", family: "CPI" }], "2026-12-21")[0].label, "CPI");
+  // The Models events (econ-week): every fixture chip's long title and source say so.
+  const week = await asSample(MON, () => buildEconWeek("2026-12-21"));
+  const chips = week.days.flatMap((d) => d.events).filter((c) => c.kind !== "FOMC" && !c.estimated);
+  assert.ok(chips.length > 5);
+  for (const c of chips) {
+    if (c.source === "Federal Reserve schedule (hardcoded copy)") continue;
+    assert.equal(c.sample, true, c.id);
+    assert.match(c.longTitle, / · sample fixture$/, c.id);
+  }
+  assert.ok(week.sources!.filter((s) => s.name !== "Cadence rule (estimate)").every((s) => /\(sample fixture\)$/.test(s.name)));
+  assert.match(week.source, /^sample fixtures: /);
+});
+
+test("sample: earnings rows are sample dates with no figures", async () => {
+  const raw = JSON.parse(readFileSync("server/fixtures/calendars/nasdaq-earnings.json", "utf8"));
+  for (const [day, rows] of Object.entries(raw)) {
+    if (day === "_about") continue;
+    for (const r of rows as any[]) {
+      assert.equal(r.sample, true, r.symbol);
+      assert.match(r.name, /\(sample date\)$/, r.symbol);
+      for (const f of ["epsForecast", "noOfEsts", "marketCap", "lastYearEPS", "lastYearRptDt"]) assert.equal(r[f], "", `${r.symbol} ${f}`);
+    }
+  }
+  const e = await asSample(MON + 86_400_000 * 30, () => getEarnings("monthly"));
+  const rows = e.weeks.flatMap((w) => w.days.flatMap((d) => d.rows));
+  assert.ok(rows.length > 0);
+  for (const r of rows) {
+    assert.equal(r.epsForecast, null);
+    assert.equal(r.numEstimates, null);
+    assert.equal(r.marketCap, null);
+    assert.match(r.company, /\(sample date\)$/);
+  }
+});
+
+test("sample: no hardcoded CPI or jobs-report rows beside the fixture ones", async () => {
+  for (const at of [MON, Date.parse("2027-04-14T15:00:00Z"), Date.parse("2027-08-03T15:00:00Z")]) {
+    const news = await asSample(at, () => buildNewsSnapshot());
+    const fam = news.calendar.filter((e) => e.kind === "ECON" && (e.family === "CPI" || e.family === "NFP"));
+    assert.ok(fam.length > 0);
+    for (const e of fam) assert.equal(e.sample, true, `${e.id} ${e.source}`);
+    assert.ok(!news.calendar.some((e) => e.tier === "computed" && e.kind === "ECON"), "no computed ECON row in the sample");
+    // One CPI per 28-day copy of the block: never two within three weeks.
+    const cpiDays = [...new Set(fam.filter((e) => e.family === "CPI").map((e) => etDate(e.when * 1000)))].sort();
+    for (let i = 1; i < cpiDays.length; i++) assert.ok(Date.parse(cpiDays[i]) - Date.parse(cpiDays[i - 1]) >= 21 * 86_400_000, cpiDays.join(", "));
+  }
 });
 
 test("sample: the BLS, BEA, Nasdaq and Treasury readers make no network call", async () => {

@@ -6,7 +6,7 @@ X-WR-TIMEZONE:US-Eastern
 BEGIN:VEVENT
 UID:sample-bls-jolts
 DTSTART;TZID=US-Eastern:20261201T100000
-SUMMARY:Job Openings and Labor Turnover Survey for {REF_MONTH}
+SUMMARY:Job Openings and Labor Turnover Survey for {REF_MONTH2}
 END:VEVENT
 BEGIN:VEVENT
 UID:sample-bls-empsit

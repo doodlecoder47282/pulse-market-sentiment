@@ -29,7 +29,7 @@ import {
   readEdgarCurrent8K, readEdgarWatchlist, readNasdaqEcon, type SourceRead,
 } from "./sources/official";
 import { tierItems, mergeTiered, mergeEconEvents, type TieredItem } from "./sources/merge";
-import { isSampleEdition, SAMPLE_NOT_READ } from "./sampleCalendars";
+import { isSampleEdition, markSample, SAMPLE_FIXTURE, SAMPLE_FIXTURE_SOURCE_IDS, SAMPLE_NOT_READ } from "./sampleCalendars";
 import { classifyRelease, familyOfEventName, auctionPlacementEt, auctionImportance, type IcsEvent, type EdgarFiling } from "./sources/parse";
 
 export type NewsTopic = "FED" | "INFLATION" | "JOBS" | "GROWTH" | "GEO" | "EARNINGS" | "RATES" | "OIL" | "OTHER";
@@ -86,6 +86,8 @@ export interface CalendarEvent {
   sourceUrl?: string;
   /** join key for one release across sources (CPI, NFP, GDP, ...) */
   family?: string | null;
+  /** Sample edition: the row comes from a written fixture (server/sampleCalendars.ts); the source name says so too. */
+  sample?: boolean;
 }
 
 export interface FilingItem {
@@ -707,27 +709,38 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
   ]);
 
   const statuses: SourceStatus[] = [...head.statuses];
+  // Sample edition: the calendars come from fixtures (server/sampleCalendars.ts); each row and source says so.
+  const sample = isSampleEdition();
+  const mark = <T extends { source: string }>(list: T[]): T[] => (sample ? list.map(markSample) : list);
   const pushStatus = (id: string, r: SourceRead<unknown>, items: Array<{ publishedMs: number | null }>, reason?: string) => {
     const st = sourceStatus(id, r, items, nowMs);
     if (reason && st.state === "ok") { st.state = "partial"; st.reason = reason; }
+    if (sample && SAMPLE_FIXTURE_SOURCE_IDS.includes(id)) {
+      st.name = `${st.name} (${SAMPLE_FIXTURE})`;
+      st.sample = true;
+      st.reason = st.reason ?? `${SAMPLE_FIXTURE}: written sample rows, not read from the source`;
+    }
     statuses.push(st);
   };
 
   // Official calendars
-  const blsEvents = bls.value ? officialReleaseEvents("bls_calendar", bls.value, fromMs, toMs) : [];
-  const beaEvents = bea.value ? officialReleaseEvents("bea_calendar", bea.value, fromMs, toMs) : [];
+  const blsEvents = mark(bls.value ? officialReleaseEvents("bls_calendar", bls.value, fromMs, toMs) : []);
+  const beaEvents = mark(bea.value ? officialReleaseEvents("bea_calendar", bea.value, fromMs, toMs) : []);
   pushStatus("bls_calendar", bls, blsEvents.map((e) => ({ publishedMs: null })));
   pushStatus("bea_calendar", bea, beaEvents.map((e) => ({ publishedMs: null })));
-  const treasEvents = treas.value ? treasuryAuctionEvents(treas.value) : [];
+  const treasEvents = mark(treas.value ? treasuryAuctionEvents(treas.value) : []);
   pushStatus("treasury_auctions", treas, treasEvents.map(() => ({ publishedMs: null })));
   const nasdaqVal = nasdaq.value;
-  const nasdaqEvents = nasdaqVal ? nasdaqEconEvents(nasdaqVal.rows) : [];
+  const nasdaqEvents = mark(nasdaqVal ? nasdaqEconEvents(nasdaqVal.rows) : []);
   pushStatus("nasdaq_econ", nasdaq, nasdaqEvents.map(() => ({ publishedMs: null })),
     nasdaqVal && nasdaqVal.failedDays ? `${nasdaqVal.failedDays} of ${nasdaqDays.length} days failed` : undefined);
 
   // ECON merge: official BLS/BEA set the time; Nasdaq consensus folds in;
   // hardcoded/estimated CPI/NFP rows drop when the official schedule has them.
-  const volEcon = volEvents.filter((e) => e.kind === "ECON");
+  // The sample's fixture calendar carries CPI and the jobs report itself, every 28 days: the hardcoded copies of the
+  // real schedule (server/volCalendar.ts) would stand beside them on other dates (three CPIs in a month), so the
+  // sample leaves them out. The live edition keeps them, dropped by the merge where the official calendar has them.
+  const volEcon = sample ? [] : volEvents.filter((e) => e.kind === "ECON");
   const volOther = volEvents.filter((e) => e.kind !== "ECON");
   const econ = mergeEconEvents<CalendarEvent>([...blsEvents, ...beaEvents], [...nasdaqEvents, ...volEcon]);
   const calendar: CalendarEvent[] = [
@@ -735,7 +748,7 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
     ...econ,
     ...treasEvents,
     ...buildMarketStructureEvents(new Date(nowMs), 6),
-    ...earningsEvents,
+    ...mark(earningsEvents),
   ];
 
   // SEC filings
