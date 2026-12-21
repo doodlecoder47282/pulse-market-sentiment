@@ -6845,7 +6845,19 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       const rows = Array.from(root.querySelectorAll('[data-testid="structure-row"]')).filter(shown).map((r) => ({ label: r.getAttribute("aria-label") || "", tier: (r.querySelector('[data-testid="structure-tier"]')?.textContent || "").trim() }));
       const chips = Array.from(root.querySelectorAll('[data-testid="contract-chip"]')).filter(shown).length;
       const bigCard = root.querySelector('[data-card="chart-flow-big-orders"]');
-      return { rows, chips, card: !!root.querySelector('[data-card="chart-flow-structures"]'), big: bigCard ? { rows: bigCard.querySelectorAll('[data-testid="big-orders-row"]').length, coverage: (bigCard.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(), state: bigCard.getAttribute("data-state") } : null, text: (root.innerText || "").replace(/\s+/g, " ") };
+      // Clipped cells (re-check of PR #384: "2:31 PI" at 1024, "OI penc" at 390): in the alerts and whales tables every
+      // cell drawn sits inside its box at the box's resting scroll, and no cell's own text runs past the cell.
+      const clipped = [];
+      for (const box of Array.from(root.querySelectorAll('[data-testid="flow-alerts-table-box"], [data-testid="flow-whales-table-box"]')).filter(shown)) {
+        box.scrollLeft = 0;
+        const br = box.getBoundingClientRect();
+        for (const c of Array.from(box.querySelectorAll("th, td")).filter(shown)) {
+          const r = c.getBoundingClientRect();
+          if (r.right > br.right + 1 || c.scrollWidth > c.clientWidth + 1) clipped.push(`${box.getAttribute("data-testid").replace("-table-box", "")}: "${(c.innerText || "").replace(/\s+/g, " ").trim().slice(0, 24)}" ${Math.round(r.left)}-${Math.round(r.right)} in ${Math.round(br.left)}-${Math.round(br.right)}`);
+        }
+        if (box.scrollWidth > box.clientWidth + 1) clipped.push(`${box.getAttribute("data-testid")} scrolls ${box.scrollWidth}>${box.clientWidth}`);
+      }
+      return { clipped, rows, chips, card: !!root.querySelector('[data-card="chart-flow-structures"]'), big: bigCard ? { rows: bigCard.querySelectorAll('[data-testid="big-orders-row"]').length, coverage: (bigCard.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(), state: bigCard.getAttribute("data-state") } : null, text: (root.innerText || "").replace(/\s+/g, " ") };
     });
     await shoot(p, sec, `${OUT}/42-flow-active-flow-${width}.png`).catch(() => {});
     await shoot(p, p.locator('[data-card="chart-flow-structures"]').first(), `${OUT}/42-flow-structures-active-${width}.png`).catch(() => {});
@@ -6872,6 +6884,8 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
     const afBig = !!af.big && /every expiry/.test(af.big.coverage);
     console.log(`${af.card && af.rows.length && af.chips > 0 && !afBanned && afBig ? "PASS" : "FAIL"} flow read active flow at ${width}px: Structures card ${af.card}, ${af.rows.length} rows (${af.rows.map((r) => r.label.replace(/^\S+ /, "")).slice(0, 3).join(" | ")}), ${af.chips} chips; Big orders card ${af.big ? `${af.big.rows} rows, "${af.big.coverage}"` : "missing"}${afBanned ? `, banned "${afBanned[0]}"` : ""}`);
     if (!(af.card && af.rows.length && af.chips > 0) || afBanned || !afBig) failed = true;
+    console.log(`${af.clipped.length ? "FAIL" : "PASS"} flow read active flow tables not clipped at ${width}px: ${af.clipped.length} clipped${af.clipped.length ? ` ${JSON.stringify(af.clipped.slice(0, 6))}` : ""}`);
+    if (af.clipped.length) failed = true;
     const cBad = [...w11Bad(copyWs), ...w11Bad(copyChart)];
     const copyChecks = { boardLong: copyWs.length > 200, chartLong: copyChart.length > 200, boardStructure: /Structure/.test(copyWs), chartStructure: /Structure: /.test(copyChart), chartInferred: /inferred/.test(copyChart), boardBigOrder: /Big order: /.test(copyWs), boardCoverage: /Read on every expiry today: \d+ of \d+ list tickers/.test(copyWs), noBanned: cBad.length === 0 };
     const copyMiss = Object.entries(copyChecks).filter(([, v]) => !v).map(([k]) => k);

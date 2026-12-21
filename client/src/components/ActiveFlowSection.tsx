@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
+import { etTimeLabel } from "@shared/etTime";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import {
   ageText, alertLine, closedText, compactUsd, darkBasisLine, darkStateChip, detailLines, headerLine, leftCell, levelDays, markCell,
@@ -74,7 +75,7 @@ function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu,
           {/* A note that wraps inside the sticky column (an expiry today or tomorrow, closed or rolled): never wider than it. */}
           {note && <div className="mt-0.5 max-w-[11.5rem] whitespace-normal text-[11px] leading-snug text-muted-foreground">{note}</div>}
           {/* On a phone the columns hidden there (premium, side, open interest, time) read here, under the chip. */}
-          {phoneLine && <div className="mt-1 flex max-w-[13.5rem] flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-[12px] text-muted-foreground sm:hidden" data-testid="flow-phone-line">{phoneLine}</div>}
+          {phoneLine && <div className="bc-ph-line mt-1 max-w-[13.5rem] flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-[12px] text-muted-foreground" data-testid="flow-phone-line">{phoneLine}</div>}
         </div>
       </div>
     </td>
@@ -97,23 +98,37 @@ const whaleRow = (symbol: string, w: WhaleRow, nowMs: number): FlowRow => ({ sym
  */
 function DataTable({ testId, heads, children, phoneHide = [] }: { testId: string; heads: string[]; children: ReactNode; phoneHide?: number[] }) {
   const box = useRef<HTMLDivElement | null>(null);
+  const table = useRef<HTMLTableElement | null>(null);
   const [more, setMore] = useState(false);
+  // Compact (a table with phoneHide columns only): under 640 px always (flow.css), and at any width where the full table
+  // would not fit its box (re-check of PR #384: the alerts' time column was cut at 1024 px). The full width is measured
+  // while the table is full, so the choice does not flip back and forth.
+  const [compact, setCompact] = useState(false);
+  const fullW = useRef(0);
+  const compactRef = useRef(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const check = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    const check = () => {
+      if (phoneHide.length && table.current) {
+        if (!compactRef.current) fullW.current = table.current.offsetWidth;
+        const next = fullW.current > el.clientWidth + 1;
+        if (next !== compactRef.current) { compactRef.current = next; setCompact(next); }
+      }
+      setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    };
     check();
     el.addEventListener("scroll", check, { passive: true });
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
     ro?.observe(el);
     return () => { el.removeEventListener("scroll", check); ro?.disconnect(); };
-  }, []);
+  }, [phoneHide.length]);
   return (
     <div className="relative">
-      <div ref={box} className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid={`${testId}-box`} data-word-budget="data" data-more={more ? "1" : "0"}>
-        <table className="w-max min-w-full border-collapse text-[13px]" data-testid={testId}>
+      <div ref={box} className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid={`${testId}-box`} data-word-budget="data" data-more={more ? "1" : "0"} data-compact={compact ? "1" : "0"}>
+        <table ref={table} className="w-max min-w-full border-collapse text-[13px]" data-testid={testId}>
           <thead>
-            <tr>{heads.map((h, i) => <th key={h} className={`${TH} ${i === 0 ? STICKY : ""} ${phoneHide.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>)}</tr>
+            <tr>{heads.map((h, i) => <th key={h} className={`${TH} ${i === 0 ? STICKY : ""} ${phoneHide.includes(i) ? "bc-ph-cell" : ""}`}>{h}</th>)}</tr>
           </thead>
           <tbody>{children}</tbody>
         </table>
@@ -138,15 +153,15 @@ function AlertRows({ rows, nowMs, symbol, iso, all }: { rows: AlertRow[]; nowMs:
           <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
             <ContractCell symbol={symbol} type={a.type} strike={a.strike} expiry={a.expiry} closed={closed} watched={watched}
               tags={<>{top.has(String(a.id)) && <QuietTag testId="flow-largest">largest</QuietTag>}{rep && <QuietTag testId="flow-repeat">{rep}</QuietTag>}</>}
-              phoneLine={<><span className={`${NUM} text-[13px] font-semibold text-foreground`} data-testid="flow-premium-phone">{compactUsd(a.premium)}</span><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /><span className={a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : ""}>{oiCell(a.oi)}</span><span className={NUM}>{whenText(a.detectedAt)}</span></>}
+              phoneLine={<><span className={`${NUM} text-[13px] font-semibold text-foreground`} data-testid="flow-premium-phone">{compactUsd(a.premium)}</span><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /><span className={a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : ""}>{oiCell(a.oi)}</span><span className={NUM}>{fullDate(etDate(a.detectedAt))}, {etTimeLabel(a.detectedAt)}</span></>}
               menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
-            <td className={`${TD} hidden text-right sm:table-cell`}>
+            <td className={`${TD} bc-ph-cell text-right`}>
               <div className={`${NUM} text-[13px] font-semibold`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</div>
               <SizeBar value={a.premium} max={max} type={a.type} className="mt-1 ml-auto w-16" />
             </td>
-            <td className={`${TD} hidden sm:table-cell`}><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /></td>
-            <td className={`${TD} hidden text-[12px] sm:table-cell ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
-            <td className={`${TD} hidden sm:table-cell`}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
+            <td className={`${TD} bc-ph-cell`}><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /></td>
+            <td className={`${TD} bc-ph-cell text-[12px] ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
+            <td className={`${TD} bc-ph-cell`}><div className={`${NUM} text-[12px]`}>{fullDate(etDate(a.detectedAt))}</div><div className="text-[11px] text-muted-foreground">{etTimeLabel(a.detectedAt)} · {ageText(a.detectedAt, nowMs)}</div></td>
           </tr>
         );
       })}
@@ -166,12 +181,18 @@ function WhaleRows({ rows, symbol, iso, nowMs }: { rows: WhaleRow[]; symbol: str
           <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"} data-occ={w.occ} data-expiry-note={w.expiryNote ?? ""} data-rolled={w.rolledTo ? "1" : "0"}>
             <ContractCell symbol={symbol} type={w.type} strike={w.strike} expiry={w.expiry} closed={closed} sub={`flagged ${fullDate(w.day)}`} watched={watched}
               note={w.expiryNote || outcome ? <>{w.expiryNote && <span className="text-foreground/85" data-testid="flow-expiry-note">{w.expiryNote}</span>}{w.expiryNote && outcome ? " · " : ""}{outcome && <span data-testid="flow-whale-outcome">{outcome}</span>}</> : undefined}
-              menu={<FlowRowMenu row={whaleRow(symbol, w, nowMs)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
-            <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
-            <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
-            <td className={`${TD} ${NUM}`}>{price2(w.entry)}</td>
-            <td className={`${TD} ${NUM} ${w.mark.stale ? "text-amber-700 dark:text-amber-300" : ""}`} title={w.mark.approx ? "last trade: no two-sided quote" : "mid of the latest quote"}>{markCell(w.mark)}{w.mark.stale ? <span className="ml-1 font-sans text-[11px]">stale</span> : null}</td>
-            <td className={`${TD} ${NUM}`}>{compactUsd(w.premium)}</td>
+              menu={<FlowRowMenu row={whaleRow(symbol, w, nowMs)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />}
+              phoneLine={<>
+                <span className={`${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-foreground"}`} data-testid="flow-left-phone">{/^\d/.test(leftCell(w.oi)) ? `${leftCell(w.oi)} left` : leftCell(w.oi) === "OI pend" ? "OI pending" : leftCell(w.oi)}</span>
+                <span className={NUM}>P&amp;L {pnlCell(w)}</span>
+                <span className={NUM}>{price2(w.entry)} → {markCell(w.mark)}{w.mark.stale ? " stale" : ""}</span>
+                <span className={`${NUM} font-semibold text-foreground`}>{compactUsd(w.premium)}</span>
+              </>} />
+            <td className={`${TD} ${NUM} bc-ph-cell ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
+            <td className={`${TD} ${NUM} bc-ph-cell ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
+            <td className={`${TD} ${NUM} bc-ph-cell`}>{price2(w.entry)}</td>
+            <td className={`${TD} ${NUM} bc-ph-cell ${w.mark.stale ? "text-amber-700 dark:text-amber-300" : ""}`} title={w.mark.approx ? "last trade: no two-sided quote" : "mid of the latest quote"}>{markCell(w.mark)}{w.mark.stale ? <span className="ml-1 font-sans text-[11px]">stale</span> : null}</td>
+            <td className={`${TD} ${NUM} bc-ph-cell`}>{compactUsd(w.premium)}</td>
           </tr>
         );
       })}
@@ -316,11 +337,11 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         ) : (
           <>
             <IsolatedNote row={isoWhaleRow ? { ...isoWhaleRow, symbol: r.symbol } : null} onClear={isoWhales.clear} testId="flow-whales-isolated" />
-            <DataTable testId="flow-whales-table" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(0, FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
+            <DataTable testId="flow-whales-table" heads={WHALE_HEADS} phoneHide={[1, 2, 3, 4, 5]}><WhaleRows rows={whales.slice(0, FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
           </>
         )}
         <ExpiredGroup testId="flow-whales-expired" count={expWhales.length} last={expWhales[0]?.expiry ?? null}>
-          <DataTable testId="flow-whales-expired-table" heads={WHALE_HEADS}><WhaleRows rows={expWhales} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
+          <DataTable testId="flow-whales-expired-table" heads={WHALE_HEADS} phoneHide={[1, 2, 3, 4, 5]}><WhaleRows rows={expWhales} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
         </ExpiredGroup>
         <CardDetails
           id="chart-flow-whales"
@@ -337,7 +358,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           aiExtra={[...allWhales.map((w) => `Whale: ${whaleLine(w)}`), ...expWhales.map((w) => `Expired whale: ${whaleLine(w)}`)]}
         >
           {whales.length > FACE_ROWS && (
-            <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
+            <DataTable testId="flow-whales-more" heads={WHALE_HEADS} phoneHide={[1, 2, 3, 4, 5]}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
           )}
         </CardDetails>
       </Card>

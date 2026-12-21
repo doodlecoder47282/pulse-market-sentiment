@@ -13,7 +13,7 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen, prevTradingDay } from "../shared/exchangeCalendar";
 import {
-  BIG_UNIVERSE, bare, bucketOf, DROP_AFTER_INVALID, flagRead, isInvalidSymbolAnswer, noteSymbolAnswer, RENAMED, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow, yieldAtFor, coversEveryExpiry, searchAllowed, SEARCH_PER_MIN, viewingTicker, fitsBudget, searchPlan, searchSymbolOk,
+  BIG_UNIVERSE, bare, bucketOf, DROP_AFTER_INVALID, flagRead, isInvalidSymbolAnswer, noteSymbolAnswer, RENAMED, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow, achievedPerMin, ACHIEVED_WINDOW_MS, yieldAtFor, coversEveryExpiry, searchAllowed, SEARCH_PER_MIN, viewingTicker, fitsBudget, searchPlan, searchSymbolOk,
   SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigMemory, type BigOrder, type BigOrdersResponse, type BigRow, type ChainShape, type ReadPlan, type ScanState,
 } from "../shared/bigOrders";
 import { readStructures, type LegPrint, type OiRecord } from "../shared/structures";
@@ -243,7 +243,7 @@ export async function readTicker(plan: ReadPlan, nowMs = Date.now()): Promise<{ 
   readsToday.set(plan.symbol, (readsToday.get(plan.symbol) ?? 0) + 1);
   let error: string | null = null;
   for (const w of plan.windows) {
-    scan.sent.push(Date.now());
+    scan.sent.push(Date.now()); sentLog.push(Date.now());
     // scanOnly: the chain observer keeps this read's flags but not the five-minute or per-read record, unless the
     // ticker is on screen or on the flow scan (server/volRecord.ts recordPolicy).
     const r = w.toDte == null && w.fromDte === 0 ? await getOptionChain(wire(plan.symbol), undefined, { scanOnly: true })
@@ -276,8 +276,14 @@ export function liveUniverse(): readonly string[] {
   return droppedTickers.size ? BIG_UNIVERSE.filter((s) => !droppedTickers.has(bare(s))) : BIG_UNIVERSE;
 }
 
+/** Every request the scanner sent in the last 10 minutes (the rate it achieved), and when it started this session. */
+const sentLog: number[] = [];
+let scanSinceMs: number | null = null;
 async function tick(): Promise<void> {
-  if (scanning || !isRegularSessionOpen(Date.now())) return;
+  if (!isRegularSessionOpen(Date.now())) { scanSinceMs = null; return; }
+  if (scanSinceMs == null) scanSinceMs = Date.now();
+  while (sentLog.length && Date.now() - sentLog[0] > ACHIEVED_WINDOW_MS) sentLog.shift();
+  if (scanning) return;
   scanning = true;
   try {
     const now = Date.now();
@@ -331,12 +337,15 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
   const app = await appRequestsLastMinute();
   const own = scan.sent.filter((t) => nowMs - t < 60_000).length;
   const rate = scanRateNow(app, own, SCAN_BUDGET_PER_MIN, yieldAtFor(await sinceBoot()));
+  const achieved = achievedPerMin(sentLog, scanSinceMs, nowMs, scanTimer != null && isRegularSessionOpen(nowMs));
   return {
     state: rows.length ? "ok" : "none", reason: rows.length ? null : sym ? `no flag on ${sym} today` : "no flag today", asOfMs: nowMs, day: d, symbol: sym,
     rows, last: lastDay && lastRows.length ? { day: lastDay.day, rows: lastRows } : null, structures,
     coverage: {
       tickers: BIG_UNIVERSE.length, readToday: fullReadToday.size, onScreen: screen,
-      rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen, rate, (x) => shapeOf(x, d)), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
+      // The pass time from what the scanner achieved (pauses for the whale scan and the collector included), not the budget.
+      rotationEveryMin: achieved != null && achieved > 0 ? rotationEveryMin(liveUniverse(), screen, achieved, (x) => shapeOf(x, d)) : null,
+      achievedPerMin: achieved, day: d, onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
       lastFullPassMs, passDone, contracts, expiries,
       requestsLastMin: own, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: app, rateNow: rate,
       strikes: STRIKES_TEXT,

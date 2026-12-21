@@ -307,3 +307,52 @@ test("reads stats are counted at most once in 5 minutes", () => {
   assert.match(cv, /export const READS_STATS_TTL_MS = 5 \* 60_000;/);
   assert.match(cv, /if \(readsStatsCache && nowMs - readsStatsCache\.at < READS_STATS_TTL_MS\) return readsStatsCache\.v;/);
 });
+
+// ── Re-check, Dec 21, 2026: the coverage line never hides a rotation that has slowed or stopped ─────────────────
+test("rotation: the pass time is the achieved rate's; a stopped or slow rotation is said plainly; outside the session it is not measured", async () => {
+  const { achievedPerMin, coverageLine, rotationDetail, rotationState, rotationEveryMin: every, bigDetailLines, SLOW_PASS_MIN, ACHIEVED_WINDOW_MS } = await import("../../shared/bigOrders.ts");
+  const now = Date.UTC(2026, 11, 21, 16, 42); // 11:42 AM ET
+  const day = "2026-12-21";
+  // The achieved rate: sends over the last 10 minutes; since the start when it started later; null when not running.
+  const log = Array.from({ length: 50 }, (_, i) => now - i * 12_000); // 50 sends in 10 minutes
+  assert.equal(achievedPerMin(log, now - 3600_000, now, true), 5);
+  assert.equal(achievedPerMin(log, now - 120_000, now, true), 11 / 2, "11 sends in the 2 minutes since it started");
+  assert.equal(achievedPerMin(log, now - 3600_000, now, false), null);
+  assert.equal(achievedPerMin([], now - 3600_000, now, true), 0);
+  assert.equal(ACHIEVED_WINDOW_MS, 600_000);
+  const base = { tickers: BIG_UNIVERSE.length, readToday: 40, onScreen: ["SPY", "NVDA"], onScreenEveryMin: 1, passDone: 40, contracts: 1, expiries: 1, requestsLastMin: 3, budgetPerMin: 30, appRequestsLastMin: 67, rateNow: 3, strikes: "x", day };
+  const lastPass = Date.UTC(2026, 11, 21, 15, 10); // 10:10 AM ET today
+  // Normal: 30 a minute achieved, about 8 minutes a pass.
+  const normal = { ...base, achievedPerMin: 30, rotationEveryMin: every(BIG_UNIVERSE, ["SPY", "NVDA"], 30), lastFullPassMs: lastPass };
+  assert.equal(rotationState(normal), "normal");
+  assert.match(coverageLine(normal), /^Read on every expiry today: 40 of 231 list tickers; each ticker read every \d+ min; on-screen tickers every 1 min; last full pass 10:10 AM ET\.$/);
+  assert.match(rotationDetail(normal), /the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every \d+ min; last full pass: 10:10 AM ET\./);
+  // Slow: 3 a minute achieved (the Dec 3 load): a pass of hours, said plainly, with what still works.
+  const slowEvery = every(BIG_UNIVERSE, ["SPY", "NVDA"], 3);
+  const slow = { ...base, achievedPerMin: 3, rotationEveryMin: slowEvery, lastFullPassMs: null };
+  assert.ok(slowEvery == null || slowEvery > SLOW_PASS_MIN);
+  assert.equal(rotationState(slow), "slow");
+  assert.equal(coverageLine(slow), "List rotation slowed: the desk's own reads leave the scanner about 3 requests a minute. Tickers on screen are read every minute; type a ticker to read it now. Last full pass: none today.");
+  // Null: nothing left for the list (zero achieved, or all of it taken by the on-screen tickers): never "each ticker read in turn".
+  const zero = { ...base, achievedPerMin: 0, rotationEveryMin: null, lastFullPassMs: lastPass };
+  assert.equal(rotationState(zero), "slow");
+  assert.match(coverageLine(zero), /^List rotation slowed: the desk's own reads leave the scanner about 0 requests a minute\..* Last full pass: 10:10 AM ET\.$/);
+  const screenOnly = { ...base, achievedPerMin: 2, rotationEveryMin: null, lastFullPassMs: null };
+  assert.equal(rotationState(screenOnly), "slow");
+  assert.match(rotationDetail(screenOnly), /nothing left for the list after the on-screen tickers/);
+  for (const c of [normal, slow, zero, screenOnly]) assert.doesNotMatch(coverageLine(c), /in turn/);
+  // A pass just over an hour is slow; just under is normal.
+  assert.equal(rotationState({ achievedPerMin: 4, rotationEveryMin: SLOW_PASS_MIN + 1 }), "slow");
+  assert.equal(rotationState({ achievedPerMin: 4, rotationEveryMin: SLOW_PASS_MIN - 1 }), "normal");
+  // Outside the session: not measured, and an earlier day's pass is not today's.
+  const off = { ...base, achievedPerMin: null, rotationEveryMin: null, lastFullPassMs: Date.UTC(2026, 11, 18, 20, 0) };
+  assert.equal(rotationState(off), "off");
+  assert.match(coverageLine(off), /the list is read during the regular session .*; last full pass: none today\.$/);
+  // Details and Copy for AI carry the same words (the face's 40-word budget: the slow line is under it).
+  const lines = bigDetailLines({ state: "ok", reason: null, asOfMs: now, day, symbol: null, rows: [], last: null, structures: [], coverage: slow } as any);
+  assert.ok(lines[0].startsWith("List rotation slowed") && /^Rotation \(slowed\): /.test(lines[1]));
+  assert.ok(coverageLine(slow).split(/\s+/).length <= 40, `${coverageLine(slow).split(/\s+/).length} words`);
+  const bo = readFileSync("server/bigOrders.ts", "utf8");
+  assert.match(bo, /rotationEveryMin: achieved != null && achieved > 0 \? rotationEveryMin\(liveUniverse\(\), screen, achieved,/);
+  assert.match(bo, /scan\.sent\.push\(Date\.now\(\)\); sentLog\.push\(Date\.now\(\)\);/);
+});

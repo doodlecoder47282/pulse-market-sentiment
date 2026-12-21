@@ -214,8 +214,15 @@ export interface BigCoverage {
    *  reading the rest). Reads by other engines (the whale scan's 1 to 3 days, a panel's window) do not count. */
   readToday: number;
   onScreen: string[];
-  /** Minutes between two reads of one rotation ticker at the budget now; null when not measured. */
+  /** Minutes between two reads of one rotation ticker at the rate the scanner achieved (achievedPerMin); null when that
+   *  rate leaves nothing for the rotation after the on-screen tickers, or when it is not measured. */
   rotationEveryMin: number | null;
+  /** Chain requests the scanner actually sent a minute over the last 10 minutes (or since it started, if later); null
+   *  when the scanner is not running (outside the regular session, or the sample). Pauses for the whale scan and the
+   *  flow collector are in it, so it is what the rotation really got, not what the budget allows. */
+  achievedPerMin?: number | null;
+  /** The ET date the card is for, so a last full pass on an earlier day reads "none today". */
+  day?: string;
   onScreenEveryMin: number;
   /** End of the last full pass over the rotation (epoch ms), null before the first. */
   lastFullPassMs: number | null;
@@ -234,10 +241,53 @@ export interface BigCoverage {
   strikes: string;
 }
 
+/** The window over which the scanner's achieved rate is measured. */
+export const ACHIEVED_WINDOW_MS = 10 * 60_000;
+/** Requests a minute the scanner achieved: its sends over the last 10 minutes, or since it started if later; null when not running. */
+export function achievedPerMin(log: readonly number[], sinceMs: number | null, nowMs: number, running: boolean): number | null {
+  if (!running || sinceMs == null) return null;
+  const from = Math.max(nowMs - ACHIEVED_WINDOW_MS, sinceMs);
+  const mins = Math.max(1, (nowMs - from) / 60_000);
+  return log.filter((t) => t >= from && t <= nowMs).length / mins;
+}
+/** A full pass longer than this (minutes) at the achieved rate is said plainly to be slowed. */
+export const SLOW_PASS_MIN = 60;
+export type RotationState = "normal" | "slow" | "off";
+/**
+ * How the list rotation is going, from what the scanner achieved: "off" outside the session (not measured), "slow" when
+ * the achieved rate gives no pass at all (zero, or all of it taken by on-screen tickers) or one longer than SLOW_PASS_MIN.
+ */
+export function rotationState(c: Pick<BigCoverage, "achievedPerMin" | "rotationEveryMin">): RotationState {
+  if (c.achievedPerMin == null) return "off";
+  if (!(c.achievedPerMin > 0) || c.rotationEveryMin == null || c.rotationEveryMin > SLOW_PASS_MIN) return "slow";
+  return "normal";
+}
+const lastPassText = (c: BigCoverage) => (c.lastFullPassMs != null && (!c.day || etDateOf(c.lastFullPassMs) === c.day) ? `${etTime(c.lastFullPassMs)} ET` : "none today");
+const etDateOf = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const perMin = (n: number) => (n >= 10 ? String(Math.round(n)) : n >= 1 ? n.toFixed(1).replace(/\.0$/, "") : n > 0 ? "under 1" : "0");
+
+/**
+ * The coverage line: plain about a rotation that has slowed or stopped. Normal: the pass time from the rate the scanner
+ * achieved over the last 10 minutes. Slowed: says so first, with that rate, and what still works.
+ */
 export function coverageLine(c: BigCoverage, sample = false): string {
-  const pass = c.lastFullPassMs != null ? `last full pass ${etTime(c.lastFullPassMs)} ET` : `first full pass under way (${c.passDone} of ${c.tickers})`;
-  const every = c.rotationEveryMin != null ? `each ticker read every ${Math.max(1, Math.round(c.rotationEveryMin))} min` : "each ticker read in turn";
-  return `${sample ? "Sample data. " : ""}Read on every expiry today: ${c.readToday} of ${c.tickers} list tickers; ${every}; on-screen tickers every ${c.onScreenEveryMin} min; ${pass}.`;
+  const head = `${sample ? "Sample data. " : ""}Read on every expiry today: ${c.readToday} of ${c.tickers} list tickers`;
+  const st = rotationState(c);
+  if (st === "slow") {
+    return `${sample ? "Sample data. " : ""}List rotation slowed: the desk's own reads leave the scanner about ${perMin(c.achievedPerMin ?? 0)} requests a minute. Tickers on screen are read every ${c.onScreenEveryMin === 1 ? "minute" : `${c.onScreenEveryMin} min`}; type a ticker to read it now. Last full pass: ${lastPassText(c)}.`;
+  }
+  if (st === "off") {
+    return `${head}; the list is read during the regular session (9:30 AM to 4:00 PM ET); last full pass: ${lastPassText(c)}.`;
+  }
+  const pass = c.lastFullPassMs != null ? `last full pass ${lastPassText(c)}` : `first full pass under way (${c.passDone} of ${c.tickers})`;
+  return `${head}; each ticker read every ${Math.max(1, Math.round(c.rotationEveryMin!))} min; on-screen tickers every ${c.onScreenEveryMin} min; ${pass}.`;
+}
+/** The rotation in full, for Details and Copy for AI: the count, the rate achieved and the pass time it gives. */
+export function rotationDetail(c: BigCoverage): string {
+  const st = rotationState(c);
+  if (st === "off") return `Rotation: ${c.readToday} of ${c.tickers} list tickers read on every expiry today; the scanner is not running now (it reads during the regular session); last full pass: ${lastPassText(c)}.`;
+  const every = c.rotationEveryMin != null ? `each list ticker about every ${Math.max(1, Math.round(c.rotationEveryMin))} min` : "nothing left for the list after the on-screen tickers";
+  return `Rotation${st === "slow" ? " (slowed)" : ""}: ${c.readToday} of ${c.tickers} list tickers read on every expiry today; the scanner sent ${perMin(c.achievedPerMin ?? 0)} requests a minute over the last 10 minutes, so ${every}; last full pass: ${lastPassText(c)}.`;
 }
 
 // ── The response ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -278,8 +328,9 @@ export function orderLine(o: BigOrder): string {
 export function bigDetailLines(r: BigOrdersResponse): string[] {
   return [
     coverageLine(r.coverage, r.sample),
+    rotationDetail(r.coverage),
     `Read ${count(r.coverage.contracts)} contracts on ${count(r.coverage.expiries)} expiries in the latest read of each ticker; strikes: ${r.coverage.strikes}. Read time ${etTime(r.asOfMs)} ET.`,
-    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin} (${r.coverage.rateNow} a minute usable now)${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100, the scanner yields at ${SCAN_YIELD_AT} (${SCAN_YIELD_AT_BOOT} in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass` : ""}. The pass time is worked out at the usable rate. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
+    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin} (${r.coverage.rateNow} a minute usable now${r.coverage.achievedPerMin != null ? `; ${perMin(r.coverage.achievedPerMin)} a minute achieved over the last 10 minutes, pauses for the whale scan and the flow collector included` : ""})${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100, the scanner yields at ${SCAN_YIELD_AT} (${SCAN_YIELD_AT_BOOT} in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass` : ""}. The pass time is worked out at the rate achieved, not the budget; a pass longer than ${SLOW_PASS_MIN} minutes, or none, is said to be slowed. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
     "Flags (each row names the rule it met):",
     ...BIG_RULES.map((x) => `${x.name}: ${x.text}.`),
     "Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.",

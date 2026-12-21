@@ -13,7 +13,7 @@ import CardDetails from "@/components/CardDetails";
 import { fullDate } from "@shared/fullDate";
 import { etTimeLabel } from "@shared/etTime";
 import {
-  BIG_RULES, BUCKET_LABEL, DTE_BUCKETS, bigDetailLines, byHorizon, coverageLine, oiNextText, orderLine, premiumText, ruleNames,
+  BIG_RULES, BUCKET_LABEL, DTE_BUCKETS, bigDetailLines, byHorizon, coverageLine, rotationDetail, rotationState, oiNextText, orderLine, premiumText, ruleNames,
   type BigOrder, type BigOrdersResponse, type DteBucket,
 } from "@shared/bigOrders";
 import { structureLine } from "@shared/structures";
@@ -97,9 +97,10 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
   };
   return (
     <div className="min-w-0 space-y-2.5" data-testid="big-orders-body" data-state={data.state} data-last={lastMode ? "1" : "0"}>
-      <p className="text-[12px] leading-snug text-muted-foreground" data-testid="big-orders-coverage">{cover}</p>
+      <p className={`text-[12px] leading-snug ${rotationState(data.coverage) === "slow" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`} data-testid="big-orders-coverage" data-rotation={rotationState(data.coverage)}>{cover}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Days to expiry" data-testid="big-orders-buckets">
+        {/* One line that scrolls, with a fade at the right edge as the cue, until there is room for all five (1280 px). */}
+        <div className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] xl:flex-wrap xl:overflow-visible xl:pr-1 xl:[mask-image:none]" role="group" aria-label="Days to expiry" data-testid="big-orders-buckets">
           {DTE_BUCKETS.map((b) => {
             const on = !off.has(b);
             return (
@@ -185,6 +186,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
           rules: BIG_RULES.map((r) => `${r.name}: ${r.text}`),
         }}
         aiExtra={[
+          rotationDetail(data.coverage),
           `Coverage: ${data.coverage.readToday} of ${data.coverage.tickers} list tickers read on every expiry today, ${count(data.coverage.contracts)} contracts on ${count(data.coverage.expiries)} expiries in the latest reads; on screen: ${data.coverage.onScreen.join(", ") || "none"}; scanner ${data.coverage.requestsLastMin} of ${data.coverage.budgetPerMin} requests in the last minute.`,
           ...groups.map((g) => `Horizon ${g.label} (${g.span}): ${g.count} order${g.count === 1 ? "" : "s"}, ${premiumText(g.premium)}${g.orders[0] ? `; largest ${orderLine(g.orders[0])}` : ""}${g.structures[0] ? `; largest spread ${structureLine(g.structures[0])}` : ""}.`),
           ...rows.map((o) => `Big order: ${orderLine(o)}`),

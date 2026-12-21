@@ -93,8 +93,8 @@ export function sampleBigOrders(symbol: string | null, nowMs = Date.now()): BigO
     state: rows.length ? "ok" : "none", reason: rows.length ? null : `no flag on ${sym} in the sample`, sample: true, asOfMs: nowMs, day: today, symbol: sym,
     rows, last: { day: prev, rows: last.filter((o) => !sym || o.symbol === sym) }, structures,
     coverage: {
-      tickers: BIG_UNIVERSE.length, readToday: BIG_UNIVERSE.length, onScreen: screen, rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen),
-      onScreenEveryMin: 1, lastFullPassMs: nowMs - 3 * 60_000, passDone: 0, contracts: 186_400, expiries: 4_120,
+      tickers: BIG_UNIVERSE.length, readToday: BIG_UNIVERSE.length, onScreen: screen, rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen), achievedPerMin: SCAN_BUDGET_PER_MIN, day: today,
+      onScreenEveryMin: 1, lastFullPassMs: today === cal ? nowMs - 3 * 60_000 : readEnd + 60_000, passDone: 0, contracts: 186_400, expiries: 4_120,
       requestsLastMin: 24, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: 61, rateNow: SCAN_BUDGET_PER_MIN, strikes: STRIKES_TEXT,
     },
   };

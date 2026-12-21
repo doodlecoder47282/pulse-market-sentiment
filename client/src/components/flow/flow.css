@@ -64,3 +64,13 @@ html:not(.dark) { --bc-ask: 15 118 110; --bc-bid: 109 40 217; --bc-between: 100 
 
 /* A card's own title inside a Workspace panel whose header already names it (Options flow): not drawn twice. */
 [data-testid="ws-panel"] .bc-panel-dup { display: none; }
+
+/* Active Flow's tables (DataTable phoneHide): compact under 640 px, or wherever the full table would not fit its box
+   (data-compact): the hidden columns' figures read under the contract chip instead. */
+.bc-ph-line { display: none; }
+@media (max-width: 639.98px) {
+  .bc-ph-cell { display: none; }
+  .bc-ph-line { display: flex; }
+}
+[data-compact="1"] .bc-ph-cell { display: none; }
+[data-compact="1"] .bc-ph-line { display: flex; }
