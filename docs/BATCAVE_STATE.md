@@ -4020,3 +4020,58 @@ section of that name).
   (Part X and the demo "no text straight on the backdrop" step would fail).
 - Still open: the click back to Heatseeker, 1.43 to 2.95 s (React mounting the tab, not the style rules).
 - Next step: review and merge outside 9:20 to 10:00 AM ET, then watch Heatseeker in Monday's session.
+
+## 2026-12-20, 7:46 PM ET: owner's spoken review filed (branch docs/owner-review-2026-12-20)
+
+Objective: keep the owner's voice review of Signals, Chart, Workspace, Outlook and Models in the repo while the live
+site is down (Railway usage). Documentation only; no code, no build, no deploy.
+- Done: 59 items and 6 owner decisions in docs/MASTER_FIX_LIST.md, the section of this date, each with an id, a kind
+  and the owner's point; an order for the work that can be proven without the live site.
+- Evidence: none needed for a documentation change. Nothing in the list was seen live; each item is the owner's
+  report until someone looks.
+- Checked in code while filing: the close magnet's definition (shared/intoClose.ts MAGNET_IS), and what "burn" and
+  "unscored" mean in the whale table (WhaleFlowPanel.tsx).
+- Blockers: the live site is down; main has not moved since 2026-12-14 (#381); #366, #380, #382, #383 and #384 are
+  open and unmerged.
+- Known risk: three owner asks run against standing rules (buy and sell wording, an LLM or ML forecast, a paid
+  trade-by-trade feed). They are listed as decisions R-D2 to R-D4 and nothing was changed.
+- Next step: R-X1, the read-only map of where every tab's levels come from and which pairs disagree.
+
+## 2026-12-20, 7:53 PM ET: three owner decisions written into the rules (same branch)
+
+The owner answered R-D2, R-D3 and R-D4 with "okay new rules". AGENTS.md now carries them, each with its limits:
+buy, sell and watch labels on levels in the personal edition only (the investor edition and its no-advice test
+unchanged); a machine-learning or language-model forward model on the Models tab only, labelled, saved and graded;
+one paid trade-by-trade options feed for the flow sections, approved in principle, vendor and key still the owner's.
+No code changed and nothing calls a model or a feed yet. tests/quant/no-advice-language.test.ts passes (2 of 2).
+- R-S2 first read: the Signals magnet is the live 0DTE pin, the Models one looks like the kept pre-market read.
+  Not confirmed live.
+- Next step: unchanged. R-X1, the map of every tab's level sources.
+
+## 2026-12-20, 8:05 PM ET: where each tab's levels come from (R-X1, same branch)
+
+- Done: docs/LEVEL_SOURCES.md, the sets of expiries each panel adds up, read from the code, and a proposal for one
+  level sheet (four sets, four names, a set-and-time chip on every level block). AGENTS.md: "personal for now,
+  built as if public" (owner, 7:58 PM ET).
+- Finding: the tabs differ by design (shared/levelScope.ts), and the reason is only in Details. The Game plan card
+  mixes three sources on one card.
+- Not traced: the Chart's per-ticker levels, the Workspace level bands and pin, the GEX sniper.
+- Not verified: nothing was checked against a live payload.
+- Next step: the owner reads the proposal; then step 3 of it (the set-and-time chip) on Signals and Models first.
+
+## 2026-12-20, late evening: the review's plan traced, checked, graded and filed (same branch, #386)
+
+Objective (owner, 9:09 PM ET): every item defined with how it will be solved, agents checking agents, and a grade
+of the framework. Documentation only.
+- Done: docs/review-2026-12-20/ (README, four plan files, GRADE.md). Four read-only investigators traced the items
+  through the code; a fifth agent opened 40 of their code claims (33 true, 6 partly, 1 false), checked coverage
+  against the transcript, conflicts, overlap with #366 and #380 to #384, and graded; a sixth applied its 23
+  corrections. docs/LEVEL_SOURCES.md and the fix list corrected.
+- Grades: Signals and shared A-, Outlook and Models B+, Chart B, Workspace B; the owner's framework B- (diagnosis
+  A-, wish list C, "all in one go" D).
+- Also done on #366 (feat/thermal-map-restyle): the map's lower level is tagged "Swing below", not "Floor".
+- Not verified: nothing was seen on the live site. Causes marked LIKELY or UNKNOWN in the plan need a payload.
+- Blockers: the site (R-D5); owner decisions R-D7 (what floor and ceiling are), R-D10, R-D16 and the merge order
+  R-D6 come first.
+- Next step: Wave 1, item 1 of the README's build order (no seeded levels shown as levels: R-W12 with R-W20),
+  which waits on nothing.
