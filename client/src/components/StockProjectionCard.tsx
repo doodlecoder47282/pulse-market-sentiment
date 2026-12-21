@@ -144,7 +144,7 @@ export default function StockProjectionCard() {
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
             </p>
             {heads.length ? (
-              <ul className="space-y-0.5 text-[13px] leading-snug text-muted-foreground" data-testid="stock-projection-headlines">
+              <ul className="space-y-0.5 text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="stock-projection-headlines">
                 {heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`} className={h.key === "earnings" ? "text-amber-200/90" : undefined}>{h.text}</li>)}
               </ul>
             ) : null}
