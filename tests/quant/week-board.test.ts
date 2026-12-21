@@ -381,11 +381,15 @@ test("the Models tab places the week board: after the model view in the defaults
   assert.ok(panel.includes("lg:grid-cols-[minmax(0,1fr)_320px]"), "the side column from 1024 px");
   assert.ok(panel.includes("lead={<WeekImageButton />}"));
   const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
-  assert.ok(img.includes('navigator.clipboard.write([new Item({ "image/png": blob })])'), "the image clipboard first");
-  assert.ok(img.includes("nav.share({ files: [f] })"), "then the share sheet");
-  assert.ok(img.indexOf("navigator.clipboard.write") < img.indexOf("nav.share(") && img.indexOf("nav.share(") < img.indexOf("download(png, file)"), "clipboard, share sheet, download, in that order");
+  // The hand-over is the site's one path for a picture (client/src/lib/imageHandOff.ts, shared with every card's Copy image).
+  const hand = readFileSync(new URL("../../client/src/lib/imageHandOff.ts", import.meta.url), "utf8");
+  assert.ok(img.includes("return handOverImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show, (o) => { hook.outcome = o; });"), "the week board hands over through it");
+  assert.ok(hand.includes('navigator.clipboard.write([new Item({ "image/png": blob })])'), "the image clipboard first");
+  assert.ok(hand.includes("nav.share({ files: [f] })"), "then the share sheet");
+  assert.ok(hand.indexOf("navigator.clipboard.write") < hand.indexOf("nav.share(") && hand.indexOf("nav.share(") < hand.indexOf("download(png, file)"), "clipboard, share sheet, download, in that order");
   assert.ok(!/html2canvas|dom-to-image|html-to-image/.test(img), "drawn on a canvas, no capture library");
-  for (const s of ['copied: "Image copied"', 'shared: "Image ready to share"', 'saved: "Image saved"']) assert.ok(img.includes(s), s);
+  const said = readFileSync(new URL("../../shared/cardImage.ts", import.meta.url), "utf8");
+  for (const s of ['copied: "Image copied"', 'shared: "Image ready to share"', 'saved: "Image saved"']) assert.ok(said.includes(s), s);
   // No :has() selector is added (a parallel branch is rewriting them).
   for (const f of ["client/src/components/models/WeekBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
   assert.ok(!/:has\(|has-\[/.test(panel.slice(panel.indexOf("function WeekFrame"), panel.indexOf("const FRAMES"))));
@@ -588,15 +592,16 @@ test("dates carry the year: a read from another day, the chart's wall tags, the 
 
 test("the image is made safely: the poster face waited on briefly, the canvas given back, one retry at 1x, no stray rejection", () => {
   const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
+  const hand = readFileSync(new URL("../../client/src/lib/imageHandOff.ts", import.meta.url), "utf8");
   assert.ok(img.includes(`fonts.load('44px "Anton"')`) && img.includes("Promise.race([loaded, new Promise<boolean>((res) => setTimeout(() => res(false), waitMs))])"), "a bounded wait for Anton");
   assert.ok(img.includes("export const FONT_WAIT_MS = 1500;"));
   assert.ok(img.includes("await posterFontReady();") && img.indexOf("await posterFontReady();") < img.indexOf("const r = await renderWeekBoard(s);"), "before the drawing");
   assert.ok(img.includes('if (!ctx) throw new Error("no canvas context");'), "a missing context is an error to retry, not a crash");
   assert.ok(img.includes("for (const scale of s.scale > 1 ? [s.scale, 1] : [1])"), "once more at 1x");
   assert.ok(img.includes("canvas: opts.keepCanvas ? r.img.canvas : null") && img.includes("if (!opts.keepCanvas) releaseCanvas(r.img.canvas);"), "the canvas is kept only for the demo's scan");
-  assert.ok(img.includes("canvas.width = 0; canvas.height = 0;"));
-  assert.ok(img.includes("blob.catch(() => {});"), "a failed render is never an unhandled rejection");
-  assert.ok(img.includes("try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done(\"failed\"); }"));
+  assert.ok(hand.includes("canvas.width = 0; canvas.height = 0;"));
+  assert.ok(hand.includes("blob.catch(() => {});"), "a failed render is never an unhandled rejection");
+  assert.ok(hand.includes("try { const r = await made; file = r.file; png = r.blob; } catch { return end(\"failed\"); }"));
   const btn = readFileSync(new URL("../../client/src/components/models/WeekImageButton.tsx", import.meta.url), "utf8");
   assert.ok(btn.includes("useEffect(() => () => { if (shownRef.current) URL.revokeObjectURL(shownRef.current); }, []);"), "the press-and-hold picture's URL is given back on unmount");
   assert.ok(btn.includes("{ keepCanvas: demo }"));

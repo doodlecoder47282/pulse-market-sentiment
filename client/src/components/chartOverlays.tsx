@@ -134,7 +134,7 @@ function Swatch({ k, on }: { k: OverlayKey; on: boolean }) {
  */
 export function OverlayToggles({ ov, testId }: { ov: ChartOverlays; testId: string }) {
   return (
-    <div role="group" aria-label="Chart overlays" className="flex flex-wrap items-center gap-1.5" data-testid={testId} data-overlay-legend="1">
+    <div role="group" aria-label="Chart overlays" className="flex flex-wrap items-center gap-1.5" data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
       {OVERLAY_KEYS.map((k) => {
         const on = ov.prefs[k], st = ov.states[k];
         return (

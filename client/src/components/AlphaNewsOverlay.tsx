@@ -365,6 +365,7 @@ export function AlphaNewsToggle({
     <Button
       variant={enabled ? "default" : "outline"}
       size="sm"
+      aria-pressed={enabled}
       onClick={onToggle}
       className={`h-7 gap-1 px-2 text-[11px] ${enabled ? "bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border-cyan-500/40" : ""}`}
       data-testid="button-toggle-alpha-news"
