@@ -62,4 +62,8 @@ export interface UnusualFlowResponse {
   dataState?: "ok" | "stale" | "unavailable" | "delayed";
   /** Human-readable note (e.g. why the result is unavailable). */
   note?: string;
+  /** Each gate's count over the chain read (shared/flowGates.ts). */
+  gates?: import("../shared/flowGates").FlowGates;
+  /** Every expiry the chain read held. */
+  expiries?: import("../shared/flowGates").FlowExpiry[];
 }

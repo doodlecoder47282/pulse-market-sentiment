@@ -14,7 +14,7 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen, prevTradingDay } from "../shared/exchangeCalendar";
 import {
   BIG_UNIVERSE, bare, flagRead, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow,
-  SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigMemory, type BigOrder, type BigOrdersResponse, type BigRow, type ReadPlan, type ScanState,
+  SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigMemory, type BigOrder, type BigOrdersResponse, type BigRow, type ChainShape, type ReadPlan, type ScanState,
 } from "../shared/bigOrders";
 import { readStructures, type LegPrint, type OiRecord } from "../shared/structures";
 
@@ -54,6 +54,22 @@ const seenExp = new Map<string, Map<string, number>>();
 let lastDay: { day: string; rows: BigOrder[]; byOcc: Map<string, BigOrder[]> } | null = null;
 /** Worst time spent flagging one read today (event loop), ms. */
 let worstFlagMs = 0;
+/**
+ * Each ticker's chain shape (contracts per expiry), kept across days so the scanner can size its requests
+ * (shared/bigOrders.ts packWindows). Within a day the largest count an expiry showed; a new day's first read replaces it.
+ */
+const shapes = new Map<string, Map<string, { n: number; day: string }>>();
+export function shapeOf(symbol: string, today = day || etDate(Date.now())): ChainShape | null {
+  const m = shapes.get(bare(symbol));
+  if (!m || !m.size) return null;
+  const t = Date.parse(`${today}T12:00:00Z`);
+  const out: Array<{ dte: number; contracts: number }> = [];
+  for (const [e, v] of m) {
+    const dte = Math.round((Date.parse(`${e}T12:00:00Z`) - t) / 86_400_000);
+    if (Number.isFinite(dte) && dte >= 0) out.push({ dte, contracts: v.n });
+  }
+  return out.length ? out.sort((a, b) => a.dte - b.dte) : null;
+}
 
 function load(d: string): void {
   day = d; mem.clear(); flags = []; legs = []; posted.clear(); seenExp.clear(); worstFlagMs = 0;
@@ -122,6 +138,11 @@ export function observeBigOrders(symbol: string, asOfMs: number, steps: readonly
   const se = seenExp.get(sym) ?? new Map<string, number>();
   for (const [e, n] of perExp) se.set(e, n);
   seenExp.set(sym, se);
+  const sh = shapes.get(sym) ?? new Map<string, { n: number; day: string }>();
+  for (const [e, n] of perExp) { const o = sh.get(e); sh.set(e, { n: o && o.day === d ? Math.max(o.n, n) : n, day: d }); }
+  for (const e of Array.from(sh.keys())) if (e < d) sh.delete(e);
+  shapes.set(sym, sh);
+  if (shapes.size > 600) shapes.delete(shapes.keys().next().value as string);
   const rows: BigRow[] = steps.map((s) => ({
     occ: s.occ, type: s.side, strike: s.strike, expiry: s.expiry, added: s.volume, cum: s.cum, first: s.baseline > 0 && s.volume === 0,
     oi: oiOf.get(s.occ) ?? null, last: s.last, bid: s.bid, ask: s.ask, tradeMs: s.tradeMs, delta: s.delta ?? null,
@@ -207,7 +228,7 @@ async function tick(): Promise<void> {
     if (etDate(now) !== day) load(etDate(now));
     const screen = onScreen(now);
     const before = scan.cursor;
-    const plan = nextRead(scan, { nowMs: now, universe: BIG_UNIVERSE, onScreen: screen, appLastMin: await appRequestsLastMinute(), readsToday: (s) => readsToday.get(s) ?? 0 });
+    const plan = nextRead(scan, { nowMs: now, universe: BIG_UNIVERSE, onScreen: screen, appLastMin: await appRequestsLastMinute(), readsToday: (s) => readsToday.get(s) ?? 0, shapeOf: (s) => shapeOf(s) });
     if (!plan) return;
     if (!screen.includes(plan.symbol)) {
       if (passStartedMs == null) passStartedMs = now;
@@ -259,7 +280,7 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
     rows, last: lastDay && lastRows.length ? { day: lastDay.day, rows: lastRows } : null, structures,
     coverage: {
       tickers: universe.size, readToday: new Set([...seenExp.keys()]).size, onScreen: screen,
-      rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen, rate), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
+      rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen, rate, (x) => shapeOf(x, d)), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
       lastFullPassMs, passDone, contracts, expiries,
       requestsLastMin: own, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: app, rateNow: rate,
       strikes: STRIKES_TEXT,
@@ -267,8 +288,10 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
   };
 }
 
-export function bigOrdersStats(): { worstFlagMs: number; flags: number; legs: number; tickers: number } {
-  return { worstFlagMs: Math.round(worstFlagMs * 10) / 10, flags: flags.length, legs: legs.length, tickers: seenExp.size };
+export async function bigOrdersStats(): Promise<{ worstFlagMs: number; flags: number; legs: number; tickers: number; sized: number; chainBlocks: unknown }> {
+  let chainBlocks: unknown = null;
+  try { chainBlocks = (await import("./schwab")).chainBlockStats(); } catch { /* not read */ }
+  return { worstFlagMs: Math.round(worstFlagMs * 10) / 10, flags: flags.length, legs: legs.length, tickers: seenExp.size, sized: shapes.size, chainBlocks };
 }
 
 const SEARCH_RE = /^[$^]?[A-Z][A-Z0-9.]{0,9}$/;
@@ -287,7 +310,7 @@ export function registerBigOrdersRoutes(app: Express): void {
         const s = bare(raw), last = scan.lastRead.get(s);
         if (last == null || Date.now() - last > ON_SCREEN_EVERY_MS) {
           const { readPlan } = await import("../shared/bigOrders");
-          await Promise.race([readTicker(readPlan(s, readsToday.get(s) ?? 0)), new Promise((r) => setTimeout(r, 20_000))]);
+          await Promise.race([readTicker(readPlan(s, readsToday.get(s) ?? 0, shapeOf(s))), new Promise((r) => setTimeout(r, 20_000))]);
         }
       }
       res.json(await buildBigOrders(raw || null));
@@ -296,5 +319,5 @@ export function registerBigOrdersRoutes(app: Express): void {
       res.status(500).json({ message: "big orders read failed" });
     }
   });
-  app.get("/api/flow/big-orders-stats", (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.json(bigOrdersStats()); });
+  app.get("/api/flow/big-orders-stats", async (_req, res) => { res.setHeader("Cache-Control", "no-store"); res.json(await bigOrdersStats()); });
 }

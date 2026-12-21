@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   BIG_UNIVERSE, bucketOf, coverageLine, flagRead, newMemory, nextRead, orderLine, premiumFloorFor, premiumOf, readPlan, requestsPerRead,
-  rotationEveryMin, scanRateNow, bigDetailLines, APP_YIELD_AT, SCAN_BUDGET_PER_MIN, type BigRow, type ScanState,
+  rotationEveryMin, scanRateNow, bigDetailLines, APP_YIELD_AT, SCAN_BUDGET_PER_MIN, MAX_CONTRACTS_PER_REQUEST, packWindows, type BigRow, type ScanState,
 } from "../../shared/bigOrders";
 import { daysTo, FLOW_BANNED } from "../../shared/flowRead";
 import { printSide } from "../../shared/printSide";
@@ -199,6 +199,38 @@ test("rotation timing: minutes per pass = the rotation's requests over what the 
   assert.ok(every > 7 && every < 9.5, `pass time ${every.toFixed(1)} min`);
   assert.equal(new Set(BIG_UNIVERSE).size, BIG_UNIVERSE.length, "no ticker twice");
   assert.ok(BIG_UNIVERSE.length >= 150 && BIG_UNIVERSE.length <= 300);
+});
+
+test("sized reads: with the chain's shape known, no request holds more than 4,000 contracts, and every expiry is still read", () => {
+  assert.equal(MAX_CONTRACTS_PER_REQUEST, 4000);
+  // A single name with 24 expiries of 600 contracts (300 strikes, calls and puts): 14,400 in one request before.
+  const big = Array.from({ length: 24 }, (_, i) => ({ dte: i * 7, contracts: 600 }));
+  const w = readPlan("TSLA", 2, big).windows;
+  assert.equal(w.length, 4, JSON.stringify(w));
+  assert.deepEqual(w[0], { fromDte: 0, toDte: 35 }, "six expiries (0 to 35 days, 3,600 contracts): the seventh would pass 4,000");
+  assert.equal(w[w.length - 1].toDte, null, "the last window runs to the last expiry, so a newly listed one is read");
+  for (let i = 1; i < w.length; i++) assert.equal(w[i].fromDte, (w[i - 1].toDte as number) + 1, "windows meet, none skipped");
+  for (const x of w) {
+    const n = big.filter((e) => e.dte >= x.fromDte && (x.toDte == null || e.dte <= x.toDte)).reduce((a, e) => a + e.contracts, 0);
+    assert.ok(n <= MAX_CONTRACTS_PER_REQUEST, `${JSON.stringify(x)}: ${n}`);
+  }
+  // A small chain stays one request; one expiry over the cap is a window of its own.
+  assert.deepEqual(readPlan("ABNB", 0, [{ dte: 3, contracts: 200 }, { dte: 10, contracts: 300 }]).windows, [{ fromDte: 0, toDte: null }]);
+  assert.deepEqual(packWindows([{ dte: 0, contracts: 5000 }, { dte: 1, contracts: 100 }], 0, null), [{ fromDte: 0, toDte: 0 }, { fromDte: 1, toDte: null }]);
+  // An index product: the near window in pieces every read, the far window (every fifth read) in pieces too.
+  const spx = Array.from({ length: 60 }, (_, i) => ({ dte: i < 22 ? i : 30 + (i - 21) * 20, contracts: 600 }));
+  const near = readPlan("SPX", 1, spx).windows;
+  assert.equal(near[0].fromDte, 0);
+  assert.equal(near[near.length - 1].toDte, 30);
+  assert.ok(near.length >= 3);
+  const iwm = readPlan("IWM", 0, spx).windows;
+  assert.equal(iwm[iwm.length - 1].toDte, null);
+  assert.ok(requestsPerRead("IWM", spx) > requestsPerRead("IWM", null), "the budget counts the extra requests");
+  // Without a shape (first read after a restart) the plan is as before.
+  assert.deepEqual(readPlan("NVDA", 3, null).windows, [{ fromDte: 0, toDte: null }]);
+  // The pass time uses the sized plans: more requests per ticker, a longer pass.
+  const shapeOf = (s: string) => (s === "TSLA" ? big : null);
+  assert.ok(rotationEveryMin(["TSLA", "AAPL"], [], 5, shapeOf)! > rotationEveryMin(["TSLA", "AAPL"], [], 5)!);
 });
 
 test("next read: on-screen tickers first each minute, then the rotation in order, within the budget, yielding to the screens", () => {

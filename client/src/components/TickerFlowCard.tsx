@@ -7,11 +7,12 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
+import { emptyReason, type FlowGates } from "@shared/flowGates";
 import { ContractChip, QuietTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
 import { largestKeys } from "@shared/flowRead";
 import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesShort, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
-interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number }
+interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number; gates?: FlowGates }
 
 export default function TickerFlowCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({
@@ -50,7 +51,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         ) : unavailable ? (
           <p className="text-sm text-amber-300" data-testid="ticker-flow-reason">Not shown: {d.note ?? "the option chain could not be read"}</p>
         ) : v.groups.length === 0 ? (
-          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">No contract in {symbol} expiring within {FLOW_SCAN_DAYS} days has traded twice its open interest (and at least 100 contracts) in the latest session.{d.note ? ` ${d.note}` : ""}</p>
+          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">{emptyReason(symbol, d.gates) ?? `No contract in ${symbol} expiring within ${FLOW_SCAN_DAYS} days has traded twice its open interest (and at least 100 contracts) in the latest session.`}{d.note ? ` ${d.note}` : ""}</p>
         ) : (
           <>
             {/* The strikes are this ticker's own, not index levels: its price and when it was read, above the rows and on every row. */}

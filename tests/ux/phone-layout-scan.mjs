@@ -6762,7 +6762,9 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       }).catch(() => null);
       await shoot(p, of, `${OUT}/42-flow-options-flow-phone-screen-${width}.png`).catch(() => {});
     }
-    const copyWs = await w11Copy(p, "ai-context-copy-workspace");
+    // The board's Copy for AI with the whole board mounted: a panel off screen is not mounted and the copy names it
+    // under "Not read on this screen" instead of its read (Workspace expected list).
+    const copyWs = await wsWhole(p, () => w11Copy(p, "ai-context-copy-workspace"), 3000);
     // The Chart tab's Active Flow, with its Structures card.
     await gotoTab(p, "chart");
     const sec = p.locator('[data-section="chart-active-flow"]').first();
@@ -6802,8 +6804,11 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
     console.log(`${af.card && af.rows.length && af.chips > 0 && !afBanned && afBig ? "PASS" : "FAIL"} flow read active flow at ${width}px: Structures card ${af.card}, ${af.rows.length} rows (${af.rows.map((r) => r.label.replace(/^\S+ /, "")).slice(0, 3).join(" | ")}), ${af.chips} chips; Big orders card ${af.big ? `${af.big.rows} rows, "${af.big.coverage}"` : "missing"}${afBanned ? `, banned "${afBanned[0]}"` : ""}`);
     if (!(af.card && af.rows.length && af.chips > 0) || afBanned || !afBig) failed = true;
     const cBad = [...w11Bad(copyWs), ...w11Bad(copyChart)];
-    const copyOk = copyWs.length > 200 && copyChart.length > 200 && /Structure/.test(copyWs) && /Structure: /.test(copyChart) && /inferred/.test(copyChart) && /Big order: /.test(copyWs) && /Scanned \d+ of \d+ tickers, every expiry/.test(copyWs) && cBad.length === 0;
-    console.log(`${copyOk ? "PASS" : "FAIL"} flow read copy for AI at ${width}px: board ${copyWs.length} characters, chart ${copyChart.length}; lines with a banned word ${JSON.stringify(cBad.slice(0, 3))}`);
+    const copyChecks = { boardLong: copyWs.length > 200, chartLong: copyChart.length > 200, boardStructure: /Structure/.test(copyWs), chartStructure: /Structure: /.test(copyChart), chartInferred: /inferred/.test(copyChart), boardBigOrder: /Big order: /.test(copyWs), boardCoverage: /Scanned \d+ of \d+ tickers, every expiry/.test(copyWs), noBanned: cBad.length === 0 };
+    const copyMiss = Object.entries(copyChecks).filter(([, v]) => !v).map(([k]) => k);
+    const copyOk = copyMiss.length === 0;
+    const notRead = (copyWs.split("## Not read on this screen")[1] || "").trim().split("\n").filter(Boolean).length;
+    console.log(`${copyOk ? "PASS" : "FAIL"} flow read copy for AI at ${width}px: board ${copyWs.length} characters (${notRead} panels named as not read), chart ${copyChart.length}; lines with a banned word ${JSON.stringify(cBad.slice(0, 3))}${copyMiss.length ? `; missing ${JSON.stringify(copyMiss)}` : ""}`);
     if (!copyOk) failed = true;
     if (width === 390) {
       const okR = !!onScreen && onScreen.rows >= 5 && onScreen.cards;

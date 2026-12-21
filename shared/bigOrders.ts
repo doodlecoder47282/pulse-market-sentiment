@@ -330,29 +330,67 @@ export const COLLECTED = new Set(["SPY", "SPX", "QQQ"]);
 
 export interface ReadPlan { symbol: string; windows: Array<{ fromDte: number; toDte: number | null }> }
 
-/** The chain requests one read of `symbol` makes; `n` counts this ticker's reads today from 0. */
-export function readPlan(symbol: string, n: number): ReadPlan {
+/**
+ * At most this many contracts in one chain request. Measured (Dec 20, 2026, scratch/flow/quant/cost.mjs, Schwab's field
+ * set): parsing a 4,000-contract chain (4.5 MB) takes 9 to 21 ms and fingerprinting it 14 to 31 ms; 18,000 contracts
+ * (20 MB) take 62 to 109 ms and 67 to 73 ms. Each stage runs in its own turn of the event loop (server/schwab.ts), so a
+ * request of this size keeps every block under about 50 ms.
+ */
+export const MAX_CONTRACTS_PER_REQUEST = 4000;
+/** A ticker's chain as its last reads saw it: contracts per expiry, by days to expiry, soonest first. */
+export type ChainShape = ReadonlyArray<{ dte: number; contracts: number }>;
+
+/**
+ * Expiries `fromDte` to `toDte` (null: the last) cut into windows of at most `max` contracts each, by the known shape.
+ * An expiry larger than `max` alone is one window. The first window starts at `fromDte` and the last ends at `toDte`,
+ * so an expiry listed since the last read is still read.
+ */
+export function packWindows(shape: ChainShape, fromDte: number, toDte: number | null, max = MAX_CONTRACTS_PER_REQUEST): ReadPlan["windows"] {
+  const exp = shape.filter((x) => x.dte >= fromDte && (toDte == null || x.dte <= toDte)).slice().sort((a, b) => a.dte - b.dte);
+  const out: ReadPlan["windows"] = [];
+  let start = fromDte, n = 0, lastDte: number | null = null;
+  for (const x of exp) {
+    if (n > 0 && n + x.contracts > max && lastDte != null) {
+      out.push({ fromDte: start, toDte: lastDte });
+      start = lastDte + 1; n = 0;
+    }
+    n += x.contracts; lastDte = x.dte;
+  }
+  out.push({ fromDte: start, toDte });
+  return out;
+}
+
+/**
+ * The chain requests one read of `symbol` makes; `n` counts this ticker's reads today from 0. With the ticker's shape
+ * from an earlier read, each request holds at most MAX_CONTRACTS_PER_REQUEST contracts; without one (the first read
+ * after a restart) a single name is one request and an index product its near window in the chain ladder's steps.
+ */
+export function readPlan(symbol: string, n: number, shape?: ChainShape | null): ReadPlan {
   const s = bare(symbol);
-  if (!SPLIT_ROOTS.has(s)) return { symbol: s, windows: [{ fromDte: 0, toDte: null }] };
-  const w: ReadPlan["windows"] = [{ fromDte: 0, toDte: NEAR_DTE }];
-  if (!COLLECTED.has(s) && n % FAR_EVERY === 0) w.push({ fromDte: NEAR_DTE + 1, toDte: null });
+  const sized = shape && shape.length ? shape : null;
+  if (!SPLIT_ROOTS.has(s)) return { symbol: s, windows: sized ? packWindows(sized, 0, null) : [{ fromDte: 0, toDte: null }] };
+  const w: ReadPlan["windows"] = sized ? packWindows(sized, 0, NEAR_DTE) : [{ fromDte: 0, toDte: NEAR_DTE }];
+  if (!COLLECTED.has(s) && n % FAR_EVERY === 0) w.push(...(sized ? packWindows(sized, NEAR_DTE + 1, null) : [{ fromDte: NEAR_DTE + 1, toDte: null }]));
   return { symbol: s, windows: w };
 }
 
-/** Average requests per read of a ticker (far window every FAR_EVERY-th read). */
-export function requestsPerRead(symbol: string): number {
+/** Average requests per read of a ticker (far window every FAR_EVERY-th read), by its shape when known. */
+export function requestsPerRead(symbol: string, shape?: ChainShape | null): number {
   const s = bare(symbol);
-  if (!SPLIT_ROOTS.has(s)) return 1;
-  return COLLECTED.has(s) ? 1 : 1 + 1 / FAR_EVERY;
+  if (!SPLIT_ROOTS.has(s)) return readPlan(s, 1, shape).windows.length;
+  const near = readPlan(s, 1, shape).windows.length;
+  if (COLLECTED.has(s)) return near;
+  return near + (readPlan(s, 0, shape).windows.length - near) / FAR_EVERY;
 }
 
 /** Minutes between two reads of one rotation ticker: what the budget leaves after the on-screen tickers. */
-export function rotationEveryMin(universe: readonly string[], onScreen: readonly string[], budget = SCAN_BUDGET_PER_MIN): number | null {
-  const screen = onScreen.slice(0, ON_SCREEN_MAX).reduce((a, s) => a + requestsPerRead(s), 0);
+export function rotationEveryMin(universe: readonly string[], onScreen: readonly string[], budget = SCAN_BUDGET_PER_MIN, shapeOf?: (s: string) => ChainShape | null): number | null {
+  const per = (s: string) => requestsPerRead(s, shapeOf?.(bare(s)) ?? null);
+  const screen = onScreen.slice(0, ON_SCREEN_MAX).reduce((a, s) => a + per(s), 0);
   const left = budget - screen;
   if (left <= 0) return null;
   const rest = universe.filter((s) => !onScreen.includes(bare(s)));
-  const cost = rest.reduce((a, s) => a + requestsPerRead(s), 0);
+  const cost = rest.reduce((a, s) => a + per(s), 0);
   return cost / left;
 }
 
@@ -370,14 +408,14 @@ export interface ScanState {
  * rotation in order. Nothing while the scanner's requests in the last minute plus this read's would pass the budget,
  * or while it would take all Schwab requests in the last minute past APP_YIELD_AT.
  */
-export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly string[]; onScreen: readonly string[]; appLastMin: number | null; readsToday: (s: string) => number; budget?: number }): ReadPlan | null {
+export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly string[]; onScreen: readonly string[]; appLastMin: number | null; readsToday: (s: string) => number; budget?: number; shapeOf?: (s: string) => ChainShape | null }): ReadPlan | null {
   const budget = x.budget ?? SCAN_BUDGET_PER_MIN;
   const used = st.sent.filter((t) => x.nowMs - t < 60_000).length;
   const fits = (p: ReadPlan) => used + p.windows.length <= budget && (x.appLastMin == null || x.appLastMin + p.windows.length <= APP_YIELD_AT);
   for (const s of x.onScreen.slice(0, ON_SCREEN_MAX)) {
     const last = st.lastRead.get(bare(s));
     if (last == null || x.nowMs - last >= ON_SCREEN_EVERY_MS - 2_000) {
-      const p = readPlan(s, x.readsToday(bare(s)));
+      const p = readPlan(s, x.readsToday(bare(s)), x.shapeOf?.(bare(s)));
       return fits(p) ? p : null;
     }
   }
@@ -385,7 +423,7 @@ export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly s
   for (let k = 0; k < x.universe.length; k++) {
     const s = bare(x.universe[(st.cursor + k) % x.universe.length]);
     if (x.onScreen.includes(s)) continue;
-    const p = readPlan(s, x.readsToday(s));
+    const p = readPlan(s, x.readsToday(s), x.shapeOf?.(s));
     if (!fits(p)) return null;
     st.cursor = (st.cursor + k + 1) % x.universe.length;
     return p;

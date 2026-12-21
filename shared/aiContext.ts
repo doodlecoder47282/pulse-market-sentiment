@@ -131,7 +131,8 @@ export function formatAiContext(input: {
     `Tab: ${input.tab}. Copied at ${input.copiedAt}. Cards: ${cards.length}.`,
   ];
   for (const c of cards) parts.push(formatAiCard(c));
-  const missing = (input.notLoaded ?? []).filter((m) => !cards.some((c) => c.id === m.id));
+  // A Workspace panel's cards are filed under `panel id:` (AiCardScope): the panel counts as read when any of them is.
+  const missing = (input.notLoaded ?? []).filter((m) => !cards.some((c) => c.id === m.id || c.id.startsWith(`${m.id}:`)));
   if (missing.length) {
     parts.push(["## Not read on this screen", ...missing.map((m) => `- ${m.title}: ${m.why}`)].join("\n"));
   }

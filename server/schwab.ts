@@ -417,6 +417,22 @@ function _recordDegraded(kind: SchwabDataKind, served: boolean, reason: string) 
 /** Last chain payload per symbol: strikeCount sent, bytes received, contracts, coverage. */
 const _chainCost = new Map<string, { strikeCount: number; bytes: number; contracts: number; at: number; coverage: StrikeCoverage | null }>();
 let _lastResponseBytes = 0;
+/** One turn of the event loop: work after it runs as its own block (timers and I/O get their turn first). */
+const yieldTurn = () => new Promise<void>((r) => setImmediate(r));
+/**
+ * The longest main-thread blocks a chain read made, by stage (parse, fingerprint, observe), with the payload size:
+ * the event-loop cost of reading a full chain, measured on the server (/api/flow/big-orders-stats).
+ */
+const _chainBlocks: Record<string, { worstMs: number; worstBytes: number; n: number; over50: number }> = {};
+function noteChainBlock(stage: string, ms: number, bytes: number): void {
+  const b = _chainBlocks[stage] ?? (_chainBlocks[stage] = { worstMs: 0, worstBytes: 0, n: 0, over50: 0 });
+  b.n++;
+  if (ms > 50) b.over50++;
+  if (ms > b.worstMs) { b.worstMs = Math.round(ms * 10) / 10; b.worstBytes = bytes; }
+}
+export function chainBlockStats(): Record<string, { worstMs: number; worstBytes: number; n: number; over50: number }> {
+  return JSON.parse(JSON.stringify(_chainBlocks));
+}
 
 function _endpointKey(path: string): string {
   // Bucket by first 3 path segments (e.g. "marketdata/v1/pricehistory")
@@ -630,10 +646,23 @@ async function schwabFetchMetaOnce(
         const text = await res.text();
         const bytes = text.length;
         _lastResponseBytes = bytes;
+        const tParse = performance.now();
         const data = JSON.parse(text);
+        const parseMs = performance.now() - tParse;
+        if (kind === "chains") noteChainBlock("parse", parseMs, bytes);
         const fetchedAt = Date.now();
-        const fingerprint = opts?.onAcquisition || ttl > 0 ? fingerprintPayload(data) : undefined;
-        if (ttl > 0) _cache.set(cacheKey, { data, fetchedAt, expiresAt: fetchedAt + ttl, fingerprint, kind });
+        // The fingerprint (a second full pass over the payload) runs in its own turn of the event loop, so a large
+        // chain's parse and its fingerprint are two blocks, not one (Dec 20, 2026: 18,000 contracts took 62 to 109 ms
+        // to parse and 67 to 73 ms to fingerprint). A receipt reader waits for it; the cache gets it a turn later.
+        let fingerprint: string | undefined;
+        if (opts?.onAcquisition) { await yieldTurn(); fingerprint = fingerprintPayload(data); }
+        const entry: CacheEntry | null = ttl > 0 ? { data, fetchedAt, expiresAt: fetchedAt + ttl, fingerprint, kind } : null;
+        if (entry) _cache.set(cacheKey, entry);
+        if (entry && fingerprint === undefined) setImmediate(() => {
+          const t0 = performance.now();
+          entry.fingerprint = fingerprintPayload(data);
+          if (kind === "chains") noteChainBlock("fingerprint", performance.now() - t0, bytes);
+        });
         if (fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS) sweepSchwabCache(fetchedAt);
         // Daily bars are also kept on disk so a restart does not start cold (server/schwabCacheStore.ts).
         if (ttl > 0 && kind === "daily_bars") saveDailyPayload(cacheKey, data, fetchedAt, fetchedAt + ttl);
@@ -1272,6 +1301,9 @@ export async function getOptionChain(
         reason: "Schwab returned a DELAYED chain (isDelayed=true): not current, excluded from greeks, gamma and sizing",
       };
     }
+    // The open-interest hold and the observer run in a turn of their own, after the parse (see noteChainBlock).
+    if (!r.freshness.servedFromCache) await yieldTurn();
+    const tObs = performance.now();
     const oiState = applyOiHold(wireSymbol, data.callExpDateMap ?? {}, data.putExpDateMap ?? {});
     // A chain just received from Schwab (not a cached copy) goes to the observer, which keeps volume per
     // contract in five-minute steps (contractVolume.ts). It runs after the open-interest hold, so it sees
@@ -1279,6 +1311,7 @@ export async function getOptionChain(
     if (_chainObserver && !r.freshness.servedFromCache && !r.freshness.stale) {
       try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true); } catch { /* observers do not control the read */ }
     }
+    if (!r.freshness.servedFromCache) noteChainBlock("observe", performance.now() - tObs, r.bytes ?? 0);
     const u = data.underlying ?? {};
     const num = (x: any) => (typeof x === "number" && Number.isFinite(x) ? x : null);
     const last = num(u.last);

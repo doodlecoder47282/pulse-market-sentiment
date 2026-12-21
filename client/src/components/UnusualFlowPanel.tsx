@@ -44,6 +44,7 @@ import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMen
 import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
 import { heavySteps, largestKeys, lastTradeText, repeatTag, sideOfTag, sideTypeLabel, SIDE_LABEL, type SideWord } from "@shared/flowRead";
 import { etDate } from "@shared/exchangeCalendar";
+import { emptyReason, gateRule, type FlowExpiry, type FlowGates } from "@shared/flowGates";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,10 @@ interface UnusualResponse {
   contracts: UnusualContract[];
   /** Optional human-readable note (e.g. why the scan is unavailable or stale). */
   note?: string;
+  /** Each gate's count over the chain read: an empty list says which gate emptied it. */
+  gates?: FlowGates;
+  /** Every expiry the chain read held (to the scan's last day), with its contracts read and flagged. */
+  expiries?: FlowExpiry[];
   summary: {
     flaggedCount: number;
     callNotional: number;
@@ -101,7 +106,8 @@ interface UnusualResponse {
 // ─── Sort & Filter types ─────────────────────────────────────────────────────
 
 type SortKey = "notional" | "expiryAsc" | "expiryDesc" | "strikeAsc" | "strikeDesc" | "volume" | "volOiRatio" | "midPct" | "lastDesc" | "ivDesc" | "sideAsc" | "typeAsc";
-type ExpiryFilter = "ALL" | "0DTE" | "THIS_WEEK" | "NEXT_WEEK" | "MONTHLY" | "QUARTERLY" | "LEAPS";
+/** Every expiry, a span of days, or one expiry (`exp:YYYY-MM-DD`): the owner asked for every expiry listed (Dec 20, 2026, R-W4). */
+type ExpiryFilter = "ALL" | "0DTE" | "WEEK" | "MONTH" | "QUARTER" | `exp:${string}`;
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "notional",   label: "Notional (default)" },
@@ -113,15 +119,18 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "midPct",     label: "% chg / mark" },
 ];
 
-const EXPIRY_FILTERS: { value: ExpiryFilter; label: string; desc: string }[] = [
-  { value: "ALL",        label: "ALL",      desc: "All expirations" },
-  { value: "0DTE",       label: "0DTE",     desc: "Expires today" },
-  { value: "THIS_WEEK",  label: "THIS WK",  desc: "Within 5 business days" },
-  { value: "NEXT_WEEK",  label: "NEXT WK",  desc: "6–10 business days" },
-  { value: "MONTHLY",    label: "MONTHLY",  desc: "11–45 days (front-month)" },
-  { value: "QUARTERLY",  label: "QTLY",     desc: "46–180 days" },
-  { value: "LEAPS",      label: "LEAPS",    desc: ">180 days" },
+const EXPIRY_SPANS: { value: ExpiryFilter; label: string; desc: string }[] = [
+  { value: "0DTE",    label: "Today (0DTE)",       desc: "expires today" },
+  { value: "WEEK",    label: "Within 7 days",      desc: "0 to 7 days to expiry" },
+  { value: "MONTH",   label: "Within 31 days",     desc: "0 to 31 days to expiry" },
+  { value: "QUARTER", label: "32 to 90 days",      desc: "32 to 90 days to expiry" },
 ];
+/** The filter in words, for the count line and the empty state. */
+function filterText(f: ExpiryFilter): string {
+  if (f === "ALL") return "every expiry";
+  if (f.startsWith("exp:")) return `the ${fullDate(f.slice(4))} expiry`;
+  return EXPIRY_SPANS.find((x) => x.value === f)?.desc ?? "the filter";
+}
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
 
@@ -186,16 +195,14 @@ function dteToBdays(dte: number): number {
 
 function filterByExpiry(contracts: UnusualContract[], filter: ExpiryFilter): UnusualContract[] {
   if (filter === "ALL") return contracts;
+  if (filter.startsWith("exp:")) { const e = filter.slice(4); return contracts.filter((c) => c.expiration === e); }
   return contracts.filter((c) => {
-    const bdays = dteToBdays(c.dte);
     switch (filter) {
-      case "0DTE":       return c.dte === 0;
-      case "THIS_WEEK":  return bdays >= 1 && bdays <= 5;
-      case "NEXT_WEEK":  return bdays >= 6 && bdays <= 10;
-      case "MONTHLY":    return c.dte >= 11 && c.dte <= 45;
-      case "QUARTERLY":  return c.dte >= 46 && c.dte <= 180;
-      case "LEAPS":      return c.dte > 180;
-      default:           return true;
+      case "0DTE":    return c.dte === 0;
+      case "WEEK":    return c.dte <= 7;
+      case "MONTH":   return c.dte <= 31;
+      case "QUARTER": return c.dte >= 32 && c.dte <= 90;
+      default:        return true;
     }
   });
 }
@@ -442,7 +449,7 @@ function flowRowOf(symbol: string, c: UnusualContract, asOf: number | null): Flo
     symbol, occ: c.occ, type: c.type, strike: c.strike, expiry: c.expiration, source: "Unusual option activity",
     read: `${symbol.toUpperCase()} ${c.strike} ${c.type === "C" ? "call" : "put"} expiring ${fullDate(c.expiration)}: ${c.volume.toLocaleString("en-US")} contracts traded against ${c.openInterest.toLocaleString("en-US")} open interest${c.isNewStrike ? " (a new strike)" : ` (${c.volOiRatio.toFixed(1)}x)`}, last ${c.last > 0 ? c.last.toFixed(2) : "n/a"}${c.tradeTimeMs ? ` at ${lastTradeText(c.tradeTimeMs, (asOf ?? 0) * 1000)} ET` : ""}, bid ${c.bid.toFixed(2)} by ask ${c.ask.toFixed(2)}, notional about ${fmtMoney(c.notional)}, last trade ${TAG_WORDS[c.tag] ?? "side n/a"}`,
     readAt: asOf ? `${whenText(asOf * 1000)} (Schwab option chain read)` : null,
-    details: ["Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read. Flagged at volume 100 or more, volume at least twice open interest (or a new strike), notional $25K or more, 90 days or less to expiry."],
+    details: ["Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read. Flagged at volume 100 or more, volume at least twice open interest (or a new strike), 90 days or less to expiry."],
   };
 }
 /** The menu's "show only this contract" for a table: the option symbol, or none. */
@@ -524,10 +531,10 @@ function ContractCard({ c, onClick, symbol, iso, asOf, ctx }: { c: UnusualContra
   const side = tagSide(c.tag, c.sideKnown !== false);
   const oiNext = oiNextText(ctx.oiFollow, c);
   return (
-    <li className="px-3 py-2" data-testid={`flow-card-${c.occ}`} data-flow-row="1">
-      <div className="flex items-center gap-2">
+    <li className="px-2.5 py-1" data-testid={`flow-card-${c.occ}`} data-flow-row="1">
+      <div className="flex items-center gap-1.5">
         {iso && <FlowRowMenu row={flowRowOf(symbol, c, asOf ?? null)} isolated={iso.occ === c.occ} onIsolate={() => iso.toggle(c.occ)} />}
-        <button type="button" onClick={onClick ? () => onClick(c) : undefined} className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center gap-1 text-left">
+        <button type="button" onClick={onClick ? () => onClick(c) : undefined} className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center gap-0.5 text-left">
           <span className="flex w-full items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
               <ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={ctx.spot} watched={ctx.watched} short />
@@ -544,7 +551,7 @@ function ContractCard({ c, onClick, symbol, iso, asOf, ctx }: { c: UnusualContra
             </span>
             <span className="whitespace-nowrap font-mono tabular-nums" data-testid="flow-last-trade">last {lastTradeText(c.tradeTimeMs, ctx.readMs)}</span>
           </span>
-          <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="w-full" />
+          <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="w-full opacity-80" />
         </button>
       </div>
     </li>
@@ -898,6 +905,13 @@ export default function UnusualFlowPanel({ symbol }: Props) {
   const isoRow = isoOcc ? data?.contracts?.find((c) => c.occ === isoOcc) ?? null : null;
 
   const expGroups = useMemo(() => groupByExpiry(processedContracts), [processedContracts]);
+  // Every expiry the chain read held (the server's list), or the flagged contracts' expiries from an older server.
+  const expiryList: FlowExpiry[] = useMemo(() => {
+    if (data?.expiries?.length) return data.expiries;
+    const m = new Map<string, FlowExpiry>();
+    for (const c of data?.contracts ?? []) { const e = m.get(c.expiration) ?? { expiration: c.expiration, dte: c.dte, contracts: 0, flagged: 0 }; e.flagged++; m.set(c.expiration, e); }
+    return Array.from(m.values()).sort((a, b) => a.expiration.localeCompare(b.expiration));
+  }, [data]);
 
   // Next-morning open interest of last session's busy contracts (shown in place of Vol/OI once posted).
   const oiFollowQ = useQuery<OiFollow>({
@@ -1024,9 +1038,10 @@ export default function UnusualFlowPanel({ symbol }: Props) {
             {data.note}
           </div>
         )}
-        {data.contracts.length === 0 && !data.note && (
-          <div className="rounded-md border border-dashed border-border/40 bg-card/20 px-3 py-6 text-center text-xs text-muted-foreground" data-testid="unusual-flow-empty">
-            No unusual flow for {sym}: the chain loaded, and no contract cleared Vol/OI of 2 and $25K notional.
+        {data.contracts.length === 0 && (
+          <div className="rounded-md border border-dashed border-border/40 bg-card/20 px-3 py-4 text-[13px] leading-snug text-muted-foreground" data-testid="unusual-flow-empty">
+            {emptyReason(sym, data.gates) ?? `None flagged on ${sym}: the chain loaded and no contract cleared the gate.`}
+            <span className="mt-1 block text-[12px]">{gateRule(data.gates ?? { minVolume: 100, minVolOi: 2, maxDte: 90 })} Size past 90 days: Big orders reads every expiry.</span>
           </div>
         )}
         {/* Summary: one line on a phone, four quiet tiles from 768 px. */}
@@ -1040,7 +1055,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums">{s.flaggedCount}</div>
-            <div className="text-[11px] text-muted-foreground">Vol/OI ≥ 2 · $ ≥ 25K</div>
+            <div className="text-[11px] text-muted-foreground">Vol/OI ≥ 2 · vol ≥ 100</div>
           </div>
           <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Calls / puts $</div>
@@ -1067,39 +1082,29 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           </div>
         </div>
 
-        {/* ── Controls row ───────────────────────────────────────────────── */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Expiry filter pills */}
-          <div
-            className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible"
-            role="group"
-            aria-label="Filter by expiry bucket"
-            data-testid="expiry-filter-pills"
-          >
-            {EXPIRY_FILTERS.map((f) => (
-              <TooltipProvider key={f.value}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      className={`min-h-[32px] shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors lg:min-h-0 ${
-                        expiryFilter === f.value
-                          ? "border-primary bg-primary/20 text-primary"
-                          : "border-border/40 bg-muted/10 text-muted-foreground hover:border-border hover:text-foreground"
-                      }`}
-                      onClick={() => handleExpiryFilter(f.value)}
-                      data-testid={`pill-expiry-${f.value}`}
-                      aria-pressed={expiryFilter === f.value}
-                    >
-                      {f.label}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-[11px]">
-                    {f.desc}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ))}
-          </div>
+        {/* ── Controls row: one line on a phone ─────────────────────────────── */}
+        <div className="flex flex-nowrap items-center gap-2 sm:flex-wrap sm:gap-3">
+          {/* Every expiry the chain read held (owner, Dec 20, 2026: "list every expiry"), with spans of days above them. */}
+          <label className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <span className="hidden text-[11px] text-muted-foreground sm:inline">Expiry</span>
+            <select
+              value={expiryFilter}
+              onChange={(e) => handleExpiryFilter(e.target.value as ExpiryFilter)}
+              className="h-[44px] min-w-0 flex-1 rounded-md border border-border/50 bg-background/60 px-2 text-[13px] tabular-nums text-foreground sm:w-64 sm:flex-none lg:h-8 lg:text-[12px]"
+              aria-label="Expiry"
+              data-testid="flow-expiry-select"
+            >
+              <option value="ALL">Every expiry ({expiryList.length})</option>
+              <optgroup label="Spans">
+                {EXPIRY_SPANS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </optgroup>
+              <optgroup label="One expiry">
+                {expiryList.map((e) => (
+                  <option key={e.expiration} value={`exp:${e.expiration}`}>{fullDate(e.expiration)} · {e.dte}d · {e.flagged ? `${e.flagged} flagged` : "none flagged"}</option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
 
           {/* View-mode toggle: Live (streaming prints) vs Build (cumulative by strike) */}
           <div
@@ -1157,15 +1162,16 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           </div>
 
           {/* Sort dropdown — collapses cleanly on mobile */}
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
             <span className="text-[11px] text-muted-foreground hidden sm:inline">Sort</span>
             <Select
               value={sortKey}
               onValueChange={(v) => setSortKey(v as SortKey)}
             >
               <SelectTrigger
-                className="h-7 w-44 text-[11px]"
+                className="h-[44px] w-[6.75rem] text-[12px] sm:w-44 lg:h-7 lg:text-[11px]"
                 data-testid="sort-select"
+                aria-label="Sort"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -1198,19 +1204,19 @@ export default function UnusualFlowPanel({ symbol }: Props) {
 
         {/* Filtered count note */}
         {expiryFilter !== "ALL" && (
-          <div className="text-[11px] text-muted-foreground">
-            Showing {processedContracts.length} of {data.contracts.length} contracts ·{" "}
-            {EXPIRY_FILTERS.find((f) => f.value === expiryFilter)?.desc}
+          <div className="text-[12px] text-muted-foreground tabular-nums" data-testid="flow-filter-count">
+            {processedContracts.length} of {data.contracts.length} flagged contracts · {filterText(expiryFilter)}
           </div>
         )}
 
         <IsolatedNote row={isoRow ? { symbol: sym, type: isoRow.type, strike: isoRow.strike, expiry: isoRow.expiration } : null} onClear={() => setIsoOcc(null)} testId="unusual-flow-isolated" />
         {/* Contracts table */}
         {processedContracts.length === 0 ? (
-          <div className="rounded-md border border-border/40 bg-muted/10 p-4 text-center text-sm text-muted-foreground">
-            No unusual flow matching <strong>{EXPIRY_FILTERS.find((f) => f.value === expiryFilter)?.label}</strong>{" "}
-            filter for {sym}. Try "ALL" or another expiry bucket.
+          data.contracts.length > 0 ? (
+          <div className="rounded-md border border-border/40 bg-muted/10 p-3 text-[13px] text-muted-foreground" data-testid="flow-filter-empty">
+            None flagged in {filterText(expiryFilter)} on {sym}; the expiry filter hides the other {data.contracts.length}. Choose Every expiry to see them.
           </div>
+          ) : null
         ) : viewMode === "build" ? (
           <>
             <div className="text-[11px] text-muted-foreground">
@@ -1236,7 +1242,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
 
         <div className="text-[11px] text-muted-foreground space-y-0.5">
           <div>
-            Flagged when volume ≥ 100 and (volume/OI ≥ 2× or no open interest before today) and notional ≥ $25K and 90 days or less to expiry.
+            Flagged when volume ≥ 100 and (volume/OI ≥ 2× or no open interest before today) and 90 days or less to expiry.
             Largest: the three biggest rows by notional. ×N today: the contract added 1,000 or more in N five-minute steps today (the terminal's own chain reads). Side: the last trade against the quote at the read. Last trade: Schwab's chain at the read (no trade-by-trade record), Eastern. Open or close is known only from the next morning's open interest.
           </div>
           <div>
