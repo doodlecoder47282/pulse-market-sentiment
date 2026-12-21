@@ -209,6 +209,8 @@ interface CloneState {
   roomX: number;
   /** Rows replaced by something shorter (a control row's chips): the boxes around them lose their set heights. */
   loose: HTMLElement[];
+  /** Boxes a part was left out of: they and the boxes around them lose their set heights. */
+  shrunk: HTMLElement[];
 }
 
 /** Logical twins of the physical properties (the cards are written left to right, so the physical ones say it all). */
@@ -263,7 +265,8 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   if (tag === "script" || tag === "style" || tag === "noscript" || tag === "template" || tag === "link" || tag === "iframe") return null;
   // The picture's own buttons and status lines are not part of the card.
   if (el.hasAttribute("data-bc-image-skip")) return null;
-  // A closed card Details (CardDetails) is only its toggle, which does nothing in a paste: not drawn.
+  // A closed card Details (CardDetails) is only its toggle, which does nothing in a paste: not drawn (the boxes around it
+  // lose its height; see `dropped` below).
   if (el.getAttribute("data-open") === "0" && /^card-details-/.test(el.getAttribute("data-testid") ?? "")) return null;
   // Where the card's key part ends (hidden on the page): a mark of no size in the clone, measured once it is laid out.
   if (el.hasAttribute("data-bc-image-key-end")) {
@@ -348,7 +351,11 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   for (const ch of Array.from(el.childNodes)) {
     if (shut && !(ch.nodeType === Node.ELEMENT_NODE && (ch as Element).localName === "summary")) continue;
     const c = cloneTree(ch, st, cs);
-    if (!c) continue;
+    if (!c) {
+      // A part left out of the picture (a closed Details, Copy for AI): this box and those around it lose its height.
+      if (ch.nodeType === Node.ELEMENT_NODE && ((ch as Element).hasAttribute("data-bc-image-skip") || /^card-details-/.test((ch as Element).getAttribute("data-testid") ?? ""))) st.shrunk.push(copy as HTMLElement);
+      continue;
+    }
     if ((dx || dy) && c.nodeType === Node.ELEMENT_NODE && ch.nodeType === Node.ELEMENT_NODE) scrolled(c as HTMLElement, ch as Element, dx, dy);
     kids.push({ o: ch, c });
   }
@@ -809,7 +816,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W - (bareOf(shown[0]) ? PAD * 2 : 0)) : null;
   const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
-  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0), loose: [] };
+  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0), loose: [], shrunk: [] };
   let root: HTMLElement;
   // Whether the card has padding and an edge of its own (read while its reflow frame is still there).
   let bare = false;
@@ -844,6 +851,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   for (const el of st.openY) grow(el.parentElement, (p) => { p.style.height = "auto"; p.style.maxHeight = "none"; });
   // A control row drawn as one line of chips: the boxes around it lose the height its buttons gave them.
   for (const el of st.loose) grow(el.parentElement, (p) => { p.style.height = "auto"; p.style.minHeight = "0px"; });
+  for (const el of st.shrunk) grow(el, (p) => { p.style.height = "auto"; p.style.minHeight = "0px"; });
   let extraW = 0;
   const wideBoxes = new Map<HTMLElement, number>();
   for (const { el, extra } of st.openX) grow(el, (p) => wideBoxes.set(p, Math.max(wideBoxes.get(p) ?? 0, extra)));

@@ -6623,6 +6623,7 @@ const W9_KEEP = { "signals:card-image-signals-tide-flow-tide": "flow-tide", "cha
   "signals:flow-tide-5d": "flow-tide-5d", "chart:net-premium-1d": "net-premium-1d", "chart:net-premium-5d": "net-premium-5d", "chart:chart-price-first": "chart-price-first-tf", "chart:chart-price-1m": "chart-price-1m",
   "models:models-view": "today-view", "models-month:models-view": "month-view", "models-quarter:models-view": "quarter-view",
   "workspace:confluence-flow-tide": "confluence-flow-tide", "workspace:gex-sniper-greek-map": "gex-sniper-greek-map", "workspace:flow-net-premium": "flow-net-premium", "workspace:mag7-premium-net-premium": "mag7-net-premium",
+  "outlook:outlook-chart": "outlook-chart", "tradedesk:desk-playbook": "desk-playbook",
   "workspace:type-ticker-flow": "type-ticker-flow", "workspace:type-whale-flow": "type-whale-flow", "workspace:type-desk-sizer": "type-desk-sizer" };
 const w9Rows = [];
 // Runs in the page: strings that only the card asked for holds (its heading and its longest short texts).
