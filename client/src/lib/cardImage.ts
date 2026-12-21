@@ -550,6 +550,9 @@ function metrics(bw: number): Metrics {
   return { u, out, left, title, head: out + Math.round(50 * u) + Math.round(14 * u), foot: Math.round(18 * u) + Math.round(22 * u) + out, cutRow: Math.round(34 * u), radius: Math.round(14 * Math.min(u, 1.4)) };
 }
 
+/** The card panel's corner: the frame's radius, at most a third of a short card's height (a one-line card). */
+const cornerFor = (m: Metrics, bh: number): number => Math.max(4, Math.min(m.radius, bh / 3));
+
 interface Frame { title: string; ticker: string | null; asOf: string; cut: boolean; sample: boolean; footer: string }
 
 function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -615,7 +618,7 @@ function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: Can
   text(fr.asOf, tx, TOP + m.title + px(24), fSmall, C.muted, "left", W - tx - OUT);
 
   // The card: a solid panel with rounded corners and a soft shadow, the capture clipped to it, a hairline edge.
-  const x = OUT, y = m.head, R = m.radius;
+  const x = OUT, y = m.head, R = cornerFor(m, bh);
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 30 * u; ctx.shadowOffsetY = 12 * u;
   ctx.fillStyle = C.panel; rounded(ctx, x, y, bw, bh, R); ctx.fill();
@@ -662,7 +665,9 @@ function drawnShare(canvas: HTMLCanvasElement, scale: number, bw: number, bh: nu
   const ctx = canvas.getContext("2d");
   if (!ctx) return { share: 0, lit: 0 };
   const m = metrics(bw);
-  const x0 = Math.round((m.left + m.radius) * scale), y0 = Math.round((m.head + m.radius) * scale), w = Math.max(1, Math.round((bw - m.radius * 2) * scale)), h = Math.max(1, Math.round((bh - m.radius * 2) * scale));
+  // Inside the rounded corners, and never more than a fifth of the card (a one-line card 25 px tall is read whole).
+  const ix = Math.min(cornerFor(m, bh), bw / 5), iy = Math.min(cornerFor(m, bh), bh / 5);
+  const x0 = Math.round((m.left + ix) * scale), y0 = Math.round((m.head + iy) * scale), w = Math.max(1, Math.round((bw - ix * 2) * scale)), h = Math.max(1, Math.round((bh - iy * 2) * scale));
   const bgs = [hex(C.bg), hex(C.panel)];
   let n = 0, lit = 0;
   const stepY = Math.max(1, Math.floor(h / 240)), stepX = Math.max(1, Math.floor(w / 240));
