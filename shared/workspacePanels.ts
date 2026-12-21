@@ -202,25 +202,32 @@ export const PANELS: readonly PanelMeta[] = [
  * premium panels and Flow Tide, same board id, name and ticker); on any other board it is dropped.
  */
 export const RETIRED_KEYS: readonly string[] = ["mag7-net-premium"];
-/** The Flow preset's desktop places before R-W6 (owner review 2026-12-20), by panel id: key and x, y, w, h. */
-const FLOW_BEFORE_RW6: Readonly<Record<string, [string, number, number, number, number]>> = {
-  "f-1": ["options-flow", 0, 0, 8, 12], "f-2": ["off-exchange", 8, 0, 4, 12], "f-3": ["flow-alerts", 0, 12, 7, 10],
-  "f-4": ["net-premium", 7, 12, 5, 10], "f-5": ["contract-chart", 0, 22, 12, 15],
+/** The Flow preset before R-W6 (owner review 2026-12-20), by panel id: key, desktop x, y, w, h, and the phone stack's
+ *  y and h (options flow, net premium, off-exchange, contract chart, flow alerts, at their phone heights then). */
+const FLOW_BEFORE_RW6: Readonly<Record<string, [string, number, number, number, number, number, number]>> = {
+  "f-1": ["options-flow", 0, 0, 8, 12, 0, 14], "f-2": ["off-exchange", 8, 0, 4, 12, 25, 9], "f-3": ["flow-alerts", 0, 12, 7, 10, 49, 10],
+  "f-4": ["net-premium", 7, 12, 5, 10, 14, 11], "f-5": ["contract-chart", 0, 22, 12, 15, 34, 15],
 };
+const sameRect = (r: Rect | undefined, x: number, y: number, w: number, h: number) => !!r && r.x === x && r.y === y && r.w === w && r.h === h;
 /** True when a saved Flow board is the preset as it was before R-W6, never edited: the same five panels, unpinned, at
- *  the same desktop places (a board saved once when the server was new). */
-function isUntouchedOldFlow(list: readonly BoardPanel[]): boolean {
-  if (list.length !== 5) return false;
+ *  the same desktop places and the same phone stack, with nothing arranged on tablet or wide, and (when given) the
+ *  preset's own name and ticker (a board saved once when the server was new). */
+function isUntouchedOldFlow(list: readonly BoardPanel[], board?: { name?: string; ticker?: string }): boolean {
+  if (list.length !== 5 || new Set(list.map((p) => p.id)).size !== 5) return false;
+  if (board && ((board.name != null && board.name !== "Flow") || (board.ticker != null && board.ticker !== "SPY"))) return false;
   return list.every((p) => {
     const want = FLOW_BEFORE_RW6[p.id];
-    const d = p.pos?.desktop;
-    return !!want && !!d && p.key === want[0] && !p.pin && d.x === want[1] && d.y === want[2] && d.w === want[3] && d.h === want[4];
+    if (!want || p.key !== want[0] || p.pin || !p.pos) return false;
+    if (p.pos.tablet || p.pos.wide) return false;
+    return sameRect(p.pos.desktop, want[1], want[2], want[3], want[4]) && sameRect(p.pos.phone, 0, want[5], 1, want[6]);
   });
 }
-export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[]): BoardPanel[] {
+/** A saved board's panels brought up to date. `board` (its name and ticker) lets the Flow upgrade see a renamed or
+ *  re-tickered board as changed. */
+export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
   const list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
   // A Flow board still as first saved takes the filled layout (R-W6); one the reader has changed is left as it is.
-  if (preset === "flow" && isUntouchedOldFlow(list)) return presetBoard("flow")!.panels;
+  if (preset === "flow" && isUntouchedOldFlow(list, board)) return presetBoard("flow")!.panels;
   if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
   if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
   return list.filter((p) => !RETIRED_KEYS.includes(p.key));

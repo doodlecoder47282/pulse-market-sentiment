@@ -179,7 +179,7 @@ export function useBoards() {
     if (demo || edition == null || !read.data || (read.data as { demo?: boolean }).demo === true) return;
     // A panel key this build does not know (a retired slot, a board saved by a newer build) is upgraded or left out,
     // so one stale panel never breaks a board (shared/workspacePanels.ts upgradeSavedPanels).
-    const server = (Array.isArray(read.data.boards) ? read.data.boards : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels).filter((p) => isPanelKey(p.key)) }));
+    const server = (Array.isArray(read.data.boards) ? read.data.boards : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels, b).filter((p) => isPanelKey(p.key)) }));
     setServerCount(server.length);
     const merged = mergeRead(boardsRef.current, server, waiting(), deleted.current);
     if (merged.length === 0) {

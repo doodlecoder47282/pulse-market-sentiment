@@ -407,18 +407,30 @@ test("presets: none empty, built only from registered panels, no overlap and no 
 });
 
 test("R-W6: a saved Flow board still as first saved takes the filled layout; one the reader changed is kept", () => {
+  // The preset as presetBoard("flow") made it before R-W6 (desktop places and the phone stack).
   const old = [
-    { id: "f-1", key: "options-flow", pin: null, pos: { desktop: { x: 0, y: 0, w: 8, h: 12 } } },
-    { id: "f-2", key: "off-exchange", pin: null, pos: { desktop: { x: 8, y: 0, w: 4, h: 12 } } },
-    { id: "f-3", key: "flow-alerts", pin: null, pos: { desktop: { x: 0, y: 12, w: 7, h: 10 } } },
-    { id: "f-4", key: "net-premium", pin: null, pos: { desktop: { x: 7, y: 12, w: 5, h: 10 } } },
-    { id: "f-5", key: "contract-chart", pin: null, pos: { desktop: { x: 0, y: 22, w: 12, h: 15 } } },
+    { id: "f-1", key: "options-flow", pin: null, pos: { desktop: { x: 0, y: 0, w: 8, h: 12 }, phone: { x: 0, y: 0, w: 1, h: 14 } } },
+    { id: "f-2", key: "off-exchange", pin: null, pos: { desktop: { x: 8, y: 0, w: 4, h: 12 }, phone: { x: 0, y: 25, w: 1, h: 9 } } },
+    { id: "f-3", key: "flow-alerts", pin: null, pos: { desktop: { x: 0, y: 12, w: 7, h: 10 }, phone: { x: 0, y: 49, w: 1, h: 10 } } },
+    { id: "f-4", key: "net-premium", pin: null, pos: { desktop: { x: 7, y: 12, w: 5, h: 10 }, phone: { x: 0, y: 14, w: 1, h: 11 } } },
+    { id: "f-5", key: "contract-chart", pin: null, pos: { desktop: { x: 0, y: 22, w: 12, h: 15 }, phone: { x: 0, y: 34, w: 1, h: 15 } } },
   ];
   assert.deepEqual(upgradeSavedPanels("flow", old), presetBoard("flow")!.panels);
-  const moved = old.map((p) => (p.id === "f-2" ? { ...p, pos: { desktop: { x: 8, y: 0, w: 4, h: 8 } } } : p));
+  assert.deepEqual(upgradeSavedPanels("flow", old, { name: "Flow", ticker: "SPY" }), presetBoard("flow")!.panels, "the preset's own name and ticker");
+  const moved = old.map((p) => (p.id === "f-2" ? { ...p, pos: { ...p.pos, desktop: { x: 8, y: 0, w: 4, h: 8 } } } : p));
   assert.deepEqual(upgradeSavedPanels("flow", moved), moved, "changed by the reader: kept");
   const pinned = old.map((p) => (p.id === "f-1" ? { ...p, pin: "QQQ" } : p));
   assert.deepEqual(upgradeSavedPanels("flow", pinned), pinned, "a pin is a change: kept");
+  // Reordered on a phone (Arrange, up on Off-exchange): the desktop places are the old ones, the phone stack is not.
+  const phone = old.map((p) => (p.id === "f-2" ? { ...p, pos: { ...p.pos, phone: { x: 0, y: 14, w: 1, h: 9 } } } : p.id === "f-4" ? { ...p, pos: { ...p.pos, phone: { x: 0, y: 23, w: 1, h: 11 } } } : p));
+  assert.deepEqual(upgradeSavedPanels("flow", phone), phone, "reordered on a phone: kept");
+  const wide = old.map((p) => ({ ...p, pos: { ...p.pos, wide: { x: p.pos.desktop.x * 2, y: p.pos.desktop.y, w: p.pos.desktop.w * 2, h: p.pos.desktop.h } } }));
+  assert.deepEqual(upgradeSavedPanels("flow", wide), wide, "arranged on a wide screen: kept");
+  const tablet = old.map((p) => (p.id === "f-1" ? { ...p, pos: { ...p.pos, tablet: { x: 0, y: 0, w: 6, h: 12 } } } : p));
+  assert.deepEqual(upgradeSavedPanels("flow", tablet), tablet, "arranged on a tablet: kept");
+  assert.deepEqual(upgradeSavedPanels("flow", old, { name: "My flow", ticker: "SPY" }), old, "renamed: kept");
+  assert.deepEqual(upgradeSavedPanels("flow", old, { name: "Flow", ticker: "QQQ" }), old, "another ticker: kept");
+  assert.deepEqual(upgradeSavedPanels("flow", old.slice(0, 4)), old.slice(0, 4), "a panel removed: kept");
   assert.deepEqual(upgradeSavedPanels("confluence", old), old, "another preset: kept");
 });
 
