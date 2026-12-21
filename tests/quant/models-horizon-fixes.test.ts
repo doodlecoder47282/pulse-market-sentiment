@@ -61,8 +61,8 @@ test("the Game plan from Friday's close to midnight, and around a holiday Friday
     ["Friday 4:30 PM ET", etWallToEpochMs("2026-12-18", 16 * 60 + 30), "2026-12-21", "2026-12-18"],
     ["Friday 10:00 PM ET", etWallToEpochMs("2026-12-18", 22 * 60), "2026-12-21", "2026-12-18"],
     ["Saturday 1:00 AM ET", etWallToEpochMs("2026-12-19", 60), "2026-12-21", null],
-    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-03"],
-    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-03"],
+    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-02"],
+    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-02"],
     ["Monday 10:30 AM ET", etWallToEpochMs("2026-12-14", 10 * 60 + 30), "2026-12-14", null],
     ["Friday 3:00 PM ET", etWallToEpochMs("2026-12-18", 15 * 60), "2026-12-14", null],
   ];
@@ -81,7 +81,7 @@ test("the Game plan from Friday's close to midnight, and around a holiday Friday
       continue;
     }
     const why = staleWeekWhy(stale);
-    assert.equal(why, `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 3, 2026"}`);
+    assert.equal(why, `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 2, 2026"}`);
     assert.equal(f.notRead, `Not read: ${why}`, name);
     assert.deepEqual(f.tiles, []);
     assert.equal(f.move, null); assert.equal(f.odds, null); assert.equal(f.expiry, null);

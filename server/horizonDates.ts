@@ -4,7 +4,7 @@
 // "Today" is New York's date. From 7 or 8 PM New York time a UTC server clock is already on tomorrow, and
 // these labels used to move a day (and, on monthly OPEX evening, a month) ahead of the chain pricing.
 
-import { etDate } from "../shared/exchangeCalendar";
+import { etDate, weekLastTradingDay } from "../shared/exchangeCalendar";
 import { planSession } from "../shared/gamePlan";
 import { monthlyTargetAt } from "../shared/monthlyRoll";
 
@@ -59,9 +59,14 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
       d.setDate(mon.getDate() + i);
       labels.push(fmt(d));
     }
+    // The week's last trading day (review of #382: the header said "FRI DEC 25, 2026" in Christmas week): Thursday,
+    // December 24, 2026 then. The view's chain pricing keeps its own expiry rule; staleWeekOf and planWindow only need
+    // a date inside the titled week.
     const fri = new Date(mon);
     fri.setDate(mon.getDate() + 4);
-    return { spotAnchorDate, targetDate: fmt(fri), targetDateLong: fmtLong(fri), targetIso: iso(fri), waypointLabels: labels };
+    const [ly, lm, ld] = (weekLastTradingDay(iso(mon)) ?? iso(fri)).split("-").map(Number);
+    const last = new Date(ly, lm - 1, ld, 12);
+    return { spotAnchorDate, targetDate: fmt(last), targetDateLong: fmtLong(last), targetIso: iso(last), waypointLabels: labels };
   }
 
   if (h === "monthly") {

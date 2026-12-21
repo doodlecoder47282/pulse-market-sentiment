@@ -5182,10 +5182,11 @@ async function w5Open(vp, url, setup = null) {
 // The head's sections against the base build's (W3's measure, w3Compare), with under 0.5 px of difference allowed for
 // each: every difference is taken on the unrounded boxes. The whole span (the last section's top less the first one's)
 // is held to the same 0.5 px, so small differences cannot add up down the tab.
-// Per-width bounds of the two parts the horizon boards change on purpose (review of #382: tight and one-directional;
-// measured in run 50730996445 at 1,508 / 505 / 996 px for the model view and 1,231 / 435 / 381 px for the path card).
-const W5_VIEW_MAX = { 390: 1600, 1024: 560, 1920: 1060 };
-const W5_PATH_MAX = { 390: 1300, 1024: 480, 1920: 420 };
+// Per-width bounds of the two parts the horizon boards change on purpose (review of #382: tight and one-directional,
+// about 10% over the largest measured: the model view 1,508 / 505 / 996 px in run 50730996445 and 1,269 / 410 / 976 px
+// in run 50758243767; the 0DTE path card 1,231 / 435 / 381 and 1,231 / 473 / 400 px).
+const W5_VIEW_MAX = { 390: 1660, 1024: 560, 1920: 1100 };
+const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
@@ -5588,8 +5589,11 @@ function shareImageJudge(t, [W, H], width, extra) {
   if (!pngSize || pngSize.w !== W || pngSize.h !== H) bad.push(`PNG ${pngSize ? `${pngSize.w} by ${pngSize.h}` : "not read"}`);
   if (img && !(img.share > 0.03 && img.colors >= 12)) bad.push(`blank: ${(img.share * 100).toFixed(1)}% drawn, ${img.colors} colours`);
   if (img && !(img.bg[0] + img.bg[1] + img.bg[2] < 120)) bad.push("not a dark ground");
-  const small = (img?.texts ?? []).filter((x) => x.px < 22);
-  if (small.length || (img && img.minTextPx !== 22)) bad.push(`${small.length} text(s) under 22 px: ${small.slice(0, 3).map((x) => `${x.px}px "${x.text}"`).join(", ")}`);
+  // The 16:9 card reads at Discord's 550 px preview: no text under 48 device px (24 layout px, about 11 px there; review
+  // of #382). The full picture keeps 22.
+  const minPx = W === 2400 ? 48 : 22;
+  const small = (img?.texts ?? []).filter((x) => x.px < minPx);
+  if (small.length || (img && img.minTextPx !== minPx)) bad.push(`${small.length} text(s) under ${minPx} px: ${small.slice(0, 3).map((x) => `${x.px}px "${x.text}"`).join(", ")}`);
   const banned = texts.filter((x) => W6_BANNED.test(x));
   if (banned.length) bad.push(`banned: ${banned.slice(0, 3).join(" | ")}`);
   if (texts.some((x) => /@|api[_ -]?key|token|password|account/i.test(x))) bad.push("private text");

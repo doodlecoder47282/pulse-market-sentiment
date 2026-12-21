@@ -101,3 +101,12 @@ test("the daily header after the close names the next session, as the pricing do
   // Thursday, December 24, 2026 closes at 1:00 PM; Christmas is closed, so 1:01 PM names Monday, December 28.
   assert.equal(buildHorizonDates("daily", etWallToEpochMs("2026-12-24", 13 * 60 + 1)).targetIso, "2026-12-28");
 });
+
+test("the weekly header ends on the week's last trading day: Thursday in Christmas week (review of #382)", () => {
+  const w = buildHorizonDates("weekly", etWallToEpochMs("2026-12-21", 10 * 60));
+  assert.equal(w.targetIso, "2026-12-24");
+  assert.equal(w.targetDateLong, "THU DEC 24, 2026");
+  assert.equal(buildHorizonDates("weekly", etWallToEpochMs("2026-12-14", 10 * 60)).targetIso, "2026-12-18");
+  // On Christmas Day itself the week is still the one that ends Thursday.
+  assert.equal(buildHorizonDates("weekly", etWallToEpochMs("2026-12-25", 10 * 60)).targetIso, "2026-12-24");
+});

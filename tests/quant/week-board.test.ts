@@ -279,7 +279,9 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
   assert.equal(s.strip.cards.length, 5);
   // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
-  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), ["Upside", "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
+  // A day that repeats an earlier day's levels says so and shows its own priced range (review of #382).
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), c.repeat ? ["Priced"] : ["Upside", c.lines.some((l) => l.label === "At") ? "Price" : "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
+  assert.ok(s.strip.cards.some((c) => c.repeat) && /^Levels as (Mon|Tue|Wed|Thu)$/.test(s.strip.cards.find((c) => c.repeat)!.lines[0].t));
   assert.deepEqual(s.ladders.map((l) => l.split(" ").slice(0, 2).join(" ")), ["Ladder up", "Ladder down"]);
   // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
@@ -445,8 +447,9 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
     ["Friday 4:30 PM ET", etWallToEpochMs("2026-12-18", 16 * 60 + 30), "2026-12-21", "2026-12-18"],
     ["Friday 10:00 PM ET", etWallToEpochMs("2026-12-18", 22 * 60), "2026-12-21", "2026-12-18"],
     ["Saturday 1:00 AM ET", etWallToEpochMs("2026-12-19", 60), "2026-12-21", null],
-    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-03"],
-    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-03"],
+    // The week's own last date is its last trading day (review of #382): Thursday, April 2, before Good Friday.
+    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-02"],
+    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-02"],
     ["Monday 10:30 AM ET", MON_1030, "2026-12-14", null],
     ["Friday 3:00 PM ET", etWallToEpochMs("2026-12-18", 15 * 60), "2026-12-14", null],
   ];
@@ -463,7 +466,7 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
       assert.ok(b.levels.rows.length >= 3 && b.range.bands.length === 3 && spec.ladders.length === 2, name);
       continue;
     }
-    const why = `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 3, 2026"}`;
+    const why = `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 2, 2026"}`;
     assert.equal(staleWeekWhy(stale), why);
     assert.equal(b.modelWhy, why, name);
     assert.equal(i.cdf, null, `${name}: the ended week's grid is not passed on`);
@@ -667,7 +670,9 @@ test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesd
     assert.match(c.lines[2].t, /^(Reached [A-Z]|No plan level reached)/);
     assert.equal(c.muted, true);
   }
-  for (const c of s.strip.cards.slice(3)) assert.match(c.lines[0].t, /^Upside/);
+  // Thursday reads in full; Friday, when its levels repeat Thursday's, says so and shows its own range (review of #382).
+  assert.match(s.strip.cards[3].lines[0].t, /^Upside/);
+  for (const c of s.strip.cards.slice(4)) assert.match(c.lines[0].t, c.repeat ? /^Levels as Thu$/ : /^Upside/);
   // The tab's cards say the same.
   const f = weekFaces(b);
   assert.ok(faceStrings(f.days.cards[2]).some((t) => /^(Reached [A-Z]|Reached no plan level)/.test(t)), faceStrings(f.days.cards[2]).join(" | "));

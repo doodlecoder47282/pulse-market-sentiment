@@ -632,3 +632,17 @@ test("CI: the Game plan has its own phone-scan part (F) and shard, and the workf
   assert.match(wf, /models outside plan paste at 390px/);
   assert.match(wf, /api\/models\/game-plan/);
 });
+
+test("worst tiles: all three 0DTE ties read and the hold line below the floor, still at most 40 words with Details (review of #382)", () => {
+  for (const v of ["weekly", "monthly", "quarterly"] as const) {
+    for (const st of GAME_PLAN_FIXTURE_STATES) {
+      const base = gamePlanFixture(v, st);
+      if (!base.hold || !base.floor) continue;
+      const p = { ...base, today: { ceiling: 7150.25, floor: 6990.75, hold: 7040.5, asOfMs: base.nowMs }, hold: { ...base.hold, price: base.floor.price - 12 } };
+      const f = gamePlanFace(p);
+      assert.match(f.tiles[0].note ?? "", /below floor · 0DTE 7,041$/, `${v} ${st}`);
+      assert.deepEqual(f.tiles.slice(1).map((t) => t.note), ["0DTE 7,150", "0DTE 6,991"], `${v} ${st}`);
+      assert.ok(wordCount(`${faceText(f)} Details`) <= FACE_WORD_BUDGET, `${v} ${st}: ${wordCount(`${faceText(f)} Details`)} words: ${faceText(f)}`);
+    }
+  }
+});

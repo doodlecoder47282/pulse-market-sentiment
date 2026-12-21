@@ -23,7 +23,7 @@
 import { BANNED_WORDS_RE } from "./gamePlanRules";
 import { centralBand, dealerFace, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
-import { eventLine, eventShort, isPivotName, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, eventShort, isPivotName, latestPivotsNote, periodPivotLevels, readChartLevels, repeatLines, repeatsOf, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -35,7 +35,7 @@ import {
   readWhenYear, shortWhy, type Cell, type EventIn, type ExpiryIn, type Face, type Part, type StackIn, type Tone,
 } from "./weekBoard";
 import {
-  SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dailyCandles, dayChange, earlyCloseTag, ladderLine, quarterHourCandles, shareCardTexts, weeklyCandles,
+  SHARE_FORMATS, SHARE_MARK, SHARE_NOTICE, minTextPxOf, buildShareChart, dailyCandles, dayChange, earlyCloseTag, ladderLine, quarterHourCandles, shareCardTexts, weeklyCandles,
   type RailBlock, type ShareCardSpec, type ShareFormat, type ShareLevel, type StripCard,
 } from "./shareChart";
 
@@ -387,7 +387,7 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     const pv = bars.length ? periodPivots(pivotPer, bars, session).pivots : null;
     if (pv) { const w = h === "daily" ? "Day" : "Month"; put(`${w} pivot`, pv.p, "pivot", "dotted"); put(`${w} R1`, pv.r1, "pivot", "dotted"); put(`${w} S1`, pv.s1, "pivot", "dotted"); }
     // Each level the step cards name (review of #382: a card's chop edges and ladder levels were not on the chart).
-    for (const l of readChartLevels(periods.cards.map((c) => ({ read: c.read, expiryIso: c.iso })), h === "daily" ? "Day" : h === "monthly" ? "Week" : "Month")) put(l.name, l.price, isPivotName(l.name) ? "pivot" : "plain", isPivotName(l.name) ? "dotted" : "solid", true);
+    for (const l of readChartLevels(periods.cards.map((c) => ({ read: c.read, expiryIso: c.iso })), h === "daily" ? "Day" : h === "monthly" ? "Week" : "Month", main?.iso ?? null)) put(l.name, l.price, isPivotName(l.name) ? "pivot" : "plain", isPivotName(l.name) ? "dotted" : "solid", true);
     const boxes = h === "daily" ? (byClose ? [{ iso: endIso, ...byClose }] : []) : periods.cards.filter((c) => c.priced).map((c) => ({ iso: c.iso, ...(c.priced as NonNullable<PeriodCard["priced"]>) }));
     const segs: SegKey[] = h === "daily" ? [] : h === "monthly" ? ["day", "week"] : ["day", "week", "month"];
     const nested = i.nested.filter((n) => segs.includes(n.seg) && n.endIso < endIso).map((n) => ({ label: horizonTag(n.seg, n.endIso, todayIso), iso: n.endIso, lo: n.lo, hi: n.hi }));
@@ -395,7 +395,7 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     chart = buildShareChart({
       nowMs: i.nowMs, spot, candles, candleKind: h === "daily" ? "15-minute" : h === "monthly" ? "daily" : "weekly",
       projStartMs: Math.max(i.nowMs, h === "daily" && open != null ? open : i.nowMs), endIso, bands, bandsExpiry: range.expiry, bandsWhy: range.why,
-      boxes, nested, routes, levels: lv, current,
+      boxes, nested, routes, levels: lv, current, wallsIso: main?.iso ?? null,
     });
   }
 
@@ -696,11 +696,16 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const pick = P.cards.length <= 5 ? P.cards.map((_, k) => k) : h === "daily" ? [0, 1, 2, 3, 4].map((k) => Math.round((k * (P.cards.length - 1)) / 4)) : [0, 1, 2, 3, 4];
   const five = pick.map((k, j) => (h === "daily" ? { ...P.cards[k], events: P.cards.slice(j ? pick[j - 1] + 1 : 0, k + 1).flatMap((c) => c.events) } : P.cards[k]));
   const label = (c: PeriodCard) => (h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`);
-  const cards: StripCard[] = five.map((c) => {
+  // A step that repeats an earlier step's levels exactly is drawn short (review of #382).
+  const short = (c: PeriodCard) => (h === "daily" ? c.label.replace(/ (AM|PM) ET$/, "") : md(c.iso));
+  const rep = repeatsOf(five.map((c) => ({ label: short(c), read: c.read })));
+  const cards: StripCard[] = five.map((c, k) => {
     // The event on its own line with its Eastern time; on Month and 3 Months its date first (no weekday, to fit the card).
     const ev = eventLine(c.events.map((e) => ({ ...e, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why, { short: true });
     const why = c.read ? null : c.pricedWhy ? shortWhy(c.pricedWhy, 6) : null;
-    return { label: label(c), tag: h === "monthly" ? earlyCloseTag(c.iso) : null, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
+    const tag = h === "monthly" ? earlyCloseTag(c.iso) : null;
+    if (rep[k] && c.read) return { label: label(c), tag, lines: repeatLines(c.read, rep[k] as string, ev), muted: false, repeat: true };
+    return { label: label(c), tag, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
   });
   const note = h === "daily" ? null : latestPivotsNote(five.map((c) => ({ name: md(c.iso), latestAsOf: c.read?.latestAsOf })), h === "monthly" ? "week" : "month");
   const stripTitle = h === "daily" ? "Hour by hour: levels up and down inside the 0DTE path's band (Heatseeker's dealer overlay, heuristic, one standard deviation), and the chop zone between them"
@@ -708,7 +713,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
       : "Month by month: levels up and down inside each expiry's priced range (one standard deviation), and the chop zone between them";
   const horizon = h === "daily" ? `0DTE · ${longDay(b.endIso)}` : `${HORIZON_HEAD[h]} · ${fullDate(b.startIso)} to ${fullDate(b.endIso)}`;
   return {
-    format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
+    format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: minTextPxOf(format),
     ticker: "SPX", price: b.spot != null ? px(b.spot) : null, change: dayChange(b.spot, b.closes, b.nowMs),
     horizon, asOf: `As of ${b.readAtMs != null ? etFullLabel(b.readAtMs).replace(" Eastern,", " ET,") : "a time not stated"}`,
     chips: [...(STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : []), ...(b.roll ? [`rolled from ${md(monthlyTargetAt(b.nowMs).rolledFrom!)}`] : [])], sample: b.sample,

@@ -236,8 +236,12 @@ export function rungName(kind: string): string {
  * the price, nearest first, up to LADDER_MAX each way, with levels within LADDER_SAME_SHARE of the price merged
  * into the nearer-listed rung. Also returns the full ordered sets (for the next level past the ceiling and floor).
  */
+/** A level this close to the price (index points) is not a ladder rung. */
+export const LADDER_AT_PRICE_PTS = 1;
 export function planLadders(levels: ReadonlyArray<PlanLevelIn>, spot: number): { up: PlanRung[]; down: PlanRung[]; allUp: PlanRung[]; allDown: PlanRung[] } {
-  const set = routeLevels(levels.filter((l) => !LADDER_LEFT_OUT_KINDS.includes(l.kind) && fin(l.price) && l.price > 0), spot);
+  // A level within a point of the price is where the price is, not a rung up or down (review of #382: "Ladder down
+  // 7,552" under a price of 7,552.55).
+  const set = routeLevels(levels.filter((l) => !LADDER_LEFT_OUT_KINDS.includes(l.kind) && fin(l.price) && l.price > 0 && Math.abs(l.price - spot) > LADDER_AT_PRICE_PTS), spot);
   const same = LADDER_SAME_SHARE * spot;
   const side = (dir: 1 | -1): PlanRung[] => {
     const xs = set.filter((l) => (l.price - spot) * dir > 0).sort((a, b) => (a.price - b.price) * dir);

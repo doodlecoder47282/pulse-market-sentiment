@@ -12,7 +12,7 @@
 // traded, else the latest pivots, labelled so; with the plan's Ceiling, Floor and Hold line, its named ladder levels
 // (Prior-day high, Second pin...), and the period expiry's Call wall, Put wall and Max pain. No level, range or chance is made up: a missing part says "not read" with why.
 
-import { chopBox } from "./modelFractal";
+import { AT_PRICE_SHARE, chopBox } from "./modelFractal";
 import { periodPivots, type PivotDayBar, type PivotPeriod } from "./floorPivots";
 import { addDays, isTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -29,7 +29,7 @@ export interface PeriodRead {
   lo: number | null; hi: number | null;
   up: ReadLevel[];
   down: ReadLevel[];
-  chop: { lo: number; hi: number; loName: string; hiName: string; odds: number | null; expiry: string | null } | null;
+  chop: { lo: number; hi: number; loName: string; hiName: string; odds: number | null; expiry: string | null; /** Narrower than a quarter of the standard deviation: the price sits at a level cluster. */ cluster?: boolean } | null;
   /** Where the pivots come from, in a few words. */
   levelsFrom: string;
   /** Set when the period's prior period has not traded: the date its (latest) pivots are as of. */
@@ -104,29 +104,35 @@ export function periodRead(i: {
   if (!fin(i.spot)) return { lo: null, hi: null, up: [], down: [], chop: null, levelsFrom: i.levelsFrom, latestAsOf: i.latestAsOf ?? null, why: "no price read" };
   const spot = i.spot;
   const lo = i.range && fin(i.range.lo) ? i.range.lo : null, hi = i.range && fin(i.range.hi) ? i.range.hi : null;
-  // One name per price (the first given wins: the plan's own names before the pivots).
+  const sigma = lo != null && hi != null && hi > lo ? (hi - lo) / 2 : null;
+  // One name per price, and levels within a tenth of the period's standard deviation merged into the first given (the
+  // plan's own names before the pivots; review of #382: 7,550 and 7,552 are one place, not two).
+  const mergeAt = sigma != null ? Math.max(0.5, 0.1 * sigma) : 0.5;
   const lv: ReadLevel[] = [];
-  for (const l of i.levels) if (fin(l.price) && !lv.some((x) => Math.abs(x.price - l.price) < 0.5)) lv.push(l);
-  const near = Math.max(0.5, spot * 0.0002);
-  const up = lv.filter((l) => l.price > spot + near && (hi == null || l.price <= hi)).sort((a, b) => a.price - b.price).slice(0, n);
-  const down = lv.filter((l) => l.price < spot - near && (lo == null || l.price >= lo)).sort((a, b) => b.price - a.price).slice(0, n);
+  for (const l of i.levels) if (fin(l.price) && !lv.some((x) => Math.abs(x.price - l.price) < mergeAt)) lv.push(l);
+  // One at-price rule for Up, Down and the chop zone (review of #382: Up and Down left out only levels within 1.5
+  // points of the price while the zone used a twentieth of the move, so DOWN 7,550 sat inside CHOP 7,540–7,557):
+  // shared/modelFractal.ts chopBox's AT_PRICE_SHARE of the period's move.
+  const move = lo != null && hi != null ? Math.max(hi - spot, spot - lo) : null;
+  const at = move != null && move > 0 ? Math.max(0.5, AT_PRICE_SHARE * move) : Math.max(0.5, spot * 0.0002);
   let chop: PeriodRead["chop"] = null;
   if (lo != null && hi != null) {
-    // The chop zone at the price's pivots: the nearest level each side inside the period's range (chopBox). When the
-    // range holds no level on a side there is no zone, and the card says "none inside the range".
+    // The chop zone at the price's pivots: the nearest level each side inside the period's range, past the price by
+    // more than the at-price share (chopBox). With no level on a side there is no zone ("none inside the range").
     const box = chopBox(spot, lv.map((l) => ({ kind: l.name, price: l.price })), { bull: hi, bear: lo });
-    const at = Math.max(near, (hi - lo) * 0.02);
-    // chopBox leaves out a level right at the price; the next level out each side is used then, but only inside the
-    // period's range (review of #382: a zone past the range contradicted the card's own Upside and Downside lines).
-    const nUp = lv.filter((l) => l.price > spot + at && l.price <= hi).sort((a, b) => a.price - b.price)[0];
-    const nDn = lv.filter((l) => l.price < spot - at && l.price >= lo).sort((a, b) => b.price - a.price)[0];
-    const c = box ? { lo: box.lo, hi: box.hi, loKind: box.loKind, hiKind: box.hiKind } : nUp && nDn ? { lo: nDn.price, hi: nUp.price, loKind: nDn.name, hiKind: nUp.name } : null;
-    if (c) {
+    if (box) {
       const own = i.cdf && i.cdf.expiry && i.expiryIso && i.cdf.expiry === i.expiryIso ? i.cdf.points : null;
-      const a = own ? cdfAt(own, c.lo) : null, b = own ? cdfAt(own, c.hi) : null;
-      chop = { lo: c.lo, hi: c.hi, loName: c.loKind, hiName: c.hiKind, odds: a != null && b != null && b >= a ? b - a : null, expiry: own ? i.expiryIso : null };
+      const a = own ? cdfAt(own, box.lo) : null, b = own ? cdfAt(own, box.hi) : null;
+      // A zone narrower than a quarter of the standard deviation is no room to chop in: the price sits at a cluster.
+      const cluster = sigma != null && box.hi - box.lo < 0.25 * sigma;
+      chop = { lo: box.lo, hi: box.hi, loName: box.loKind, hiName: box.hiKind, odds: a != null && b != null && b >= a ? b - a : null, expiry: own ? i.expiryIso : null, cluster };
     }
   }
+  // Up starts at the zone's top and Down at its bottom (each edge listed first); a level strictly inside the zone is
+  // not listed. Without a zone, past the price by more than the at-price share.
+  const upFrom = chop ? chop.hi - 1e-9 : spot + at, downFrom = chop ? chop.lo + 1e-9 : spot - at;
+  const up = lv.filter((l) => (chop ? l.price >= upFrom : l.price > upFrom) && (hi == null || l.price <= hi)).sort((a, b) => a.price - b.price).slice(0, n);
+  const down = lv.filter((l) => (chop ? l.price <= downFrom : l.price < downFrom) && (lo == null || l.price >= lo)).sort((a, b) => b.price - a.price).slice(0, n);
   return { lo, hi, up, down, chop, levelsFrom: i.levelsFrom, latestAsOf: i.latestAsOf ?? null, why: lo == null || hi == null ? (i.rangeWhy ?? "priced range not read") : null };
 }
 
@@ -147,7 +153,8 @@ export function readLines(r: PeriodRead, opts: { names?: boolean } = {}): { abov
   const below = r.lo == null ? "Downside: priced range not read"
     : r.down.length ? `Downside ${list(r.down)} (range bottom ${px(r.lo)})` : `Downside: no level before the range bottom ${px(r.lo)}`;
   const chop = !r.chop ? chopMissing(r)
-    : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} to ${r.chop.hiName})${r.chop.odds != null ? `, ${pc(r.chop.odds)} chance of a close inside` : ""}`;
+    : r.chop.cluster ? `Price at a level cluster ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} and ${r.chop.hiName})`
+      : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} to ${r.chop.hiName})${r.chop.odds != null ? `, ${pc(r.chop.odds)} chance of a close inside` : ""}`;
   return { above, chop, below };
 }
 
@@ -196,7 +203,8 @@ export function readShort(r: PeriodRead, n = 2): { above: string; chop: string; 
   const above = r.hi == null ? "Upside: range not read" : r.up.length ? `Upside ${list(r.up)}${to(r.up, r.hi)}` : `Upside: no level to ${px(r.hi)}`;
   const below = r.lo == null ? "Downside: range not read" : r.down.length ? `Downside ${list(r.down)}${to(r.down, r.lo)}` : `Downside: no level to ${px(r.lo)}`;
   const chop = !r.chop ? chopMissing(r)
-    : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)} (${chopNames(r.chop)})${r.chop.odds != null ? `, ${pc(r.chop.odds)} close inside` : ""}`;
+    : r.chop.cluster ? `Price at a level cluster ${px(r.chop.lo)}–${px(r.chop.hi)} (${chopNames(r.chop).replace(" to ", " and ")})`
+      : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)} (${chopNames(r.chop)})${r.chop.odds != null ? `, ${pc(r.chop.odds)} close inside` : ""}`;
   return { above, chop, below };
 }
 
@@ -241,8 +249,9 @@ export function stepLines(read: PeriodRead | null, notReadWhy: string | null, ev
   const c = read.chop;
   return [
     { t: s.above, label: "Up", value: side(read.up, read.hi as number), valueShort: read.up.length ? two(read.up) : undefined, kind: "main", ...(read.up.length ? {} : { tone: "muted" as const }) },
-    c ? { t: `Chop zone ${px(c.lo)}–${px(c.hi)}`, label: "Chop", value: `${px(c.lo)}–${px(c.hi)}`, kind: "chop" } : { t: s.chop, label: "Chop", value: "none in range", kind: "chop", tone: "muted" },
-    ...(c ? [{ t: `${chopNames(c)}${c.odds != null ? ` · ${pc(c.odds)} close inside` : ""}`, tone: "muted" as const, kind: "sub" as const }] : []),
+    c && c.cluster ? { t: `Price at a level cluster ${px(c.lo)}–${px(c.hi)}`, label: "At", value: `${px(c.lo)}–${px(c.hi)}`, kind: "chop" }
+      : c ? { t: `Chop zone ${px(c.lo)}–${px(c.hi)}`, label: "Chop", value: `${px(c.lo)}–${px(c.hi)}`, kind: "chop" } : { t: s.chop, label: "Chop", value: "none in range", kind: "chop", tone: "muted" },
+    ...(c ? [{ t: c.cluster ? `cluster: ${chopNames(c).replace(" to ", ", ")}` : `${chopNames(c)}${c.odds != null ? ` · ${pc(c.odds)} close inside` : ""}`, tone: "muted" as const, kind: "sub" as const }] : []),
     { t: s.below, label: "Down", value: side(read.down, read.lo as number), valueShort: read.down.length ? two(read.down) : undefined, kind: "main", ...(read.down.length ? {} : { tone: "muted" as const }) },
     ev,
   ];
@@ -250,15 +259,21 @@ export function stepLines(read: PeriodRead | null, notReadWhy: string | null, ev
 
 /**
  * The levels the step cards name (the first two each way and the chop zone's edges), so the chart beside them draws
- * and labels every one (review of #382: a card's chop edges were not on the chart). A pivot is named with its period
+ * and labels every one (review of #382: a card's chop edges were not on the chart), but for another expiry's walls and
+ * max pain, which only their own card names. A pivot is named with its period
  * ("Day pivot", "Week R1").
  */
-export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null | undefined; expiryIso: string }>, per: "Day" | "Week" | "Month"): ReadLevel[] {
+export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null | undefined; expiryIso: string }>, per: "Day" | "Week" | "Month", ownExpiry: string | null = null): ReadLevel[] {
   const out: ReadLevel[] = [];
   let iso = "";
   // A wall or max pain belongs to one expiry: its date with the year (the chart's tags always carry it).
   const name = (n: string) => (n === "Pivot" ? `${per} pivot` : /^[RS][12]$/.test(n) ? `${per} ${n}` : /^(Call wall|Put wall|Max pain)$/.test(n) ? `${n} ${fullDate(iso)}` : n);
-  const add = (l: ReadLevel) => { if (fin(l.price) && !out.some((x) => Math.abs(x.price - l.price) < 0.5)) out.push({ name: name(l.name), price: l.price }); };
+  // Another expiry's wall or max pain stays on its own card (review of #382: two "put wall" tags on one chart); the
+  // chart draws the view's own expiry's.
+  const add = (l: ReadLevel) => {
+    if (/^(Call wall|Put wall|Max pain)$/.test(l.name) && iso !== ownExpiry) return;
+    if (fin(l.price) && !out.some((x) => Math.abs(x.price - l.price) < 0.5)) out.push({ name: name(l.name), price: l.price });
+  };
   for (const { read: r, expiryIso } of reads) {
     iso = expiryIso;
     if (!r || r.why) continue;
@@ -269,3 +284,35 @@ export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null |
 }
 /** Whether a read level is a floor pivot (drawn dotted). */
 export const isPivotName = (n: string) => /\b(pivot|[RS][12])$/i.test(n);
+
+/** The step's levels as one key (the first two each way and the chop zone), or null when not read. */
+export function levelsKey(r: PeriodRead | null | undefined): string | null {
+  if (!r || r.why) return null;
+  const p = (xs: ReadLevel[]) => xs.slice(0, 2).map((l) => Math.round(l.price)).join(",");
+  return `${p(r.up)}|${r.chop ? `${Math.round(r.chop.lo)}-${Math.round(r.chop.hi)}` : "-"}|${p(r.down)}`;
+}
+
+/**
+ * Steps that repeat an earlier step's levels exactly (review of #382: Tue–Thu printed Monday's lines four times) are
+ * drawn short: "Levels as Mon", their own priced range, their event. `steps[k].read` is the step's read; returns,
+ * for each step, the label of the step it repeats, or null.
+ */
+export function repeatsOf(steps: ReadonlyArray<{ label: string; read: PeriodRead | null | undefined }>): Array<string | null> {
+  let ref: { key: string; label: string } | null = null;
+  return steps.map((s) => {
+    const key = levelsKey(s.read);
+    if (!key) return null;
+    if (ref && ref.key === key) return ref.label;
+    ref = { key, label: s.label };
+    return null;
+  });
+}
+
+/** A repeated step's card lines: what differs (its own priced range, its event), the rest said once. */
+export function repeatLines(read: PeriodRead, sameAs: string, event: string): StepLine[] {
+  return [
+    { t: `Levels as ${sameAs}`, tone: "muted", kind: "sub" },
+    { t: `Priced range ${px(read.lo as number)}–${px(read.hi as number)}`, label: "Range", value: `${px(read.lo as number)}–${px(read.hi as number)}`, kind: "main" },
+    { t: event, tone: "muted", kind: "event" },
+  ];
+}

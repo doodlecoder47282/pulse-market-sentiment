@@ -8,6 +8,7 @@
 // contract; nothing here is a dollar P&L).
 
 import { monthlyTargetAt } from "../shared/monthlyRoll";
+import { isTradingDay } from "../shared/exchangeCalendar";
 import { black76, fitImpliedDistribution, type ImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
 import { settlementStyleOf, timeToExpiry } from "./timeToExpiry";
 import { normCdf } from "./greeks";
@@ -326,7 +327,11 @@ export function horizonTargetIso(h: "daily" | "weekly" | "monthly" | "quarterly"
   if (h === "daily") return et.iso;
   if (h === "weekly") {
     const toFri = et.dow === 6 ? 6 : et.dow === 0 ? 5 : 5 - et.dow;
-    return isoAddDays(et.iso, toFri);
+    // The week's last trading day: on a holiday Friday (Christmas, Friday, December 25, 2026) its Thursday, the expiry
+    // pickExpiryKey already chose; the header (server/horizonDates.ts) names the same date.
+    let d = isoAddDays(et.iso, toFri);
+    for (let k = 0; k < 4 && !isTradingDay(d); k++) d = isoAddDays(d, -1);
+    return d;
   }
   const y = parseInt(et.iso.slice(0, 4), 10), m0 = parseInt(et.iso.slice(5, 7), 10) - 1;
   // This month's expiry while it is a week or more away, else the next month's (shared/monthlyRoll.ts).

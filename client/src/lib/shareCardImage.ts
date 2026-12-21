@@ -19,8 +19,9 @@
 // copy, and the full picture (2000 by 1300). Every string drawn is recorded with its device size, and the chart's own
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
-import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel } from "@shared/shareChart";
-import { edgeTag, levelLabel } from "@shared/shareChart";
+import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard } from "@shared/shareChart";
+import { clipTag, edgeTag, levelLabel } from "@shared/shareChart";
+import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
 import { isNativeApp } from "@/lib/queryClient";
 
@@ -89,27 +90,40 @@ function fit(p: Pen, s: string, size: number, maxW: number, weight = 400): strin
 /** A cluster of level lines close together on the scale: one pill ("7,500–7,525") with their names. */
 interface Cluster { lo: number; hi: number; y: number; names: string[]; ranks: number[]; color: string; rank: number }
 
-function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: number, full: boolean): ChartCheck {
+/**
+ * The hero chart. `o.fs` is the smallest text size (11 on the full picture; 24 on the 16:9 card, which must read at
+ * Discord's 550 px preview: review of #382), and every gap scales with it. `o.compact` (the 16:9 card) names the horizon
+ * in the panel's title row instead of over the projection, and keeps the legend short.
+ */
+function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: number, o: { fs: number; gutter: number; compact: boolean }): ChartCheck {
   const { ctx } = p;
+  const fs = o.fs, k = fs / 11;
   panel(ctx, X, Y, W, H);
   // The gutter on the right holds the price scale: grid prices, the level pills and their names.
-  const AX = full ? 248 : 232;
-  // The legend across the top: what the candles, bands and paths are (the horizon itself labels the projection).
-  const legendOf = (short: boolean) => [
-    c.candleKind === "15-minute" ? "15-minute candles" : c.candleKind === "daily" ? "Daily candles" : "Weekly candles",
-    c.bands.length ? `bands ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", short ? ", option-priced" : " of the close, option-priced") ?? ""}` : c.stepBand ? (short ? "band: each expiry's priced move" : "band: each expiry's priced move, one standard deviation") : "",
-    c.routes.length ? "paths through model levels, not forecasts" : "",
-  ].filter(Boolean).join("  ·  ");
+  const AX = o.gutter;
   const room = W - 32;
-  const legend = measure(p, legendOf(false), T.small) <= room ? legendOf(false) : legendOf(true);
-  text(p, fit(p, legend, T.small, room), X + 16, Y + 22, T.small, { color: C.muted });
-  // Why the option-priced bands are not drawn: one muted line under the legend, never on the plot.
+  let headY = Y + 8 + fs;
+  if (o.compact) {
+    // The horizon on the left, the bands' coverage on the right (the notice says option-priced figures are not forecasts).
+    const tw = text(p, fit(p, c.title, fs, room * 0.62, 600), X + 16, headY, fs, { weight: 600, color: "#c7d2fe" });
+    const leg = c.bands.length ? `bands ${c.bands.slice().reverse().map((b) => Math.round(b.coverage * 100)).join("/")}%` : c.stepBand ? "band: priced move" : "";
+    if (leg && measure(p, leg, fs) <= room - tw - 24) text(p, leg, X + W - 16, headY, fs, { color: C.muted, align: "right" });
+  } else {
+    const legendOf = (short: boolean) => [
+      c.candleKind === "15-minute" ? "15-minute candles" : c.candleKind === "daily" ? "Daily candles" : "Weekly candles",
+      c.bands.length ? `bands ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", short ? ", option-priced" : " of the close, option-priced") ?? ""}` : c.stepBand ? (short ? "band: each expiry's priced move" : "band: each expiry's priced move, one standard deviation") : "",
+      c.routes.length ? "paths through model levels, not forecasts" : "",
+    ].filter(Boolean).join("  ·  ");
+    const legend = measure(p, legendOf(false), fs) <= room ? legendOf(false) : legendOf(true);
+    text(p, fit(p, legend, fs, room), X + 16, headY, fs, { color: C.muted });
+  }
+  // Why the option-priced bands are not drawn: one line under the title, never on the plot.
   const why = !c.bands.length && c.notes[0] ? c.notes[0] : null;
-  if (why) text(p, fit(p, why, T.small, room), X + 16, Y + 39, T.small, { color: C.put });
-  const L = X + 14, R = X + W - AX, top = Y + (why ? 50 : 34), B = Y + H - 26;
+  if (why) { headY += fs + 6; text(p, fit(p, why, fs, room), X + 16, headY, fs, { color: C.put }); }
+  const L = X + 14, R = X + W - AX, top = headY + 12 * k, B = Y + H - fs - 14;
   const yOf = (v: number) => B - ((v - c.yMin) / (c.yMax - c.yMin)) * (B - top);
   // The data stop short of the plot's right edge so the last box and the path ends are whole; level lines run to it.
-  const Rp = R - 34;
+  const Rp = R - 20 - 12 * k;
   const xOf = (f: number) => L + f * (Rp - L);
   const nx = xOf(c.nowX);
 
@@ -119,29 +133,31 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // The projection area: a faint ground right of now.
   const g = ctx.createLinearGradient(nx, 0, R, 0); g.addColorStop(0, "rgba(96,165,250,0.05)"); g.addColorStop(1, "rgba(96,165,250,0.015)");
   ctx.fillStyle = g; ctx.fillRect(nx, top, R - nx, B - top);
+  // Everything priced is clipped to the plot (older candles past the range are marked at its edge, below).
+  ctx.save(); ctx.beginPath(); ctx.rect(L - 2, top, R - L + 4, B - top); ctx.clip();
 
   // Bands, widest first, one hue in rising opacity, widening with the square root of trading time.
   const alpha: Record<string, number> = { "0.9": 0.07, "0.75": 0.09, "0.5": 0.13 };
   for (const b of c.bands) {
     ctx.fillStyle = `rgba(${C.band},${alpha[String(b.coverage)] ?? 0.1})`;
     ctx.beginPath();
-    b.pts.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q.hi)) : ctx.moveTo(xOf(q.x), yOf(q.hi))));
+    b.pts.forEach((q, j) => (j ? ctx.lineTo(xOf(q.x), yOf(q.hi)) : ctx.moveTo(xOf(q.x), yOf(q.hi))));
     for (const q of b.pts.slice().reverse()) ctx.lineTo(xOf(q.x), yOf(q.lo));
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = `rgba(${C.band},${b.coverage === 0.9 ? 0.45 : 0.22})`; ctx.lineWidth = 1;
-    for (const edge of ["hi", "lo"] as const) { ctx.beginPath(); b.pts.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q[edge])) : ctx.moveTo(xOf(q.x), yOf(q[edge])))); ctx.stroke(); }
+    for (const edge of ["hi", "lo"] as const) { ctx.beginPath(); b.pts.forEach((q, j) => (j ? ctx.lineTo(xOf(q.x), yOf(q[edge])) : ctx.moveTo(xOf(q.x), yOf(q[edge])))); ctx.stroke(); }
   }
   // Without option-priced bands: the steps' own priced moves joined from the price, one quiet band.
   if (c.stepBand && c.stepBand.length > 1) {
     ctx.fillStyle = `rgba(${C.band},0.1)`; ctx.beginPath();
-    c.stepBand.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q.hi)) : ctx.moveTo(xOf(q.x), yOf(q.hi))));
+    c.stepBand.forEach((q, j) => (j ? ctx.lineTo(xOf(q.x), yOf(q.hi)) : ctx.moveTo(xOf(q.x), yOf(q.hi))));
     for (const q of c.stepBand.slice().reverse()) ctx.lineTo(xOf(q.x), yOf(q.lo));
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = `rgba(${C.band},0.4)`; ctx.lineWidth = 1;
-    for (const edge of ["hi", "lo"] as const) { ctx.beginPath(); c.stepBand.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q[edge])) : ctx.moveTo(xOf(q.x), yOf(q[edge])))); ctx.stroke(); }
+    for (const edge of ["hi", "lo"] as const) { ctx.beginPath(); c.stepBand.forEach((q, j) => (j ? ctx.lineTo(xOf(q.x), yOf(q[edge])) : ctx.moveTo(xOf(q.x), yOf(q[edge])))); ctx.stroke(); }
   }
-  // Each step's priced range as a range tick (review of #382: thin, never a block): a hairline over one standard
-  // deviation with caps, and a short heavier stroke over its middle half.
+  // Each step's priced range as a range tick: a hairline over one standard deviation with caps, and a short heavier
+  // stroke over its middle half.
   for (const b of c.boxes) {
     const x = Math.round(xOf(b.x)) + 0.5;
     ctx.strokeStyle = "rgba(203,213,225,0.7)"; ctx.lineWidth = 1;
@@ -153,7 +169,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // Levels: every line runs from the first candle to the plot's right edge; solid for the plan's, dashed for an
   // expiry's walls and max pain, dotted for a pivot.
   const levelLines: ChartCheck["levelLines"] = [];
-  const dash = (s: ShareLevel["style"]) => (s === "dashed" ? [6, 4] : s === "dotted" ? [1.5, 3.5] : []);
+  const dash = (st: ShareLevel["style"]) => (st === "dashed" ? [6, 4] : st === "dotted" ? [1.5, 3.5] : []);
   for (const l of c.levels) {
     const y = Math.round(yOf(l.price)) + 0.5;
     ctx.strokeStyle = levelColor(l); ctx.globalAlpha = l.style === "solid" ? 0.8 : 0.6; ctx.lineWidth = l.style === "solid" ? 1.2 : 1; ctx.setLineDash(dash(l.style));
@@ -163,18 +179,17 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
 
   // Real candles: up in a calm green with a light fill, down in red filled, each wick in its own colour.
   const slotPx = c.slot * (Rp - L);
-  for (const k of c.candles) {
-    const x = xOf(k.x), bw = Math.max(1.5, Math.min(11, slotPx * 0.64)), up = k.c >= k.o;
+  for (const q of c.candles) {
+    const x = xOf(q.x), bw = Math.max(1.5, Math.min(11 * Math.min(k, 1.4), slotPx * 0.64)), up = q.c >= q.o;
     const col = up ? C.candleUp : C.candleDown;
     ctx.strokeStyle = col; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(x, yOf(k.h)); ctx.lineTo(x, yOf(k.l)); ctx.stroke();
-    const yT = yOf(Math.max(k.o, k.c)), h = Math.max(1.2, Math.abs(yOf(k.o) - yOf(k.c)));
+    ctx.beginPath(); ctx.moveTo(x, yOf(q.h)); ctx.lineTo(x, yOf(q.l)); ctx.stroke();
+    const yT = yOf(Math.max(q.o, q.c)), h = Math.max(1.2, Math.abs(yOf(q.o) - yOf(q.c)));
     if (up) { ctx.fillStyle = "rgba(52,211,153,0.22)"; ctx.fillRect(x - bw / 2, yT, bw, h); ctx.strokeRect(x - bw / 2, yT, bw, h); }
     else { ctx.fillStyle = col; ctx.fillRect(x - bw / 2, yT, bw, h); }
   }
 
-  // The paths through the model's levels: three dash styles, an arrowhead and a short end tag inside the plot (so they
-  // never meet the level pills on the scale).
+  // The paths through the model's levels: three dash styles and an arrowhead.
   const ROUTE: Record<string, { dash: number[]; w: number; color: string; word: string }> = {
     bull: { dash: [], w: 1.8, color: "rgba(242,244,248,0.92)", word: "Upper" },
     base: { dash: [7, 5], w: 1.5, color: "rgba(242,244,248,0.75)", word: "Base" },
@@ -184,51 +199,58 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   for (const r of c.routes) {
     const st = ROUTE[r.kind] ?? ROUTE.base;
     ctx.strokeStyle = st.color; ctx.lineWidth = st.w; ctx.setLineDash(st.dash); ctx.lineCap = "round";
-    ctx.beginPath(); r.pts.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q.price)) : ctx.moveTo(xOf(q.x), yOf(q.price)))); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
+    ctx.beginPath(); r.pts.forEach((q, j) => (j ? ctx.lineTo(xOf(q.x), yOf(q.price)) : ctx.moveTo(xOf(q.x), yOf(q.price)))); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
     const a = r.pts[r.pts.length - 2], z = r.pts[r.pts.length - 1];
     const ang = Math.atan2(yOf(z.price) - yOf(a.price), xOf(z.x) - xOf(a.x));
     ctx.fillStyle = st.color; ctx.beginPath();
     ctx.moveTo(xOf(z.x), yOf(z.price)); ctx.lineTo(xOf(z.x) - 8 * Math.cos(ang - 0.4), yOf(z.price) - 8 * Math.sin(ang - 0.4)); ctx.lineTo(xOf(z.x) - 8 * Math.cos(ang + 0.4), yOf(z.price) - 8 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
-    if (r.kind !== "base") tags.push({ x: xOf(z.x) - 10, y: yOf(z.price) + (r.kind === "bull" ? -8 : 16), t: `${st.word} ${px(r.end)}`, color: C.text, want: yOf(z.price) + (r.kind === "bull" ? -8 : 16) });
+    const off = r.kind === "bull" ? -0.7 * fs : 1.45 * fs;
+    if (r.kind !== "base") tags.push({ x: xOf(z.x) - 10, y: yOf(z.price) + off, t: `${st.word} ${px(r.end)}`, color: C.text, want: yOf(z.price) + off });
   }
   // Each band named once at its end, on its upper edge (the prices are in the rail's range block).
-  for (const b of c.bands) { const q = b.pts[b.pts.length - 1]; tags.push({ x: xOf(q.x) - 10, y: yOf(q.hi) + 13, t: `${Math.round(b.coverage * 100)}%`, color: "#aab3c2", want: yOf(q.hi) + 13 }); }
+  for (const b of c.bands) { const q = b.pts[b.pts.length - 1]; tags.push({ x: xOf(q.x) - 10, y: yOf(q.hi) + 1.2 * fs, t: `${Math.round(b.coverage * 100)}%`, color: "#aab3c2", want: yOf(q.hi) + 1.2 * fs }); }
+  ctx.restore();
   // Tags kept apart, the paths' first; one that cannot fit is left out.
+  const TH = fs + 4, TX = 8 * fs;
   const keptTags: typeof tags = [];
   for (const t of tags) {
-    let y = Math.max(top + 14, Math.min(B - 4, t.y));
-    for (let n = 0; n < 6 && keptTags.some((q) => Math.abs(q.y - y) < 14 && Math.abs(q.x - t.x) < 90); n++) y += t.want < (top + B) / 2 ? -14 : 14;
-    if (y < top + 12 || y > B - 2 || keptTags.some((q) => Math.abs(q.y - y) < 14 && Math.abs(q.x - t.x) < 90)) continue;
+    let y = Math.max(top + fs + 2, Math.min(B - 4, t.y));
+    for (let n = 0; n < 6 && keptTags.some((q) => Math.abs(q.y - y) < TH && Math.abs(q.x - t.x) < TX); n++) y += t.want < (top + B) / 2 ? -TH : TH;
+    if (y < top + fs || y > B - 2 || keptTags.some((q) => Math.abs(q.y - y) < TH && Math.abs(q.x - t.x) < TX)) continue;
     keptTags.push({ ...t, y });
   }
-  for (const t of keptTags) { const w = measure(p, t.t, T.small, 600) + 8; ctx.fillStyle = "rgba(13,17,23,0.78)"; ctx.fillRect(t.x - w + 4, t.y - 11, w, 15); text(p, t.t, t.x, t.y, T.small, { color: t.color, align: "right", weight: 600 }); }
+  for (const t of keptTags) { const w = measure(p, t.t, fs, 600) + 8; ctx.fillStyle = "rgba(13,17,23,0.8)"; ctx.fillRect(t.x - w + 4, t.y - fs, w, fs + 4); text(p, t.t, t.x, t.y, fs, { color: t.color, align: "right", weight: 600 }); }
 
-  // The price now: dotted across, and the "now" line between history and projection, the horizon named at its top.
+  // The price now: dotted across, and the "now" line between history and projection.
   const ys = yOf(c.spot);
   ctx.strokeStyle = C.now; ctx.globalAlpha = 0.85; ctx.lineWidth = 1; ctx.setLineDash([1.5, 3]);
   ctx.beginPath(); ctx.moveTo(L, ys); ctx.lineTo(R, ys); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(nx, top); ctx.lineTo(nx, B); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = C.now; ctx.beginPath(); ctx.arc(nx, ys, 3.4, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(nx, ys, 6, 0, Math.PI * 2); ctx.stroke();
-  // The projection's name at the top of its area (review of #382: "3 months to ...", the view's own horizon).
-  { const t = fit(p, c.title, T.small, R - nx - 16, 600); const w = measure(p, t, T.small, 600) + 10; ctx.fillStyle = "rgba(13,17,23,0.85)"; ctx.fillRect(nx + 6, top + 2, w, 17); text(p, t, nx + 11, top + 15, T.small, { color: "#c7d2fe", weight: 600 }); }
+  // The full picture names the projection at the top of its area (the 16:9 card does in its title row).
+  if (!o.compact) { const t = fit(p, c.title, fs, R - nx - 16, 600); const w = measure(p, t, fs, 600) + 10; ctx.fillStyle = "rgba(13,17,23,0.85)"; ctx.fillRect(nx + 6, top + 2, w, fs + 6); text(p, t, nx + 11, top + fs + 4, fs, { color: "#c7d2fe", weight: 600 }); }
 
-  // Levels too far out to draw: a tag at the plot's top or bottom edge with an arrow (review of #382).
-  const ups = c.offScale.filter((l) => l.price > c.yMax).sort((a, b) => a.price - b.price);
-  const dns = c.offScale.filter((l) => l.price < c.yMin).sort((a, b) => b.price - a.price);
-  // At the plot's left, clear of the bands and their tags on the right.
-  const edgeAt = (ls: ShareLevel[], y0: number, step: number, arrow: string) => ls.slice(0, 2).forEach((l, k) => {
-    const t = `${arrow} ${edgeTag(l)}`, w = measure(p, t, T.small, 600) + 12, y = y0 + k * step;
-    ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, L + 4, y - 12, w, 17, 8); ctx.fill(); ctx.strokeStyle = levelColor(l); ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
-    text(p, t, L + 10, y, T.small, { color: levelColor(l), weight: 600 });
-  });
-  edgeAt(ups, top + 16, 20, "↑"); edgeAt(dns, B - 8, -20, "↓");
+  // Marks at the plot's edges: levels too far out to draw, and older candles past the range (review of #382: the
+  // scale fits the recent sessions; "low 7,190 on Dec 7, 2026" where an older candle runs off it).
+  const edge = (t: string, y: number, color: string, right = false) => {
+    const w = measure(p, t, fs, 600) + 12, x0 = right ? nx - 8 - w : L + 4;
+    ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x0, y - fs - 1, w, fs + 6, (fs + 6) / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+    text(p, t, x0 + 6, y, fs, { color, weight: 600 });
+  };
+  const ups = c.offScale.filter((l) => l.price > c.yMax).sort((a, b) => a.price - b.price).slice(0, 2);
+  const dns = c.offScale.filter((l) => l.price < c.yMin).sort((a, b) => b.price - a.price).slice(0, 2);
+  ups.forEach((l, j) => edge(`↑ ${edgeTag(l)}`, top + fs + 6 + j * (fs + 10), levelColor(l)));
+  dns.forEach((l, j) => edge(`↓ ${edgeTag(l)}`, B - 6 - j * (fs + 10), levelColor(l)));
+  // The clipped candles' marks sit by the history, right-aligned to the now line, clear of the level tags at the left.
+  if (c.clipped.high) edge(`↑ ${clipTag("high", c.clipped.high)}`, top + fs + 6 + ups.length * (fs + 10), C.muted, true);
+  if (c.clipped.low) edge(`↓ ${clipTag("low", c.clipped.low)}`, B - 6 - dns.length * (fs + 10), C.muted, true);
 
   // The scale: level lines close together share one pill ("7,500–7,525" with both names), the price now in white,
-  // and the grid's prices in muted text where no pill sits.
-  // The hold line, ceiling and floor first, then the levels the step cards name (their chop edges), the walls, max pain.
+  // and the grid's prices in muted text where no pill sits. The hold line, ceiling and floor first, then the levels
+  // the step cards name (their chop edges), the walls, max pain.
   const rankOf = (l: ShareLevel) => (l.tone === "hold" ? 0 : l.style === "solid" && /^(Ceiling|Floor)$/.test(l.name) ? 1 : l.card ? 1.5 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : l.style === "solid" ? 4 : 5);
-  const RH = 18, GAP = 3;
+  const RH = fs + 7, GAP = 3, LH = fs + 3;
   const sorted = c.levels.map((l) => ({ l, y: yOf(l.price) })).sort((a, b) => a.y - b.y);
   const clusters: Cluster[] = [];
   for (const q of sorted) {
@@ -243,38 +265,43 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const maxRows = Math.max(3, Math.floor((B - top) / (RH + GAP)) - 1);
   const keep = clusters.slice().sort((a, b) => a.rank - b.rank).slice(0, maxRows);
   type Row = { id: string; y: number; price: string; name: string; name2: string; kind: "now" | "level"; color: string };
-  // A cluster's names, most telling first (the expiry's date left to the rail's walls block when there are several):
-  // as many as fit on the line beside the pill, the rest on a second line under it, then "+n more" (review of #382:
-  // nearby levels share one tag, "7,500–7,525: max pain, floor").
+  // A cluster's names, most telling first: as many as fit beside the pill, the rest on a second line, then "+n more".
+  // A wall or max pain keeps its expiry's date unless it is the walls block's own (review of #382).
   const namesOf = (cl: Cluster, room: number): [string, string] => {
-    const order = cl.names.map((n, k) => ({ n, r: cl.ranks[k], k })).sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.n);
-    // Two expiries' walls at nearby prices read as one name once their dates are left out.
-    const ns = [...new Set(order.length > 1 ? order.map((n) => n.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")) : order)].map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
+    const order = cl.names.map((n, j) => ({ n, r: cl.ranks[j], j })).sort((a, b) => a.r - b.r || a.j - b.j).map((x) => x.n);
+    const ns = [...new Set(order.length > 1 ? order.map((n) => n.replace(/ ([A-Z][a-z]{2} \d{1,2}), \d{4}$/, (m0, d) => (c.wallsIso && n.endsWith(fullDateOf(c.wallsIso)) ? "" : ` ${d}`))) : order)]
+      .map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
     const take = (from: number, w: number, last: boolean): [string, number] => {
-      let k = from, line = "";
-      while (k < ns.length) {
-        const next = line ? `${line}, ${ns[k]}` : ns[k];
-        const tail = last && k + 1 < ns.length ? ` +${ns.length - k - 1} more` : "";
-        if (measure(p, next + tail, T.small) > w && line) break;
-        line = next; k++;
+      let j = from, line = "";
+      while (j < ns.length) {
+        const next = line ? `${line}, ${ns[j]}` : ns[j];
+        const tail = last && j + 1 < ns.length ? ` +${ns.length - j - 1} more` : "";
+        if (measure(p, next + tail, fs) > w && line) break;
+        line = next; j++;
       }
-      if (last && k < ns.length) line += ` +${ns.length - k} more`;
-      return [line, k];
+      if (last && j < ns.length) line += ` +${ns.length - j} more`;
+      return [line, j];
     };
+    // The 16:9 card: one line ("Ceiling +3 more"); the full picture: a second line of names.
+    if (o.compact) {
+      const one = take(0, room, true)[0];
+      const first = measure(p, ns[0], fs) <= room ? ns[0] : ns[0].replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "");
+      return [measure(p, one, fs) <= room ? one : first, ""];
+    }
     const [l1, k1] = take(0, room, false);
     if (k1 >= ns.length) return [l1, ""];
-    const [l2] = take(k1, room + 60, true);
+    const [l2] = take(k1, room + measure(p, "7,500–7,525", fs, 600), true);
     return [`${l1},`, l2];
   };
   const rows: Row[] = [
     { id: "now", y: ys, price: px(c.spot), name: "Now", name2: "", kind: "now" as const, color: C.now },
-    ...keep.map((cl, k) => {
+    ...keep.map((cl, j) => {
       const price = Math.round(cl.hi) - Math.round(cl.lo) >= 1 ? `${px(cl.lo)}–${px(cl.hi)}` : px(cl.lo);
-      const [name, name2] = namesOf(cl, X + W - 10 - (R + 7 + measure(p, price, T.small, 600) + 18));
-      return { id: `c${k}`, y: cl.y, price, name, name2, kind: "level" as const, color: cl.color };
+      const [name, name2] = namesOf(cl, X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18));
+      return { id: `c${j}`, y: cl.y, price, name, name2, kind: "level" as const, color: cl.color };
     }),
   ].filter((r) => r.y >= top - 2 && r.y <= B + 2);
-  const hOf = (r: Row) => (r.name2 ? RH + 14 : RH);
+  const hOf = (r: Row) => (r.name2 ? RH + LH : RH);
   const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: hOf(r) })), top, B, GAP).map((q) => [q.id, q]));
   const labels: ChartCheck["labels"] = [];
   const pillYs: number[] = [];
@@ -282,48 +309,203 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     const q = placed.get(r.id); if (!q) continue;
     // The pill sits at the top of its block; a second line of names under it.
     const ly = q.labelY - (hOf(r) - RH) / 2;
-    pillYs.push(ly); if (r.name2) pillYs.push(ly + 14);
+    pillYs.push(ly); if (r.name2) pillYs.push(ly + LH);
     if (Math.abs(ly - r.y) > 1) { ctx.strokeStyle = r.color; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(R, r.y); ctx.lineTo(R + 6, ly); ctx.stroke(); ctx.globalAlpha = 1; }
-    const pw = measure(p, r.price, T.small, 600) + 12, x0 = R + 7;
+    const pw = measure(p, r.price, fs, 600) + 12, x0 = R + 7;
     ctx.fillStyle = r.color; ctx.globalAlpha = r.kind === "now" ? 1 : 0.94; rr(ctx, x0, ly - RH / 2, pw, RH, 5); ctx.fill(); ctx.globalAlpha = 1;
-    text(p, r.price, x0 + 6, ly + 4, T.small, { weight: 600, color: "#0b0e13" });
+    text(p, r.price, x0 + 6, ly + fs * 0.36, fs, { weight: 600, color: "#0b0e13" });
     const nameW = X + W - 10 - (x0 + pw + 6);
-    const nm = fit(p, measure(p, r.name, T.small) <= nameW ? r.name : r.name.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, ""), T.small, nameW);
-    text(p, nm, x0 + pw + 6, ly + 4, T.small, { color: r.kind === "now" ? C.text : "#aeb6c4", weight: r.kind === "now" ? 600 : 400 });
-    let w = pw + 6 + measure(p, nm, T.small);
-    if (r.name2) { const n2 = fit(p, r.name2, T.small, X + W - 10 - (x0 + 6)); text(p, n2, x0 + 6, ly + 18, T.small, { color: "#8f98a8" }); w = Math.max(w, 6 + measure(p, n2, T.small)); }
+    const nm = fit(p, r.name, fs, nameW);
+    text(p, nm, x0 + pw + 6, ly + fs * 0.36, fs, { color: r.kind === "now" ? C.text : "#aeb6c4", weight: r.kind === "now" ? 600 : 400 });
+    let w = pw + 6 + measure(p, nm, fs);
+    if (r.name2) { const n2 = fit(p, r.name2, fs, X + W - 10 - (x0 + 6)); text(p, n2, x0 + 6, ly + fs * 0.36 + LH, fs, { color: "#8f98a8" }); w = Math.max(w, 6 + measure(p, n2, fs)); }
     labels.push({ x: x0, y: ly - RH / 2, w, h: hOf(r), text: `${r.price} ${nm}${r.name2 ? ` ${r.name2}` : ""}` });
   }
   for (const t of c.ticks) {
     const y = yOf(t);
-    if (y < top + 6 || y > B - 2 || pillYs.some((v) => Math.abs(v - y) < RH)) continue;
-    text(p, px(t), R + 10, y + 4, T.small, { color: C.faint });
+    if (y < top + fs * 0.6 || y > B - 2 || pillYs.some((v) => Math.abs(v - y) < RH)) continue;
+    text(p, px(t), R + 10, y + fs * 0.36, fs, { color: C.faint });
   }
 
   // The time axis: Eastern dates (and, for 15-minute candles, the date where each session starts and every second
-  // hour), spaced left to right; the projection's own dates in white.
-  const nowW = measure(p, "Now", T.small, 600) + 16;
+  // hour), spaced left to right; the projection's own dates in white (on the 16:9 card the date alone).
+  const axY = B + fs + 6;
+  const nowW = measure(p, "Now", fs, 600) + 16;
   const used: Array<{ l: number; r: number }> = [{ l: nx - nowW / 2, r: nx + nowW / 2 }];
   const put = (t: { x: number; text: string; future: boolean }) => {
-    const w = measure(p, t.text, T.small) + 16, x = Math.max(xOf(t.x), L + w / 2 - 8);
+    const label = o.compact && t.future ? t.text.replace(/^[A-Z][a-z]{2} (?=[A-Z])/, "") : t.text;
+    const w = measure(p, label, fs) + 16, x = Math.max(xOf(t.x), L + w / 2 - 8);
     const box = { l: x - w / 2, r: x + w / 2 };
     if (box.r > R + 40 || used.some((q) => box.l < q.r && box.r > q.l)) return;
     used.push(box);
-    text(p, t.text, x, B + 18, T.small, { color: t.future ? C.text : C.muted, align: "center", weight: t.future ? 600 : 400 });
+    text(p, label, x, axY, fs, { color: t.future ? C.text : C.muted, align: "center", weight: t.future ? 600 : 400 });
   };
   const fut = c.times.filter((t) => t.future);
   for (const t of [...fut.slice(-1), ...fut.slice(0, -1)]) put(t);
   const past = c.times.filter((t) => !t.future);
-  // Session starts first, then the rest left to right.
+  // Session starts first, then the rest from the newest back.
   const isDate = (t: { text: string }) => /^[A-Z][a-z]{2} \d{1,2}$/.test(t.text);
   if (c.candleKind === "15-minute") { for (const t of past.filter(isDate)) put(t); for (const t of past.filter((t) => !isDate(t))) put(t); }
-  else for (const t of past) put(t);
-  text(p, "Now", nx, B + 18, T.small, { color: C.now, weight: 600, align: "center" });
+  else for (const t of past.slice().reverse()) put(t);
+  text(p, "Now", nx, axY, fs, { color: C.now, weight: 600, align: "center" });
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
   return { candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, levelLines, labels };
 }
 
 // ── The card ────────────────────────────────────────────────────────────────
+
+/** The 16:9 card's smallest text, in layout px (review of #382: about 11 px when the card is shown 550 px wide). */
+export const CARD_MIN_TEXT = 24;
+const ARROW: Record<string, string> = { Above: "↑", Up: "↑", Below: "↓", Down: "↓", At: "→", Mixed: "→" };
+
+/**
+ * The 16:9 card (1200 by 675 layout px): the headline, the chart and a slim rail (trend, close odds), one strip of steps
+ * and the notice, every word at least CARD_MIN_TEXT. Each step: its label, ▲ the levels up, ◆ the chop zone (its edges
+ * by name under it), ▼ the levels down, its event; a step that repeats an earlier one's levels says so in one line.
+ */
+function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits: PanelFit[] } {
+  const { ctx } = p;
+  const W = s.width, H = s.height, P = 28, F = CARD_MIN_TEXT, ROW = F + 7;
+  const fits: PanelFit[] = [];
+  const note = (panelName: string, t: string, baseline: number, size: number, panelBottom: number) => fits.push({ panel: panelName, text: t, bottom: Math.round((baseline + size * 0.25) * 10) / 10, panelBottom: Math.round(panelBottom * 10) / 10 });
+
+  // Headline: the ticker and price, the sample mark, the horizon; then the day's change, the as-of time and the chips.
+  const hy = 58;
+  let x = P + text(p, s.ticker, P, hy, 48, { font: POSTER, color: C.muted, track: 0.5 }) + 12;
+  if (s.price) x += text(p, s.price, x, hy, 48, { font: POSTER, color: C.text, track: 0.5 }) + 18;
+  const hw = measure(p, s.horizon, 30, 600);
+  text(p, s.horizon, W - P, hy - 8, 30, { weight: 600, align: "right" });
+  if (s.sample) {
+    const t = "SAMPLE DATA", w = measure(p, t, F, 700) + 20, sx = Math.min(x + 4, W - P - hw - w - 16);
+    ctx.fillStyle = "rgba(252,211,77,0.14)"; rr(ctx, sx, hy - 36, w, F + 12, 8); ctx.fill();
+    text(p, t, sx + 10, hy - 13, F, { color: C.put, weight: 700, track: 0.6 });
+  }
+  const ry = hy + 36;
+  if (s.change) text(p, s.change.text, P, ry, F, { weight: 600, color: toneColor(s.change.tone, C.muted) });
+  const chipW = s.chips.reduce((w, c) => w + measure(p, c, F, 600) + 30, 0);
+  text(p, s.asOf, W - P - chipW, ry, F, { color: C.muted, align: "right" });
+  let cx = W - P - chipW + 10;
+  for (const c of s.chips) { const w = measure(p, c, F, 600) + 18; ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, cx, ry - F + 1, w, F + 6, (F + 6) / 2); ctx.stroke(); text(p, c, cx + 9, ry, F, { color: C.put, weight: 600 }); cx += w + 12; }
+
+  // Vertical budget: the footer, the strip and its key line, then the chart and the rail.
+  const footY = H - 34, stripH = 6 * ROW + 26;
+  const cyb = footY - 10, cy = cyb - stripH, keyY = cy - 10;
+  const bodyTop = ry + 16, bodyBot = keyY - F - 10;
+  const railW = 340, gap = 12, chartW = W - 2 * P - railW - gap;
+  let check: ChartCheck | null = null;
+  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 300, compact: true });
+  else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, fit(p, s.chartNotRead ?? "Chart not read", F, chartW - 48), P + 24, bodyTop + 48, F, { color: C.put }); }
+
+  // The rail: the trend (arrows, two to a line) and the close odds of the plan's levels; the priced ranges are the
+  // chart's bands (the full picture lists them).
+  const rx = P + chartW + gap;
+  const blocks = s.rail.filter((b) => b.compact || /^Key levels$/.test(b.label));
+  const hOf = (b: RailBlock) => (b.notRead ? 32 + 2 * ROW : b.compact ? 34 + Math.ceil(b.rows.length / 2) * ROW + 12 : 34 + Math.min(3, b.rows.length) * ROW + 12);
+  let by = bodyTop;
+  for (const b of blocks) {
+    const bh = Math.min(hOf(b), bodyBot - by);
+    if (bh < 34 + ROW) break;
+    const yb = by + bh;
+    panel(ctx, rx, by, railW, bh, 12);
+    const label = b.compact ? "TREND" : "CLOSE ODDS";
+    const lw = text(p, label, rx + 14, by + 28, F, { color: C.muted, weight: 600, track: 0.8 });
+    note(b.label, label, by + 28, F, yb);
+    const sub = b.compact ? "" : (b.sub ?? "").replace(/^close odds, /, "");
+    if (sub && measure(p, sub, F) <= railW - 28 - lw - 10) { text(p, sub, rx + railW - 14, by + 28, F, { color: C.faint, align: "right" }); note(b.label, sub, by + 28, F, yb); }
+    if (b.notRead) { const t = fit(p, b.notRead, F, railW - 28); text(p, t, rx + 14, by + 28 + ROW, F, { color: C.put }); note(b.label, t, by + 28 + ROW, F, yb); by = yb + 8; continue; }
+    if (b.compact) {
+      const colW = (railW - 28) / 2;
+      b.rows.forEach((r, i) => {
+        const yy = by + 28 + ROW * (1 + Math.floor(i / 2)), x0 = rx + 14 + (i % 2) * colW;
+        if (yy + F * 0.25 > yb - 6) return;
+        text(p, r.name, x0, yy, F, { color: C.muted });
+        const v = ARROW[r.value] ?? "–";
+        text(p, v, x0 + colW - 14, yy, F, { weight: 700, color: toneColor(r.tone), align: "right" });
+        note(b.label, `${r.name} ${r.value}`, yy, F, yb);
+      });
+    } else {
+      b.rows.slice(0, 3).forEach((r, i) => {
+        const yy = by + 28 + ROW * (i + 1);
+        if (yy + F * 0.25 > yb - 6) return;
+        text(p, r.name, rx + 14, yy, F, { color: C.muted });
+        const vw = text(p, r.value, rx + railW - 14, yy, F, { weight: 600, color: toneColor(r.tone), align: "right" });
+        // "close above 5%" as "5% above": the block's label says these are close odds.
+        const odds = r.note ? r.note.replace(/^close (above|below) (\S+)$/, "$2 $1") : "";
+        if (odds && measure(p, odds, F) <= railW - 28 - vw - measure(p, r.name, F) - 20) text(p, odds, rx + railW - 14 - vw - 12, yy, F, { color: C.muted, align: "right" });
+        note(b.label, `${r.name} ${r.value}`, yy, F, yb);
+      });
+    }
+    by = yb + 8;
+  }
+
+  // The strip's key line: what the marks mean, and (right) which steps read the latest pivots.
+  const keyText = "▲ up  ◆ chop  ▼ down";
+  const kw = text(p, keyText, P, keyY, F, { color: C.muted });
+  if (s.strip.note) {
+    const room = W - 2 * P - kw - 24, nt = measure(p, s.strip.note, F) <= room ? s.strip.note : s.strip.note.replace(/^Steps to /, "");
+    text(p, fit(p, nt, F, room), W - P, keyY, F, { color: "#e8c766", align: "right" });
+  }
+
+  // The strip: wider cards for full steps, narrower for a repeat or a closed day.
+  const cards = s.strip.cards, SW = W - 2 * P, cg = 10;
+  if (!cards.length) { panel(ctx, P, cy, SW, stripH, 12); const t = fit(p, s.strip.notRead ?? "Not read", F, SW - 32); text(p, t, P + 16, cy + stripH / 2 + 8, F, { color: C.put }); note("strip", t, cy + stripH / 2 + 8, F, cyb); }
+  const weight = (c: StripCard) => (c.repeat ? 1 : c.muted && /Market closed/.test(c.lines[0]?.t ?? "") ? 0.75 : 1.15);
+  const tw = cards.reduce((a, c) => a + weight(c), 0);
+  const unit = (SW - cg * Math.max(0, cards.length - 1)) / Math.max(1, tw);
+  const MARK: Record<string, [string, string]> = { Up: ["▲", C.call], Chop: ["◆", "#e8c766"], At: ["◆", "#e8c766"], Down: ["▼", C.put] };
+  let x0 = P;
+  for (const c of cards) {
+    const cw = unit * weight(c), inner = cw - 24;
+    panel(ctx, x0, cy, cw, stripH, 12);
+    const lastLine = cyb - 8;
+    // "Week to Jan 15" reads "To Jan 15" here (the key line and the card's place say it is a week).
+    const head = fit(p, c.label.replace(/^Week to /, "To ").toUpperCase(), F, inner, 700);
+    const hw2 = text(p, head, x0 + 12, cy + 30, F, { color: c.muted ? C.muted : C.text, weight: 700, track: 0.4 });
+    note("strip", c.label, cy + 30, F, cyb);
+    let yy = cy + 30;
+    // The half-day mark beside the label where it fits, else on the next line.
+    if (c.tag) {
+      const tgw = measure(p, c.tag, F, 600) + 16;
+      if (hw2 + 12 + tgw <= inner) { ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, x0 + cw - 12 - tgw, cy + 30 - F + 1, tgw, F + 6, (F + 6) / 2); ctx.stroke(); text(p, c.tag, x0 + cw - 12 - tgw + 8, cy + 30, F, { color: C.put, weight: 600 }); }
+      else { yy += ROW; text(p, c.tag, x0 + 12, yy, F, { color: C.put, weight: 600 }); }
+      note("strip", c.tag, yy, F, cyb);
+    }
+    ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + 12, cy + 40.5); ctx.lineTo(x0 + cw - 12, cy + 40.5); ctx.stroke();
+    for (const l of c.lines) {
+      const base = yy + ROW + (yy === cy + 30 ? 4 : 0);
+      if (base + F * 0.25 > lastLine) break;
+      const mk = l.label ? MARK[l.label] : undefined;
+      const col = l.tone === "warn" ? C.put : l.tone === "muted" ? C.muted : l.kind === "event" ? "#9aa4b5" : C.text;
+      let t: string, tx = x0 + 12;
+      if (mk) {
+        if (l.kind === "chop") { ctx.fillStyle = "rgba(252,211,77,0.08)"; rr(ctx, x0 + 6, base - F - 2, cw - 12, F + 10, 6); ctx.fill(); }
+        text(p, mk[0], tx, base, F, { color: mk[1], weight: 700 });
+        tx += measure(p, "◆", F, 700) + 8;
+        const room = x0 + cw - 12 - tx, whole = l.value ?? l.t;
+        t = measure(p, whole, F, 600) <= room ? whole : l.valueShort && measure(p, l.valueShort, F, 600) <= room ? l.valueShort : fit(p, l.valueShort ?? whole, F, room, 600);
+        text(p, t, tx, base, F, { weight: 600, color: col });
+      } else {
+        // A small line: whole, else (an event) without its clock time, else without "+n more", else cut.
+        // A repeated step's own range: its value alone (the line above says the levels repeat).
+        const room = inner, whole = l.label === "Range" && l.value ? l.value : l.t;
+        const noTime = whole.replace(/^(?:[A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d{2} (?:AM|PM) ET, /, "");
+        const noMore = noTime.replace(/ \+\d+ more$/, "");
+        const noEst = noMore.replace(/ \(est\.\)/, "");
+        t = [whole, noTime, noMore, noEst, whole === "No scheduled event" ? "No event" : ""].filter(Boolean).find((v) => measure(p, v, F) <= room) ?? fit(p, noEst, F, room);
+        text(p, t, tx, base, F, { color: col, weight: l.label === "Range" ? 600 : 400 });
+      }
+      note("strip", t, base, F, cyb);
+      yy = base;
+    }
+    x0 += cw + cg;
+  }
+
+  // The wordmark and the notice.
+  ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, footY + 0.5); ctx.lineTo(W - P, footY + 0.5); ctx.stroke();
+  const mw = text(p, s.mark.toUpperCase(), P, H - 8, F, { weight: 700, color: C.put, track: 2.4 });
+  text(p, fit(p, s.notice, F, W - 2 * P - mw - 24), W - P, H - 8, F, { color: C.muted, align: "right" });
+  return { chart: check, fits };
+}
 
 /** The picture. `doc` is the page's document (a test passes its own); `scale` overrides the spec's (the 1x retry). */
 export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale: number = s.scale): ShareImage {
@@ -340,6 +522,8 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   // A faint glow behind the headline.
   const glow = ctx.createRadialGradient(W * 0.2, 0, 10, W * 0.2, 0, W * 0.55); glow.addColorStop(0, "rgba(96,165,250,0.07)"); glow.addColorStop(1, "rgba(96,165,250,0)");
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  // The 16:9 card is drawn for Discord's 550 px preview: its own layout with no text under 24 layout px.
+  if (!full) { const r = drawCompact(p, s); return { canvas, texts: p.log, width: canvas.width, height: canvas.height, file: `${s.file}.png`, chart: r.chart, fits: r.fits }; }
 
   // The sample ribbon.
   if (s.sample) {
@@ -364,7 +548,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   const railW = full ? 300 : 282, gap = 14;
   const chartW = W - 2 * P - railW - gap;
   let check: ChartCheck | null = null;
-  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, full);
+  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: T.small, gutter: 248, compact: false });
   else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, s.chartNotRead ?? "Chart not read", P + 24, bodyTop + 48, T.mid, { color: C.put, maxW: chartW - 48 }); }
 
   // The rail: a compact block (the trend, two to a line) and stat blocks sharing the rest; every block's rows share

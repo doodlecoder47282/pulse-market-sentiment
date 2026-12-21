@@ -194,9 +194,11 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
     // One structure for every step card: Up, the chop zone (and its edges by name), Down, then the event on its own line.
     assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
     for (const c of s.strip.cards) {
+      // A step that repeats an earlier step's levels says so, with its own priced range and event (review of #382).
+      if (c.repeat) { assert.match(c.lines[0].t, /^Levels as /); assert.match(c.lines[1].t, /^Priced range [\d,]+–[\d,]+$/); assert.equal(c.lines[2].kind, "event"); continue; }
       const main = c.lines.filter((l) => l.kind === "main" || l.kind === "chop");
-      assert.deepEqual(main.map((l) => l.label), ["Up", "Chop", "Down"], c.lines.map((l) => l.t).join(" | "));
-      assert.match(main[0].t, /^Upside/); assert.match(main[1].t, /^Chop zone/); assert.match(main[2].t, /^Downside/);
+      assert.deepEqual(main.map((l) => (l.label === "At" ? "Chop" : l.label)), ["Up", "Chop", "Down"], c.lines.map((l) => l.t).join(" | "));
+      assert.match(main[0].t, /^Upside/); assert.match(main[1].t, /^(Chop zone|Price at a level cluster)/); assert.match(main[2].t, /^Downside/);
       assert.equal(c.lines[c.lines.length - 1].kind, "event");
       // A chance always keeps its noun (review of #382: "· 30%").
       for (const l of c.lines) assert.ok(!/\d%(?! close inside)/.test(l.t), l.t);
@@ -345,8 +347,8 @@ test("Christmas week: the header ends on the last trading day, the half day is m
   assert.equal(weekSpan("2026-12-21"), "Dec 21–24, 2026");
   assert.equal(weekSpan("2026-12-14"), "Dec 14–18, 2026");
   const bar = { open: 7500, high: 7560, low: 7490, close: 7552 };
-  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }, true), "Reached Ceiling (today's levels)");
-  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }), "Reached Ceiling 7,550, against today's levels");
+  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }, true), "Reached Ceiling (the plan's current levels)");
+  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }), "Reached Ceiling 7,550, against the plan's current levels");
 });
 
 test("the share chart fits the candles, the 90% band and the levels near them; a far level is an edge tag, never stretching the scale (review of #382)", () => {
@@ -366,3 +368,52 @@ test("the share chart fits the candles, the 90% band and the levels near them; a
   const drawn = [...c.levels, ...c.offScale].map((l) => Math.round(l.price));
   for (const card of b.periods.cards) if (card.read?.chop) for (const v of [card.read.chop.lo, card.read.chop.hi]) assert.ok(drawn.includes(Math.round(v)), `chop edge ${v}`);
 });
+
+test("Up and Down never list a level inside the card's own chop zone; a narrow zone is a level cluster; one at-price rule (third review of #382)", async () => {
+  const { periodRead } = await import("../../shared/periodRead");
+  const { planLadders } = await import("../../shared/gamePlan");
+  // Every step card of every view (the fixtures that produced Week Wed/Thu "DOWN 7,550 inside CHOP 7,540–7,557").
+  const reads = [
+    ...BOARD_HORIZONS.flatMap((h) => buildHorizonBoard(inputs(h)).periods.cards.map((c) => c.read)),
+  ].filter((r): r is NonNullable<typeof r> => !!r && !r.why);
+  assert.ok(reads.length >= 8);
+  for (const r of reads) {
+    if (!r.chop) continue;
+    for (const l of [...r.up, ...r.down]) assert.ok(!(l.price > r.chop.lo && l.price < r.chop.hi), `${l.name} ${l.price} inside ${r.chop.lo}–${r.chop.hi}`);
+    if (r.up.length) assert.ok(r.up[0].price >= r.chop.hi);
+    if (r.down.length) assert.ok(r.down[0].price <= r.chop.lo);
+  }
+  // The sample's Week Wed: a level 2 points under the price sits inside the zone, so Down starts at the zone's bottom.
+  const lv = [{ name: "Put wall", price: 7550 }, { name: "Shelf below", price: 7540 }, { name: "Prior-week high", price: 7557 }, { name: "Second pin", price: 7562 }, { name: "Hold line", price: 7568 }];
+  const w = periodRead({ spot: 7552.55, levels: lv, range: { lo: 7493, hi: 7612 }, cdf: null, expiryIso: "2026-12-23", levelsFrom: "x" });
+  assert.deepEqual(w.chop && [w.chop.lo, w.chop.hi], [7540, 7557]);
+  assert.deepEqual(w.down.map((l) => l.price), [7540]);
+  // 7,562 is within a tenth of the standard deviation (5.9 points) of 7,557: one level.
+  assert.deepEqual(w.up.map((l) => l.price).slice(0, 2), [7557, 7568]);
+  // A zone under a quarter of the standard deviation is a level cluster, said so.
+  const n = periodRead({ spot: 7552.55, levels: [{ name: "Put wall", price: 7546 }, { name: "Prior-week high", price: 7559 }], range: { lo: 7452, hi: 7652 }, cdf: null, expiryIso: "2026-12-23", levelsFrom: "x" });
+  assert.equal(n.chop?.cluster, true);
+  assert.match(stepLinesOf(n).find((l) => l.kind === "chop")!.t, /^Price at a level cluster 7,546–7,559$/);
+  // Levels within a tenth of the standard deviation are one (the first given wins).
+  const m = periodRead({ spot: 7500, levels: [{ name: "Ceiling", price: 7560 }, { name: "R1", price: 7562 }, { name: "Floor", price: 7440 }], range: { lo: 7400, hi: 7600 }, cdf: null, expiryIso: "2026-12-23", levelsFrom: "x" });
+  assert.deepEqual(m.up.map((l) => l.name), ["Ceiling"]);
+  // A ladder rung within a point of the price is not a rung ("Ladder down 7,552" under 7,552.55).
+  const lad = planLadders([{ kind: "callWall", price: 7600 }, { kind: "recent:pdc", price: 7552 }, { kind: "putWall", price: 7500 }], 7552.55);
+  assert.ok(!lad.down.some((r) => Math.abs(r.price - 7552) < 0.5), JSON.stringify(lad.down));
+});
+import { stepLines as stepLinesRaw } from "../../shared/periodRead";
+const stepLinesOf = (r: Parameters<typeof stepLinesRaw>[0]) => stepLinesRaw(r, null, "No scheduled event");
+
+test("the chart draws only the walls block's expiry's walls; the scale fits the recent sessions and marks a clipped older candle (third review of #382)", () => {
+  const b = buildHorizonBoard(inputs("monthly"));
+  const own = b.expiries.rows.find((r) => r.status === "ahead" && r.iso === b.endIso)!;
+  const walls = b.chart!.levels.filter((l) => /^(Call wall|Put wall|Max pain) /.test(l.name));
+  assert.ok(walls.length >= 1);
+  for (const l of walls) assert.ok(l.name.endsWith(fullDateOf(own.iso)), l.name);
+  // Recent candles inside the range; an older one past it is marked with its date and year.
+  const c = b.chart!;
+  for (const k of c.candles.slice(-5)) assert.ok(k.h <= c.yMax + 1e-6 && k.l >= c.yMin - 1e-6);
+  if (c.clipped.low) assert.match(clipTagOf("low", c.clipped.low), /^low [\d,]+ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+});
+import { fullDate as fullDateOf } from "../../shared/fullDate";
+import { clipTag as clipTagOf } from "../../shared/shareChart";
