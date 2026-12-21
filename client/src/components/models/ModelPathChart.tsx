@@ -804,6 +804,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
         )}
       </div>
 
+      {/* Copy image: a long card's picture ends after the chart (its legend and notes stay in the app); hidden, no layout. */}
+      <div hidden data-bc-image-key-end="" />
       {!empty && (
         <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="batcave-chart-legend">
           {ends.map((e) => (
