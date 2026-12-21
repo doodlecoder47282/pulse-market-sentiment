@@ -119,7 +119,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const why = !c.bands.length && c.notes[0] ? c.notes[0] : null;
   if (why && o.compact) {
     // One line on the 16:9 card, so the plot keeps its height; the rail says why the odds are not read.
-    const t = ["Bands show the priced move; option-priced odds not read.", "Option-priced odds not read."].find((v) => measure(p, v, fs) <= room) ?? "Odds not read.";
+    const t = ["Option-priced bands not drawn: the band is each expiry's priced move.", "Option-priced bands not drawn: priced move shown.", "Option-priced bands not drawn."].find((v) => measure(p, v, fs) <= room) ?? "Option-priced bands not drawn.";
     headY += fs + 6; text(p, t, X + 16, headY, fs, { color: C.put });
   } else if (why) {
     // Wrapped to two lines rather than cut (third review of #382: "not option-pric…").
