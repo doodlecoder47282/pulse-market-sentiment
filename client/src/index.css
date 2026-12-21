@@ -1544,6 +1544,8 @@ html:not(.dark) { --bc-call: 37 99 235; --bc-put: 180 83 9; }
 .bc-close-number { flex: none; text-transform: none; font-size: clamp(40px, 13vw, 54px); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #FFB300; }
 .bc-close-number--quiet { font-size: clamp(28px, 9vw, 36px); color: #D8CFC0; }
 .bc-close-read { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: #FFF7EA; }
+/* What a magnet is (R-S1): one quiet line under the band, the word itself the tap for the full definition. */
+.bc-close-what { margin: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 8px; font-size: 13px; font-weight: 500; line-height: 1.4; color: #D8CFC0; }
 
 /* The phone tab strip as a pill bar: the active tab amber with dark capitals. */
 .bc-tabbar { position: relative; overflow: hidden; margin: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 5px; background-color: #101013; }

@@ -6,8 +6,10 @@ import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { defineLevel, PRICED_MOVE_LIMIT } from "../../shared/levelGlossary";
 import {
   closeClock, closeFromBars, intoClose, intoCloseRecord, intoCloseRowFrom, intoCloseSaveDue, longDate,
-  CLOSE_MAGNET_NAME, INTO_CLOSE_CAVEAT, INTO_CLOSE_MIN_SESSIONS, type IntoCloseRow,
+  CLOSE_MAGNET_NAME, INTO_CLOSE_CAVEAT, INTO_CLOSE_MIN_SESSIONS, MAGNET_IS, MAGNET_SHORT, intoCloseFace, type IntoCloseRow,
 } from "../../shared/intoClose";
+import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
+import { intoCloseStateChip } from "../../shared/signalsCompact";
 
 const at = (d: string, m: number) => etWallToEpochMs(d, m);
 const MON = "2026-12-07";
@@ -83,7 +85,9 @@ test("after the close: the close against the magnet saved 30 minutes before it, 
   const row: IntoCloseRow = { day: MON, savedMs: at(MON, 15 * 60 + 30), price: 7204, pin: 7200, move: 14, close: 7196 };
   const r = intoClose({ ...live, nowMs: at(MON, 16 * 60 + 30), pin: 7150, today: row });
   assert.deepEqual([r.state, r.show, r.headline, r.number, r.numberIsMagnet], ["closed", "card", "Closed", "7,196", false]);
-  assert.equal(r.read, "Closed 7,196. Magnet was 7,200, 4 points away.");
+  assert.equal(r.read, "Closed 7,196. Magnet at 3:30 PM ET was 7,200; the close was 4 points away.");
+  // R-S1 (owner review, December 20, 2026): the saved time is on the face and the distance is tied to the close.
+  assert.equal(r.sub, "magnet 7,200 at 3:30 PM ET · close 4 points away");
   assert.equal(r.bandNote, "The magnet is the one saved at 3:30 PM ET, when the price was 7,204. It was inside the move then priced (about 14 points).");
   assert.equal(r.clock, "closed at 4:00 PM ET · Monday, December 7, 2026");
   assert.equal(r.band, "");
@@ -198,4 +202,55 @@ test("a row given up on (graded with no close) is counted as could not be graded
   const rec = readFileSync(new URL("../../server/intoCloseRecord.ts", import.meta.url), "utf8");
   assert.match(rec, /close: r\.close, gradedMs: r\.graded_ms \?\? null \}\);/, "graded_ms is carried from the table");
   assert.match(rec, /readMs: Number\.isFinite\(b\.chainReceivedAtMs\)/, "the priced move carries its read time");
+});
+
+// Owner review, December 20, 2026, R-S1: "Into the close: magnet 30 points away" did not say what a magnet is.
+test("R-S1: every card state says what a magnet is on its face, and no state's face passes 40 words", () => {
+  assert.equal(MAGNET_SHORT, "Magnet: today's strike where modelled dealer hedging calms moves most.");
+  assert.ok(wordCount(MAGNET_SHORT) <= 10, "ten words at most");
+  // The short line says nothing the full definition does not.
+  for (const w of ["strike", "today's", "modelled dealer hedging", "calms moves"]) { assert.ok(MAGNET_SHORT.includes(w), w); assert.ok(MAGNET_IS.replace("the modelled", "modelled").includes(w === "today's" ? "today's expiry" : w), `${w} is in the definition`); }
+  const row: IntoCloseRow = { day: MON, savedMs: at(MON, 15 * 60 + 30), price: 7204, pin: 7200, move: 14, close: 7196 };
+  const closed = at(MON, 16 * 60 + 30);
+  const states: Array<[string, ReturnType<typeof intoClose>, boolean?]> = [
+    ["magnet in range", intoClose(live)],
+    ["magnet at the price", intoClose({ ...live, pin: 7204 })],
+    ["magnet out of range, far", intoClose({ ...live, price: 7204.5, pin: 7310.5, move: 12.25 })],
+    ["no pin named", intoClose({ ...live, pin: null })],
+    ["no pin, no move", intoClose({ ...live, pin: null, move: null })],
+    ["move not read", intoClose({ ...live, move: null })],
+    ["one minute left", intoClose({ ...live, nowMs: at(MON, 15 * 60 + 59), pin: 7250 })],
+    ["data not current, longest reason", intoClose({ ...live, current: false, staleWhy: "the option map has not been read yet", lastGood: "3:12 PM ET on Monday, December 7, 2026" })],
+    ["data not current, no price", intoClose({ ...live, price: null })],
+    ["closed, magnet", intoClose({ ...live, nowMs: closed, today: row })],
+    ["closed, magnet outside the move", intoClose({ ...live, nowMs: closed, today: { ...row, pin: 7300 } })],
+    ["closed, no magnet named", intoClose({ ...live, nowMs: closed, today: { ...row, pin: null } })],
+    ["closed, close not saved", intoClose({ ...live, nowMs: closed, today: { ...row, close: null } })],
+    ["closed, no row", intoClose({ ...live, nowMs: closed })],
+    ["closed, saved row not read", intoClose({ ...live, nowMs: closed }), true],
+    ["closed on an early-close day", intoClose({ ...live, nowMs: at("2026-11-27", 13 * 60 + 30), today: { ...row, day: "2026-11-27", savedMs: at("2026-11-27", 12 * 60 + 30) } })],
+    ["closed on the longest date", intoClose({ ...live, nowMs: at("2026-09-30", 16 * 60 + 30), today: { ...row, day: "2026-09-30", savedMs: at("2026-09-30", 15 * 60 + 30), price: 12345.5, pin: 12350, close: 12290.25 } })],
+  ];
+  let worst = 0;
+  for (const [name, r, rowFailed] of states) {
+    assert.equal(r.show, "card", name);
+    assert.equal(r.what, MAGNET_SHORT, `${name}: the magnet line`);
+    const read = rowFailed ? "The session has closed. Today's saved row could not be read, so the close is not set against the magnet here." : r.read;
+    const face = intoCloseFace(r, intoCloseStateChip(r, !!rowFailed), read);
+    assert.ok(face.includes(MAGNET_SHORT), `${name}: the line is on the face`);
+    const words = wordCount(face.join(" "));
+    worst = Math.max(worst, words);
+    assert.ok(words <= CARD_WORD_BUDGET, `${name}: ${words} words on the face (${face.join(" | ")})`);
+    for (const line of face) assert.ok(line.length <= 80, `${name}: a face line of ${line.length} characters: ${line}`);
+    assert.doesNotMatch(face.join(" "), /\b(buy|sell|take|will|target|bias)/i, name);
+  }
+  assert.ok(worst >= 30, `the worst state is measured (${worst} words)`);
+  // The quiet line (before the card's hour, no session) is one chip: no magnet line there.
+  assert.equal(intoClose({ ...live, nowMs: at(MON, 10 * 60) }).what, "");
+  assert.deepEqual(intoCloseFace(intoClose({ ...live, nowMs: at(MON, 10 * 60) })), []);
+  // The card draws the face list's parts, the word "Magnet" as the tap, and keeps the full sentence in Details.
+  const card = readFileSync("client/src/components/IntoCloseCard.tsx", "utf8");
+  assert.match(card, /data-testid=\{`\$\{testId\}-what`\}/);
+  assert.match(card, /<DefineLevel label=\{CLOSE_MAGNET_NAME\}[^>]*>Magnet<\/DefineLevel>/);
+  assert.match(card, /r\.what && !read\.includes\(MAGNET_IS\) \? MAGNET_IS : null/);
 });

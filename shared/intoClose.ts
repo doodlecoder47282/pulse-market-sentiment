@@ -34,6 +34,11 @@ export const INTO_CLOSE_NEAR_FRACTION = AT_LEVEL_FRACTION;
 export const CLOSE_MAGNET_NAME = "CLOSE MAGNET";
 /** What a magnet is, said where the card has no count to give yet (the glossary's CLOSE MAGNET, in short). */
 export const MAGNET_IS = "A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price.";
+/**
+ * What a magnet is, on the card's face in every state (owner review, December 20, 2026, R-S1: "the card should say what
+ * the magnet is"). MAGNET_IS in ten words; the whole sentence, the count and the caveat are in the Details and the tap.
+ */
+export const MAGNET_SHORT = "Magnet: today's strike where modelled dealer hedging calms moves most.";
 /** Said on the card wherever a magnet or a band is shown. */
 export const INTO_CLOSE_CAVEAT = "Nobody knows the closing price. The magnet is a tendency in a model and the band is what option prices imply; neither is a forecast.";
 
@@ -187,6 +192,8 @@ export interface IntoCloseRead {
   bandLow: string;
   bandHigh: string;
   bandNote: string;
+  /** What a magnet is, in one short line; on the face of every card state ("" on the quiet line). */
+  what: string;
   /** The one-line read. */
   read: string;
   /** PRICED_MOVE_LIMIT when a band is cited; "" otherwise. */
@@ -215,7 +222,7 @@ function previousLine(r: IntoCloseRow | null | undefined): string {
 export function intoClose(i: IntoCloseInput): IntoCloseRead {
   const c = closeClock(i.nowMs);
   const record = (i.record ?? intoCloseRecord([])).line;
-  const none = { clock: "", headline: "", number: "", numberIsMagnet: false, sub: "", band: "", bandLow: "", bandHigh: "", bandNote: "", limit: "", caveat: "", record, inside: null as boolean | null };
+  const none = { clock: "", headline: "", number: "", numberIsMagnet: false, sub: "", what: "", band: "", bandLow: "", bandHigh: "", bandNote: "", limit: "", caveat: "", record, inside: null as boolean | null };
 
   if (c.phase === "no_session") {
     const why = holidayName(c.day) ? `a market holiday (${holidayName(c.day)})` : isWeekend(c.day) ? "a weekend" : "a day with no session";
@@ -227,6 +234,8 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
     return { ...none, state: "before", show: "line", read: `Into the close: the magnet and the priced band appear at ${etTime(c.showFromMs)} Eastern, ${INTO_CLOSE_SHOW_MINUTES} minutes before today's ${etTime(c.closeMs)} close.${previousLine(i.previous)}` };
   }
 
+  // From here every state is a card, and every card says what a magnet is.
+  none.what = MAGNET_SHORT;
   const price = fin(i.price) && i.price > 0 ? i.price : null;
   const pin = fin(i.pin) && i.pin > 0 ? i.pin : null;
   const move = fin(i.move) && i.move > 0 ? i.move : null;
@@ -242,7 +251,7 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
       }
       const pinText = levelText(t.pin, t.price);
       const was = t.move == null ? "" : inMove(t) ? ` It was inside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).` : ` It was outside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).`;
-      return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `magnet ${pinText} · ${away(t.close, t.pin, t.price)}`, read: `Closed ${closeText}. Magnet was ${pinText}, ${away(t.close, t.pin, t.price)}.`, bandNote: `The magnet is the one saved at ${savedAt}, when the price was ${levelText(t.price, t.price)}.${was}`, inside: t.move == null ? null : inMove(t) };
+      return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `magnet ${pinText} at ${savedAt} · close ${away(t.close, t.pin, t.price)}`, read: `Closed ${closeText}. Magnet at ${savedAt} was ${pinText}; the close was ${away(t.close, t.pin, t.price)}.`, bandNote: `The magnet is the one saved at ${savedAt}, when the price was ${levelText(t.price, t.price)}.${was}`, inside: t.move == null ? null : inMove(t) };
     }
     if (t) {
       return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: "", read: `The session has closed. The close is not saved yet; ${t.pin == null ? `no magnet was named at ${etTime(t.savedMs)} ET` : `the magnet at ${etTime(t.savedMs)} ET was ${levelText(t.pin, t.price)}`}.` };
@@ -273,7 +282,7 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
     : `This desk is counting how often the close ends near it: ${plural(counted, "session", "sessions")} so far.`}`;
 
   if (pin == null) {
-    return { ...none, state: "live", show: "card", clock, headline: "No magnet in range", band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price.` };
+    return { ...none, state: "live", show: "card", clock, headline: "No magnet in range", sub: "no pin level within 1.5% of the price", band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price.` };
   }
   const pinText = levelText(pin, price), where = underOver(pin, price);
   if (move == null) {
@@ -282,5 +291,17 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
   if (Math.abs(pin - price) <= move) {
     return { ...none, state: "live", show: "card", clock, headline: "Magnet", number: pinText, numberIsMagnet: true, sub: `${where} · inside the move still priced`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: true, read: `Magnet ${pinText}, ${where}. Inside the move still priced. ${tendency}` };
   }
-  return { ...none, state: "live", show: "card", clock, headline: "No magnet in range", number: pinText, numberIsMagnet: true, sub: `nearest magnet · ${where} · outside the move still priced`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No magnet inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
+  return { ...none, state: "live", show: "card", clock, headline: "No magnet in range", number: pinText, numberIsMagnet: true, sub: `nearest · ${where} · outside the priced move`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No magnet inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
+}
+
+/**
+ * Every string the card draws with its Details closed, in order (client/src/components/IntoCloseCard.tsx draws exactly
+ * these): the tag, the clock, the headline, the number, the line under it or the read's first sentence, the band, the
+ * magnet line, the state chip and the Details toggle. One list, so the 40-word budget is tested over every state here
+ * and not found out by the clock in CI.
+ */
+export function intoCloseFace(r: IntoCloseRead, chip: string | null = null, read: string = r.read): string[] {
+  if (r.show !== "card") return [];
+  const first = /^.+?\.(?=\s+[A-Z]|$)/.exec(read.trim());
+  return ["Into the close", r.clock, r.headline, r.number, r.sub || (first ? first[0] : read), r.band, r.what, chip ?? "", "Details"].filter((x) => x.length > 0);
 }
