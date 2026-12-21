@@ -1295,6 +1295,9 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
             </span>
           }/>
         </div>
+        {/* From 1920 px the three notes sit across the card, one column each, under the four tiles they explain (they ran
+            as one thin column at the card's left with the rest of the card empty). */}
+        <div className="wide:mb-4 wide:grid wide:grid-cols-3 wide:items-start wide:gap-4 wide:[&>p]:mb-0" data-testid="gamma-notes">
         <p className="mb-2 font-mono text-[11px] text-muted-foreground" data-testid="text-gamma-tile-units">
           Tiles are in SPY dollars ($ per 1% move); the 0DTE map above is in $SPX points.
         </p>
@@ -1309,6 +1312,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground 3xl:!max-w-[66ch]" data-testid="text-gamma-narrative">
           {gammaMap.narrative}
         </p>
+        </div>
 
         {/* Gamma Profile Curve (Perfiliev-style) */}
         {gammaMap.gammaProfile && gammaMap.gammaProfile.length > 0 && (
@@ -1332,7 +1336,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Ladder */}
-        <div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">
+        <div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl wide:mx-auto">
           <div className="border-b border-border/40 px-3 py-1 text-[11px] text-muted-foreground sm:hidden" data-testid="gamma-ladder-swipe-hint">
             swipe sideways for more columns
           </div>
