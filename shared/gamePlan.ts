@@ -129,6 +129,9 @@ export interface GamePlanInputs {
     oddsSource: string | null;
     /** Where the ceiling, floor and turning point come from, in words ("the Signals map", "the opening re-read locked at 10:00 AM ET"). */
     levelsFrom: string | null;
+    /** Week, Month and 3M (owner review, Sunday, December 20, 2026, R-M11): the 0DTE view's own ceiling, floor and
+     *  turning point with their read time, so the view's levels sit beside today's. Null on the 0DTE view or unread. */
+    today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
   };
   modelReason: string | null;
   /** The last completed session's close before the window, from Schwab's daily bars. */
@@ -174,6 +177,8 @@ export interface GamePlan {
   dealer: { sign: 1 | -1 | null; atMs: number | null; expiry: string | null; why: string | null };
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
+  /** The 0DTE view's levels beside this view's (Week, Month and 3M only), as read; null when not read. */
+  today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
   notReadWhy: string | null;
   /**
    * Week only: the ended week's last date while the Week view still prices it under next week's title (staleWeekOf).
@@ -349,6 +354,7 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
   return {
     ...base, state, missing, spot, hold, pricedMove, bands: ob.bands, bandsWhy: ob.why, ceiling, floor,
     ladders: { up: lad.up, down: lad.down }, expiry, dealer,
+    today: i.view === "daily" ? null : m.today ?? null,
   };
 }
 
@@ -358,7 +364,10 @@ export interface GamePlanFace {
   title: string;
   sub: string;
   chips: string[];
-  tiles: Array<{ name: string; value: string; note: string | null }>;
+  /** tone: the share card's colours (owner review R-M11): "call" for the ceiling, "put" for the floor, "hold" white. */
+  tiles: Array<{ name: string; value: string; note: string | null; tone?: "call" | "put" | "hold" }>;
+  /** The expiry line in coloured parts (the put wall amber, the call wall blue, max pain violet); its text is `expiry`. */
+  expiryParts?: Array<{ t: string; tone?: "call" | "put" | "pain" }> | null;
   move: string | null;
   odds: string | null;
   expiry: string | null;
@@ -366,6 +375,15 @@ export interface GamePlanFace {
   notRead: string | null;
 }
 export interface LadderPart { up: string | null; down: string | null; timing: string | null }
+
+/** The levels' set in two words or fewer, from where they come (server/gamePlan.ts levelsFromWords). */
+export function levelSetWord(from: string | null | undefined): string | null {
+  const f = String(from ?? "");
+  if (/opening re-read/.test(f)) return "re-read";
+  if (/Signals map/.test(f)) return "live map";
+  if (/model's own count/.test(f)) return "model";
+  return null;
+}
 
 /** "read 1:29 AM ET", or "read Dec 11, 4:15 PM ET" when not today. */
 export function readWhen(ms: number | null, nowMs: number, verb = "read"): string {
@@ -419,20 +437,27 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
     const c = chip && chip !== "partial" ? [chip] : [];
     return { title, sub: readWhen(p.readAtMs, p.nowMs, c.length ? "" : "read"), chips: c, tiles: [], move: null, odds: null, expiry: null, dealer: dealerFace(null), notRead: `Not read: ${staleWeekWhy(p.staleWeek)}` };
   }
+  // The levels' set and read time beside them (owner review R-S2, R-M8): the same level on another tab may be another
+  // read ("re-read 10:00 AM ET", "live map 3:10 PM ET"). The model's own count is shown on no other tab: "read".
+  const set = levelSetWord(p.levelsFrom);
   const sub = [
     p.priorClose ? `Prior close ${px(p.priorClose.price)}` : null,
     p.vix != null ? `VIX ${p.vix.toFixed(2)}` : null,
-    readWhen(p.readAtMs, p.nowMs, chip && chip !== "partial" ? "" : "read"),
+    readWhen(p.readAtMs, p.nowMs, set === "model" || !set ? (chip && chip !== "partial" ? "" : "read") : set),
   ].filter(Boolean).join(" · ");
   const chips = chip ? [chip] : [];
   const tiles: GamePlanFace["tiles"] = [];
   if (p.hold) {
     const side = holdSide(p);
     const place = holdPlace(p);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
-  } else tiles.push({ name: "Hold", value: "none", note: null });
-  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: null });
-  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: null });
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}`, tone: "hold" });
+    // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
+  } else tiles.push({ name: "Hold", value: "none", note: null, tone: "hold" });
+  // Week, Month and 3M: each level beside the 0DTE view's own (R-M11), so the two sets read side by side.
+  const t0 = p.view !== "daily" ? p.today ?? null : null;
+  const tie = (v: number | null | undefined) => (t0 && v != null && fin(v) ? `0DTE ${px(v)}` : null);
+  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: tie(t0?.ceiling), tone: "call" });
+  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: tie(t0?.floor), tone: "put" });
   // The move runs to the window's end, which the title already dates (Details give the date again).
   const move = p.pricedMove ? `Priced move: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
   const odds = p.bands
@@ -443,7 +468,11 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const expiry = walls
     ? [`Walls ${e.putWall != null ? px(e.putWall) : "none"}–${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`max pain ${px(e.maxPain)}`] : [])].join(" · ")
     : e.maxPain != null ? `Walls not read · max pain ${px(e.maxPain)}` : "Expiry walls not read";
-  return { title, sub, chips, tiles, move, odds, expiry, dealer: dealerFace(p.dealer.sign), notRead: null };
+  const expiryParts: GamePlanFace["expiryParts"] = walls
+    ? [{ t: "Walls " }, { t: e.putWall != null ? px(e.putWall) : "none", tone: "put" }, { t: "–" }, { t: e.callWall != null ? px(e.callWall) : "none", tone: "call" },
+      ...(e.maxPain != null ? [{ t: " · max pain " }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
+    : null;
+  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null };
 }
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
@@ -484,6 +513,12 @@ export function gamePlanDetails(p: GamePlan): string[] {
   }
   out.push(stateLine(p));
   if (p.missing.length) out.push(`Parts not read: ${p.missing.map((x) => `${x.part} (${x.why})`).join("; ")}.`);
+  // Which set the levels are and when they were read (owner review R-S2, R-M8): the same name on another tab can be
+  // another read of the same chain.
+  out.push(`Levels from ${p.levelsFrom ?? "a source not stated"}, ${when(p.readAtMs, p.nowMs)}. Another tab's level of the same name may be another read time; compare the times.`);
+  if (p.view !== "daily") out.push(p.today
+    ? `The 0DTE view's own levels beside these (its nearest expiry, ${when(p.today.asOfMs, p.nowMs)}): ceiling ${p.today.ceiling != null ? px(p.today.ceiling) : "not read"}, floor ${p.today.floor != null ? px(p.today.floor) : "not read"}, turning point ${p.today.hold != null ? px(p.today.hold) : "not read"}. The ${view} levels come from the ${view} view's expiries; the two sets differ by design.`
+    : "The 0DTE view's own levels were not read for this card.");
   if (p.hold) {
     out.push(`Hold line: ${p.hold.kind} ${px(p.hold.price)}, from ${p.hold.from}. ${p.hold.record
       ? `Record: reached ${p.hold.record.of} times, held ${p.hold.record.held}, broke ${p.hold.record.broke} (${p.hold.recordWhy}; a count of what happened, not a forecast).`

@@ -144,3 +144,29 @@ test("Month rolls to the next monthly expiry when this month's is under a week a
   assert.equal(horizonTargetIso("monthly", new Date(etWallToEpochMs("2026-12-11", 16 * 60 + 1))), "2027-01-15");
   assert.equal(buildHorizonDates("monthly", etWallToEpochMs("2026-12-11", 16 * 60 + 1)).targetIso, "2027-01-15");
 });
+
+test("the Game plan's level tiles carry the share card's colours, sit beside the 0DTE levels on the longer views, and name their set and read time (owner review R-M11, R-S2, R-M8)", async () => {
+  const { buildGamePlan, gamePlanFace, gamePlanDetails, levelSetWord } = await import("../../shared/gamePlan");
+  const { fixtureInputs } = await import("../../shared/gamePlanFixture");
+  const { etWallToEpochMs } = await import("../../shared/exchangeCalendar");
+  const now = etWallToEpochMs("2026-12-14", 10 * 60 + 30);
+  const wi = fixtureInputs("weekly", now);
+  wi.model = { ...wi.model!, today: { ceiling: 7350, floor: 7321, hold: 7318, asOfMs: now - 60_000 } };
+  const w = buildGamePlan(wi);
+  const f = gamePlanFace(w);
+  assert.deepEqual(f.tiles.map((t) => t.tone), ["hold", "call", "put"]);
+  assert.equal(f.tiles[1].note, "0DTE 7,350");
+  assert.equal(f.tiles[2].note, "0DTE 7,321");
+  assert.ok(f.expiryParts && f.expiryParts.map((x) => x.t).join("") === f.expiry, "the coloured parts read the same words");
+  assert.ok(gamePlanDetails(w).some((l) => /^The 0DTE view's own levels beside these .*ceiling 7,350, floor 7,321, turning point 7,318/.test(l)));
+  assert.ok(gamePlanDetails(w).some((l) => /^Levels from .*Another tab's level of the same name may be another read time/.test(l)));
+  // The 0DTE view has no tie to itself.
+  const di = fixtureInputs("daily", now);
+  di.model = { ...di.model!, today: { ceiling: 1, floor: 1, hold: 1, asOfMs: now } };
+  assert.ok(gamePlanFace(buildGamePlan(di)).tiles.every((t) => !/0DTE/.test(t.note ?? "")));
+  assert.equal(levelSetWord("the 0DTE opening re-read (locked at 10:00 AM ET)"), "re-read");
+  assert.equal(levelSetWord("the Signals map of today's expiry"), "live map");
+  // The server reads the 0DTE levels for the longer views (server/gamePlan.ts todayLevels).
+  const src = (await import("node:fs")).readFileSync(new URL("../../server/gamePlan.ts", import.meta.url), "utf8");
+  assert.match(src, /today: view === "daily" \? null : await todayLevels\(mr\.data\?\.horizons\?\.daily \?\? null, opening\)/);
+});

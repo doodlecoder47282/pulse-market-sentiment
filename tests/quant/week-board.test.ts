@@ -621,7 +621,9 @@ test("the image is made safely: the poster face waited on briefly, the canvas gi
   assert.ok(img.includes("canvas: opts.keepCanvas ? r.img.canvas : null") && img.includes("if (!opts.keepCanvas) releaseCanvas(r.img.canvas);"), "the canvas is kept only for the demo's scan");
   assert.ok(img.includes("canvas.width = 0; canvas.height = 0;"));
   assert.ok(img.includes("blob.catch(() => {});"), "a failed render is never an unhandled rejection");
-  assert.ok(img.includes("try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done(\"failed\"); }"));
+  // The hand-off is one exported function (PR #383 routes it through client/src/lib/imageHandOff.ts).
+  assert.ok(img.includes("export async function handOffShareImage(") && img.includes("try { const r = await image; file = r.file; png = r.blob; } catch { return \"failed\"; }"));
+  assert.ok(img.includes("await handOffShareImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show)"));
   const btn = readFileSync(new URL("../../client/src/components/models/WeekImageButton.tsx", import.meta.url), "utf8");
   assert.ok(btn.includes("useEffect(() => () => { if (shownRef.current) URL.revokeObjectURL(shownRef.current); }, []);"), "the press-and-hold picture's URL is given back on unmount");
   assert.ok(btn.includes("{ keepCanvas: demo }"));

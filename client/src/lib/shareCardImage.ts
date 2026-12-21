@@ -422,38 +422,49 @@ export async function shareCard(spec: Promise<ShareCardSpec>, show?: (url: strin
     if (!opts.keepCanvas) releaseCanvas(r.img.canvas);
     return r;
   });
-  const blob = rendered.then((r) => r.blob);
+  const outcome = await handOffShareImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show);
+  hook.outcome = outcome;
+  return outcome;
+}
+
+/**
+ * The image hand-off, in one place (PR #383 routes it through client/src/lib/imageHandOff.ts): gives a PNG that is still
+ * being made to the person by the first way that works, the image clipboard, the share sheet, then a download (or, in
+ * the app shell, `show` to press and hold). `image` is a promise so the clipboard write starts inside the click, as
+ * Safari requires. Never throws: a failed render answers "failed".
+ */
+export async function handOffShareImage(image: Promise<{ blob: Blob; file: string }>, show?: (url: string) => void): Promise<ShareOutcome> {
+  const blob = image.then((r) => r.blob);
   // Whichever path runs, a failed render is answered below; it must never surface as an unhandled rejection.
   blob.catch(() => {});
-  const done = (o: ShareOutcome): ShareOutcome => { hook.outcome = o; return o; };
   const native = isNativeApp();
   if (!native) {
     try {
       const Item = (window as unknown as { ClipboardItem?: new (items: Record<string, Promise<Blob> | Blob>) => ClipboardItem }).ClipboardItem;
       if (Item && navigator.clipboard && typeof navigator.clipboard.write === "function") {
         await navigator.clipboard.write([new Item({ "image/png": blob })]);
-        return done("copied");
+        return "copied";
       }
     } catch { /* the share sheet next */ }
   }
   let file: string, png: Blob;
-  try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done("failed"); }
+  try { const r = await image; file = r.file; png = r.blob; } catch { return "failed"; }
   try {
     const f = new File([png], file, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     if (typeof nav.share === "function" && (!nav.canShare || nav.canShare({ files: [f] }))) {
       await nav.share({ files: [f] });
-      return done("shared");
+      return "shared";
     }
   } catch (e) {
     // The person closed the share sheet: the image was ready and nothing else is wanted.
-    if ((e as { name?: string } | null)?.name === "AbortError") return done("shared");
+    if ((e as { name?: string } | null)?.name === "AbortError") return "shared";
   }
   try {
-    if (native && show) { show(URL.createObjectURL(png)); return done("shown"); }
+    if (native && show) { show(URL.createObjectURL(png)); return "shown"; }
     download(png, file);
-    return done("saved");
-  } catch { return done("failed"); }
+    return "saved";
+  } catch { return "failed"; }
 }
 
 export { levelLabel };

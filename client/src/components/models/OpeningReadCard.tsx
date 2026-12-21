@@ -169,6 +169,7 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
           </div>
         )}
 
+        {face.levelsRead && face.levels.length > 0 && <p className="text-[12px] leading-snug text-muted-foreground" data-testid="opening-read-levels-read">Levels: {face.levelsRead}</p>}
         {face.compare && <p className="text-[13px] leading-snug text-foreground/90" data-testid="opening-read-compare">{face.compare}</p>}
 
         {face.flags.length > 0 && (

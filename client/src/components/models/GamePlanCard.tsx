@@ -17,6 +17,10 @@ import { readAtText } from "@shared/signalsCompact";
 const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
 const QUIET = `${CHIP} border-border/50 text-muted-foreground`;
 const WARN = `${CHIP} border-amber-500/40 text-amber-300`;
+// The share card's colours (owner review, Sunday, December 20, 2026, R-M11): calls blue, puts amber, the hold line
+// white, max pain violet; the same tokens the picture draws with (--bc-call, --bc-put).
+const TONE_TEXT: Record<string, string> = { call: "text-[rgb(var(--bc-call))]", put: "text-[rgb(var(--bc-put))]", hold: "text-foreground", pain: "text-violet-300" };
+const TONE_EDGE: Record<string, string> = { call: "border-l-[rgb(var(--bc-call))]", put: "border-l-[rgb(var(--bc-put))]", hold: "border-l-foreground/70" };
 
 export default function GamePlanCard({ plan, failed, loading, viewWord }: {
   plan: GamePlan | null | undefined;
@@ -63,9 +67,9 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
           <>
             <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
               {face.tiles.map((t) => (
-                <div key={t.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={t.name}>
+                <div key={t.name} className={`min-w-0 rounded-lg border border-l-2 border-border/50 px-2.5 py-2 ${t.tone ? TONE_EDGE[t.tone] : ""}`} data-level={t.name} data-tone={t.tone}>
                   <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t.name}</div>
-                  <div className={`font-mono text-lg font-semibold leading-tight tabular-nums ${t.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{t.value}</div>
+                  <div className={`font-mono text-lg font-semibold leading-tight tabular-nums ${t.value === "none" ? "text-muted-foreground" : t.tone ? TONE_TEXT[t.tone] : "text-foreground"}`}>{t.value}</div>
                   {t.note && <div className="text-[11px] leading-snug text-muted-foreground" data-testid="game-plan-tile-note">{t.note}</div>}
                 </div>
               ))}
@@ -73,7 +77,11 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
             <div className="space-y-1 text-[13px] leading-snug text-foreground/90">
               {face.move && <p className="tabular-nums" data-testid="game-plan-move">{face.move}</p>}
               {face.odds && <p className="tabular-nums" data-testid="game-plan-odds">{face.odds}</p>}
-              {face.expiry && <p className="tabular-nums" data-testid="game-plan-expiry">{face.expiry}</p>}
+              {face.expiry && (
+                <p className="tabular-nums" data-testid="game-plan-expiry">
+                  {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : face.expiry}
+                </p>
+              )}
               <p className={plan.dealer.sign === -1 ? "text-amber-200" : "text-muted-foreground"} data-testid="game-plan-dealer">{face.dealer}</p>
             </div>
           </>

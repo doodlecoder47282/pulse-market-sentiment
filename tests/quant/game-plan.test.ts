@@ -51,11 +51,12 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.equal(p.dealer.sign, -1);
   const f = gamePlanFace(p);
   assert.equal(f.title, "Game plan · Dec 14–18, 2026");
-  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · read 10:26 AM ET$/);
+  // The levels' set beside their read time (owner review R-S2, R-M8).
+  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · live map 10:26 AM ET$/);
   assert.equal(f.dealer, "Short gamma: moves tend to speed up");
   assert.equal(f.expiry, "Walls 7,000–7,400 · max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
-  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "turning point · below price" });
+  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "turning point · below price", tone: "hold" });
   const dt = gamePlanDetails(p);
   assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
   assert.ok(dt.some((l) => /^Walls on the expiry line are Heatseeker's dealer walls .* the Ceiling and Floor tiles are the model's levels/.test(l)), "two measures, labelled");
@@ -66,7 +67,9 @@ test("each line maps from what the tab already has: hold = turning point, priced
   // 0DTE carries the record of the morning map's turning point.
   const d = buildGamePlan(fixtureInputs("daily", MON_1030));
   assert.deepEqual(d.hold?.record, { held: 7, of: 12, broke: 4 });
-  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · below price · held 7 of 12");
+  // The record sits behind Details, not on the tile (owner review R-X3: record lines go behind Details).
+  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · below price");
+  assert.ok(gamePlanDetails(d).some((l) => /Record: reached 12 times, held 7, broke 4/.test(l)));
   assert.equal(gamePlanFace(d).title, "Game plan · Dec 14, 2026");
   // A turning point above the price says so on the tile and says what "held" means there.
   const up = fixtureInputs("weekly", MON_1030);
