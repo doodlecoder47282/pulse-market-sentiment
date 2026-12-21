@@ -319,9 +319,14 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     return <p className="text-[13px] text-muted-foreground" data-testid="ws-loading">Reading boards…</p>;
   }
   const answer = `${board.name}: ${board.panels.length} panel${board.panels.length === 1 ? "" : "s"} on ${board.ticker}, ${chains.length} of ${MAX_CHAIN_TICKERS} chains.`;
+  // Every panel is expected in Copy for AI: one off screen when copied (not mounted, its reads paused) is named, not left out.
+  const expected = board.panels.flatMap((p) => {
+    const m = panelMeta(p.key);
+    return m && !m.slot ? [{ id: p.id, title: `${m.title}${p.pin ? ` (${p.pin})` : ""}`, why: "off screen when copied, so its reads were paused; scroll to it and copy again to include it" }] : [];
+  });
 
   return (
-    <AiContextProvider tab="Workspace">
+    <AiContextProvider tab="Workspace" expected={expected}>
       <div
         data-testid="ws-root" data-cls={cls} data-cols={cols} data-board-id={board.id} data-preset={board.preset ?? ""} data-ticker={board.ticker}
         data-save-state={state} data-arranging={arranging ? "1" : "0"} data-fit={fitOn ? "1" : "0"} data-fit-taller={fitted?.taller ? "1" : "0"} data-row-px={rowPx}

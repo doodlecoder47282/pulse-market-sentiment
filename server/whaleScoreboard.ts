@@ -30,7 +30,7 @@ export const SCOREBOARD_FEE_PER_CONTRACT = 0.65;
 
 export const SCOREBOARD_BASIS = "ask_in_bid_out_net_fees" as const;
 export const SCOREBOARD_BASIS_NOTE =
-  "bought at the logged ask at detection, sold at the logged bid at the terminal moment; fees per contract per side " +
+  "entered at the logged ask at detection, exited at the logged bid at the terminal moment; fees per contract per side " +
   "($0.65 equity/ETF; index roots only with a configured all-in fee, else excluded and counted); win = positive P&L after fees; " +
   "positions without both quotes are excluded and counted";
 

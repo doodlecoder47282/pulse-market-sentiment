@@ -234,7 +234,10 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // Marks at the plot's edges: levels too far out to draw, and older candles past the range (review of #382: the
   // scale fits the recent sessions; "low 7,190 on Dec 7, 2026" where an older candle runs off it).
   const edge = (t: string, y: number, color: string, right = false) => {
-    const w = measure(p, t, fs, 600) + 12, x0 = right ? nx - 8 - w : L + 4;
+    // Inside the plot: a mark too wide for the history's width drops its date ("↓ low 7,204"), never runs off the frame.
+    const roomW = right ? nx - 8 - (L + 4) : R - L - 8;
+    if (measure(p, t, fs, 600) + 12 > roomW) t = t.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "");
+    const w = measure(p, t, fs, 600) + 12, x0 = right ? Math.max(L + 4, nx - 8 - w) : L + 4;
     ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x0, y - fs - 1, w, fs + 6, (fs + 6) / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
     text(p, t, x0 + 6, y, fs, { color, weight: 600 });
   };

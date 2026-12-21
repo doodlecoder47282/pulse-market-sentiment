@@ -8,8 +8,8 @@
 //   1. Latest alerts: the whale alerts on the ticker (server/whalePersistence.ts whale_alerts), newest first.
 //   2. Whales still open: each whale contract not yet expired, with the share of its opening still open by open
 //      interest (%LEFT), the whale's average fill (entry), the mark and a P&L shown only when the side is proven.
-//   3. Spreads still open: verticals inferred from the terminal's own chain reads (two strikes, same ticker, expiry
-//      and type, last trade in the same minute, matched size). Always labelled "inferred spread".
+//   3. Structures: two-leg structures inferred from the terminal's own chain reads (shared/structures.ts: verticals,
+//      calendars and diagonals, straddles and strangles, risk reversals, rolls), each with a tier and "inferred".
 //   4. Dark pool levels: inferred from FINRA's free daily off-exchange volume and Schwab's daily bars. FINRA gives no
 //      trade prices, so a level is never a print: it is the dollar-weighted typical price of the heaviest days.
 //
@@ -17,8 +17,10 @@
 // side" and "bid side" for where prints sat). BANNED_WORDS is the check the tests run on every string here.
 
 import { fullDate } from "./fullDate";
-import { etClock, etDate, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
+import { etClock, etDate, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { etTimeLabel } from "./etTime";
+import { structureDetailLines, type StructuresView } from "./structures";
+import { FLOW_BANNED } from "./flowRead";
 
 // ── Rules (named, set by hand, not fitted to data) ─────────────────────────────────────────────────────────────
 
@@ -32,18 +34,6 @@ export const FACE_ROWS = 5;
 export const OPENING_SHARE_MIN = 0.5;
 /** In the regular session, a quote older than this is stale. */
 export const STALE_QUOTE_MS = 10 * 60_000;
-/** Spread pairing: each leg at least this many contracts in its five-minute step. */
-export const SPREAD_MIN_CONTRACTS = 250;
-/** Spread pairing: the two legs' sizes differ by at most this share of the larger. */
-export const SPREAD_SIZE_TOLERANCE = 0.1;
-/**
- * Spread pairing: the two legs' last trades at most this far apart. Schwab's chain gives each contract's last trade
- * time to the millisecond (tradeTimeInLong), but only as of each chain read; two legs of one order print together, so
- * the window is the tightest the data supports without leaning on the clock of a single read.
- */
-export const SPREAD_TIME_TOL_MS = 2_000;
-/** Spread pairing: the strikes at most this share of their midpoint apart (a 5% wide vertical at most). */
-export const SPREAD_MAX_WIDTH_PCT = 0.05;
 /** Dark pool: the window of FINRA daily files, in calendar days. */
 export const DARK_WINDOW_DAYS = 30;
 /** Dark pool: days whose typical prices sit within this share of each other form one level. */
@@ -60,17 +50,13 @@ export const RULE_LINES: Array<{ name: string; value: string; text: string }> = 
   { name: "WINDOW_DAYS", value: `${WINDOW_DAYS} days`, text: "whale alerts and whales are read over the last seven calendar days" },
   { name: "OPENING_SHARE_MIN", value: `${Math.round(OPENING_SHARE_MIN * 100)}%`, text: "open interest confirms an opening when the next session's posted open interest rose by at least half the whale's day volume" },
   { name: "STALE_QUOTE_MS", value: "10 minutes", text: "in the regular session a mark from a quote older than ten minutes is shown as stale" },
-  { name: "SPREAD_MIN_CONTRACTS", value: `${SPREAD_MIN_CONTRACTS}`, text: "each leg of an inferred spread traded at least this many contracts in its five-minute step" },
-  { name: "SPREAD_SIZE_TOLERANCE", value: `${Math.round(SPREAD_SIZE_TOLERANCE * 100)}%`, text: "the two legs' sizes differ by at most a tenth of the larger" },
-  { name: "SPREAD_TIME_TOL_MS", value: "2 seconds", text: "the two legs' last trades are at most two seconds apart" },
-  { name: "SPREAD_MAX_WIDTH_PCT", value: `${Math.round(SPREAD_MAX_WIDTH_PCT * 100)}%`, text: "the two strikes are at most 5% of their midpoint apart" },
   { name: "DARK_GROUP_PCT", value: `${(DARK_GROUP_PCT * 100).toFixed(1)}%`, text: "days whose typical prices sit within half a percent of each other are grouped into one inferred level of off-exchange volume (dark pools and wholesalers together)" },
 ];
 
 // ── Words ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The house rule: buy, sell, take and will in any form are never written. */
-export const BANNED_WORDS = /\b(buy\w*|bought|sell\w*|sold|sale|sales|take|takes|taken|taking|took|will)\b/i;
+/** The house rule: buy, sell, take, will, target and bias in any form are never written (shared/flowRead.ts). */
+export const BANNED_WORDS = FLOW_BANNED;
 export const hasBannedWord = (s: string | null | undefined): boolean => BANNED_WORDS.test(String(s ?? ""));
 
 export const LEGEND_FACE = "Blue = call · Amber = put · Grey = closed";
@@ -78,13 +64,36 @@ export const WHALE_LEGEND_FACE = "%LEFT is how much of the whale's new position 
 /** The symbol key, in Details. */
 export const WHALE_KEY = "Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.";
 export const DARK_FACE_NOTE = "Off-exchange volume (dark pools and wholesalers), 30 days; inferred, not trade prints.";
+
+/** "Nov 4, 2026 – Dec 12, 2026": both ends full dates with the year (the house rule). */
+export function dateRange(from: string, to: string): string {
+  return from === to ? fullDate(to) : `${fullDate(from)} – ${fullDate(to)}`;
+}
+
+/**
+ * What the levels were measured from and over which days, said plainly (owner review, Dec 20, 2026, R-C2 and R-C9):
+ * "FINRA off-exchange volume, Nov 4, 2026 – Dec 12, 2026 (30 sessions)". Null when no day was used.
+ */
+export function darkBasisLine(d: Pick<DarkPoolView, "from" | "through" | "daysUsed">): string | null {
+  if (!d.from || !d.through || !d.daysUsed) return null;
+  return `FINRA off-exchange volume, ${dateRange(d.from, d.through)} (${d.daysUsed} session${d.daysUsed === 1 ? "" : "s"})`;
+}
+
+/** A level's own days: "Dec 3, 2026 – Dec 9, 2026 · 4 days". */
+export function levelDays(l: Pick<DarkLevel, "days">): string {
+  const ds = l.days.slice().sort();
+  if (!ds.length) return "";
+  return `${dateRange(ds[0], ds[ds.length - 1])} · ${ds.length} day${ds.length === 1 ? "" : "s"}`;
+}
 export const DARK_AI_TITLE = "dark pool levels (inferred from off-exchange volume)";
 export const ruleLine = (name: string) => { const r = RULE_LINES.find((x) => x.name === name); return r ? `${r.name} (${r.value}): ${r.text}` : null; };
 
 // ── Types ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type OptType = "C" | "P";
-export type PrintSide = "ask" | "bid" | "mid" | "unknown";
+/** Where a trade sat against the quote: one set of words for the terminal (shared/printSide.ts): at ask, at bid,
+ *  between, no quote. Here an attributed read under 55% at the ask is "between" (not the ask side, never the bid side). */
+export type PrintSide = "ask" | "bid" | "between" | "noquote";
 
 /** One day's posted open interest for a contract. `day` is the session it was read in (it counts positions at the prior close). */
 export interface OiRecord { day: string; oi: number }
@@ -156,13 +165,13 @@ export function printSide(tag: string | null | undefined, reason: string | null 
     const n = Number(m[2].replace(/,/g, ""));
     // askSideRead: at least 55% at the ask is the ask side. The classifier gives no bid share (the rest is bid and mid
     // together), so an attributed read under 55% is "not the ask side", never "the bid side".
-    return { side: pct >= 55 ? "ask" : "mid", pct, n: Number.isFinite(n) ? n : null, basis: "attributed" };
+    return { side: pct >= 55 ? "ask" : "between", pct, n: Number.isFinite(n) ? n : null, basis: "attributed" };
   }
   const t = String(tag ?? "").toUpperCase();
   if (t === "AT_ASK" || t === "ABOVE_ASK") return { side: "ask", pct: null, n: null, basis: "last_print" };
   if (t === "AT_BID" || t === "BELOW_BID") return { side: "bid", pct: null, n: null, basis: "last_print" };
-  if (t === "MID") return { side: "mid", pct: null, n: null, basis: "last_print" };
-  return { side: "unknown", pct: null, n: null, basis: "none" };
+  if (t === "MID") return { side: "between", pct: null, n: null, basis: "last_print" };
+  return { side: "noquote", pct: null, n: null, basis: "none" };
 }
 
 export interface Mark { value: number | null; approx: boolean; at: number | null; stale: boolean; basis: "mid" | "last" | "none" }
@@ -225,6 +234,8 @@ export interface AlertRow {
   sideN: number | null;
   sideBasis: "attributed" | "last_print" | "none";
   oi: OiRead;
+  /** The contract expired before today (owner review, Dec 20, 2026, R-C7): such an alert sits in the expired group. */
+  expired: boolean;
 }
 
 export type WhaleStatus = "open" | "closed" | "pending" | "not_read" | "no_rise";
@@ -253,6 +264,36 @@ export interface WhaleRow {
   pnl: number | null;
   proven: boolean;
   why: string | null;
+  /** "expires today, Dec 16, 2026" or "expires tomorrow, Dec 17, 2026"; null further out. */
+  expiryNote: string | null;
+  /**
+   * Closed by open interest and paired as a roll (shared/structures.ts: the next day's open interest fell on this
+   * contract and rose on another, each by at least half the size): the contract it moved to. Null for a plain close or
+   * when the open interest does not tell.
+   */
+  rolledTo: { type: OptType; strike: number; expiry: string } | null;
+}
+
+/**
+ * The expiry in words when it is near: today or the next calendar day, with the full date (R-C7: a whale "still
+ * open" that expires tomorrow says so). Null from two days out, or once expired.
+ */
+export function expiryNote(expiry: string, today: string, nowMs?: number): string | null {
+  if (expiry === today) {
+    // After the day's close (4 PM ET, 1 PM on a half day) the contract has expired: it no longer "expires today".
+    const close = sessionCloseMs(today);
+    if (nowMs != null && close != null && nowMs >= close) return `expired at today's close, ${fullDate(expiry)}`;
+    return `expires today, ${fullDate(expiry)}`;
+  }
+  const t = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  if (expiry === t) return `expires tomorrow, ${fullDate(expiry)}`;
+  return null;
+}
+
+/** A closed whale's outcome in words: "rolled to 750C expiring Jan 16, 2027" or "closed". */
+export function closedText(w: Pick<WhaleRow, "status" | "rolledTo">): string | null {
+  if (w.status !== "closed") return null;
+  return w.rolledTo ? `rolled to ${strikeLabel(w.rolledTo.type, w.rolledTo.strike)} expiring ${fullDate(w.rolledTo.expiry)}` : "closed";
 }
 
 export function whaleStatus(oi: OiRead): WhaleStatus {
@@ -263,132 +304,6 @@ export function whaleStatus(oi: OiRead): WhaleStatus {
 export function sortWhales(rows: WhaleRow[]): WhaleRow[] {
   const rank: Record<WhaleStatus, number> = { open: 0, pending: 1, closed: 2, no_rise: 3, not_read: 4 };
   return rows.slice().sort((a, b) => rank[a.status] - rank[b.status] || b.premium - a.premium || b.detectedAt - a.detectedAt);
-}
-
-// ── Inferred spreads ─────────────────────────────────────────────────────────────────────────────────────────
-
-/** One contract's volume in one five-minute step of the terminal's chain reads, with the step's last trade. */
-export interface SpreadPrint {
-  occ: string;
-  symbol: string;
-  expiry: string;
-  type: OptType;
-  strike: number;
-  /** Start of the five-minute step, epoch ms. */
-  step: number;
-  /** Time of the last trade at the step's last read, epoch ms; null when the chain did not carry one. */
-  tradeMs: number | null;
-  contracts: number;
-  /** Last trade price at the step's last read. */
-  price: number | null;
-  side: PrintSide;
-}
-
-export interface SpreadLeg { occ: string; strike: number; contracts: number; price: number | null; side: PrintSide }
-export type SpreadKind = "debit" | "credit" | "unclear";
-
-export interface InferredSpread {
-  symbol: string;
-  expiry: string;
-  type: OptType;
-  /** The earlier leg's last trade time (epoch ms); the other is at most SPREAD_TIME_TOL_MS later. */
-  tradeMs: number;
-  /** How far apart the two legs' last trades were, ms. */
-  gapMs: number;
-  lower: SpreadLeg;
-  upper: SpreadLeg;
-  /** Matched size: the smaller leg. */
-  size: number;
-  kind: SpreadKind;
-  /** Per share: the ask-side leg's price less the bid-side leg's; null when the sides are unclear or a price is missing. */
-  net: number | null;
-}
-
-export const sizesMatch = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a - b) <= SPREAD_SIZE_TOLERANCE * Math.max(a, b);
-export const widthOk = (lo: number, hi: number) => hi > lo && hi - lo <= SPREAD_MAX_WIDTH_PCT * ((hi + lo) / 2);
-
-/**
- * Verticals inferred from prints: the same ticker, expiry and type, two strikes at most SPREAD_MAX_WIDTH_PCT apart,
- * both legs' last trades at most SPREAD_TIME_TOL_MS apart, both at least SPREAD_MIN_CONTRACTS, sizes within
- * SPREAD_SIZE_TOLERANCE. Each print is used once; the closest times pair first, then the closest sizes. A print with
- * no trade time is never paired. Pure.
- */
-export function pairSpreads(prints: readonly SpreadPrint[]): InferredSpread[] {
-  const groups = new Map<string, SpreadPrint[]>();
-  for (const p of prints) {
-    if (p.tradeMs == null || !Number.isFinite(p.tradeMs) || !(p.contracts >= SPREAD_MIN_CONTRACTS) || !Number.isFinite(p.strike)) continue;
-    const k = `${p.symbol}|${p.expiry}|${p.type}`;
-    const g = groups.get(k) ?? [];
-    g.push(p); groups.set(k, g);
-  }
-  const out: InferredSpread[] = [];
-  for (const g of groups.values()) {
-    const cand: Array<{ a: SpreadPrint; b: SpreadPrint; gap: number; diff: number }> = [];
-    for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
-      const a = g[i], b = g[j];
-      const gap = Math.abs(a.tradeMs! - b.tradeMs!);
-      if (a.strike === b.strike || a.occ === b.occ || gap > SPREAD_TIME_TOL_MS || !sizesMatch(a.contracts, b.contracts)) continue;
-      if (!widthOk(Math.min(a.strike, b.strike), Math.max(a.strike, b.strike))) continue;
-      cand.push({ a, b, gap, diff: Math.abs(a.contracts - b.contracts) / Math.max(a.contracts, b.contracts) });
-    }
-    cand.sort((x, y) => x.gap - y.gap || x.diff - y.diff || Math.abs(x.a.strike - x.b.strike) - Math.abs(y.a.strike - y.b.strike));
-    const used = new Set<string>();
-    for (const c of cand) {
-      // A print is one contract in one step; the same contract in another step can pair again.
-      const ka = `${c.a.occ}|${c.a.step}`, kb = `${c.b.occ}|${c.b.step}`;
-      if (used.has(ka) || used.has(kb)) continue;
-      used.add(ka); used.add(kb);
-      const [lo, hi] = c.a.strike < c.b.strike ? [c.a, c.b] : [c.b, c.a];
-      const leg = (p: SpreadPrint): SpreadLeg => ({ occ: p.occ, strike: p.strike, contracts: p.contracts, price: p.price, side: p.side });
-      out.push({ symbol: lo.symbol, expiry: lo.expiry, type: lo.type, tradeMs: Math.min(lo.tradeMs!, hi.tradeMs!), gapMs: c.gap, lower: leg(lo), upper: leg(hi), size: Math.min(lo.contracts, hi.contracts), ...spreadKind(lo, hi) });
-    }
-  }
-  return out.sort((x, y) => y.tradeMs - x.tradeMs || y.size - x.size);
-}
-
-/**
- * Debit or credit from the print sides: one leg on the ask side and the other on the bid side. A call vertical with
- * the ask side on the lower strike (a put vertical: on the higher strike) costs a net debit; the reverse is a credit.
- */
-function spreadKind(lo: SpreadPrint, hi: SpreadPrint): { kind: SpreadKind; net: number | null } {
-  const opposite = (lo.side === "ask" && hi.side === "bid") || (lo.side === "bid" && hi.side === "ask");
-  if (!opposite) return { kind: "unclear", net: null };
-  const askLeg = lo.side === "ask" ? lo : hi, bidLeg = lo.side === "ask" ? hi : lo;
-  const debit = lo.type === "C" ? askLeg === lo : askLeg === hi;
-  const net = askLeg.price != null && bidLeg.price != null ? Math.round((askLeg.price - bidLeg.price) * 100) / 100 : null;
-  return { kind: debit ? "debit" : "credit", net };
-}
-
-export type SpreadOiState = "rose" | "pending" | "falling" | "mixed" | "flat" | "not_read";
-export interface SpreadRow extends InferredSpread {
-  /** Each leg's posted open interest on the spread's day and the next session; change = next less that day. */
-  oiLower: { before: number | null; next: number | null; change: number | null };
-  oiUpper: { before: number | null; next: number | null; change: number | null };
-  /**
-   * rose: both legs rose (shown as open). pending: the next session has not posted yet (shown, "OI pending").
-   * falling: both fell. mixed: one rose and the other fell. flat: neither fell, not both rose. not_read: a leg's posted
-   * figure was not read for that day or the next. Only rose and pending are on the face.
-   */
-  oiState: SpreadOiState;
-}
-export const spreadOnFace = (r: SpreadRow) => r.oiState === "rose" || r.oiState === "pending";
-
-/** The open interest state of an inferred spread from each leg's posted figures (never a carried one). Pure. */
-export function spreadOi(day: string, today: string, lo: readonly OiRecord[], hi: readonly OiRecord[]): Pick<SpreadRow, "oiLower" | "oiUpper" | "oiState"> {
-  const legOf = (recs: readonly OiRecord[]) => {
-    const before = recs.find((r) => r.day === day)?.oi ?? null;
-    const next = recs.filter((r) => r.day > day).sort((a, b) => (a.day < b.day ? -1 : 1))[0]?.oi ?? null;
-    return { before, next, change: before != null && next != null ? next - before : null };
-  };
-  const L = legOf(lo), U = legOf(hi);
-  let oiState: SpreadOiState;
-  if (L.before == null || U.before == null) oiState = "not_read";
-  else if (L.next == null || U.next == null) oiState = today <= nextTradingDay(day) ? "pending" : "not_read";
-  else if (L.change! > 0 && U.change! > 0) oiState = "rose";
-  else if (L.change! < 0 && U.change! < 0) oiState = "falling";
-  else if ((L.change! > 0 && U.change! < 0) || (L.change! < 0 && U.change! > 0)) oiState = "mixed";
-  else oiState = "flat";
-  return { oiLower: L, oiUpper: U, oiState };
 }
 
 // ── Dark pool levels (inferred) ──────────────────────────────────────────────────────────────────────────────
@@ -449,6 +364,8 @@ export interface DarkPoolView {
   levels: DarkLevel[];
   /** The newest FINRA daily file read, and the one that should be posted by now. */
   through: string | null;
+  /** The first trade day the levels used (with `through`, the date range they come from; R-C9). */
+  from?: string | null;
   expected: string | null;
   /** Trade days in the window with both a FINRA total and a Schwab bar. */
   daysUsed: number;
@@ -485,9 +402,14 @@ export interface ActiveFlowResponse {
     scanner: string | null;
     /** True when the read hit ALERT_READ_CAP: only the newest alerts were read, older ones in the window were not. */
     capped?: boolean;
+    /**
+     * Alerts and whales in the window whose contract expired before today: kept out of the live lists and shown as a
+     * marked group (owner review, Dec 20, 2026, R-C7: Dec 14 contracts were listed on Dec 16).
+     */
+    expired?: { alerts: AlertRow[]; whales: WhaleRow[] };
   };
-  /** stepsRead: distinct five-minute steps of the terminal's chain reads for the ticker in the window. */
-  spreads: { state: "ok" | "none" | "not_read"; reason: string | null; detail?: string | null; rows: SpreadRow[]; stepsRead: number };
+  /** Two-leg structures inferred from the terminal's chain reads (shared/structures.ts): replaces the spreads block. */
+  structures: StructuresView;
   darkPool: DarkPoolView;
 }
 
@@ -541,23 +463,23 @@ export function whenText(ms: number): string {
 }
 
 /**
- * The print side on the face: "ASK 91%" (share of attributed contracts at the ask), "ASK 30%" when it is not the ask
+ * The print side on the face: "at ask 91%" (share of attributed contracts at the ask), "at ask 30%" when it is not the ask
  * side (the rest is bid and mid together, so it is never called the bid side), or the last print alone.
  */
 export function sideText(side: PrintSide, pct: number | null): string {
-  if (pct != null) return `ASK ${pct}%`;
-  if (side === "ask") return "ASK (last)";
-  if (side === "bid") return "BID (last)";
-  if (side === "mid") return "MID (last)";
-  return "side n/a";
+  if (pct != null) return `at ask ${pct}%`;
+  if (side === "ask") return "at ask (last)";
+  if (side === "bid") return "at bid (last)";
+  if (side === "between") return "between (last)";
+  return "no quote";
 }
-/** The same with its n, for Details and Copy for AI: "ASK 91% of 9,850 contracts", "last print at the ask". */
+/** The same with its n, for Details and Copy for AI: "at ask 91% of 9,850 contracts", "last print at the ask". */
 export function sideFull(side: PrintSide, pct: number | null, n: number | null): string {
-  if (pct != null) return `ASK ${pct}% of ${n != null ? n.toLocaleString("en-US") : "n/a"} contracts${pct < 55 ? " (not the ask side)" : ""}`;
+  if (pct != null) return `at ask ${pct}% of ${n != null ? n.toLocaleString("en-US") : "n/a"} contracts${pct < 55 ? " (not the ask side)" : ""}`;
   if (side === "ask") return "last print at the ask (too few prints to attribute the day)";
   if (side === "bid") return "last print at the bid (too few prints to attribute the day)";
-  if (side === "mid") return "last print between bid and ask";
-  return "print side not available";
+  if (side === "between") return "last print between bid and ask";
+  return "no quote: print side not available";
 }
 
 /** The alert row's open interest cell: "OI pend", "OI +8.2K", "OI closed". */
@@ -594,26 +516,6 @@ export function pnlCell(r: WhaleRow): string {
   return `${p > 0 ? "+" : ""}${p}%`;
 }
 
-export function spreadLabel(s: InferredSpread): string {
-  return `${fmtStrike(s.lower.strike)}/${fmtStrike(s.upper.strike)}${s.type}`;
-}
-export function spreadKindText(s: InferredSpread): string {
-  const t = s.type === "C" ? "call" : "put";
-  return s.kind === "unclear" ? `${t} vertical, sides unclear` : `${t} ${s.kind} vertical`;
-}
-export function legText(l: SpreadLeg, type: OptType): string {
-  const side = l.side === "ask" ? "ask side" : l.side === "bid" ? "bid side" : l.side === "mid" ? "mid" : "side n/a";
-  return `${fmtStrike(l.strike)}${type} ${side} ${compactNum(l.contracts)}${l.price != null ? ` at ${price2(l.price)}` : ""}`;
-}
-export function spreadOiText(r: SpreadRow): string {
-  if (r.oiState === "rose") return "both rose";
-  if (r.oiState === "pending") return "OI pending";
-  if (r.oiState === "falling") return "both fell";
-  if (r.oiState === "mixed") return "one rose, one fell";
-  if (r.oiState === "flat") return "no rise";
-  return "OI not read";
-}
-
 /** The header line under the ticker: "Dec 13, 2026 · 1:34 AM ET · 7 alerts". */
 export function headerLine(r: ActiveFlowResponse): string {
   const n = r.whales.alerts.length;
@@ -626,8 +528,13 @@ export function headerLine(r: ActiveFlowResponse): string {
 export function whaleStateLine(r: ActiveFlowResponse): { chip: string; text: string | null; tone: "quiet" | "warn" } {
   const w = r.whales;
   if (w.state === "not_read") return { chip: "not read", text: `Whales not read (${w.reason ?? "no reason given"}).`, tone: "warn" };
-  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list.`, tone: "warn" };
-  if (w.state === "none") return { chip: "none", text: `No whales on ${r.symbol} in the last ${r.windowDays} days.`, tone: "quiet" };
+  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list; Big orders, below, reads every expiry.`, tone: "warn" };
+  if (w.state === "none") {
+    const ex = (w.expired?.alerts.length ?? 0) + (w.expired?.whales.length ?? 0);
+    return ex
+      ? { chip: "none live", text: `No live whales on ${r.symbol}: those of the last ${r.windowDays} days have expired (Expired, below).`, tone: "quiet" }
+      : { chip: "none", text: `No whales on ${r.symbol} in the last ${r.windowDays} days.`, tone: "quiet" };
+  }
   return { chip: `${w.alerts.length} alert${w.alerts.length === 1 ? "" : "s"}`, text: null, tone: "quiet" };
 }
 
@@ -641,15 +548,6 @@ export function whalesCardChips(r: ActiveFlowResponse): string[] {
   if (notRead) out.push(`${notRead} OI not read`);
   if (stale) out.push(`${stale} mark${stale === 1 ? "" : "s"} stale`);
   return out;
-}
-
-export function spreadStateLine(r: ActiveFlowResponse): string | null {
-  const s = r.spreads;
-  if (s.state === "not_read") return `Spreads not read (${s.reason ?? "no reason given"}).`;
-  const off = s.rows.filter((x) => !spreadOnFace(x)).length;
-  if (s.state === "none" && off) return `None still open: ${off} inferred pair${off === 1 ? "" : "s"} did not show as opened (Details).`;
-  if (s.state === "none") return `None inferred from ${compactNum(s.stepsRead)} five-minute steps read.`;
-  return null;
 }
 
 export function darkStateChip(d: DarkPoolView): string {
@@ -682,17 +580,19 @@ export const DARK_SOURCES = [
 ];
 
 /** Every Details and Copy-for-AI sentence for the section, by block. */
-export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: string[]; spreads: string[]; dark: string[] } {
+export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: string[]; structures: string[]; dark: string[] } {
   const alerts = [
     r.whales.gate ? `Whale gate: ${r.whales.gate}` : null,
-    "Each row is one whale alert: when it fired, the contract, the print side the scanner read (ASK n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).",
+    "Each row is one whale alert: when it fired, the contract, the print side the scanner read (at ask n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).",
     r.whales.detail ? `Read detail: ${r.whales.detail}` : null,
+    "Expired: alerts whose contract expired before today are not in the list; they sit in the Expired group with the date.",
     "OI pend: the next session's open interest is not posted yet. OI +n: contracts the next session's posted open interest shows opened (at most the day volume). OI no rise: open interest did not rise, so the volume did not show as new positions. OI not read: no posted figure was read when it was due.",
     r.whales.scanner ? `Whale scanner now: ${r.whales.scanner}.` : null,
   ];
   const whales = [
     WHALE_KEY,
-    "Still open: whale contracts flagged in the window that have not expired, open ones first.",
+    "Still open: whale contracts flagged in the window that have not expired, open ones first. A contract expiring today or tomorrow says so, with the date. Expired ones leave this list and sit in the Expired group under it.",
+    "Rolled: open interest fell on this contract and rose on another of the same type the next day, each by at least half the size (the structures reader's roll). Closed: open interest fell and no such pair was read.",
     `%LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.`,
     "ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.",
     `P&L: shown only while the position is open and its side is proven, the prints on the ask or bid side and open interest rising by at least ${Math.round(OPENING_SHARE_MIN * 100)}% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.`,
@@ -701,20 +601,14 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     ...r.whales.rows.filter((x) => !x.proven).map((x) => `${strikeLabel(x.type, x.strike)} ${fullDate(x.expiry)}: P&L — (${x.why ?? "side not proven"}).`),
     ...r.whales.rows.filter((x) => x.oi.startFromScan).map((x) => `${strikeLabel(x.type, x.strike)} ${fullDate(x.expiry)}: the start figure is the chain's open interest at the flag (no posted read of that day kept).`),
   ];
-  const spreads = [
-    `Inferred spread: two strikes of the same ticker, expiry and type, at most ${Math.round(SPREAD_MAX_WIDTH_PCT * 100)}% of their midpoint apart, whose last trades were at most ${SPREAD_TIME_TOL_MS / 1000} seconds apart with sizes within a tenth of each other, each at least ${SPREAD_MIN_CONTRACTS} contracts in its five-minute step of the terminal's chain reads. Schwab gives each contract's last trade time to the millisecond, but only as of each chain read, and carries no individual trades, so a pair is a match of timing and size, never a confirmed order.`,
-    "Debit: the ask side on the lower strike of a call vertical (the higher strike of a put vertical); credit: the reverse; sides unclear: the two legs' last trades were not one on the ask and one on the bid.",
-    "Still open: listed only after both legs' posted open interest rose the next session; until that posts, OI pending. Posted figures only, never one carried over from an earlier session.",
-    r.spreads.detail ? `Read detail: ${r.spreads.detail}` : null,
-    `Five-minute steps read for ${r.symbol} in the window: ${r.spreads.stepsRead.toLocaleString("en-US")}.`,
-    ...r.spreads.rows.filter((x) => !spreadOnFace(x)).map((x) => `Not open: ${spreadLine(x)}.`),
-  ];
+  const structures = structureDetailLines(r.structures);
   const d = r.darkPool;
   const dark = [
     DARK_HOW,
     ...DARK_SOURCES,
     d.reason ? `State: ${d.reason}.` : null,
     d.detail ? `Read detail: ${d.detail}` : null,
+    darkBasisLine(d) ? `Measured: ${darkBasisLine(d)}. Each level is worked out from that volume and Schwab's daily bars, not from trade prices.` : null,
     d.through ? `Newest FINRA daily file read: ${fullDate(d.through)}${d.expected && d.expected !== d.through ? `; ${fullDate(d.expected)} should be posted by now` : ""}. ${d.daysUsed} trade days used.` : null,
     d.lastShare != null ? `Last day${d.lastDay ? ` (${fullDate(d.lastDay)})` : ""}: off-exchange ${Math.round(d.lastShare * 100)}% of consolidated volume (${(d.lastOffEx ?? 0).toLocaleString("en-US")} of ${(d.lastVolume ?? 0).toLocaleString("en-US")} shares).` : null,
     "Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.",
@@ -722,15 +616,11 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     d.weekly.state === "ok" ? `FINRA weekly (week of ${d.weekly.weekOf ? fullDate(d.weekly.weekOf) : "n/a"}, ${d.weekly.tier ?? "tier n/a"}): ${compactNum(d.weekly.atsShares)} shares in alternative trading systems, ${compactNum(d.weekly.otcShares)} in other off-exchange trading; ATS ${d.weekly.atsShare != null ? Math.round(d.weekly.atsShare * 100) : "n/a"}% of the ${compactNum((d.weekly.atsShares ?? 0) + (d.weekly.otcShares ?? 0))} together.` : `FINRA weekly: ${d.weekly.reason ?? d.weekly.state}.`,
   ];
   const clean = (a: Array<string | null>) => a.filter((x): x is string => !!x && x.trim().length > 0);
-  return { alerts: clean(alerts), whales: clean(whales), spreads: clean(spreads), dark: clean(dark) };
+  return { alerts: clean(alerts), whales: clean(whales), structures: clean(structures), dark: clean(dark) };
 }
 
 /** One line per row for Copy for AI. */
 export const alertLine = (a: AlertRow, nowMs: number) =>
   `${whenText(a.detectedAt)} (${ageText(a.detectedAt, nowMs)}): ${strikeLabel(a.type, a.strike)} expiring ${fullDate(a.expiry)}, ${sideFull(a.side, a.sidePct, a.sideN)}, ${oiCell(a.oi)}, ${compactUsd(a.premium)}`;
 export const whaleLine = (w: WhaleRow) =>
-  `${fullDate(w.day)}: ${strikeLabel(w.type, w.strike)} expiring ${fullDate(w.expiry)}, premium ${compactUsd(w.premium)}, entry ${price2(w.entry)}, mark ${markCell(w.mark)}${w.mark.stale ? " (stale)" : ""}, left ${leftFull(w.oi)}, P&L ${pnlCell(w)}${w.why ? ` (${w.why})` : ""}${w.status === "closed" ? ", closed" : ""}, ${sideFull(w.side, w.sidePct, w.sideN)}`;
-export function spreadLine(s: SpreadRow): string {
-  const oi = (l: SpreadRow["oiLower"]) => (l.change != null ? `${l.change > 0 ? "+" : ""}${l.change.toLocaleString("en-US")}` : "n/a");
-  return `${whenText(s.tradeMs)} (legs ${(s.gapMs / 1000).toFixed(1)} s apart): inferred spread ${spreadLabel(s)} expiring ${fullDate(s.expiry)}, ${spreadKindText(s)}, size ${compactNum(s.size)}${s.net != null ? `, net ${price2(Math.abs(s.net))} ${s.kind}` : ""}, legs ${legText(s.lower, s.type)} and ${legText(s.upper, s.type)}, open interest: ${spreadOiText(s)} (legs ${oi(s.oiLower)} / ${oi(s.oiUpper)})`;
-}
+  `${fullDate(w.day)}: ${strikeLabel(w.type, w.strike)} expiring ${fullDate(w.expiry)}${w.expiryNote ? ` (${w.expiryNote})` : ""}, premium ${compactUsd(w.premium)}, entry ${price2(w.entry)}, mark ${markCell(w.mark)}${w.mark.stale ? " (stale)" : ""}, left ${leftFull(w.oi)}, P&L ${pnlCell(w)}${w.why ? ` (${w.why})` : ""}${closedText(w) ? `, ${closedText(w)}${w.rolledTo ? " (open interest fell here and rose there the next day; inferred)" : ""}` : ""}, ${sideFull(w.side, w.sidePct, w.sideN)}`;

@@ -464,8 +464,10 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
     tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}${t ? ` · ${t}` : ""}`, tone: "hold" });
     // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
   } else tiles.push({ name: "Hold", value: "none", note: tie(t0?.hold, true), tone: "hold" });
-  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: tie(t0?.ceiling), tone: "call" });
-  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: tie(t0?.floor), tone: "put" });
+  // "not in plan", never a bare "none": the model chart beside it still labels the chain's walls CEILING and FLOOR
+  // (owner, 2026-12-13: "Floor none" read against "FLOOR 7,321"). The plan names one only when its rule picks one.
+  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "not in plan", note: tie(t0?.ceiling), tone: "call" });
+  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "not in plan", note: tie(t0?.floor), tone: "put" });
   // The move runs to the window's end, which the title already dates (Details give the date again).
   const move = p.pricedMove ? `Priced move: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
   const odds = p.bands

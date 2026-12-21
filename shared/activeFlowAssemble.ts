@@ -5,13 +5,14 @@
 // the sample edition (server/activeFlowSample.ts) and the tests pass fixtures. Every state is decided here, once.
 import { etDate } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { quoteSide } from "./contractBuild";
 import {
-  darkPoolLevels, markOf, pairSpreads, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, spreadOi, spreadOnFace, whaleStatus,
-  DARK_WINDOW_DAYS, SPREAD_MIN_CONTRACTS, WINDOW_DAYS,
+  darkPoolLevels, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
+  DARK_WINDOW_DAYS, WINDOW_DAYS,
   type ActiveFlowResponse, type AlertRow, type DarkDay, type DarkPoolView, type DarkWeekly, type OiRecord, type OptType,
-  type SpreadPrint, type SpreadRow, type WhaleRow,
+  type WhaleRow,
 } from "./activeFlow";
+import { assembleStructures, type RawRead, type RawStep } from "./structures";
+export type { RawRead, RawStep } from "./structures";
 
 export interface RawAlert { id: number | string; occ: string; type: OptType; strike: number; expiration: string; detectedAt: number; premium: number; tag: string; reason: string }
 export interface RawFollow {
@@ -19,7 +20,6 @@ export interface RawFollow {
   entry: { premium: number; volume: number; openInterest: number; detectedAt: number; avgTraded?: number | null };
   live: { bid?: number | null; ask?: number | null; last?: number | null; lastAt?: number | null; quoteAt?: number | null; volume?: number; volumeDay?: string; lastUpdateAt?: number };
 }
-export interface RawStep { occ: string; step: number; expiry: string; strike: number; side: OptType; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }
 
 export interface AssembleInput {
   symbol: string;
@@ -41,8 +41,14 @@ export interface AssembleInput {
     /** Posted open interest per contract (spaces removed from the OCC symbol); null when the read failed. */
     oi: Map<string, OiRecord[]> | null;
   };
-  /** stepsRead: distinct five-minute steps read for the ticker in the window. posted: each leg's posted open interest by session (spaces removed from the OCC symbol); null when that read failed. */
-  spreads: { state: "ok" | "not_read"; reason?: string | null; detail?: string | null; stepsRead: number; steps: RawStep[]; posted: Map<string, OiRecord[]> | null };
+  /**
+   * The structures reader's rows (shared/structures.ts): five-minute steps, per-read rows, each step's contract history
+   * for the burst multiple, and each leg's posted open interest by session (null when that read failed).
+   */
+  structures: {
+    state: "ok" | "not_read"; reason?: string | null; detail?: string | null; stepsRead: number; readsRead: number;
+    steps: RawStep[]; reads: RawRead[]; history?: Map<string, Array<{ step: number; vol: number }>>; posted: Map<string, OiRecord[]> | null;
+  };
   dark: {
     /** False for an index (no share volume): the block says why and reads nothing. */
     applicable: boolean;
@@ -81,7 +87,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
       ? { ...readOi({ whaleDay: day, today, dayVolume: 0, records: [] }), state: "not_read" as const }
       : readOi({ whaleDay: day, today, dayVolume, records: w.oi.get(norm(occ)) ?? [], scanOi });
 
-  const alerts: AlertRow[] = w.state !== "ok" ? [] : w.alerts
+  const allAlerts: AlertRow[] = w.state !== "ok" ? [] : w.alerts
     .filter((a) => a.detectedAt >= cutoff)
     .sort((a, b) => b.detectedAt - a.detectedAt)
     .map((a) => {
@@ -93,54 +99,51 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiration, detectedAt: a.detectedAt, premium: a.premium,
         side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis,
         oi: oiFor(a.occ, day, fDay === day ? dayVolumeOf(f, day) : null, fDay === day ? f!.entry.openInterest : null),
+        expired: a.expiration < today,
       };
     });
+  // Live alerts only; an alert on a contract that expired before today sits in the expired group (R-C7).
+  const alerts = allAlerts.filter((a) => !a.expired);
+  const expiredAlerts = allAlerts.filter((a) => a.expired);
 
   // The first alert of each contract carries the side the whale passed the gate on.
   const firstAlert = new Map<string, RawAlert>();
   for (const a of w.alerts.slice().sort((p, q) => p.detectedAt - q.detectedAt)) if (!firstAlert.has(norm(a.occ))) firstAlert.set(norm(a.occ), a);
 
-  const rows: WhaleRow[] = w.state !== "ok" ? [] : w.follows
-    .filter((f) => f.entry.detectedAt >= cutoff && !isTerminalExpired(f.status, f.expiration, today))
-    .map((f) => {
+  // Structures first: a closed whale paired as a roll (open interest fell on it and rose on another) is told apart.
+  const st = x.structures;
+  const structures = assembleStructures({ symbol: x.symbol, nowMs: x.nowMs, windowDays: WINDOW_DAYS, sample: x.sample, ...st });
+  const rollTo = new Map<string, { type: OptType; strike: number; expiry: string }>();
+  for (const s of structures.rows) {
+    if (s.kind !== "roll" || !s.roll) continue;
+    const to = s.legs.find((l) => l.occ === s.roll!.to);
+    if (to) rollTo.set(norm(s.roll.from), { type: to.type, strike: to.strike, expiry: to.expiry });
+  }
+
+  const inWindow = w.state !== "ok" ? [] : w.follows.filter((f) => f.entry.detectedAt >= cutoff);
+  const toRow = (f: RawFollow): WhaleRow => {
       const day = etDate(f.entry.detectedAt);
       const dayVolume = dayVolumeOf(f, day);
       const a = firstAlert.get(norm(f.occ));
-      const side = a ? printSide(a.tag, a.reason) : { side: "unknown" as const, pct: null, n: null, basis: "none" as const };
+      const side = a ? printSide(a.tag, a.reason) : { side: "noquote" as const, pct: null, n: null, basis: "none" as const };
       const oi = oiFor(f.occ, day, dayVolume, f.entry.openInterest);
       const entry = Number.isFinite(f.entry.avgTraded as number) && (f.entry.avgTraded as number) > 0 ? (f.entry.avgTraded as number)
         : f.entry.volume > 0 ? f.entry.premium / (f.entry.volume * 100) : null;
       const mark = markOf(f.live, x.nowMs, x.sessionOpen);
       const proven = pnlProven(side.side, oi);
+      const status = whaleStatus(oi);
       return {
         occ: f.occ, type: f.type, strike: f.strike, expiry: f.expiration, day, detectedAt: f.entry.detectedAt, premium: f.entry.premium,
-        dayVolume: dayVolume ?? 0, entry, mark, side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis, oi, status: whaleStatus(oi),
+        dayVolume: dayVolume ?? 0, entry, mark, side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis, oi, status,
         pnl: proven ? pnlPct(side.side, entry, mark.value) : null, proven, why: pnlWhy(side.side, oi),
+        expiryNote: expiryNote(f.expiration, today, x.nowMs), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
       };
-    });
+  };
+  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, today)).map(toRow);
+  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, today)).map(toRow);
   if (whaleState === "ok" && alerts.length === 0 && rows.length === 0) whaleState = "none";
   if (whaleState === "not_scanned" && !whaleReason) whaleReason = "not on the whale scan list";
 
-  // ── Spreads ──
-  const sp = x.spreads;
-  let spreadRows: SpreadRow[] = [];
-  let spreadState: ActiveFlowResponse["spreads"]["state"] = sp.state === "not_read" ? "not_read" : "ok";
-  let spreadReason = sp.reason ?? null;
-  if (spreadState === "ok" && sp.stepsRead === 0) { spreadState = "not_read"; spreadReason = `no chain read for ${x.symbol} in the last ${WINDOW_DAYS} days`; }
-  if (spreadState === "ok" && sp.posted == null) { spreadState = "not_read"; spreadReason = "open interest read failed"; }
-  if (spreadState === "ok") {
-    const prints: SpreadPrint[] = sp.steps
-      .filter((s) => s.expiry >= today && s.vol >= SPREAD_MIN_CONTRACTS)
-      .map((s) => ({ occ: s.occ, symbol: x.symbol, expiry: s.expiry, type: s.side, strike: s.strike, step: s.step, tradeMs: s.trade_ms, contracts: s.vol, price: s.last, side: quoteSide({ bid: s.bid, ask: s.ask, last: s.last }) }));
-    spreadRows = pairSpreads(prints).map((s) => {
-      const day = etDate(s.tradeMs);
-      return { ...s, ...spreadOi(day, today, sp.posted!.get(norm(s.lower.occ)) ?? [], sp.posted!.get(norm(s.upper.occ)) ?? []) };
-    }).slice(0, 40);
-    // Open ones first (both legs rose, then pending), newest first; the rest stay for Details.
-    const rank = (r: SpreadRow) => (r.oiState === "rose" ? 0 : r.oiState === "pending" ? 1 : 2);
-    spreadRows.sort((a, b) => rank(a) - rank(b) || b.tradeMs - a.tradeMs);
-    if (!spreadRows.some(spreadOnFace)) spreadState = "none";
-  }
 
   // ── Dark pool ──
   const d = x.dark;
@@ -159,7 +162,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
     const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
     const lagged = !!d.offEx.through && d.offEx.through < d.expected;
     dark = {
-      ...darkBase, levels, daysUsed: days.length, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
+      ...darkBase, levels, daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
       state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
       reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
       detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
@@ -168,8 +171,9 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
   return {
     symbol: x.symbol, readAtMs: x.nowMs, sample: x.sample || undefined, sessionOpen: x.sessionOpen, windowDays: WINDOW_DAYS,
-    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped },
-    spreads: { state: spreadState, reason: spreadReason, detail: sp.detail ?? null, rows: spreadRows, stepsRead: sp.stepsRead },
+    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped,
+      expired: { alerts: expiredAlerts, whales: expiredWhales.sort((a, b) => b.expiry.localeCompare(a.expiry) || b.premium - a.premium) } },
+    structures,
     darkPool: dark,
   };
 }

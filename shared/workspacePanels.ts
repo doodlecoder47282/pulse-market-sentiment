@@ -96,7 +96,11 @@ const MIN_PX: Record<string, number> = {
   "desk-close": 180, "desk-board": 320, "desk-playbook": 360, "desk-intraday": 440, "desk-vix": 360, "desk-gamma": 400,
   "desk-protocols": 280, "desk-level-record": 140, "desk-setups": 280, "desk-odte-map": 360, "desk-chart-levels": 240,
   "desk-events": 280, "desk-regime-ahead": 240, "desk-edge": 300, "desk-sizer": 320,
-  "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
+  "net-premium": 400, "flow-tide": 400, "mag7-flow": 400, "contract-chart": 620, watchlist: 260,
+  // Structures: the title, the chips and one structure card (header, two legs, net, delta, open interest).
+  "flow-structures": 320,
+  // Big orders: the coverage line, the DTE filter and two rows.
+  "flow-big-orders": 340,
 };
 
 export const PANELS: readonly PanelMeta[] = [
@@ -222,8 +226,18 @@ export const PANELS: readonly PanelMeta[] = [
   // Rows are 40 px with 12 px gaps: 8 rows are 404 px, 13 rows 664 px; phone heights hold the whole face.
   P("net-premium", "Net premium", "board", false, [3, 8], [6, 10], 11, 75, ["chart"], "Chart", "net call and put premium through the day"),
   P("flow-tide", "Flow Tide", "market", false, [3, 8], [6, 10], 11, 70, [], "Signals", "market-wide net call and put premium"),
+  // The Mag 7's own flow (owner review, Dec 20, 2026, R-W10): the Mag 7 board showed the index set's put/call flow.
+  P("mag7-flow", "Mag 7 flow", "market", false, [3, 8], [6, 10], 11, 66, [], "Signals", "net call and put premium of the seven largest stocks, summed and by name"),
   P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, ["chart"], "Chart", "one contract at ask, at bid and between"),
   P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, ["chart"], "Chart", "symbols with last price and change"),
+  // Structures (shared/structures.ts): two-leg structures inferred from the stored chain reads and five-minute steps,
+  // the same reader as Active Flow. It reads the stored record and the posted open interest, never an option chain of
+  // its own (chain: false), so it does not count against the board's chain budget.
+  P("flow-structures", "Structures", "board", false, [4, 8], [6, 12], 16, 58, [], "Chart", "spreads, straddles and rolls, inferred, with a tier"),
+  // Big orders (shared/bigOrders.ts): unusual option activity on every expiry of every ticker the server's scanner
+  // reads, ranked by premium. A market panel (it lists every ticker; a ticker typed in is read now). The scanner reads
+  // the chains on its own request budget, so the panel reads no chain of its own (chain: false).
+  P("flow-big-orders", "Big orders", "market", false, [4, 8], [6, 12], 16, 64, [], "Signals", "large option orders on every expiry, every ticker scanned"),
 ];
 
 /**
@@ -233,7 +247,10 @@ export const PANELS: readonly PanelMeta[] = [
  */
 export const RETIRED_KEYS: readonly string[] = ["mag7-net-premium"];
 export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[]): BoardPanel[] {
-  const list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+  let list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+  // A saved Mag 7 premium board: its put/call panel (SPY, QQQ, IWM) becomes the Mag 7's own flow, in the same place
+  // (owner review, Dec 20, 2026, R-W10). Any other board keeps what it has.
+  if (preset === "mag7-premium" && list.some((p) => p.key === "pc-flow")) list = list.map((p) => (p.key === "pc-flow" ? { ...p, key: "mag7-flow" } : p));
   if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
   if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
   return list.filter((p) => !RETIRED_KEYS.includes(p.key));
@@ -436,7 +453,7 @@ export const PRESETS: readonly Preset[] = [
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
       { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
-      { key: "pc-flow", desktop: [0, 5, 12, 10], phone: 1 },
+      { key: "mag7-flow", desktop: [0, 5, 12, 10], phone: 1 },
       ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], phone: 2 + i })),
       { key: "flow-tide", desktop: [9, 25, 3, 10], phone: 9 },
     ],
