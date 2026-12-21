@@ -4020,3 +4020,19 @@ section of that name).
   (Part X and the demo "no text straight on the backdrop" step would fail).
 - Still open: the click back to Heatseeker, 1.43 to 2.95 s (React mounting the tab, not the style rules).
 - Next step: review and merge outside 9:20 to 10:00 AM ET, then watch Heatseeker in Monday's session.
+
+## 2026-12-20, 7:46 PM ET: owner's spoken review filed (branch docs/owner-review-2026-12-20)
+
+Objective: keep the owner's voice review of Signals, Chart, Workspace, Outlook and Models in the repo while the live
+site is down (Railway usage). Documentation only; no code, no build, no deploy.
+- Done: 59 items and 6 owner decisions in docs/MASTER_FIX_LIST.md, the section of this date, each with an id, a kind
+  and the owner's point; an order for the work that can be proven without the live site.
+- Evidence: none needed for a documentation change. Nothing in the list was seen live; each item is the owner's
+  report until someone looks.
+- Checked in code while filing: the close magnet's definition (shared/intoClose.ts MAGNET_IS), and what "burn" and
+  "unscored" mean in the whale table (WhaleFlowPanel.tsx).
+- Blockers: the live site is down; main has not moved since 2026-12-14 (#381); #366, #380, #382, #383 and #384 are
+  open and unmerged.
+- Known risk: three owner asks run against standing rules (buy and sell wording, an LLM or ML forecast, a paid
+  trade-by-trade feed). They are listed as decisions R-D2 to R-D4 and nothing was changed.
+- Next step: R-X1, the read-only map of where every tab's levels come from and which pairs disagree.

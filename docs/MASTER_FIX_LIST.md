@@ -2555,3 +2555,129 @@ Not changed: the drill-down contract chart (already numbers only, with its own d
 Expiry chips read as dates ("exp Dec 8", the full date in Details and the AI text), not ISO strings. "Copy for AI"
 on a plain-http page (no secure context, so no `navigator.clipboard`) copies with the copy command; the button
 keeps the copied text and how it copied it (`data-ai-copied`, `data-ai-path`) for the phone scan.
+
+## 2026-12-20, 7:46 PM ET: owner's spoken review (Signals, Chart, Workspace, Outlook, Models)
+
+The owner walked the terminal by voice (a phone transcript, so some words are approximate) and asked for the points
+to be kept in the repo while the live site is down (Railway usage). Nothing here was looked at live when it was
+filed: every item is the owner's report, not a confirmed defect, until someone sees it. Ids: R, then the tab letter.
+Kind: BUG (looks wrong), SAME (two tabs disagree), WORDS, LOOK, CHECK (is the calculation right), NEW (new
+feature), OWNER (the owner's decision or action). Items that need data Batcave does not have say so.
+
+**The owner's main complaint, in one line:** the same level carries different numbers on different tabs, and too
+much of each screen is reading; he wants one set of levels, said plainly, drawn well, and proven by a record.
+
+### Across every tab
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-X1 | SAME | One level, one name, one number on every tab, or the basis named beside it. Reported pairs: the close magnet (Signals 7,000, Models 6,975); level bands pin 6,974 against the Models levels; Game plan up and down levels against the level bands; Outlook's nearest levels against the rest; the Chart's NVDA floor 120, turning point 124, ceiling 130, max pain 140 against other tabs. First step is a read-only map of where each tab's levels come from. |
+| R-X2 | CHECK | "Make sure all calculations are correct, verified by other agents." Each calculation named below gets an independent check and a written result. |
+| R-X3 | LOOK | Record lines and method notes ("10 sessions record", "nothing saved for the record yet") go behind Details on every tab. They stay available. This is the straight-alpha rule of 2026-12-08, not yet applied everywhere. |
+| R-X4 | NEW | Grade and keep a weekly record of every tab that gives levels or a path: which levels were reached, on which day. |
+
+### Signals
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-S1 | WORDS | "Into the close: magnet 30 points away" is liked. The card should say what the magnet is. The definition exists (`shared/intoClose.ts` `MAGNET_IS`: the strike in today's expiry where modelled dealer hedging calms moves the most, within 1.5% of the price); it is not on the card's face. |
+| R-S2 | SAME | Signals shows the magnet at 7,000 and Models shows 6,975. Part of R-X1. |
+| R-S3 | OWNER | "Use more professional terminology" for the level list. The framework's reader does not know the Greeks, and the names were made plain on purpose (ceiling, floor, turning point). The owner picks: keep the plain names, or show the trade's names with the plain ones on tap. |
+| R-S4 | LOOK | "Look up a ticker" jumps straight to Chart, so it does not need to live on Signals. |
+| R-S5 | WORDS | Whale flow table: "unscored" should be scored or explained (code: no logged entry ask or exit bid); "burn" and "W / L" mean nothing to the reader (code: burn = peak at least +50%, then closed flat or red). Define on tap or remove. |
+| R-S6 | NEW | Is notable long-dated flow tracked (his example: $300M a year out)? The whale gate is 1 to 3 days to expiry. Following large long-dated positions for months is new work and is limited by chain-total data. |
+| R-S7 | LOOK | Flow alerts are mostly same-day and not useful to look at. Needs a point of focus or a tighter gate (see R-W3). |
+
+### Chart (reached from the NVDA lookup)
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-C1 | NEW | TradingView view: list every time frame. |
+| R-C2 | WORDS | "Schwab sampled off-exchange" and "FINRA off-exchange, inferred" read as unsure. Keep the basis, say it with confidence: what was measured, over which days. |
+| R-C3 | SAME | NVDA's floor, turning point, ceiling and max pain: the same calculation as other tabs? Part of R-X1. |
+| R-C4 | CHECK | The lean is "neutral, 0" on most tickers. Check the thresholds against the stored record and report how often each lean has shown. |
+| R-C5 | LOOK | The 60-session forward cone: "Q50, Q25" are unexplained and the cone is not appealing. Redraw as lines to named levels on a price chart; verify the calculation first. |
+| R-C6 | NEW | Pivot magnets: why a 45-day floor and ceiling? He wants levels by horizon: same day, one week, one month, one year. |
+| R-C7 | BUG | Active flow on Dec 16 listed contracts expiring Dec 14. Expired contracts should leave the list or be marked expired; a whale "still open" that expires tomorrow should say so; rolled against closed should be told apart where the data allows. |
+| R-C8 | NEW | Spreads still open: only near dates. He wants large long-dated spreads (months to two years; verticals, calendars, butterflies), grouped, the biggest per horizon. Spreads are inferred from chain reads today; real pairing needs trade-by-trade data (R-D4). |
+| R-C9 | CHECK | Dark pool levels: when were they taken? Show the date. He wants a one-year view with the notable volume spikes. Source is FINRA's daily file over 30 days; the weekly ATS data needs the owner's FINRA key. |
+| R-C10 | OWNER | Insider filings read "not connected" on every ticker. The SEC read needs `SEC_USER_AGENT` (or `BATCAVE_SEC_USER_AGENT`) set in Railway. |
+| R-C11 | WORDS | Some tickers show no active flow or other sections. Say why on that ticker. |
+| R-C12 | WORDS | "The read" should tell an average person how to use the tab, step by step. |
+| R-C13 | LOOK | Unusual volume areas: record lines behind Details (R-X3); mostly short dates, long-dated levels matter too. |
+| R-C14 | WORDS | "Options price NVDA by the close on Dec 15": "the middle of the middle 80%" does not read. One plain line and how it is used. |
+| R-C15 | CHECK | Contract chart: is it exact? It stops at the 18th and shows no volume on Chart. The details pane is not appealing. |
+| R-C16 | NEW | Net premium: longer time frames; check the calculation; a record of how price moved when call and put premium narrowed or widened. |
+| R-C17 | LOOK | Gamma map: mark the one level that matters most; the glass colours. |
+
+### Workspace
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-W1 | BUG | Some panels do not minimise cleanly and leave an empty backdrop. |
+| R-W2 | BUG | Unusual options flow and "all flagged contracts" are empty for SPY. Either a fault or a gate nobody can see; say which. |
+| R-W3 | CHECK | Flow alerts all carry the same time and are not notable. He wants abnormal flow only: the same contract hit again and again with price not yet there. |
+| R-W4 | NEW | Dates offered are this week, next week, monthly. List every expiry. |
+| R-W5 | NEW | Spreads across the whole chain (SPY lists out to 2028 or 2029), grouped: the biggest abnormal spreads this week, this month, this year, set beside the model's range. Same limit as R-C8. |
+| R-W6 | LOOK | Switching to Flow shows only off-exchange levels, with nothing on the left. |
+| R-W7 | BUG | Add a panel: the list needs colour; a new panel does not land where wanted; dragging one panel sends another to the bottom. Layout must be saved per user once there are accounts (later, not now). |
+| R-W8 | LOOK | Contract chart: volume is partly there; make it complete. |
+| R-W9 | NEW | A map of flow: where to find it, which kinds, grouped into one summary for the ticker in view. |
+| R-W10 | BUG | Mag 7 premium: the yellow and red breadth bar is not straight; the put/call flow shown is SPX's, not the Mag 7's. Wanted: the Mag 7's own flow, spreads and dark pool. "Iceberg" and "phantom print" detection needs trade-by-trade data (R-D4). |
+| R-W11 | NEW | GEX sniper: no way to change the price chart's time frame (5 minutes to one month). CHECK: do whale alerts reach the chart within a minute of detection? |
+| R-W12 | LOOK | 0DTE Greek map is too wide; stack it so more levels show at once. Labels such as "MOPEX lower" and "vomma downside T2" are unexplained: plain names (upside pivot, downside pivot, pin). |
+| R-W13 | SAME | Level bands: pin 6,974 with the close at 6,970 to 6,975. When was the pin set, and how often are bands recalculated in the session? They differ from the Models levels. Part of R-X1. |
+| R-W14 | CHECK | Whale flow: confirm detections are right. |
+| R-W15 | NEW | Game plan 0DTE: its up and down levels differ from the bands; bring the bands, the Models levels, dark pool levels and VIX conditions into one plan, drawn well. |
+
+### Outlook (owner's score: 5 of 10; look: 3 of 10)
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-O1 | SAME | Nearest levels are a different set (yesterday's pivot, prior-day high). Are they reached? Show the record or drop them. Part of R-X1. |
+| R-O2 | LOOK | Replace the cone with a price chart and lines to the levels. |
+| R-O3 | WORDS | "Every mapped level, highest first": how it relates to the outlook is not clear. |
+| R-O4 | NEW | Record week by week how close each window came (R-X4). |
+| R-O5 | WORDS | "Windows ahead" is implied volatility only; say so in one line. |
+
+### Models
+
+| Id | Kind | Item |
+| --- | --- | --- |
+| R-M1 | OWNER | He expects a machine-learning or language-model forward model here (the "Wiener map" as a full model). See R-D3. |
+| R-M2 | LOOK | Daily playbook and other blocks repeat charts with different levels. Remove the repeats. |
+| R-M3 | NEW | Ticker projection is lines to the ceiling, turning point and floor. Wanted: bear, base and bull paths for SPX, SPY, QQQ, IWM, NDX and VIX, updating through the session with live candles. |
+| R-M4 | LOOK | ML Lab is empty. Fill it or remove it. |
+| R-M5 | CHECK | Pivot projection: were past levels useful? Do they include dark pool and unusual-volume levels? |
+| R-M6 | LOOK | Multi-day forward cone: he has not used it. Keep only if it earns its place. |
+| R-M7 | WORDS | Too much text and run-on sentences. Straight-alpha pass (R-X3). |
+| R-M8 | SAME | Models levels differ from the Game plan's. Part of R-X1. |
+| R-M9 | BUG | Copy image does not look like the tab, and its days are stale: copied on a Wednesday night it still showed Monday and Tuesday. Open pull requests #382 and #383 touch this. |
+| R-M10 | OWNER | Levels above and below give a range, where he wants "which level to buy, which to sell, which to watch". See R-D2. |
+| R-M11 | LOOK | The level card (put wall, floor, expected, ceiling, call wall) needs colour and a tie to the 0DTE levels. |
+
+### Owner decisions and actions
+
+| Id | Decision |
+| --- | --- |
+| R-D1 | Level names: plain (today) or the trade's terms with plain words on tap (R-S3). |
+| R-D2 | "Buy" and "sell" on levels (R-M10). AGENTS.md says the desk never uses those words and stays descriptive. Changing that is the owner's call and has consequences if others use the app. |
+| R-D3 | A machine-learning or language-model forecast (R-C4, R-M1). AGENTS.md says the desk calls no LLM and recurring AI work needs approval; it also has a cost. |
+| R-D4 | A paid trade-by-trade options feed. Long-dated spreads, sweeps, icebergs and true fill side (R-C8, R-W5, R-W10, R-S6) cannot be read from Schwab chain totals. AGENTS.md says Schwab only. |
+| R-D5 | Railway: set `SEC_USER_AGENT` for insider filings (R-C10); the FINRA key for weekly ATS data (R-C9); the usage limit that has the site down. |
+| R-D6 | Five pull requests are open and unmerged: #366 (exposure map), #380 (wide screens), #382 (Models boards), #383 (copy image), #384 (flow). #382 to #384 overlap items above. |
+
+### Order proposed
+
+While the site is down, only work that can be proven without it:
+
+1. R-X1: the read-only map of every tab's level sources, and the list of pairs that disagree. No code change.
+2. Bugs that tests can prove: R-M9 (copy image dates), R-C7 (expired contracts in active flow), R-S5 (define or
+   remove "burn", "unscored", "W / L"), R-S4 (lookup off Signals).
+3. Words and Details: R-X3, R-S1, R-C2, R-C14, R-M7, one tab at a time.
+
+When the site is back: R-W1, R-W2, R-W7, R-W10 and every CHECK item need a live look first. NEW items wait for
+R-D1 to R-D4.
+
+Count: 59 items (4 across tabs, 7 Signals, 17 Chart, 15 Workspace, 5 Outlook, 11 Models; seven of them are
+cases of R-X1) and 6 owner decisions.
