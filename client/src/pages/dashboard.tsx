@@ -382,9 +382,10 @@ export default function Dashboard() {
     if (!el) return;
     const mark = () => {
       const more = el.scrollWidth - el.clientWidth;
-      // The margin is at most half the overflow: a row that overflows by 3 px still marks each end it can reach.
-      const pad = Math.min(2, more / 2);
-      const left = el.scrollLeft > pad, right = el.scrollLeft < more - pad;
+      // Each end is judged within a pixel of where the row can actually scroll to. A row that overflows by 2 or 3 px
+      // (1180 px, by how wide the page's own scroll bar leaves it) may stop a pixel short of scrollWidth - clientWidth;
+      // marked against the margin it reached the end but was never marked "left" (review of #380, W4 at 1180 px).
+      const left = el.scrollLeft >= 0.5, right = el.scrollLeft < more - 1.5;
       const v = more <= 1 ? "" : left && right ? "both" : left ? "left" : right ? "right" : "";
       if (v) el.setAttribute("data-more", v); else el.removeAttribute("data-more");
     };

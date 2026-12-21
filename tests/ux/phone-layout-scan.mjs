@@ -4908,6 +4908,8 @@ async function w3Open(vp, url, setup = null) {
   await p.waitForFunction(() => ['[data-testid="panel-desk-premium-net-premium"]', '[data-testid="panel-desk-contract-contract-chart"]'].every((s) => { const el = document.querySelector(s); return !!el && el.getAttribute("data-state") !== "loading"; }), null, { timeout: 30000 }).catch(() => {});
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
+  // Web fonts loaded before anything is measured, on the base build and on head alike (a fallback font wraps differently).
+  await p.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});
   let prev = "";
   for (let k = 0; k < 12; k++) {
     const cur = JSON.stringify((await p.evaluate(w3Measure, W3_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
@@ -4933,6 +4935,70 @@ function w3Measure(anchors) {
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
+// ── Base-versus-head diagnostics (W3, W5, W7, W8) ────────────────────────────────────────────────────────────────
+// Runs in the page: for each anchor its height, its text (innerText) and its children's heights, with the page's own
+// clock, the sample server's clock (GET /api/demo/clock) and the fonts' state. Taken on the base build and on head;
+// printed only when a comparison fails, so a difference names the text (or the child) that moved. Not a gate.
+async function cmpDiag(anchors) {
+  const name = (el) => `${el.tagName.toLowerCase()}${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}]` : el.getAttribute("data-card") ? `[card ${el.getAttribute("data-card")}]` : ""}`;
+  const boxes = {};
+  for (const [k, sel] of anchors) {
+    const el = document.querySelector(sel);
+    if (!el) { boxes[k] = null; continue; }
+    boxes[k] = {
+      h: Math.round(el.getBoundingClientRect().height * 100) / 100,
+      text: String(el.innerText || "").slice(0, 20000),
+      kids: Array.from(el.children).map((c) => ({ name: name(c), h: Math.round(c.getBoundingClientRect().height * 100) / 100 })),
+    };
+  }
+  let server = null;
+  try { const r = await fetch("/api/demo/clock"); server = r.ok ? await r.json() : `HTTP ${r.status}`; } catch (e) { server = "not read"; }
+  return { page: new Date().toISOString(), server, fonts: document.fonts ? document.fonts.status : "n/a", boxes };
+}
+const cmpDiagStore = new Map();
+// Prints what differs between the base build's snapshot and head's: each box whose height differs (both heights), the
+// first 20 lines of text that differ (with a line diff over the whole span), or, when no text differs, each child whose
+// height differs.
+function cmpDiagPrint(label, b, h) {
+  if (!b || !h) { console.log(`  diag ${label}: ${!b ? "no base snapshot" : "no head snapshot"}`); return; }
+  const srv = (x) => (x && typeof x === "object" ? JSON.stringify(x).slice(0, 160) : String(x));
+  console.log(`  diag ${label}: base page clock ${b.page}, server clock ${srv(b.server)}, fonts ${b.fonts}; head page clock ${h.page}, server clock ${srv(h.server)}, fonts ${h.fonts}`);
+  const lines = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const diffLines = (bt, ht) => {
+    const bc = new Map(), hc = new Map();
+    for (const x of lines(bt)) bc.set(x, (bc.get(x) || 0) + 1);
+    for (const x of lines(ht)) hc.set(x, (hc.get(x) || 0) + 1);
+    const out = [];
+    for (const [x, n] of bc) if ((hc.get(x) || 0) < n) out.push(`- ${x}`);
+    for (const [x, n] of hc) if ((bc.get(x) || 0) < n) out.push(`+ ${x}`);
+    return out;
+  };
+  const keys = Object.keys(h.boxes);
+  let spanB = "", spanH = "";
+  for (const k of keys) {
+    const x = b.boxes[k], y = h.boxes[k];
+    if (x) spanB += x.text + "\n";
+    if (y) spanH += y.text + "\n";
+    if (!x || !y) { if (!!x !== !!y) console.log(`  diag ${label} ${k}: ${x ? "missing on head" : "drawn only on head"}`); continue; }
+    if (Math.abs(x.h - y.h) < 0.5) continue;
+    console.log(`  diag ${label} ${k}: height ${x.h} on the base build, ${y.h} on head`);
+    const d = diffLines(x.text, y.text);
+    if (d.length) for (const line of d.slice(0, 20)) console.log(`    text ${line.slice(0, 200)}`);
+    else {
+      console.log(`    no text differs in ${k}; children whose height differs:`);
+      const n = Math.max(x.kids.length, y.kids.length);
+      let shown = 0;
+      for (let i = 0; i < n && shown < 20; i++) {
+        const a = x.kids[i], c = y.kids[i];
+        if (!a || !c || a.name !== c.name || Math.abs(a.h - c.h) >= 0.5) { console.log(`    child ${i}: ${a ? `${a.name} ${a.h}` : "none"} on the base build, ${c ? `${c.name} ${c.h}` : "none"} on head`); shown++; }
+      }
+    }
+  }
+  const all = diffLines(spanB, spanH);
+  console.log(`  diag ${label} span: ${all.length} text line(s) differ over the whole span${all.length ? ":" : ""}`);
+  for (const line of all.slice(0, 20)) console.log(`    span ${line.slice(0, 200)}`);
+}
+
 function w3Compare(h, bs, width) {
   const diffs = [];
   let ph = null, pb = null, pk = null;
@@ -5008,6 +5074,7 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     if (process.env.BASE_DEMO) {
       const o = await w3Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w3Measure, W3_ANCHORS).catch(() => null);
+      cmpDiagStore.set(`w3-${width}`, await o.p.evaluate(cmpDiag, W3_ANCHORS).catch(() => null));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/35-customize-chart-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -5018,11 +5085,13 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     const p = o.p;
     const row = { width };
     const now = await p.evaluate(w3Measure, W3_ANCHORS);
+    const nowDiag = await p.evaluate(cmpDiag, W3_ANCHORS).catch(() => null);
     const d = await w2State(p, "chart");
     const s0 = await p.evaluate(w3Shape);
     const missing = W3_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(p));
     const diffs = before && !wideNew ? w3Compare(now.boxes, before.boxes, width) : [];
+    if (diffs.length) cmpDiagPrint(`W3 chart at ${width}px`, cmpDiagStore.get(`w3-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs, shape: s0 });
     const shapeOk = w3ShapeOk(s0, width) && s0.copyInFlow && s0.copies === 1;
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
@@ -5456,6 +5525,8 @@ async function w5Open(vp, url, setup = null) {
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The sections' sizes still for two reads in a row.
+  // Web fonts loaded before anything is measured, on the base build and on head alike (a fallback font wraps differently).
+  await p.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});
   let prev = "";
   for (let k = 0; k < 15; k++) {
     const cur = JSON.stringify((await p.evaluate(w5Measure, W5_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
@@ -5518,6 +5589,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     if (process.env.BASE_DEMO) {
       const o = await w5Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w5Measure, W5_ANCHORS).catch(() => null);
+      cmpDiagStore.set(`w5-${width}`, await o.p.evaluate(cmpDiag, W5_ANCHORS).catch(() => null));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/36-customize-models-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -5531,10 +5603,12 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const p = o.p;
     const row = { width };
     const now = await p.evaluate(w5Measure, W5_ANCHORS);
+    const nowDiag = await p.evaluate(cmpDiag, W5_ANCHORS).catch(() => null);
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const wideNew = wideTierIsNew(`customize models at ${width}px`, width, baseW, await pageWidth(p));
     const cmp = before && !wideNew ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
+    if (cmp.diffs.length) cmpDiagPrint(`W5 models at ${width}px`, cmpDiagStore.get(`w5-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
@@ -6064,6 +6138,8 @@ async function w7Open(vp, url, setup = null) {
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The sections' sizes still for two reads in a row.
+  // Web fonts loaded before anything is measured, on the base build and on head alike (a fallback font wraps differently).
+  await p.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});
   let prev = "";
   for (let k = 0; k < 15; k++) {
     const cur = JSON.stringify((await p.evaluate(w7Measure, W7_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
@@ -6156,6 +6232,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     if (process.env.BASE_DEMO) {
       const o = await w7Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w7Measure, W7_ANCHORS).catch(() => null);
+      cmpDiagStore.set(`w7-${width}`, await o.p.evaluate(cmpDiag, W7_ANCHORS).catch(() => null));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -6169,6 +6246,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const p = o.p;
     const row = { width };
     const now = await p.evaluate(w7Measure, W7_ANCHORS);
+    const nowDiag = await p.evaluate(cmpDiag, W7_ANCHORS).catch(() => null);
     const d = await w2State(p, "heatseeker");
     // The level bands' section is drawn only when the read has bands: it is compared when either build draws it.
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
@@ -6176,6 +6254,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     w7Notes.length = 0;
     const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
+    if (cmp.diffs.length) cmpDiagPrint(`W7 heatseeker at ${width}px`, cmpDiagStore.get(`w7-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
@@ -6513,6 +6592,8 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The parts' sizes still for two reads in a row.
+  // Web fonts loaded before anything is measured, on the base build and on head alike (a fallback font wraps differently).
+  await p.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});
   let prev = "";
   for (let k = 0; k < 15; k++) {
     const cur = JSON.stringify((await p.evaluate(w8Measure, anchors).catch(() => ({ boxes: {} }))).boxes);
@@ -6581,12 +6662,14 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     if (process.env.BASE_DEMO) {
       const o = await w8Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w8Measure, W8_ANCHORS).catch(() => null);
+      cmpDiagStore.set(`w8-${width}`, await o.p.evaluate(cmpDiag, W8_ANCHORS).catch(() => null));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
       const o2 = await w8Open(vp, process.env.BASE_DEMO, { open: true });
       beforeOpen = await o2.p.evaluate(w8Measure, W8_OPEN_ANCHORS).catch(() => null);
+      cmpDiagStore.set(`w8open-${width}`, await o2.p.evaluate(cmpDiag, W8_OPEN_ANCHORS).catch(() => null));
       await o2.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o2.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before-open.png`, fullPage: true }).catch(() => {});
       await closeCtx(o2.ctx);
@@ -6596,9 +6679,11 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     ctx2 = o2.ctx;
     const q = o2.p;
     const nowOpen = await q.evaluate(w8Measure, W8_OPEN_ANCHORS);
+    const nowOpenDiag = await q.evaluate(cmpDiag, W8_OPEN_ANCHORS).catch(() => null);
     const dOpen = await w2State(q, "tradedesk");
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
     const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    if (cmpOpen.diffs.length) cmpDiagPrint(`W8 trade desk, every section open, at ${width}px`, cmpDiagStore.get(`w8open-${width}`), nowOpenDiag);
     await q.evaluate(() => window.scrollTo(0, 0));
     await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});
     const faces = await q.evaluate((sels) => Object.fromEntries(Object.entries(sels).map(([k, s]) => { const el = document.querySelector(s); return [k, el ? (el.innerText || "").replace(/\s+/g, " ").trim() : null]; })), W8_FACES);
@@ -6671,10 +6756,12 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const p = o.p;
     const row = { width };
     const now = await p.evaluate(w8Measure, W8_ANCHORS);
+    const nowDiag = await p.evaluate(cmpDiag, W8_ANCHORS).catch(() => null);
     const d = await w2State(p, "tradedesk");
     // The regime chip is drawn only once its read lands: it is compared when either build draws it.
     const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);
     const cmp = before && !wideNew ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    if (cmp.diffs.length) cmpDiagPrint(`W8 trade desk at ${width}px`, cmpDiagStore.get(`w8-${width}`), nowDiag);
     // How far the tab's first card moved down inside the tab's own block: the Customize row and the gap under it. (The
     // parts' page positions also move with the headline above the tab, whose words differ from one server to the next.)
     const pushDown = before && before.inner != null && now.inner != null ? Math.round((now.inner - before.inner) * 100) / 100 : null;
@@ -8333,9 +8420,10 @@ async function w4Strip() {
     const atStart = fade("right");
     box.scrollTo({ left: box.scrollWidth, behavior: "instant" }); await wait();
     const atEnd = fade("left");
+    const endAt = { scrollLeft: box.scrollLeft, more: box.scrollWidth - box.clientWidth, mark: box.getAttribute("data-more") };
     box.scrollTo({ left: was, behavior: "instant" });
     fades = { atStart, atEnd };
-    if (!atStart || !atEnd) problems.push(`scrolls with no edge fade (${!atStart ? "right end at the start" : ""}${!atStart && !atEnd ? ", " : ""}${!atEnd ? "left end at the end" : ""})`);
+    if (!atStart || !atEnd) problems.push(`scrolls with no edge fade (${!atStart ? "right end at the start" : ""}${!atStart && !atEnd ? ", " : ""}${!atEnd ? `left end at the end: scrolled to ${endAt.scrollLeft} of ${endAt.more} px, marked ${endAt.mark ?? "nothing"}` : ""})`);
   }
   return { kind, tabs: tabs.length, scrolls, rows, holds: box.scrollWidth, shows: box.clientWidth, fades, problems };
 }
