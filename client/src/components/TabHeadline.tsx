@@ -8,7 +8,7 @@
  * Drops in at the top of each <TabsContent /> as <TabHeadline tab="signals" />.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { TrendingUp, TrendingDown, Minus, AlertTriangle, Info, ChevronDown } from "lucide-react";
@@ -40,9 +40,11 @@ interface Props {
   tab: Tab;
   /** Show the "what this is" explainer line. Default true on first render. */
   showExplainer?: boolean;
+  /** A control at the right end of the headline's row (a tab's Copy image list), so it takes no row of its own. */
+  aside?: ReactNode;
 }
 
-export default function TabHeadline({ tab, showExplainer = true }: Props) {
+export default function TabHeadline({ tab, showExplainer = true, aside }: Props) {
   const { data, isLoading, isError } = useQuery<HeadlinePayload>({
     queryKey: ["/api/headline", tab],
     queryFn: async () => {
@@ -68,11 +70,13 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
       <div className="flex min-h-[44px] items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/5 px-4 py-2 text-sm text-amber-300" data-testid={`headline-${tab}`} data-answer-tab={tab} data-ready="1">
         <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 leading-snug">Summary unavailable: the server did not answer. The panels below still load on their own.</span>
+        {aside}
       </div>
     );
   }
   if (isLoading || !data) {
-    return <div className="h-11 rounded-md border border-border/30 bg-muted/10 animate-pulse" />;
+    const pulse = <div className="h-11 min-w-0 flex-1 rounded-md border border-border/30 bg-muted/10 animate-pulse" />;
+    return aside ? <div className="flex items-center gap-2">{pulse}{aside}</div> : <div className="h-11 rounded-md border border-border/30 bg-muted/10 animate-pulse" />;
   }
 
   const { Icon, border, bg, fg } = TONE_STYLES[data.tone];
@@ -80,11 +84,12 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
 
   return (
     <div className={`rounded-lg border ${border} ${bg}`} data-testid={`headline-${tab}`} data-answer-tab={tab} data-ready="1">
+      <div className="flex items-center">
       <button
         type="button"
         onClick={() => hasMore && setOpen((v) => !v)}
         data-ws-fold="" aria-expanded={open}
-        className="flex min-h-[44px] w-full items-center gap-2.5 px-4 py-2 text-left"
+        className="flex min-h-[44px] w-full min-w-0 flex-1 items-center gap-2.5 px-4 py-2 text-left"
         data-testid={`headline-toggle-${tab}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${fg}`} />
@@ -93,6 +98,8 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform 3xl:ml-auto ${open ? "rotate-180" : ""}`} aria-label={open ? "Hide details" : "Show details"} />
         )}
       </button>
+      {aside && <div className="shrink-0 pr-1">{aside}</div>}
+      </div>
       {open && (
         <div className="space-y-2 px-4 pb-3 pl-10">
           {data.subLine && <div className="text-sm text-muted-foreground leading-snug">{data.subLine}</div>}

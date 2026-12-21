@@ -10,7 +10,7 @@
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5, the Chart Active Flow section Part C6), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
-// (Part F), the Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), the Models week board and its share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), flow you can read (Part W11), the HMDI-2 panels (Part G), Heatseeker in
+// (Part F), the Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), the Models week board and its share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), flow you can read (Part W11), Copy image on every card (Part W9), the HMDI-2 panels (Part G), Heatseeker in
 // the session (Part H), the chart overlays and flow row menus (Part I), the liquid glass as before (Part X), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
@@ -309,6 +309,13 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // hide, reset, Copy for AI, no request for a collapsed card's data, Add to a board, and the Signals links into a
     // collapsed and a hidden card on Heatseeker and on the Trade Desk; thirteen page loads on head, six on the base build).
     { shard: "phone-customize-tradedesk", kind: "demo", scan_parts: "W8", base_demo: "1" },
+    // Part W9 (Copy image on every card, owner 2026-12-13: every card of the seven Customize stacks, Flow Tide's Details-row
+    // button, the Models week board and a Workspace board's panels at 390 and 1024 px, each picture read back from the file
+    // that comes down; eighteen page loads; nothing measured against the base build).
+    { shard: "phone-copy-image", kind: "demo", scan_parts: "W9" },
+    // Part W9 on the Workspace (W9W): every panel of the four preset boards at 390 and 1024 px and every other panel type
+    // added to a board at 1024 px (nine page loads).
+    { shard: "phone-copy-image-workspace", kind: "demo", scan_parts: "W9W" },
     // Part W11 (flow you can read, owner 2026-12-13, at 390, 1024 and 1920 px: a Workspace Flow board with Structures and
     // the other flow cards added, and the Chart tab's Active Flow; contract chips in the call/put tokens, no green or red
     // call or put, the TIME column a clock time, five Options flow rows on a phone screen, no banned word on the cards or
@@ -364,7 +371,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch { glassBase = false; }
   const include = shardsFor(plan.tabs, { glassBase });
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), flow you can read (Part W11), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), flow you can read (Part W11), Copy image on every card (Part W9), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `glass against the base build (Part X, printed): ${glassBase ? "yes, the glass files or Part X changed" : "no, head-only checks (the glass files did not change)"}`,

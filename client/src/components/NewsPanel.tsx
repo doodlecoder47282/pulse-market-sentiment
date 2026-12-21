@@ -736,7 +736,7 @@ export default function NewsPanel() {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-sm" data-card-title="Headlines">
               <Newspaper className="h-4 w-4 text-cyan-400" /> Headlines
               <Badge variant="outline" className="ml-1 border-cyan-500/40 text-[11px] text-cyan-300">
                 {data.headlines.length} stories · refresh 2m

@@ -10,7 +10,7 @@
 // window.__bcWeekImage for the layout scan (tests/ux/phone-layout-scan.mjs Part W6) to read back.
 
 import type { Cell, Face, Tone, WeekImageSpec } from "@shared/weekBoard";
-import { isNativeApp } from "@/lib/queryClient";
+import { handOverImage, releaseCanvas, toBlob, type ShareOutcome } from "@/lib/imageHandOff";
 
 // The terminal's dark palette (client/src/index.css: --bc-call 96 165 250, --bc-put 252 211 77 in the dark theme).
 const C = {
@@ -270,19 +270,9 @@ export function drawWeekBoard(s: WeekImageSpec, doc: Document = document, scale:
   return { canvas, texts: p.log, width: canvas.width, height: canvas.height, file: `${s.file}.png` };
 }
 
-const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((res, rej) => {
-  try { canvas.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); }
-});
-
-export type ShareOutcome = "copied" | "shared" | "saved" | "shown" | "failed";
-/** The short line said after each outcome. */
-export const SHARE_SAID: Record<ShareOutcome, string> = {
-  copied: "Image copied",
-  shared: "Image ready to share",
-  saved: "Image saved",
-  shown: "Image ready: press and hold it to copy",
-  failed: "Image not made",
-};
+// The hand-over (clipboard, share sheet, download or press and hold) is the site's one path for a picture
+// (client/src/lib/imageHandOff.ts), shared with every card's Copy image.
+export { SHARE_SAID, releaseCanvas, type ShareOutcome } from "@/lib/imageHandOff";
 
 /** What is left for the layout scan to read: the text drawn and the sizes always; the canvas only where `keepCanvas` is set (the demo). */
 export interface WeekImageHook { last: { texts: WeekImage["texts"]; width: number; height: number; file: string; canvas: HTMLCanvasElement | null } | null; outcome: ShareOutcome | null; minTextPx: number; scale: number }
@@ -314,19 +304,6 @@ export async function renderWeekBoard(s: WeekImageSpec, doc: Document = document
   throw lastErr ?? new Error("no image");
 }
 
-/** Give the canvas's memory back (a 4000 by 2600 canvas holds about 40 MB). */
-export function releaseCanvas(canvas: HTMLCanvasElement | null | undefined): void {
-  try { if (canvas) { canvas.width = 0; canvas.height = 0; } } catch { /* nothing to free */ }
-}
-
-function download(blob: Blob, file: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = file;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /**
  * Makes the image from `spec` (a promise, so the click itself starts the clipboard write as Safari requires) and hands
  * it over by the first way that works:
@@ -348,36 +325,5 @@ export async function shareWeekBoard(spec: Promise<WeekImageSpec>, show?: (url: 
     if (!opts.keepCanvas) releaseCanvas(r.img.canvas);
     return r;
   });
-  const blob = rendered.then((r) => r.blob);
-  // Whichever path runs, a failed render is answered below; it must never surface as an unhandled rejection.
-  blob.catch(() => {});
-  const done = (o: ShareOutcome): ShareOutcome => { hook.outcome = o; return o; };
-  const native = isNativeApp();
-  if (!native) {
-    try {
-      const Item = (window as unknown as { ClipboardItem?: new (items: Record<string, Promise<Blob> | Blob>) => ClipboardItem }).ClipboardItem;
-      if (Item && navigator.clipboard && typeof navigator.clipboard.write === "function") {
-        await navigator.clipboard.write([new Item({ "image/png": blob })]);
-        return done("copied");
-      }
-    } catch { /* the share sheet next */ }
-  }
-  let file: string, png: Blob;
-  try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done("failed"); }
-  try {
-    const f = new File([png], file, { type: "image/png" });
-    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-    if (typeof nav.share === "function" && (!nav.canShare || nav.canShare({ files: [f] }))) {
-      await nav.share({ files: [f] });
-      return done("shared");
-    }
-  } catch (e) {
-    // The person closed the share sheet: the image was ready and nothing else is wanted.
-    if ((e as { name?: string } | null)?.name === "AbortError") return done("shared");
-  }
-  try {
-    if (native && show) { show(URL.createObjectURL(png)); return done("shown"); }
-    download(png, file);
-    return done("saved");
-  } catch { return done("failed"); }
+  return handOverImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show, (o) => { hook.outcome = o; });
 }

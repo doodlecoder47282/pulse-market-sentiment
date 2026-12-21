@@ -8,7 +8,7 @@
  */
 import { defineLevel } from "@shared/levelGlossary";
 import DefineLevel from "@/components/DefineLevel";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,9 +158,11 @@ function PathCard({ kind, p }: { kind: "bull" | "base" | "bear"; p: { label: str
 
 interface Props {
   defaultSymbol?: string;
+  /** The tab's Copy image list, at the right end of the header's controls (no row of its own). */
+  imageButton?: ReactNode;
 }
 
-export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
+export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Props) {
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
   const [active, setActive] = useState(defaultSymbol);
   const [showHealth, setShowHealth] = useState(false);
@@ -178,7 +180,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
   const d = q.data;
 
   return (
-    <Card data-testid="edge-briefing-panel">
+    <Card data-testid="edge-briefing-panel" data-bc-image-group="">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
@@ -209,6 +211,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
             <Button size="sm" variant="ghost" onClick={() => q.refetch()} aria-label="Refresh ticker briefing" className="min-h-11 min-w-11 p-0" data-testid="briefing-refresh">
               <RefreshCw className={`h-3 w-3 ${q.isFetching ? "animate-spin" : ""}`} />
             </Button>
+            {imageButton}
           </div>
         </div>
         {/* One line reserved while loading so the body does not move down when the read arrives. */}

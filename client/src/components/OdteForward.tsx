@@ -526,6 +526,7 @@ export default function OdteForward() {
           <div
             ref={setWrap}
             className="bc-chart relative touch-pan-y select-none"
+            data-bc-chart-host=""
             onMouseMove={(e) => onMove(e.clientX)}
             onMouseLeave={() => setHoverMin(null)}
             onTouchStart={(e) => onMove(e.touches[0]?.clientX)}
