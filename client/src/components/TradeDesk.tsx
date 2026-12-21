@@ -560,7 +560,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
                   </Badge>
                 </div>
                 <Row k="trigger" v={s.trigger} />
-                <Row k="target" v={s.target} />
+                <Row k="next level" v={s.target} />
                 <Row k="invalid" v={s.invalidation} />
                 {s.levels?.instruction && (
                   <div

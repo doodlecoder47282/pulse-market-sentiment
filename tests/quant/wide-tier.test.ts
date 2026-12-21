@@ -198,6 +198,8 @@ test("Part W4 gates chart labels, pinned blocks, table rows and line length with
   // what a reader sees at the window's real size.
   assert.match(scan, /const W4_OPEN_SHOT_MAX = 16000;/);
   assert.match(scan, /await p\.waitForTimeout\(3000\);\n        await p\.screenshot\(\{ path: `\$\{OUT\}\/39-wide-open-/);
-  assert.match(scan, /if \(W4_SHOTS\.has\(width\) \|\| view === "workspace"\) await p\.screenshot/);
+  assert.match(scan, /else if \(W4_SHOTS\.has\(width\)\) await p\.screenshot/);
+  // The Workspace picture: the window grown to it first, so no panel is paused off screen (review of #380).
+  assert.match(scan, /if \(view === "workspace"\) \{[\s\S]{0,400}await p\.setViewportSize\(\{ width, height: Math\.max\(height, shotH\) \}\)/);
   assert.match(scan, /39-wide-view-\$\{view\}-\$\{width\}-\$\{tag\}\.png/);
 });
