@@ -13,7 +13,7 @@ import {
   type ActiveFlowResponse, type OiRead,
 } from "../../shared/activeFlow";
 import { structureLine, structuresStateLine, structureHeader, legLines, netLine, deltaLine, oiChip } from "../../shared/structures";
-import { assembleActiveFlow, type AssembleInput } from "../../shared/activeFlowAssemble";
+import { isExpired, assembleActiveFlow, type AssembleInput } from "../../shared/activeFlowAssemble";
 import { sampleActiveFlow, SAMPLE_STATES } from "../../server/activeFlowSample";
 import { parseFinraDaily, weeklyFromRows, weeklyNotConnected } from "../../server/finraParse";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
@@ -337,6 +337,14 @@ test("expired contracts: on Wednesday, Dec 16, 2026 the Dec 14 alerts and whales
   assert.equal(expiryNote("2026-11-27", "2026-11-27", Date.UTC(2026, 10, 27, 18, 30)), "expired at today's close, Nov 27, 2026", "a half day closes at 1 PM ET");
   assert.equal(expiryNote("2027-01-01", "2026-12-31"), "expires tomorrow, Jan 1, 2027", "across the year end");
   assert.equal(expiryNote(D14, D16), null);
+  // Expiry day: live until the close, expired from it (it used to stay live until midnight).
+  const z: AssembleInput = { ...baseInput(), nowMs: etWallToEpochMs(D17, 15 * 60 + 59) };
+  z.whales.alerts = [x.whales.alerts[1]]; z.whales.follows = [x.whales.follows[1]];
+  const before = assembleActiveFlow(z), after = assembleActiveFlow({ ...z, nowMs: etWallToEpochMs(D17, 16 * 60) });
+  assert.deepEqual([before.whales.alerts.length, before.whales.rows.length, before.whales.rows[0]?.expiryNote], [1, 1, "expires today, Dec 17, 2026"]);
+  assert.deepEqual([after.whales.alerts.length, after.whales.rows.length, after.whales.expired!.alerts.length, after.whales.expired!.whales.length], [0, 0, 1, 1], "at 4:00 PM ET on expiry day both leave the live lists");
+  assert.equal(isExpired(D17, D17, etWallToEpochMs(D17, 16 * 60)), true);
+  assert.equal(isExpired(D18, D17, etWallToEpochMs(D17, 16 * 60)), false);
 });
 
 test("rolled against closed: a closed whale paired as a roll by next-day open interest names the contract it moved to", () => {
