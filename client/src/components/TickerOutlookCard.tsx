@@ -796,7 +796,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </div>
                   <ul className="space-y-1">
                     {q.data.alpha.social.topPosts.slice(0, 3).map((p, i) => (
-                      <li key={i} className="text-xs 3xl:max-w-[72ch]" data-testid={`social-post-${i}`}>
+                      <li key={i} className="text-xs 3xl:max-w-[600px]" data-testid={`social-post-${i}`}>
                         <div className="flex items-start gap-1.5">
                           <span
                             className={`shrink-0 rounded border border-border/40 px-1 py-0 font-mono text-[11px] uppercase tracking-wider ${
@@ -809,7 +809,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           >
                             {p.source}
                           </span>
-                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90 3xl:max-w-[66ch]">{p.text}</span>
+                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90 3xl:max-w-[560px]">{p.text}</span>
                         </div>
                       </li>
                     ))}

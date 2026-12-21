@@ -3858,9 +3858,22 @@ if (PARTS.has("W")) {
           await p.waitForTimeout(150);
         }
         const rows = await wsWhole(p, async () => {
-          // Every fold control (marked data-ws-fold, with aria-expanded) that is open, and every open <details>, folded.
-          // Twice: a fold can show a fold control that was hidden (a section inside a section).
+          // Every fold control (marked data-ws-fold, with aria-expanded): first each closed one opened (so every control
+          // is used, not only those open as served), then every open one, and every open <details>, folded. The folds
+          // twice: a fold can show a fold control that was hidden (a section inside a section).
           const clicked = {};
+          const found = await p.evaluate(() => {
+            const n = {};
+            for (const s of Array.from(document.querySelectorAll('[data-testid="ws-panel"]'))) {
+              const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+              if (!body) continue;
+              const ctl = Array.from(body.querySelectorAll('[data-ws-fold][aria-expanded="false"]'));
+              for (const b of ctl) b.click();
+              n[s.getAttribute("data-panel-id")] = body.querySelectorAll("[data-ws-fold]").length;
+            }
+            return n;
+          });
+          await p.waitForTimeout(1500);
           const places0 = await wsPanelState(p);
           for (let pass = 0; pass < 2; pass++) {
             const n = await p.evaluate(() => {
@@ -3888,12 +3901,12 @@ if (PARTS.has("W")) {
             // A scroll affordance: a scrollbar drawn beside the content (its width taken from the body).
             const bar = body.offsetWidth - body.clientWidth > 0;
             return {
-              hides: scrolls && (s.getAttribute("data-fit-content") === "1" || !bar), scrollPx: body.scrollHeight - body.clientHeight,
+              scrolls, bar, scrollPx: body.scrollHeight - body.clientHeight,
               id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), collapsed: clicked[s.getAttribute("data-panel-id")] || 0,
               placeholder: !!body.querySelector("[data-ws-placeholder]"), errorCard: !!body.querySelector('[data-testid="error-boundary"], [role="alert"][data-error]'),
               fit: s.getAttribute("data-fit-content") === "1", cardPx: Math.round(sr.height), empty: scrolls ? 0 : Math.max(0, Math.round(sr.bottom - low)),
             };
-          }), clicked).then((rows) => rows.map((r) => ({ ...r, shrunk: shrunk.has(r.id) })));
+          }), clicked).then((rows) => rows.map((r) => ({ ...r, controls: found[r.id] || 0, shrunk: shrunk.has(r.id), hides: r.scrolls && (r.fit || shrunk.has(r.id)) })));
         }, 6000);
         all.push(...rows);
       }
@@ -3902,8 +3915,9 @@ if (PARTS.has("W")) {
       const hides = drawn.filter((r) => r.hides);
       const types = new Set(all.map((r) => r.key)).size;
       const nCtl = all.reduce((n, r) => n + r.collapsed, 0);
+      const nFound = all.reduce((n, r) => n + r.controls, 0);
       const okC = types === keys.length && keys.length > 0 && bad.length === 0 && hides.length === 0;
-      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${nCtl} fold controls (data-ws-fold) and open sections clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.shrunk).length} places shrunk to their content; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; hiding content with no scroll bar (or a card drawn to its content that scrolls): ${hides.length}${hides.length ? ` (${hides.map((r) => `${r.key} ${r.scrollPx} px`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
+      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${nFound} fold controls (data-ws-fold) found in ${all.filter((r) => r.controls > 0).length} panels, each opened then folded: ${nCtl} folds clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.shrunk).length} places shrunk to their content; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; a card drawn to its content, or a place shrunk on a fold, that hides content: ${hides.length}${hides.length ? ` (${hides.map((r) => `${r.key} ${r.scrollPx} px`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
       for (const r of all) console.log(`  ${(r.empty > 56 || r.hides) && !r.placeholder ? "BAD " : "ok  "} ${r.key}: ${r.collapsed} folded${r.shrunk ? " (place shrunk)" : ""}, card ${r.cardPx} px, empty under content ${r.empty} px${r.scrollPx > 2 ? `, scrolls ${r.scrollPx} px` : ""}${r.fit ? ", drawn to its content" : ""}${r.placeholder ? ", not drawn yet" : ""}`);
       if (!okC) failed = true;
       // R-W1 resize: a card drawn to its content is resized from where it is drawn. A move under half a row changes
