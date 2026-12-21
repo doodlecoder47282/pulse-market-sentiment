@@ -77,6 +77,12 @@ export interface CardImage {
   /** Images left out because they come from another site. */
   skipped: number;
   ms: number;
+  /** Laid out again at a chat's width (REFLOW_W), with how many charts redrawn; false: drawn as it stands. */
+  reflowed: boolean; charts: number;
+  /** The card's text when the picture is shown 550 px wide (a chat): its smallest and its body text, in px. */
+  text550: { min: number; body: number } | null;
+  /** The card's caveats (data-bc-image-caveat), and those drawn in the frame because the cut passed them. */
+  caveats: string[]; caveatsInFrame: string[];
 }
 
 /** What the layout scan reads back. */
@@ -89,6 +95,13 @@ declare global { interface Window { __bcCardImage?: CardImageHook } }
 // ── Small helpers ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+const frameTick = () => new Promise<void>((res) => requestAnimationFrame(() => res()));
+/** The computed style of an element in its own document (the card's reflow frame is another document). */
+function css(el: Element, pseudoElt?: string): CSSStyleDeclaration {
+  const w = el.ownerDocument?.defaultView ?? window;
+  return w.getComputedStyle(el, pseudoElt);
+}
+const SVG_NS = "http://www.w3.org/2000/svg";
 function race<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p.catch(() => fallback), new Promise<T>((res) => setTimeout(() => res(fallback), ms))]);
 }
@@ -150,7 +163,7 @@ class Defaults {
     this.doc.open(); this.doc.write("<!doctype html><html><head></head><body><svg></svg></body></html>"); this.doc.close();
   }
   get(el: Element): Map<string, string> {
-    const svg = el instanceof SVGElement;
+    const svg = el.namespaceURI === SVG_NS;
     const key = `${svg ? "svg:" : ""}${el.localName}`;
     let m = this.cache.get(key);
     if (m) return m;
@@ -186,6 +199,10 @@ interface CloneState {
   keyEnd: HTMLElement | null;
   /** How many elements were written (the scan reports it). */
   count: number;
+  /** The page's own element for each element of the reflow frame's copy (a canvas's pixels are read from it). */
+  origOf: Map<Element, Element>;
+  /** Caveats that qualify the card's numbers (data-bc-image-caveat): each must show in the picture, on the card or in the frame. */
+  caveats: Array<{ text: string; el: HTMLElement }>;
 }
 
 /** Logical twins of the physical properties (the cards are written left to right, so the physical ones say it all). */
@@ -219,7 +236,7 @@ function overrides(cs: CSSStyleDeclaration): Record<string, string> {
 
 /** A ::before or ::after drawn by CSS, as a real span (null when there is none). */
 function pseudo(orig: Element, which: "::before" | "::after", st: CloneState, parentCs: CSSStyleDeclaration): HTMLElement | null {
-  const cs = getComputedStyle(orig, which);
+  const cs = css(orig, which);
   const content = cs.getPropertyValue("content");
   if (!content || content === "none" || content === "normal" || cs.display === "none") return null;
   const span = document.createElement("span");
@@ -248,15 +265,19 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
     st.keyEnd = m;
     return m;
   }
-  const cs = getComputedStyle(el);
+  const cs = css(el);
   if (cs.display === "none") return null;
+  // A row of the card's own controls (a chart's view, engine and timeframe buttons): in a picture nothing is pressed, so
+  // it is drawn as one compact line of what is chosen ("Price · Light · 1M · Gamma On").
+  if (el.hasAttribute("data-bc-image-controls")) return controlChips(el, st);
   st.count++;
   const def = st.defaults.get(el);
   for (const f of cs.fontFamily.split(",")) { const n = f.trim().replace(/^["']|["']$/g, ""); if (n) st.families.add(n.toLowerCase()); }
   if (cs.fontStyle !== "normal") st.italic = true;
 
   if (tag === "canvas") {
-    const c = el as HTMLCanvasElement;
+    // In the reflow frame's copy a canvas is blank: its pixels are the page's own canvas.
+    const c = (st.origOf.get(el) ?? el) as HTMLCanvasElement;
     let url: string | null = null;
     try { url = c.width > 0 && c.height > 0 ? c.toDataURL("image/png") : null; } catch { url = null; }
     const style = styleText(cs, def, parentCs, overrides(cs));
@@ -286,6 +307,10 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   const openX = scrollsX && cardImageOpens("x", he.clientWidth, he.scrollWidth);
   const holdY = scrollsY && !openY, holdX = scrollsX && !openX;
   if (holdY || holdX) { o["overflow-x"] = "hidden"; o["overflow-y"] = "hidden"; st.held = true; }
+  // A scroll box's scroll shadows (gradients fixed to the box, covers that scroll with the content) cannot be drawn
+  // where they belong once the box is opened or drawn as it stands: they would paint a dark band over the content.
+  if ((scrollsY || scrollsX) && /gradient/.test(cs.backgroundImage) && /local|scroll/.test(cs.backgroundAttachment)) o["background-image"] = "none";
+  if (holdX && cs.position === "static") o.position = "relative";
   else if (scrollsY || scrollsX) { o["overflow-x"] = "visible"; o["overflow-y"] = "visible"; }
   if (openY) { o.height = "auto"; o["max-height"] = "none"; st.openY.push(copy as HTMLElement); }
   if (openX) st.openX.push({ el: copy as HTMLElement, extra: he.scrollWidth - he.clientWidth });
@@ -304,20 +329,59 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
     if ((el as HTMLOptionElement).selected) copy.setAttribute("selected", ""); else copy.removeAttribute("selected");
   }
 
+  if (el.hasAttribute("data-bc-image-caveat")) st.caveats.push({ text: ((el as HTMLElement).innerText || el.textContent || "").replace(/\s+/g, " ").trim(), el: copy as HTMLElement });
+
   const before = pseudo(el, "::before", st, cs);
   if (before) copy.appendChild(before);
   // A closed <details> draws only its summary: what it holds is not on the screen (and would widen the card).
   const shut = tag === "details" && !(el as HTMLDetailsElement).open;
+  const kids: Array<{ o: Node; c: Node }> = [];
   for (const ch of Array.from(el.childNodes)) {
     if (shut && !(ch.nodeType === Node.ELEMENT_NODE && (ch as Element).localName === "summary")) continue;
     const c = cloneTree(ch, st, cs);
     if (!c) continue;
     if ((dx || dy) && c.nodeType === Node.ELEMENT_NODE && ch.nodeType === Node.ELEMENT_NODE) scrolled(c as HTMLElement, ch as Element, dx, dy);
-    copy.appendChild(c);
+    kids.push({ o: ch, c });
+  }
+  // A chart card's picture leads with its chart: what is marked to follow the chart (its level banner) goes after it.
+  const marked = (k: { o: Node }, a: string) => k.o.nodeType === Node.ELEMENT_NODE && (k.o as Element).hasAttribute(a);
+  const chartAt = kids.findIndex((k) => marked(k, "data-bc-image-chart"));
+  if (chartAt > 0) {
+    const later = kids.slice(0, chartAt).filter((k) => marked(k, "data-bc-image-after-chart"));
+    if (later.length) { const rest = kids.filter((k) => !later.includes(k)); rest.splice(rest.indexOf(kids[chartAt]) + 1, 0, ...later); kids.splice(0, kids.length, ...rest); }
+  }
+  for (const k of kids) copy.appendChild(k.c);
+  // A box drawn as it stands that hides more to its right fades out at its right edge, so a cut column reads as more
+  // to scroll to and not as a broken table.
+  if (holdX && he.scrollLeft + he.clientWidth < he.scrollWidth - 2) {
+    const bg = rgba(cs.backgroundColor);
+    const solid = bg && bg[3] > 0.5 ? `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})` : C.panel;
+    const fade = document.createElement("div");
+    fade.setAttribute("style", `position:absolute;top:0;bottom:0;right:0;width:36px;pointer-events:none;z-index:2;background:linear-gradient(to right, rgba(0,0,0,0), ${solid})`);
+    copy.appendChild(fade);
   }
   const after = pseudo(el, "::after", st, cs);
   if (after) copy.appendChild(after);
   return copy;
+}
+
+/** A control row drawn as one line of what is chosen in it (pressed, selected or active controls, a select's choice). */
+function controlChips(el: Element, st: CloneState): HTMLElement | null {
+  const on: string[] = [];
+  const add = (t: string) => { const x = t.replace(/\s+/g, " ").trim(); if (x && x.length <= 40 && !on.includes(x)) on.push(x); };
+  for (const b of Array.from(el.querySelectorAll<HTMLElement>('[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [data-state="active"], [data-state="on"]'))) add(b.innerText || b.textContent || "");
+  for (const sel of Array.from(el.querySelectorAll("select"))) add(sel.selectedOptions[0]?.text ?? "");
+  if (!on.length) return null;
+  st.families.add("dm sans");
+  const row = document.createElement("div");
+  row.setAttribute("style", `display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px;font:600 12px/1.2 ${SANS};letter-spacing:0.02em`);
+  for (const t of on) {
+    const chip = document.createElement("span");
+    chip.textContent = t;
+    chip.setAttribute("style", `display:inline-flex;align-items:center;min-height:22px;padding:2px 9px;border-radius:999px;border:1px solid rgba(96,165,250,0.4);background:rgba(96,165,250,0.10);color:${C.call};white-space:nowrap`);
+    row.appendChild(chip);
+  }
+  return row;
 }
 
 /** One small draw of the card's image, so the browser lays out its fonts and images before the real draw. */
@@ -327,7 +391,7 @@ function wake(img: HTMLImageElement): void {
 
 /** A child of a box drawn as it stands: moved by the box's scroll position, as the screen shows it. */
 function scrolled(c: HTMLElement, orig: Element, dx: number, dy: number): void {
-  const cs = getComputedStyle(orig);
+  const cs = css(orig);
   // A sticky child stays where the screen shows it (a header row at the top), above the rows that pass under it.
   if (cs.position === "sticky") { c.setAttribute("style", `${c.getAttribute("style") || ""};position:relative;z-index:1`); return; }
   const left = cs.position === "static" ? 0 : parseFloat(cs.left) || 0, top = cs.position === "static" ? 0 : parseFloat(cs.top) || 0;
@@ -443,25 +507,221 @@ async function pageFontsReady(): Promise<void> {
   } catch { /* drawn with the fallbacks */ }
 }
 
+// ── The reflow: a desktop card laid out at a chat's width ─────────────────────────────────────────────────────────
+//
+// A chat shows the picture about 550 px wide, so a card drawn 964 px wide on a desktop had 5 to 7 px text there. A card
+// wider than REFLOW_MIN is laid out again at REFLOW_W in an off-screen frame of that width that holds the page's own
+// style sheets, so the page's responsive rules give it its phone layout (one column, the phone's sizes). Its charts are
+// drawn again at their new width by their own library (recharts and lightweight-charts follow their box: the page's
+// chart is set to that width for a moment, captured, and given its width back). A card that does not fit that width
+// (a layout fixed in px) is drawn as it stands, at a higher scale.
+
+/** The width a desktop card is laid out at for its picture, and the narrowest card that is laid out again. */
+export const REFLOW_W = 560;
+const REFLOW_MIN = 640;
+/** The page's charts that redraw at their box's width: recharts' responsive box and the lightweight-charts card. */
+const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight']";
+
+interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number }
+
+/** Every element of `copy` paired with the page's own (the copy is a deep clone, so the trees match). */
+function pairTrees(orig: Element, copy: Element, map: Map<Element, Element>): void {
+  map.set(copy, orig);
+  const a = orig.children, b = copy.children;
+  for (let i = 0; i < a.length && i < b.length; i++) pairTrees(a[i], b[i], map);
+}
+
+/** A page chart's canvases as images (their pixels as they are now, at the size they are drawn). */
+function freezeCanvases(orig: Element, copy: Element): void {
+  const a = Array.from(orig.querySelectorAll("canvas")), b = Array.from(copy.querySelectorAll("canvas"));
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    const c = a[i] as HTMLCanvasElement;
+    let url: string | null = null;
+    try { url = c.width > 0 && c.height > 0 ? c.toDataURL("image/png") : null; } catch { url = null; }
+    const img = copy.ownerDocument.createElement("img");
+    if (url) img.setAttribute("src", url);
+    const r = c.getBoundingClientRect();
+    img.setAttribute("style", `${c.style.cssText};display:${css(c).display === "inline" ? "inline-block" : css(c).display};width:${r.width}px;height:${r.height}px;max-width:none`);
+    img.setAttribute("alt", "");
+    b[i].replaceWith(img);
+  }
+}
+
+/** The page's chart redrawn by its library at `w` px: its box set to that width until it stops changing. */
+async function liveResize(hosts: Array<{ el: HTMLElement; w: number }>): Promise<() => void> {
+  const saved = hosts.map((h) => ({ el: h.el, style: h.el.getAttribute("style") }));
+  for (const h of hosts) h.el.style.cssText += `;width:${h.w}px !important;max-width:${h.w}px !important;min-width:${h.w}px !important;flex:none !important`;
+  const sig = () => hosts.map((h) => `${h.el.innerHTML.length}:${Array.from(h.el.querySelectorAll("canvas")).map((c) => c.width).join(",")}`).join("|");
+  await frameTick(); await frameTick();
+  const t0 = performance.now();
+  let last = "";
+  for (let same = 0; performance.now() - t0 < 1600 && same < 2;) {
+    await sleep(70);
+    const now = sig();
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+  await frameTick();
+  return () => { for (const s of saved) { if (s.style == null) s.el.removeAttribute("style"); else s.el.setAttribute("style", s.style); } };
+}
+
+/** The style that makes a copied ancestor a plain full-width block (it keeps its classes for the page's own selectors). */
+const PLAIN = ";display:block!important;position:static!important;width:auto!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;transform:none!important;flex:none!important;contain:none!important;content-visibility:visible!important;inset:auto!important";
+
+/**
+ * The card's nodes laid out again in an off-screen frame `w` px wide (see above), with their charts redrawn at the
+ * new width; null when a card does not fit (its layout is fixed wider than the frame) or the frame cannot be made.
+ */
+async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = `position:fixed;left:-30000px;top:0;width:${w}px;height:${Math.max(600, window.innerHeight)}px;border:0;visibility:hidden;pointer-events:none`;
+  document.body.appendChild(frame);
+  const done = () => frame.remove();
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) { done(); return null; }
+    const sheets = Array.from(document.querySelectorAll<HTMLElement>("link[rel~='stylesheet'], style")).filter((n) => !n.closest("[data-bc-image-skip]"));
+    doc.open();
+    doc.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${location.href.replace(/"/g, "&quot;")}"></head><body></body></html>`);
+    doc.close();
+    for (const a of Array.from(document.documentElement.attributes)) doc.documentElement.setAttribute(a.name, a.value);
+    for (const a of Array.from(document.body.attributes)) doc.body.setAttribute(a.name, a.value);
+    doc.body.style.cssText += ";margin:0!important;padding:0!important;min-width:0!important;width:auto!important;overflow:visible!important";
+    const loads: Array<Promise<void>> = [];
+    for (const n of sheets) {
+      const c = doc.importNode(n, true) as HTMLElement;
+      if (c.localName === "link") loads.push(new Promise<void>((res) => { c.addEventListener("load", () => res()); c.addEventListener("error", () => res()); }));
+      doc.head.appendChild(c);
+    }
+    await race(Promise.all(loads).then(() => undefined), 2500, undefined);
+    // The page's ancestors, as plain full-width blocks that keep their classes and attributes (a rule written for a
+    // card inside its tab or a theme still reaches it); the cards themselves deep-copied into them.
+    const made = new Map<Element, Element>();
+    const holder = (a: Element | null): Element => {
+      if (!a || a === document.body || a === document.documentElement) return doc.body;
+      let c = made.get(a);
+      if (c) return c;
+      c = doc.importNode(a, false) as Element;
+      c.removeAttribute("hidden"); c.removeAttribute("id");
+      c.setAttribute("style", `${a.getAttribute("style") ?? ""}${PLAIN}`);
+      holder(a.parentElement).appendChild(c);
+      made.set(a, c);
+      return c;
+    };
+    const origOf = new Map<Element, Element>();
+    const cards = nodes.map((n) => {
+      const c = doc.importNode(n, true) as HTMLElement;
+      c.setAttribute("style", `${n.getAttribute("style") ?? ""};margin:0!important;width:auto!important;max-width:none!important;min-width:0!important;left:auto!important;top:auto!important;right:auto!important;transform:none!important;position:${/^(absolute|fixed|sticky)$/.test(css(n).position) ? "relative" : css(n).position}!important`);
+      holder(n.parentElement).appendChild(c);
+      pairTrees(n, c, origOf);
+      return c;
+    });
+    // What the person typed or chose (not in the attributes), and the open state of a <details>.
+    for (const [c, o] of origOf) {
+      if (o instanceof HTMLInputElement) { const i = c as HTMLInputElement; if (o.type === "checkbox" || o.type === "radio") i.checked = o.checked; else i.value = o.value; }
+      else if (o instanceof HTMLTextAreaElement) (c as HTMLTextAreaElement).value = o.value;
+      else if (o instanceof HTMLSelectElement) (c as HTMLSelectElement).selectedIndex = o.selectedIndex;
+    }
+    const fonts = (doc as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts) await race(fonts.ready.then(() => undefined), FONT_WAIT_MS, undefined);
+    await frameTick();
+    // A card that does not fit the frame (a layout fixed in px) is drawn as it stands.
+    if (cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4)) { done(); return null; }
+    // Each chart redrawn by its own library at the width it has in the frame.
+    const hosts: Array<{ el: HTMLElement; copy: HTMLElement; w: number }> = [];
+    for (const c of cards) for (const h of Array.from(c.querySelectorAll<HTMLElement>(CHART_HOSTS))) {
+      if (h.parentElement?.closest(CHART_HOSTS)) continue;
+      const o = origOf.get(h) as HTMLElement | undefined;
+      if (!o || !o.isConnected) continue;
+      const nw = Math.floor(h.getBoundingClientRect().width), ow = o.getBoundingClientRect().width;
+      if (nw > 40 && Math.abs(nw - ow) > 6) hosts.push({ el: o, copy: h, w: nw });
+    }
+    if (hosts.length) {
+      const restore = await liveResize(hosts);
+      try {
+        for (const h of hosts) {
+          const c = doc.importNode(h.el, true) as HTMLElement;
+          freezeCanvases(h.el, c);
+          h.copy.replaceWith(c);
+          pairTrees(h.el, c, origOf);
+        }
+      } finally { restore(); }
+      await frameTick();
+    }
+    // A box that scrolls inside the card keeps its place (the thermal map is centred on the price).
+    for (const [c, o] of origOf) {
+      const oe = o as HTMLElement;
+      if (oe.scrollTop > 0) (c as HTMLElement).scrollTop = oe.scrollTop;
+      if (oe.scrollLeft > 0) (c as HTMLElement).scrollLeft = oe.scrollLeft;
+    }
+    return { cards, origOf, done, charts: hosts.length };
+  } catch {
+    done();
+    return null;
+  }
+}
+
+/**
+ * The size of the card's text as drawn, in layout px: the smallest, and the body text (the size four fifths of its
+ * letters are at or above), over the part of the card the picture shows. Canvas charts' own labels are not counted.
+ */
+function textSizes(root: HTMLElement, H: number): { min: number; body: number } {
+  const top = root.getBoundingClientRect().top;
+  const sizes: Array<[number, number]> = [];
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+    const s = (t.textContent || "").replace(/\s+/g, "");
+    const el = t.parentElement;
+    if (!s || !el) continue;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0) || r.top - top >= H || r.bottom - top <= 0) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+    const px = parseFloat(cs.fontSize);
+    if (px > 0) sizes.push([px, s.length]);
+  }
+  if (!sizes.length) return { min: 0, body: 0 };
+  sizes.sort((a, b) => a[0] - b[0]);
+  const total = sizes.reduce((n, x) => n + x[1], 0);
+  let acc = 0, body = sizes[sizes.length - 1][0];
+  for (const [px, n] of sizes) { acc += n; if (acc >= total * 0.2) { body = px; break; } }
+  return { min: sizes[0][0], body };
+}
+
 // ── The capture ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-interface Captured { img: HTMLImageElement; width: number; height: number; cut: boolean; fonts: { embedded: string[]; missing: string[] }; skipped: number }
+interface Captured {
+  img: HTMLImageElement; width: number; height: number; cut: boolean; fonts: { embedded: string[]; missing: string[] }; skipped: number;
+  /** Laid out again at a chat's width (and how many charts were redrawn for it), or drawn as it stands. */
+  reflowed: boolean; charts: number;
+  /** Text sizes in layout px (textSizes). */
+  text: { min: number; body: number };
+  /** Caveats under the cut, drawn in the frame instead; and every caveat the card has. */
+  caveatsBelow: string[]; caveats: string[];
+}
 
 async function capture(nodes: HTMLElement[]): Promise<Captured> {
   const shown = nodes.filter((n) => n.isConnected && n.getClientRects().length > 0);
   if (!shown.length) throw new Error("the card is not on the page");
   const rects = shown.map((n) => n.getBoundingClientRect());
-  const W0 = Math.ceil(Math.max(...rects.map((r) => r.width)));
+  const wide = Math.ceil(Math.max(...rects.map((r) => r.width)));
+  // A desktop card is laid out again at a chat's width; a phone card is drawn as it is.
+  const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;
+  const W0 = rf ? REFLOW_W : wide;
   const defaults = new Defaults();
-  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null };
+  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [] };
   let root: HTMLElement;
   try {
-    const parts = shown.map((n) => {
+    const src = rf ? rf.cards : shown;
+    const parts = src.map((n, i) => {
       const c = cloneTree(n, st, null) as HTMLElement | null;
       if (!c) return null;
       // The card at the top left of the picture, wherever it sat on the page.
       c.style.margin = "0"; c.style.transform = "none"; c.style.left = "auto"; c.style.top = "auto"; c.style.right = "auto"; c.style.bottom = "auto";
-      if (/^(absolute|fixed|sticky)$/.test(getComputedStyle(n).position)) c.style.position = "relative";
+      if (/^(absolute|fixed|sticky)$/.test(css(shown[i]).position)) c.style.position = "relative";
+      if (rf) c.style.width = `${W0}px`;
       return c;
     }).filter((c): c is HTMLElement => !!c);
     if (!parts.length) throw new Error("nothing to draw");
@@ -472,23 +732,38 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
       root.setAttribute("style", `display:flex;flex-direction:column;gap:${Math.min(gap, 24)}px;width:${W0}px`);
       for (const p of parts) root.appendChild(p);
     }
-  } finally { defaults.close(); }
+  } finally { defaults.close(); rf?.done(); }
 
   // Opened boxes: every box between them and the card grows with them.
   const grow = (el: HTMLElement | null, f: (x: HTMLElement) => void) => { for (let p = el; p; p = p.parentElement) { f(p); if (p === root) break; } };
   for (const el of st.openY) grow(el.parentElement, (p) => { p.style.height = "auto"; p.style.maxHeight = "none"; });
   let extraW = 0;
-  const wide = new Map<HTMLElement, number>();
-  for (const { el, extra } of st.openX) grow(el, (p) => wide.set(p, Math.max(wide.get(p) ?? 0, extra)));
-  for (const [p, extra] of wide) {
+  const wideBoxes = new Map<HTMLElement, number>();
+  for (const { el, extra } of st.openX) grow(el, (p) => wideBoxes.set(p, Math.max(wideBoxes.get(p) ?? 0, extra)));
+  for (const [p, extra] of wideBoxes) {
     const w = parseFloat(p.style.width);
     if (Number.isFinite(w)) p.style.width = `${Math.min(w + extra, CARD_IMAGE_MAX_W)}px`;
     if (p === root) extraW = extra;
   }
   if (st.openY.length) root.style.height = "auto";
-  const W = Math.min(CARD_IMAGE_MAX_W, W0 + extraW);
+  let W = Math.min(CARD_IMAGE_MAX_W, W0 + extraW);
   root.style.width = `${W}px`;
   root.style.boxSizing = "border-box";
+  // A card with no inner padding (a board panel's body, the 0DTE Greek map) gets the panel's padding in the picture,
+  // so its first line and its edges do not sit on the rounded panel's edge.
+  const first = rf ? rf.cards[0] : shown[0];
+  const fcs = css(first);
+  const padL = parseFloat(fcs.paddingLeft) || 0, padT = parseFloat(fcs.paddingTop) || 0;
+  // A card with its own border keeps its edge on the panel's edge (its padding is inside it).
+  const edged = (parseFloat(fcs.borderLeftWidth) || 0) > 0 && (rgba(fcs.borderLeftColor)?.[3] ?? 0) > 0.05;
+  if (!edged && (padL < 8 || padT < 6)) {
+    const pad = W < 480 ? 12 : 16;
+    const wrap = document.createElement("div");
+    wrap.setAttribute("style", `box-sizing:border-box;padding:${pad}px;width:${W + pad * 2}px`);
+    wrap.appendChild(root);
+    root = wrap;
+    W += pad * 2;
+  }
 
   await inlineResources(root, st);
   const fonts = await embedFonts(st.families, st.italic);
@@ -500,11 +775,23 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   host.style.cssText = `position:absolute;left:-200000px;top:0;width:${W}px;pointer-events:none;opacity:0`;
   host.appendChild(root);
   document.body.appendChild(host);
-  let H: number, keyAt: number | null = null;
+  let H: number, keyAt: number | null = null, text = { min: 0, body: 0 };
+  const caveatAt: Array<{ text: string; top: number }> = [];
   try {
-    const top = root.getBoundingClientRect().top;
+    let top = root.getBoundingClientRect().top;
     H = Math.ceil(root.getBoundingClientRect().height);
+    // A short card on a wide frame (one line "Into the close") gets a frame its own size: laid out at its content's
+    // width, at least the narrowest picture's card.
+    if (H <= 90 && W > 360) {
+      const was = root.style.width;
+      root.style.width = "max-content";
+      const fit = Math.ceil(root.getBoundingClientRect().width);
+      root.style.width = was;
+      if (fit > 0 && fit < W - 40) { W = Math.max(352, fit + 4); root.style.width = `${W}px`; host.style.width = `${W}px`; top = root.getBoundingClientRect().top; H = Math.ceil(root.getBoundingClientRect().height); }
+    }
     if (st.keyEnd) keyAt = Math.round(st.keyEnd.getBoundingClientRect().top - top);
+    for (const c of st.caveats) if (c.text && c.el.isConnected) caveatAt.push({ text: c.text, top: c.el.getBoundingClientRect().bottom - top });
+    text = textSizes(root, H);
   } finally { host.remove(); }
   if (!(H > 0)) throw new Error("the card has no height");
   // A long card shows its top: up to its key part's end where it marks one, else up to the height for its width.
@@ -514,7 +801,14 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // one longer still (a phone's chart notes) is shown as far as that.
   if (H > maxH) cutAt = keyAt != null && keyAt >= 240 ? Math.min(keyAt, CARD_IMAGE_MAX_H) : maxH;
   const cut = cutAt != null || st.held;
-  if (cutAt != null) { H = cutAt; root.style.height = `${H}px`; root.style.overflow = "hidden"; }
+  if (cutAt != null) {
+    H = cutAt; root.style.height = `${H}px`; root.style.overflow = "hidden";
+    // Its letters measured again over what shows.
+    document.body.appendChild(host); host.appendChild(root);
+    try { text = textSizes(root, H); } finally { host.remove(); }
+  }
+  // A caveat that qualifies the card's numbers is never cut: one under the cut is drawn in the frame, under the card.
+  const caveatsBelow = caveatAt.filter((c) => c.top > H - 4).map((c) => c.text);
 
   const style = fonts.css ? `<style>${fonts.css.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</style>` : "";
   const body = new XMLSerializer().serializeToString(root);
@@ -528,7 +822,8 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // a card of text alone, whose letters are its embedded fonts): one small draw to wake it, then wait.
   wake(img);
   await sleep(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) ? 250 : 60);
-  return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped };
+  return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped, reflowed: !!rf, charts: rf?.charts ?? 0, text,
+    caveatsBelow, caveats: caveatAt.map((c) => c.text) };
 }
 
 // ── The picture ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -555,7 +850,32 @@ function metrics(bw: number): Metrics {
 /** The card panel's corner: the frame's radius, at most a third of a short card's height (a one-line card). */
 const cornerFor = (m: Metrics, bh: number): number => Math.max(4, Math.min(m.radius, bh / 3));
 
-interface Frame { title: string; ticker: string | null; asOf: string; cut: boolean; sample: boolean; footer: string }
+interface Frame { title: string; ticker: string | null; asOf: string; cut: boolean; sample: boolean; footer: string;
+  /** Caveats under the cut (data-bc-image-caveat), drawn under the card so they are never lost. */
+  caveats?: string[] }
+
+/** Words wrapped to lines no wider than `maxW` in `font`. */
+function wrapWords(ctx: CanvasRenderingContext2D, text: string, font: string, maxW: number): string[] {
+  ctx.font = font;
+  const out: string[] = [];
+  let line = "";
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${w}` : w;
+    if (line && ctx.measureText(next).width > maxW) { out.push(line); line = w; } else line = next;
+  }
+  if (line) out.push(line);
+  return out;
+}
+/** The caveat lines under a card `bw` wide, with their font and line height. */
+function caveatLines(fr: Frame, m: Metrics, W: number): { lines: string[]; font: string; lh: number; h: number } {
+  const px = (n: number) => Math.round(n * m.u * 10) / 10;
+  const font = `500 ${px(13)}px ${SANS}`, lh = px(19);
+  if (!fr.caveats?.length) return { lines: [], font, lh, h: 0 };
+  const scratch = document.createElement("canvas").getContext("2d");
+  if (!scratch) return { lines: fr.caveats, font, lh, h: px(10) + fr.caveats.length * lh };
+  const lines = fr.caveats.flatMap((c) => wrapWords(scratch, c, font, W - m.left * 2 - px(14)));
+  return { lines, font, lh, h: px(10) + lines.length * lh };
+}
 
 function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
@@ -567,7 +887,8 @@ function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
 function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: CanvasRenderingContext2D) => void): { canvas: HTMLCanvasElement; texts: string[]; W: number; H: number } {
   const m = metrics(bw), u = m.u, OUT = m.left, TOP = m.out;
   const W = Math.max(MIN_W, Math.ceil(bw + m.out * 2));
-  const H = Math.ceil(m.head + bh + (fr.cut ? m.cutRow : 0) + m.foot);
+  const cav = caveatLines(fr, m, W);
+  const H = Math.ceil(m.head + bh + (fr.cut ? m.cutRow : 0) + cav.h + m.foot);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
   const ctx = canvas.getContext("2d");
@@ -648,6 +969,12 @@ function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: Can
     ctx.strokeStyle = "rgba(252,211,77,0.45)"; ctx.lineWidth = Math.max(1, u * 0.8); ctx.stroke();
     text(CARD_IMAGE_CUT, x + bw / 2, cy + ch / 2 + px(4.5), fCut, C.put, "center");
     fy += m.cutRow;
+  }
+  if (cav.lines.length) {
+    // The card's caveat, kept: an amber mark and the words, under the card (or its cut).
+    ctx.fillStyle = C.put; rounded(ctx, x, fy + px(9), px(3), cav.lines.length * cav.lh - px(4), px(1.5)); ctx.fill();
+    cav.lines.forEach((l, i) => text(l, x + px(12), fy + px(8) + (i + 1) * cav.lh - px(5), cav.font, "#e9d8a6", "left", W - OUT * 2 - px(12)));
+    fy += cav.h;
   }
   // Footer: a hairline, the wordmark at the left, the source and the notice at the right.
   const base = fy + px(18) + px(17);
@@ -742,10 +1069,14 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
     // A card wider than CARD_IMAGE_DRAW_W is drawn at that width, with more device px per layout px to keep its text.
     const k = Math.min(1, CARD_IMAGE_DRAW_W / cap.width);
     const bw = Math.round(cap.width * k), bh = Math.round(cap.height * k);
-    const fr: Frame = { ...fr0, cut: cap.cut };
+    const fr: Frame = { ...fr0, cut: cap.cut, caveats: cap.caveatsBelow };
     const m = metrics(bw);
-    const W = Math.max(MIN_W, bw + m.out * 2), H = m.head + bh + (cap.cut ? m.cutRow : 0) + m.foot;
-    const scale = cardImageScale(W, H, 2 / k);
+    const W = Math.max(MIN_W, bw + m.out * 2), H = m.head + bh + (cap.cut ? m.cutRow : 0) + caveatLines(fr, m, W).h + m.foot;
+    // A wide card that could not be laid out again is drawn at a higher scale, so it reads when opened full size.
+    const scale = cardImageScale(W, H, (cap.reflowed || cap.width <= REFLOW_MIN ? 2 : 2.6) / k);
+    // The text as a chat shows the picture (550 px wide): layout px, times the card's draw ratio, over the frame's width.
+    const at550 = (v: number) => Math.round(v * k * (550 / W) * 10) / 10;
+    const text550 = { min: at550(cap.text.min), body: at550(cap.text.body) };
     const draw = () => encode((s) => frame(fr, bw, bh, s, (ctx) => ctx.drawImage(cap.img, 0, 0, bw, bh)), scale, (c, s) => {
       // getImageData throws on a tainted canvas (SecurityError): the text fallback then.
       const d = drawnShare(c, s, bw, bh);
@@ -759,12 +1090,14 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
       return draw();
     });
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: cap.width, cardHeight: cap.height,
-      fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0) };
+      fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0),
+      reflowed: cap.reflowed, charts: cap.charts, text550, caveats: cap.caveats, caveatsInFrame: cap.caveatsBelow };
   } catch (e) {
     const reason = String((e as Error)?.message ?? e).slice(0, 160);
     const r = await textPicture(t, fr0, nodeText);
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: r.bw, cardHeight: r.bh,
-      fallback: true, reason, cut: r.cut, texts: r.texts, fonts: { embedded: [], missing: [] }, skipped: 0, ms: Math.round(performance.now() - t0) };
+      fallback: true, reason, cut: r.cut, texts: r.texts, fonts: { embedded: [], missing: [] }, skipped: 0, ms: Math.round(performance.now() - t0),
+      reflowed: false, charts: 0, text550: null, caveats: [], caveatsInFrame: [] };
   }
 }
 
@@ -773,9 +1106,12 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
  * Safari's clipboard write keeps the click) and leaves its facts on window.__bcCardImage for the layout scan.
  */
 export async function madeForHandOver(t: CardTarget): Promise<{ blob: Blob; file: string }> {
+  // The facts are left for the layout scan only: on the demo edition and in a test browser, never in the personal app.
+  const keep = !!t.sample || (typeof navigator !== "undefined" && navigator.webdriver === true);
+  const img = await makeCardImage(t);
+  if (!keep) return { blob: img.blob, file: img.file };
   const hook: CardImageHook = window.__bcCardImage ?? { last: null, count: 0 };
   window.__bcCardImage = hook;
-  const img = await makeCardImage(t);
   const { blob, ...rest } = img;
   hook.count++;
   hook.last = { ...rest, title: t.title, ticker: t.ticker ?? null, bytes: blob.size, type: blob.type, nodeText: t.nodes.map((n) => n.innerText || "").join("\n").slice(0, 60000), nodes: t.nodes.map((n) => `${n.tagName.toLowerCase()}${n.getAttribute("data-testid") ? `[${n.getAttribute("data-testid")}]` : ""} ${Math.round(n.getBoundingClientRect().width)}x${Math.round(n.getBoundingClientRect().height)}`), outcome: null };

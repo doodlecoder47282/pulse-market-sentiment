@@ -147,3 +147,30 @@ test("the capture writes the card only, with no library, and keeps the picture u
   assert.ok(!/document\.(body|documentElement)\.(innerText|textContent|outerHTML)/.test(cap), "nothing outside the card is read");
   assert.ok(!/localStorage|sessionStorage|cookie/.test(cap), "no stored account data");
 });
+
+test("a desktop card is laid out at a chat's width, keeps its caveats, and its tab's Image list takes no row of its own", () => {
+  const cap = read("client/src/lib/cardImage.ts");
+  // Laid out again at REFLOW_W in an off-screen frame with the page's style sheets; charts redrawn at the new width.
+  assert.match(cap, /export const REFLOW_W = (\d+);/);
+  const w = Number(/export const REFLOW_W = (\d+);/.exec(cap)![1]);
+  assert.ok(w >= 520 && w <= 720, `the chat width ${w}`);
+  assert.ok(cap.includes("const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;"), "a wide card is reflowed");
+  assert.ok(cap.includes(".recharts-responsive-container, [data-chart-engine='lightweight']"), "both chart libraries are redrawn");
+  assert.ok(cap.includes("finally { restore(); }"), "the page's chart gets its width back");
+  // The text gate's measure: body text at 550 px wide, from font size times the picture's scale.
+  assert.ok(cap.includes("const at550 = (v: number) => Math.round(v * k * (550 / W) * 10) / 10;"));
+  // A caveat under the cut is drawn in the frame; the Models chart marks its two.
+  assert.ok(cap.includes("const caveatsBelow = caveatAt.filter((c) => c.top > H - 4)"));
+  const chart = read("client/src/components/models/ModelPathChart.tsx");
+  assert.ok(chart.includes(`<span className="text-foreground" data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span>`));
+  assert.ok(chart.includes(`data-bc-image-caveat="">Projected ranges from option prices, not prices.</span>`));
+  // Cosmos, News and Take Five: in the headline's row; Edge Lab and Crypto: in their first card's heading row.
+  const dash = read("client/src/pages/dashboard.tsx");
+  for (const t of ["cosmos", "news", "takefive"]) assert.ok(dash.includes(`<TabHeadline tab="${t}" aside={<TabImageBar tab="${t}" />} />`), t);
+  assert.ok(dash.includes(`<EdgeLabPanel imageButton={<TabImageBar tab="edgelab" />} />`) && dash.includes(`<CryptoPanel imageButton={<TabImageBar tab="crypto" />} />`));
+  assert.ok(!/^\s*<TabImageBar tab=/m.test(dash), "no Image row of its own");
+  // Edge Lab lists its cards at every width (its two group boxes are split).
+  assert.ok(read("client/src/components/edgelab/EdgeBriefing.tsx").includes('data-bc-image-group=""') && read("client/src/components/EdgeLabPanel.tsx").includes('data-bc-image-group=""'));
+  // The scan's facts are left only on the demo edition and in a test browser.
+  assert.ok(cap.includes("const keep = !!t.sample || (typeof navigator !== \"undefined\" && navigator.webdriver === true);"));
+});

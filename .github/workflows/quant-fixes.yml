@@ -415,6 +415,9 @@ jobs:
           # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
           # it (its screenshot step installed 1.48.2 before every later browser step).
           for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
+          # Copy image on Safari's engine (Part W9's WebKit pictures): WebKit for this shard only.
+          case ",$SCAN_PARTS," in *,W9,*)
+            for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps webkit > /tmp/pw-install-webkit.log 2>&1 && break; echo "webkit install try $t failed:"; tail -n 20 /tmp/pw-install-webkit.log; sleep 15; done ;; esac
           for t in 1 2 3; do npm i --no-save playwright@1.48.2 > /tmp/pw-npm.log 2>&1 && break; echo "playwright npm try $t failed:"; tail -n 20 /tmp/pw-npm.log; [ "$t" = 3 ] && exit 1; sleep 15; done
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5072/api/health >/dev/null 2>&1 && break; sleep 1; done
           IP=$(hostname -I | awk '{print $1}')
@@ -1629,7 +1632,9 @@ jobs:
           # each picture read back from its file; one line per tab (and Models view) and width, and the views compared.
           for w in 390 1024; do for t in signals regime outlook chart models models-week models-month models-quarter heatseeker tradedesk cosmos news takefive edgelab crypto; do
             grep -q "copy image ${t} at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image ${t} at ${w}px did not run"; fail=1; }
-          done; grep -q "copy image models views at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image models views at ${w}px did not run"; fail=1; }; done ;; esac
+          done; grep -q "copy image models views at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image models views at ${w}px did not run"; fail=1; }; done
+          # The same pictures on WebKit (Safari's engine), a handful of cards at 390 px.
+          grep -qE "^(PASS|FAIL) copy image on WebKit at 390px:" "$SCAN_LOG" || { echo "FAIL copy image on WebKit did not run"; grep "copy image on WebKit" "$SCAN_LOG" || true; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,W9W,*)
           # Copy image on the Workspace (Part W9, its own runner): every panel of each preset board at 390 and 1024 px (the
           # header button and the board's Image list), and every other panel type added to a board at 1024 px.

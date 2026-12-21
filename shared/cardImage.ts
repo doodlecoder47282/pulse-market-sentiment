@@ -180,6 +180,8 @@ export function cardImageTextLines(text: string, cols: number, maxLines: number)
 export const CARD_IMAGE_SAID = {
   copied: "Image copied",
   shared: "Image ready to share",
+  /** The share sheet was closed without sharing: nothing was handed over. */
+  closed: "Share closed",
   saved: "Image saved",
   shown: "Image ready: press and hold it to copy",
   failed: "Image not made",

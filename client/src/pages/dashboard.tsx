@@ -860,8 +860,7 @@ export default function Dashboard() {
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}
           <TabsContent value="cosmos" className="space-y-6">
             {/* Copy image (owner, 2026-12-13): a tab with no Customize stack lists its cards here. */}
-            <TabImageBar tab="cosmos" />
-            <Suspense fallback={null}><TabHeadline tab="cosmos" /></Suspense>
+            <Suspense fallback={null}><TabHeadline tab="cosmos" aside={<TabImageBar tab="cosmos" />} /></Suspense>
             <ErrorBoundary label="Cosmos Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <CosmosPanelLazy />
@@ -871,8 +870,7 @@ export default function Dashboard() {
 
           {/* ── News tab ── */}
           <TabsContent value="news" className="space-y-6">
-            <TabImageBar tab="news" />
-            <Suspense fallback={null}><TabHeadline tab="news" /></Suspense>
+            <Suspense fallback={null}><TabHeadline tab="news" aside={<TabImageBar tab="news" />} /></Suspense>
             <ErrorBoundary label="News Panel">
               <NewsPanel />
             </ErrorBoundary>
@@ -880,8 +878,7 @@ export default function Dashboard() {
 
           {/* ── Take Five tab ── */}
           <TabsContent value="takefive" className="space-y-6">
-            <TabImageBar tab="takefive" />
-            <Suspense fallback={null}><TabHeadline tab="takefive" /></Suspense>
+            <Suspense fallback={null}><TabHeadline tab="takefive" aside={<TabImageBar tab="takefive" />} /></Suspense>
             <ErrorBoundary label="Take Five">
               <TakeFive mode="embedded" />
             </ErrorBoundary>
@@ -889,21 +886,19 @@ export default function Dashboard() {
 
           {/* ── Edge Lab tab ── */}
           <TabsContent value="edgelab" className="space-y-6">
-            <TabImageBar tab="edgelab" />
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="price and option-chain data" />
             <ErrorBoundary label="Edge Lab">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading edge lab…</p><PanelSkeleton variant="card" /></div>}>
-                <EdgeLabPanel />
+                <EdgeLabPanel imageButton={<TabImageBar tab="edgelab" />} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>
 
           {/* ── Crypto tab (lazy) ── */}
           <TabsContent value="crypto" className="space-y-6">
-            <TabImageBar tab="crypto" />
             <ErrorBoundary label="Crypto">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading digital assets…</p><PanelSkeleton variant="list" /></div>}>
-                <CryptoPanel />
+                <CryptoPanel imageButton={<TabImageBar tab="crypto" />} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>

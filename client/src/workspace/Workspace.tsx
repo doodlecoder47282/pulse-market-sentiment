@@ -559,6 +559,13 @@ function PanelCard(props: {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   // Copy image: this panel's Copy for AI entries (the text fallback).
   const aiTrack = useRef<AiCardTrackMap>(panelTrack(panel.id));
+  // The board's Image list reads it by id while the panel is drawn; a panel taken off the board (or a board switched
+  // away) is forgotten, so the map never keeps a removed panel's entries.
+  useEffect(() => {
+    const id = panel.id, t = aiTrack.current;
+    PANEL_TRACKS.set(id, t);
+    return () => { if (PANEL_TRACKS.get(id) === t) PANEL_TRACKS.delete(id); };
+  }, [panel.id]);
   const onScreen = useOnScreen(bodyRef);
   const [editPin, setEditPin] = useState(false);
   const [pinText, setPinText] = useState(panel.pin ?? "");

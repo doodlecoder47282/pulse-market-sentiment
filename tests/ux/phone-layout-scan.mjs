@@ -6590,7 +6590,7 @@ const W9_KEEP = { "signals:card-image-signals-tide-flow-tide": "flow-tide", "cha
   "workspace:type-ticker-flow": "type-ticker-flow", "workspace:type-whale-flow": "type-whale-flow", "workspace:type-desk-sizer": "type-desk-sizer" };
 const w9Rows = [];
 // Runs in the page: strings that only the card asked for holds (its heading and its longest short texts).
-function w9CardStrings([kind, tab, id]) {
+function w9CardStrings([kind, tab, id, what]) {
   let nodes = [];
   if (kind === "stack") {
     const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
@@ -6605,6 +6605,8 @@ function w9CardStrings([kind, tab, id]) {
   // A panel off screen is paused (the list brings it on screen before its picture): nothing to compare it with yet.
   else if (kind === "ws") { const b = document.querySelector(`[data-testid="ws-panel-body-${id}"]`); nodes = b && !b.querySelector('[data-testid="ws-panel-paused"]') ? Array.from(b.children) : []; }
   else if (kind === "details") { const btn = document.querySelector(`[data-testid="${id}"]`); const c = btn && btn.closest("[data-card]"); nodes = c ? [c] : []; }
+  // The caveats the card marks (data-bc-image-caveat: "not a forecast"), which its picture must keep.
+  if (what === "caveats") return nodes.flatMap((n) => Array.from(n.querySelectorAll("[data-bc-image-caveat]"))).map((e) => (e.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const out = [];
   const seen = new Set();
   for (const n of nodes) {
@@ -6651,6 +6653,7 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   await p.mouse.move(1, 1).catch(() => {});
   await p.waitForTimeout(150);
   const want = await p.evaluate(w9CardStrings, [kind, tab === "models-week" ? "models" : tab, id]).catch(() => []);
+  const caveats = await p.evaluate(w9CardStrings, [kind, tab === "models-week" ? "models" : tab, id, "caveats"]).catch(() => []);
   const dl = p.waitForEvent("download", { timeout: 90000 }).catch(() => null);
   const t0 = Date.now();
   let saidSel = null;
@@ -6673,6 +6676,14 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   if (png && png.w < 700) why.push(`only ${png.w} px wide`);
   if (r && !r.error && !(r.share >= 0.015 && r.colors >= 4)) why.push(`blank: ${(r.share * 100).toFixed(1)}% drawn, ${r.colors} colours`);
   if (r && r.corner && r.corner[0] + r.corner[1] + r.corner[2] > 120) why.push("the ground is not dark");
+  // Readable in a chat (owner, 2026-12-20: the pictures are read in Discord at about 550 px wide): the card's body text
+  // (the size four fifths of its letters are at or above) is at least 11 px there.
+  if (h && !h.fallback && h.text550 && !(h.text550.body >= 11)) why.push(`body text ${h.text550.body} px at 550 px wide (smallest ${h.text550.min} px; ${h.reflowed ? "laid out at a chat's width" : "drawn as it stands"})`);
+  // A caveat that qualifies the card's numbers is never cut: each one the card marks is in the picture, on the card
+  // or drawn in the frame under it.
+  const lostCaveats = caveats.filter((c) => !(h?.caveats ?? []).includes(c));
+  const frameCaveats = (h?.caveatsInFrame ?? []).filter((c) => !texts.some((t) => c.startsWith(t) || t.startsWith(c.split(" ").slice(0, 3).join(" "))));
+  if (h && !h.fallback && (lostCaveats.length || frameCaveats.length)) why.push(`caveat cut: ${JSON.stringify([...lostCaveats, ...frameCaveats])}`);
   if (h?.fallback) why.push(`the text fallback (${h.reason}; captured ${JSON.stringify(h.nodes ?? [])})`);
   const texts = h?.texts ?? [];
   const all = texts.join(" \n ");
@@ -6680,8 +6691,12 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   if (h && !/As of \d{1,2}:\d{2} (AM|PM) ET, [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(all)) why.push("no Eastern time with the full date and year");
   if (h && !(texts.includes("BATCAVE") && texts.some((t) => /Not financial advice\.$/.test(t)))) why.push("no wordmark and notice");
   if (h && !texts.includes("SAMPLE DATA")) why.push("no sample data ribbon on the demo edition");
-  const banned = texts.filter((t) => W6_BANNED.test(t));
-  if (banned.length) why.push(`banned word around the card: ${banned.join(" | ")}`);
+  // Our own words only: the frame (time, ribbon, wordmark, source, notice, cut pill) and the status line. The card's name
+  // and ticker in the header come from the page (a coin's name, a headline) and are the person's content, not ours.
+  const pageWords = new Set([h?.title, h?.ticker, h?.ticker ? String(h.ticker).toUpperCase() : null].filter(Boolean).map((x) => String(x).replace(/\s+/g, " ").trim()));
+  const ownTexts = h?.fallback ? texts.filter((t) => /^(As of |BATCAVE$|SAMPLE DATA$|Continues in the app$)|Not financial advice\.$/.test(t)) : texts.filter((t) => !pageWords.has(t.replace(/\s+/g, " ").trim()));
+  const banned = [...ownTexts, ...(said?.text ? [said.text] : [])].filter((t) => W6_BANNED.test(t));
+  if (banned.length) why.push(`banned word in our own frame or status words: ${banned.join(" | ")}`);
   const nodeText = (h?.nodeText || "").replace(/\s+/g, " ").toLowerCase();
   // Strings read on the page just before the press; a clock that ticks between may miss one of three.
   const missing = want.filter((s) => !nodeText.includes(s.replace(/\s+/g, " ").toLowerCase()));
@@ -6695,7 +6710,8 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   if (buf && keep) writeFileSync(`${OUT}/40-copy-image-${tab.startsWith("models") ? "models" : tab}-${keep}-${width}.png`, buf);
   return { tab, width, id, title, ok: why.length === 0, why, ms, bytes: buf?.length ?? 0, png, share: r?.share ?? null, colors: r?.colors ?? null, nodeBanned, want,
     hash: w9Hash(buf), nodeText: h?.nodeText ?? "", viewText: (h?.nodeText ?? "").replace(/\s+/g, " ").slice(0, 400),
-    facts: h ? { width: h.width, height: h.height, scale: h.scale, cardWidth: h.cardWidth, cardHeight: h.cardHeight, cut: h.cut, fallback: h.fallback, fonts: h.fonts, skipped: h.skipped, ms: h.ms, outcome: h.outcome } : null, buf: keep ? null : buf };
+    facts: h ? { width: h.width, height: h.height, scale: h.scale, cardWidth: h.cardWidth, cardHeight: h.cardHeight, cut: h.cut, fallback: h.fallback, fonts: h.fonts, skipped: h.skipped, ms: h.ms, outcome: h.outcome,
+      reflowed: h.reflowed, charts: h.charts, text550: h.text550, caveats: h.caveats, caveatsInFrame: h.caveatsInFrame } : null, buf: keep ? null : buf };
 }
 // CI's headless Chromium refuses the image clipboard and has no share sheet; both are made to say so here, whatever
 // the runner's build, so every picture comes down as a file to be read back.
@@ -6748,8 +6764,8 @@ const W9_TAB_RUNS = ["signals", "regime", "outlook", "chart", "models", "models-
 const W9_PRESETS = ["gex-sniper", "confluence", "flow", "mag7-premium"];
 // Cards found on a tab beyond its stack (the "tab-" entries) pressed per run, so a long tab stays inside the shard's time.
 const W9_TAB_CAP = 24;
-async function w9Open(vp, tab) {
-  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+async function w9Open(vp, tab, browser = b) {
+  const ctx = await browser.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W9_QUICK);
   const p = await ctx.newPage();
   p.setDefaultTimeout(45000);
@@ -6926,7 +6942,7 @@ for (const width of [390, 1024]) {
       for (const r of rows) { delete r.buf; delete r.keepBuf; delete r.nodeText; w9Rows.push({ ...r, run: label }); }
       const kb = (r) => `${Math.round(r.bytes / 1024)} KB`;
       console.log(`${ok ? "PASS" : "FAIL"} copy image ${label} at ${width}px: ${okN} of ${rows.length} pictures good (${offered} offered); cards ${rows.map((r) => r.id).join(", ")}; largest ${biggest ? `${biggest.id} ${kb(biggest)} ${biggest.png ? `${biggest.png.w} by ${biggest.png.h}` : ""}` : "none"}; slowest ${Math.max(0, ...rows.map((r) => r.ms))} ms; problems ${small.length}`);
-      for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.id} "${r.title}": ${kb(r)}${r.png ? ` ${r.png.w}x${r.png.h}` : ""}, drawn ${r.share != null ? (r.share * 100).toFixed(1) : "?"}%, ${r.ms} ms${r.facts ? `, card ${r.facts.cardWidth}x${r.facts.cardHeight} at ${r.facts.scale}x${r.facts.cut ? ", cut" : ""}, fonts ${r.facts.fonts?.embedded?.length ?? 0} in (${(r.facts.fonts?.missing ?? []).join(", ") || "none out"}), ${r.facts.skipped} left out` : ""}${r.states ? `, states ${r.states.join(" then ")}` : ""}${r.nodeBanned ? `, card text holds "${r.nodeBanned}"` : ""}${r.why.length ? ` :: ${r.why.join("; ")}` : ""}`);
+      for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.id} "${r.title}": ${kb(r)}${r.png ? ` ${r.png.w}x${r.png.h}` : ""}, drawn ${r.share != null ? (r.share * 100).toFixed(1) : "?"}%, ${r.ms} ms${r.facts ? `, card ${r.facts.cardWidth}x${r.facts.cardHeight} at ${r.facts.scale}x${r.facts.cut ? ", cut" : ""}, fonts ${r.facts.fonts?.embedded?.length ?? 0} in (${(r.facts.fonts?.missing ?? []).join(", ") || "none out"}), ${r.facts.skipped} left out, ${r.facts.reflowed ? `laid out at a chat's width (${r.facts.charts} charts redrawn)` : "as drawn"}, text at 550 px: body ${r.facts.text550?.body ?? "?"} px, smallest ${r.facts.text550?.min ?? "?"} px${r.facts.caveatsInFrame?.length ? `, caveat under the card: ${r.facts.caveatsInFrame.join(" / ")}` : ""}` : ""}${r.states ? `, states ${r.states.join(" then ")}` : ""}${r.nodeBanned ? `, card text holds "${r.nodeBanned}"` : ""}${r.why.length ? ` :: ${r.why.join("; ")}` : ""}`);
       for (const x of small) console.log(`  problem: ${x}`);
       if (!ok) failed = true;
       await closeCtx(ctx);
@@ -6939,6 +6955,44 @@ for (const width of [390, 1024]) {
     const distinct = new Set(got.map(([, t]) => t)).size === got.length && got.length === views.length;
     console.log(`${distinct ? "PASS" : "FAIL"} copy image models views at ${width}px: the model view's picture on ${got.length} of ${views.length} views, each its own (${views.map(([v, t]) => `${v}: ${t ? JSON.stringify(t.slice(0, 60)) : "none"}`).join("; ")})`);
     if (!distinct) failed = true;
+  }
+}
+// Safari and the iPhone (review of #383): the same pictures on WebKit for a handful of cards: Flow Tide (an SVG chart,
+// its Details-row button), the price chart (a canvas chart), the Greek heatmap (a table) and the Models view (a long
+// card cut at its key part), at 390 px. A blank, tainted or fallback picture fails, as on Chromium. CI installs WebKit
+// for this shard only; where it is not installed the line says so (SKIP) and the step's own check fails.
+if (PARTS.has("W9")) {
+  let wk = null;
+  try { const pw = await import("playwright"); wk = await pw.webkit.launch(); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
+  if (wk) {
+    const width = 390, rows = [];
+    for (const [tab, ids] of [["signals", ["flow-tide"]], ["chart", ["chart-price"]], ["heatseeker", ["heat-grid"]], ["models", ["models-view"]]]) {
+      let ctx;
+      try {
+        const o = await w9Open({ width, height: 844 }, tab, wk); ctx = o.ctx; const p = o.p;
+        await w9NoClipboard(p);
+        if (tab === "signals") {
+          const id = "card-image-signals-tide-flow-tide";
+          const btn = p.locator(`[data-testid="${id}"]`).first();
+          await btn.scrollIntoViewIfNeeded().catch(() => {});
+          await p.waitForTimeout(2000);
+          rows.push(await w9Press(p, { tab: "webkit-signals", width, kind: "details", id, keepId: "flow-tide", title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } }));
+        } else {
+          const s2 = await w9Stack(p, tab, width, `webkit-${tab}`, (it) => ids.includes(it.id));
+          rows.push(...s2.rows);
+        }
+      } catch (e) { rows.push({ tab: `webkit-${tab}`, width, id: tab, title: tab, ok: false, why: [String(e?.message || e).split("\n")[0]], bytes: 0, ms: 0 }); }
+      if (ctx) await closeCtx(ctx);
+    }
+    await wk.close().catch(() => {});
+    for (const r of rows) {
+      if (r.buf) writeFileSync(`${OUT}/40-copy-image-webkit-${String(r.tab).replace(/^webkit-/, "")}-${String(r.id).slice(0, 30)}-${width}.png`, r.buf);
+      delete r.buf; delete r.keepBuf; delete r.nodeText; w9Rows.push({ ...r, run: "webkit" });
+    }
+    const ok = rows.length === 4 && rows.every((r) => r.ok);
+    console.log(`${ok ? "PASS" : "FAIL"} copy image on WebKit at ${width}px: ${rows.filter((r) => r.ok).length} of ${rows.length} pictures good (Flow Tide, the price chart, the Greek heatmap, the Models view)`);
+    for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.tab} ${r.id}: ${Math.round((r.bytes || 0) / 1024)} KB${r.png ? ` ${r.png.w}x${r.png.h}` : ""}${r.facts ? `, ${r.facts.reflowed ? "reflowed" : "as drawn"}, text at 550 px: body ${r.facts.text550?.body ?? "?"} px, smallest ${r.facts.text550?.min ?? "?"} px` : ""}${r.why?.length ? ` :: ${r.why.join("; ")}` : ""}`);
+    if (!ok) failed = true;
   }
 }
 if (PARTS.has("W9") || PARTS.has("W9W")) writeFileSync(`${OUT}/40-copy-image${PARTS.has("W9W") && !PARTS.has("W9") ? "-workspace" : ""}.json`, JSON.stringify(w9Rows, null, 1));

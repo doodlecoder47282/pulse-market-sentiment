@@ -7,7 +7,7 @@
 //     of their Details row, inside the row's own height.
 // The capture is client/src/lib/cardImage.ts, loaded only when a button is pressed; the hand-over (clipboard, share
 // sheet, download, or press and hold in the iPhone app) is client/src/lib/imageHandOff.ts, started in the click itself.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { Image as ImageIcon, Loader2, X } from "lucide-react";
 import { handOverImage, SHARE_SAID, type ShareOutcome } from "@/lib/imageHandOff";
 import { useIsDemo } from "@/lib/useEdition";
@@ -119,6 +119,18 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [list]);
   const open = () => { if (list) { setList(null); return; } try { setList(entries(box.current)); } catch { setList([]); } };
+  // A menu's keys: the first card takes the focus when the list opens; the arrows, Home and End move between cards.
+  const menu = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (list?.length) menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true }); }, [list]);
+  const keys = (e: RKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []);
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === "ArrowDown" ? (at + 1) % items.length : e.key === "ArrowUp" ? (at <= 0 ? items.length - 1 : at - 1) : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : null;
+    if (to == null) return;
+    e.preventDefault();
+    items[to].focus();
+  };
   return (
     <span ref={box} className="relative inline-flex" data-bc-image-skip="">
       <button type="button" onClick={open} disabled={busy} aria-haspopup="menu" aria-expanded={!!list} data-testid={`widgets-image-${tab}`}
@@ -128,12 +140,12 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
         Image
       </button>
       {list && (
-        <div role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`}
+        <div ref={menu} onKeyDown={keys} role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`}
           className="absolute right-0 top-full z-40 mt-1 max-h-[60vh] w-[min(320px,calc(100vw-32px))] overflow-y-auto rounded-lg border border-border/60 bg-background p-1 shadow-xl">
           <p className="px-2 py-1.5 text-[13px] text-muted-foreground">Copy a card as an image</p>
           {list.length === 0 && <p className="px-2 py-1.5 text-[13px] text-muted-foreground">No card is drawn yet.</p>}
           {list.map((e) => (
-            <button key={e.id} type="button" role="menuitem" data-testid={`widgets-image-item-${e.id}`}
+            <button key={e.id} type="button" role="menuitem" tabIndex={-1} data-testid={`widgets-image-item-${e.id}`}
               onClick={(ev) => { setList(null); run(e.source, ev.currentTarget); }}
               className={`flex min-h-[44px] w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-foreground/90 transition hover:bg-muted/30 lg:min-h-[36px] ${e.inner ? "pl-6 text-muted-foreground" : ""}`}>
               <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -150,8 +162,11 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
 
 /** A card's own name inside a stack card: its first heading, else its id in words. */
 export function innerCardTitle(el: HTMLElement): string {
-  const h = el.querySelector("h1, h2, h3, h4, .bc-poster, [data-card-title]");
-  const t = (h?.textContent ?? "").replace(/\s+/g, " ").trim();
+  // A name the card gives itself first (data-card-title="Headlines"), else its first heading as drawn: innerText keeps
+  // the gap between a heading's parts ("FED" and "1 story" are two lines, not "FED1 story").
+  const named = el.querySelector<HTMLElement>("[data-card-title]");
+  const h = named ?? el.querySelector<HTMLElement>("h1, h2, h3, h4, .bc-poster");
+  const t = ((named?.getAttribute("data-card-title") || "") || (h?.innerText ?? h?.textContent ?? "")).replace(/\s+/g, " ").trim();
   if (t && t.length <= 60) return t;
   const id = el.getAttribute("data-card");
   if (id) return id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -215,7 +230,9 @@ export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement)
   const kept: HTMLElement[] = [];
   for (const el of all) {
     if (kept.some((k) => k.contains(el))) continue;
-    if (el.getBoundingClientRect().height > tall && all.some((o) => o !== el && el.contains(o))) continue;
+    // A whole tab drawn in one box, or a box that groups cards (data-bc-image-group: Edge Lab's briefing and panels), is
+    // offered card by card at every width, so the list is the same on a phone and a desktop.
+    if ((el.hasAttribute("data-bc-image-group") || el.getBoundingClientRect().height > tall) && all.some((o) => o !== el && el.contains(o))) continue;
     kept.push(el);
   }
   // A tab drawn in its own style with no card box (Take Five): its sections, the panel's drawn children.
@@ -244,14 +261,15 @@ export function discoveredEntries(root: HTMLElement | null, skip?: (el: HTMLElem
 }
 
 /**
- * Copy image for a tab with no Customize stack (Cosmos, News, Take Five, Edge Lab, Crypto): one "Image" button at the
- * top right of the tab, listing every card the tab draws now.
+ * Copy image for a tab with no Customize stack (Cosmos, News, Take Five, Edge Lab, Crypto): one "Image" button listing
+ * every card the tab draws now. It sits in a row the tab already has (the tab's headline, the first card's heading),
+ * so it takes no row of its own and nothing under it moves.
  */
 export function TabImageBar({ tab }: { tab: string }) {
   return (
-    <div className="flex justify-end" data-bc-image-skip="" data-testid={`tab-image-bar-${tab}`}>
+    <span className="inline-flex shrink-0" data-bc-image-skip="" data-testid={`tab-image-bar-${tab}`}>
       <CardImageMenu tab={tab} toolClass="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]"
         entries={(self) => discoveredEntries((self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null, undefined, tab)} />
-    </div>
+    </span>
   );
 }

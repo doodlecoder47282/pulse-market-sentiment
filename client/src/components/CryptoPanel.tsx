@@ -535,7 +535,7 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
 
 // ─── main panel ─────────────────────────────────────────────────────────
 
-export default function CryptoPanel() {
+export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode } = {}) {
   const [view, setView] = useState<"feed" | "signals">("feed");
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -566,9 +566,12 @@ export default function CryptoPanel() {
     <div className="space-y-4" data-testid="crypto-panel">
       {/* Majors: BTC, ETH, SOL and LTC over the next day, week, month and 3 months (shared/coinProjection.ts) */}
       <section className="space-y-2" data-testid="crypto-majors" aria-labelledby="crypto-majors-heading">
-        <div>
-          <h2 id="crypto-majors-heading" className="text-lg font-semibold tracking-tight text-foreground">Majors</h2>
-          <p className="break-words text-[12px] text-muted-foreground" data-testid="crypto-majors-subtitle">Bitcoin, Ether, Solana and Litecoin. {MAJORS_SUBTITLE}</p>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 id="crypto-majors-heading" className="text-lg font-semibold tracking-tight text-foreground">Majors</h2>
+            <p className="break-words text-[12px] text-muted-foreground" data-testid="crypto-majors-subtitle">Bitcoin, Ether, Solana and Litecoin. {MAJORS_SUBTITLE}</p>
+          </div>
+          {imageButton}
         </div>
         <CoinProjectionCard />
       </section>

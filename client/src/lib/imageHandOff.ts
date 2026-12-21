@@ -9,7 +9,7 @@
 import { isNativeApp } from "@/lib/queryClient";
 import { CARD_IMAGE_SAID } from "@shared/cardImage";
 
-export type ShareOutcome = "copied" | "shared" | "saved" | "shown" | "failed";
+export type ShareOutcome = "copied" | "shared" | "closed" | "saved" | "shown" | "failed";
 /** The short line said after each outcome. */
 export const SHARE_SAID: Record<ShareOutcome, string> = CARD_IMAGE_SAID;
 
@@ -63,8 +63,8 @@ export async function handOverImage(made: Promise<MadeImage>, show?: (url: strin
       return end("shared");
     }
   } catch (e) {
-    // The person closed the share sheet: the image was ready and nothing else is wanted.
-    if ((e as { name?: string } | null)?.name === "AbortError") return end("shared");
+    // The person closed the share sheet without sharing: nothing was handed over, and nothing else is wanted.
+    if ((e as { name?: string } | null)?.name === "AbortError") return end("closed");
   }
   try {
     if (native && show) { show(URL.createObjectURL(png)); return end("shown"); }
