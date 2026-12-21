@@ -68,3 +68,9 @@
 @media (min-width: 640px) and (max-width: 1023px) {
   .batcave-shell main { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* The 0DTE Greek map on a Workspace board at least 1,100 px wide (owner review 2026-12-20, R-W12): the price's three
+   levels and its four totals stack in the narrow left column (Heatseeker.tsx HeatWhole), so the strike grid beside them
+   gets the width and a screenful of strikes. */
+[data-heat-split] [data-testid="heatseeker-levels"] { grid-template-columns: minmax(0, 1fr); }
+[data-heat-split] [data-testid="heatseeker-totals"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -3364,7 +3364,9 @@ function wsMeasure(own) {
       x: d("x"), y: d("y"), w: d("w"), h: d("h"), minW, minH, pxW: Math.round(r.width), pxH: Math.round(r.height), minPxW: Math.round(minPxW), minPxH: Math.round(minPxH),
       top: r.top + scrollY, left: r.left, bottom: r.bottom + scrollY, right: r.right,
       // On the phone a panel is as tall as its content (capped), so only its width is held to the grid there.
-      sizeOk: cols === 1 ? r.width >= gridW - 1.5 : d("w") >= minW && d("h") >= minH && r.width >= minPxW - 1.5 && r.height >= minPxH - 1.5,
+      // A card drawn only as tall as its content (R-W1, data-fit-content) keeps its place: the place is measured then.
+      sizeOk: cols === 1 ? r.width >= gridW - 1.5 : d("w") >= minW && d("h") >= minH && r.width >= minPxW - 1.5 && (s.getAttribute("data-fit-content") === "1" ? rowPx * d("h") + gap * (d("h") - 1) : r.height) >= minPxH - 1.5,
+      fitContent: s.getAttribute("data-fit-content") === "1",
       onScreen: s.getAttribute("data-on-screen") === "1", paused: !!s.querySelector('[data-testid="ws-panel-paused"]'),
       head: shownText(s.querySelector("header")), body: shownText(body), bodyOverflowX: body ? body.scrollWidth - body.clientWidth : 0,
       slot: !!s.querySelector('[data-testid="ws-slot"]'),
@@ -3651,7 +3653,9 @@ if (PARTS.has("W")) for (const vp of [{ width: 1920, height: 1080 }, { width: 14
       await p.waitForTimeout(800);
       const f = await p.evaluate(() => {
         const r = document.querySelector('[data-testid="ws-root"]'), g = document.querySelector('[data-testid="ws-grid"]').getBoundingClientRect();
-        const panels = Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((x) => ({ id: x.getAttribute("data-panel-id"), key: x.getAttribute("data-panel-key"), h: Math.round(x.getBoundingClientRect().height), min: Number(x.getAttribute("data-min-px")) }));
+        // The panel's place on the grid (a card drawn only as tall as its content keeps it: R-W1, data-fit-content).
+        const placePx = (x) => { const d = (k) => Number(x.getAttribute(`data-${k}`)); return d("row-px") * d("h") + d("gap") * (d("h") - 1); };
+        const panels = Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((x) => ({ id: x.getAttribute("data-panel-id"), key: x.getAttribute("data-panel-key"), h: Math.round(x.getAttribute("data-fit-content") === "1" ? placePx(x) : x.getBoundingClientRect().height), min: Number(x.getAttribute("data-min-px")) }));
         return { fit: r.getAttribute("data-fit"), taller: r.getAttribute("data-fit-taller") === "1", chip: !!document.querySelector('[data-testid="ws-fit-taller"]'), row: Number(r.getAttribute("data-row-px")), bottom: Math.round(g.bottom), vh: innerHeight, panels, overflowX: document.documentElement.scrollWidth - innerWidth };
       });
       const short = f.panels.filter((x) => x.h < x.min - 1);
@@ -3743,6 +3747,125 @@ if (PARTS.has("W")) try {
   if (!ok) failed = true;
   await closeCtx(ctx);
 } catch (e) { failed = true; console.log("FAIL workspace saving states at 1024px: " + String((e && e.message) || e).split("\n")[0]); }
+// Owner review 2026-12-20 at 1440 x 900 (R-W7, R-W1):
+// - a drag: GEX Sniper's first heat map dropped on the first price chart; the panels it does not land on keep their
+//   places and the board grows no taller (it used to send the panels under it down the board);
+// - Add panel: the list in coloured groups, one per home tab; a new panel lands at the top of the board in view;
+// - every panel type on a board, every minimise or collapse control inside each clicked: no card stands more than
+//   56 px taller than its content (an empty backdrop), and each folded card says so (data-fit-content).
+if (PARTS.has("W")) {
+  let ctx = null;
+  const W = 1440;
+  try {
+    const o = await wsOpen({ width: W, height: 900 });
+    ctx = o.ctx;
+    const p = o.p;
+    // The drag.
+    try {
+      await wsPick(p, "preset-gex-sniper");
+      await p.evaluate(() => window.scrollTo(0, 0));
+      const s0 = await wsPanelState(p);
+      const g = await p.evaluate(() => { const el = document.querySelector('[data-testid="ws-grid"]'); const r = el.getBoundingClientRect(); const pn = document.querySelector('[data-testid="ws-panel"]'); return { w: r.width, cols: Number(document.querySelector('[data-testid="ws-root"]').getAttribute("data-cols")), gap: Number(pn.getAttribute("data-gap")) }; });
+      const step = (g.w - g.gap * (g.cols - 1)) / g.cols + g.gap;
+      const from = s0.find((x) => x.id === "gs-3"), onto = s0.find((x) => x.id === "gs-1");
+      const hb = await p.locator('[data-testid="ws-panel-handle-gs-3"]').boundingBox();
+      const sx = hb.x + Math.min(40, hb.width / 2), sy = hb.y + hb.height / 2;
+      await p.mouse.move(sx, sy);
+      await p.mouse.down();
+      const dx = (onto.x - from.x) * step;
+      for (let k = 1; k <= 8; k++) { await p.mouse.move(sx + (dx * k) / 8, sy); await p.waitForTimeout(40); }
+      await p.mouse.up();
+      await p.waitForTimeout(500);
+      const s1 = await wsPanelState(p);
+      const moved = s1.find((x) => x.id === "gs-3"), hit = s1.find((x) => x.id === "gs-1");
+      const kept = ["gs-2", "gs-4", "gs-5"].filter((id) => { const a = s0.find((x) => x.id === id), b2 = s1.find((x) => x.id === id); return a && b2 && a.x === b2.x && a.y === b2.y; });
+      const rows0 = Math.max(...s0.map((x) => x.y + x.h)), rows1 = Math.max(...s1.map((x) => x.y + x.h));
+      const okD = moved.x === onto.x && moved.y === onto.y && kept.length === 3 && hit.y === onto.y && rows1 <= rows0 && !wsOverlap(s1);
+      console.log(`${okD ? "PASS" : "FAIL"} workspace drag keeps the others in place at ${W}px: gs-3 (heat map) ${from.x},${from.y} -> ${moved.x},${moved.y}; gs-1 (price chart) it landed on ${onto.x},${onto.y} -> ${hit.x},${hit.y}; untouched panels in place ${kept.length} of 3 (${kept.join(", ")}); board rows ${rows0} -> ${rows1}; overlap ${wsOverlap(s1) ?? "none"}`);
+      if (!okD) failed = true;
+    } catch (e) { failed = true; console.log(`FAIL workspace drag keeps the others in place at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
+    // Add panel: coloured groups; a new panel at the top, in view.
+    try {
+      await wsPick(p, "preset-gex-sniper");
+      await p.click('[data-testid="ws-board-menu"]');
+      await p.click('[data-testid="ws-board-reset"]');
+      await p.click('[data-testid="ws-board-reset-confirm"]');
+      await p.waitForTimeout(400);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.click('[data-testid="ws-add"]');
+      const groups = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-add-group"]')).map((gq) => {
+        const btn = gq.querySelector('button[data-testid^="ws-add-"]');
+        return { home: gq.getAttribute("data-home"), n: gq.querySelectorAll('button[data-testid^="ws-add-"]').length, edge: btn ? getComputedStyle(btn).borderLeftColor : "", width: btn ? parseFloat(getComputedStyle(btn).borderLeftWidth) : 0 };
+      }));
+      const colours = new Set(groups.map((x) => x.edge)).size;
+      await p.click('[data-testid="ws-add-game-plan"]');
+      await p.waitForTimeout(1500);
+      const s2 = await wsPanelState(p);
+      const added = s2.find((x) => x.key === "game-plan");
+      const view = added ? await p.evaluate((id) => { const r = document.querySelector(`[data-panel-id="${id}"]`).getBoundingClientRect(); return { top: Math.round(r.top), vh: innerHeight }; }, added.id) : null;
+      const okA = groups.length >= 6 && colours >= 6 && groups.every((x) => x.width >= 2) && !!added && added.y === 0 && !!view && view.top >= -2 && view.top < view.vh && !wsOverlap(s2);
+      console.log(`${okA ? "PASS" : "FAIL"} workspace new panel near the top at ${W}px: the list in ${groups.length} groups (${groups.map((x) => `${x.home} ${x.n}`).join(", ")}), ${colours} edge colours; Game plan placed at ${added ? `${added.x},${added.y} ${added.w}x${added.h}` : "nowhere"}, its top ${view ? view.top : "?"} px in a ${view ? view.vh : "?"} px window; overlap ${wsOverlap(s2) ?? "none"}`);
+      if (!okA) failed = true;
+    } catch (e) { failed = true; console.log(`FAIL workspace new panel near the top at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
+    // Every panel type, collapsed.
+    try {
+      await p.click('[data-testid="ws-add"]').catch(() => {});
+      const keys = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-add-groups"] button[data-testid^="ws-add-"]')).map((x) => x.getAttribute("data-testid").slice("ws-add-".length)));
+      await p.click('[data-testid="ws-add-close"]').catch(() => {});
+      const all = [];
+      for (let i = 0; i < keys.length; i += 20) {
+        const batch = keys.slice(i, i + 20);
+        await p.click('[data-testid="ws-board-menu"]');
+        await p.click('[data-testid="ws-board-new"]');
+        await p.fill('[data-testid="ws-name-input"]', `Collapse scan ${i / 20 + 1}`);
+        await p.click('[data-testid="ws-name-save"]');
+        await p.waitForTimeout(400);
+        for (const k of batch) {
+          await p.click('[data-testid="ws-add"]');
+          await p.click(`[data-testid="ws-add-${k}"]`);
+          await p.waitForTimeout(150);
+        }
+        const rows = await wsWhole(p, async () => {
+          const clicked = await p.evaluate(() => {
+            const n = {};
+            for (const s of Array.from(document.querySelectorAll('[data-testid="ws-panel"]'))) {
+              const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+              if (!body) continue;
+              const ctl = Array.from(body.querySelectorAll("button, [role=button]")).filter((b) => /\b(minimi[sz]e|collapse)\b/i.test(`${b.getAttribute("aria-label") || ""} ${b.getAttribute("title") || ""} ${b.textContent || ""}`) && b.getAttribute("aria-expanded") !== "false");
+              for (const b of ctl) b.click();
+              n[s.getAttribute("data-panel-id")] = ctl.length;
+            }
+            return n;
+          });
+          await p.waitForTimeout(1500);
+          return p.evaluate((clicked) => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((s) => {
+            const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+            const sr = s.getBoundingClientRect();
+            let low = body.getBoundingClientRect().top;
+            for (const d of Array.from(body.querySelectorAll("*"))) { const r = d.getBoundingClientRect(); if (r.width > 0 && r.height > 0) low = Math.max(low, r.bottom); }
+            const scrolls = body.scrollHeight > body.clientHeight + 2;
+            return {
+              id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), collapsed: clicked[s.getAttribute("data-panel-id")] || 0,
+              placeholder: !!body.querySelector("[data-ws-placeholder]"), errorCard: !!body.querySelector('[data-testid="error-boundary"], [role="alert"][data-error]'),
+              fit: s.getAttribute("data-fit-content") === "1", cardPx: Math.round(sr.height), empty: scrolls ? 0 : Math.max(0, Math.round(sr.bottom - low)),
+            };
+          }), clicked);
+        }, 6000);
+        all.push(...rows);
+      }
+      const drawn = all.filter((r) => !r.placeholder);
+      const bad = drawn.filter((r) => r.empty > 56);
+      const types = new Set(all.map((r) => r.key)).size;
+      const okC = types === keys.length && keys.length > 0 && bad.length === 0;
+      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${all.reduce((n, r) => n + r.collapsed, 0)} minimise or collapse controls clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
+      for (const r of all) console.log(`  ${r.empty > 56 && !r.placeholder ? "BAD " : "ok  "} ${r.key}: ${r.collapsed} folded, card ${r.cardPx} px, empty under content ${r.empty} px${r.fit ? ", drawn to its content" : ""}${r.placeholder ? ", not drawn yet" : ""}`);
+      if (!okC) failed = true;
+    } catch (e) { failed = true; console.log(`FAIL workspace collapse every panel type at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
+    await closeCtx(ctx);
+    ctx = null;
+  } catch (e) { failed = true; console.log(`FAIL workspace owner review checks at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
 if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsRows, null, 1));
 
 // ── Part W2: Customize on the fixed tabs (HMDI-3, docs/HMDI_FRAMEWORK.md section 4) ───────────────────────────

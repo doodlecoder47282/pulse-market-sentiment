@@ -403,7 +403,7 @@ test("preset phone orders follow section 8", () => {
   const g = presetBoard("gex-sniper")!;
   const d = boardLayout(g, "desktop");
   assert.deepEqual(g.panels.map((p) => [p.key, byId(d, p.id).x, byId(d, p.id).w]), [["price-chart", 0, 7], ["price-chart", 0, 7], ["gex-heatmap", 7, 5], ["gex-heatmap", 7, 5], ["greek-map", 0, 12]]);
-  assert.equal(totalRows(d), 32);
+  assert.equal(totalRows(d), 36, "the Greek map 18 rows tall (R-W12)");
 });
 
 test("ticker linking: a board panel follows the board unless pinned; market panels have none", () => {

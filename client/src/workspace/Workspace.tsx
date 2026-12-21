@@ -607,25 +607,51 @@ function PanelCard(props: {
   useEffect(() => {
     const body = bodyRef.current;
     if (!canFit || !body || typeof ResizeObserver === "undefined") { setFitPx(null); return; }
+    let raf = 0;
+    let watched: Element[] = [];
+    const ro = new ResizeObserver(() => schedule());
+    // The content's foot: the lowest bottom of the body's children, looking through a wrapper that fills the body (a
+    // card or a boundary drawn at full height holds the real content one level down, or more).
     const measure = () => {
+      raf = 0;
       if (body.querySelector("[data-ws-placeholder]")) { setFitPx(null); return; }
       const top = body.getBoundingClientRect().top - body.scrollTop;
+      let host: HTMLElement = body;
+      for (let k = 0; k < 6; k++) {
+        const kids = Array.from(host.children).filter((c) => (c as HTMLElement).getBoundingClientRect().height > 0) as HTMLElement[];
+        if (kids.length !== 1 || kids[0].getBoundingClientRect().bottom < body.getBoundingClientRect().bottom - 1) break;
+        host = kids[0];
+      }
       let bottom = 0;
-      for (const c of Array.from(body.children) as HTMLElement[]) {
+      const seen: Element[] = [body];
+      for (const c of Array.from(host.children) as HTMLElement[]) {
         const r = c.getBoundingClientRect();
         if (r.height <= 0 && r.width <= 0) continue;
+        seen.push(c);
         bottom = Math.max(bottom, r.bottom - top + (parseFloat(getComputedStyle(c).marginBottom) || 0));
       }
+      // Observed again only when the set changes: observing an element calls back at once, so doing it on every
+      // measure would measure every frame.
+      if (seen.length !== watched.length || seen.some((e, i) => e !== watched[i])) {
+        ro.disconnect();
+        for (const e of seen) ro.observe(e);
+        watched = seen;
+      }
+      if (host !== body) {
+        // The wrapper's own padding and border under its last child.
+        const cs = getComputedStyle(host);
+        bottom += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      }
       const content = Math.ceil(bottom);
-      setFitPx(content > 0 && content < bodyMax - 48 ? content : null);
+      const next = content > 0 && content < bodyMax - 48 ? content : null;
+      // 2 px either way is the same: the measure through a wrapper and around it can differ by a margin.
+      setFitPx((cur) => (cur != null && next != null && Math.abs(cur - next) <= 2 ? cur : next));
     };
-    const ro = new ResizeObserver(measure);
-    const watch = () => { ro.disconnect(); ro.observe(body); for (const c of Array.from(body.children)) ro.observe(c); };
-    watch();
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
     measure();
-    const mo = new MutationObserver(() => { watch(); measure(); });
-    mo.observe(body, { childList: true });
-    return () => { ro.disconnect(); mo.disconnect(); };
+    const mo = new MutationObserver(schedule);
+    mo.observe(body, { childList: true, subtree: true });
+    return () => { ro.disconnect(); mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, [canFit, bodyMax]);
   const style = phone
     ? { maxHeight: "80vh", ...(onScreen ? {} : { height: lastH ?? Math.min(heightPx, 480) }) }

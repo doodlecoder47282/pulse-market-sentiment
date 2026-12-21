@@ -181,7 +181,7 @@ export const PANELS: readonly PanelMeta[] = [
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
-  P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 14], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
+  P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
@@ -392,7 +392,8 @@ export const PRESETS: readonly Preset[] = [
       { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], phone: 2 },
       { key: "gex-heatmap", desktop: [7, 0, 5, 9], phone: 1 },
       { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], phone: 3 },
-      { key: "greek-map", desktop: [0, 18, 12, 14], phone: 4 },
+      // R-W12: taller, so the stacked map (levels left, strikes right) shows more strikes at once.
+      { key: "greek-map", desktop: [0, 18, 12, 18], phone: 4 },
     ],
   },
   {
