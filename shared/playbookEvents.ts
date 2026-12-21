@@ -37,9 +37,10 @@ export function releaseGroup(title: string, family: unknown): { key: string; lab
 /**
  * The HIGH-importance scheduled releases on one New York date, earliest first, one line per release.
  * Lower grades are left to the calendar: on an ordinary day they are weekly mortgage applications and the like.
+ * A row marked sample (the sample edition's fixture calendar) is labelled "(sample)".
  */
 export function eventsOnEtDate(
-  calendar: ReadonlyArray<{ kind?: unknown; title?: unknown; when?: unknown; whenLabel?: unknown; importance?: unknown; family?: unknown }> | null | undefined,
+  calendar: ReadonlyArray<{ kind?: unknown; title?: unknown; when?: unknown; whenLabel?: unknown; importance?: unknown; family?: unknown; sample?: unknown }> | null | undefined,
   dayIso: string,
 ): PlaybookEvent[] {
   const hits: Array<{ ev: PlaybookEvent; key: string; when: number }> = [];
@@ -51,7 +52,8 @@ export function eventsOnEtDate(
     const title = typeof e.title === "string" ? e.title.trim() : "";
     if (!title) continue;
     const g = releaseGroup(title, e.family);
-    hits.push({ ev: { kind, label: g.label, timeLabel: typeof e.whenLabel === "string" ? e.whenLabel : "" }, key: g.key, when: e.when });
+    // A sample-edition fixture row (server/sampleCalendars.ts) says so on the card.
+    hits.push({ ev: { kind, label: e.sample === true ? `${g.label} (sample)` : g.label, timeLabel: typeof e.whenLabel === "string" ? e.whenLabel : "" }, key: g.key, when: e.when });
   }
   hits.sort((a, b) => a.when - b.when);
   const seen = new Set<string>();
