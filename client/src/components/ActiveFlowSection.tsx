@@ -73,7 +73,7 @@ function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu,
           {(sub || tags) && <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">{sub}{tags}</div>}
           {/* A note that wraps inside the sticky column (an expiry today or tomorrow, closed or rolled): never wider than it. */}
           {note && <div className="mt-0.5 max-w-[11.5rem] whitespace-normal text-[11px] leading-snug text-muted-foreground">{note}</div>}
-          {/* On a phone the columns hidden there (side, open interest, time) read here, under the chip. */}
+          {/* On a phone the columns hidden there (premium, side, open interest, time) read here, under the chip. */}
           {phoneLine && <div className="mt-1 flex max-w-[13.5rem] flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-[12px] text-muted-foreground sm:hidden" data-testid="flow-phone-line">{phoneLine}</div>}
         </div>
       </div>
@@ -138,9 +138,9 @@ function AlertRows({ rows, nowMs, symbol, iso, all }: { rows: AlertRow[]; nowMs:
           <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
             <ContractCell symbol={symbol} type={a.type} strike={a.strike} expiry={a.expiry} closed={closed} watched={watched}
               tags={<>{top.has(String(a.id)) && <QuietTag testId="flow-largest">largest</QuietTag>}{rep && <QuietTag testId="flow-repeat">{rep}</QuietTag>}</>}
-              phoneLine={<><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /><span className={a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : ""}>{oiCell(a.oi)}</span><span className={NUM}>{whenText(a.detectedAt)}</span></>}
+              phoneLine={<><span className={`${NUM} text-[13px] font-semibold text-foreground`} data-testid="flow-premium-phone">{compactUsd(a.premium)}</span><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /><span className={a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : ""}>{oiCell(a.oi)}</span><span className={NUM}>{whenText(a.detectedAt)}</span></>}
               menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
-            <td className={`${TD} text-right`}>
+            <td className={`${TD} hidden text-right sm:table-cell`}>
               <div className={`${NUM} text-[13px] font-semibold`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</div>
               <SizeBar value={a.premium} max={max} type={a.type} className="mt-1 ml-auto w-16" />
             </td>
@@ -273,12 +273,12 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Latest alerts</div>
             <IsolatedNote row={isoAlertRow ? { ...isoAlertRow, symbol: r.symbol } : null} onClear={isoAlerts.clear} testId="flow-alerts-isolated" />
             {alerts.length > 0
-              ? <DataTable testId="flow-alerts-table" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
+              ? <DataTable testId="flow-alerts-table" heads={ALERT_HEADS} phoneHide={[1, 2, 3, 4]}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
               : <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-alerts-none-live">None live: the alerts of the last {r.windowDays} days are on contracts that have expired.</p>}
           </>
         )}
         <ExpiredGroup testId="flow-alerts-expired" count={expAlerts.length} last={expAlerts.map((a) => a.expiry).sort().pop() ?? null}>
-          <DataTable testId="flow-alerts-expired-table" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={expAlerts} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={expAlerts} /></DataTable>
+          <DataTable testId="flow-alerts-expired-table" heads={ALERT_HEADS} phoneHide={[1, 2, 3, 4]}><AlertRows rows={expAlerts} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={expAlerts} /></DataTable>
         </ExpiredGroup>
         <CardDetails
           id="chart-flow-alerts"
@@ -294,7 +294,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           aiExtra={[...allAlerts.map((a) => `Alert: ${alertLine(a, nowMs)}`), ...expAlerts.map((a) => `Expired alert: ${alertLine(a, nowMs)}`)]}
         >
           {alerts.length > FACE_ROWS && (
-            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
+            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS} phoneHide={[1, 2, 3, 4]}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
           )}
         </CardDetails>
       </Card>
