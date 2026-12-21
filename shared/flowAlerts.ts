@@ -7,6 +7,8 @@
  * random id each 30-second poll and were re-added as "new" events, filling
  * the list with copies of three facts and inflating the high-severity count.
  */
+import { HIT_MIN_STEP } from "./flowRead";
+
 export type FlowAlertType = "UNUSUAL_VOL" | "BLOCK" | "MAGNET" | "PC_SHIFT" | "WALL";
 export type AlertSeverity = "low" | "med" | "high";
 
@@ -100,3 +102,57 @@ export function afterDismissal(incoming: FlowAlert[], dismissed: Map<string, Ale
     return false;
   });
 }
+
+// ── Abnormal only (owner review, Dec 20, 2026, R-S7 and R-W3) ───────────────────────────────────────────────────
+// "Flow alerts are mostly same-day and all carry the same time. He wants abnormal flow only: the same contract hit again
+// and again with price not yet there." A hit is a five-minute step that added HIT_MIN_STEP (1,000) contracts or more to
+// one contract (shared/flowRead.ts heavySteps); the default view lists contracts hit at least ABNORMAL_MIN_HITS times
+// today whose strike the price has not reached (a call's strike above the price, a put's below it). Each row carries its
+// own times: its first and last hit. Everything else is behind the "All alerts" filter.
+
+
+export const ABNORMAL_MIN_HITS = 2;
+
+export interface ContractSteps {
+  occ: string; side: "C" | "P"; strike: number; expiry: string; volume: number; premium: number;
+  steps: ReadonlyArray<{ step: number; volume: number }>;
+}
+export interface AbnormalHit {
+  occ: string; side: "C" | "P"; strike: number; expiry: string;
+  /** Five-minute steps today of HIT_MIN_STEP contracts or more. */
+  hits: number;
+  /** Start of the first and the last such step, epoch ms. */
+  firstMs: number; lastMs: number;
+  /** Contracts in those steps, and the day's volume. */
+  hitVolume: number; volume: number; premium: number;
+  /** How far the price is from the strike, as a share of the price (positive: not reached yet). */
+  awayPct: number;
+}
+
+/**
+ * The abnormal-only list: each contract (once, from any of the lists) hit at least `minHits` times today with the
+ * price short of its strike. Most hits first, then the latest hit, then dollars. Pure.
+ */
+export function abnormalHits(lists: ReadonlyArray<ReadonlyArray<ContractSteps>>, spot: number | null | undefined, minHits = ABNORMAL_MIN_HITS): AbnormalHit[] {
+  if (spot == null || !Number.isFinite(spot) || spot <= 0) return [];
+  const seen = new Set<string>();
+  const out: AbnormalHit[] = [];
+  for (const list of lists) for (const c of list) {
+    const key = c.occ.replace(/\s+/g, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const heavy = c.steps.filter((s) => s.volume >= HIT_MIN_STEP).sort((a, b) => a.step - b.step);
+    if (heavy.length < minHits) continue;
+    const away = c.side === "C" ? (c.strike - spot) / spot : (spot - c.strike) / spot;
+    if (!(away > 0)) continue;
+    out.push({
+      occ: c.occ, side: c.side, strike: c.strike, expiry: c.expiry, hits: heavy.length,
+      firstMs: heavy[0].step, lastMs: heavy[heavy.length - 1].step,
+      hitVolume: heavy.reduce((a, s) => a + s.volume, 0), volume: c.volume, premium: c.premium, awayPct: away,
+    });
+  }
+  return out.sort((a, b) => b.hits - a.hits || b.lastMs - a.lastMs || b.premium - a.premium);
+}
+
+/** The gate in one line, for the card and Details. */
+export const ABNORMAL_RULE = `the same contract hit in ${ABNORMAL_MIN_HITS} or more five-minute steps today (${HIT_MIN_STEP.toLocaleString("en-US")} contracts or more in each) while the price has not reached its strike`;

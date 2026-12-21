@@ -45,7 +45,8 @@ interface OptionContract {
 
 // ─── Alert computation ────────────────────────────────────────────────────────
 // Pure helpers (deterministic ids, merge-on-poll) live in shared/flowAlerts.ts so they are unit-tested.
-import { alertKey, mergeAlerts, afterDismissal, heavyStrikes, HEAVY_STRIKE_HIGH } from "@shared/flowAlerts";
+import { alertKey, mergeAlerts, afterDismissal, heavyStrikes, abnormalHits, HEAVY_STRIKE_HIGH, ABNORMAL_RULE, type AbnormalHit, type ContractSteps } from "@shared/flowAlerts";
+import { ContractChip, QuietTag, SizeBar } from "@/components/flow/FlowBits";
 import { strikeText } from "@shared/flowRead";
 import { fullDate } from "@shared/fullDate";
 import { etTime } from "@shared/etTime";
@@ -235,7 +236,8 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
               {strikeText(alert.strike)}{alert.type === "WALL" && alert.side ? alert.side : ""}
             </span>
           )}
-          <span className="font-mono text-[11px] text-muted-foreground ml-auto">{time} ET · {s.word}</span>
+          {/* A standing condition read from the chain: dated by the read, not an event time (R-W3). */}
+          <span className="font-mono text-[11px] text-muted-foreground ml-auto" data-testid="flow-alert-asof">as of {time} ET · {s.word}</span>
         </div>
         {alert.split ? <HeavySplitBar split={alert.split} /> : null}
         {/* Message */}
@@ -267,6 +269,30 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
   );
 }
 
+// ─── Abnormal only (R-S7, R-W3) ─────────────────────────────────────────────────
+
+const money = (v: number) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+
+/** One contract hit again and again with the price short of its strike: its own first and last hit times. */
+function AbnormalRow({ h, max, spot }: { h: AbnormalHit; max: number; spot: number }) {
+  return (
+    <li className="rounded-lg border border-border/40 bg-card/40 px-3 py-2" data-testid="flow-abnormal-row" data-hits={h.hits} data-last={h.lastMs}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ContractChip type={h.side} strike={h.strike} expiry={h.expiry} spot={spot} short />
+          <QuietTag testId="flow-abnormal-hits">×{h.hits} today</QuietTag>
+        </span>
+        <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{money(h.premium)}</span>
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-2 text-[12px] tabular-nums text-muted-foreground">
+        <span>{h.hitVolume.toLocaleString("en-US")} in {h.hits} hits · {(h.awayPct * 100).toFixed(1)}% to the strike</span>
+        <span className="whitespace-nowrap font-mono" data-testid="flow-abnormal-time">last {etTime(h.lastMs + 5 * 60_000)} ET</span>
+      </div>
+      <SizeBar value={h.premium} max={max} type={h.side} className="mt-1 w-full opacity-80" />
+    </li>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface FlowAlertsPanelProps {
@@ -277,6 +303,8 @@ interface FlowAlertsPanelProps {
 export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps) {
   const [alerts, setAlerts] = useState<FlowAlert[]>([]);
   const [isOpen, setIsOpen] = useState(true);
+  // The default view is abnormal only (R-S7, R-W3): the rest is behind "All alerts".
+  const [view, setView] = useState<"abnormal" | "all">("abnormal");
   const prevPcrRef = useRef<number | null>(null);
   const prevChainRef = useRef<any>(null);
   /** Alerts the user dismissed this page load: id (carries the symbol) -> severity when dismissed. */
@@ -386,6 +414,19 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
 
   const dismissAll = useCallback(() => setAlerts((prev) => { for (const a of prev) dismissedRef.current.set(a.id, a.severity); return []; }), []);
 
+  // Contracts hit again and again today with the price short of the strike (/api/flow/contract-alerts, the same query as
+  // the contract list below; one fetch).
+  const buildQ = useQuery<{ alerts?: ContractSteps[]; todayMostActive?: ContractSteps[] }>({
+    queryKey: ["/api/flow/contract-alerts", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/flow/contract-alerts?symbol=${encodeURIComponent(symbol)}`)).json(),
+    refetchInterval: isOpen ? 60_000 : false,
+    staleTime: 30_000,
+    enabled: isConnected,
+  });
+  const spot: number | null = (() => { const u = chainData?.underlying?.last ?? chainData?.underlyingPrice; return typeof u === "number" && u > 0 ? u : null; })();
+  const abnormal = abnormalHits([buildQ.data?.alerts ?? [], buildQ.data?.todayMostActive ?? []], spot);
+  const abnormalMax = Math.max(0, ...abnormal.map((h) => h.premium));
+
   const highCount = alerts.filter((a) => a.severity === "high").length;
   const totalCount = alerts.length;
 
@@ -459,6 +500,16 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
         <CollapsibleContent>
           <div className="border-t border-border/30 px-4 pb-4 pt-3 space-y-2">
             <PlainRead read={readFlowAlerts({ total: totalCount, high: highCount, connected: statusData == null ? null : isConnected, chainRead: chainLabel != null, lastSession: chainLabel === "closed", stale: chainLabel === "stale" })} testId="flow-alerts-plain" />
+            {isConnected && (
+              <div className="flex items-center gap-1" role="group" aria-label="Which alerts" data-testid="flow-alerts-view">
+                {([["abnormal", `Abnormal only · ${abnormal.length}`], ["all", `All alerts · ${totalCount}`]] as const).map(([k, label]) => (
+                  <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k}
+                    className={`min-h-[44px] rounded-md border px-3 text-[12px] tabular-nums transition-colors lg:min-h-[30px] ${view === k ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}
+                    data-testid={`flow-alerts-view-${k}`}>{label}</button>
+                ))}
+              </div>
+            )}
+            {isConnected && view === "abnormal" && <p className="text-[11px] leading-snug text-muted-foreground" data-testid="flow-abnormal-rule">Listed: {ABNORMAL_RULE}.</p>}
             {!isConnected ? (
               /* Disconnected state */
               <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -481,6 +532,17 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
                   </Button>
                 )}
               </div>
+            ) : view === "abnormal" ? (
+              /* Abnormal only: the default */
+              abnormal.length ? (
+                <ul className="space-y-1.5" data-testid="flow-abnormal-list">
+                  {abnormal.slice(0, 8).map((h) => <AbnormalRow key={h.occ} h={h} max={abnormalMax} spot={spot as number} />)}
+                </ul>
+              ) : (
+                <p className="py-2 text-[13px] leading-snug text-muted-foreground" data-testid="flow-abnormal-none">
+                  {spot == null ? `None read: ${symbol}'s price is not in the chain read.` : buildQ.isError ? "Not read: the contract record request failed." : `None abnormal on ${symbol} so far today: no contract was ${ABNORMAL_RULE}.`}
+                </p>
+              )
             ) : alerts.length === 0 ? (
               /* Connected, no alerts yet */
               <div className="flex flex-col items-center gap-2 py-4 text-center">
@@ -502,7 +564,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
             )}
 
             {/* Alert type legend */}
-            {isConnected && (
+            {isConnected && view === "all" && (
               <div className="flex flex-wrap gap-2 pt-2 border-t border-border/20">
                 {(["BLOCK", "PC_SHIFT", "WALL"] as FlowAlertType[]).map((type) => (
                   <span key={type} className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -511,8 +573,8 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
                 ))}
               </div>
             )}
-            {isConnected && <ContractBuildList symbol={symbol} enabled={isOpen} />}
-            {isConnected && (
+            {isConnected && view === "all" && <ContractBuildList symbol={symbol} enabled={isOpen} />}
+            {isConnected && view === "all" && (
               <div className="text-[10px] leading-snug text-muted-foreground/80" data-testid="flow-alerts-thresholds">
                 fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike with every expiry added (5,000+ is high); put/call shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ open interest on one strike. Severity is shown by weight and a warning mark on high.
               </div>

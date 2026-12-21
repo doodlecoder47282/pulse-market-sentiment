@@ -6650,11 +6650,30 @@ function w11Unusual() {
   return { provider: "schwab", symbol: "SPY", spot: FLOW_SAMPLE.spot, asOf, dataState: "ok", contracts,
     summary: { flaggedCount: contracts.length, callNotional: calls, putNotional: puts, callPutNotionalRatio: calls > 0 ? puts / calls : null, aboveAskNotional: 0, belowBidNotional: 0, netSentimentNotional: 0, topTag: "AT_ASK" } };
 }
+// Flow alerts' default view (owner review, Dec 20, 2026, R-S7 and R-W3): contracts hit again and again with the price
+// short of the strike. The sample record has no repeated hits, so the contract record is given here around the sample
+// chain's own price: a call hit three times and a put twice (listed, each with its own last time), and a call already
+// in the money hit four times (not listed: the price is there).
+async function w11ContractAlerts(url) {
+  const ch = await fetch(`${url}/api/market/option-chain/SPY?dte=7`).then((r) => r.json()).catch(() => null);
+  const spot = Number(ch?.underlying?.last ?? ch?.underlyingPrice ?? 600);
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const open = Date.parse(`${day}T14:30:00Z`);
+  const exp = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+  const k = (f) => Math.round(spot * f);
+  const steps = (ix, vol) => ix.map((i) => ({ step: open + i * 300_000, volume: vol }));
+  const occ = (side, strike) => `SPY   ${exp.slice(2, 4)}${exp.slice(5, 7)}${exp.slice(8, 10)}${side}${String(strike * 1000).padStart(8, "0")}`;
+  const row = (side, strike, st, premium) => ({ occ: occ(side, strike), expiry: exp, strike, side, volume: st.reduce((a, x) => a + x.volume, 0) + 400, openInterest: 900, multiple: 6, premium, steps: st, build: { line: "", baseline: 0, timed: 0, shape: "" } });
+  return { symbol: "SPY", day, asOfMs: Date.now(), watchingSinceMs: open, rule: "a contract has traded at least 3 times its own open interest and at least 500 contracts", note: "sample",
+    alerts: [row("C", k(1.02), steps([3, 14, 31], 1400), 2_400_000), row("P", k(0.97), steps([8, 22], 1200), 1_100_000), row("C", k(0.97), steps([2, 5, 9, 12], 1500), 3_900_000)], todayMostActive: [] };
+}
 async function w11Board(vp, url) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
   await routeLiveTracker(ctx);
   await guardRoute(ctx, "**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(w11Unusual()) }));
+  const ca = await w11ContractAlerts(url);
+  await guardRoute(ctx, "**/api/flow/contract-alerts*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ca) }));
   const p = await ctx.newPage();
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 160)));
@@ -6746,6 +6765,27 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       console.log(`${bb.length ? "FAIL" : "PASS"} flow read big orders at ${width}px: ${big.rows} rows in buckets ${JSON.stringify(big.buckets)} (counts ${JSON.stringify(big.bucketCounts)}), sides ${JSON.stringify(big.sides)}, ${(big.structs || []).length} spreads (${(big.structs || []).map((x) => x.kind).join(", ")}), ${big.chips} chips; "${big.coverage}"${bb.length ? `; problems ${JSON.stringify(bb)}` : ""}`);
       if (bb.length) failed = true;
       row.bigOrders = { ...big, problems: bb };
+    }
+    // Flow alerts (R-S7, R-W3): abnormal only by default, each row its own time, the rest behind "All alerts".
+    const fa = p.locator('[data-testid="ws-panel"][data-panel-key="flow-alerts"]').first();
+    await fa.scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForSelector('[data-panel-key="flow-alerts"] [data-testid="flow-abnormal-row"]', { timeout: 20000 }).catch(() => {});
+    const ab = await fa.evaluate((el) => ({
+      rows: Array.from(el.querySelectorAll('[data-testid="flow-abnormal-row"]')).map((r) => ({ hits: Number(r.getAttribute("data-hits")), time: (r.querySelector('[data-testid="flow-abnormal-time"]')?.textContent || "").trim() })),
+      pressed: el.querySelector('[data-testid="flow-alerts-view-abnormal"]')?.getAttribute("aria-pressed"),
+      all: !!el.querySelector('[data-testid="flow-alerts-view-all"]'),
+      rule: (el.querySelector('[data-testid="flow-abnormal-rule"]')?.textContent || "").trim(),
+    })).catch((e) => ({ error: String(e && e.message || e).slice(0, 120) }));
+    await shoot(p, fa, `${OUT}/42-flow-alerts-abnormal-${width}.png`).catch(() => {});
+    {
+      const ab2 = [];
+      if (!ab.rows || ab.rows.length !== 2) ab2.push(`rows ${JSON.stringify(ab.rows || ab.error)} (want the call x3 and the put x2; the call in the money is not listed)`);
+      if (ab.rows && ab.rows.length && new Set(ab.rows.map((r) => r.time)).size !== ab.rows.length) ab2.push("rows share one time");
+      if (ab.rows && ab.rows.some((r) => !/^last \d{1,2}:\d{2} [AP]M ET$/.test(r.time))) ab2.push("a row without its own time");
+      if (ab.pressed !== "true" || !ab.all) ab2.push(`view toggle abnormal ${ab.pressed}, all ${ab.all}`);
+      console.log(`${ab2.length ? "FAIL" : "PASS"} flow read alerts abnormal at ${width}px: ${ab.rows ? ab.rows.length : 0} rows (${(ab.rows || []).map((r) => `x${r.hits} ${r.time}`).join("; ")}); "${ab.rule}"${ab2.length ? `; problems ${JSON.stringify(ab2)}` : ""}`);
+      if (ab2.length) failed = true;
+      row.abnormal = { ...ab, problems: ab2 };
     }
     // Phone: the Options flow rows on the real screen, the panel brought to the top.
     let onScreen = null;

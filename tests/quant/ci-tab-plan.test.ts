@@ -368,8 +368,8 @@ test("the phone scan refuses a part it does not know", () => {
   // and the phone rows line.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-flow-read" && x.scan_parts === "W11" && x.base_demo === "1"));
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W11,*)"), "the workflow checks the W11 lines");
-  for (const l of ["flow read workspace at ${w}px:", "flow read big orders at ${w}px:", "flow read active flow at ${w}px:", "flow read copy for AI at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
-  for (const l of ["flow read workspace at ${width}px:", "flow read big orders at ${width}px:", "flow read active flow at ${width}px:", "flow read copy for AI at ${width}px:", "flow read options flow rows at 390px:"]) assert.ok(scan.includes(l), l);
+  for (const l of ["flow read workspace at ${w}px:", "flow read big orders at ${w}px:", "flow read active flow at ${w}px:", "flow read copy for AI at ${w}px:", "flow read alerts abnormal at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
+  for (const l of ["flow read workspace at ${width}px:", "flow read big orders at ${width}px:", "flow read active flow at ${width}px:", "flow read copy for AI at ${width}px:", "flow read options flow rows at 390px:", "flow read alerts abnormal at ${width}px:"]) assert.ok(scan.includes(l), l);
   assert.ok(wf.includes("'flow read options flow rows at 390px:'"));
   for (const l of ["customize heatseeker path link on a collapsed card at 1024px", "customize heatseeker path link on a hidden card at 1024px", "customize tradedesk ladder link on a collapsed card at 1024px", "customize tradedesk ladder link on a hidden card at 1024px"]) assert.ok(wf.includes(`'${l}:'`), l);
   assert.ok(scan.includes("const label = `customize ${name} on a ${mode} card at 1024px`;") && scan.includes('"heatseeker path link"') && scan.includes('"tradedesk ladder link"'), "the scan prints the four link lines");
