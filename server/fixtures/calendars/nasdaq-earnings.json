@@ -1,0 +1,179 @@
+{
+ "_about": "Sample edition fixture (server/sampleCalendars.ts): the Nasdaq earnings calendar's row shape for the same four-week template block. Report dates repeat every 28 days and are sample dates, not company announcements, so each company name says so; no figures are given (EPS forecast, estimate count, market cap and last-year figures are blank).",
+ "2026-12-02": [
+  {
+   "symbol": "CRWD",
+   "name": "CrowdStrike Holdings, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-03": [
+  {
+   "symbol": "DG",
+   "name": "Dollar General Corporation (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-pre-market",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-08": [
+  {
+   "symbol": "AZO",
+   "name": "AutoZone, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-pre-market",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-09": [
+  {
+   "symbol": "ORCL",
+   "name": "Oracle Corporation (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-10": [
+  {
+   "symbol": "ADBE",
+   "name": "Adobe Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-11": [
+  {
+   "symbol": "AVGO",
+   "name": "Broadcom Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  },
+  {
+   "symbol": "COST",
+   "name": "Costco Wholesale Corporation (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-16": [
+  {
+   "symbol": "GIS",
+   "name": "General Mills, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-pre-market",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-17": [
+  {
+   "symbol": "MU",
+   "name": "Micron Technology, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  },
+  {
+   "symbol": "FDX",
+   "name": "FedEx Corporation (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-18": [
+  {
+   "symbol": "NKE",
+   "name": "NIKE, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-after-hours",
+   "lastYearRptDt": "",
+   "sample": true
+  },
+  {
+   "symbol": "PAYX",
+   "name": "Paychex, Inc. (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-pre-market",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ],
+ "2026-12-22": [
+  {
+   "symbol": "CCL",
+   "name": "Carnival Corporation & plc (sample date)",
+   "marketCap": "",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "",
+   "lastYearEPS": "",
+   "noOfEsts": "",
+   "time": "time-pre-market",
+   "lastYearRptDt": "",
+   "sample": true
+  }
+ ]
+}
