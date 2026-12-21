@@ -15,7 +15,8 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
   const q = useQuery<LevelHorizonsResponse>({
     queryKey: ["/api/level-horizons", ticker, year],
     queryFn: async () => (await apiRequest("GET", `/api/level-horizons?symbol=${encodeURIComponent(ticker)}${year ? "&year=1" : ""}`)).json(),
-    placeholderData: (prev) => prev,
+    // The month view stays up while the year is read; never another ticker's levels.
+    placeholderData: (prev) => (prev && prev.symbol === ticker.replace(/^\$/, "").toUpperCase() ? prev : undefined),
     staleTime: 2 * 60_000,
     refetchInterval: 5 * 60_000,
     retry: false,

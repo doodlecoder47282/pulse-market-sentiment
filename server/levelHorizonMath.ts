@@ -21,11 +21,12 @@ export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): Ho
   const keep = new Set(key === "day" ? keys.filter((k) => dteOf(k) === dteOf(keys[0])) : keys.filter((k) => dteOf(k) <= max));
   if (!keep.size) return notRead(key, `no expiry within ${max} days`);
   const pick = (m: Maps): Maps => Object.fromEntries(Object.entries(m).filter(([k]) => keep.has(k)));
-  const sub = { ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) };
+  const subCalls = pick(calls), subPuts = pick(puts);
+  const sub = { ...chain, callExpDateMap: subCalls, putExpDateMap: subPuts };
   const gex = gexByStrikeFromChain(sub, nowMs, Math.max(max, dteOf(keys[0]), 1));
   if (gex.dataState !== "ok") return notRead(key, "the chain carries no price for the underlying");
   let contracts = 0;
-  for (const m of [sub.callExpDateMap, sub.putExpDateMap]) for (const e of Object.values(m)) for (const arr of Object.values(e)) for (const c of arr ?? []) if ((Number(c?.openInterest) || 0) > 0) contracts++;
+  for (const m of [subCalls, subPuts]) for (const e of Object.values(m)) for (const arr of Object.values(e)) for (const c of arr ?? []) if ((Number(c?.openInterest) || 0) > 0) contracts++;
   if (!gex.profile.length) return { ...notRead(key, "no contract in this set carries open interest and a usable implied volatility"), expiries: keep.size };
   const days = [...keep].map(dayOf).sort();
   return { key, state: "ok", reason: null, ceiling: gex.callWall, floor: gex.putWall, turningPoint: gex.zeroGamma, expiries: new Set(days).size, firstExpiry: days[0], lastExpiry: days[days.length - 1], contracts };

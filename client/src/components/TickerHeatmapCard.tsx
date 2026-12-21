@@ -45,7 +45,7 @@ function cellStyle(v: number | null, colMax: number): CSSProperties {
   // Glass tiles (owner review, Dec 20, 2026, R-C17): the same fills as before, so the text keeps its contrast, with a
   // soft light from the top, a hairline rim in the cell's own colour and a top highlight, like the app's glass cards.
   return {
-    backgroundColor: `rgba(${rgb},${alpha.toFixed(2)})`,
+    backgroundColor: v > 0 ? `rgba(37,99,235,${alpha.toFixed(2)})` : `rgba(217,119,6,${alpha.toFixed(2)})`,
     backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 60%)",
     boxShadow: `inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(${rgb},${(0.18 + 0.3 * a).toFixed(2)})`,
     borderRadius: 5,

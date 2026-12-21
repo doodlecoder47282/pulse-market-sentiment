@@ -68,9 +68,8 @@ function DarkByDay({ daily }: { daily: DarkDaily[] }) {
   const max = daily.reduce((m, d) => Math.max(m, d.offExVolume), 0);
   return (
     <div className="space-y-1.5" data-testid="flow-dark-byday" data-view={view}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] text-muted-foreground">Volume by day</span>
-        <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label="Window" data-bc-image-controls="">
+      <div className="flex items-center justify-end gap-2">
+        <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label="Off-exchange volume by day: window" data-bc-image-controls="">
           {(["30 days", "1 year"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`flow-dark-view-${v === "1 year" ? "year" : "month"}`}
               className={`min-h-[44px] whitespace-nowrap px-2.5 text-[12px] font-semibold lg:min-h-[28px] ${view === v ? "bg-foreground/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`}><span data-word-budget="data">{v}</span></button>

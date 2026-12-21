@@ -71,7 +71,8 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   const list = useQuery<StoredContractsResponse>({
     queryKey: expiry ? ["/api/net-premium/contracts", symbol, expiry] : ["/api/net-premium/contracts", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/net-premium/contracts?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}`)).json(),
-    placeholderData: (prev) => prev,
+    // The list stays up while one expiry is read; never another ticker's contracts.
+    placeholderData: (prev) => (prev && prev.symbol.replace(/^\$/, "") === symbol.replace(/^\$/, "") ? prev : undefined),
     refetchInterval: visible ? livePoll(60_000) : false,
     staleTime: 30_000,
     retry: 1,
