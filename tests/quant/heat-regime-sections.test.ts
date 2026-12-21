@@ -65,7 +65,16 @@ test("CI opens the path section before it checks the chart at phone width", () =
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
   assert.match(h, /ref=\{gridBoxRef\} className="relative hscroll-contain hscroll-hint max-h-\[70vh\] overflow-y-auto"/);
-  assert.match(h, /className="sticky top-0 z-30 grid grid-cols-\[150px_repeat\(4,1fr\)_96px\]/, "the header row stays in view");
+  assert.match(h, /className=\{`sticky top-0 z-30 grid \$\{chipRows \? HEAT_COLS_WIDE : HEAT_COLS\}/, "the header row stays in view");
+  // The Strike column: 150 px only when a level's name sits on a row; the grid fits its card from 768 px (review of #380).
+  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\]"/);
+  assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
+  assert.match(h, /className="min-w-\[700px\] md:min-w-0"/);
+  // The level chip on a strike row: a 44 px tap target under 1024 px (no tap exemption), and a tap on it never opens the row.
+  const chip = h.slice(h.indexOf("function LevelChip("), h.indexOf("const HEAT_COLS ="));
+  assert.doesNotMatch(chip, /data-tap-exempt/);
+  assert.match(chip, /max-lg:-my-\[14px\] max-lg:py-\[14px\]/);
+  assert.match(chip, /onClick=\{\(e\) => \{ e\.stopPropagation\(\);/);
   // Layers, bottom to top: the GEX figures (z-10), the rows' pinned Strike cells, the header row, its Strike corner.
   // Scrolled sideways on a phone, the GEX figures had been drawn over the Strike cells (both z-10).
   assert.match(h, /<div className="sticky left-0 z-40 bg-card pr-1">Strike<\/div>/);

@@ -788,6 +788,8 @@ function GridBody({ m }: { m: HeatMap }) {
   const { strikes, spot, expiry, dte, symbol, tickTime, isNearestExpiry, effectiveLevels, visibleLevels } = m;
   // Saved levels in plain words (R-W12): upside pivot, downside pivot, pin; the saved label is the technical name, on tap.
   const namedLevels = useMemo(() => plainLevelNames(visibleLevels, spot), [visibleLevels, spot]);
+  // True when some strike row carries a level's name (the Strike column is drawn wide for it).
+  const chipRows = useMemo(() => strikes.some((st) => namedLevels.some((l) => Math.abs(l.value - st.strike) < 2.5)), [strikes, namedLevels]);
   // Drill-down selection: which strike + which side are we viewing as a contract chart?
   const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
   // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
@@ -932,11 +934,14 @@ function GridBody({ m }: { m: HeatMap }) {
           {/* Seen live 2026-11-30: one row per strike made this card 4,900 px tall. It scrolls inside a box that
               opens on the row at the price; the header row stays in view. */}
           <div ref={gridBoxRef} className="relative hscroll-contain hscroll-hint max-h-[70vh] overflow-y-auto" data-testid="heatseeker-grid-box" data-word-budget="data">
-            <div className="min-w-[700px]">
+            {/* Under 768 px the grid keeps 700 px and scrolls sideways (the Strike cells stay pinned); from 768 px it fits
+                its card: four Greek columns of about 106 px at 768 px. The Strike column is 150 px only when a saved
+                level's name sits on a strike row (so the name stays on one line), else 92 px. */}
+            <div className="min-w-[700px] md:min-w-0" data-wide-strike={chipRows ? "1" : "0"}>
               {/* Header row. Layers, bottom to top: the GEX cell's figures (z-10), the rows' pinned Strike cells (z-20),
                   this row (z-30) with its Strike corner on top (z-40). Seen in review: scrolled sideways on a phone, the
                   GEX figures (z-10, later in the page) were drawn over the Strike cells (z-10 too). */}
-              <div className="sticky top-0 z-30 grid grid-cols-[150px_repeat(4,1fr)_96px] gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+              <div className={`sticky top-0 z-30 grid ${chipRows ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground`}>
                 <div className="sticky left-0 z-40 bg-card pr-1">Strike</div>
                 <div className="text-center">
                   <span className="text-emerald-400">call</span>
@@ -957,6 +962,7 @@ function GridBody({ m }: { m: HeatMap }) {
                   s={s}
                   isSpotRow={s.strike === atmStrike}
                   lockedHit={namedLevels.find((l) => Math.abs(l.value - s.strike) < 2.5) ?? null}
+                  wideStrike={chipRows}
                   isSelectedRow={selected != null && selected.strike === s.strike}
                   defaultSide={s.strike >= spot ? "call" : "put"}
                   maxAbsGex={maxAbsGex}
@@ -1513,9 +1519,10 @@ const LEVEL_CHIP_TONE: Record<PlainSide, string> = {
 function LevelChip({ plain, technical, side }: { plain: string; technical: string; side: PlainSide }) {
   const [tech, setTech] = useState(false);
   return (
+    // Under 1024 px the chip is a 44 px tap target (padding taken back by an equal negative margin, so the row does not
+    // grow); a tap on it changes the name and never opens the strike's contract chart (the row's own tap).
     <button
       type="button"
-      data-tap-exempt
       data-testid="heat-level-chip"
       data-plain={plain}
       data-technical={technical}
@@ -1523,18 +1530,22 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
       aria-label={tech ? `${technical}, the technical name of ${plain}; tap for the plain name` : `${plain}; tap for its technical name, ${technical}`}
       title={tech ? plain : `Technical name: ${technical}`}
       onClick={(e) => { e.stopPropagation(); setTech((v) => !v); }}
+      onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold leading-4 underline decoration-dotted underline-offset-2 ${LEVEL_CHIP_TONE[side]}`}
+      className={`relative z-[1] min-w-[44px] whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold leading-4 underline decoration-dotted underline-offset-2 max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px] ${LEVEL_CHIP_TONE[side]}`}
     >
       {tech ? technical : plain}
     </button>
   );
 }
 
+// The strike grid's columns: Strike, GEX, DEX, Vanna, Charm, OI · Vol. The wide Strike column holds a level's name.
+const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px]";
+const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
 const HeatRow = memo(function HeatRow({
-  s, isSpotRow, lockedHit, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
+  s, isSpotRow, lockedHit, wideStrike, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
 }: {
-  s: Strike; isSpotRow: boolean; lockedHit: (LockedLevel & { plain: string; side: PlainSide }) | null; isSelectedRow: boolean; defaultSide: "call" | "put";
+  s: Strike; isSpotRow: boolean; wideStrike: boolean; lockedHit: (LockedLevel & { plain: string; side: PlainSide }) | null; isSelectedRow: boolean; defaultSide: "call" | "put";
   maxAbsGex: number; maxAbsDex: number; maxAbsVanna: number; maxAbsCharm: number;
   symbol: string; expiry: string; dayKey: string; onPick: (strike: number, side: "call" | "put") => void;
 }) {
@@ -1547,7 +1558,7 @@ const HeatRow = memo(function HeatRow({
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(); } }}
       data-testid={`row-heatmap-${s.strike}`}
       data-spot-row={isSpotRow ? "1" : undefined}
-      className={`grid cursor-pointer grid-cols-[150px_repeat(4,1fr)_96px] gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
+      className={`grid cursor-pointer ${wideStrike ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
         isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
       }`}
     >

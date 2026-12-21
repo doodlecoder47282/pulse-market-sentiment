@@ -7561,7 +7561,17 @@ async function w4Width([width, height, touch]) {
         row.chartText = width >= 1920 ? m.chartText : [];
         row.lopsided = width >= 1920 ? m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`) : [];
         row.wideRows = m.wideRows;
-        row.problems = row.chartText.length + row.lopsided.length + (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
+        // Review of #380: from 768 px the Greek grid fits its card, no sideways scroll, the OI · Vol column inside it.
+        row.heatGrid = view === "heatseeker" && width >= 768 ? await p.evaluate(() => {
+          const g = document.querySelector('[data-testid="heatseeker-grid-box"]');
+          if (!g) return null;
+          const head = g.querySelector(".sticky.top-0");
+          const last = head ? head.lastElementChild : null;
+          const gr = g.getBoundingClientRect(), lr = last ? last.getBoundingClientRect() : null;
+          return { sideways: Math.max(0, g.scrollWidth - g.clientWidth), oiCut: lr ? Math.max(0, Math.round(lr.right - gr.right)) : null, strikePx: head ? Math.round(head.firstElementChild.getBoundingClientRect().width) : null };
+        }) : null;
+        const heatBad = row.heatGrid ? (row.heatGrid.sideways > 1 ? 1 : 0) + (row.heatGrid.oiCut > 1 ? 1 : 0) : 0;
+        row.problems = heatBad + row.chartText.length + row.lopsided.length + (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
         if (W4_SHOTS.has(width) || view === "workspace") await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
         // An error card before the row was measured, or once its picture is taken (the page is given a moment to fall over).
         await p.waitForTimeout(600);
@@ -7573,6 +7583,7 @@ async function w4Width([width, height, touch]) {
       if (!ok) failed = true;
       log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}${width >= 1920 ? `, chart labels over ${W4_CHART_TEXT} px ${row.chartText.length}, shared rows ${row.wideRows.length} (${row.lopsided.length} with the shorter card under ${W4_ROW_RATIO * 100}% of the taller)` : ""}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
       if (!row.error) {
+        if (row.heatGrid) log.push(`  ${row.heatGrid.sideways > 1 || row.heatGrid.oiCut > 1 ? "FAIL" : "ok"} Greek grid: sideways scroll ${row.heatGrid.sideways} px, OI · Vol column past the box ${row.heatGrid.oiCut} px, Strike column ${row.heatGrid.strikePx} px`);
         for (const x of row.errorCards) log.push(`  error card ${x}`);
         for (const x of row.chartText.slice(0, 6)) log.push(`  chart label ${x}`);
         for (const x of row.lopsided) log.push(`  lopsided row ${x}`);
