@@ -8,9 +8,14 @@
 //     wide (1920 and up, 24).
 //   - A rectangle is { x, y, w, h } in columns and rows. Rows are ROW_PX tall (or stretched to fit the screen
 //     height on desktop and wide, fitRowPx), with GAP_PX between cells.
-//   - Moving or resizing a panel snaps to the grid, never goes under the panel's minimum size or past the last
-//     column, and pushes every panel it lands on downward (recursively), so panels never overlap. Nothing is
-//     pulled up on its own: gaps stay until the user runs Auto-arrange.
+//   - Moving or resizing a panel snaps to the grid and never goes under the panel's minimum size or past the last
+//     column. A panel it lands on goes to the free spot nearest its own place (often the one the moved panel left),
+//     and nothing else moves; when pushing what it lands on down (recursively) moves the board less, that is done
+//     instead (a nudge of one row). Panels never overlap. Nothing is pulled up on its own: gaps stay until the user
+//     runs Auto-arrange (owner review 2026-12-20, R-W7: "dragging one panel sends another to the bottom").
+//   - A new panel goes into the first free spot near the top (within a screen of rows), at its default size or, if
+//     only a smaller hole is free there, at the largest size down to its minimum that fits; failing that it goes on
+//     top and the board moves down under it, whole (placeNew).
 //   - Auto-arrange packs panels by priority, then reading order, then id, first fit from the top left.
 //   - A class with no saved arrangement is built from the nearest larger saved class (then the nearest smaller),
 //     keeping that class's reading order. Saved positions are never overwritten; a panel missing from a saved
@@ -84,17 +89,86 @@ function pushFrom(out: Item[], moved: Item, fixed: Set<string>): void {
   }
 }
 
-/** Put `id` at `target` (clamped) and push what it lands on down. Returns new items; the input is not changed. */
+/** The free spot for `size` nearest `from` (cells moved across plus down), from the top row to one under the bottom
+ *  of `occupied`; ties go to the higher spot, then the one further left. The row under the bottom is always free. */
+export function nearestFree(occupied: readonly Rect[], size: Size, cols: number, from: { x: number; y: number }): { x: number; y: number } {
+  const w = int(size.w, 1, cols), h = Math.max(1, Math.round(size.h));
+  const bottom = totalRows(occupied);
+  let best: { x: number; y: number } | null = null, bestD = Infinity;
+  for (let y = 0; y <= bottom; y++) {
+    for (let x = 0; x + w <= cols; x++) {
+      const d = Math.abs(x - from.x) + Math.abs(y - from.y);
+      if (d >= bestD) continue;
+      const r = { x, y, w, h };
+      if (!occupied.some((o) => overlaps(o, r))) { best = { x, y }; bestD = d; }
+    }
+  }
+  return best ?? { x: int(from.x, 0, cols - w), y: bottom };
+}
+
+/** Cells moved, summed over the board: across plus down for each panel that changed place. */
+function cellsMoved(before: readonly Item[], after: readonly Item[], skip: string): number {
+  const was = new Map(before.map((i) => [i.id, i]));
+  let n = 0;
+  for (const a of after) {
+    const b = was.get(a.id);
+    if (!b || a.id === skip) continue;
+    n += Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  }
+  return n;
+}
+
+/**
+ * Put `id` at `target` (clamped). Each panel it lands on goes to the free spot nearest its own place and nothing else
+ * moves; when pushing what it lands on straight down (and what that lands on) moves fewer cells in all, that is done
+ * instead. Returns new items; the input is not changed.
+ */
 export function placeItem(items: readonly Item[], id: string, target: Rect, min: Size, cols: number): Item[] {
-  const out = items.map((i) => ({ ...i }));
-  const it = out.find((i) => i.id === id);
-  if (!it) return out;
-  const others = out.filter((o) => o.id !== id);
+  const base = items.map((i) => ({ ...i }));
+  const it0 = base.find((i) => i.id === id);
+  if (!it0) return base;
+  const others = base.filter((o) => o.id !== id);
   const r = clampRect(target, min, cols);
   // Never dropped below the bottom of everything else: rows under the board's last panel hold nothing.
-  Object.assign(it, { ...r, y: Math.min(r.y, totalRows(others)) });
-  pushFrom(out, it, new Set([id]));
-  return out;
+  const moved: Item = { id, ...r, y: Math.min(r.y, totalRows(others)) };
+  const hit = readingOrder(others.filter((o) => overlaps(o, moved)));
+  // Each panel landed on, to the free spot nearest it (the moved panel's old place is free now).
+  const hitIds = new Set(hit.map((h) => h.id));
+  const near: Item[] = [moved, ...others.filter((o) => !hitIds.has(o.id)).map((o) => ({ ...o }))];
+  for (const h of hit) near.push({ ...h, ...nearestFree(near, h, cols, h) });
+  // The push: what it lands on goes straight down, and so on.
+  const push = base.map((i) => (i.id === id ? { ...moved } : { ...i }));
+  pushFrom(push, push.find((i) => i.id === id)!, new Set([id]));
+  const pick = hit.length === 0 || cellsMoved(items, near, id) <= cellsMoved(items, push, id) ? near : push;
+  // In the input's order, so a caller that lists panels by index sees the same list.
+  const byId = new Map(pick.map((i) => [i.id, i]));
+  return items.map((i) => byId.get(i.id)!);
+}
+
+/**
+ * Where a new panel goes (R-W7: "place it at the first free slot near the top"): the first free spot within the top
+ * `nearRows` rows at its default size; else at the largest size, down to its minimum, that fits a free spot there;
+ * else on top (x 0, y 0) with every other panel moved down by its height, so the board keeps its arrangement.
+ * Returns the new rectangle and the others (moved only in the last case).
+ */
+export function placeNew(items: readonly Item[], def: Size, min: Size, cols: number, nearRows: number): { at: Rect; items: Item[] } {
+  const minW = int(min.w, 1, cols), minH = Math.max(1, Math.round(min.h));
+  const w0 = int(def.w, minW, cols), h0 = Math.max(minH, Math.round(def.h));
+  const sizes: Size[] = [];
+  for (let w = w0; w >= minW; w--) for (let h = h0; h >= minH; h--) sizes.push({ w, h });
+  // Largest first; of two the same area, the wider (a narrow sliver reads worse than a short panel).
+  sizes.sort((a, b) => b.w * b.h - a.w * a.h || b.w - a.w);
+  const limit = Math.max(1, Math.round(nearRows));
+  for (const s of sizes) {
+    for (let y = 0; y < limit; y++) {
+      for (let x = 0; x + s.w <= cols; x++) {
+        const r = { x, y, ...s };
+        if (!items.some((o) => overlaps(o, r))) return { at: r, items: items.map((i) => ({ ...i })) };
+      }
+    }
+  }
+  if (items.length === 0) return { at: { x: 0, y: 0, w: w0, h: h0 }, items: [] };
+  return { at: { x: 0, y: 0, w: w0, h: h0 }, items: items.map((i) => ({ ...i, y: Math.min(MAX_Y, i.y + h0) })) };
 }
 
 /** True when every rectangle is inside the server's bounds (shared/workspacePanels.ts checkBoard). */

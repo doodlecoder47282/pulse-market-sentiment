@@ -202,8 +202,25 @@ export const PANELS: readonly PanelMeta[] = [
  * premium panels and Flow Tide, same board id, name and ticker); on any other board it is dropped.
  */
 export const RETIRED_KEYS: readonly string[] = ["mag7-net-premium"];
+/** The Flow preset's desktop places before R-W6 (owner review 2026-12-20), by panel id: key and x, y, w, h. */
+const FLOW_BEFORE_RW6: Readonly<Record<string, [string, number, number, number, number]>> = {
+  "f-1": ["options-flow", 0, 0, 8, 12], "f-2": ["off-exchange", 8, 0, 4, 12], "f-3": ["flow-alerts", 0, 12, 7, 10],
+  "f-4": ["net-premium", 7, 12, 5, 10], "f-5": ["contract-chart", 0, 22, 12, 15],
+};
+/** True when a saved Flow board is the preset as it was before R-W6, never edited: the same five panels, unpinned, at
+ *  the same desktop places (a board saved once when the server was new). */
+function isUntouchedOldFlow(list: readonly BoardPanel[]): boolean {
+  if (list.length !== 5) return false;
+  return list.every((p) => {
+    const want = FLOW_BEFORE_RW6[p.id];
+    const d = p.pos?.desktop;
+    return !!want && !!d && p.key === want[0] && !p.pin && d.x === want[1] && d.y === want[2] && d.w === want[3] && d.h === want[4];
+  });
+}
 export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[]): BoardPanel[] {
   const list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+  // A Flow board still as first saved takes the filled layout (R-W6); one the reader has changed is left as it is.
+  if (preset === "flow" && isUntouchedOldFlow(list)) return presetBoard("flow")!.panels;
   if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
   if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
   return list.filter((p) => !RETIRED_KEYS.includes(p.key));
@@ -392,13 +409,20 @@ export const PRESETS: readonly Preset[] = [
     ],
   },
   {
+    // Owner review 2026-12-20 (R-W6): "switching to Flow shows only off-exchange levels, with nothing on the left" (the
+    // unusual-flow table was empty for SPY and stood top left, off-exchange beside it). Active flow (whale alerts,
+    // whales and spreads still open, dark pool levels) now leads at the top left, with off-exchange and Net premium
+    // stacked beside it; then Flow alerts beside the unusual-activity rows, the unusual-flow table, and the Contract
+    // chart. The first five keep their ids (f-1 is still the unusual-flow table); the two new ones come after.
     key: "flow", name: "Flow", ticker: "SPY",
     panels: [
-      { key: "options-flow", desktop: [0, 0, 8, 12], phone: 0 },
-      { key: "off-exchange", desktop: [8, 0, 4, 12], phone: 2 },
-      { key: "flow-alerts", desktop: [0, 12, 7, 10], phone: 4 },
-      { key: "net-premium", desktop: [7, 12, 5, 10], phone: 1 },
-      { key: "contract-chart", desktop: [0, 22, 12, 15], phone: 3 },
+      { key: "options-flow", desktop: [0, 26, 12, 10], phone: 5 },
+      { key: "off-exchange", desktop: [8, 0, 4, 6], phone: 2 },
+      { key: "flow-alerts", desktop: [0, 16, 7, 10], phone: 3 },
+      { key: "net-premium", desktop: [8, 6, 4, 10], phone: 1 },
+      { key: "contract-chart", desktop: [0, 36, 12, 15], phone: 6 },
+      { key: "chart-active-flow", desktop: [0, 0, 8, 16], phone: 0 },
+      { key: "ticker-flow", desktop: [7, 16, 5, 10], phone: 4 },
     ],
   },
   {

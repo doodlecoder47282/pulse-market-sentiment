@@ -6,12 +6,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CLASS_COLS, MAX_H, MAX_Y, ROW_PX, GAP_PX, SCREEN_CLASSES, fitRows, withinBounds, anyOverlap, autoArrange, clampRect, classForWidth, columnStep, firstFit, fitRowPx, layoutFor,
-  moveItem, nudge, overlaps, phoneMove, phoneOrder, placeItem, readingOrder, rectPx, resizeItem, snapCells, sourceOrder, totalRows,
+  moveItem, nudge, overlaps, phoneMove, phoneOrder, placeItem, placeNew, readingOrder, rectPx, resizeItem, snapCells, sourceOrder, totalRows,
   type Item, type ScreenClass, type PanelSizing,
 } from "../../shared/workspaceLayout";
 import {
   MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, PANEL_KEYS, PRESETS, TAB_KEYS, boardLayout, chainBudgetProblem, chainTickers, checkBoard,
-  cleanName, isTabKey, newPanelId, normalizeTicker, panelMeta, panelTicker, presetBoard, type Board,
+  cleanName, isTabKey, newPanelId, normalizeTicker, panelMeta, panelTicker, presetBoard, upgradeSavedPanels, type Board,
 } from "../../shared/workspacePanels";
 
 const sz = (w: number, h: number) => ({ w, h });
@@ -56,7 +56,7 @@ test("overlap is strict: touching edges do not overlap", () => {
   assert.equal(overlaps({ x: 0, y: 0, w: 4, h: 4 }, { x: 3, y: 3, w: 4, h: 4 }), true);
 });
 
-test("placing a panel pushes what it lands on down, and what that lands on, never overlapping", () => {
+test("placing a panel: what it lands on goes to the free spot nearest it, and nothing else moves (R-W7)", () => {
   const items: Item[] = [
     { id: "a", x: 0, y: 0, w: 6, h: 4 },
     { id: "b", x: 0, y: 4, w: 6, h: 4 },
@@ -66,15 +66,63 @@ test("placing a panel pushes what it lands on down, and what that lands on, neve
   const before = JSON.stringify(items);
   const out = placeItem(items, "d", { x: 0, y: 4, w: 6, h: 4 }, sz(1, 1), 12);
   assert.equal(JSON.stringify(items), before, "the input is not changed");
+  assert.deepEqual(out.map((i) => i.id), ["a", "b", "c", "d"], "the input's order");
   assert.deepEqual(byId(out, "d"), { id: "d", x: 0, y: 4, w: 6, h: 4 }, "the moved panel stays where it was put");
   assert.equal(byId(out, "a").y, 0, "above the drop, untouched");
-  assert.equal(byId(out, "b").y, 8, "pushed to just under the moved panel");
-  assert.equal(byId(out, "c").y, 12, "pushed in turn by the panel that was pushed");
+  assert.deepEqual(byId(out, "b"), { id: "b", x: 6, y: 4, w: 6, h: 4 }, "the panel landed on goes beside, the nearest free spot");
+  assert.equal(byId(out, "c").y, 8, "the full-width panel under them keeps its place (it used to be pushed down)");
   assert.equal(anyOverlap(out), false);
-  // Dropped across a panel above it: that panel goes under the drop too, and everything under it follows.
+  // Dropped across two panels: each goes to the spot nearest it; the panel under them stays.
   const over = placeItem(items, "d", { x: 0, y: 2, w: 6, h: 4 }, sz(1, 1), 12);
-  assert.deepEqual(["d", "a", "b", "c"].map((id) => byId(over, id).y), [2, 6, 10, 14]);
+  assert.deepEqual(["d", "a", "b", "c"].map((id) => [byId(over, id).x, byId(over, id).y]), [[0, 2], [6, 0], [6, 4], [0, 8]]);
   assert.equal(anyOverlap(over), false);
+});
+
+test("dragging one panel never sends another to the bottom when a spot near it is free (owner review, R-W7)", () => {
+  // Two columns of three; the top-left panel dragged onto the top-right one: they trade places, the rest stay.
+  const items: Item[] = [
+    { id: "a", x: 0, y: 0, w: 6, h: 6 }, { id: "b", x: 6, y: 0, w: 6, h: 6 },
+    { id: "c", x: 0, y: 6, w: 6, h: 6 }, { id: "d", x: 6, y: 6, w: 6, h: 6 },
+    { id: "e", x: 0, y: 12, w: 6, h: 6 }, { id: "f", x: 6, y: 12, w: 6, h: 6 },
+  ];
+  const out = moveItem(items, "a", 6, 0, sz(1, 1), 12);
+  assert.deepEqual([byId(out, "a").x, byId(out, "a").y, byId(out, "b").x, byId(out, "b").y], [6, 0, 0, 0], "swapped");
+  for (const id of ["c", "d", "e", "f"]) assert.deepEqual(byId(out, id), byId(items, id), `${id} keeps its place`);
+  assert.equal(totalRows(out), 18, "the board is no taller");
+  // A row moved down by one in a packed column: pushing is the smaller move, so the column shifts one row.
+  const col: Item[] = [{ id: "a", x: 0, y: 0, w: 12, h: 4 }, { id: "b", x: 0, y: 4, w: 12, h: 4 }, { id: "c", x: 0, y: 8, w: 12, h: 4 }];
+  const one = moveItem(col, "a", 0, 1, sz(1, 1), 12);
+  assert.deepEqual(one.map((i) => i.y), [1, 5, 9]);
+  // Fuzz: never more cells moved than the push would have moved.
+  const r = rng(7);
+  for (let n = 0; n < 300; n++) {
+    let board = autoArrange(Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, priority: 0, size: { w: 2 + Math.floor(r() * 6), h: 2 + Math.floor(r() * 6) }, min: sz(1, 1), order: i })), 12);
+    const pick = board[Math.floor(r() * board.length)];
+    board = moveItem(board, pick.id, Math.floor(r() * 12), Math.floor(r() * 20), sz(1, 1), 12);
+    assert.equal(anyOverlap(board), false);
+  }
+});
+
+test("a new panel lands in the first free spot near the top, shrinks to fit a hole there, or goes on top (R-W7)", () => {
+  // A free 6 x 6 spot at the top right: the new panel goes there at its default size.
+  const items: Item[] = [{ id: "a", x: 0, y: 0, w: 6, h: 6 }, { id: "b", x: 0, y: 6, w: 12, h: 30 }];
+  const one = placeNew(items, sz(6, 6), sz(3, 3), 12, 20);
+  assert.deepEqual(one.at, { x: 6, y: 0, w: 6, h: 6 });
+  assert.deepEqual(one.items, items, "nothing else moves");
+  // Only a 4 x 6 hole at the top: the panel takes the largest size that fits there, never under its minimum.
+  const tight: Item[] = [{ id: "a", x: 0, y: 0, w: 8, h: 6 }, { id: "b", x: 0, y: 6, w: 12, h: 30 }];
+  assert.deepEqual(placeNew(tight, sz(6, 8), sz(3, 3), 12, 20).at, { x: 8, y: 0, w: 4, h: 6 });
+  // No room near the top: it goes on top and the whole board moves down by its height, keeping its arrangement.
+  const full: Item[] = [{ id: "a", x: 0, y: 0, w: 12, h: 30 }, { id: "b", x: 0, y: 30, w: 6, h: 4 }];
+  const top = placeNew(full, sz(6, 8), sz(3, 3), 12, 20);
+  assert.deepEqual(top.at, { x: 0, y: 0, w: 6, h: 8 });
+  assert.deepEqual(top.items.map((i) => i.y), [8, 38]);
+  assert.equal(anyOverlap([{ id: "new", ...top.at }, ...top.items]), false);
+  // A short board: the first free spot under it is near the top, so nothing moves.
+  assert.deepEqual(placeNew([{ id: "a", x: 0, y: 0, w: 12, h: 4 }], sz(6, 6), sz(3, 3), 12, 20).at, { x: 0, y: 4, w: 6, h: 6 });
+  // Phone (one column): on top of the stack.
+  assert.deepEqual(placeNew([{ id: "a", x: 0, y: 0, w: 1, h: 10 }], sz(1, 12), sz(1, 6), 1, 4).items[0].y, 12);
+  assert.deepEqual(placeNew([], sz(6, 6), sz(3, 3), 12, 20).at, { x: 0, y: 0, w: 6, h: 6 }, "an empty board: top left");
 });
 
 test("moving up swaps with the panel above; moving down by one row pushes the panel below under it", () => {
@@ -105,7 +153,7 @@ test("keyboard: arrows move one cell, Shift with arrows resizes one cell", () =>
   assert.deepEqual(byId(nudge(items, "a", -1, 0, false, sz(2, 2), 12), "a"), { id: "a", x: 0, y: 0, w: 4, h: 4 }, "left at the edge: stays");
   const wider = nudge(items, "a", 1, 0, true, sz(2, 2), 12);
   assert.deepEqual(byId(wider, "a"), { id: "a", x: 0, y: 0, w: 5, h: 4 });
-  assert.equal(byId(wider, "b").y, 4, "the neighbour it now covers is pushed down");
+  assert.deepEqual([byId(wider, "b").x, byId(wider, "b").y], [5, 0], "the neighbour it now covers steps aside one column (it used to drop 4 rows)");
   assert.deepEqual(byId(nudge(items, "a", 0, -3, true, sz(2, 2), 12), "a").h, 2, "never under the minimum");
 });
 
@@ -306,6 +354,22 @@ test("presets: none empty, built only from registered panels, no overlap and no 
   }
 });
 
+test("R-W6: a saved Flow board still as first saved takes the filled layout; one the reader changed is kept", () => {
+  const old = [
+    { id: "f-1", key: "options-flow", pin: null, pos: { desktop: { x: 0, y: 0, w: 8, h: 12 } } },
+    { id: "f-2", key: "off-exchange", pin: null, pos: { desktop: { x: 8, y: 0, w: 4, h: 12 } } },
+    { id: "f-3", key: "flow-alerts", pin: null, pos: { desktop: { x: 0, y: 12, w: 7, h: 10 } } },
+    { id: "f-4", key: "net-premium", pin: null, pos: { desktop: { x: 7, y: 12, w: 5, h: 10 } } },
+    { id: "f-5", key: "contract-chart", pin: null, pos: { desktop: { x: 0, y: 22, w: 12, h: 15 } } },
+  ];
+  assert.deepEqual(upgradeSavedPanels("flow", old), presetBoard("flow")!.panels);
+  const moved = old.map((p) => (p.id === "f-2" ? { ...p, pos: { desktop: { x: 8, y: 0, w: 4, h: 8 } } } : p));
+  assert.deepEqual(upgradeSavedPanels("flow", moved), moved, "changed by the reader: kept");
+  const pinned = old.map((p) => (p.id === "f-1" ? { ...p, pin: "QQQ" } : p));
+  assert.deepEqual(upgradeSavedPanels("flow", pinned), pinned, "a pin is a change: kept");
+  assert.deepEqual(upgradeSavedPanels("confluence", old), old, "another preset: kept");
+});
+
 test("preset phone orders follow section 8", () => {
   const order = (k: string) => {
     const b = presetBoard(k)!;
@@ -313,7 +377,17 @@ test("preset phone orders follow section 8", () => {
   };
   assert.deepEqual(order("gex-sniper"), ["price-chart", "gex-heatmap", "price-chart:SPY", "gex-heatmap:SPY", "greek-map"]);
   assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide"]);
-  assert.deepEqual(order("flow"), ["options-flow", "net-premium", "off-exchange", "contract-chart", "flow-alerts"]);
+  // R-W6: Active flow leads (the unusual-flow table, often empty for SPY, no longer stands alone at the top).
+  assert.deepEqual(order("flow"), ["chart-active-flow", "net-premium", "off-exchange", "flow-alerts", "ticker-flow", "options-flow", "contract-chart"]);
+  const fl = presetBoard("flow")!, fd2 = boardLayout(fl, "desktop");
+  assert.deepEqual(fl.panels.map((p) => [p.id, p.key]).slice(0, 5), [["f-1", "options-flow"], ["f-2", "off-exchange"], ["f-3", "flow-alerts"], ["f-4", "net-premium"], ["f-5", "contract-chart"]], "the first five keep their ids");
+  const topLeft = fd2.filter((r) => r.x === 0 && r.y === 0).map((r) => fl.panels.find((p) => p.id === r.id)!.key);
+  assert.deepEqual(topLeft, ["chart-active-flow"], "the top left holds Active flow");
+  // Every row of the desktop board is filled edge to edge: no column empty beside a panel.
+  for (let y = 0; y < totalRows(fd2); y++) {
+    const cells = fd2.filter((r) => r.y <= y && y < r.y + r.h).reduce((n, r) => n + r.w, 0);
+    assert.equal(cells, 12, `flow desktop row ${y}: 12 columns filled`);
+  }
   // Net premium is registered (HMDI-2): Mag 7 premium is the seven in market-value order, then Flow Tide.
   assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
   const full = presetBoard("mag7-premium", "m", "M", "full")!;
