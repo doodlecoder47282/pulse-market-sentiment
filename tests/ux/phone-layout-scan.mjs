@@ -5641,6 +5641,9 @@ function shareImageJudge(t, [W, H], width, extra) {
   const minPx = W === 2400 ? 48 : 22;
   const small = (img?.texts ?? []).filter((x) => x.px < minPx);
   if (small.length || (img && img.minTextPx !== minPx)) bad.push(`${small.length} text(s) under ${minPx} px: ${small.slice(0, 3).map((x) => `${x.px}px "${x.text}"`).join(", ")}`);
+  // The 16:9 card cuts nothing (third review of #382): no line drawn on it ends in "…".
+  const cutTexts = W === 2400 ? texts.filter((x) => /…$/.test(x)) : [];
+  if (cutTexts.length) bad.push(`${cutTexts.length} cut line(s): ${cutTexts.slice(0, 3).map((x) => `"${x}"`).join(", ")}`);
   const banned = texts.filter((x) => W6_BANNED.test(x));
   if (banned.length) bad.push(`banned: ${banned.slice(0, 3).join(" | ")}`);
   if (texts.some((x) => /@|api[_ -]?key|token|password|account/i.test(x))) bad.push("private text");

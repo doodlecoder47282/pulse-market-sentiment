@@ -257,7 +257,9 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
   const pts = i.cdf?.points?.length ? i.cdf.points : null;
   const rows: LevelRow[] = [];
   const add = (name: string, price: number | null | undefined, kind: LevelRow["kind"]) => {
-    if (!fin(price) || spot == null || rows.some((r) => Math.abs(r.price - price) < 0.5)) return;
+    // The hold line, ceiling and floor are each listed even at one price (third review of #382: the 0DTE floor at the
+    // hold line's price was missing from the rail); a ladder or pivot level at a listed price is not.
+    if (!fin(price) || spot == null || (kind !== "ceiling" && kind !== "hold" && kind !== "floor" && rows.some((r) => Math.abs(r.price - price) < 0.5))) return;
     rows.push({ name, price, kind, ...levelOdds(pts, price, spot) });
   };
   add("Ceiling", p.ceiling?.price, "ceiling");

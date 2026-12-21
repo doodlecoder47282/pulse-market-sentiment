@@ -156,7 +156,9 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   const pad = Math.max(1, (hi0 - lo0) * 0.08);
   const yMin = lo0 - pad, yMax = hi0 + pad;
   let first = all.length;
-  while (first > 0 && all[first - 1].h >= yMin && all[first - 1].l <= yMax) first--;
+  // A candle stays on the axis while its close is inside the range (third review of #382: older weekly candles whose
+  // wicks just reached it left "Oct 19" and "Nov 16" on an empty axis).
+  while (first > 0 && all[first - 1].c >= yMin && all[first - 1].c <= yMax) first--;
   const candles = all.slice(Math.min(first, Math.max(0, all.length - 1)));
   const lowC = all.filter((c) => c.l < yMin).sort((a, b) => a.l - b.l)[0];
   const highC = all.filter((c) => c.h > yMax).sort((a, b) => b.h - a.h)[0];

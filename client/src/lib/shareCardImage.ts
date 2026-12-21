@@ -19,7 +19,7 @@
 // copy, and the full picture (2000 by 1300). Every string drawn is recorded with its device size, and the chart's own
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
-import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard } from "@shared/shareChart";
+import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard, StripLine } from "@shared/shareChart";
 import { clipTag, edgeTag, eventFit, levelLabel, levelRank, scaleGroups, type ScaleGroup } from "@shared/shareChart";
 import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
@@ -117,7 +117,11 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   }
   // Why the option-priced bands are not drawn: one line under the title, never on the plot.
   const why = !c.bands.length && c.notes[0] ? c.notes[0] : null;
-  if (why) {
+  if (why && o.compact) {
+    // One line on the 16:9 card, so the plot keeps its height; the rail says why the odds are not read.
+    const t = ["Bands show the priced move; option-priced odds not read.", "Option-priced odds not read."].find((v) => measure(p, v, fs) <= room) ?? "Odds not read.";
+    headY += fs + 6; text(p, t, X + 16, headY, fs, { color: C.put });
+  } else if (why) {
     // Wrapped to two lines rather than cut (third review of #382: "not option-pric…").
     const words = why.split(" "), out: string[] = []; let line = "";
     for (const w of words) { const t2 = line ? `${line} ${w}` : w; if (measure(p, t2, fs) > room && line) { out.push(line); line = w; } else line = t2; }
@@ -255,7 +259,10 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const RH = fs + 7, GAP = 3;
   type Group = ScaleGroup;
   const maxRows = Math.max(3, Math.floor((B - top) / (RH + GAP)) - 1 - (c.offScale.length ? 1 : 0));
-  const groups = scaleGroups(c.levels, c.spot, yOf, RH + GAP, maxRows);
+  // Levels at the price itself are named on the "Now" pill (third review of #382: hold line, floor and price at one
+  // price drew three stacked pills).
+  const atNow = c.levels.filter((l) => Math.abs(l.price - c.spot) < 0.5).sort((a, b) => rankOf(a) - rankOf(b));
+  const groups = scaleGroups(c.levels.filter((l) => !atNow.includes(l)), c.spot, yOf, RH + GAP, maxRows);
   const dateLess = (n: string) => n.replace(/ ([A-Z][a-z]{2} \d{1,2}), \d{4}$/, (_m, d) => (c.wallsIso && n.endsWith(fullDateOf(c.wallsIso)) ? "" : ` ${d}`));
   const lower = (n: string) => (/^(Day|Week|Month) /.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
   // The pill's names: the lead, then as many others as fit, then "+n" for the rest (always kept).
@@ -265,8 +272,11 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
       const more = ns.length - k, t = `${ns.slice(0, k).join(", ")}${more ? ` +${more}` : ""}`;
       if (measure(p, t, fs) <= room) return t;
     }
+    // A short name for the lead rather than a cut one (third review of #382: "Shelf bel… +2" reads "Shelf +2").
     const more = ns.length > 1 ? ` +${ns.length - 1}` : "";
-    return `${fit(p, ns[0], fs, room - measure(p, more, fs))}${more}`;
+    const short = shortLevelName(ns[0]);
+    for (const t of [short, short.replace(/ [A-Z][a-z]{2} \d{1,2}$/, ""), short.split(" ")[0]]) if (measure(p, `${t}${more}`, fs) <= room) return `${t}${more}`;
+    return more ? more.trim() : short.split(" ")[0];
   };
   type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level" | "edge"; color: string };
   const nameRoom = (price: string) => X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18);
@@ -275,7 +285,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const edgeRow = (ls: ShareLevel[], dir: 1 | -1): Row[] => (ls.length ? [{ id: dir > 0 ? "up" : "dn", y: dir > 0 ? top : B, price: `${dir > 0 ? "↑" : "↓"} ${px(ls[0].price)}`,
     name: "", kind: "edge" as const, color: levelColor(ls[0]) }].map((r) => ({ ...r, name: namesOf({ members: ls, lead: ls[0], y0: 0, y1: 0 }, nameRoom(r.price)) })) : []);
   const rows: Row[] = [
-    { id: "now", y: ys, price: px(c.spot), name: "Now", kind: "now" as const, color: C.now },
+    { id: "now", y: ys, price: px(c.spot), name: atNow.length ? `Now, ${namesOf({ members: atNow, lead: atNow[0], y0: 0, y1: 0 }, nameRoom(px(c.spot)) - measure(p, "Now, ", fs)).replace(/^./, (m) => m.toLowerCase())}` : "Now", kind: "now" as const, color: C.now },
     ...groups.map((g, j) => { const price = px(g.lead.price); return { id: `g${j}`, y: yOf(g.lead.price), price, name: namesOf(g, nameRoom(price)), kind: "level" as const, color: levelColor(g.lead) }; }),
     ...edgeRow(ups, 1), ...edgeRow(dns, -1),
   ].filter((r) => r.y >= top - 2 && r.y <= B + 2);
@@ -330,6 +340,13 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
 
 // ── The card ────────────────────────────────────────────────────────────────
 
+/** A level's short name where its full name does not fit: "Shelf below" reads "Shelf", "Prior-week high" "Week high". */
+export function shortLevelName(n: string): string {
+  return n.replace(/^Prior-(day|week|month) (high|low)/i, (_m, a: string, b: string) => `${a.charAt(0).toUpperCase()}${a.slice(1)} ${b}`)
+    .replace(/^prior-(day|week|month) (high|low)/, "$1 $2").replace(/^Shelf below$/i, "Shelf").replace(/^Hold line/, "Hold").replace(/^Second pin$/i, "Pin 2")
+    ;
+}
+
 /** The 16:9 card's smallest text, in layout px (review of #382: about 11 px when the card is shown 550 px wide). */
 export const CARD_MIN_TEXT = 24;
 const ARROW: Record<string, string> = { Above: "↑", Up: "↑", Below: "↓", Down: "↓", At: "→", Mixed: "→" };
@@ -364,7 +381,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   for (const c of s.chips) { const w = measure(p, c, F, 600) + 18; ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, cx, ry - F + 1, w, F + 6, (F + 6) / 2); ctx.stroke(); text(p, c, cx + 9, ry, F, { color: C.put, weight: 600 }); cx += w + 12; }
 
   // Vertical budget: the footer, the strip and its key line, then the chart and the rail.
-  const footY = H - 34, stripH = 5 * ROW + 50;
+  const footY = H - 34, stripH = 5 * ROW + 50 + (s.strip.cards.some((c) => c.tag) ? ROW : 0);
   const cyb = footY - 10, cy = cyb - stripH, keyY = cy - 10;
   const bodyTop = ry + 16, bodyBot = keyY - F - 10;
   const railW = 320, gap = 12, chartW = W - 2 * P - railW - gap;
@@ -377,11 +394,13 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   const rx = P + chartW + gap;
   const blocks = s.rail.filter((b) => b.compact || /^Key levels$/.test(b.label));
   const oddsLine = (b: RailBlock) => !b.compact && !b.notRead && !b.rows.some((r) => r.note);
-  const hOf = (b: RailBlock) => (b.notRead ? 32 + 2 * ROW : b.compact ? 34 + Math.ceil(b.rows.length / 2) * ROW + 12 : 34 + (Math.min(3, b.rows.length) + (oddsLine(b) ? 1 : 0)) * ROW + 12);
+  // Rows a little tighter in the rail so the trend, a not-read line and three levels fit beside the chart.
+  const RR = F + 5;
+  const hOf = (b: RailBlock) => (b.notRead ? 32 + 2 * RR : b.compact ? 32 + Math.ceil(b.rows.length / 2) * RR + 10 : 32 + (Math.min(3, b.rows.length) + (oddsLine(b) ? 1 : 0)) * RR + 10);
   let by = bodyTop;
   for (const b of blocks) {
     const bh = Math.min(hOf(b), bodyBot - by);
-    if (bh < 34 + ROW) break;
+    if (bh < 32 + RR) break;
     const yb = by + bh;
     panel(ctx, rx, by, railW, bh, 12);
     const oddsRead = b.compact || b.rows.some((r) => r.note);
@@ -393,15 +412,15 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     if (sub && measure(p, sub, F) <= railW - 28 - lw - 10) { text(p, sub, rx + railW - 14, by + 28, F, { color: C.faint, align: "right" }); note(b.label, sub, by + 28, F, yb); }
     if (!b.compact && !oddsRead && !b.notRead) {
       const why = (b.sub ?? "close odds not read").replace(/^close odds not read: /, "");
-      const t = fit(p, `Odds not read: ${why}`, F, railW - 28);
-      text(p, t, rx + 14, by + 28 + ROW, F, { color: C.put }); note(b.label, t, by + 28 + ROW, F, yb);
+      const t = [`Odds not read: ${why}`, /option-priced/.test(why) ? "Odds not option-priced" : "", "Odds not read"].filter(Boolean).find((v) => measure(p, v, F) <= railW - 28) ?? "Odds not read";
+      text(p, t, rx + 14, by + 28 + RR, F, { color: C.put }); note(b.label, t, by + 28 + RR, F, yb);
     }
-    const off = oddsLine(b) ? ROW : 0;
-    if (b.notRead) { const t = fit(p, b.notRead, F, railW - 28); text(p, t, rx + 14, by + 28 + ROW, F, { color: C.put }); note(b.label, t, by + 28 + ROW, F, yb); by = yb + 8; continue; }
+    const off = oddsLine(b) ? RR : 0;
+    if (b.notRead) { const t = fit(p, b.notRead, F, railW - 28); text(p, t, rx + 14, by + 28 + RR, F, { color: C.put }); note(b.label, t, by + 28 + RR, F, yb); by = yb + 7; continue; }
     if (b.compact) {
       const colW = (railW - 28) / 2;
       b.rows.forEach((r, i) => {
-        const yy = by + 28 + ROW * (1 + Math.floor(i / 2)), x0 = rx + 14 + (i % 2) * colW;
+        const yy = by + 28 + RR * (1 + Math.floor(i / 2)), x0 = rx + 14 + (i % 2) * colW;
         if (yy + F * 0.25 > yb - 6) return;
         text(p, r.name, x0, yy, F, { color: C.muted });
         const v = ARROW[r.value] ?? "–";
@@ -410,7 +429,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
       });
     } else {
       b.rows.slice(0, 3).forEach((r, i) => {
-        const yy = by + 28 + off + ROW * (i + 1);
+        const yy = by + 28 + off + RR * (i + 1);
         if (yy + F * 0.25 > yb - 6) return;
         // "Hold" for the hold line here, so its odds fit beside it (third review of #382: an odds figure never drops).
         const nm = r.name === "Hold line" ? "Hold" : r.name;
@@ -422,67 +441,102 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
         note(b.label, `${r.name} ${r.value}`, yy, F, yb);
       });
     }
-    by = yb + 8;
+    by = yb + 7;
   }
 
   // The strip's key line: what the marks mean, and (right) which steps read the latest pivots.
   const keyText = "▲ up  ◆ chop  ■ cluster  ▼ down";
   const kw = text(p, keyText, P, keyY, F, { color: C.muted });
   if (s.strip.note) {
-    const room = W - 2 * P - kw - 24, nt = measure(p, s.strip.note, F) <= room ? s.strip.note : s.strip.note.replace(/^Steps to /, "");
-    text(p, fit(p, nt, F, room), W - P, keyY, F, { color: "#e8c766", align: "right" });
+    const room = W - 2 * P - kw - 24, n0 = s.strip.note.replace(/^Steps to /, "");
+    const nt = [s.strip.note, n0, n0.replace(/ until each prior \w+ trades$/, "")].find((v) => measure(p, v, F) <= room) ?? n0.replace(/ until each prior \w+ trades$/, "");
+    text(p, nt, W - P, keyY, F, { color: "#e8c766", align: "right", maxW: room });
   }
 
-  // The strip: wider cards for full steps, narrower for a repeat or a closed day.
+  // The strip. Every line is whole (third review of #382: no "…" on the card): each card plans its rows. The main
+  // lines (▲ ◆/■ ▼) take one row each; a closed day "Closed" and its holiday; a half day's "1 PM close" a row of its
+  // own; the chop line's chance always stays; its edges' names (short where needed) and the event wrap to a second row
+  // when there is room, and the names give way first. An event never loses "(est.)".
   const cards = s.strip.cards, SW = W - 2 * P, cg = 10;
-  if (!cards.length) { panel(ctx, P, cy, SW, stripH, 12); const t = fit(p, s.strip.notRead ?? "Not read", F, SW - 32); text(p, t, P + 16, cy + stripH / 2 + 8, F, { color: C.put }); note("strip", t, cy + stripH / 2 + 8, F, cyb); }
-  const weight = (c: StripCard) => (c.muted && /Market closed/.test(c.lines[0]?.t ?? "") ? 0.85 : 1.15);
+  if (!cards.length) { panel(ctx, P, cy, SW, stripH, 12); const t = s.strip.notRead ?? "Not read"; text(p, t, P + 16, cy + stripH / 2 + 8, F, { color: C.put, maxW: SW - 32 }); note("strip", t, cy + stripH / 2 + 8, F, cyb); }
+  const closedCard = (c: StripCard) => c.muted && /Market closed/.test(c.lines[0]?.t ?? "");
+  // A half day's card is a little wider so its event fits on one row under its "1 PM close" row; a closed day narrower.
+  const weight = (c: StripCard) => (closedCard(c) ? 0.9 : c.tag ? 1.35 : 1.15);
   const tw = cards.reduce((a, c) => a + weight(c), 0);
   const unit = (SW - cg * Math.max(0, cards.length - 1)) / Math.max(1, tw);
   const MARK: Record<string, [string, string]> = { Up: ["▲", C.call], Chop: ["◆", "#e8c766"], At: ["■", "#c4b5fd"], Down: ["▼", C.put] };
+  const wrap2 = (t: string, room: number): string[] | null => {
+    const words = t.split(" "); let a2 = "";
+    for (let k = 1; k < words.length; k++) { const l1 = words.slice(0, k).join(" "), l2 = words.slice(k).join(" "); if (measure(p, l1, F) <= room && measure(p, l2, F) <= room) a2 = `${l1}\n${l2}`; }
+    return a2 ? a2.split("\n") : null;
+  };
+  const shortNames = (t: string) => t.split(/( to |, | · )/).map((w) => (/^( to |, | · )$/.test(w) ? w : shortLevelName(w.replace(/^cluster: /, "")))).join("").replace(/^/, /^cluster: /.test(t) ? "cluster: " : "");
   let x0 = P;
   for (const c of cards) {
     const cw = unit * weight(c), inner = cw - 24;
     panel(ctx, x0, cy, cw, stripH, 12);
-    const lastLine = cyb - 8;
-    // "Week to Jan 15" reads "To Jan 15" here (the key line and the card's place say it is a week).
-    const head = fit(p, c.label.replace(/^Week to /, "To ").toUpperCase(), F, inner, 700);
-    const hw2 = text(p, head, x0 + 12, cy + 30, F, { color: c.muted ? C.muted : C.text, weight: 700, track: 0.4 });
+    const head = c.label.replace(/^Week to /, "To ").toUpperCase();
+    text(p, head, x0 + 12, cy + 30, F, { color: c.muted ? C.muted : C.text, weight: 700, track: 0.4, maxW: inner });
     note("strip", c.label, cy + 30, F, cyb);
-    let yy = cy + 30;
-    // The half-day mark beside the label where it fits, else on the next line.
-    if (c.tag) {
-      const tgw = measure(p, c.tag, F, 600) + 16;
-      if (hw2 + 12 + tgw <= inner) { ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, x0 + cw - 12 - tgw, cy + 30 - F + 1, tgw, F + 6, (F + 6) / 2); ctx.stroke(); text(p, c.tag, x0 + cw - 12 - tgw + 8, cy + 30, F, { color: C.put, weight: 600 }); }
-      else { yy += ROW; text(p, c.tag, x0 + 12, yy, F, { color: C.put, weight: 600 }); }
-      note("strip", c.tag, yy, F, cyb);
-    }
     ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + 12, cy + 40.5); ctx.lineTo(x0 + cw - 12, cy + 40.5); ctx.stroke();
+    const firstBase = cy + 30 + ROW + 4, lastLine = cyb - 8;
+    const capacity = Math.max(1, Math.floor((lastLine - F * 0.25 - firstBase) / ROW) + 1);
+    type Plan = { l: StripLine | null; rows: string[]; tone?: "tag"; alt?: string[][] };
+    const plan: Plan[] = [];
+    if (c.tag) plan.push({ l: null, rows: [c.tag], tone: "tag" });
     for (const l of c.lines) {
-      const base = yy + ROW + (yy === cy + 30 ? 4 : 0);
-      if (base + F * 0.25 > lastLine) break;
       const mk = l.label ? MARK[l.label] : undefined;
-      const col = l.tone === "warn" ? C.put : l.tone === "muted" ? C.muted : l.kind === "event" ? "#9aa4b5" : C.text;
-      let t: string, tx = x0 + 12;
       if (mk) {
-        if (l.kind === "chop") { ctx.fillStyle = l.label === "At" ? "rgba(196,181,253,0.09)" : "rgba(252,211,77,0.08)"; rr(ctx, x0 + 6, base - F - 2, cw - 12, F + 10, 6); ctx.fill(); }
-        text(p, mk[0], tx, base, F, { color: mk[1], weight: 700 });
-        tx += measure(p, "◆", F, 700) + 8;
-        const room = x0 + cw - 12 - tx, whole = l.value ?? l.t;
-        t = measure(p, whole, F, 600) <= room ? whole : l.valueShort && measure(p, l.valueShort, F, 600) <= room ? l.valueShort : fit(p, l.valueShort ?? whole, F, room, 600);
-        text(p, t, tx, base, F, { weight: 600, color: col });
-      } else {
-        // A small line, whole where it fits. An event drops "+n more", then its clock time, never "(est.)" (third
-        // review of #382); the chop zone's line keeps its chance ("30% close inside") before its edges' names.
-        const room = inner, whole = l.t;
-        const chance = /(\d+%|<1%|>99%) close inside$/.exec(whole)?.[0] ?? null;
-        const fits = (v: string) => measure(p, v, F) <= room;
-        t = l.kind === "event" ? eventFit(whole, fits, (v, w) => fit(p, v, F, room - measure(p, w, F)))
-          : ([whole, chance ?? ""].filter(Boolean).find(fits) ?? fit(p, whole, F, room));
-        text(p, t, tx, base, F, { color: col });
+        const room = inner - measure(p, "◆", F, 700) - 8, whole = l.value ?? l.t;
+        const v = [whole, l.valueShort ?? ""].filter(Boolean).find((x) => measure(p, x, F, 600) <= room) ?? (l.valueShort ?? whole);
+        plan.push({ l, rows: [v] }); continue;
       }
-      note("strip", t, base, F, cyb);
-      yy = base;
+      if (closedCard(c)) {
+        const v = l === c.lines[0] ? "Closed" : l.t;
+        plan.push({ l, rows: [v], alt: [wrap2(v, inner) ?? [v]] }); continue;
+      }
+      const fits = (v: string) => measure(p, v, F) <= inner;
+      if (l.kind === "event") {
+        const one = eventFit(l.t, fits, (v, w) => `${v}${w}`);
+        const noTime = l.t.replace(/ \+\d+ more$/, "").replace(/^(?:[A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d{2} (?:AM|PM) ET, /, "");
+        if (fits(one)) plan.push({ l, rows: [one], alt: [] });
+        else plan.push({ l, rows: [], alt: [wrap2(l.t.replace(/ \+\d+ more$/, ""), inner) ?? wrap2(noTime, inner) ?? [noTime]] });
+        continue;
+      }
+      // The chop line: its chance and its edges' names.
+      const chance = /(\d+%|<1%|>99%) close inside$/.exec(l.t)?.[0] ?? null;
+      const names = l.t.replace(/ · (\d+%|<1%|>99%) close inside$/, "");
+      const shortT = chance ? `${shortNames(names)} · ${chance}` : shortNames(names);
+      const one = [l.t, shortT].find(fits);
+      if (one) { plan.push({ l, rows: [one] }); continue; }
+      const two = wrap2(l.t, inner) ?? wrap2(shortT, inner);
+      plan.push({ l, rows: chance ? [chance] : [], alt: two ? [two] : [] });
+    }
+    // Fit the rows: first the planned one-row forms; then names give way; then spare rows widen lines to two rows.
+    let used = plan.reduce((n, x) => n + x.rows.length, 0);
+    for (const x of plan) if (used > capacity && x.l && x.l.kind === "sub" && !/close inside$/.test(x.rows[0] ?? "")) { used -= x.rows.length; x.rows = []; x.alt = []; }
+    for (const x of plan.filter((q) => q.l?.kind === "event").concat(plan.filter((q) => q.l?.kind !== "event"))) {
+      const a = x.alt?.[0];
+      if (a && a.length > x.rows.length && used - x.rows.length + a.length <= capacity) { used += a.length - x.rows.length; x.rows = a; }
+    }
+    let base = firstBase - ROW;
+    for (const x of plan) {
+      for (const r of x.rows) {
+        base += ROW;
+        if (base + F * 0.25 > lastLine) break;
+        const l = x.l, mk = l?.label ? MARK[l.label] : undefined;
+        let tx = x0 + 12;
+        if (mk && l) {
+          if (l.kind === "chop") { ctx.fillStyle = l.label === "At" ? "rgba(196,181,253,0.09)" : "rgba(252,211,77,0.08)"; rr(ctx, x0 + 6, base - F - 2, cw - 12, F + 10, 6); ctx.fill(); }
+          text(p, mk[0], tx, base, F, { color: mk[1], weight: 700 });
+          tx += measure(p, "◆", F, 700) + 8;
+          text(p, r, tx, base, F, { weight: 600, color: l.tone === "muted" ? C.muted : l.tone === "warn" ? C.put : C.text });
+        } else {
+          const col = x.tone === "tag" ? C.put : l?.tone === "warn" ? C.put : l?.kind === "event" ? "#9aa4b5" : C.muted;
+          text(p, r, tx, base, F, { color: col, weight: x.tone === "tag" || (closedCard(c) && r === "Closed") ? 600 : 400 });
+        }
+        note("strip", r, base, F, cyb);
+      }
     }
     x0 += cw + cg;
   }
