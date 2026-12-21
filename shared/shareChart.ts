@@ -147,7 +147,9 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   // drawn; a level outside is tagged at the edge. Older candles past it are clipped, their extreme marked with its date,
   // and history starts at the first of the latest run of candles that reach the range (no empty time on the axis).
   const lastIso = all.length ? all[all.length - 1].iso : "";
-  const current = i.candleKind === "15-minute" ? all.filter((c) => c.iso === lastIso) : all.slice(-1);
+  // On 0DTE the session's own candles count only once it has opened (before the open the last session is history: its
+  // range is not the 0DTE band's, and it would squeeze the band; run 50788060526 drew it at 59% of the plot).
+  const current = i.candleKind === "15-minute" ? all.filter((c) => c.iso === lastIso && c.iso === etDate(i.projStartMs)) : all.slice(-1);
   const core = [i.spot, ...current.flatMap((c) => [c.h, c.l]), ...bandsIn.slice(0, 1).flatMap((b) => [b.lo, b.hi]),
     ...(bandsIn.length ? [] : boxesIn.flatMap((b) => [b.lo, b.hi])), ...routesIn.map((r) => r.end)].filter(fin);
   const lo0 = Math.min(...core), hi0 = Math.max(...core);

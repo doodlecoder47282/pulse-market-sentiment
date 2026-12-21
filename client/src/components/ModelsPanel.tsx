@@ -2183,8 +2183,10 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
 
     </>
   );
+  // Copy image leaves the audit's written-out working out of the view's picture (data-bc-image-skip): its levels are
+  // the chart's labelled lines, and the picture then reaches the chart within its height.
   const audit = (
-          <div className="border-b border-border/30 p-3">
+          <div className="border-b border-border/30 p-3" data-bc-image-skip="">
             <AuditBox horizon={horizon} />
           </div>
   );

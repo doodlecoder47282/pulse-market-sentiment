@@ -8,7 +8,8 @@
 // header carries its title.
 // Polling pauses while the panel is off screen or the page is hidden (usePanelVisible).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AiContextButton, AiContextProvider } from "@/components/AiContext";
+import { AiContextButton, AiContextProvider, useAiContextText } from "@/components/AiContext";
+import { CardImageButton } from "@/components/CardImageButton";
 
 import type { ScreenClass } from "@shared/workspaceLayout";
 /** The registry's size (client/src/workspace/registry.tsx PanelSize, the same shape; not imported, so a fixed tab
@@ -91,7 +92,7 @@ export function PanelFrame({ instanceId, cardId, title, sub, aiTab, state, contr
 /** A two- or more-way switch with 44 px buttons under 1024 px. */
 export function Segmented<T extends string>({ value, options, onChange, testId, label }: { value: T; options: readonly T[]; onChange: (v: T) => void; testId: string; label: string }) {
   return (
-    <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label={label} data-testid={testId}>
+    <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label={label} data-testid={testId} data-bc-image-controls="">
       {options.map((o) => (
         <button key={o} type="button" onClick={() => onChange(o)} aria-pressed={value === o} data-testid={`${testId}-${o}`}
           className={`min-h-[44px] min-w-[44px] px-2 text-[12px] font-semibold lg:min-h-[30px] ${value === o ? "bg-foreground/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
@@ -99,5 +100,18 @@ export function Segmented<T extends string>({ value, options, onChange, testId, 
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Copy image for a panel on a fixed tab (on a board the panel's header has it): at the right of its Details row, 44 px
+ * under 1024 px as the row is (24 px tall from 1024, inside the row there), over the row's empty right side. It pictures the panel's own card
+ * (the nearest [data-card] around it) and falls back to the panel's own Copy for AI text.
+ */
+export function PanelImageButton({ title, ticker, panelKey, testId }: { title: string; ticker?: string | null; panelKey: string; testId: string }) {
+  const text = useAiContextText();
+  return (
+    <CardImageButton testId={testId} size="h-11 w-11 lg:h-6 lg:w-8"
+      source={{ title, ticker: ticker ?? null, key: panelKey, aiText: text, nodes: (self) => { const c = self?.closest<HTMLElement>("[data-card]"); return c ? [c] : []; } }} />
   );
 }

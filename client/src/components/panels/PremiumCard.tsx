@@ -16,7 +16,7 @@ import { fullDate } from "@shared/fullDate";
 import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange, type StoredContractsResponse } from "@shared/netPremium";
 import { ContractChip, useWatched } from "@/components/flow/FlowBits";
 import { barPct } from "@shared/flowRead";
-import { Chip, PanelFrame, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
+import { Chip, PanelFrame, PanelImageButton, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
 
 const RANGES = ["1D", "5D"] as const;
 const PRICE_INTERVAL: Record<PremiumRange, string> = { "1D": "5m", "5D": "30m" };
@@ -212,6 +212,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
       )}
 
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        extra={size ? null : <PanelImageButton title={title} ticker={symbol} panelKey={kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"} testId={`card-image-${id}`} />}
         aiExtra={kind === "tide" && r?.bySymbol?.length ? r.bySymbol.map((b) => `By ticker, ${b.symbol.replace(/^\$/, "")}: net call ${usdShort(b.netCall, true)}, net put ${usdShort(b.netPut, true)}, of ${usdShort(b.total)} premium added`) : undefined}
         ai={{ title: kind === "tide" ? (set === "mag7" ? "Mag 7 flow (net option premium of the seven, summed)" : "Flow Tide (market-wide net option premium)") : `Net premium · ${symbol}`, read: readText,
           readAt: r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
