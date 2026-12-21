@@ -18,11 +18,11 @@ import { etDate, isRegularSessionOpen } from "./exchangeCalendar";
 import { etTime } from "../shared/etTime";
 import { tickerSpelling } from "../shared/tickerFlow";
 import {
-  contractBars, partsFromRows, rollupFromAggs, sessionsHeld, RANGE_SESSIONS, TIDE_MAX_DTE, withinDte,
+  askShareOf, contractBars, partsFromRows, rollupFromAggs, sessionsHeld, RANGE_SESSIONS, TIDE_MAX_DTE, withinDte,
   type CoveragePart, type NetPremiumResponse, type PremiumAgg, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
 } from "../shared/netPremium";
 import { lastRecordedReadMs } from "./contractVolume";
-import { FLOW_TIDE_SYMBOLS } from "./flow";
+import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
 
@@ -74,9 +74,9 @@ function freshnessOf(latestDay: string | null, lastReadMs: number | null, nowMs:
   return lastReadMs != null && nowMs - lastReadMs <= LIVE_MAX_AGE_MS ? "live" : "stale";
 }
 
-function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly string[], range: PremiumRange, nowMs: number): NetPremiumResponse {
+function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly string[], range: PremiumRange, nowMs: number, tidePrice = "SPY"): NetPremiumResponse {
   const maxDte = kind === "tide" ? TIDE_MAX_DTE : null;
-  const priceSymbol = kind === "tide" ? "SPY" : symbol!;
+  const priceSymbol = kind === "tide" ? tidePrice : symbol!;
   const base = { kind, symbol, symbols: [...symbols], range, asOfMs: nowMs, maxDte, priceSymbol };
   const sample = isDemo();
   let held: string[];
@@ -109,7 +109,30 @@ function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly
   const inLatest = latestDay ? present.get(latestDay) ?? new Set<string>() : new Set<string>();
   const missing = kind === "tide" ? symbols.filter((s) => !inLatest.has(s)) : [];
   const state: PremiumState = rollup.steps > 0 ? "ok" : "none";
-  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, lastReadKind, rollup, missing,
+  // Flow Tide: each ticker's own net call and net put over the same sessions, so the card shows which names drive the
+  // tide. The per-symbol parts come from the same cached reader (a finished session is read once).
+  let bySymbol: NetPremiumResponse["bySymbol"];
+  if (kind === "tide") {
+    bySymbol = [];
+    for (const s of symbols) {
+      try {
+        let part: ReturnType<typeof rollupFromAggs> | null = null;
+        if (sample) {
+          let rows = sampleRows(s, nowMs, RANGE_SESSIONS[range]);
+          if (maxDte != null) rows = withinDte(rows, maxDte);
+          const h = sessionsHeld(rows).filter((d) => held.includes(d));
+          if (h.length) part = rollupFromAggs(h, partsFromRows(rows), range);
+        } else {
+          const one = reader.read([s], RANGE_SESSIONS[range], maxDte, nowMs);
+          const h = one.held.filter((d) => held.includes(d));
+          if (h.length) part = rollupFromAggs(h, one.byDay, range);
+        }
+        if (part) bySymbol.push({ symbol: s, netCall: part.netCall, netPut: part.netPut, total: part.total });
+      } catch { /* that ticker is left out of the bars; the tide's own sums are unaffected */ }
+    }
+    bySymbol.sort((a, b) => Math.abs(b.netCall - b.netPut) - Math.abs(a.netCall - a.netPut));
+  }
+  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, lastReadKind, rollup, missing, bySymbol,
     reason: state === "none" ? "contracts were recorded, but no volume was added after their first read" : null };
 }
 
@@ -130,7 +153,8 @@ export function netPremium(symbol: string, range: PremiumRange, nowMs = Date.now
   return cached(`t|${symbol}|${range}`, nowMs, () => build("ticker", symbol, [symbol], range, nowMs));
 }
 
-export function flowTide(range: PremiumRange, nowMs = Date.now()): NetPremiumResponse {
+export function flowTide(range: PremiumRange, nowMs = Date.now(), set: "market" | "mag7" = "market"): NetPremiumResponse {
+  if (set === "mag7") return cached(`tide-mag7|${range}`, nowMs, () => ({ ...build("tide", null, MAG7_TIDE_SYMBOLS, range, nowMs, "QQQ"), set: "mag7" as const }));
   return cached(`tide|${range}`, nowMs, () => build("tide", null, FLOW_TIDE_SYMBOLS, range, nowMs));
 }
 
@@ -143,11 +167,15 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
     const rows = sampleRows(symbol, nowMs, 1);
     const day = rows[0]?.day ?? null;
     const by = new Map<string, StoredContract>();
+    const rowsBy = new Map<string, typeof rows>();
     for (const r of rows) {
-      const c = by.get(r.occ) ?? { occ: r.occ, expiry: r.expiry, strike: r.strike, side: r.side, volume: 0, baseline: 0, premium: 0, lastStepMs: 0 };
+      const c = by.get(r.occ) ?? { occ: r.occ, expiry: r.expiry, strike: r.strike, side: r.side, volume: 0, baseline: 0, premium: 0, lastStepMs: 0, oi: null };
       c.volume += r.vol; c.baseline += r.baseline; c.premium += r.prem; c.lastStepMs = Math.max(c.lastStepMs, r.step);
+      if (r.oi != null) c.oi = r.oi;
       by.set(r.occ, c);
+      const a = rowsBy.get(r.occ) ?? []; a.push(r); rowsBy.set(r.occ, a);
     }
+    for (const c of by.values()) Object.assign(c, askShareOf(rowsBy.get(c.occ) ?? []));
     const list = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
     return pick(day, list, list.length, true);
   }
@@ -157,6 +185,16 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
     `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
      FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`,
   ).all(day, symbol, limit) as StoredContract[];
+  // For the picker: each listed contract's open interest at its last read that carried one, and its at-ask share.
+  try {
+    const q = sqlite.prepare(`SELECT vol, last, bid, ask, oi FROM contract_vol_5m WHERE day = ? AND occ = ? ORDER BY step`);
+    for (const c of list) {
+      const rs = q.all(day, c.occ) as Array<{ vol: number; last: number | null; bid: number | null; ask: number | null; oi: number | null }>;
+      let oi: number | null = null;
+      for (const r of rs) if (r.oi != null) oi = r.oi;
+      Object.assign(c, { oi }, askShareOf(rs));
+    }
+  } catch { /* the picker shows "n/a" for these */ }
   const total = (sqlite.prepare(`SELECT COUNT(DISTINCT occ) AS n FROM contract_vol_5m WHERE day = ? AND symbol = ?`).get(day, symbol) as { n: number }).n;
   return pick(day, list, total, false);
 }
@@ -209,7 +247,9 @@ export function registerNetPremiumRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const range = rangeOf(req.query.range);
     if (!range) return res.status(400).json({ error: "bad_range", message: "range must be 1D or 5D" });
-    try { res.json(flowTide(range)); }
+    const set = req.query.set == null || req.query.set === "" || req.query.set === "market" ? "market" : req.query.set === "mag7" ? "mag7" : null;
+    if (!set) return res.status(400).json({ error: "bad_set", message: "set must be market or mag7" });
+    try { res.json(flowTide(range, Date.now(), set)); }
     catch (e: any) { res.status(500).json({ error: "flow_tide_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/net-premium/contracts", (req, res) => {

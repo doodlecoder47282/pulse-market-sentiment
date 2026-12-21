@@ -1451,11 +1451,12 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,W8,*|*,X,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,W8,*|*,W11,*|*,X,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
           # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
           # measured before and after in the same run. Informational for those parts: a base that does not serve is
           # skipped. Parts W3, W5, W7 and W8 measure the Chart, Models, Heatseeker and Trade Desk tabs' defaults against it, and fail in CI when it is not served.
+          # Part W11 takes its before pictures from it (informational).
           # Part X compares every tab's glass with it (printed, not gated) on a branch that changed the glass files or
           # Part X itself (tab-plan.mjs, glassBaseWanted); on any other branch it is not served and Part X runs its own
           # head-only checks.
@@ -1645,6 +1646,13 @@ jobs:
             grep -q "copy image workspace-${t} at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image workspace-${t} at ${w}px did not run"; fail=1; }
           done; done
           grep -q "copy image workspace-types at 1024px:" "$SCAN_LOG" || { echo "FAIL copy image workspace-types at 1024px did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,W11,*)
+          # Flow you can read (Part W11) at 390, 1024 and 1920 px: the flow cards and Structures on a Workspace board, Active
+          # Flow with its Structures card, Copy for AI; and at 390 px the Options flow rows on the screen. Each prints one line.
+          for w in 390 1024 1920; do for l in "flow read workspace at ${w}px:" "flow read big orders at ${w}px:" "flow read active flow at ${w}px:" "flow read copy for AI at ${w}px:" "flow read alerts abnormal at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done
+          grep -q 'flow read options flow rows at 390px:' "$SCAN_LOG" || { echo "FAIL flow read options flow rows at 390px: did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The

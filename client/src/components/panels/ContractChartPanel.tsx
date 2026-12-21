@@ -11,12 +11,54 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import OdteContractChart from "@/components/OdteContractChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
+import { strikeText } from "@shared/flowRead";
 import { usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
+import { ContractChip, useWatched } from "@/components/flow/FlowBits";
 
-const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
+const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${strikeText(c.strike)}${c.side} ${fullDate(c.expiry)}`;
+
+/**
+ * The picker: the ticker's busiest contracts as a coloured list (the contract chip with its DTE, open interest, premium
+ * and the share of contracts at the ask), the chosen one marked. A listbox with arrow keys; `data-value` is the
+ * chosen contract (tests read it as they read a select's value).
+ */
+function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: string; symbol: string; contracts: StoredContract[]; chosen: StoredContract | null; extra: StoredContract | null; onPick: (occ: string) => void }) {
+  const watched = useWatched();
+  const items = extra ? [extra, ...contracts] : contracts;
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const i = Math.max(0, items.findIndex((x) => x.occ === chosen?.occ));
+    const next = items[Math.min(items.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    if (next) onPick(next.occ);
+  };
+  return (
+    <div role="listbox" tabIndex={0} aria-label={`Contract of ${symbol}`} aria-activedescendant={chosen ? `${id}-opt-${chosen.occ}` : undefined} onKeyDown={onKey}
+      className="max-h-[180px] overflow-y-auto rounded-lg border border-border/50 bg-background/40 p-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40"
+      data-testid={`${id}-pick`} data-value={chosen?.occ ?? ""} data-word-budget="data">
+      {items.map((x) => {
+        const on = x.occ === chosen?.occ;
+        return (
+          <button key={x.occ} type="button" role="option" id={`${id}-opt-${x.occ}`} aria-selected={on} data-value={x.occ} tabIndex={-1} onClick={() => onPick(x.occ)}
+            className={`flex min-h-[44px] w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md px-2 py-1 text-left text-[12px] tabular-nums lg:min-h-[34px] ${on ? "bg-foreground/[0.08]" : "hover:bg-foreground/[0.04]"}`}>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ContractChip symbol={symbol} type={x.side} strike={x.strike} expiry={x.expiry} watched={watched} />
+              {x === extra && <span className="text-[11px] text-muted-foreground">from a flow row</span>}
+            </span>
+            <span className="flex shrink-0 items-center gap-3 font-mono text-muted-foreground">
+              <span title="open interest at the last read that carried it">OI {x.oi != null ? (x.oi >= 10_000 ? `${(x.oi / 1000).toFixed(1)}K` : x.oi.toLocaleString("en-US")) : "n/a"}</span>
+              <span className="text-foreground">{usdShort(x.premium)}</span>
+              <span className="bc-ask-ink" title={`share of ${(x.sided ?? 0).toLocaleString("en-US")} timed contracts whose step sat at the ask`}>{x.askShare != null ? `${Math.round(x.askShare * 100)}% ask` : "ask n/a"}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
   const symbol = (ticker || "SPY").toUpperCase();
@@ -94,14 +136,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
         <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
       ) : contracts.length || isExtra ? (
         <>
-          <label className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
-            <span className="shrink-0">Contract</span>
-            <select className="min-h-[44px] min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 font-mono text-[13px] text-foreground lg:min-h-[32px]"
-              value={chosen?.occ ?? ""} onChange={(e) => setOcc(e.target.value)} data-testid={`${id}-pick`} aria-label={`Contract of ${symbol}`}>
-              {isExtra && chosen && <option value={chosen.occ}>{`${contractName(chosen)} · from a flow row`}</option>}
-              {contracts.map((x) => <option key={x.occ} value={x.occ}>{`${contractName(x)} · ${usdShort(x.premium)}`}</option>)}
-            </select>
-          </label>
+          <ContractPicker id={id} symbol={symbol} contracts={contracts} chosen={chosen} extra={isExtra ? chosen : null} onPick={setOcc} />
           {/* A contract opened from a flow row that the record does not hold, or holds with no step that added
               contracts: said so, the picker kept, no empty chart drawn. */}
           {isExtra && (state === "not_read" || state === "none") ? (

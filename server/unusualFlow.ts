@@ -37,6 +37,8 @@ export interface UnusualFlowContract {
   /** false: the quote could not place the last trade (shared/flowTag.ts); the tag is not a reading. Absent on older producers. */
   sideKnown?: boolean;
   sentiment: FlowSentiment;
+  /** The last trade's time (Schwab tradeTimeInLong, epoch ms); null when the chain carried none. */
+  tradeTimeMs?: number | null;
 }
 
 export interface UnusualFlowResponse {
@@ -60,4 +62,8 @@ export interface UnusualFlowResponse {
   dataState?: "ok" | "stale" | "unavailable" | "delayed";
   /** Human-readable note (e.g. why the result is unavailable). */
   note?: string;
+  /** Each gate's count over the chain read (shared/flowGates.ts). */
+  gates?: import("../shared/flowGates").FlowGates;
+  /** Every expiry the chain read held. */
+  expiries?: import("../shared/flowGates").FlowExpiry[];
 }

@@ -13,6 +13,7 @@ import { useTickers } from "@/components/TickerContext";
 import { etTimeLabel } from "@shared/etTime";
 import { QUOTE_STATE_WORD, WATCHLIST_MAX, watchPrice, type WatchQuoteRow, type WatchQuotesReply } from "@shared/watchlist";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type ChipTone, type PanelProps } from "./panelKit";
+import { useWhaleAlertsToday } from "@/components/flow/FlowBits";
 
 const fmtPrice = watchPrice;
 
@@ -62,10 +63,12 @@ function WatchlistPanelInner({ instanceId, size, aiTab = "Chart", legacyTestIds 
     setNewSymbol("");
   };
 
+  const whales = useWhaleAlertsToday(visible);
   const lines: string[] = [
     `The watchlist is saved on the server, so the iPhone app and the Mac show the same list: ${watchlist.length} of at most ${WATCHLIST_MAX} tickers. Save state: ${save.text}${watchSave.reason ? ` (${watchSave.reason})` : ""}${watchSave.notice ? `. ${watchSave.notice}` : ""}${watchSave.updatedAtMs ? `, last saved ${etTimeLabel(watchSave.updatedAtMs)}` : ""}.`,
     "Prices: Schwab quotes only, asked every 15 seconds in the session while this list is on screen. Live: a quote under two minutes old in the session. Stale: older, or of unknown age. Closed: the market is shut, so the price is the latest, not live. Not read: Schwab gave no quote; never shown as zero.",
     ...(sample ? ["Sample prices: the demo edition's simulated market, not real quotes."] : []),
+    whales.n == null ? "Whale today: the whale alert record was not read." : `Whale today: a whale alert fired today on ${[...whales.symbols].filter((x) => watchlist.some((w) => w.symbol.replace(/^[$^]/, "").toUpperCase() === x)).join(", ") || "none of these tickers"} (${whales.n} alert${whales.n === 1 ? "" : "s"} today across the whale scan list).`,
     ...rows.map((r, i) => {
       const w = watchlist[i];
       if (!r) return `${w.symbol}: not read (no quote reply yet).`;
@@ -126,6 +129,7 @@ function WatchlistPanelInner({ instanceId, size, aiTab = "Chart", legacyTestIds 
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="flex items-baseline gap-1">
                   <span className={`truncate text-xs font-semibold ${isActive ? "text-cyan-300" : ""}`}>{w.label}</span>
+                  {whales.symbols.has(w.symbol.replace(/^[$^]/, "").toUpperCase()) && <span className="shrink-0 rounded-full bg-foreground/10 px-1.5 text-[10px] leading-4 text-foreground" title="a whale alert fired on this ticker today (whale scan)" data-testid={tid(`watchlist-whale-${w.symbol}`)}>whale today</span>}
                   {r && (st === "stale" || st === "not_read") && <span className={`shrink-0 text-[11px] ${st === "stale" ? "text-amber-300" : "text-muted-foreground"}`} data-testid={tid(`watchlist-state-${w.symbol}`)}>{QUOTE_STATE_WORD[st]}</span>}
                 </div>
                 {/* Always a second line, so the rows keep their height when the quotes arrive (no layout shift). */}

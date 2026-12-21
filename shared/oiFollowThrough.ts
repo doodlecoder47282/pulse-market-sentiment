@@ -10,7 +10,7 @@
 //   it barely moved           the trading mostly turned over within the day, or opening and closing
 //                             offset each other; the two cannot be told apart from these figures
 //
-// What this never says: who traded, whether the opener bought or sold, or why. A rise in open interest
+// What this never says: who traded, which side the opener was on, or why. A rise in open interest
 // on a call is as consistent with someone selling calls as with someone buying them.
 
 import { fullDate } from "./fullDate";
@@ -68,7 +68,7 @@ export function followLine(name: string, r: OiNextRow): FollowLine {
 
 /** `rows`: one read session's rows for one symbol. `readDay`: that session (YYYY-MM-DD). */
 export function followThrough(name: string, rows: readonly OiNextRow[], readDay: string | null): FollowThrough {
-  const note = "Open interest is the exchange's count of contracts still open, posted the morning after. It says whether volume opened or closed positions; contracts exercised or assigned count as closed. It does not say who traded, whether the opener bought or sold, or why, so a rise is not bullish or bearish by itself.";
+  const note = "Open interest is the exchange's count of contracts still open, posted the morning after. It says whether volume opened or closed positions; contracts exercised or assigned count as closed. It does not say who traded, which side the opener was on, or why, so a rise is not bullish or bearish by itself.";
   const counts: Record<FollowKind, number> = { opened: 0, closed: 0, turned_over: 0, unknown: 0 };
   if (!rows.length) return { busyDay: null, readDay, lines: [], counts, n: 0, note, summary: `No next-morning open interest has been read for ${name}'s busy contracts yet. It is read in the first session after a contract trades at least 1,000.` };
   // One busy session per read: the latest one, if the rows ever hold more than one.

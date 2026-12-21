@@ -1957,11 +1957,9 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/70 { color: rgb(242 106 106 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/80 { color: rgb(242 108 108 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500 { color: rgb(243 113 113 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-300\/70 { color: rgb(253 179 188 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/70 { color: rgb(252 148 163 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/80 { color: rgb(252 150 165 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-500 { color: rgb(247 109 132 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-700 { color: rgb(230 22 73 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-500 { color: rgb(124 139 161 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/60 { color: rgb(196 181 253 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/70 { color: rgb(196 181 253 / 0.75); }
