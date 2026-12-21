@@ -39,6 +39,25 @@ User default: conserve Computer credits without skipping necessary correctness o
   `FINRA_API_CLIENT_ID` and `FINRA_API_CLIENT_SECRET` (set by the owner in Railway; never asked for in chat, never
   hard-coded; without both nothing is called and the card says "not connected"). Neither gives a trade's price, so
   the levels are labelled inferred and never shown as prints. Options data stays Schwab only.
+  Approved in principle by the owner on 2026-12-20, vendor not yet chosen: one paid trade-by-trade options feed (every
+  trade with price, size, time, exchange, condition code and the bid and ask at that moment) for the flow sections
+  only: sweeps, blocks, fill side, long-dated spreads and repeat buying, which chain totals cannot show. Before any
+  code calls it: the owner picks the vendor from a written price and licence comparison (personal use against
+  showing the data to other users), subscribes himself, and sets the key in Railway (never asked for in chat, never
+  hard-coded; without it nothing is called and the card says "not connected"). Every figure from it names the feed.
+  Levels, gamma and quotes stay Schwab only.
+- Words buy, sell and watch on levels (owner decision 2026-12-20): allowed in the personal edition only
+  (`shared/edition.ts`), as rule-based labels on a level ("rule: buy zone", with the rule and its record one tap
+  away), never as an instruction to a person and never without the level's graded record once it has one. The
+  investor edition stays descriptive and `tests/quant/no-advice-language.test.ts` keeps guarding it; each
+  personal-edition file that uses the words is added to that test's exempt list with its reason. Showing buy and
+  sell levels to other users is a separate decision with legal weight and is not approved by this line.
+- Forward model on the Models tab (owner decision 2026-12-20): a machine-learning or language-model forecast is
+  allowed there (bear, base and bull paths). It is labelled as a model's output with its inputs and read time, never
+  blended silently into the rule-based levels; every path is saved and graded against what happened, and the
+  record shows beside it; "not ML" stays the label on everything that is not. A model key lives in Railway only.
+  Its running cost is stated in the pull request that turns it on. This replaces "the desk calls no LLM" for the
+  Models tab only; no other tab gains a model call by this line, and no background AI loop is approved.
 - Crypto: public keyless data unless the user separately approves a keyed service.
 - Crypto desk (standing directive 2026-10-27): the goal is a professional-grade, profitable meme-coin system where "profitable" is a measured label on the graded record, never a claim. Read `docs/CRYPTO_DESK.md` before any change under the Crypto tab; thresholds live only in `shared/cryptoRules.ts` (versioned, pinned); every crypto change gets an independent review briefed with `docs/REVIEWER_BRIEF.md`; the desk never executes.
 - Crypto exit plan and AI prompt (user decision 2026-11-03): every ENTER shows the rule-book exit plan (trims, stop, liquidity and time stops from `shared/cryptoRules.ts` `exitPlan`/`sizing`), sized from one owner-entered bankroll, and graded on the sampled path (`shared/exitPlan.ts`, `server/exitPlanBook.ts`) under the same 50-sample gate. A "Copy AI prompt" button packs the card into a prompt the owner pastes into their own AI; the desk itself calls no LLM and votes no trades. The prompt may use direct trader language; the desk's own copy stays descriptive.

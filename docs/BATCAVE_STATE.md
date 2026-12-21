@@ -4036,3 +4036,14 @@ site is down (Railway usage). Documentation only; no code, no build, no deploy.
 - Known risk: three owner asks run against standing rules (buy and sell wording, an LLM or ML forecast, a paid
   trade-by-trade feed). They are listed as decisions R-D2 to R-D4 and nothing was changed.
 - Next step: R-X1, the read-only map of where every tab's levels come from and which pairs disagree.
+
+## 2026-12-20, 7:53 PM ET: three owner decisions written into the rules (same branch)
+
+The owner answered R-D2, R-D3 and R-D4 with "okay new rules". AGENTS.md now carries them, each with its limits:
+buy, sell and watch labels on levels in the personal edition only (the investor edition and its no-advice test
+unchanged); a machine-learning or language-model forward model on the Models tab only, labelled, saved and graded;
+one paid trade-by-trade options feed for the flow sections, approved in principle, vendor and key still the owner's.
+No code changed and nothing calls a model or a feed yet. tests/quant/no-advice-language.test.ts passes (2 of 2).
+- R-S2 first read: the Signals magnet is the live 0DTE pin, the Models one looks like the kept pre-market read.
+  Not confirmed live.
+- Next step: unchanged. R-X1, the map of every tab's level sources.

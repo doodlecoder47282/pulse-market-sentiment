@@ -2581,7 +2581,7 @@ much of each screen is reading; he wants one set of levels, said plainly, drawn 
 | Id | Kind | Item |
 | --- | --- | --- |
 | R-S1 | WORDS | "Into the close: magnet 30 points away" is liked. The card should say what the magnet is. The definition exists (`shared/intoClose.ts` `MAGNET_IS`: the strike in today's expiry where modelled dealer hedging calms moves the most, within 1.5% of the price); it is not on the card's face. |
-| R-S2 | SAME | Signals shows the magnet at 7,000 and Models shows 6,975. Part of R-X1. |
+| R-S2 | SAME | Signals shows the magnet at 7,000 and Models shows 6,975. Part of R-X1. First read of the code (2026-12-20, not seen live): Signals' card uses the live 0DTE map's pin (`shared/intoClose.ts`, `shared/odteMap.ts` `landmarks.pin`); the Models block shows the "Pre-market map kept at" a morning read (`shared/openingRead.ts` `premarket.levels.magnet`). If so, the two are one definition read at two times, and the fix is to show the read time beside each and lead with the live one. To confirm with a saved payload. Separately, `odteMap.ts` also has a "magnet below" label (largest positive strike under the price), which is a different thing under the same word. |
 | R-S3 | OWNER | "Use more professional terminology" for the level list. The framework's reader does not know the Greeks, and the names were made plain on purpose (ceiling, floor, turning point). The owner picks: keep the plain names, or show the trade's names with the plain ones on tap. |
 | R-S4 | LOOK | "Look up a ticker" jumps straight to Chart, so it does not need to live on Signals. |
 | R-S5 | WORDS | Whale flow table: "unscored" should be scored or explained (code: no logged entry ask or exit bid); "burn" and "W / L" mean nothing to the reader (code: burn = peak at least +50%, then closed flat or red). Define on tap or remove. |
@@ -2661,9 +2661,9 @@ much of each screen is reading; he wants one set of levels, said plainly, drawn 
 | Id | Decision |
 | --- | --- |
 | R-D1 | Level names: plain (today) or the trade's terms with plain words on tap (R-S3). |
-| R-D2 | "Buy" and "sell" on levels (R-M10). AGENTS.md says the desk never uses those words and stays descriptive. Changing that is the owner's call and has consequences if others use the app. |
-| R-D3 | A machine-learning or language-model forecast (R-C4, R-M1). AGENTS.md says the desk calls no LLM and recurring AI work needs approval; it also has a cost. |
-| R-D4 | A paid trade-by-trade options feed. Long-dated spreads, sweeps, icebergs and true fill side (R-C8, R-W5, R-W10, R-S6) cannot be read from Schwab chain totals. AGENTS.md says Schwab only. |
+| R-D2 | "Buy" and "sell" on levels (R-M10). DECIDED 2026-12-20, 7:53 PM ET ("okay new rules"): allowed as rule-based labels in the personal edition only; the investor edition stays descriptive. AGENTS.md carries the rule. |
+| R-D3 | A machine-learning or language-model forecast (R-C4, R-M1). DECIDED 2026-12-20: allowed on the Models tab, labelled, saved and graded; key in Railway; cost stated when it is turned on. AGENTS.md carries the rule. Not built yet. |
+| R-D4 | A paid trade-by-trade options feed (R-C8, R-W5, R-W10, R-S6). DECIDED 2026-12-20: approved in principle for the flow sections. Still the owner's: choose the vendor from a price and licence comparison, subscribe, set the key in Railway. Nothing calls a feed until then. |
 | R-D5 | Railway: set `SEC_USER_AGENT` for insider filings (R-C10); the FINRA key for weekly ATS data (R-C9); the usage limit that has the site down. |
 | R-D6 | Five pull requests are open and unmerged: #366 (exposure map), #380 (wide screens), #382 (Models boards), #383 (copy image), #384 (flow). #382 to #384 overlap items above. |
 
