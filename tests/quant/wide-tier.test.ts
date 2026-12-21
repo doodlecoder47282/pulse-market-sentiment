@@ -185,7 +185,7 @@ test("no tinted table row: the glass's tint plate is a ::before, which a browser
     }
   }
   assert.deepEqual(bad, []);
-  assert.match(src("client/src/components/LiveOdteTracker.tsx"), /isBuy \? "\[&>\*\]:bg-emerald-500\/5"/);
+  assert.match(src("client/src/components/LiveOdteTracker.tsx"), /isBuy \? "\[&>\*\]:bg-\[rgb\(var\(--bc-ask\)\/0\.05\)\]"/);
 });
 
 test("Part W4 gates chart labels, pinned blocks, table rows and line length with every section open", () => {

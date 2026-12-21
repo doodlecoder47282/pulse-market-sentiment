@@ -168,7 +168,7 @@ export function trackerShownRows<R extends TrackerRowLite>(contracts: R[], side:
 export function trackerDetailLines(minNotional: number, sizeMultiple: number): string[] {
   return [
     `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · flagged on the ask side when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
-    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed sale.",
+    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed exit.",
   ];
 }
 
@@ -184,7 +184,7 @@ export function trackerAiCard(data: TrackerSnapshotLite, o: { sizeMultiple: numb
     readAt: etTimeLabel(data.asOf),
     figures: [
       { label: "Spot", value: data.spot.toFixed(2) },
-      ...shown.slice(0, 40).map((r) => ({ label: `${r.strike.toFixed(0)}${r.side === "call" ? "C" : "P"}`, value: `bid ${r.bid?.toFixed(2) ?? "—"} ask ${r.ask?.toFixed(2) ?? "—"} last ${r.last?.toFixed(2) ?? "—"} · vol ${r.volume} (Δ ${r.deltaVol}) · OI ${r.openInterest} · notional ${fmtMoney(r.notional)} · side ${r.classification}` })),
+      ...shown.slice(0, 40).map((r) => ({ label: `${r.strike.toFixed(0)}${r.side === "call" ? "C" : "P"}`, value: `bid ${r.bid?.toFixed(2) ?? "—"} ask ${r.ask?.toFixed(2) ?? "—"} last ${r.last?.toFixed(2) ?? "—"} · vol ${r.volume} (Δ ${r.deltaVol}) · OI ${r.openInterest} · notional ${fmtMoney(r.notional)} · ${r.classification === "buy" ? "at ask" : r.classification === "sell" ? "at bid" : "between"}` })),
     ],
     details: [...trackerDetailLines(minNotional, o.sizeMultiple), ...(o.extraDetails ?? [])],
   };

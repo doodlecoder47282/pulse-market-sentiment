@@ -557,14 +557,14 @@ test("preset phone orders follow section 8", () => {
     assert.equal(cells, 12, `flow desktop row ${y}: 12 columns filled`);
   }
   // Net premium is registered (HMDI-2): Mag 7 premium is the seven in market-value order, then Flow Tide.
-  assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
+  assert.deepEqual(order("mag7-premium"), ["mag7", "mag7-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
   const full = presetBoard("mag7-premium", "m", "M", "full")!;
   // A 4 by 2 grid on the desktop: the seven and Flow Tide, each 3 columns wide.
   const fd = boardLayout(presetBoard("mag7-premium")!, "desktop");
   const grid = presetBoard("mag7-premium")!.panels.filter((x) => x.key === "net-premium" || x.key === "flow-tide").map((x) => { const r = byId(fd, x.id); return `${r.x},${r.y},${r.w}`; });
   assert.deepEqual(grid, ["0,15,3", "3,15,3", "6,15,3", "9,15,3", "0,25,3", "3,25,3", "6,25,3", "9,25,3"]);
   assert.deepEqual(phoneOrder(boardLayout(full, "phone")).map((id) => { const p = full.panels.find((x) => x.id === id)!; return p.pin ? `${p.key}:${p.pin}` : p.key; }),
-    ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
+    ["mag7", "mag7-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
   for (const c of SCREEN_CLASSES) assert.equal(anyOverlap(boardLayout(full, c)), false, `full Mag 7 premium ${c}`);
   assert.equal(chainBudgetProblem(full), null);
   // GEX Sniper desktop: the two charts on the left 7 wide, the two maps on the right 5 wide, the Greek map below.
@@ -754,6 +754,10 @@ test("HMDI-2: a saved Mag 7 premium board holding the retired slot takes the sev
   assert.deepEqual(up.map((p) => (p.pin ? `${p.key}:${p.pin}` : p.key)), presetBoard("mag7-premium")!.panels.map((p) => (p.pin ? `${p.key}:${p.pin}` : p.key)));
   assert.equal(checkBoard({ name: "Mag 7 premium", ticker: "SPY", preset: "mag7-premium", panels: up }, "preset-mag7-premium").ok, true);
   assert.deepEqual(upgradeSavedPanels(null, old as any).map((p) => p.key), ["mag7", "pc-flow", "flow-tide"]);
+  // R-W10: a saved Mag 7 premium board's put/call panel becomes the Mag 7's own flow, in place; other boards keep it.
+  const saved = [{ id: "m-1", key: "mag7", pin: null, pos: {} }, { id: "m-2", key: "pc-flow", pin: null, pos: { desktop: { x: 0, y: 5, w: 12, h: 10 } } }];
+  assert.deepEqual(upgradeSavedPanels("mag7-premium", saved as any).map((p) => [p.id, p.key, JSON.stringify(p.pos)]), [["m-1", "mag7", "{}"], ["m-2", "mag7-flow", JSON.stringify(saved[1].pos)]]);
+  assert.deepEqual(upgradeSavedPanels("flow", saved as any).map((p) => p.key), ["mag7", "pc-flow"]);
   assert.equal(upgradeSavedPanels(null, [{ id: "a", key: "mag7", pin: null, pos: {} }] as any).length, 1, "a board without it is unchanged");
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync("server/workspaceBoards.ts", "utf8"), /panels = upgradeSavedPanels\(r\.preset,/);

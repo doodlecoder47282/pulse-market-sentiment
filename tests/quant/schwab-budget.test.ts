@@ -4,9 +4,10 @@ import fs from "node:fs";
 
 const src = (p: string) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
-test("whale flow splits only index chains into DTE segments (single stocks stay one request)", () => {
+test("flow scan splits index chains and the weekday-expiry ETFs into DTE segments (single stocks stay one request)", () => {
   const f = src("server/schwabFlow.ts");
-  assert.match(f, /maxDte > 14 && schwabSymbol\.startsWith\("\$"\) \? await getOptionChainLadder/);
+  // Index chains, and the weekday-expiry ETFs (SPY, QQQ, IWM: shared/flowGates.ts LADDER_ETFS), in dated segments past 14 days.
+  assert.match(f, /maxDte > 14 && \(schwabSymbol\.startsWith\("\$"\) \|\| LADDER_ETFS\.has\(schwabSymbol\)\) \? await reader!\.getOptionChainLadder/);
 });
 
 test("whale scanner: priority every cycle, the watchlist in two halves on alternate watchlist cycles, scanned count reported", () => {

@@ -156,7 +156,8 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
                   const w = maxAbs > 0 ? Math.max(2, (Math.abs(v) / maxAbs) * 100) : 0;
                   return (
                     <div key={r.strike} className="grid grid-cols-[52px_1fr_64px_90px] items-center gap-1.5 font-mono text-[11px]" data-testid={`odte-map-row-${r.strike}`}>
-                      <span className={`tabular-nums ${r.side === "at" ? "text-amber-300" : ""}`}>{lvl(r.strike)}</span>
+                      {/* The strike at the price: a dot and full weight (the contract chip's at-price mark), never the put colour. */}
+                      <span className={`inline-flex items-center gap-1 tabular-nums ${r.side === "at" ? "font-semibold text-foreground" : ""}`} data-at-price={r.side === "at" ? "1" : undefined} title={r.side === "at" ? "at the price" : undefined}>{r.side === "at" && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/75" aria-hidden="true" />}{lvl(r.strike)}</span>
                       <div className="h-2.5 rounded-sm bg-muted/30">
                         <div className={`h-full rounded-sm ${v >= 0 ? "bg-emerald-500/60" : "bg-rose-500/60"}`} style={{ width: `${w}%` }} />
                       </div>

@@ -6,6 +6,8 @@ import OiFollowBlock from "@/components/OiFollowBlock";
 import { apiRequest } from "@/lib/queryClient";
 import { etTime } from "@shared/etTime";
 import { STEP_MS } from "@shared/contractBuild";
+import { ContractChip, QuietTag } from "@/components/flow/FlowBits";
+import { heavySteps, repeatTag } from "@shared/flowRead";
 
 interface Step { step: number; volume: number }
 interface Alert {
@@ -42,7 +44,7 @@ function BuildBars({ steps, side }: { steps: Step[]; side: "C" | "P" }) {
       <div className="flex h-10 items-end gap-px" role="img" aria-label={`Volume per five minutes from ${etTime(start)} to ${etTime(last)} Eastern`}>
         {cells.map((c) => (
           <div key={c.step} className="flex-1 min-w-[3px] max-w-[14px]" title={`${etTime(c.step)}: ${num(c.volume)} contracts`}>
-            <div className={side === "C" ? "bg-emerald-500/80" : "bg-rose-500/80"} style={{ height: `${c.volume > 0 ? Math.max(6, (c.volume / max) * 100) : 0}%`, minHeight: c.volume > 0 ? 2 : 0 }} />
+            <div className={side === "C" ? "bg-[rgb(var(--bc-call)/0.8)]" : "bg-[rgb(var(--bc-put)/0.8)]"} style={{ height: `${c.volume > 0 ? Math.max(6, (c.volume / max) * 100) : 0}%`, minHeight: c.volume > 0 ? 2 : 0 }} />
             {c.volume === 0 && <div className="h-px bg-border" />}
           </div>
         ))}
@@ -60,8 +62,9 @@ function Row({ a }: { a: Alert }) {
   return (
     <li className="border-t border-border/40 pt-2 first:border-t-0 first:pt-0" data-testid={`contract-build-${a.occ}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span className={`text-sm font-semibold ${a.side === "C" ? "text-emerald-400" : "text-rose-400"}`}>
-          {a.strike.toLocaleString("en-US")} {a.side === "C" ? "call" : "put"} · expires {a.sameDay ? "today" : expLabel(a.expiry)}
+        <span className="inline-flex items-center gap-1.5" data-testid="contract-build-head">
+          <ContractChip type={a.side} strike={a.strike} expiry={a.expiry} />
+          {repeatTag(heavySteps(a.steps)) && <QuietTag testId="contract-build-repeat">{repeatTag(heavySteps(a.steps))}</QuietTag>}
         </span>
         <span className="text-sm">
           {a.sameDay

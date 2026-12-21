@@ -349,3 +349,55 @@ Every package goes through:
 - An expert can build a board of their own in under a minute.
 - The iPhone and the Mac show the same boards.
 - Every number on every panel comes from the one place it is computed, with its n.
+
+## 13. Big orders and structures
+
+Owner, Dec 14, 2026: "make sure we can see all strike dates and scan them for UOA" and "should be for every ticker".
+The whale rule (1 to 3 days, at or above the ask, $2.5M and more, server/flowAlertEngine.ts) and its alerts stay as they
+are. Big orders is a separate read (shared/bigOrders.ts, server/bigOrders.ts).
+
+**Rules.** A contract of any expiry, on either side, is flagged when one chain read shows one of these, and the row
+names the rule it met:
+
+| Rule | When |
+|---|---|
+| Premium | contracts added in one read x last price x 100 is $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA) |
+| Volume over OI | day volume 5 times the open interest or more, at least 250 contracts; once a day |
+| New strike | open interest 0 and at least 250 contracts; once a day |
+| Size | one read 10 times the contract's usual read today (median of its other reads with volume, at least 3), at least 250 contracts |
+| Burst | the same, 5 to 10 times |
+
+- Side is the last trade at the read against the quote at that read (shared/printSide.ts): at ask, at bid or between.
+  Never a lean.
+- One order counts once. A read adds only what traded since the previous read (shared/contractBuild.ts applyRead), a
+  repeated or older read adds nothing, and the first read of a contract today is a baseline whose timing is unknown.
+  Rows are stored once per contract per read (big_orders, key day and occ|read time).
+- DTE is calendar days from the Eastern date, as every contract chip shows it. Buckets: 0DTE, 1-7, 8-30, 31-90, 90+.
+- Structures among the flags go through the structures reader (shared/structures.ts) on every expiry, so calendars,
+  diagonals and rolls show. Each is "inferred". The next day's open interest is the only open or close signal.
+
+**Coverage and cost.** Schwab has no market-wide flow feed: one chain is one request, and the desk keeps to 100 a
+minute. So:
+
+- every fresh chain the terminal reads (panels, the whale scan, the flow collector) is flagged once in the chain
+  observer, with no extra request;
+- tickers on screen (any /api read that names a ticker in the last 3 minutes, at most 10) are read on every expiry each
+  minute;
+- the rest of a fixed list in code (about 230: indexes and ETFs, the Mag 7, the most active optionable names) is read
+  in rotation. A single name is one request for every expiry. SPX, NDX, RUT, XSP, SPY, QQQ, IWM, DIA and VIX read the
+  first 30 days each time and the rest every fifth time; the flow collector already reads SPY, SPX and QQQ's far
+  expiries;
+- the scanner uses at most 30 requests a minute, about a third of the budget, and never takes all requests in the last
+  minute past 85 (the desk's background cap; the last 15 are kept for screens). With two tickers on screen a pass over
+  the list takes about 8 minutes at 30 a minute; at the live load measured on Dec 3, 2026 (67 a minute without the
+  scanner) it gets 18 a minute and a pass takes about 14 minutes. The card works the pass time out at the usable rate;
+- the card, Details and Copy for AI say how many tickers were read, how often, the time of the last full pass, and how
+  many contracts and expiries the latest reads held. It never implies live coverage of every ticker.
+
+**Limits.** The strikes are the band each chain asks for around the price (10% to 35% either side, at most 300
+strikes). Orders on far strikes outside it are not seen. A chain is a snapshot, so several trades between two reads are
+one added figure, and the side is the last trade only. A ticker outside the list and off screen is not read until
+someone types it into the card.
+
+**Panels.** One registry entry, "flow-big-orders" (a market panel, no chain of its own). The Chart tab's Active Flow
+shows the same card for the chart ticker. Scan Part W11 checks it at 390, 1024 and 1920 px.

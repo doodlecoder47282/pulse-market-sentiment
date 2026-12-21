@@ -86,7 +86,7 @@ const INFO: Record<string, InfoEntry> = {
   },
   "odte-tracker": {
     title: "Live 0DTE Tracker",
-    what: "Live quotes, session volume, and buy/sell classification for strikes within \u00b120 of the money on today's SPX expiry.",
+    what: "Live quotes, session volume, and which side of the quote each trade sat on (at ask, at bid, between) for strikes within \u00b120 of the money on today's SPX expiry.",
     how: "Tap a row to open that contract's full tape. \"Last trade\" shows exactly when real money last printed \u2014 not just a stale quote.",
     edge: "Yesterday's open interest cannot show what was added today. This tracker shows where 0DTE volume and open interest are building intraday; it does not show who is on which side or why.",
   },

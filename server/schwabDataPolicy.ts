@@ -733,6 +733,11 @@ export function chainLadderSegments(dteMax: number): DteWindow[] {
   return out;
 }
 
+/** The days a ladder segment sizes its strike band for: the whole read's when `sameBand`, else its own (undefined). */
+export function ladderBandDte(dteMax: number, sameBand: boolean): number | undefined {
+  return sameBand && Number.isFinite(dteMax) && dteMax > 0 ? Math.ceil(dteMax) : undefined;
+}
+
 /** Half-width (days) of a single-tenor window: max(2, ceil(5% of the tenor)). */
 export function tenorWindowHalfDays(targetDte: number): number {
   return Math.max(2, Math.ceil(0.05 * Math.max(0, targetDte)));

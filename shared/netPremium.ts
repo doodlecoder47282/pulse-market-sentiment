@@ -415,9 +415,31 @@ export interface NetPremiumResponse {
   maxDte: number | null;
   /** The underlying whose price line the chart draws (Schwab bars, /api/ohlc). */
   priceSymbol: string;
+  /** Flow Tide: each ticker's own net call and net put premium over the same sessions (which names drive the tide). */
+  bySymbol?: Array<{ symbol: string; netCall: number; netPut: number; total: number }>;
+  /** Flow Tide: which set was summed ("mag7": the seven alone, on the Mag 7 board); absent for the market set. */
+  set?: "market" | "mag7";
 }
 
-export interface StoredContract { occ: string; expiry: string; strike: number; side: "C" | "P"; volume: number; baseline: number; premium: number; lastStepMs: number }
+export interface StoredContract {
+  occ: string; expiry: string; strike: number; side: "C" | "P"; volume: number; baseline: number; premium: number; lastStepMs: number;
+  /** Open interest at the session's last read that carried it (the Contract chart picker); absent on older servers. */
+  oi?: number | null;
+  /** Share of the timed contracts at the ask (shared/printSide.ts), 0..1, with the contracts it is of. */
+  askShare?: number | null;
+  sided?: number;
+}
+
+/** At-ask share of a contract's steps: contracts whose step sat at the ask, over every timed contract. */
+export function askShareOf(rows: ReadonlyArray<{ vol: number; last: number | null; bid: number | null; ask: number | null }>): { askShare: number | null; sided: number } {
+  let ask = 0, all = 0;
+  for (const r of rows) {
+    if (!(r.vol > 0)) continue;
+    all += r.vol;
+    if (printSide({ bid: r.bid, ask: r.ask, last: r.last }) === "ask") ask += r.vol;
+  }
+  return { askShare: all > 0 ? ask / all : null, sided: all };
+}
 
 export interface StoredContractsResponse { symbol: string; day: string | null; state: "ok" | "not_read"; sample: boolean; contracts: StoredContract[]; total: number; reason: string | null }
 

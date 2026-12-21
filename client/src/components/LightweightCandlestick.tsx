@@ -470,7 +470,8 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       for (const b of this.lineLabels) { plate(b, LEVEL_STYLE[b.source].color); ctx.fillStyle = "#e5e7eb"; ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5); }
-      for (const b of this.flowLabels) { plate(b, fill[b.type]); ctx.fillStyle = "#e5e7eb"; ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5); }
+      // The whale label in its contract's colour (blue call, amber put), on the same dark plate.
+      for (const b of this.flowLabels) { plate(b, fill[b.type]); ctx.fillStyle = fill[b.type]; ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5); }
       ctx.restore();
     });
   }

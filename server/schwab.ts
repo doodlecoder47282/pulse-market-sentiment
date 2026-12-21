@@ -22,7 +22,7 @@ import { gexByStrikeFromChain } from "./gammaProfile";
 import {
   FRESH_TTL_MS, freshTtlMs, schwabDataKind, staleServeDecision, freshFreshness, maxServeAgeMs, cacheEntryUnservable, lastSettledCloseMs,
   chainStrikePlan, strikeCoverage, inferStrikeCountSemantics, atmIvFromChain, chainIsDelayed, observedStrikeSpacing,
-  chainAsOf, chainLadderSegments, mergeChainSegments,
+  chainAsOf, chainLadderSegments, ladderBandDte, mergeChainSegments,
   type SchwabDataKind, type SchwabFreshness, type StrikeCoverage, type StrikeCountSemantics,
   type ChainCoverage, type ChainAsOfBasis, schwabHistoryWindow, serveSettledDailyUnderPressure,
 } from "./schwabDataPolicy";
@@ -417,6 +417,22 @@ function _recordDegraded(kind: SchwabDataKind, served: boolean, reason: string) 
 /** Last chain payload per symbol: strikeCount sent, bytes received, contracts, coverage. */
 const _chainCost = new Map<string, { strikeCount: number; bytes: number; contracts: number; at: number; coverage: StrikeCoverage | null }>();
 let _lastResponseBytes = 0;
+/** One turn of the event loop: work after it runs as its own block (timers and I/O get their turn first). */
+const yieldTurn = () => new Promise<void>((r) => setImmediate(r));
+/**
+ * The longest main-thread blocks a chain read made, by stage (parse, fingerprint, observe), with the payload size:
+ * the event-loop cost of reading a full chain, measured on the server (/api/flow/big-orders-stats).
+ */
+const _chainBlocks: Record<string, { worstMs: number; worstBytes: number; n: number; over50: number }> = {};
+function noteChainBlock(stage: string, ms: number, bytes: number): void {
+  const b = _chainBlocks[stage] ?? (_chainBlocks[stage] = { worstMs: 0, worstBytes: 0, n: 0, over50: 0 });
+  b.n++;
+  if (ms > 50) b.over50++;
+  if (ms > b.worstMs) { b.worstMs = Math.round(ms * 10) / 10; b.worstBytes = bytes; }
+}
+export function chainBlockStats(): Record<string, { worstMs: number; worstBytes: number; n: number; over50: number }> {
+  return JSON.parse(JSON.stringify(_chainBlocks));
+}
 
 function _endpointKey(path: string): string {
   // Bucket by first 3 path segments (e.g. "marketdata/v1/pricehistory")
@@ -630,10 +646,22 @@ async function schwabFetchMetaOnce(
         const text = await res.text();
         const bytes = text.length;
         _lastResponseBytes = bytes;
+        const tParse = performance.now();
         const data = JSON.parse(text);
+        const parseMs = performance.now() - tParse;
+        if (kind === "chains") noteChainBlock("parse", parseMs, bytes);
         const fetchedAt = Date.now();
-        const fingerprint = opts?.onAcquisition || ttl > 0 ? fingerprintPayload(data) : undefined;
-        if (ttl > 0) _cache.set(cacheKey, { data, fetchedAt, expiresAt: fetchedAt + ttl, fingerprint, kind });
+        // The fingerprint (a second full pass over the payload) runs in its own turn of the event loop, so a large
+        // chain's parse and its fingerprint are two blocks, not one (Dec 20, 2026: 18,000 contracts took 62 to 109 ms
+        // to parse and 67 to 73 ms to fingerprint). It is computed before the cache entry exists, so no reader ever
+        // sees an entry without its fingerprint ("unverified") and nothing can change the payload between the read
+        // and its fingerprint: the payload is fingerprinted as Schwab sent it, then made visible.
+        await yieldTurn();
+        const tFp = performance.now();
+        const fingerprint = fingerprintPayload(data);
+        if (kind === "chains") noteChainBlock("fingerprint", performance.now() - tFp, bytes);
+        const entry: CacheEntry | null = ttl > 0 ? { data, fetchedAt, expiresAt: fetchedAt + ttl, fingerprint, kind } : null;
+        if (entry) _cache.set(cacheKey, entry);
         if (fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS) sweepSchwabCache(fetchedAt);
         // Daily bars are also kept on disk so a restart does not start cold (server/schwabCacheStore.ts).
         if (ttl > 0 && kind === "daily_bars") saveDailyPayload(cacheKey, data, fetchedAt, fetchedAt + ttl);
@@ -706,6 +734,11 @@ async function schwabFetchMetaOnce(
   console.warn("[schwab] all retries exhausted:", path, "last:", lastStatus);
   return serveStale(`Schwab retries exhausted (last HTTP ${lastStatus})`);
 }
+
+/** Schwab requests sent in the last minute (the Big orders scanner yields to the screens with it). */
+export function requestsLastMinute(): number { _trimReqLog(); return _reqLog.length; }
+/** Time since this process started (the boot window of the background cap). */
+export function msSinceBoot(): number { return Date.now() - _bootAt; }
 
 /** Diagnostic snapshot for /api/schwab/diag. */
 export function getSchwabDiagnostics() {
@@ -1209,8 +1242,11 @@ async function _spotHint(wireSymbol: string): Promise<{ spot: number | null; atm
   }
 }
 
-/** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (oiHold.ts `posted`). */
-type ChainObserver = (symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean) => void;
+/** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (oiHold.ts `posted`).
+ *  `meta.scanOnly`: the read was made by the Big orders scanner alone (getOptionChain opts.scanOnly): the observer keeps
+ *  its flags but not the five-minute record or the per-read record, unless the ticker is on screen or on the flow scan. */
+export type ChainReadMeta = { scanOnly: boolean };
+type ChainObserver = (symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean, meta: ChainReadMeta) => void;
 let _chainObserver: ChainObserver | null = null;
 const _flowSizeLogged = new Set<string>();
 /** Register the one function that is shown every fresh option chain. */
@@ -1230,7 +1266,7 @@ export function setChainObserver(fn: ChainObserver | null): void { _chainObserve
 export async function getOptionChain(
   symbol: string,
   dte?: number,
-  opts?: { fromDte?: number; coverage?: ChainCoverage },
+  opts?: { fromDte?: number; coverage?: ChainCoverage; scanOnly?: boolean; bandDteMax?: number },
 ): Promise<OptionChainResponse> {
   // Normalize legacy .X suffix on cash indexes (silent fix for locked callers)
   const wireSymbol = _normalizeIndexSymbol(symbol);
@@ -1240,7 +1276,8 @@ export async function getOptionChain(
   try {
     const hint = await _spotHint(wireSymbol);
     const plan = chainStrikePlan({
-      symbol: wireSymbol, spot: hint.spot, dteMax: dte ?? 60, atmIv: hint.atmIv, semantics: _strikeCountSemantics,
+      // bandDteMax: a segment of a longer read asks for the strike band of the whole read (getOptionChainLadder sameBand).
+      symbol: wireSymbol, spot: hint.spot, dteMax: opts?.bandDteMax ?? dte ?? 60, atmIv: hint.atmIv, semantics: _strikeCountSemantics,
       coverage: opts?.coverage, observedSpacing: _chainSpacing.get(wireSymbol) ?? null,
     });
     const params: Record<string, string | number> = {
@@ -1269,13 +1306,17 @@ export async function getOptionChain(
         reason: "Schwab returned a DELAYED chain (isDelayed=true): not current, excluded from greeks, gamma and sizing",
       };
     }
+    // The open-interest hold and the observer run in a turn of their own, after the parse (see noteChainBlock).
+    if (!r.freshness.servedFromCache) await yieldTurn();
+    const tObs = performance.now();
     const oiState = applyOiHold(wireSymbol, data.callExpDateMap ?? {}, data.putExpDateMap ?? {});
     // A chain just received from Schwab (not a cached copy) goes to the observer, which keeps volume per
     // contract in five-minute steps (contractVolume.ts). It runs after the open-interest hold, so it sees
     // the last posted open interest where Schwab has not posted today's yet. It cannot affect the read.
     if (_chainObserver && !r.freshness.servedFromCache && !r.freshness.stale) {
-      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true); } catch { /* observers do not control the read */ }
+      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true, { scanOnly: opts?.scanOnly === true }); } catch { /* observers do not control the read */ }
     }
+    if (!r.freshness.servedFromCache) noteChainBlock("observe", performance.now() - tObs, r.bytes ?? 0);
     const u = data.underlying ?? {};
     const num = (x: any) => (typeof x === "number" && Number.isFinite(x) ? x : null);
     const last = num(u.last);
@@ -1350,9 +1391,12 @@ export async function getOptionChain(
  * expiries beyond it are dropped here. Any segment failing makes the whole
  * view unavailable (a GEX sum missing a segment would be silently wrong).
  */
-export async function getOptionChainLadder(symbol: string, dteMax: number, opts?: { coverage?: ChainCoverage }): Promise<OptionChainResponse> {
+export async function getOptionChainLadder(symbol: string, dteMax: number, opts?: { coverage?: ChainCoverage; sameBand?: boolean }): Promise<OptionChainResponse> {
   const segs = chainLadderSegments(dteMax);
-  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte, coverage: opts?.coverage })));
+  // sameBand: every segment asks for the strike band of the whole 0..dteMax read (ladderBandDte), so the merged chain
+  // holds the same contracts a single request would (Options flow, the signal tracker and the live check read SPY, QQQ
+  // and IWM this way: review of PR #384). Without it each segment's band fits its own expiries (the Models horizons).
+  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte, coverage: opts?.coverage, bandDteMax: ladderBandDte(dteMax, opts?.sameBand === true) })));
   const bad = parts.find((p) => "error" in p);
   if (bad) return bad;
   const ok = parts as OptionChainOk[];
