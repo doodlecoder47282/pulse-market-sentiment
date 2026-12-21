@@ -746,6 +746,8 @@ export const SIGNALS_MAX_DTE = 45;
 export function gexByStrikeFromChain(
   chain: ChainMapsLike & { underlying?: { last?: number | null; symbol?: string | null } | null; symbol?: string | null },
   nowMs: number = Date.now(),
+  /** Calendar days of expiries counted (default: the 45-day set every tab's "45-day" levels use). */
+  maxDte: number = SIGNALS_MAX_DTE,
 ): ChainGex {
   const last = chain.underlying?.last;
   const spot = last != null && Number.isFinite(last) && last > 0 ? last : null;
@@ -756,13 +758,13 @@ export function gexByStrikeFromChain(
   // names its underlying, else the S&P 500 yield (the chains this serves).
   const sym = chain.symbol ?? chain.underlying?.symbol ?? null;
   const r = FLIP_RATE, q = sym ? dividendYieldFor(sym) : FLIP_DIV_YIELD;
-  const rows = rowsFromChain(chain, { maxDte: SIGNALS_MAX_DTE, spot, nowMs, r, q });
+  const rows = rowsFromChain(chain, { maxDte: maxDte, spot, nowMs, r, q });
   // Contracts with OI and time left but no usable sigma (dropped above).
   let withOi = 0;
   for (const map of [chain.callExpDateMap, chain.putExpDateMap]) {
     for (const expKey of Object.keys(map ?? {})) {
       const d = dteFromKey(expKey);
-      if (Number.isFinite(d) && d > SIGNALS_MAX_DTE) continue;
+      if (Number.isFinite(d) && d > maxDte) continue;
       for (const sk of Object.keys(map![expKey] ?? {})) {
         for (const c of map![expKey][sk] ?? []) {
           if ((Number(c?.openInterest) || 0) > 0 && contractYears(expKey, c, nowMs) > 0) withOi++;
@@ -797,7 +799,7 @@ export function gexByStrikeFromChain(
   // Flip: re-priced profile of the very same rows.
   const zeroGamma = repricedFlipFromRows(rows, spot, { r, q, nowMs }).zeroGamma;
   const keys = Array.from(new Set([...Object.keys(chain.callExpDateMap ?? {}), ...Object.keys(chain.putExpDateMap ?? {})]))
-    .filter((k) => { const d = dteFromKey(k); return Number.isFinite(d) && d <= SIGNALS_MAX_DTE; });
+    .filter((k) => { const d = dteFromKey(k); return Number.isFinite(d) && d <= maxDte; });
   return {
     callWall: callWall?.strike ?? null,
     putWall: putWall?.strike ?? null,

@@ -41,6 +41,7 @@ import {
 import AsOfNote from "@/components/AsOfNote";
 import { pivotName } from "@shared/pivotNames";
 import { leanRead, LEAN_HOW } from "@shared/leanRead";
+import LevelHorizons from "@/components/LevelHorizons";
 type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
 interface OutlookVerdict {
@@ -829,6 +830,9 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </ul>
                 </div>
               </div>
+
+              {/* Option levels by horizon (R-C6), over the pivot magnets whose "45-day" levels are the 1 month set. */}
+              <LevelHorizons ticker={ticker} />
 
               {/* Pivot magnet ladder */}
               {sortedPivots.length > 0 && (
