@@ -83,7 +83,7 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
       <button
         type="button"
         onClick={() => hasMore && setOpen((v) => !v)}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         className="flex min-h-[44px] w-full items-center gap-2.5 px-4 py-2 text-left"
         data-testid={`headline-toggle-${tab}`}
       >

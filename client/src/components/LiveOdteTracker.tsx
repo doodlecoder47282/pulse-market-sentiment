@@ -403,7 +403,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
             variant="ghost"
             className="h-7 gap-1 text-[11px]"
             onClick={(e) => { e.stopPropagation(); onExpand(); }}
-            data-testid="button-expand-odte"
+            data-testid="button-expand-odte" data-ws-fold="" aria-expanded={false}
           >
             <Maximize2 className="h-3 w-3" /> expand
           </Button>
@@ -483,7 +483,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
               variant="ghost"
               className="h-7 gap-1 text-[11px]"
               onClick={onCollapse}
-              data-testid="button-collapse-odte"
+              data-testid="button-collapse-odte" data-ws-fold="" aria-expanded={true}
             >
               <Minimize2 className="h-3 w-3" /> minimize
             </Button>

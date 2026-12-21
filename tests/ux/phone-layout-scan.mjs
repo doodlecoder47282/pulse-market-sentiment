@@ -3858,40 +3858,77 @@ if (PARTS.has("W")) {
           await p.waitForTimeout(150);
         }
         const rows = await wsWhole(p, async () => {
-          const clicked = await p.evaluate(() => {
-            const n = {};
-            for (const s of Array.from(document.querySelectorAll('[data-testid="ws-panel"]'))) {
-              const body = s.querySelector('[data-testid^="ws-panel-body-"]');
-              if (!body) continue;
-              const ctl = Array.from(body.querySelectorAll("button, [role=button]")).filter((b) => /\b(minimi[sz]e|collapse)\b/i.test(`${b.getAttribute("aria-label") || ""} ${b.getAttribute("title") || ""} ${b.textContent || ""}`) && b.getAttribute("aria-expanded") !== "false");
-              for (const b of ctl) b.click();
-              n[s.getAttribute("data-panel-id")] = ctl.length;
-            }
-            return n;
-          });
-          await p.waitForTimeout(1500);
+          // Every fold control (marked data-ws-fold, with aria-expanded) that is open, and every open <details>, folded.
+          // Twice: a fold can show a fold control that was hidden (a section inside a section).
+          const clicked = {};
+          const places0 = await wsPanelState(p);
+          for (let pass = 0; pass < 2; pass++) {
+            const n = await p.evaluate(() => {
+              const n = {};
+              for (const s of Array.from(document.querySelectorAll('[data-testid="ws-panel"]'))) {
+                const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+                if (!body) continue;
+                const ctl = [...Array.from(body.querySelectorAll('[data-ws-fold][aria-expanded="true"]')), ...Array.from(body.querySelectorAll("details[open] > summary"))];
+                for (const b of ctl) b.click();
+                n[s.getAttribute("data-panel-id")] = ctl.length;
+              }
+              return n;
+            });
+            for (const [k, v] of Object.entries(n)) clicked[k] = (clicked[k] || 0) + v;
+            await p.waitForTimeout(1500);
+          }
+          const places1 = await wsPanelState(p);
+          const shrunk = new Set(places1.filter((a) => { const b0 = places0.find((x) => x.id === a.id); return b0 && a.h < b0.h; }).map((a) => a.id));
           return p.evaluate((clicked) => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((s) => {
             const body = s.querySelector('[data-testid^="ws-panel-body-"]');
             const sr = s.getBoundingClientRect();
             let low = body.getBoundingClientRect().top;
             for (const d of Array.from(body.querySelectorAll("*"))) { const r = d.getBoundingClientRect(); if (r.width > 0 && r.height > 0) low = Math.max(low, r.bottom); }
             const scrolls = body.scrollHeight > body.clientHeight + 2;
+            // A scroll affordance: a scrollbar drawn beside the content (its width taken from the body).
+            const bar = body.offsetWidth - body.clientWidth > 0;
             return {
+              hides: scrolls && (s.getAttribute("data-fit-content") === "1" || !bar), scrollPx: body.scrollHeight - body.clientHeight,
               id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), collapsed: clicked[s.getAttribute("data-panel-id")] || 0,
               placeholder: !!body.querySelector("[data-ws-placeholder]"), errorCard: !!body.querySelector('[data-testid="error-boundary"], [role="alert"][data-error]'),
               fit: s.getAttribute("data-fit-content") === "1", cardPx: Math.round(sr.height), empty: scrolls ? 0 : Math.max(0, Math.round(sr.bottom - low)),
             };
-          }), clicked);
+          }), clicked).then((rows) => rows.map((r) => ({ ...r, shrunk: shrunk.has(r.id) })));
         }, 6000);
         all.push(...rows);
       }
       const drawn = all.filter((r) => !r.placeholder);
       const bad = drawn.filter((r) => r.empty > 56);
+      const hides = drawn.filter((r) => r.hides);
       const types = new Set(all.map((r) => r.key)).size;
-      const okC = types === keys.length && keys.length > 0 && bad.length === 0;
-      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${all.reduce((n, r) => n + r.collapsed, 0)} minimise or collapse controls clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
-      for (const r of all) console.log(`  ${r.empty > 56 && !r.placeholder ? "BAD " : "ok  "} ${r.key}: ${r.collapsed} folded, card ${r.cardPx} px, empty under content ${r.empty} px${r.fit ? ", drawn to its content" : ""}${r.placeholder ? ", not drawn yet" : ""}`);
+      const nCtl = all.reduce((n, r) => n + r.collapsed, 0);
+      const okC = types === keys.length && keys.length > 0 && bad.length === 0 && hides.length === 0;
+      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${nCtl} fold controls (data-ws-fold) and open sections clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.shrunk).length} places shrunk to their content; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; hiding content with no scroll bar (or a card drawn to its content that scrolls): ${hides.length}${hides.length ? ` (${hides.map((r) => `${r.key} ${r.scrollPx} px`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
+      for (const r of all) console.log(`  ${(r.empty > 56 || r.hides) && !r.placeholder ? "BAD " : "ok  "} ${r.key}: ${r.collapsed} folded${r.shrunk ? " (place shrunk)" : ""}, card ${r.cardPx} px, empty under content ${r.empty} px${r.scrollPx > 2 ? `, scrolls ${r.scrollPx} px` : ""}${r.fit ? ", drawn to its content" : ""}${r.placeholder ? ", not drawn yet" : ""}`);
       if (!okC) failed = true;
+      // R-W1 resize: a card drawn to its content is resized from where it is drawn. A move under half a row changes
+      // nothing (it used to jump to its whole place); a row up makes it a row shorter at once.
+      const fitId = await p.evaluate(() => { const s = Array.from(document.querySelectorAll('[data-testid="ws-panel"][data-fit-content="1"]')).find((x) => { const step = Number(x.getAttribute("data-row-px")) + Number(x.getAttribute("data-gap")); return Math.ceil((x.getBoundingClientRect().height + Number(x.getAttribute("data-gap"))) / step) > Number(x.getAttribute("data-min-h")) + 1; }); if (!s) return null; s.scrollIntoView({ block: "center" }); return s.getAttribute("data-panel-id"); });
+      if (!fitId) console.log(`NOTE workspace resize from the drawn height at ${W}px: no card drawn to its content on the last board`);
+      else {
+        await p.waitForTimeout(400);
+        const sec = p.locator(`[data-panel-id="${fitId}"]`);
+        const h0 = (await sec.boundingBox()).height;
+        const st = await p.evaluate((id) => { const s = document.querySelector(`[data-panel-id="${id}"]`); return { row: Number(s.getAttribute("data-row-px")), gap: Number(s.getAttribute("data-gap")), h: Number(s.getAttribute("data-h")) }; }, fitId);
+        const step = st.row + st.gap;
+        const hb = await p.locator(`[data-testid="ws-panel-resize-${fitId}"]`).boundingBox();
+        const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2;
+        await p.mouse.move(sx, sy); await p.mouse.down();
+        await p.mouse.move(sx, sy + Math.round(step * 0.3)); await p.waitForTimeout(150);
+        const hSmall = (await sec.boundingBox()).height;
+        await p.mouse.move(sx, sy - step); await p.waitForTimeout(150);
+        const hUp = (await sec.boundingBox()).height;
+        await p.mouse.up(); await p.waitForTimeout(400);
+        const st1 = await p.evaluate((id) => Number(document.querySelector(`[data-panel-id="${id}"]`).getAttribute("data-h")), fitId);
+        const okR = Math.abs(hSmall - h0) <= 4 && hUp < h0 - 1 && hUp > h0 - 2 * step && st1 < st.h;
+        console.log(`${okR ? "PASS" : "FAIL"} workspace resize from the drawn height at ${W}px: ${fitId} drawn ${Math.round(h0)} px (place ${st.h} rows of ${step} px); a move of ${Math.round(step * 0.3)} px: ${Math.round(hSmall)} px; a row up: ${Math.round(hUp)} px; place after ${st1} rows`);
+        if (!okR) failed = true;
+      }
     } catch (e) { failed = true; console.log(`FAIL workspace collapse every panel type at ${W}px: ` + String((e && e.message) || e).split("\n")[0]); }
     await closeCtx(ctx);
     ctx = null;

@@ -158,7 +158,7 @@ function GroupCard({ group, defaultOpen }: { group: TrackedGroup; defaultOpen: b
         type="button"
         onClick={() => setOpen(!open)}
         className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left hover:bg-card/50"
-        data-testid={`tracked-toggle-${group.symbol}`}
+        data-testid={`tracked-toggle-${group.symbol}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
         <span className="font-bold text-base text-foreground">{group.symbol}</span>

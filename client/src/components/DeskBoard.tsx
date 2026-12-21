@@ -126,7 +126,7 @@ export default function DeskBoard() {
             const dead = t.quoteState === "unavailable" || t.levelsState === "unavailable";
             return (
               <li key={t.symbol} data-testid={`desk-board-ticker-${name}`}>
-                <button type="button" className="grid min-h-[44px] w-full grid-cols-2 items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-left sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" aria-expanded={isOpen}
+                <button type="button" className="grid min-h-[44px] w-full grid-cols-2 items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-left sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" data-ws-fold="" aria-expanded={isOpen}
                   onClick={() => setOpen(isOpen ? null : t.symbol)}>
                   <span className="col-span-2 min-w-0 sm:col-span-1">
                     <span className="font-mono text-sm font-semibold text-foreground">{name}</span>{" "}

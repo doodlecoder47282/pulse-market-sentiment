@@ -81,7 +81,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
       <button
         type="button"
         onClick={toggle}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         aria-controls={`quick-details-body-${id}`}
         data-testid={`quick-details-toggle-${id}`}
         className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
@@ -110,7 +110,7 @@ export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, c
       <button
         type="button"
         onClick={toggle}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         aria-controls={`quick-details-body-${id}`}
         data-testid={`quick-details-toggle-${id}`}
         className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"

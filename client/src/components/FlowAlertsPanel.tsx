@@ -379,7 +379,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
           <CollapsibleTrigger asChild>
             <button type="button"
               className="flex min-h-[44px] min-w-[44px] flex-1 basis-48 items-center justify-between gap-2 text-left"
-              data-testid="flow-alerts-toggle"
+              data-testid="flow-alerts-toggle" data-ws-fold=""
               aria-label={`${isOpen ? "Collapse" : "Expand"} flow alerts; ${totalCount} alerts, ${highCount} high severity; ${!isConnected ? "offline" : chainLabel === "closed" ? "market closed, last-session chain" : chainLabel === "stale" ? "Schwab chain stale" : "Schwab live"}`}
             >
               <span className="batcave-flow-alerts-summary flex items-center gap-2">

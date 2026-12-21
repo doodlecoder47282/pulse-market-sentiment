@@ -112,7 +112,7 @@ export default function RegimeHeadline() {
               type="button"
               data-tap-exempt
               onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
+              data-ws-fold="" aria-expanded={open}
               aria-controls="regime-headline-more"
               className="inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
               data-testid="regime-headline-toggle"

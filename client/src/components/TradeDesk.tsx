@@ -2235,7 +2235,7 @@ function TradeDeskColorLegend() {
         <button
           onClick={() => setOpen((o) => !o)}
           className="flex w-full items-center justify-between text-left"
-          data-testid="button-toggle-legend"
+          data-testid="button-toggle-legend" data-ws-fold="" aria-expanded={open}
         >
           <div className="flex items-center gap-2">
             <div className="flex gap-0.5">

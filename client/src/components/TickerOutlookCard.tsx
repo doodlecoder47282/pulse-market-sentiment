@@ -388,7 +388,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       <button
         onClick={() => setExpanded((x) => !x)}
         className={`relative w-full bg-gradient-to-br ${dirGradient(dir)} p-4 text-left transition-colors hover:bg-opacity-90`}
-        data-testid="button-toggle-outlook"
+        data-testid="button-toggle-outlook" data-ws-fold="" aria-expanded={expanded}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
