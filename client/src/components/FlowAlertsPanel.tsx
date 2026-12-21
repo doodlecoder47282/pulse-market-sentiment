@@ -220,7 +220,7 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
           <span className="font-mono text-[11px] text-muted-foreground ml-auto">{time} ET</span>
         </div>
         {/* Message */}
-        <div className="text-[11px] leading-snug text-muted-foreground">{alert.message}</div>
+        <div className="text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{alert.message}</div>
       </div>
       {/* Track + Dismiss */}
       <div className="flex flex-shrink-0 items-center gap-1">

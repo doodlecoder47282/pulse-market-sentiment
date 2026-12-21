@@ -121,7 +121,8 @@ export default function UnderperformerWatcher() {
 
         {data && data.rows.length === 0 && (
           <div className="rounded border border-border/40 bg-black/20 p-4 text-center text-[11px] text-muted-foreground">
-            {data.counts ? emptyListLine(data.counts, mode) : "Nothing to list."}
+            {/* From 1920 px the line keeps about 100 characters, centred in its box (HMDI-5, Part W4's line length). */}
+            <span className="3xl:mx-auto 3xl:block 3xl:max-w-[66ch]">{data.counts ? emptyListLine(data.counts, mode) : "Nothing to list."}</span>
           </div>
         )}
 
