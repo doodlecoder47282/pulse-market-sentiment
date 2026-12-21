@@ -57,6 +57,8 @@ interface SourceStatus {
   ageSec: number | null;
   undatedDropped: number;
   reason: string | null;
+  /** Sample edition: a written fixture, not read from the source (server/sampleCalendars.ts). */
+  sample?: boolean;
 }
 
 interface FilingItem {
@@ -133,7 +135,7 @@ function SourceStrip({ sources, title }: { sources: SourceStatus[]; title: strin
           <div key={x.id} className="flex flex-wrap items-center gap-1.5" title={x.reason ?? undefined}>
             <TierBadge label={x.tierLabel} />
             <span className="font-semibold">{x.name}</span>
-            <span className={STATE_COLOR[x.state]}>{STATE_LABEL[x.state]}</span>
+            <span className={x.sample ? "text-amber-300" : STATE_COLOR[x.state]}>{x.sample ? "sample fixture" : STATE_LABEL[x.state]}</span>
             {x.state !== "failed" && x.state !== "not_configured" && (
               <span className="text-muted-foreground">
                 · {x.items} item{x.items === 1 ? "" : "s"} · fetched {ageLabel(x.ageSec)}
@@ -171,6 +173,8 @@ interface CalendarEvent {
   tierLabel?: string;
   timeExact?: boolean;
   sourceUrl?: string;
+  /** Sample edition: a written fixture row (server/sampleCalendars.ts). */
+  sample?: boolean;
 }
 
 interface NewsResponse {
@@ -1528,6 +1532,7 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
                               {KIND_LABEL[e.kind]}
                             </span>
                             {e.kind === "WITCH" && <Flame className="h-3 w-3 text-rose-400" />}
+                            {e.sample && <span className="rounded border border-amber-300/40 px-1 py-0.5 text-amber-200" data-testid={`cal-sample-${e.id}`}>sample</span>}
                             <ExternalLink className="ml-auto h-3 w-3 text-[#9eff2e]/60 transition group-hover:text-[#d4ff00]" />
                           </div>
                           <div className="mt-1 text-[12px] font-semibold leading-snug text-[#f2ffcc] group-hover:text-[#d4ff00]">
