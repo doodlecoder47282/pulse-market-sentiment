@@ -39,6 +39,11 @@ export function saveOutcome(status: number | null): SaveOutcome {
   return "retry";
 }
 
+/** A save refused because the board changed on another device, with the reader's new panel added again to that copy. */
+export function keptAddNotice(name: string): string {
+  return `Updated on another device; your new panel was added to that copy of ${name}.`;
+}
+
 export function conflictNotice(name: string, deleted: boolean): string {
   return deleted
     ? `${name} was deleted on another device; your last change to it was not saved.`

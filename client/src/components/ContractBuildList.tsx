@@ -78,7 +78,7 @@ function Row({ a }: { a: Alert }) {
           Burst: {num(a.burst.volume)} in five minutes at {etTime(a.burst.step)} ET, about {a.burst.multiple >= 10 ? a.burst.multiple.toFixed(0) : a.burst.multiple.toFixed(1)} times this contract's usual five minutes ({num(a.burst.usual)}).
         </div>
       )}
-      <div className="text-sm text-muted-foreground">{a.build.line}</div>
+      <div className="text-sm text-muted-foreground 3xl:max-w-[66ch]">{a.build.line}</div>
       <BuildBars steps={a.steps} side={a.side} />
     </li>
   );
@@ -99,18 +99,18 @@ export default function ContractBuildList({ symbol, enabled }: { symbol: string;
         <div className="text-sm font-semibold">Unusual volume, contract by contract</div>
         {d?.asOfMs != null && <div className="text-xs text-muted-foreground">last recorded {etTime(d.asOfMs)} ET</div>}
       </div>
-      <div className="text-xs text-muted-foreground">
+      <div className="text-xs text-muted-foreground 3xl:max-w-[66ch]">
         Listed when {d?.rule ?? "a contract has traded at least 3 times its own open interest and at least 500 contracts"}. Largest dollar amount first.
       </div>
       {d?.watched && d.watched.farthestExpiry && d.watched.lowStrike != null && d.watched.highStrike != null && (
-        <div className="mt-1 text-xs text-muted-foreground" data-testid="contract-build-watched">
+        <div className="mt-1 text-xs text-muted-foreground 3xl:max-w-[66ch]" data-testid="contract-build-watched">
           Read so far today{d.watched.sinceMs ? ` (counted since ${etTime(d.watched.sinceMs)} ET, when the server last started or first read this symbol)` : ""}: {num(d.watched.contracts)} contracts across {d.watched.expiries} expirations, the farthest {expiryLong(d.watched.farthestExpiry)}. Across all of them the lowest strike read was {num(d.watched.lowStrike)} and the highest {num(d.watched.highStrike)}; a single expiration may cover less. A contract that was not read cannot show up here.
         </div>
       )}
       {q.isLoading && <div className="mt-2 text-sm text-muted-foreground">Reading…</div>}
       {q.isError && <div className="mt-2 text-sm text-rose-400">Not read: the request failed.</div>}
       {d && d.alerts.length === 0 && (
-        <div className="mt-2 text-sm text-muted-foreground">
+        <div className="mt-2 text-sm text-muted-foreground 3xl:max-w-[66ch]">
           {d.watchingSinceMs == null
             ? "Nothing recorded for this symbol today yet. Recording starts with the first option chain read after the open."
             : `Nothing unusual by these rules so far today (recording since ${etTime(d.watchingSinceMs)} ET).`}
@@ -124,18 +124,18 @@ export default function ContractBuildList({ symbol, enabled }: { symbol: string;
       {d && (d.todayMostActive?.length ?? 0) > 0 && (
         <div className="mt-4 border-t border-border/50 pt-3" data-testid="contract-today-active">
           <div className="text-sm font-semibold">Expiring today: where the activity is</div>
-          <div className="text-xs text-muted-foreground">{d.todayRule ? d.todayRule.charAt(0).toUpperCase() + d.todayRule.slice(1) + "." : ""}</div>
+          <div className="text-xs text-muted-foreground 3xl:max-w-[66ch]">{d.todayRule ? d.todayRule.charAt(0).toUpperCase() + d.todayRule.slice(1) + "." : ""}</div>
           <ul className="mt-2 space-y-3">
             {d.todayMostActive!.map((a) => <Row key={a.occ} a={a} />)}
           </ul>
         </div>
       )}
       {d && (d.oiUnknown ?? 0) > 0 && (
-        <div className="mt-2 text-sm text-amber-400" data-testid="contract-build-oi-unknown">
+        <div className="mt-2 text-sm text-amber-400 3xl:max-w-[66ch]" data-testid="contract-build-oi-unknown">
           {d.oiUnknown} contract{d.oiUnknown === 1 ? "" : "s"} with 500 or more traded could not be checked: open interest is not posted for {d.oiUnknown === 1 ? "it" : "them"} yet.
         </div>
       )}
-      {d && <div className="mt-2 text-xs text-muted-foreground">{d.note}</div>}
+      {d && <div className="mt-2 text-xs text-muted-foreground 3xl:max-w-[66ch]">{d.note}</div>}
       <OiFollowBlock symbol={symbol} enabled={enabled} />
     </div>
   );

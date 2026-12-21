@@ -984,7 +984,7 @@ export default function MLProjectionPanel() {
               </Badge>
               <EdgeInfo id="ml-forecast" />
             </CardTitle>
-            <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-ml-band-label">
+            <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed 3xl:!max-w-[66ch]" data-testid="text-ml-band-label">
               drawn band: {bandLabel}. paths past the last horizon are a square-root-of-time extension of the last band to the close, median held flat (lighter, not a forecast, not scored).
               live 10-90% coverage of this band is below. updates every 5s during market hours.
             </p>
@@ -1040,7 +1040,7 @@ export default function MLProjectionPanel() {
           <span className="shrink-0 rounded bg-black/30 px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest">
             {verdictTag}
           </span>
-          <span className="text-xs leading-snug">{verdictText}</span>
+          <span className="text-xs leading-snug 3xl:max-w-[66ch]">{verdictText}</span>
         </div>
 
         {/* Chart */}

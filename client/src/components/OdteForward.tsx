@@ -557,7 +557,7 @@ export default function OdteForward() {
           {/* The two switches (each says its state by its look and aria-pressed / aria-expanded), and the morning odds'
               record as a chip: the count always beside the score, "untested" until enough days are scored. */}
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setShowLevels((v) => !v)} aria-expanded={showLevels} aria-label="Level odds" data-testid="button-toggle-levelmap"
+            <button type="button" onClick={() => setShowLevels((v) => !v)} data-ws-fold="" aria-expanded={showLevels} aria-label="Level odds" data-testid="button-toggle-levelmap"
               title={showLevels ? "Hide the level odds" : "Show the level odds"}
               className={`min-h-[44px] rounded border px-3 text-[11px] font-mono uppercase tracking-wider hover:text-foreground ${showLevels ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground"}`}>
               Odds
