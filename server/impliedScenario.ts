@@ -7,6 +7,7 @@
 // No I/O. All prices are per share in index points (SPX: $100 per point per
 // contract; nothing here is a dollar P&L).
 
+import { monthlyTarget } from "../shared/monthlyRoll";
 import { black76, fitImpliedDistribution, type ImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
 import { settlementStyleOf, timeToExpiry } from "./timeToExpiry";
 import { normCdf } from "./greeks";
@@ -319,7 +320,7 @@ function thirdFridayIso(year: number, month0: number): string {
 }
 
 /** Target expiry date (ET calendar) for a models.ts horizon: today, this week's
- *  Friday, this month's (or next) third Friday, third Friday three months out. */
+ *  Friday, this month's third Friday (the next month's when it is under a week away), third Friday three months out. */
 export function horizonTargetIso(h: "daily" | "weekly" | "monthly" | "quarterly", now: Date): string {
   const et = etNowParts(now);
   if (h === "daily") return et.iso;
@@ -328,11 +329,8 @@ export function horizonTargetIso(h: "daily" | "weekly" | "monthly" | "quarterly"
     return isoAddDays(et.iso, toFri);
   }
   const y = parseInt(et.iso.slice(0, 4), 10), m0 = parseInt(et.iso.slice(5, 7), 10) - 1;
-  if (h === "monthly") {
-    const tf = thirdFridayIso(y, m0);
-    if (et.iso < tf) return tf; // on OPEX day itself buildHorizonDates rolls to next month
-    return thirdFridayIso(m0 === 11 ? y + 1 : y, (m0 + 1) % 12);
-  }
+  // This month's expiry while it is a week or more away, else the next month's (shared/monthlyRoll.ts).
+  if (h === "monthly") return monthlyTarget(et.iso).iso;
   const m3 = m0 + 3;
   return thirdFridayIso(y + Math.floor(m3 / 12), m3 % 12);
 }

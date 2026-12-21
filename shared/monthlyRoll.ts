@@ -1,0 +1,28 @@
+// shared/monthlyRoll.ts
+//
+// The Month view's expiry (review of #382, should-fix 6): this month's monthly expiry (the third Friday) while it is a
+// week or more away; when it is less than a week away (or has passed), the next month's. The view then always spans at
+// least a week of sessions, and the board says it rolled. One rule for the chart's dates (server/horizonDates.ts) and
+// the chain pricing (server/impliedScenario.ts horizonTargetIso), so the two never disagree.
+
+/** The third Friday of a month (YYYY-MM-DD). */
+export function thirdFridayIso(year: number, month0: number): string {
+  const first = new Date(Date.UTC(year, month0, 1, 12));
+  const offset = (5 - first.getUTCDay() + 7) % 7;
+  return new Date(Date.UTC(year, month0, 1 + offset + 14, 12)).toISOString().slice(0, 10);
+}
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+
+/** The days under which this month's expiry is too close and the view rolls to the next month's. */
+export const MONTH_ROLL_DAYS = 7;
+
+/** The Month view's expiry on New York date `todayIso`, and the expiry it rolled past (null when it did not roll). */
+export function monthlyTarget(todayIso: string): { iso: string; rolledFrom: string | null } {
+  const y = +todayIso.slice(0, 4), m0 = +todayIso.slice(5, 7) - 1;
+  const tf = thirdFridayIso(y, m0);
+  const next = thirdFridayIso(m0 === 11 ? y + 1 : y, (m0 + 1) % 12);
+  if (todayIso > tf) return { iso: next, rolledFrom: null };
+  if (daysBetween(todayIso, tf) < MONTH_ROLL_DAYS) return { iso: next, rolledFrom: tf };
+  return { iso: tf, rolledFrom: null };
+}

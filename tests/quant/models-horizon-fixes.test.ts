@@ -118,3 +118,20 @@ test("each horizon card on a Workspace board has its own description (review of 
   assert.ok(descs.find((x) => x.id === "models-today-strip")!.d.includes("VIX1D") && !descs.find((x) => x.id === "models-quarter-strip")!.d.includes("VIX1D"));
   assert.match(descs.find((x) => x.id === "models-month-periods")!.d, /each week/);
 });
+
+test("Month rolls to the next monthly expiry when this month's is under a week away, and says so (review of #382)", async () => {
+  const { monthlyTarget } = await import("../../shared/monthlyRoll");
+  const { horizonTargetIso } = await import("../../server/impliedScenario");
+  const { buildHorizonDates } = await import("../../server/horizonDates");
+  const { rollLine } = await import("../../shared/horizonBoard");
+  assert.deepEqual(monthlyTarget("2026-12-11"), { iso: "2026-12-18", rolledFrom: null }, "seven days away: kept");
+  assert.deepEqual(monthlyTarget("2026-12-14"), { iso: "2027-01-15", rolledFrom: "2026-12-18" }, "four days away: rolled");
+  assert.deepEqual(monthlyTarget("2026-12-18"), { iso: "2027-01-15", rolledFrom: "2026-12-18" }, "expiry day: rolled");
+  assert.deepEqual(monthlyTarget("2026-12-21"), { iso: "2027-01-15", rolledFrom: null }, "after it: the next month's");
+  // One rule for the chain pricing and the chart's dates.
+  const mon = Date.parse("2026-12-14T15:00:00Z");
+  assert.equal(horizonTargetIso("monthly", new Date(mon)), "2027-01-15");
+  assert.equal(buildHorizonDates("monthly", mon).targetIso, "2027-01-15");
+  assert.equal(rollLine("2026-12-14", "2027-01-15"), "Rolled to the Jan 15, 2027 expiry: this month's, Dec 18, 2026, is less than a week away");
+  assert.equal(rollLine("2026-12-07", "2026-12-18"), null);
+});

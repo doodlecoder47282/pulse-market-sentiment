@@ -27,6 +27,7 @@ import { eventLine, eventShort, periodPivotLevels, periodRead, readLines, stepLi
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
+import { monthlyTarget } from "./monthlyRoll";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { boxLabel, legLabel, longDate, type PriceRegimes } from "./priceRegimes";
 import {
@@ -212,6 +213,8 @@ export interface HorizonBoard {
   /** Schwab's daily closes, oldest first (the headline's day change). */
   closes: Array<{ date: string; close: number }>;
   gaps: ReadonlyArray<{ part: string; why: string }>;
+  /** Month only: the line that says the view rolled to the next monthly expiry (shared/monthlyRoll.ts), else null. */
+  roll: string | null;
 }
 
 const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up", bear: "down", mixed: "mixed", insufficient: "not_read" };
@@ -394,8 +397,16 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     notReadWhy: p.state === "not_read" ? cleanWhy(p.notReadWhy, "the view was not built") : null,
     startIso, endIso, title: boardTitle(h, endIso), current, spot, plan: p, trend, levels, range,
     expiries: { rows: exRows, maxPainAtMs: i.maxPainAtMs }, events, strip, periods, routes, chart, closes: bars.slice(-5).map((x) => ({ date: x.date, close: x.close })), gaps: HORIZON_GAPS[h],
+    roll: h === "monthly" ? rollLine(todayIso, endIso) : null,
   };
 }
+
+/** "Rolled to the Jan 15, 2027 expiry: this month's, Dec 18, 2026, is less than a week away" when the Month view rolled. */
+export function rollLine(todayIso: string, endIso: string): string | null {
+  const t = monthlyTarget(todayIso);
+  return t.rolledFrom && tradingOnOrBeforeIso(t.iso) === endIso ? `Rolled to the ${fullDate(t.iso)} expiry: this month's, ${fullDate(t.rolledFrom)}, is less than a week away` : null;
+}
+const tradingOnOrBeforeIso = (iso: string) => { let d = iso; for (let k = 0; k < 10 && !isTradingDay(d); k++) d = addDays(d, -1); return d; };
 
 /** An event's time for sorting ("8:30 AM ET" before "2:00 PM ET"; no time last). */
 function timeKey(t: string): number {
@@ -531,7 +542,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     sub: h === "daily" ? (P.basis ? "Heuristic dealer overlay, untested; not a forecast" : tagDay(b.endIso)) : `To ${endFull}`,
     cards: dead ? [] : cards,
     notRead: dead ?? (cards.length ? null : `Not read: ${shortWhy(P.why)}`),
-    note: h === "daily" && cards.length ? "Middle line and one standard deviation either side, priced from today's options" : null,
+    note: h === "daily" && cards.length ? "Middle line and one standard deviation either side, priced from today's options" : b.roll,
   };
   return { trend, levels, range, expiries, events, strip, periods };
 }
@@ -599,7 +610,7 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
   const periods = h === "daily"
     ? [head, ...dead, P.cards.length ? `Heatseeker's 0DTE path to the close (server/odteForward.ts), ${P.basis ?? "a dealer overlay"}. The middle line is the price now moved by those rules; the band is one standard deviation either side from today's at-the-money implied volatility. A drawing of the rules, not a forecast.` : `Path not read: ${P.why}.`,
       ...P.cards.map((c) => `${c.label}: middle line ${px((c.path as PathPoint).median)}, one standard deviation ${px((c.path as PathPoint).dn1)} to ${px((c.path as PathPoint).up1)}.`), gap("Hold and fail levels")]
-    : [head, ...dead,
+    : [head, ...dead, ...(b.roll ? [`${b.roll}: the Month view runs to the next monthly expiry so it always spans at least a week of sessions.`] : []),
       `Each card is one ${h === "monthly" ? "week, to its last expiry" : "month, to its monthly expiry"}: "By its close" is the price now plus and minus one standard deviation of that expiry's close from its own at-the-money straddle; "Middle half" is 0.6745 of it. A range for the close, not the high or the low; nothing is scaled from another expiry.`,
       ...P.cards.map((c) => `${c.label}: ${c.priced ? `${px(c.priced.lo)} to ${px(c.priced.hi)} (one standard deviation, ${Math.round(c.priced.sigma)} points)` : `priced range not read (${c.pricedWhy})`}; put wall ${c.putWall != null ? px(c.putWall) : "n/a"}, call wall ${c.callWall != null ? px(c.callWall) : "n/a"}, max pain ${c.maxPain != null ? px(c.maxPain) : "n/a"}; ${c.events.length ? `events ${c.events.map((e) => `${wdShort(e.iso)} ${e.title}${e.time ? ` ${e.time}` : ""}`).join("; ")}` : "no event listed"}.`),
       gap(h === "monthly" ? "Week-of-month" : "Earnings in the window")];
@@ -692,7 +703,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
     format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
     ticker: "SPX", price: b.spot != null ? px(b.spot) : null, change: dayChange(b.spot, b.closes, b.nowMs),
     horizon, asOf: `As of ${b.readAtMs != null ? etFullLabel(b.readAtMs).replace(" Eastern,", " ET,") : "a time not stated"}`,
-    chips: STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : [], sample: b.sample,
+    chips: [...(STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : []), ...(b.roll ? [`rolled from ${md(monthlyTarget(etDate(b.nowMs)).rolledFrom!)}`] : [])], sample: b.sample,
     chart: dead ? null : b.chart, chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.chart ? null : "Chart not read: no price read",
     rail,
     strip: { title: stripTitle, cards: dead ? [] : cards, notRead: dead ?? (cards.length ? null : `Not read: ${shortWhy(P.why)}`) },
