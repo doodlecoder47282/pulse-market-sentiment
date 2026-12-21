@@ -22,7 +22,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
 import { AiCardScope, AiContextButton, AiContextProvider } from "@/components/AiContext";
 import {
-  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
+  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   nextGridBox, placeNew, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
@@ -244,10 +244,18 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   // within the first screen of rows, at its default size or the largest size down to its minimum that fits there; else
   // on top, with the board moved down under it whole (shared/workspaceLayout.ts placeNew). On a phone, on top of the
   // stack. Either way the page scrolls to it.
-  const placeNewPanel = (b: Board, key: string, pin: string | null): { board: Board; id: string } | null => {
+  // A panel opened from a flow row (openPanel) keeps the earlier rule, the first free spot on the board or else its end
+  // (on a phone, the end of the stack): the reader is working in the row's panel, and the row's own panel stays where
+  // it is while the new one is scrolled to.
+  const placeNewPanel = (b: Board, key: string, pin: string | null, near: "top" | "first-free" = "top"): { board: Board; id: string } | null => {
     const m = panelMeta(key);
     if (!m) return null;
     const id = newPanelId(b, key);
+    if (near === "first-free") {
+      const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
+      const p: BoardPanel = { id, key, pin, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
+      return { board: { ...b, panels: [...b.panels, p] }, id };
+    }
     const nearRows = cls === "phone" ? 1 : Math.max(6, Math.ceil(vp.h / (rowPx + gap)));
     const placed = placeNew(layout, m.def[cls], m.min[cls], cols, nearRows);
     const moved = new Map(placed.items.filter((it, i) => it.y !== layout[i]?.y).map((it) => [it.id, it]));
@@ -284,7 +292,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const have = board.panels.find((p) => p.key === key && sameTicker(panelTicker(board, p), t));
     if (have) { scrollWhenReady(`[data-panel-id="${have.id}"]`); return have.id; }
     if (board.panels.length >= MAX_PANELS) { setNotice(`A board holds at most ${MAX_PANELS} panels.`); return null; }
-    const next = placeNewPanel(board, key, sameTicker(t, board.ticker) ? null : t);
+    const next = placeNewPanel(board, key, sameTicker(t, board.ticker) ? null : t, "first-free");
     if (!next) return null;
     const id = next.id;
     if (!tryUpdate(() => next.board)) return null;
