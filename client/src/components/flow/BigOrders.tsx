@@ -106,6 +106,12 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
             );
           })}
         </div>
+        <div className="flex items-center gap-1" role="group" aria-label="Order of the list" data-testid="big-orders-view">
+        {([["horizon", "By horizon"], ["ranked", "Ranked"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} data-testid={`big-orders-view-${k}`}
+            className={`min-h-[44px] rounded-md border px-3 text-[12px] lg:min-h-[30px] ${view === k ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}>{label}</button>
+        ))}
+        </div>
         {search && (
           <form className="ml-auto flex items-center gap-1" onSubmit={submit} data-testid="big-orders-search-form">
             <label className="sr-only" htmlFor={`${cardId}-search`}>Ticker to read now</label>
@@ -117,12 +123,6 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
         )}
       </div>
       {lastMode && <p className="text-[12px] text-muted-foreground" data-testid="big-orders-last-label">None today yet. Last session, {fullDate(data.last!.day)}, with the next day's open interest:</p>}
-      <div className="flex items-center gap-1" role="group" aria-label="Order of the list" data-testid="big-orders-view">
-        {([["horizon", "By horizon"], ["ranked", "Ranked"]] as const).map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} data-testid={`big-orders-view-${k}`}
-            className={`min-h-[44px] rounded-md border px-3 text-[12px] lg:min-h-[30px] ${view === k ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}>{label}</button>
-        ))}
-      </div>
       {rows.length && view === "horizon" ? (
         <div className="space-y-3" data-testid="big-orders-horizons">
           {groups.filter((g) => g.count > 0).map((g) => (
