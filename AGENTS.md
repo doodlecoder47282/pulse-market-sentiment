@@ -46,6 +46,8 @@ User default: conserve Computer credits without skipping necessary correctness o
   showing the data to other users), subscribes himself, and sets the key in Railway (never asked for in chat, never
   hard-coded; without it nothing is called and the card says "not connected"). Every figure from it names the feed.
   Levels, gamma and quotes stay Schwab only.
+- Personal for now, built as if public (owner, 2026-12-20, 7:58 PM ET): the terminal is the owner's personal tool as
+  of this date, and every screen is held to the quality and ease of use of a product open to the public.
 - Words buy, sell and watch on levels (owner decision 2026-12-20): allowed in the personal edition only
   (`shared/edition.ts`), as rule-based labels on a level ("rule: buy zone", with the rule and its record one tap
   away), never as an instruction to a person and never without the level's graded record once it has one. The

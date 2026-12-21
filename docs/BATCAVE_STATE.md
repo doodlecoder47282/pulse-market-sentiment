@@ -4047,3 +4047,14 @@ No code changed and nothing calls a model or a feed yet. tests/quant/no-advice-l
 - R-S2 first read: the Signals magnet is the live 0DTE pin, the Models one looks like the kept pre-market read.
   Not confirmed live.
 - Next step: unchanged. R-X1, the map of every tab's level sources.
+
+## 2026-12-20, 8:05 PM ET: where each tab's levels come from (R-X1, same branch)
+
+- Done: docs/LEVEL_SOURCES.md, the sets of expiries each panel adds up, read from the code, and a proposal for one
+  level sheet (four sets, four names, a set-and-time chip on every level block). AGENTS.md: "personal for now,
+  built as if public" (owner, 7:58 PM ET).
+- Finding: the tabs differ by design (shared/levelScope.ts), and the reason is only in Details. The Game plan card
+  mixes three sources on one card.
+- Not traced: the Chart's per-ticker levels, the Workspace level bands and pin, the GEX sniper.
+- Not verified: nothing was checked against a live payload.
+- Next step: the owner reads the proposal; then step 3 of it (the set-and-time chip) on Signals and Models first.
