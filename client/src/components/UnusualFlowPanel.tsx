@@ -1124,9 +1124,10 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                     data-testid="view-mode-live"
+                    aria-label="Live"
                   >
                     <Activity className="h-3 w-3" aria-hidden="true" />
-                    <span className="sr-only sm:not-sr-only">Live</span>
+                    <span className="hidden sm:inline">Live</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">
@@ -1147,9 +1148,10 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                     data-testid="view-mode-build"
+                    aria-label="Build"
                   >
                     <Layers className="h-3 w-3" aria-hidden="true" />
-                    <span className="sr-only sm:not-sr-only">Build</span>
+                    <span className="hidden sm:inline">Build</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">
