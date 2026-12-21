@@ -13,7 +13,7 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen, prevTradingDay } from "../shared/exchangeCalendar";
 import {
-  BIG_UNIVERSE, bare, flagRead, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow,
+  BIG_UNIVERSE, bare, bucketOf, DROP_AFTER_INVALID, flagRead, isInvalidSymbolAnswer, noteSymbolAnswer, RENAMED, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow, yieldAtFor, coversEveryExpiry, searchAllowed, SEARCH_PER_MIN, viewingTicker, fitsBudget, searchPlan, searchSymbolOk,
   SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigMemory, type BigOrder, type BigOrdersResponse, type BigRow, type ChainShape, type ReadPlan, type ScanState,
 } from "../shared/bigOrders";
 import { readStructures, type LegPrint, type OiRecord } from "../shared/structures";
@@ -73,7 +73,7 @@ export function shapeOf(symbol: string, today = day || etDate(Date.now())): Chai
 
 function load(d: string): void {
   day = d; mem.clear(); flags = []; legs = []; posted.clear(); seenExp.clear(); worstFlagMs = 0;
-  readsToday.clear();
+  readsToday.clear(); fullReadToday.clear();
   if (!ready) return;
   try {
     const prev = prevTradingDay(d);
@@ -81,6 +81,7 @@ function load(d: string): void {
     const prevRows: BigOrder[] = [];
     for (const r of rows) {
       const o = JSON.parse(r.body) as BigOrder;
+      o.bucket = bucketOf(o.dte); // rows kept before the ranges changed (Dec 20, 2026) carry the old bucket names
       if (r.day === d) {
         flags.push(o);
         const m = memFor(o.symbol);
@@ -101,6 +102,27 @@ function memFor(symbol: string): BigMemory {
   let m = mem.get(symbol);
   if (!m) { m = newMemory(); mem.set(symbol, m); }
   return m;
+}
+
+// The next-day open interest of the last session's flags: queued by the observer, written in one transaction in a later
+// turn of the event loop (never one autocommit UPDATE per flag inside the observer's loop).
+const oiNextQueue = new Map<string, { day: string; o: BigOrder }>();
+let oiNextTimer: ReturnType<typeof setImmediate> | null = null;
+function queueOiNextWrite(dayOf: string, o: BigOrder): void {
+  oiNextQueue.set(`${dayOf}|${o.id}`, { day: dayOf, o });
+  if (!oiNextTimer) oiNextTimer = setImmediate(flushOiNextWrites);
+}
+/** Write the queued next-day figures, one transaction. Returns the rows written. */
+export function flushOiNextWrites(): number {
+  oiNextTimer = null;
+  if (!oiNextQueue.size || !ready) { oiNextQueue.clear(); return 0; }
+  const items = Array.from(oiNextQueue.values());
+  oiNextQueue.clear();
+  try {
+    const st = sqlite.prepare(`UPDATE big_orders SET body = ? WHERE day = ? AND id = ?`);
+    sqlite.transaction(() => { for (const x of items) st.run(JSON.stringify(x.o), x.day, x.o.id); })();
+    return items.length;
+  } catch (e) { console.warn("[bigOrders] next-day open interest not kept:", (e as Error).message); return 0; }
 }
 
 /** One step row as recordChainVolumes has it (shared/contractBuild.ts StepDelta) and the chain row's raw open interest. */
@@ -124,14 +146,15 @@ export function observeBigOrders(symbol: string, asOfMs: number, steps: readonly
   const oiOf = new Map<string, number | null>();
   for (const c of flat) {
     perExp.set(c.expiry, (perExp.get(c.expiry) ?? 0) + 1);
-    oiOf.set(c.occ, c.oiHeld || c.openInterest == null || c.openInterest < 0 ? null : c.openInterest);
-    // The last session's flags: the open interest posted today is their next-day figure.
+    // Before today's figures are posted a 0 is "not posted yet", not an empty strike (flagRead's oiPosted).
+    oiOf.set(c.occ, c.oiHeld || c.openInterest == null || c.openInterest < 0 || (!oiPosted && c.openInterest === 0) ? null : c.openInterest);
+    // The last session's flags: the open interest posted today is their next-day figure (written later, in one transaction).
     if (oiPosted && lastDay && !c.oiHeld && c.openInterest != null && c.openInterest >= 0) {
       const g = lastDay.byOcc.get(c.occ);
       if (g) for (const o of g) {
         if (o.oiNext?.oi === c.openInterest) continue;
         o.oiNext = { day: d, oi: c.openInterest, change: o.oi != null ? c.openInterest - o.oi : null };
-        try { sqlite.prepare(`UPDATE big_orders SET body = ? WHERE day = ? AND id = ?`).run(JSON.stringify(o), lastDay.day, o.id); } catch { /* shown, not kept */ }
+        queueOiNextWrite(lastDay.day, o);
       }
     }
   }
@@ -148,7 +171,7 @@ export function observeBigOrders(symbol: string, asOfMs: number, steps: readonly
     oi: oiOf.get(s.occ) ?? null, last: s.last, bid: s.bid, ask: s.ask, tradeMs: s.tradeMs, delta: s.delta ?? null,
   }));
   const newLegs: LegPrint[] = [];
-  const out = flagRead({ symbol: sym, day: d, readMs: asOfMs, spot, rows, mem: memFor(sym), legs: newLegs, posted });
+  const out = flagRead({ symbol: sym, day: d, readMs: asOfMs, spot, rows, mem: memFor(sym), legs: newLegs, posted, oiPosted });
   legs.push(...newLegs);
   if (legs.length > MAX_LEGS) legs = legs.slice(legs.length - MAX_LEGS);
   if (out.length) {
@@ -179,13 +202,13 @@ export function noteOnScreen(raw: string, nowMs = Date.now()): void {
 export function onScreen(nowMs = Date.now()): string[] {
   return Array.from(onScreenAt.entries()).filter(([, t]) => nowMs - t < ON_SCREEN_TTL_MS).sort((a, b) => b[1] - a[1]).map(([s]) => s).slice(0, ON_SCREEN_MAX);
 }
-/** Express middleware: every interactive /api GET that names a ticker marks it on screen. Never blocks the request. */
+/** Express middleware: a viewing route's GET (VIEWING_ROUTES) naming a valid ticker marks it on screen. Never blocks the request. */
 export function onScreenMiddleware(req: Request, _res: unknown, next: () => void): void {
   try {
     if (req.method === "GET") {
+      const path = `${req.baseUrl ?? ""}${req.path ?? ""}`.replace(/\/+$/, "");
       const q = req.query as Record<string, unknown>;
-      for (const k of ["symbol", "ticker"]) if (typeof q[k] === "string") noteOnScreen(q[k] as string);
-      if (typeof q.symbols === "string") for (const s of (q.symbols as string).split(",").slice(0, 20)) noteOnScreen(s);
+      for (const k of ["symbol", "ticker"]) { const t = viewingTicker(path, q[k]); if (t) noteOnScreen(t); }
     }
   } catch { /* never blocks */ }
   next();
@@ -194,6 +217,9 @@ export function onScreenMiddleware(req: Request, _res: unknown, next: () => void
 // ── The scanner ────────────────────────────────────────────────────────────────────────────────────────────────
 const scan: ScanState = { sent: [], lastRead: new Map(), cursor: 0 };
 const readsToday = new Map<string, number>();
+/** List tickers read on every expiry today by the scanner (the coverage line's count). */
+const fullReadToday = new Set<string>();
+const LIST = new Set(BIG_UNIVERSE.map(bare));
 let passStartedMs: number | null = null;
 let lastFullPassMs: number | null = null;
 let passDone = 0;
@@ -202,6 +228,12 @@ let scanning = false;
 
 async function appRequestsLastMinute(): Promise<number | null> {
   try { const m = await import("./schwab"); return m.requestsLastMinute(); } catch { return null; }
+}
+async function sinceBoot(): Promise<number | null> {
+  try { const m = await import("./schwab"); return m.msSinceBoot(); } catch { return null; }
+}
+async function enginesBusy(): Promise<boolean> {
+  try { return (await import("./enginePasses")).enginesInPass().length > 0; } catch { return false; }
 }
 
 /** Read one ticker now: its plan's chain windows, one after another. The chains reach observeBigOrders through the observer. */
@@ -212,12 +244,36 @@ export async function readTicker(plan: ReadPlan, nowMs = Date.now()): Promise<{ 
   let error: string | null = null;
   for (const w of plan.windows) {
     scan.sent.push(Date.now());
-    const r = w.toDte == null && w.fromDte === 0 ? await getOptionChain(wire(plan.symbol))
-      : await getOptionChain(wire(plan.symbol), w.toDte ?? 1100, { fromDte: w.fromDte });
+    // scanOnly: the chain observer keeps this read's flags but not the five-minute or per-read record, unless the
+    // ticker is on screen or on the flow scan (server/volRecord.ts recordPolicy).
+    const r = w.toDte == null && w.fromDte === 0 ? await getOptionChain(wire(plan.symbol), undefined, { scanOnly: true })
+      : await getOptionChain(wire(plan.symbol), w.toDte ?? 1100, { fromDte: w.fromDte, scanOnly: true });
     if ("error" in r) error = r.reason ?? r.error;
+    if (w === plan.windows[0]) noteAnswer(plan.symbol, r);
   }
   while (scan.sent.length && Date.now() - scan.sent[0] > 120_000) scan.sent.shift();
+  // The coverage line counts a list ticker once a read of it reached every expiry without an error (coversEveryExpiry).
+  if (error == null && LIST.has(plan.symbol) && coversEveryExpiry(plan)) fullReadToday.add(plan.symbol);
   return { ok: error == null, error };
+}
+
+// Tickers Schwab answers as unknown (renamed or delisted): dropped from the rotation after DROP_AFTER_INVALID in a row.
+const invalidStreak = new Map<string, number>();
+const droppedTickers = new Set<string>();
+function noteAnswer(symbol: string, r: Awaited<ReturnType<typeof import("./schwab")["getOptionChain"]>>): void {
+  let contracts = 0, spot: number | null = null;
+  if (!("error" in r)) {
+    for (const m of [r.callExpDateMap, r.putExpDateMap]) for (const e of Object.keys(m ?? {})) contracts += Object.keys(m[e] ?? {}).length;
+    spot = r.underlying?.last ?? null;
+  } else if (r.error === "schwab_required") return; // not connected says nothing about the symbol
+  const invalid = isInvalidSymbolAnswer("error" in r ? { error: r.error, reason: r.reason ?? null } : { contracts, spot });
+  if (noteSymbolAnswer(invalidStreak, droppedTickers, symbol, invalid)) {
+    console.warn(`[bigOrders] ${symbol} dropped from the rotation: ${DROP_AFTER_INVALID} invalid-symbol answers in a row (renamed or delisted?)`);
+  }
+}
+/** The rotation without the tickers dropped as invalid. */
+export function liveUniverse(): readonly string[] {
+  return droppedTickers.size ? BIG_UNIVERSE.filter((s) => !droppedTickers.has(bare(s))) : BIG_UNIVERSE;
 }
 
 async function tick(): Promise<void> {
@@ -228,7 +284,7 @@ async function tick(): Promise<void> {
     if (etDate(now) !== day) load(etDate(now));
     const screen = onScreen(now);
     const before = scan.cursor;
-    const plan = nextRead(scan, { nowMs: now, universe: BIG_UNIVERSE, onScreen: screen, appLastMin: await appRequestsLastMinute(), readsToday: (s) => readsToday.get(s) ?? 0, shapeOf: (s) => shapeOf(s) });
+    const plan = nextRead(scan, { nowMs: now, universe: liveUniverse(), onScreen: screen, appLastMin: await appRequestsLastMinute(), readsToday: (s) => readsToday.get(s) ?? 0, shapeOf: (s) => shapeOf(s), sinceBootMs: await sinceBoot(), enginesBusy: await enginesBusy() });
     if (!plan) return;
     if (!screen.includes(plan.symbol)) {
       if (passStartedMs == null) passStartedMs = now;
@@ -274,12 +330,12 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
   }
   const app = await appRequestsLastMinute();
   const own = scan.sent.filter((t) => nowMs - t < 60_000).length;
-  const rate = scanRateNow(app, own);
+  const rate = scanRateNow(app, own, SCAN_BUDGET_PER_MIN, yieldAtFor(await sinceBoot()));
   return {
     state: rows.length ? "ok" : "none", reason: rows.length ? null : sym ? `no flag on ${sym} today` : "no flag today", asOfMs: nowMs, day: d, symbol: sym,
     rows, last: lastDay && lastRows.length ? { day: lastDay.day, rows: lastRows } : null, structures,
     coverage: {
-      tickers: universe.size, readToday: new Set([...seenExp.keys()]).size, onScreen: screen,
+      tickers: BIG_UNIVERSE.length, readToday: fullReadToday.size, onScreen: screen,
       rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen, rate, (x) => shapeOf(x, d)), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
       lastFullPassMs, passDone, contracts, expiries,
       requestsLastMin: own, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: app, rateNow: rate,
@@ -295,24 +351,37 @@ export async function bigOrdersStats(): Promise<{ worstFlagMs: number; flags: nu
 }
 
 const SEARCH_RE = /^[$^]?[A-Z][A-Z0-9.]{0,9}$/;
+const searchLog = new Map<string, number[]>();
 export function registerBigOrdersRoutes(app: Express): void {
   app.get("/api/flow/big-orders", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    const raw = req.query.symbol != null ? String(req.query.symbol).trim().toUpperCase() : "";
-    if (raw && !SEARCH_RE.test(raw)) return res.status(400).json({ message: "symbol: letters and digits, up to 10" });
+    const typed = req.query.symbol != null ? String(req.query.symbol).trim().toUpperCase() : "";
+    if (typed && !SEARCH_RE.test(typed)) return res.status(400).json({ message: "symbol: letters and digits, up to 10" });
+    const raw = typed ? (RENAMED[bare(typed)] ?? typed) : "";
     try {
       if (editionFromEnv() === "demo") {
         const { sampleBigOrders } = await import("./bigOrdersSample");
         return res.json(sampleBigOrders(raw || null));
       }
-      // A ticker typed into the card: read it now on every expiry, unless it was read in the last minute.
+      // A ticker typed into the card: read it now on every expiry, unless it was read in the last minute. Only an
+      // equity, ETF or index ticker (searchSymbolOk), only when the read fits the scanner's budget, at most
+      // SEARCH_PER_MIN a minute per client, and a ticker never read before is read on its next 60 days first
+      // (searchPlan: one request; every expiry from its next read, sized by what this one saw).
+      let searchNote: string | null = null;
       if (raw && req.query.scan === "1" && isRegularSessionOpen(Date.now())) {
         const s = bare(raw), last = scan.lastRead.get(s);
-        if (last == null || Date.now() - last > ON_SCREEN_EVERY_MS) {
-          const { readPlan } = await import("../shared/bigOrders");
-          await Promise.race([readTicker(readPlan(s, readsToday.get(s) ?? 0, shapeOf(s))), new Promise((r) => setTimeout(r, 20_000))]);
+        if (!searchSymbolOk(raw)) searchNote = `${s} is not an equity, ETF or index ticker: not read`;
+        else if (last == null || Date.now() - last > ON_SCREEN_EVERY_MS) {
+          const plan = searchPlan(s, readsToday.get(s) ?? 0, shapeOf(s));
+          const used = scan.sent.filter((t) => Date.now() - t < 60_000).length;
+          const ok = fitsBudget(plan.windows.length, { used, appLastMin: await appRequestsLastMinute(), sinceBootMs: await sinceBoot(), enginesBusy: await enginesBusy() });
+          if (!ok) searchNote = `${s} not read now: the request budget is in use; it is read on the next free minute`;
+          else if (!searchAllowed(String(req.ip ?? "?"), Date.now(), searchLog)) searchNote = `${s} not read now: at most ${SEARCH_PER_MIN} searches a minute`;
+          else await Promise.race([readTicker(plan), new Promise((r) => setTimeout(r, 20_000))]);
+          if (searchNote) noteOnScreen(s);
         }
       }
+      if (searchNote) return res.json({ ...(await buildBigOrders(raw)), searchNote });
       res.json(await buildBigOrders(raw || null));
     } catch (e: any) {
       console.warn("[bigOrders] read failed:", String(e?.message ?? e).slice(0, 200));

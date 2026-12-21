@@ -49,16 +49,18 @@ const ONCE_A_DAY: ReadonlySet<BigRule> = new Set(["vol_oi", "new_strike"]);
 
 // ── DTE buckets ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type DteBucket = "0" | "1-7" | "8-30" | "31-90" | "90+";
-export const DTE_BUCKETS: DteBucket[] = ["0", "1-7", "8-30", "31-90", "90+"];
-export const BUCKET_LABEL: Record<DteBucket, string> = { "0": "0DTE", "1-7": "1–7d", "8-30": "8–30d", "31-90": "31–90d", "90+": "90d+" };
-/** Calendar days from the Eastern date to the expiry (the DTE every contract chip shows). */
+// One set of ranges for the DTE filter and the "By horizon" groups (review of PR #384: the labels were calendar words,
+// "This week" or "This month", that disagreed with the filter at 31 days). Days to expiry are calendar days from the
+// Eastern session date, as every contract chip shows them.
+export type DteBucket = "0-7" | "8-30" | "31-90" | "91-365" | "365+";
+export const DTE_BUCKETS: DteBucket[] = ["0-7", "8-30", "31-90", "91-365", "365+"];
+export const BUCKET_LABEL: Record<DteBucket, string> = { "0-7": "Within 7 days", "8-30": "8–30 days", "31-90": "31–90 days", "91-365": "91–365 days", "365+": "Over a year" };
 export function bucketOf(dte: number): DteBucket {
-  if (dte <= 0) return "0";
-  if (dte <= 7) return "1-7";
+  if (dte <= 7) return "0-7";
   if (dte <= 30) return "8-30";
   if (dte <= 90) return "31-90";
-  return "90+";
+  if (dte <= 365) return "91-365";
+  return "365+";
 }
 
 // ── One read ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -135,8 +137,15 @@ export function flagRead(x: {
   legs?: LegPrint[];
   /** Filled with each contract's open interest for the day (the structures reader's "before"). */
   posted?: Map<string, OiRecord[]>;
+  /**
+   * The open-interest hold judged this chain to carry today's posted figures (server/oiHold.ts). Before they are posted
+   * a contract can read open interest 0 that is only "not posted yet": then 0 counts as not known, so no new-strike and
+   * no volume-over-OI flag comes from it (the Options flow path skips it the same way, gates.oiNotPosted). Default true.
+   */
+  oiPosted?: boolean;
 }): BigOrder[] {
   const out: BigOrder[] = [];
+  const posted = x.oiPosted !== false;
   const floor = premiumFloorFor(x.symbol);
   for (const r of x.rows) {
     if (!r.occ || !(r.cum >= 0)) continue;
@@ -144,6 +153,7 @@ export function flagRead(x: {
     if (dte == null || dte < 0) continue;
     const prior = x.mem.adds.get(r.occ) ?? [];
     const hits: RuleHit[] = [];
+    const oi = r.oi === 0 && !posted ? null : r.oi;
     const price = r.last;
     const premium = premiumOf(r.added, price);
     let multiple: number | null = null;
@@ -157,13 +167,13 @@ export function flagRead(x: {
       }
     }
     const once = (id: BigRule) => !x.mem.fired.has(`${r.occ}|${id}`);
-    if (r.oi != null && r.oi > 0 && r.cum >= SIZE_MIN && r.cum >= VOL_OI_MULTIPLE * r.oi && once("vol_oi")) {
-      hits.push({ id: "vol_oi", text: `volume ${(r.cum / r.oi).toFixed(1)}× open interest (${count(r.cum)} on ${count(r.oi)})` });
+    if (oi != null && oi > 0 && r.cum >= SIZE_MIN && r.cum >= VOL_OI_MULTIPLE * oi && once("vol_oi")) {
+      hits.push({ id: "vol_oi", text: `volume ${(r.cum / oi).toFixed(1)}× open interest (${count(r.cum)} on ${count(oi)})` });
     }
-    if (r.oi === 0 && r.cum >= SIZE_MIN && once("new_strike")) hits.push({ id: "new_strike", text: `new strike: open interest 0, ${count(r.cum)} traded` });
-    if (x.posted && r.oi != null) {
+    if (oi === 0 && r.cum >= SIZE_MIN && once("new_strike")) hits.push({ id: "new_strike", text: `new strike: open interest 0, ${count(r.cum)} traded` });
+    if (x.posted && oi != null) {
       const k = r.occ.replace(/\s+/g, ""), recs = x.posted.get(k) ?? [];
-      if (!recs.some((q) => q.day === x.day)) { recs.push({ day: x.day, oi: r.oi }); x.posted.set(k, recs); }
+      if (!recs.some((q) => q.day === x.day)) { recs.push({ day: x.day, oi }); x.posted.set(k, recs); }
     }
     if (x.legs && !r.first && r.added >= LEG_MIN_CONTRACTS && r.tradeMs != null) {
       x.legs.push({ occ: r.occ.replace(/\s+/g, ""), symbol: bare(x.symbol), expiry: r.expiry, type: r.type, strike: r.strike, basis: "read", at: x.readMs,
@@ -184,7 +194,7 @@ export function flagRead(x: {
     const size = dayOnly ? r.cum : r.added;
     out.push({
       id: `${r.occ}|${x.readMs}`, day: x.day, symbol: bare(x.symbol), occ: r.occ, type: r.type, strike: r.strike, expiry: r.expiry,
-      dte, bucket: bucketOf(dte), readMs: x.readMs, tradeMs: r.tradeMs, size, cum: r.cum, oi: r.oi, price, bid: r.bid, ask: r.ask,
+      dte, bucket: bucketOf(dte), readMs: x.readMs, tradeMs: r.tradeMs, size, cum: r.cum, oi, price, bid: r.bid, ask: r.ask,
       premium: dayOnly ? premiumOf(r.cum, price) : premium, side: printSide({ bid: r.bid, ask: r.ask, last: r.last }),
       rules: hits, multiple, delta: r.delta, spot: x.spot, hits: n, oiNext: null,
     });
@@ -198,9 +208,10 @@ export const rankOrders = (a: BigOrder, b: BigOrder) => b.premium - a.premium ||
 // ── Coverage ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface BigCoverage {
-  /** Tickers in the rotation (a fixed list in code) plus on-screen ones. */
+  /** Tickers in the rotation (a fixed list in code). */
   tickers: number;
-  /** Tickers read at least once today. */
+  /** List tickers the scanner read on every expiry today (for SPY, SPX and QQQ: their 0 to 30 days, the flow collector
+   *  reading the rest). Reads by other engines (the whale scan's 1 to 3 days, a panel's window) do not count. */
   readToday: number;
   onScreen: string[];
   /** Minutes between two reads of one rotation ticker at the budget now; null when not measured. */
@@ -226,7 +237,7 @@ export interface BigCoverage {
 export function coverageLine(c: BigCoverage, sample = false): string {
   const pass = c.lastFullPassMs != null ? `last full pass ${etTime(c.lastFullPassMs)} ET` : `first full pass under way (${c.passDone} of ${c.tickers})`;
   const every = c.rotationEveryMin != null ? `each ticker read every ${Math.max(1, Math.round(c.rotationEveryMin))} min` : "each ticker read in turn";
-  return `${sample ? "Sample data. " : ""}Scanned ${c.readToday} of ${c.tickers} tickers, every expiry; ${every}; on-screen tickers every ${c.onScreenEveryMin} min; ${pass}.`;
+  return `${sample ? "Sample data. " : ""}Read on every expiry today: ${c.readToday} of ${c.tickers} list tickers; ${every}; on-screen tickers every ${c.onScreenEveryMin} min; ${pass}.`;
 }
 
 // ── The response ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -246,6 +257,8 @@ export interface BigOrdersResponse {
   /** Inferred two-leg structures among the flags, every expiry (calendars, diagonals and rolls included). */
   structures: Structure[];
   coverage: BigCoverage;
+  /** Set when a typed ticker was not read now, and why (budget, rate limit, not a ticker). */
+  searchNote?: string | null;
 }
 
 // ── Words ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -266,7 +279,7 @@ export function bigDetailLines(r: BigOrdersResponse): string[] {
   return [
     coverageLine(r.coverage, r.sample),
     `Read ${count(r.coverage.contracts)} contracts on ${count(r.coverage.expiries)} expiries in the latest read of each ticker; strikes: ${r.coverage.strikes}. Read time ${etTime(r.asOfMs)} ET.`,
-    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin} (${r.coverage.rateNow} a minute usable now)${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100, background requests stop at ${APP_YIELD_AT}` : ""}. The pass time is worked out at the usable rate. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
+    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin} (${r.coverage.rateNow} a minute usable now)${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100, the scanner yields at ${SCAN_YIELD_AT} (${SCAN_YIELD_AT_BOOT} in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass` : ""}. The pass time is worked out at the usable rate. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
     "Flags (each row names the rule it met):",
     ...BIG_RULES.map((x) => `${x.name}: ${x.text}.`),
     "Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.",
@@ -293,8 +306,8 @@ export const BIG_UNIVERSE: readonly string[] = [
   // Most active optionable names
   "GOOG", "AMD", "AVGO", "PLTR", "COIN", "MSTR", "NFLX", "INTC", "MU", "SMCI", "ARM", "TSM", "QCOM", "ORCL", "CRM", "ADBE", "UBER", "SHOP",
   "SNOW", "PANW", "CRWD", "NET", "DDOG", "ZS", "MDB", "NOW", "INTU", "IBM", "CSCO", "TXN", "AMAT", "LRCX", "KLAC", "MRVL", "ON", "ADI",
-  "DELL", "HPQ", "ANET", "VRT", "SOUN", "AI", "PATH", "U", "RBLX", "SNAP", "PINS", "SPOT", "ROKU", "DIS", "WBD", "PARA", "CMCSA", "T", "VZ",
-  "TMUS", "BABA", "JD", "PDD", "BIDU", "NIO", "XPEV", "LI", "RIVN", "LCID", "F", "GM", "TM", "HOOD", "SOFI", "AFRM", "UPST", "PYPL", "SQ",
+  "DELL", "HPQ", "ANET", "VRT", "SOUN", "AI", "PATH", "U", "RBLX", "SNAP", "PINS", "SPOT", "ROKU", "DIS", "WBD", "PSKY", "CMCSA", "T", "VZ",
+  "TMUS", "BABA", "JD", "PDD", "BIDU", "NIO", "XPEV", "LI", "RIVN", "LCID", "F", "GM", "TM", "HOOD", "SOFI", "AFRM", "UPST", "PYPL", "XYZ",
   "V", "MA", "AXP", "JPM", "BAC", "C", "WFC", "GS", "MS", "SCHW", "BRK.B", "UNH", "LLY", "NVO", "PFE", "MRK", "JNJ", "ABBV", "BMY", "MRNA",
   "CVS", "WMT", "COST", "TGT", "HD", "LOW", "NKE", "SBUX", "MCD", "CMG", "KO", "PEP", "PG", "XOM", "CVX", "OXY", "SLB", "COP", "HAL", "DVN",
   "BA", "LMT", "RTX", "GE", "CAT", "DE", "UPS", "FDX", "DAL", "UAL", "AAL", "CCL", "RCL", "NCLH", "ABNB", "BKNG", "EXPE", "MARA", "RIOT",
@@ -302,19 +315,54 @@ export const BIG_UNIVERSE: readonly string[] = [
   "EBAY", "ZM", "DOCU", "TTD", "APP", "CVNA", "ASTS", "RKLB", "ACHR", "JOBY", "TEM", "HIMS", "CELH", "ELF", "ONON", "DUOL", "NBIS", "CRWV",
 ];
 
+/**
+ * Renamed tickers (a rotation entry that Schwab no longer knows reads nothing): Block's SQ is XYZ since Jan 2025, and
+ * Paramount's PARA is PSKY since Aug 2025. Kept so a typed old name reads the new one.
+ */
+export const RENAMED: Readonly<Record<string, string>> = { SQ: "XYZ", PARA: "PSKY" };
+/** After this many invalid-symbol answers in a row a rotation ticker is dropped for the life of the process, with a log line. */
+export const DROP_AFTER_INVALID = 3;
+/**
+ * Whether a chain answer says the symbol is not one Schwab knows: an error that says so, or a chain that came back with
+ * no contracts and no underlying price (Schwab answers an unknown symbol with status FAILED and empty maps).
+ */
+export function isInvalidSymbolAnswer(x: { error?: string | null; reason?: string | null; contracts?: number; spot?: number | null; status?: string | null }): boolean {
+  if (x.status && /FAILED/i.test(x.status)) return true;
+  if (x.error) return /invalid symbol|symbol not found|not a valid symbol|status FAILED/i.test(x.reason ?? "");
+  return (x.contracts ?? 0) === 0 && (x.spot == null || !(x.spot > 0));
+}
+/** Count one answer for `symbol`; true when this answer drops it (the DROP_AFTER_INVALID-th invalid one in a row). */
+export function noteSymbolAnswer(streaks: Map<string, number>, dropped: Set<string>, symbol: string, invalid: boolean): boolean {
+  const s = bare(symbol);
+  if (!invalid) { streaks.delete(s); return false; }
+  const n = (streaks.get(s) ?? 0) + 1;
+  streaks.set(s, n);
+  if (n >= DROP_AFTER_INVALID && !dropped.has(s)) { dropped.add(s); return true; }
+  return false;
+}
+
 /** The strike band each read asks for, in words (server/schwabDataPolicy.ts chainStrikePlan). */
 export const STRIKES_TEXT = "the band each chain asks for around the price (10% to 35% either side, by expiry and volatility), at most 300 strikes";
 /** The scanner's share of the desk's 100 Schwab requests a minute: no more than about a third. */
 export const SCAN_BUDGET_PER_MIN = 30;
 /**
- * The desk's cap for background requests (server/schwab.ts BACKGROUND_REQ_PER_MIN): the last 15 of the 100 are kept for
- * screens. The scanner does not send a request that would take all requests in the last minute past it.
+ * The desk's cap for background requests is 85 a minute (server/schwab.ts BACKGROUND_REQ_PER_MIN; 60 for the first three
+ * minutes after a start). The scanner stops well short of it, at SCAN_YIELD_AT (SCAN_YIELD_AT_BOOT in those first three
+ * minutes): the whale scan (its Discord alerts) and the flow collector's bursts keep 15 a minute of headroom under the
+ * background cap, so they never wait for a slot because of the scanner. While either of them is in a pass the scanner
+ * sends nothing at all (server/enginePasses.ts).
  */
-export const APP_YIELD_AT = 85;
-/** Requests a minute the scanner can use now: its budget, or less when the rest of the desk leaves less under the cap. */
-export function scanRateNow(appLastMin: number | null, ownLastMin: number, budget = SCAN_BUDGET_PER_MIN): number {
+export const SCAN_YIELD_AT = 70;
+export const SCAN_YIELD_AT_BOOT = 60;
+export const BOOT_RAMP_MS = 180_000;
+/** Kept for older callers: the steady-state yield point. */
+export const APP_YIELD_AT = SCAN_YIELD_AT;
+/** Where the scanner yields, by time since the server started (null: not known, the steady state). */
+export const yieldAtFor = (sinceBootMs: number | null | undefined) => (sinceBootMs != null && sinceBootMs >= 0 && sinceBootMs < BOOT_RAMP_MS ? SCAN_YIELD_AT_BOOT : SCAN_YIELD_AT);
+/** Requests a minute the scanner can use now: its budget, or less when the rest of the desk leaves less under the yield point. */
+export function scanRateNow(appLastMin: number | null, ownLastMin: number, budget = SCAN_BUDGET_PER_MIN, yieldAt = SCAN_YIELD_AT): number {
   if (appLastMin == null) return budget;
-  return Math.max(0, Math.min(budget, APP_YIELD_AT - (appLastMin - ownLastMin)));
+  return Math.max(0, Math.min(budget, yieldAt - (appLastMin - ownLastMin)));
 }
 /** A ticker counts as on screen this long after a screen asked for it. */
 export const ON_SCREEN_TTL_MS = 3 * 60_000;
@@ -374,6 +422,27 @@ export function readPlan(symbol: string, n: number, shape?: ChainShape | null): 
   return { symbol: s, windows: w };
 }
 
+/** An equity, ETF or index ticker the card's search may read: 1 to 5 letters, an optional class (BRK.B), or a known index. */
+export function searchSymbolOk(symbol: string): boolean {
+  const s = bare(symbol);
+  return SPLIT_ROOTS.has(s) || INDEX_PRODUCTS.has(s) || /^[A-Z]{1,5}(\.[A-Z])?$/.test(s);
+}
+/** Days a ticker never read before is read on by the card's search (one request), before its shape is known. */
+export const SEARCH_FIRST_DTE = 60;
+/** The card's search: the ticker's sized plan once its shape is known, else its next SEARCH_FIRST_DTE days in one request. */
+export function searchPlan(symbol: string, n: number, shape?: ChainShape | null): ReadPlan {
+  const s = bare(symbol);
+  if (shape && shape.length) return readPlan(s, n, shape);
+  return { symbol: s, windows: [{ fromDte: 0, toDte: SEARCH_FIRST_DTE }] };
+}
+
+/** Whether one read reached every expiry: its windows run from 0 days to the last (SPY, SPX, QQQ: to NEAR_DTE, the flow collector reading the rest). */
+export function coversEveryExpiry(p: ReadPlan): boolean {
+  if (!p.windows.length || p.windows[0].fromDte !== 0) return false;
+  const lastTo = p.windows[p.windows.length - 1].toDte;
+  return lastTo == null || (COLLECTED.has(bare(p.symbol)) && lastTo >= NEAR_DTE);
+}
+
 /** Average requests per read of a ticker (far window every FAR_EVERY-th read), by its shape when known. */
 export function requestsPerRead(symbol: string, shape?: ChainShape | null): number {
   const s = bare(symbol);
@@ -404,14 +473,32 @@ export interface ScanState {
 }
 
 /**
+ * Whether `requests` more chain requests fit now: the scanner's own minute under its budget, and the whole desk's minute
+ * under the yield point (70; 60 in the boot window). Also used by the card's ticker search.
+ */
+export function fitsBudget(requests: number, x: { used: number; budget?: number; appLastMin: number | null; sinceBootMs?: number | null; enginesBusy?: boolean }): boolean {
+  if (x.enginesBusy) return false;
+  const budget = x.budget ?? SCAN_BUDGET_PER_MIN;
+  return x.used + requests <= budget && (x.appLastMin == null || x.appLastMin + requests <= yieldAtFor(x.sinceBootMs));
+}
+
+/**
  * The next ticker to read now, or null: on-screen tickers due (a minute since their last read) first, then the
  * rotation in order. Nothing while the scanner's requests in the last minute plus this read's would pass the budget,
- * or while it would take all Schwab requests in the last minute past APP_YIELD_AT.
+ * or while it would take all Schwab requests in the last minute past the yield point (fitsBudget), or while the whale
+ * scan or the flow collector is in a pass.
  */
-export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly string[]; onScreen: readonly string[]; appLastMin: number | null; readsToday: (s: string) => number; budget?: number; shapeOf?: (s: string) => ChainShape | null }): ReadPlan | null {
+export function nextRead(st: ScanState, x: {
+  nowMs: number; universe: readonly string[]; onScreen: readonly string[]; appLastMin: number | null; readsToday: (s: string) => number; budget?: number; shapeOf?: (s: string) => ChainShape | null;
+  /** Time since the server started (the boot window's lower yield point). */
+  sinceBootMs?: number | null;
+  /** The whale scan or the flow collector is in a pass: the scanner sends nothing. */
+  enginesBusy?: boolean;
+}): ReadPlan | null {
+  if (x.enginesBusy) return null;
   const budget = x.budget ?? SCAN_BUDGET_PER_MIN;
   const used = st.sent.filter((t) => x.nowMs - t < 60_000).length;
-  const fits = (p: ReadPlan) => used + p.windows.length <= budget && (x.appLastMin == null || x.appLastMin + p.windows.length <= APP_YIELD_AT);
+  const fits = (p: ReadPlan) => fitsBudget(p.windows.length, { used, budget, appLastMin: x.appLastMin, sinceBootMs: x.sinceBootMs });
   for (const s of x.onScreen.slice(0, ON_SCREEN_MAX)) {
     const last = st.lastRead.get(bare(s));
     if (last == null || x.nowMs - last >= ON_SCREEN_EVERY_MS - 2_000) {
@@ -433,19 +520,18 @@ export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly s
 
 // ── Horizons (owner review, Dec 20, 2026, R-S6, R-C8, R-W5) ──────────────────────────────────────────────────────
 // "The biggest structures and big orders per horizon: this week, this month, this year, beyond." Days to expiry from
-// the session the order was flagged, so a group never mixes a 2-day order with a 2-year one.
+// the session the order was flagged, so a group never mixes a 2-day order with a 2-year one. The groups are the DTE
+// filter's ranges (DTE_BUCKETS), with the same labels.
 
-export type Horizon = "week" | "month" | "year" | "beyond";
+export type Horizon = DteBucket;
 export const HORIZONS: ReadonlyArray<{ id: Horizon; label: string; fromDte: number; toDte: number | null }> = [
-  { id: "week", label: "This week", fromDte: 0, toDte: 7 },
-  { id: "month", label: "This month", fromDte: 8, toDte: 31 },
-  { id: "year", label: "This year", fromDte: 32, toDte: 365 },
-  { id: "beyond", label: "Beyond a year", fromDte: 366, toDte: null },
+  { id: "0-7", label: BUCKET_LABEL["0-7"], fromDte: 0, toDte: 7 },
+  { id: "8-30", label: BUCKET_LABEL["8-30"], fromDte: 8, toDte: 30 },
+  { id: "31-90", label: BUCKET_LABEL["31-90"], fromDte: 31, toDte: 90 },
+  { id: "91-365", label: BUCKET_LABEL["91-365"], fromDte: 91, toDte: 365 },
+  { id: "365+", label: BUCKET_LABEL["365+"], fromDte: 366, toDte: null },
 ];
-export function horizonOf(dte: number): Horizon {
-  for (const h of HORIZONS) if (dte >= h.fromDte && (h.toDte == null || dte <= h.toDte)) return h.id;
-  return "week";
-}
+export function horizonOf(dte: number): Horizon { return bucketOf(Math.max(0, dte)); }
 const addDaysIso = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** The horizon's expiries from the session day: "Dec 20, 2026 – Dec 27, 2026"; the last one "after Dec 20, 2027". */
 export function horizonSpan(h: Horizon, day: string): string {
@@ -471,4 +557,34 @@ export function byHorizon<S extends { legs: ReadonlyArray<{ expiry: string }>; d
     const ss = structures.filter((s) => horizonOf(Math.max(...s.legs.map((l) => dteOf(l.expiry)))) === h.id).slice().sort((a, b) => (b.dollars ?? 0) - (a.dollars ?? 0));
     return { id: h.id, label: h.label, span: horizonSpan(h.id, day), orders: face.slice(0, per), structures: ss.slice(0, per), count: os.length, premium: os.reduce((a, o) => a + o.premium, 0) };
   });
+}
+
+// ── Who asked: on-screen tickers and the card's search (review of PR #384) ───────────────────────────────────────
+
+/**
+ * The /api GET routes that mean "the user is viewing this ticker": the Chart tab and the per-ticker flow cards. Any other
+ * route that carries a ?symbol= (a backtest, a watchlist quote, a model history) does not mark it on screen.
+ */
+export const VIEWING_ROUTES: ReadonlySet<string> = new Set([
+  "/api/ohlc", "/api/active-flow", "/api/flow/unusual", "/api/flow/contract-alerts", "/api/flow/oi-follow", "/api/flow/structures", "/api/flow/big-orders",
+  "/api/offexchange/levels", "/api/heatmap/thermal", "/api/exposures", "/api/net-premium", "/api/net-premium/contracts", "/api/ticker-context", "/api/skew", "/api/iv-rv", "/api/odte/map",
+]);
+/** A ticker a viewing route may mark on screen (an equity or ETF of 1 to 5 letters with an optional class, or an index product), or null. */
+export function viewingTicker(path: string, raw: unknown): string | null {
+  if (!VIEWING_ROUTES.has(path) || typeof raw !== "string") return null;
+  const s = raw.trim().toUpperCase();
+  if (!/^[$^]?[A-Z][A-Z0-9.]{0,9}$/.test(s) || !searchSymbolOk(s)) return null;
+  return bare(RENAMED[bare(s)] ?? s);
+}
+
+/** Searches that read Schwab, per client: at most SEARCH_PER_MIN a minute and one every SEARCH_GAP_MS. */
+export const SEARCH_PER_MIN = 6;
+export const SEARCH_GAP_MS = 5_000;
+/** Count one search by `client` at `nowMs`; false (not counted) when it would pass the per-client limit. */
+export function searchAllowed(client: string, nowMs: number, log: Map<string, number[]>): boolean {
+  const a = (log.get(client) ?? []).filter((t) => nowMs - t < 60_000);
+  if (a.length >= SEARCH_PER_MIN || (a.length && nowMs - a[a.length - 1] < SEARCH_GAP_MS)) { log.set(client, a); return false; }
+  a.push(nowMs); log.set(client, a);
+  if (log.size > 500) log.delete(log.keys().next().value as string);
+  return true;
 }

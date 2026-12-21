@@ -5825,8 +5825,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // Volume per option contract in five-minute steps, from every fresh chain already being read.
   // The same chains also keep the posted open interest of the whale contracts being followed (Active Flow's %LEFT).
   void Promise.all([import("./schwab"), import("./contractVolume"), import("./activeFlowOi")])
-    .then(([sch, cv, wo]) => sch.setChainObserver((symbol, chain, asOfMs, oiPosted) => {
-      cv.recordChainVolumes(symbol, chain, asOfMs, oiPosted);
+    .then(([sch, cv, wo]) => sch.setChainObserver((symbol, chain, asOfMs, oiPosted, meta) => {
+      cv.recordChainVolumes(symbol, chain, asOfMs, oiPosted, meta);
       try { wo.recordWhaleOi(symbol, chain, asOfMs, oiPosted); } catch { /* the volume record is unaffected */ }
     }))
     .catch((e: any) => console.warn(`[contractVolume] not started: ${e?.message ?? e}`));

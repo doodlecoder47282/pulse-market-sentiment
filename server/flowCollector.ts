@@ -14,6 +14,7 @@
 import { etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { FLOW_FAR_WINDOWS, FLOW_NEAR_DTE, FLOW_SYMBOLS, flowPassDue } from "../shared/flowCollect";
 import { getOptionChain, getOptionChainLadder, isDemoEdition } from "./schwab";
+import { inPass } from "./enginePasses";
 
 let lastStartMs: number | null = null;
 let running = false;
@@ -49,7 +50,8 @@ export function startFlowCollector(): void {
     const now = Date.now(), day = etDate(now);
     if (running || !isTradingDay(day) || !flowPassDue(now, lastStartMs, sessionOpenMs(day), sessionCloseMs(day))) return;
     running = true; lastStartMs = now;
-    void pass().finally(() => { running = false; });
+    // The Big orders scanner waits while this pass runs (server/enginePasses.ts).
+    void inPass("collector", pass).finally(() => { running = false; });
   }, 30_000);
   timer.unref?.();
 }

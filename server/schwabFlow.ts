@@ -103,7 +103,7 @@ export async function buildSchwabFlow(
   // contracts): it is read in the same dated segments. The whale scan reads 1 to 3 days, one request as before.
   // The Schwab client is loaded only to read a chain (a test hands one in and needs no client or database).
   const reader = opts?.chain ? null : await import("./schwab");
-  const chain = opts?.chain ?? (maxDte > 14 && (schwabSymbol.startsWith("$") || LADDER_ETFS.has(schwabSymbol)) ? await reader!.getOptionChainLadder(schwabSymbol, maxDte) : await reader!.getOptionChain(schwabSymbol, maxDte));
+  const chain = opts?.chain ?? (maxDte > 14 && (schwabSymbol.startsWith("$") || LADDER_ETFS.has(schwabSymbol)) ? await reader!.getOptionChainLadder(schwabSymbol, maxDte, LADDER_ETFS.has(schwabSymbol) ? { sameBand: true } : undefined) : await reader!.getOptionChain(schwabSymbol, maxDte));
   if ("error" in chain) {
     return { error: chain.error, symbol };
   }

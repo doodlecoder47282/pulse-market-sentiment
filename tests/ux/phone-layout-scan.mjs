@@ -210,15 +210,23 @@ console.log(`phone scan parts: ${[...PARTS].join(", ")}${PARTS.has("B") ? `; Par
 // Today in New York, not UTC: after 7:00 PM Eastern the UTC date is already tomorrow (CI printed "expires Dec 8"
 // on a read of Dec 7, 7:13 PM ET).
 const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+// Expiries n calendar days after today (moved past a weekend), so no fixture contract shows "expired" on a later run
+// (review of PR #384: the Options flow pictures carried a fixed Dec 18 expiry). dte is worked out from the same date.
+const fixtureExpiry = (n) => {
+  let t = Date.parse(`${day}T12:00:00Z`) + n * 86_400_000;
+  while ([0, 6].includes(new Date(t).getUTCDay())) t += 86_400_000;
+  const iso = new Date(t).toISOString().slice(0, 10);
+  return { expiration: iso, dte: Math.round((t - Date.parse(`${day}T12:00:00Z`)) / 86_400_000) };
+};
 const FLOW_SAMPLE = {
   provider: "schwab", symbol: "SPY", spot: 724.1, asOf: Math.floor(Date.now() / 1000), dataState: "ok",
   contracts: [
     { type: "P", strike: 723, expiration: day, dte: 0, volume: 236135, openInterest: 4107, volOiRatio: 57.5, isNewStrike: false, notional: 76743875, tag: "BELOW_BID", sideKnown: true },
-    { type: "C", strike: 760, expiration: "2027-01-15", dte: 39, volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
+    { type: "C", strike: 760, ...fixtureExpiry(39), volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
     { type: "C", strike: 725, expiration: day, dte: 0, volume: 188020, openInterest: 9120, volOiRatio: 20.6, isNewStrike: false, notional: 41364400, tag: "AT_ASK", sideKnown: true },
-    { type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 72240, openInterest: 12040, volOiRatio: 6.0, isNewStrike: false, notional: 31063200, tag: "AT_BID", sideKnown: true },
-    { type: "C", strike: 730, expiration: "2026-12-31", dte: 24, volume: 31877, openInterest: 15020, volOiRatio: 2.1, isNewStrike: false, notional: 9881870, tag: "AT_BID", sideKnown: true },
-    { type: "P", strike: 700, expiration: "2027-02-19", dte: 74, volume: 1200, openInterest: 410, volOiRatio: 2.9, isNewStrike: false, notional: 912000, tag: "BELOW_BID", sideKnown: false },
+    { type: "P", strike: 720, ...fixtureExpiry(11), volume: 72240, openInterest: 12040, volOiRatio: 6.0, isNewStrike: false, notional: 31063200, tag: "AT_BID", sideKnown: true },
+    { type: "C", strike: 730, ...fixtureExpiry(24), volume: 31877, openInterest: 15020, volOiRatio: 2.1, isNewStrike: false, notional: 9881870, tag: "AT_BID", sideKnown: true },
+    { type: "P", strike: 700, ...fixtureExpiry(74), volume: 1200, openInterest: 410, volOiRatio: 2.9, isNewStrike: false, notional: 912000, tag: "BELOW_BID", sideKnown: false },
   ],
 };
 
@@ -1798,7 +1806,7 @@ async function flowSection(vp, state) {
         if (own) texts.push({ text: own, width: Math.round(e.getBoundingClientRect().width) });
       }
       const px = (sel) => Array.from(root.querySelectorAll(sel)).filter(shown).map((x) => parseFloat(getComputedStyle(x).fontSize));
-      // The contract chip (flow/FlowBits.tsx) carries the strike and the expiry on every row: one chip, at least 12 px.
+      // The contract chip (flow/FlowBits.tsx) carries the strike and the expiry on every row: one chip, 14 px on a phone, 13 px from 1024 px.
       return { cards, small, texts, strikePx: px('[data-testid="contract-chip-strike"]'), expiryPx: px('[data-testid="contract-chip"] .bc-chip__d'),
         closedRows: root.querySelectorAll('[data-testid="flow-whale-row"][data-status="closed"]').length,
         unproven: Array.from(root.querySelectorAll('[data-testid="flow-whale-row"][data-proven="0"] [data-testid="flow-pnl"]')).map((x) => x.textContent),
@@ -1857,7 +1865,9 @@ if (PARTS.has("C6")) try {
     const tables = FLOW_CARDS.flatMap((id) => r.cards[id]?.tables ?? []);
     const badT = tables.filter((t) => !(t.left >= 0 && t.right <= t.cardRight + 1 && t.cardRight <= r.vw + 1 && t.sticky && t.lastRight <= t.right + 1 && t.lastLeft >= t.left - 1 && (t.stickLeft == null || Math.abs(t.stickLeft) <= 2)));
     const starved = r.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${x.text.slice(0, 40)} (${x.width}px)`);
-    const bigOk = r.strikePx.every((x) => x >= 12) && r.expiryPx.every((x) => x >= 12);
+    // The chip's strike and date: at least 14 px on a phone, 13 px from 1024 px (review of PR #384: 12 was too small).
+    const chipMin = vp.width < 640 ? 14 : 13;
+    const bigOk = r.strikePx.every((x) => x >= chipMin) && r.expiryPx.every((x) => x >= chipMin);
     const ok = cardsOk && stateOk && badT.length === 0 && starved.length === 0 && r.small.length === 0 && r.overflowX <= 0 && bigOk;
     console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} ${label}: states ${JSON.stringify(r.sections)} (want ${JSON.stringify(w)}, fixture applied ${r.applied}), ${tables.length} tables ${JSON.stringify(tables.map((t) => `${t.id} ${t.rows} rows box ${t.left}-${t.right} card to ${t.cardRight} scrolls ${t.scrollWidth}>${t.clientWidth} last "${t.lastText}" ${t.lastLeft}-${t.lastRight} sticky ${t.sticky} ${t.stickLeft}`))}, strike px ${Math.min(...r.strikePx, 99)}, expiry px ${Math.min(...r.expiryPx, 99)}, under 44 px ${JSON.stringify(r.small)}, starved ${JSON.stringify(starved.slice(0, 5))}, overflowX ${r.overflowX}`);
     if (!ok) failed = true;
@@ -6655,7 +6665,10 @@ function w11Unusual() {
   });
   const calls = contracts.filter((c) => c.type === "C").reduce((n, c) => n + c.notional, 0), puts = contracts.filter((c) => c.type === "P").reduce((n, c) => n + c.notional, 0);
   return { provider: "schwab", symbol: "SPY", spot: FLOW_SAMPLE.spot, asOf, dataState: "ok", contracts,
-    summary: { flaggedCount: contracts.length, callNotional: calls, putNotional: puts, callPutNotionalRatio: calls > 0 ? puts / calls : null, aboveAskNotional: 0, belowBidNotional: 0, netSentimentNotional: 0, topTag: "AT_ASK" } };
+    summary: { flaggedCount: contracts.length, callNotional: calls, putNotional: puts, callPutNotionalRatio: puts > 0 ? calls / puts : null,
+      // The side totals as the server makes them from the same rows (the tiles must agree with the rows).
+      aboveAskNotional: contracts.filter((c) => /ASK/.test(c.tag)).reduce((n, c) => n + c.notional, 0), belowBidNotional: contracts.filter((c) => /BID/.test(c.tag)).reduce((n, c) => n + c.notional, 0),
+      netSentimentNotional: contracts.reduce((n, c) => n + (/ASK/.test(c.tag) ? (c.type === "C" ? 1 : -1) : /BID/.test(c.tag) ? (c.type === "P" ? 1 : -1) : 0) * c.notional, 0), topTag: "AT_ASK" } };
 }
 // Flow alerts' default view (owner review, Dec 20, 2026, R-S7 and R-W3): contracts hit again and again with the price
 // short of the strike. The sample record has no repeated hits, so the contract record is given here around the sample
@@ -6747,7 +6760,7 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
         rows: rows.length, buckets: Array.from(new Set(rows.map((r) => r.getAttribute("data-bucket")))), sides: Array.from(new Set(rows.map((r) => r.getAttribute("data-side")))),
         premiums: rows.map((r) => Number(r.getAttribute("data-premium"))), structs,
         // By horizon (the default since Dec 20, 2026): ranked within each horizon; the horizons present.
-        horizons: Array.from(el.querySelectorAll('[data-testid^="big-orders-horizon-"]')).map((h) => ({ id: h.getAttribute("data-testid").replace("big-orders-horizon-", ""), count: Number(h.getAttribute("data-count")), premiums: Array.from(h.querySelectorAll('[data-testid="big-orders-row"]')).map((r) => Number(r.getAttribute("data-premium"))) })),
+        horizons: Array.from(el.querySelectorAll('[data-testid^="big-orders-horizon-"]')).map((h) => ({ id: h.getAttribute("data-testid").replace("big-orders-horizon-", ""), count: Number(h.getAttribute("data-count")), premiums: Array.from(h.querySelectorAll('[data-testid="big-orders-row"]')).map((r) => Number(r.getAttribute("data-premium"))), occs: Array.from(h.querySelectorAll('[data-testid="big-orders-row"]')).map((r) => r.getAttribute("data-occ") || "") })),
         coverage: (el.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(),
         bucketCounts: Object.fromEntries(Array.from(el.querySelectorAll('[data-testid^="big-orders-bucket-"]')).map((b) => [b.getAttribute("data-testid").replace("big-orders-bucket-", ""), Number(b.getAttribute("data-count"))])),
         chips: el.querySelectorAll('[data-testid="contract-chip"]').length, search: !!el.querySelector('[data-testid="big-orders-search"]'),
@@ -6755,25 +6768,27 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
     }).catch((e) => ({ error: String(e && e.message || e).slice(0, 120) }));
     const big = await bigRead();
     await shoot(p, bo, `${OUT}/42-flow-big-orders-${width}.png`).catch(() => {});
-    // The filter: 0DTE off hides its rows, on again shows them.
-    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0"]').first().click({ timeout: 4000 }).catch(() => {});
+    // The filter: "Within 7 days" off hides its rows, on again shows them.
+    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0-7"]').first().click({ timeout: 4000 }).catch(() => {});
     await p.waitForTimeout(300);
     const bigOff = await bigRead();
-    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0"]').first().click({ timeout: 4000 }).catch(() => {});
+    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0-7"]').first().click({ timeout: 4000 }).catch(() => {});
     {
       const bb = [];
       const bk = big.buckets || [];
       if (!big.rows) bb.push(`no rows ${big.error || ""}`);
-      if (bk.length < 3 || !bk.includes("0") || !bk.some((x) => x === "31-90" || x === "90+")) bb.push(`buckets ${JSON.stringify(bk)}`);
+      if (bk.length < 3 || !bk.includes("0-7") || !bk.some((x) => x === "31-90" || x === "91-365" || x === "365+")) bb.push(`buckets ${JSON.stringify(bk)}`);
       if (!(big.sides || []).includes("bid")) bb.push("no order at the bid");
       if (!(big.structs || []).some((x) => /calendar|diagonal|roll/.test(x.kind) && /inferred/.test(x.label))) bb.push(`no spread across expiries ${JSON.stringify((big.structs || []).slice(0, 2))}`);
-      if (!/^(Sample data\. )?Scanned \d+ of \d+ tickers, every expiry; .*on-screen tickers every \d+ min; .*ET\.$/.test(big.coverage || "")) bb.push(`coverage "${big.coverage}"`);
+      if (!/^(Sample data\. )?Read on every expiry today: \d+ of \d+ list tickers; .*on-screen tickers every \d+ min; .*ET\.$/.test(big.coverage || "")) bb.push(`coverage "${big.coverage}"`);
       const hz = big.horizons || [];
       if (hz.length) {
-        if (hz.map((h) => h.id).sort().join(",") !== "beyond,month,week,year") bb.push(`horizons ${JSON.stringify(hz.map((h) => h.id))}`);
+        // The horizons are the DTE filter's ranges (review of PR #384), one row per contract in each.
+        if (hz.map((h) => h.id).sort().join(",") !== ["0-7", "8-30", "31-90", "91-365", "365+"].sort().join(",")) bb.push(`horizons ${JSON.stringify(hz.map((h) => h.id))}`);
+        for (const h of hz) if (new Set(h.occs).size !== h.occs.length) bb.push(`one contract twice in ${h.id}`);
         if (hz.some((h) => h.premiums.some((v, i, a) => i > 0 && a[i - 1] < v))) bb.push("not ranked by premium within a horizon");
       } else if ((big.premiums || []).some((v, i, a) => i > 0 && a[i - 1] < v)) bb.push("not ranked by premium");
-      if ((bigOff.buckets || []).includes("0")) bb.push("0DTE filter did not hide its rows");
+      if ((bigOff.buckets || []).includes("0-7")) bb.push("the within-7-days filter did not hide its rows");
       if (!big.search) bb.push("no ticker search");
       console.log(`${bb.length ? "FAIL" : "PASS"} flow read big orders at ${width}px: horizons ${JSON.stringify((big.horizons || []).map((h) => `${h.id} ${h.count}`))}, ${big.rows} rows in buckets ${JSON.stringify(big.buckets)} (counts ${JSON.stringify(big.bucketCounts)}), sides ${JSON.stringify(big.sides)}, ${(big.structs || []).length} spreads (${(big.structs || []).map((x) => x.kind).join(", ")}), ${big.chips} chips; "${big.coverage}"${bb.length ? `; problems ${JSON.stringify(bb)}` : ""}`);
       if (bb.length) failed = true;
@@ -6794,7 +6809,7 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       const ab2 = [];
       if (!ab.rows || ab.rows.length !== 2) ab2.push(`rows ${JSON.stringify(ab.rows || ab.error)} (want the call x3 and the put x2; the call in the money is not listed)`);
       if (ab.rows && ab.rows.length && new Set(ab.rows.map((r) => r.time)).size !== ab.rows.length) ab2.push("rows share one time");
-      if (ab.rows && ab.rows.some((r) => !/^last \d{1,2}:\d{2} [AP]M ET$/.test(r.time))) ab2.push("a row without its own time");
+      if (ab.rows && ab.rows.some((r) => !/^step starting \d{1,2}:\d{2} [AP]M ET$/.test(r.time))) ab2.push("a row without its own time");
       if (ab.pressed !== "true" || !ab.all) ab2.push(`view toggle abnormal ${ab.pressed}, all ${ab.all}`);
       console.log(`${ab2.length ? "FAIL" : "PASS"} flow read alerts abnormal at ${width}px: ${ab.rows ? ab.rows.length : 0} rows (${(ab.rows || []).map((r) => `x${r.hits} ${r.time}`).join("; ")}); "${ab.rule}"${ab2.length ? `; problems ${JSON.stringify(ab2)}` : ""}`);
       if (ab2.length) failed = true;
@@ -6857,7 +6872,7 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
     console.log(`${af.card && af.rows.length && af.chips > 0 && !afBanned && afBig ? "PASS" : "FAIL"} flow read active flow at ${width}px: Structures card ${af.card}, ${af.rows.length} rows (${af.rows.map((r) => r.label.replace(/^\S+ /, "")).slice(0, 3).join(" | ")}), ${af.chips} chips; Big orders card ${af.big ? `${af.big.rows} rows, "${af.big.coverage}"` : "missing"}${afBanned ? `, banned "${afBanned[0]}"` : ""}`);
     if (!(af.card && af.rows.length && af.chips > 0) || afBanned || !afBig) failed = true;
     const cBad = [...w11Bad(copyWs), ...w11Bad(copyChart)];
-    const copyChecks = { boardLong: copyWs.length > 200, chartLong: copyChart.length > 200, boardStructure: /Structure/.test(copyWs), chartStructure: /Structure: /.test(copyChart), chartInferred: /inferred/.test(copyChart), boardBigOrder: /Big order: /.test(copyWs), boardCoverage: /Scanned \d+ of \d+ tickers, every expiry/.test(copyWs), noBanned: cBad.length === 0 };
+    const copyChecks = { boardLong: copyWs.length > 200, chartLong: copyChart.length > 200, boardStructure: /Structure/.test(copyWs), chartStructure: /Structure: /.test(copyChart), chartInferred: /inferred/.test(copyChart), boardBigOrder: /Big order: /.test(copyWs), boardCoverage: /Read on every expiry today: \d+ of \d+ list tickers/.test(copyWs), noBanned: cBad.length === 0 };
     const copyMiss = Object.entries(copyChecks).filter(([, v]) => !v).map(([k]) => k);
     const copyOk = copyMiss.length === 0;
     const notRead = (copyWs.split("## Not read on this screen")[1] || "").trim().split("\n").filter(Boolean).length;

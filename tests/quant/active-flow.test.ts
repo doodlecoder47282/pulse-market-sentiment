@@ -331,6 +331,10 @@ test("expired contracts: on Wednesday, Dec 16, 2026 the Dec 14 alerts and whales
   assert.equal(ry.whales.state, "none");
   assert.equal(whaleStateLine(ry).text, "No live whales on NVDA: those of the last 7 days have expired (Expired, below).");
   assert.equal(expiryNote(D16, D16), "expires today, Dec 16, 2026");
+  // After 4 PM ET on the expiry day it has expired (review of PR #384).
+  assert.equal(expiryNote(D16, D16, Date.UTC(2026, 11, 16, 20, 59)), "expires today, Dec 16, 2026", "3:59 PM ET");
+  assert.equal(expiryNote(D16, D16, Date.UTC(2026, 11, 16, 21, 0)), "expired at today's close, Dec 16, 2026", "4:00 PM ET");
+  assert.equal(expiryNote("2026-11-27", "2026-11-27", Date.UTC(2026, 10, 27, 18, 30)), "expired at today's close, Nov 27, 2026", "a half day closes at 1 PM ET");
   assert.equal(expiryNote("2027-01-01", "2026-12-31"), "expires tomorrow, Jan 1, 2027", "across the year end");
   assert.equal(expiryNote(D14, D16), null);
 });

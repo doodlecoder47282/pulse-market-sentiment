@@ -157,6 +157,22 @@ export function sideTypeLabel(type: "C" | "P", side: SideWord): string {
   return side === "noquote" ? `${t}, no quote` : `${t} ${SIDE_LABEL[side]}`;
 }
 
+/**
+ * The Options flow tiles from the rows themselves, so a tile can never disagree with the rows under it (review of PR
+ * #384: "$0 / $0" beside rows tagged at the ask): dollars at the ask, at the bid, and the net of sides (calls at the ask
+ * and puts at the bid, less calls at the bid and puts at the ask). Rows between or with no quote count in neither.
+ */
+export function sidesSummary(rows: ReadonlyArray<{ type: "C" | "P"; tag?: string | null; notional: number; sideKnown?: boolean }>): { atAsk: number; atBid: number; net: number; n: number } {
+  let atAsk = 0, atBid = 0, net = 0;
+  for (const r of rows) {
+    const v = Number.isFinite(r.notional) ? r.notional : 0;
+    const side = sideOfTag(r.tag, r.sideKnown !== false);
+    if (side === "ask") { atAsk += v; net += r.type === "C" ? v : -v; }
+    else if (side === "bid") { atBid += v; net += r.type === "P" ? v : -v; }
+  }
+  return { atAsk, atBid, net, n: rows.length };
+}
+
 // ── Size emphasis ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The keys of the `n` largest items by `value` (ties keep the first). */

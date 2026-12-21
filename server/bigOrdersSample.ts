@@ -38,6 +38,8 @@ const TICKERS: Array<{ symbol: string; spot: number; legs: Leg[] }> = [
   ] },
   { symbol: "SPY", spot: 603.4, legs: [
     { root: "SPY", type: "P", strike: 600, dte: 0, oi: 38_400, usual: 180, big: 6000, price: 1.85, side: "bid", delta: -0.31 },
+    // A long-dated call, over a year out: its day volume over 5 times its open interest on the first read.
+    { root: "SPY", type: "C", strike: 700, dte: 400, oi: 1100, usual: 0, big: 6500, price: 18.2, side: "ask", delta: 0.42, first: true },
   ] },
   { symbol: "NVDA", spot: 141.2, legs: [
     { root: "NVDA", type: "C", strike: 145, dte: 4, oi: 52_000, usual: 90, big: 3000, price: 2.1, side: "ask", delta: 0.34 },

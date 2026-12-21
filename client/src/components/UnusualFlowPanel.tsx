@@ -42,7 +42,7 @@ import { fullDate } from "@shared/fullDate";
 import { whenText } from "@shared/activeFlow";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
-import { heavySteps, largestKeys, lastTradeText, repeatTag, sideOfTag, sideTypeLabel, SIDE_LABEL, type SideWord } from "@shared/flowRead";
+import { heavySteps, largestKeys, lastTradeText, repeatTag, sideOfTag, sidesSummary, sideTypeLabel, SIDE_LABEL, type SideWord } from "@shared/flowRead";
 import { etDate } from "@shared/exchangeCalendar";
 import { emptyReason, gateRule, type FlowExpiry, type FlowGates } from "@shared/flowGates";
 
@@ -141,6 +141,18 @@ function fmtMoney(v: number): string {
   if (Math.abs(v) >= 1e3) return `$${(v / 1e3).toFixed(0)}K`;
   return `$${v.toFixed(0)}`;
 }
+
+/** A tile's dollars: three significant figures at most ($152M, $1.23B, $48.2K), so two figures fit one tile at 1024 px. */
+function fmtTile(v: number): string {
+  if (!Number.isFinite(v)) return "—";
+  const a = Math.abs(v), sg = v < 0 ? "-" : "";
+  const f = (x: number, u: string) => `${sg}$${x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)}${u}`;
+  if (a >= 1e9) return f(a / 1e9, "B");
+  if (a >= 1e6) return f(a / 1e6, "M");
+  if (a >= 1e3) return f(a / 1e3, "K");
+  return `${sg}$${a.toFixed(0)}`;
+}
+const signedTile = (v: number) => (Number.isFinite(v) && v > 0 ? `+${fmtTile(v)}` : v < 0 ? `−${fmtTile(-v)}` : fmtTile(v));
 
 function fmtNum(v: number): string {
   if (!Number.isFinite(v)) return "—";
@@ -1016,6 +1028,8 @@ export default function UnusualFlowPanel({ symbol }: Props) {
   }
 
   const s = data.summary;
+  // The side tiles come from the rows shown, never a separate total (they must agree with the rows).
+  const sides = sidesSummary(data.contracts);
   const callPutRatio = s.callPutNotionalRatio;
   const readMs = data.asOf * 1000;
   const sub = `${data.spot != null ? `${sym} ${data.spot.toFixed(2)} · ` : ""}read ${fullDate(etDate(readMs))}, ${etTimeLabel(readMs)}`;
@@ -1050,33 +1064,33 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           <span className="text-muted-foreground">P/C {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</span>
         </p>
         <div className="hidden grid-cols-4 gap-2 md:grid" data-testid="unusual-flow-tiles">
-          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums">{s.flaggedCount}</div>
-            <div className="text-[11px] text-muted-foreground">Vol/OI ≥ 2 · vol ≥ 100</div>
+            <div className="truncate text-[11px] text-muted-foreground">Vol/OI ≥ 2 · vol ≥ 100</div>
           </div>
-          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Calls / puts $</div>
-            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-[15px] font-semibold tabular-nums">
-              <span className="text-[rgb(var(--bc-call))]">{fmtMoney(s.callNotional)}</span>
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 font-mono text-[15px] font-semibold tabular-nums">
+              <span className="text-[rgb(var(--bc-call))]">{fmtTile(s.callNotional)}</span>
               <span className="text-muted-foreground">/</span>
-              <span className="text-[rgb(var(--bc-put))]">{fmtMoney(s.putNotional)}</span>
+              <span className="text-[rgb(var(--bc-put))]">{fmtTile(s.putNotional)}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</div>
+            <div className="truncate text-[11px] text-muted-foreground">P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</div>
           </div>
-          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Net of sides $</div>
-            <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-foreground">{signed(s.netSentimentNotional)}</div>
-            <div className="text-[11px] text-muted-foreground">calls at ask + puts at bid, less the rest</div>
+            <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-foreground">{signedTile(sides.net)}</div>
+            <div className="truncate text-[11px] text-muted-foreground">calls at ask + puts at bid, less calls at bid + puts at ask</div>
           </div>
-          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At ask / at bid $</div>
-            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-[15px] font-semibold tabular-nums">
-              <span className="bc-ask-ink">{fmtMoney(s.aboveAskNotional)}</span>
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 font-mono text-[15px] font-semibold tabular-nums">
+              <span className="bc-ask-ink">{fmtTile(sides.atAsk)}</span>
               <span className="text-muted-foreground">/</span>
-              <span className="bc-bid-ink">{fmtMoney(s.belowBidNotional)}</span>
+              <span className="bc-bid-ink">{fmtTile(sides.atBid)}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">most rows: {s.topTag ? tagStyle(s.topTag).label : "—"}</div>
+            <div className="truncate text-[11px] text-muted-foreground">most rows: {s.topTag ? tagStyle(s.topTag).label : "—"}</div>
           </div>
         </div>
 

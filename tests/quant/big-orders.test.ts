@@ -57,11 +57,11 @@ test("side is the last trade against the quote at the read (printSide): at ask, 
   assert.doesNotMatch(orderLine(o), /bull|bear|lean/i);
 });
 
-test("DTE is calendar days from the Eastern date; buckets 0 | 1-7 | 8-30 | 31-90 | 90+ at their edges", () => {
+test("DTE is calendar days from the Eastern date; buckets within 7 | 8-30 | 31-90 | 91-365 | over a year at their edges", () => {
   assert.equal(daysTo("2026-12-14", DAY), 0);
   assert.equal(daysTo("2026-12-15", DAY), 1);
   assert.equal(daysTo("2027-01-13", DAY), 30);
-  const edges: Array<[number, string]> = [[0, "0"], [1, "1-7"], [7, "1-7"], [8, "8-30"], [30, "8-30"], [31, "31-90"], [90, "31-90"], [91, "90+"], [400, "90+"]];
+  const edges: Array<[number, string]> = [[0, "0-7"], [1, "0-7"], [7, "0-7"], [8, "8-30"], [30, "8-30"], [31, "31-90"], [90, "31-90"], [91, "91-365"], [365, "91-365"], [366, "365+"], [900, "365+"]];
   for (const [d, b] of edges) assert.equal(bucketOf(d), b, `${d} days`);
   const mem = newMemory();
   const [o] = flagRead({ symbol: "AAPL", day: DAY, readMs: T0, spot: 246, rows: [row({ occ: "AAPL1", added: 2000, last: 2, expiry: "2027-01-13" })], mem });
@@ -245,19 +245,21 @@ test("next read: on-screen tickers first each minute, then the rotation in order
   st.lastRead.set("ZZZ", T0 + 60_000);
   assert.equal(nextRead(st, { ...base, nowMs: T0 + 61_000 })!.symbol, "CCC");
   assert.equal(nextRead(st, { ...base, nowMs: T0 + 62_000 })!.symbol, "AAA", "the rotation wraps");
-  // The budget: 30 requests in the last minute stops the scanner; a read that would take the desk past APP_YIELD_AT (85,
-  // the background cap) waits too.
+  // The budget: 30 requests in the last minute stops the scanner; a read that would take the desk past APP_YIELD_AT (70,
+  // 15 under the background cap of 85) waits too.
   const full: ScanState = { sent: Array.from({ length: SCAN_BUDGET_PER_MIN }, (_, i) => T0 - 50_000 + i), lastRead: new Map(), cursor: 0 };
   assert.equal(nextRead(full, { ...base, nowMs: T0 }), null);
   assert.ok(nextRead(full, { ...base, nowMs: T0 + 11_000 }), "the oldest requests left the minute");
   assert.equal(nextRead({ sent: [], lastRead: new Map(), cursor: 0 }, { ...base, nowMs: T0, appLastMin: APP_YIELD_AT }), null);
   assert.ok(nextRead({ sent: [], lastRead: new Map(), cursor: 0 }, { ...base, nowMs: T0, appLastMin: APP_YIELD_AT - 1 }));
-  // The usable rate: the Dec 3, 2026 live load was 67 requests a minute without the scanner, leaving 85 - 67 = 18.
-  assert.equal(scanRateNow(67, 0), 18);
-  assert.equal(scanRateNow(67 + 18, 18), 18);
+  // The usable rate: the Dec 3, 2026 live load was 67 requests a minute without the scanner, leaving 70 - 67 = 3.
+  assert.equal(scanRateNow(67, 0), 3);
+  assert.equal(scanRateNow(67 + 3, 3), 3);
   assert.equal(scanRateNow(30, 0), 30, "capped at the budget");
   assert.equal(scanRateNow(null, 0), 30);
-  assert.equal(scanRateNow(95, 0), 0);
+  assert.equal(scanRateNow(85, 0), 0);
+  assert.equal(scanRateNow(40, 0), 30);
+  assert.equal(scanRateNow(50, 0), 20);
   const at18 = rotationEveryMin(BIG_UNIVERSE, ["SPY", "NVDA"], 18)!;
   assert.ok(at18 > 13 && at18 < 15.5, `pass at 18 a minute: ${at18.toFixed(1)} min`);
 });
@@ -266,13 +268,14 @@ test("next read: on-screen tickers first each minute, then the rotation in order
 test("the sample: every DTE bucket, an order at the bid, a spread across expiries, the coverage line, house words", () => {
   const r = sampleBigOrders(null, T0);
   const buckets = new Set(r.rows.map((o) => o.bucket));
-  for (const b of ["0", "1-7", "8-30", "31-90", "90+"]) assert.ok(buckets.has(b as any), `bucket ${b}`);
+  for (const b of ["0-7", "8-30", "31-90", "91-365", "365+"]) assert.ok(buckets.has(b as any), `bucket ${b}`);
+  assert.ok(r.rows.some((o) => o.dte === 0), "a same-day order");
   assert.ok(r.rows.some((o) => o.side === "bid" && o.premium >= 1_000_000), "a $1M+ order at the bid");
   assert.ok(r.rows.some((o) => o.hits > 1), "a repeat");
   assert.ok(r.last && r.last.rows.some((o) => o.oiNext && o.oiNext.change != null), "the next day's OI");
   assert.ok(r.structures.some((s) => s.face && s.legs[0].expiry !== s.legs[1].expiry), "a spread across expiries on the face");
   for (let i = 1; i < r.rows.length; i++) assert.ok(r.rows[i - 1].premium >= r.rows[i].premium, "ranked by premium");
-  assert.match(coverageLine(r.coverage, true), /^Sample data\. Scanned \d+ of \d+ tickers, every expiry; each ticker read every \d+ min; on-screen tickers every 1 min; last full pass \d+:\d\d [AP]M ET\.$/);
+  assert.match(coverageLine(r.coverage, true), /^Sample data\. Read on every expiry today: \d+ of \d+ list tickers; each ticker read every \d+ min; on-screen tickers every 1 min; last full pass \d+:\d\d [AP]M ET\.$/);
   const text = [...bigDetailLines(r), ...r.rows.map(orderLine), ...r.structures.map(structureLine)].join("\n");
   assert.equal(text.match(FLOW_BANNED), null, `banned word: ${text.match(FLOW_BANNED)?.[0]}`);
   assert.doesNotMatch(text, /bullish|bearish/i);
@@ -335,28 +338,36 @@ test("the whale gate is unchanged: constants as locked, and the same fixtures gi
 });
 
 // Owner review, Dec 20, 2026 (R-S6, R-C8, R-W5): the biggest orders and structures per horizon.
-test("horizons: this week, this month, this year, beyond; biggest first in each, every horizon kept, spans dated", async () => {
-  const { byHorizon, horizonOf, horizonSpan, HORIZONS } = await import("../../shared/bigOrders.ts");
-  assert.deepEqual(HORIZONS.map((h) => h.label), ["This week", "This month", "This year", "Beyond a year"]);
-  assert.deepEqual([0, 7, 8, 31, 32, 365, 366, 900].map(horizonOf), ["week", "week", "month", "month", "year", "year", "beyond", "beyond"]);
+test("horizons are the DTE filter's ranges with the same labels; biggest first in each, every horizon kept, spans dated", async () => {
+  const { byHorizon, horizonOf, horizonSpan, HORIZONS, DTE_BUCKETS, BUCKET_LABEL } = await import("../../shared/bigOrders.ts");
+  assert.deepEqual(HORIZONS.map((h) => h.label), ["Within 7 days", "8–30 days", "31–90 days", "91–365 days", "Over a year"]);
+  assert.deepEqual(HORIZONS.map((h) => h.id), DTE_BUCKETS, "one set of ranges for the filter and the groups");
+  for (const h of HORIZONS) assert.equal(BUCKET_LABEL[h.id], h.label);
+  // At 31 days the filter and the groups agree (they disagreed before: "This month" ran to 31, the filter's 8-30 did not).
+  assert.deepEqual([0, 7, 8, 30, 31, 90, 91, 365, 366, 900].map(horizonOf), ["0-7", "0-7", "8-30", "8-30", "31-90", "31-90", "91-365", "91-365", "365+", "365+"]);
+  for (const d of [0, 7, 8, 30, 31, 90, 91, 365, 366]) assert.equal(horizonOf(d), bucketOf(d), `${d} days`);
   const day = "2026-12-20";
-  assert.equal(horizonSpan("week", day), "Dec 20, 2026 – Dec 27, 2026");
-  assert.equal(horizonSpan("month", day), "Dec 28, 2026 – Jan 20, 2027");
-  assert.equal(horizonSpan("beyond", day), "after Dec 20, 2027");
-  const o = (id: string, dte: number, premium: number) => ({ id, dte, premium, readMs: 0 }) as any;
+  assert.equal(horizonSpan("0-7", day), "Dec 20, 2026 – Dec 27, 2026");
+  assert.equal(horizonSpan("8-30", day), "Dec 28, 2026 – Jan 19, 2027");
+  assert.equal(horizonSpan("365+", day), "after Dec 20, 2027");
+  const o = (id: string, dte: number, premium: number) => ({ id, occ: id, dte, premium, readMs: 0 }) as any;
   const leg = (expiry: string) => ({ expiry });
   const g = byHorizon([o("a", 2, 1e6), o("b", 5, 4e6), o("c", 400, 3e8), o("d", 40, 2e6), o("e", 3, 2e6), o("f", 6, 3e6)],
     [{ legs: [leg("2026-12-24"), leg("2027-01-15")], dollars: 5e5 }, { legs: [leg("2028-12-15"), leg("2028-12-15")], dollars: 9e6 }], day, 3);
-  assert.deepEqual(g.map((x) => [x.id, x.count, x.orders.map((y) => y.id).join("")]), [["week", 4, "bfe"], ["month", 0, ""], ["year", 1, "d"], ["beyond", 1, "c"]]);
+  assert.deepEqual(g.map((x) => [x.id, x.count, x.orders.map((y) => y.id).join("")]), [["0-7", 4, "bfe"], ["8-30", 0, ""], ["31-90", 1, "d"], ["91-365", 0, ""], ["365+", 1, "c"]]);
   assert.equal(g[0].premium, 10e6, "the horizon's dollars count every order in it, not only the three shown");
-  assert.equal(g[1].structures.length, 1, "a calendar goes by its latest leg (Jan 15, 2027: this month)");
-  assert.equal(g[3].structures[0].dollars, 9e6, "a two-year vertical sits beyond a year");
+  assert.equal(g[1].structures.length, 1, "a calendar goes by its latest leg (Jan 15, 2027: 26 days)");
+  assert.equal(g[4].structures[0].dollars, 9e6, "a two-year vertical sits over a year");
+  // One row per contract in a horizon: a contract read twice shows once (its largest read), counted twice.
+  const two = byHorizon([{ ...o("x1", 0, 5e6), occ: "SPXW 261220C06050000" }, { ...o("x2", 0, 3e6), occ: "SPXW 261220C06050000" }], [], day, 3);
+  assert.deepEqual(two[0].orders.map((y) => y.id), ["x1"]);
+  assert.equal(two[0].count, 2);
 });
 
 test("the sample on a day with no session is the last session's, so its same-day orders stay 0DTE", () => {
   const sun = Date.UTC(2026, 11, 21, 2, 30); // Sunday, Dec 20, 2026, 9:30 PM ET
   const r = sampleBigOrders(null, sun);
   assert.equal(r.day, "2026-12-18");
-  assert.ok(r.rows.some((o) => o.bucket === "0"), JSON.stringify(r.rows.map((o) => o.bucket)));
-  assert.ok(r.rows.some((o) => o.bucket === "31-90" || o.bucket === "90+"));
+  assert.ok(r.rows.some((o) => o.dte === 0), JSON.stringify(r.rows.map((o) => o.dte)));
+  assert.ok(r.rows.some((o) => o.bucket === "31-90" || o.bucket === "91-365" || o.bucket === "365+"));
 });

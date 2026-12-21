@@ -17,7 +17,7 @@
 // side" and "bid side" for where prints sat). BANNED_WORDS is the check the tests run on every string here.
 
 import { fullDate } from "./fullDate";
-import { etClock, etDate, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
+import { etClock, etDate, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { etTimeLabel } from "./etTime";
 import { structureDetailLines, type StructuresView } from "./structures";
 import { FLOW_BANNED } from "./flowRead";
@@ -278,8 +278,13 @@ export interface WhaleRow {
  * The expiry in words when it is near: today or the next calendar day, with the full date (R-C7: a whale "still
  * open" that expires tomorrow says so). Null from two days out, or once expired.
  */
-export function expiryNote(expiry: string, today: string): string | null {
-  if (expiry === today) return `expires today, ${fullDate(expiry)}`;
+export function expiryNote(expiry: string, today: string, nowMs?: number): string | null {
+  if (expiry === today) {
+    // After the day's close (4 PM ET, 1 PM on a half day) the contract has expired: it no longer "expires today".
+    const close = sessionCloseMs(today);
+    if (nowMs != null && close != null && nowMs >= close) return `expired at today's close, ${fullDate(expiry)}`;
+    return `expires today, ${fullDate(expiry)}`;
+  }
   const t = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   if (expiry === t) return `expires tomorrow, ${fullDate(expiry)}`;
   return null;

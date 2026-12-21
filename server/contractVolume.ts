@@ -12,7 +12,8 @@ import { initChainReads, pruneInChunks, readsFor, readsStats, recordReads, READ_
 import { getFlowConfig } from "./flowConfig";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
-import { observeBigOrders } from "./bigOrders";
+import { observeBigOrders, onScreen } from "./bigOrders";
+import { foldGaps, noteGaps, pruneVolInChunks, recordPolicy, restoreSeenInChunks } from "./volRecord";
 
 /** Reads are recorded until this long after the close. */
 export const AFTER_CLOSE_MS = 30 * 60_000;
@@ -190,20 +191,45 @@ export function watchedToday(symbol: string, day: string): Watched | null {
   return { contracts: w.occs.size, expiries: w.expiries.size, farthestExpiry: far, lowStrike: Number.isFinite(w.low) ? w.low : null, highStrike: Number.isFinite(w.high) ? w.high : null, sinceMs: w.sinceMs };
 }
 
-/** Load the day's last running volumes after a restart, so a redeploy does not re-base every contract. */
+/**
+ * Load the day's last running volumes after a restart, so a redeploy does not re-base every contract. In chunks by
+ * contract, one turn of the event loop each (server/volRecord.ts), so the first read after a restart is not held by a
+ * whole-day GROUP BY. Reads that arrive while it loads are not recorded (`restoring`): the next read after the load
+ * counts what traded meanwhile as a step, so nothing is counted twice.
+ */
+let restoring = false;
 function restoreSeen(day: string): void {
-  seen.clear();
+  seen.clear(); gaps.clear();
+  restoring = true;
+  const t0 = Date.now();
   try {
-    const rows = sqlite.prepare(`SELECT occ, MAX(cum) AS cum FROM contract_vol_5m WHERE day = ? GROUP BY occ`).all(day) as Array<{ occ: string; cum: number }>;
-    for (const r of rows) seen.set(r.occ, r.cum);
-  } catch { /* an empty map re-bases, which is safe */ }
+    restoreSeenInChunks(sqlite as unknown as Db, day, seen, (n) => {
+      restoring = false;
+      if (n < 0) { seen.clear(); console.warn("[contractVolume] running volumes not restored: re-based (safe)"); }
+      else if (n > 0) console.log(`[contractVolume] restored ${n} running volumes in ${Date.now() - t0} ms (chunked)`);
+    });
+  } catch { restoring = false; seen.clear(); /* an empty map re-bases, which is safe */ }
+}
+/** Volume moved by scan-only reads that were not written, per contract (server/volRecord.ts noteGaps). */
+const gaps = new Map<string, number>();
+/** The daily prune of the five-minute steps: once a day, at a quiet time, in chunks, then a WAL checkpoint. */
+function pruneStepsWhenQuiet(day: string): void {
+  if (lastPruneDay === day) return;
+  lastPruneDay = day;
+  const cutoff = new Date(Date.parse(`${day}T12:00:00Z`) - KEEP_DAYS * 2 * 86_400_000).toISOString().slice(0, 10);
+  const run = () => {
+    if (!premiumIndexQuietTime(Date.now())) { setTimeout(run, 10 * 60_000).unref?.(); return; }
+    const t0 = Date.now();
+    pruneVolInChunks(sqlite as unknown as Db, cutoff, (n) => { if (n) console.log(`[contractVolume] pruned ${n} rows in ${Date.now() - t0} ms (chunked, WAL checkpointed)`); });
+  };
+  setTimeout(run, 60_000).unref?.();
 }
 
 /**
  * Record one fresh chain. `asOfMs` is when Schwab produced it. Only during or after a regular session on a
  * trading day: before the open the chain's day volume still belongs to the prior session.
  */
-export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean = false): number {
+export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean = false, meta?: { scanOnly?: boolean }): number {
   if (!ready || !Number.isFinite(asOfMs)) return 0;
   const day = etDate(asOfMs);
   if (!isTradingDay(day)) return 0;
@@ -211,8 +237,12 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   // Regular session plus half an hour for the final totals. Later reads are not recorded: for an index with
   // an overnight session the chain's volume may already belong to the next trade date (not verified).
   if (open == null || close == null || asOfMs < open || asOfMs > close + AFTER_CLOSE_MS) return 0;
-  lastReadMs.set(symbol, asOfMs);
-  if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); }
+  if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); pruneStepsWhenQuiet(day); }
+  if (restoring) return 0;
+  // A read the Big orders scanner made alone writes no step and no per-read row unless its ticker is on screen or on
+  // the flow scan (server/volRecord.ts recordPolicy); its flags are kept either way.
+  const write = recordPolicy({ scanOnly: meta?.scanOnly === true, onScreen: onScreen().includes(symbol.replace(/^[$^]/, "").toUpperCase()), onFlowScan: onFlowScan(symbol) });
+  if (write) lastReadMs.set(symbol, asOfMs);
   let steps;
   let spot: number | null = null;
   let flatRows: Array<{ occ: string; expiry: string; openInterest: number | null; oiHeld: boolean }> = [];
@@ -233,13 +263,15 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   }
   // Big orders (server/bigOrders.ts): this read's flags on every expiry, from the same steps. Never affects the record.
   try { observeBigOrders(symbol, asOfMs, steps, flatRows, spot, oiPosted); } catch (e) { console.warn("[bigOrders] read failed:", (e as Error).message); }
+  if (!write) { noteGaps(steps, gaps); if (gaps.size > 200_000) gaps.clear(); return 0; }
+  foldGaps(steps, gaps);
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(
       `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask, trade_ms, poi, delta, spot)
        VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask, @trade_ms, @poi, @delta, @spot)
        ON CONFLICT(day, occ, step) DO UPDATE SET
-         vol = vol + excluded.vol, cum = excluded.cum, oi = COALESCE(excluded.oi, oi),
+         vol = vol + excluded.vol, cum = excluded.cum, baseline = baseline + excluded.baseline, oi = COALESCE(excluded.oi, oi),
          last = COALESCE(excluded.last, last), prem = prem + excluded.prem,
          bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask), trade_ms = COALESCE(excluded.trade_ms, trade_ms), poi = COALESCE(excluded.poi, poi),
          delta = COALESCE(excluded.delta, delta), spot = COALESCE(excluded.spot, spot)`,
@@ -251,11 +283,6 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
       }
     });
     tx();
-    if (lastPruneDay !== day) {
-      lastPruneDay = day;
-      const cutoff = new Date(Date.parse(`${day}T12:00:00Z`) - KEEP_DAYS * 2 * 86_400_000).toISOString().slice(0, 10);
-      sqlite.prepare(`DELETE FROM contract_vol_5m WHERE day < ?`).run(cutoff);
-    }
   } catch (e) {
     console.warn("[contractVolume] store failed:", (e as Error).message);
     return 0;
@@ -435,9 +462,21 @@ export function stepHistoryFor(keys: ReadonlyArray<{ occ: string; day: string }>
   }
 }
 
-/** How many per-read rows and reads the table holds, and its pages on disk (the report's growth figure); null when not ready. */
-export function chainReadsStats(): { rows: number; reads: number; bytes: number | null } | null {
+/** How long a stats answer is kept: the count and dbstat walk the whole table, so they run at most once in this span. */
+export const READS_STATS_TTL_MS = 5 * 60_000;
+let readsStatsCache: { at: number; v: { rows: number; reads: number; bytes: number | null; asOfMs: number } } | null = null;
+/**
+ * How many per-read rows and reads the table holds, and its pages on disk (the report's growth figure); null when not
+ * ready. Both are full scans (COUNT(DISTINCT read_ms) and dbstat), so the answer is kept READS_STATS_TTL_MS; `asOfMs` says when it was counted.
+ */
+export function chainReadsStats(nowMs = Date.now()): { rows: number; reads: number; bytes: number | null; asOfMs: number } | null {
   if (!readsReady) return null;
+  if (readsStatsCache && nowMs - readsStatsCache.at < READS_STATS_TTL_MS) return readsStatsCache.v;
+  const v = countReadsStats();
+  if (v) readsStatsCache = { at: nowMs, v: { ...v, asOfMs: nowMs } };
+  return v ? { ...v, asOfMs: nowMs } : null;
+}
+function countReadsStats(): { rows: number; reads: number; bytes: number | null } | null {
   try {
     const st = readsStats(sqlite as unknown as Db);
     let bytes: number | null = null;

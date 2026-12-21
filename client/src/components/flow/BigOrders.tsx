@@ -35,6 +35,8 @@ export function useBigOrders(symbol: string | null, opts: { enabled?: boolean; s
 }
 
 const count = (n: number) => Math.round(n).toLocaleString("en-US");
+/** The largest read of each contract (rows come ranked, largest first). */
+const oncePerContract = (rows: readonly BigOrder[]) => { const seen = new Set<string>(); return rows.filter((o) => { if (seen.has(o.occ)) return false; seen.add(o.occ); return true; }); };
 const bucketCounts = (rows: readonly BigOrder[]) => {
   const m = new Map<DteBucket, number>();
   for (const r of rows) m.set(r.bucket, (m.get(r.bucket) ?? 0) + 1);
@@ -43,7 +45,7 @@ const bucketCounts = (rows: readonly BigOrder[]) => {
 
 function OrderRow({ o, max, watched, showSymbol, horizon }: { o: BigOrder; max: number; watched: Set<string>; showSymbol: boolean; horizon?: string }) {
   return (
-    <li className="bc-big min-w-0" data-testid="big-orders-row" data-horizon={horizon ?? ""} data-bucket={o.bucket} data-side={o.side} data-premium={Math.round(o.premium)} data-rules={o.rules.map((h) => h.id).join(",")} aria-label={orderLine(o)}>
+    <li className="bc-big min-w-0" data-testid="big-orders-row" data-horizon={horizon ?? ""} data-occ={o.occ} data-bucket={o.bucket} data-side={o.side} data-premium={Math.round(o.premium)} data-rules={o.rules.map((h) => h.id).join(",")} aria-label={orderLine(o)}>
       <div className="flex min-w-0 items-center gap-2">
         {showSymbol && <span className="w-[3.25rem] flex-none truncate text-[13px] font-semibold text-foreground" data-testid="big-orders-symbol">{o.symbol}</span>}
         <ContractChip symbol={o.symbol} type={o.type} strike={o.strike} expiry={o.expiry} spot={o.spot} watched={watched} today={o.day} shortOnPhone testId="contract-chip" />
@@ -81,8 +83,10 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
   const per = face > 5 ? 3 : 2;
   const groups = useMemo(() => byHorizon(rows, structs, lastMode ? data.last!.day : data.day, per), [rows, structs, lastMode, data, per]);
   // Details holds what the face does not: past the face in Ranked, past each horizon's few in By horizon.
+  // By horizon is one row per contract (its other reads count in "×N today"), in Details too; Ranked lists every read.
   const shownIds = new Set(view === "horizon" ? groups.flatMap((g) => g.orders.map((o) => o.id)) : rows.slice(0, face).map((o) => o.id));
-  const more = rows.filter((o) => !shownIds.has(o.id)).slice(0, 60);
+  const shownOccs = new Set(view === "horizon" ? groups.flatMap((g) => g.orders.map((o) => o.occ)) : []);
+  const more = (view === "horizon" ? oncePerContract(rows) : rows).filter((o) => !shownIds.has(o.id) && !shownOccs.has(o.occ)).slice(0, 60);
   const cover = coverageLine(data.coverage, data.sample);
   const readAt = `${fullDate(data.day)}, ${etTimeLabel(data.asOfMs)}`;
   const toggle = (b: DteBucket) => setOff((cur) => { const n = new Set(cur); if (n.has(b)) n.delete(b); else n.add(b); return n; });
@@ -175,7 +179,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
           rules: BIG_RULES.map((r) => `${r.name}: ${r.text}`),
         }}
         aiExtra={[
-          `Coverage: ${data.coverage.readToday} of ${data.coverage.tickers} tickers read today, ${count(data.coverage.contracts)} contracts on ${count(data.coverage.expiries)} expiries in the latest reads; on screen: ${data.coverage.onScreen.join(", ") || "none"}; scanner ${data.coverage.requestsLastMin} of ${data.coverage.budgetPerMin} requests in the last minute.`,
+          `Coverage: ${data.coverage.readToday} of ${data.coverage.tickers} list tickers read on every expiry today, ${count(data.coverage.contracts)} contracts on ${count(data.coverage.expiries)} expiries in the latest reads; on screen: ${data.coverage.onScreen.join(", ") || "none"}; scanner ${data.coverage.requestsLastMin} of ${data.coverage.budgetPerMin} requests in the last minute.`,
           ...groups.map((g) => `Horizon ${g.label} (${g.span}): ${g.count} order${g.count === 1 ? "" : "s"}, ${premiumText(g.premium)}${g.orders[0] ? `; largest ${orderLine(g.orders[0])}` : ""}${g.structures[0] ? `; largest spread ${structureLine(g.structures[0])}` : ""}.`),
           ...rows.map((o) => `Big order: ${orderLine(o)}`),
           ...data.structures.map((s) => `Structure${s.face ? "" : " (Details only)"}: ${structureLine(s)}`),

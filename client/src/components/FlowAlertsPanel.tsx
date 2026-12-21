@@ -286,7 +286,8 @@ function AbnormalRow({ h, max, spot }: { h: AbnormalHit; max: number; spot: numb
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 text-[12px] tabular-nums text-muted-foreground">
         <span>{h.hitVolume.toLocaleString("en-US")} in {h.hits} hits · {(h.awayPct * 100).toFixed(1)}% to the strike</span>
-        <span className="whitespace-nowrap font-mono" data-testid="flow-abnormal-time">last {etTime(h.lastMs + 5 * 60_000)} ET</span>
+        {/* The last hit's five-minute step, by its start: the chain reads give the step, not the trade's minute. */}
+        <span className="whitespace-nowrap font-mono" data-testid="flow-abnormal-time" title="The last hit's five-minute step, by its start time">step starting {etTime(h.lastMs)} ET</span>
       </div>
       <SizeBar value={h.premium} max={max} type={h.side} className="mt-1 w-full opacity-80" />
     </li>

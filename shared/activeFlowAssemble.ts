@@ -136,7 +136,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         occ: f.occ, type: f.type, strike: f.strike, expiry: f.expiration, day, detectedAt: f.entry.detectedAt, premium: f.entry.premium,
         dayVolume: dayVolume ?? 0, entry, mark, side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis, oi, status,
         pnl: proven ? pnlPct(side.side, entry, mark.value) : null, proven, why: pnlWhy(side.side, oi),
-        expiryNote: expiryNote(f.expiration, today), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
+        expiryNote: expiryNote(f.expiration, today, x.nowMs), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
       };
   };
   const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, today)).map(toRow);
