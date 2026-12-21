@@ -23,7 +23,7 @@
 import { BANNED_WORDS_RE } from "./gamePlanRules";
 import { centralBand, dealerFace, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
-import { eventLine, eventShort, periodPivotLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, eventShort, isPivotName, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -31,11 +31,11 @@ import { monthlyTargetAt } from "./monthlyRoll";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { boxLabel, legLabel, longDate, type PriceRegimes } from "./priceRegimes";
 import {
-  WEEK_RANGE_COVERAGES, cleanWhy, eventName, eventTime, faceStrings, houseLevelName, houseWords, levelOdds, planRoutesOf,
+  WEEK_RANGE_COVERAGES, cleanWhy, eventName, eventTime, faceStrings, houseLevelName, houseWords, levelOdds, planReadLevels, planRoutesOf,
   readWhenYear, shortWhy, type Cell, type EventIn, type ExpiryIn, type Face, type Part, type StackIn, type Tone,
 } from "./weekBoard";
 import {
-  SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dailyCandles, dayChange, ladderLine, quarterHourCandles, shareCardTexts, weeklyCandles,
+  SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dailyCandles, dayChange, earlyCloseTag, ladderLine, quarterHourCandles, shareCardTexts, weeklyCandles,
   type RailBlock, type ShareCardSpec, type ShareFormat, type ShareLevel, type StripCard,
 } from "./shareChart";
 
@@ -336,7 +336,7 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     // Today's levels for every hour: the session's own pivots, the plan's levels and today's expiry's walls and max pain.
     const piv = periodPivotLevels("day", bars, endIso);
     const ex0 = exRows.find((r) => r.iso === endIso);
-    const lv: ReadLevel[] = [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
+    const lv: ReadLevel[] = [...planReadLevels(p),
       { name: "Call wall", price: ex0?.callWall }, { name: "Put wall", price: ex0?.putWall }, { name: "Max pain", price: ex0?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
     // Each hour's card lists the session's events from the hour before it (the first card, everything before it; an
     // event with no time, on the last card).
@@ -346,7 +346,7 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     const evAt = (k: number) => today.filter((e) => { const t = timeKey(e.time); const hi = k === take.length - 1 ? Infinity : minOf(take[k].atMs); const lo = k ? minOf(take[k - 1].atMs) : -Infinity; return t > lo && t <= hi; });
     periods = { cards: take.map((x, k) => ({ iso: endIso, atMs: x.atMs, label: etTimeLabel(x.atMs), priced: null, pricedWhy: null, path: x, callWall: null, putWall: null, maxPain: null, events: evAt(k),
       // The path's band at that hour is the range; the grid's chance only on the close, the expiry it prices.
-      read: periodRead({ spot, levels: lv, range: { lo: x.dn1, hi: x.up1 }, cdf: k === take.length - 1 ? i.cdf : null, expiryIso: endIso, levelsFrom: piv.from }) })), why: pathPts.length ? null : cleanWhy(i.path.reason, "Heatseeker's 0DTE path was not read"), basis: i.path.basis ? cleanWhy(i.path.basis) : null };
+      read: periodRead({ spot, levels: lv, range: { lo: x.dn1, hi: x.up1 }, cdf: k === take.length - 1 ? i.cdf : null, expiryIso: endIso, levelsFrom: piv.from, latestAsOf: piv.latestAsOf }) })), why: pathPts.length ? null : cleanWhy(i.path.reason, "Heatseeker's 0DTE path was not read"), basis: i.path.basis ? cleanWhy(i.path.basis) : null };
   } else {
     // Month: each week's last expiry; 3 Months: each monthly expiry.
     const steps = exRows.filter((r) => r.status === "ahead").map((r) => r.iso);
@@ -357,9 +357,9 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
         const ex = exOf(iso);
         // The step's own pivots (the week's on Month, the month's on 3 Months), the plan's levels and its expiry's walls.
         const piv = periodPivotLevels(h === "monthly" ? "week" : "month", bars, from);
-        const lv: ReadLevel[] = [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
+        const lv: ReadLevel[] = [...planReadLevels(p),
           { name: "Call wall", price: ex?.callWall }, { name: "Put wall", price: ex?.putWall }, { name: "Max pain", price: ex?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
-        const read = periodRead({ spot, levels: lv, range: m, rangeWhy: m ? null : termWhy, cdf: i.cdf, expiryIso: iso, levelsFrom: piv.from });
+        const read = periodRead({ spot, levels: lv, range: m, rangeWhy: m ? null : termWhy, cdf: i.cdf, expiryIso: iso, levelsFrom: piv.from, latestAsOf: piv.latestAsOf });
         return { iso, atMs: null, label: h === "monthly" ? `Week to ${tagDay(iso)}` : `To ${tagDay(iso)}`, priced: m, pricedWhy: m ? null : termWhy, path: null, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, events: evRows.filter((e) => e.iso >= from && e.iso <= iso), read };
       }),
       why: steps.length ? null : "no expiry left in the window", basis: null,
@@ -375,12 +375,19 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     // The view's own expiry: the one its window ends on (0DTE today's, Month the monthly, 3 Months the quarterly).
     const main = exRows.find((r) => r.status === "ahead" && r.iso === endIso) ?? exRows.filter((r) => r.status === "ahead").slice(-1)[0];
     const lv: ShareLevel[] = [];
-    const put = (name: string, price: number | null | undefined, tone: ShareLevel["tone"], style: ShareLevel["style"]) => { if (fin(price) && !lv.some((l) => Math.abs(l.price - price) < 0.5 && l.name === name)) lv.push({ name, price, tone, style }); };
+    const put = (name: string, price: number | null | undefined, tone: ShareLevel["tone"], style: ShareLevel["style"], card = false) => {
+    if (!fin(price)) return;
+    const same = lv.find((l) => Math.abs(l.price - price) < 0.5 && l.name === name);
+    if (same) { if (card) same.card = true; return; }
+    lv.push({ name, price, tone, style, ...(card ? { card } : {}) });
+  };
     put("Ceiling", p.ceiling?.price, "plain", "solid"); put("Hold line", p.hold?.price, "hold", "solid"); put("Floor", p.floor?.price, "plain", "solid");
     if (main) { put(`Call wall ${fullDate(main.iso)}`, main.callWall, "call", "dashed"); put(`Put wall ${fullDate(main.iso)}`, main.putWall, "put", "dashed"); put(`Max pain ${fullDate(main.iso)}`, main.maxPain, "pain", "dashed"); }
     const pivotPer = h === "daily" ? "day" : "month";
     const pv = bars.length ? periodPivots(pivotPer, bars, session).pivots : null;
     if (pv) { const w = h === "daily" ? "Day" : "Month"; put(`${w} pivot`, pv.p, "pivot", "dotted"); put(`${w} R1`, pv.r1, "pivot", "dotted"); put(`${w} S1`, pv.s1, "pivot", "dotted"); }
+    // Each level the step cards name (review of #382: a card's chop edges and ladder levels were not on the chart).
+    for (const l of readChartLevels(periods.cards.map((c) => ({ read: c.read, expiryIso: c.iso })), h === "daily" ? "Day" : h === "monthly" ? "Week" : "Month")) put(l.name, l.price, isPivotName(l.name) ? "pivot" : "plain", isPivotName(l.name) ? "dotted" : "solid", true);
     const boxes = h === "daily" ? (byClose ? [{ iso: endIso, ...byClose }] : []) : periods.cards.filter((c) => c.priced).map((c) => ({ iso: c.iso, ...(c.priced as NonNullable<PeriodCard["priced"]>) }));
     const segs: SegKey[] = h === "daily" ? [] : h === "monthly" ? ["day", "week"] : ["day", "week", "month"];
     const nested = i.nested.filter((n) => segs.includes(n.seg) && n.endIso < endIso).map((n) => ({ label: horizonTag(n.seg, n.endIso, todayIso), iso: n.endIso, lo: n.lo, hi: n.hi }));
@@ -671,33 +678,34 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const blocks = {
     levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? (levelRows.length ? null : "No level read"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
-    range: { label: R.bands.length || R.byClose || R.pricedMove?.optionPriced ? "Priced range (options)" : "Estimated range (VIX)", sub: R.expiry && R.bands.length ? `${fullDate(R.expiry)} expiry` : null,
+    range: { label: R.bands.length || R.byClose || R.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: R.expiry && R.bands.length ? `option-priced, ${fullDate(R.expiry)}` : R.bands.length || R.pricedMove?.optionPriced || R.byClose ? "option-priced" : "from VIX",
       notRead: dead ?? (R.bands.length || R.pricedMove || R.byClose ? null : `Not read: ${shortWhy(R.why, 6)}`),
       rows: R.bands.length ? R.bands.map((x) => ({ name: `Central ${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) }))
         : R.byClose ? [{ name: "By the close", value: span(R.byClose.lo, R.byClose.hi) }, { name: "Middle half", value: span(R.byClose.midLo, R.byClose.midHi) }]
           : R.pricedMove ? [{ name: "One standard deviation", value: span(R.pricedMove.lo, R.pricedMove.hi) }] : [] },
-    trend: { label: "Trend", notRead: dead, rows: b.trend.rows.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
+    trend: { label: "Trend", sub: "against pivots and 13-bar averages", compact: true, notRead: dead, rows: b.trend.rows.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "above" || r.state === "up" ? "up" as const : r.state === "below" || r.state === "down" ? "down" as const : "muted" as const })) },
     walls: { label: "Walls", sub: wk ? `${tagDay(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left in the window")}`),
       rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
   } satisfies Record<string, RailBlock>;
-  // The 16:9 card has room for three blocks with every row whole; the full picture adds the trend.
-  const rail: RailBlock[] = format === "full" ? [blocks.levels, blocks.range, blocks.trend, blocks.walls] : [blocks.levels, blocks.range, blocks.walls];
+  // Four blocks on both formats (review of #382: the owner's reference had the trend): the trend compact, two to a line.
+  const rail: RailBlock[] = [blocks.trend, blocks.levels, blocks.range, blocks.walls];
   const P = b.periods;
-  // One structure for every step (owner, Monday, December 14, 2026, 2:41 AM ET): above, chop zone, below, the event.
+  // One structure for every step (owner, Monday, December 14, 2026, 2:41 AM ET): up, the chop zone, down, the event.
   // Five steps at most, so every line is whole; on 0DTE spread through the session with the close kept.
   // A dropped hour's events move to the next hour shown.
   const pick = P.cards.length <= 5 ? P.cards.map((_, k) => k) : h === "daily" ? [0, 1, 2, 3, 4].map((k) => Math.round((k * (P.cards.length - 1)) / 4)) : [0, 1, 2, 3, 4];
   const five = pick.map((k, j) => (h === "daily" ? { ...P.cards[k], events: P.cards.slice(j ? pick[j - 1] + 1 : 0, k + 1).flatMap((c) => c.events) } : P.cards[k]));
+  const label = (c: PeriodCard) => (h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`);
   const cards: StripCard[] = five.map((c) => {
-    const label = h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`;
     // The event on its own line with its Eastern time; on Month and 3 Months its date first (no weekday, to fit the card).
     const ev = eventLine(c.events.map((e) => ({ ...e, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why, { short: true });
     const why = c.read ? null : c.pricedWhy ? shortWhy(c.pricedWhy, 6) : null;
-    return { label, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
+    return { label: label(c), tag: h === "monthly" ? earlyCloseTag(c.iso) : null, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
   });
-  const stripTitle = h === "daily" ? "Through the session: upside and downside levels to the 0DTE path's one-standard-deviation band (Heatseeker's dealer overlay, heuristic), and the chop zone between"
-    : h === "monthly" ? "Week by week: upside and downside levels to each week's priced range (one standard deviation), and the chop zone between the nearest two"
-      : "Month by month: upside and downside levels to each monthly expiry's priced range (one standard deviation), and the chop zone between the nearest two";
+  const note = h === "daily" ? null : latestPivotsNote(five.map((c) => ({ name: md(c.iso), latestAsOf: c.read?.latestAsOf })), h === "monthly" ? "week" : "month");
+  const stripTitle = h === "daily" ? "Hour by hour: levels up and down inside the 0DTE path's band (Heatseeker's dealer overlay, heuristic, one standard deviation), and the chop zone between them"
+    : h === "monthly" ? "Week by week: levels up and down inside each week's priced range (one standard deviation), and the chop zone between them"
+      : "Month by month: levels up and down inside each expiry's priced range (one standard deviation), and the chop zone between them";
   const horizon = h === "daily" ? `0DTE · ${longDay(b.endIso)}` : `${HORIZON_HEAD[h]} · ${fullDate(b.startIso)} to ${fullDate(b.endIso)}`;
   return {
     format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
@@ -706,7 +714,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
     chips: [...(STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : []), ...(b.roll ? [`rolled from ${md(monthlyTargetAt(b.nowMs).rolledFrom!)}`] : [])], sample: b.sample,
     chart: dead ? null : b.chart, chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.chart ? null : "Chart not read: no price read",
     rail,
-    strip: { title: stripTitle, cards: dead ? [] : cards, notRead: dead ?? (cards.length ? null : `Not read: ${shortWhy(P.why)}`) },
+    strip: { title: stripTitle, cards: dead ? [] : cards, notRead: dead ?? (cards.length ? null : `Not read: ${shortWhy(P.why)}`), note: dead || !note ? null : `Steps to ${note}` },
     ladders: dead ? [] : [ladderLine("Ladder up", p.ladders.up.map((r) => r.price)), ladderLine("Ladder down", p.ladders.down.map((r) => r.price))],
     mark: SHARE_MARK, notice: SHARE_NOTICE,
   };

@@ -7,6 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { BANNED_WORDS_RE } from "../../shared/gamePlanRules";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { buildHorizonDates } from "../../server/horizonDates";
 import { buildGamePlan, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, ladderPart, rungName, staleWeekOf, staleWeekWhy, bannedWordIn } from "../../shared/gamePlan";
@@ -34,7 +35,17 @@ test("no level is named a target: the chart's tags, their meanings, the derivati
   // The Discord prints use the same names (review of #382).
   const card = readFileSync(new URL("../../server/discordBatcaveCard.ts", import.meta.url), "utf8");
   assert.ok(!/"CHARM TARGET"|"UPSIDE TARGET"|"DOWNSIDE TARGET"/.test(card), "the Discord card's level names");
-  assert.ok(card.includes('t1Up: "ABOVE CEILING"') && card.includes('t1Down: "BELOW FLOOR"') && card.includes('charmTarget: "TOP LEVEL ABOVE"'));
+  // t1 and t2 are spot plus or minus 0.8 and 1.6 times the floor-to-ceiling width: the site's STRETCH names.
+  for (const k of ["t1Up", "t2Up", "t1Down", "t2Down"]) assert.ok(card.includes(`${k}: "${modelLevelTag(k)}"`), k);
+  assert.ok(card.includes('charmTarget: "TOP LEVEL ABOVE"'));
+  // Every word the card prints for a level (its names, its notes and the wick zones) is in the house's words.
+  const printed = [
+    card.slice(card.indexOf("const ANNOTATIONS"), card.indexOf("function annotate(")),
+    card.slice(card.indexOf("const DISPLAY_NAME"), card.indexOf("const displayName")),
+    card.slice(card.indexOf('sectionRule("WICK ZONES")'), card.indexOf("HALF-WIDTH")),
+  ];
+  assert.ok(printed.every((x) => x.length > 40), "the card's regions were found");
+  for (const lit of printed.join("\n").match(/"[^"\n]*"|`[^`\n]*`/g) ?? []) assert.ok(!BANNED_WORDS_RE.test(lit), lit);
   const alert = readFileSync(new URL("../../server/discord.ts", import.meta.url), "utf8");
   assert.ok(!/UPSIDE TARGET|DOWNSIDE TARGET/.test(alert), "the Discord level alert");
   assert.ok(alert.includes("NEXT LEVEL UP ") && alert.includes("NEXT LEVEL DOWN "));

@@ -119,7 +119,7 @@ const ANNOTATIONS: Record<string, AnnFn> = {
     const above = level.side === "resistance";
     if (above) {
       const next = resistAbove.find((l) => l.price > level.price);
-      return `gamma flips positive — dealers start buying${next ? ` → ${fmt0(next.price)}` : ""}`;
+      return `gamma flips positive — dealer hedging starts to cushion dips${next ? ` → ${fmt0(next.price)}` : ""}`;
     }
     const next = supportBelow.find((l) => l.price < level.price);
     return `gamma flips negative — vol expansion starts${next ? ` → ${fmt0(next.price)}` : ""}`;
@@ -142,17 +142,17 @@ const ANNOTATIONS: Record<string, AnnFn> = {
   t1Down: ({ supportBelow }) => {
     const next = supportBelow[0];
     return next
-      ? `first downside target — break + hold opens path to ${fmt0(next.price)}`
-      : "first downside target — break opens path lower";
+      ? `stretch level below (price minus 0.8 x floor-to-ceiling width) — a break and hold opens the way to ${fmt0(next.price)}`
+      : "stretch level below (price minus 0.8 x floor-to-ceiling width) — a break opens the way lower";
   },
-  t2Down: () => "deeper downside extension — high-IV flush target",
+  t2Down: () => "second stretch below (1.6 x the width) — reached on a fast, high-volatility drop",
   t1Up: ({ resistAbove }) => {
     const next = resistAbove[0];
     return next
-      ? `first upside target — clean tag opens path to ${fmt0(next.price)}`
-      : "first upside target — momentum extension";
+      ? `stretch level above (price plus 0.8 x floor-to-ceiling width) — a clean move through opens the way to ${fmt0(next.price)}`
+      : "stretch level above (price plus 0.8 x floor-to-ceiling width) — a momentum extension";
   },
-  t2Up: () => "deeper upside extension — high-IV squeeze target",
+  t2Up: () => "second stretch above (1.6 x the width) — reached on a fast, high-volatility rally",
   gammaZero: ({ level, supportBelow, resistAbove }) => {
     if (level.side === "support") {
       const next = supportBelow[0];
@@ -193,10 +193,11 @@ const DISPLAY_NAME: Record<string, string> = {
   mopexMaxPain: "WINDOW MAX PAIN",
   lowerVomma: "LOWER VOMMA",
   downsidePivot: "DOWNSIDE PIVOT",
-  t1Up: "ABOVE CEILING",
-  t2Up: "T2 UPSIDE",
-  t1Down: "BELOW FLOOR",
-  t2Down: "T2 DOWNSIDE",
+  // The site's names (shared/modelLevelWords.ts): spot plus or minus 0.8 and 1.6 times the floor-to-ceiling width.
+  t1Up: "STRETCH 1 UP",
+  t2Up: "STRETCH 2 UP",
+  t1Down: "STRETCH 1 DOWN",
+  t2Down: "STRETCH 2 DOWN",
   gammaZero: "\u03b3-ZERO",
 };
 const displayName = (kind: string, fallback: string) =>
@@ -645,8 +646,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
   const wickBlock = (wz && typeof wz.pivot === "number" && typeof wz.halfWidth === "number")
     ? sectionRule("WICK ZONES") + "\n" +
       `  PIVOT          ${fmt0(wz.pivot)}  (${wz.source})\n` +
-      `  FADE-RIP from  ${fmt0(wz.upperEntry)} – ${fmt0(wz.upperExit)}  (sell calls / buy puts)\n` +
-      `  BUY-DIP from   ${fmt0(wz.lowerEntry)} – ${fmt0(wz.lowerExit)}  (sell puts / buy calls)\n` +
+      `  UPPER WICK     ${fmt0(wz.upperEntry)} – ${fmt0(wz.upperExit)}  (where a rally may stall)\n` +
+      `  LOWER WICK     ${fmt0(wz.lowerEntry)} – ${fmt0(wz.lowerExit)}  (where a dip may hold)\n` +
       `  HALF-WIDTH     ±${wz.halfWidth.toFixed(1)}pt  (shrinks toward close)`
     : "";
 

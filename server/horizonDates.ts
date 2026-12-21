@@ -4,7 +4,8 @@
 // "Today" is New York's date. From 7 or 8 PM New York time a UTC server clock is already on tomorrow, and
 // these labels used to move a day (and, on monthly OPEX evening, a month) ahead of the chain pricing.
 
-import { etDate, isTradingDay, nextTradingDay } from "../shared/exchangeCalendar";
+import { etDate } from "../shared/exchangeCalendar";
+import { planSession } from "../shared/gamePlan";
 import { monthlyTargetAt } from "../shared/monthlyRoll";
 
 export type HorizonKey = "daily" | "weekly" | "monthly" | "quarterly";
@@ -33,11 +34,11 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
 
   if (h === "daily") {
     const labels = ["OPEN", "10:30 AM", "12:00 PM", "2:00 PM", "CLOSE"];
-    // The daily target is a session's close: on a weekend or holiday, the next session's (the label said
-    // "SUN NOV 22"). Known gap: on a trading day outside regular hours the pricing (server/models.ts) already
-    // uses the following session's expiry while this label still says today.
-    const todayIso = etDate(nowMs);
-    const [sy, sm, sd] = (isTradingDay(todayIso) ? todayIso : nextTradingDay(todayIso)).split("-").map(Number);
+    // The daily target is the session the view projects (shared/gamePlan.ts planSession, the same rule as the pricing
+    // in server/models.ts): today's while it is open or yet to open; after today's close (4:00 PM ET, 1:00 PM on a half
+    // day) to midnight, and on a weekend or holiday, the next session's (review of #382: the header said today while
+    // the pricing used the next session).
+    const [sy, sm, sd] = planSession(nowMs).split("-").map(Number);
     const session = new Date(sy, sm - 1, sd, 12);
     return { spotAnchorDate, targetDate: `${fmt(session)} CLOSE`, targetDateLong: fmtLong(session), targetIso: iso(session), waypointLabels: labels };
   }

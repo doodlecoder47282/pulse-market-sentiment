@@ -5182,7 +5182,11 @@ async function w5Open(vp, url, setup = null) {
 // The head's sections against the base build's (W3's measure, w3Compare), with under 0.5 px of difference allowed for
 // each: every difference is taken on the unrounded boxes. The whole span (the last section's top less the first one's)
 // is held to the same 0.5 px, so small differences cannot add up down the tab.
-function w5Compare(h, bs) {
+// Per-width bounds of the two parts the horizon boards change on purpose (review of #382: tight and one-directional;
+// measured in run 50730996445 at 1,508 / 505 / 996 px for the model view and 1,231 / 435 / 381 px for the path card).
+const W5_VIEW_MAX = { 390: 1600, 1024: 560, 1920: 1060 };
+const W5_PATH_MAX = { 390: 1300, 1024: 480, 1920: 420 };
+function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
   let ph = null, pb = null;
@@ -5211,7 +5215,8 @@ function w5Compare(h, bs) {
   // What the horizon boards change on purpose on the Today view, taken out of the span, each measured on its own and
   // bounded (review of #382): the control bar's height (the view buttons read "0DTE", "Week", "Month", "3 Months",
   // "Years"; at most 60 px), the model view's height (the taller chart, its title and the 0DTE board inside it, the tape
-  // and a method note behind a tap; at most 3,000 px either way), the 0DTE path card after the model view (its height and gap; head only), and the Game plan's height only
+  // and a method note behind a tap; it only grows, at most W5_VIEW_MAX for the width), the 0DTE path card after the model
+  // view (its height and gap; head only; at most W5_PATH_MAX), and the Game plan's height only
   // when its Hold tile names a hold line below the floor or above the ceiling (one note line, at most 24 px). Anything
   // past a bound stays in the span and fails it.
   const parts = [];
@@ -5219,9 +5224,9 @@ function w5Compare(h, bs) {
   if (dBar !== 0) parts.push(["control bar", dBar, dBar >= 0 && dBar <= 60]);
   const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
   // The model view grew (the taller chart, its title, the board) and lost the tape and a method note behind a tap.
-  if (dView !== 0) parts.push(["model view", dView, Math.abs(dView) <= 3000]);
+  if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
-  if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0]);
+  if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
   if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
@@ -5269,7 +5274,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const now = await p.evaluate(w5Measure, W5_ANCHORS);
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
-    const cmp = before ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
+    const cmp = before ? w5Compare(now.boxes, before.boxes, width) : { diffs: [], max: null };
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;

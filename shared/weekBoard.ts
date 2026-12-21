@@ -33,8 +33,8 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
-import { eventLine, periodPivotLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
-import { SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dayChange, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard } from "./shareChart";
+import { eventLine, isPivotName, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dayChange, earlyCloseTag, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard, type StripLine } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
 
@@ -76,9 +76,21 @@ const pc = (x: number) => (x < 0.005 ? "<1%" : x > 0.995 ? ">99%" : `${Math.roun
 const n0 = (n: number) => Math.round(n).toLocaleString("en-US");
 const span = (lo: number, hi: number) => `${px(lo)}–${px(hi)}`;
 
-/** "SPX week of Monday, December 14 to Friday, December 18, 2026" (both years when the week crosses one). */
+/** The week's last trading day (Thursday on a holiday Friday such as Christmas, Friday, December 25, 2026). */
+export function weekLastSession(mondayIso: string): string {
+  for (let d = 4; d > 0; d--) { const iso = addDays(mondayIso, d); if (isTradingDay(iso)) return iso; }
+  return addDays(mondayIso, 4);
+}
+/** "Dec 21–24, 2026": the week's span to its last trading day (review of #382: never Christmas Day). */
+export function weekSpan(mondayIso: string): string {
+  const fri = weekLastSession(mondayIso);
+  return mondayIso.slice(0, 7) === fri.slice(0, 7) ? `${md(mondayIso)}–${+fri.slice(8, 10)}, ${fri.slice(0, 4)}`
+    : mondayIso.slice(0, 4) === fri.slice(0, 4) ? `${md(mondayIso)}–${md(fri)}, ${fri.slice(0, 4)}` : `${fullDate(mondayIso)}–${fullDate(fri)}`;
+}
+
+/** "SPX week of Monday, December 14 to Friday, December 18, 2026" (both years when the week crosses one); to the week's last trading day. */
 export function weekTitle(mondayIso: string): string {
-  const fri = addDays(mondayIso, 4);
+  const fri = weekLastSession(mondayIso);
   return `SPX week of ${longDay(mondayIso, mondayIso.slice(0, 4) !== fri.slice(0, 4))} to ${longDay(fri, true)}`;
 }
 
@@ -344,10 +356,10 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     // The day's read: its own pivots (or the latest, said so), the plan's levels and the day expiry's walls and max pain.
     const piv = periodPivotLevels("day", bars, iso);
     const lv: ReadLevel[] = [
-      ...(modelWhy ? [] : [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price }]),
+      ...(modelWhy ? [] : planReadLevels(p)),
       { name: "Call wall", price: base.callWall }, { name: "Put wall", price: base.putWall }, { name: "Max pain", price: base.maxPain }, ...piv.levels,
     ].filter((l): l is ReadLevel => fin(l.price));
-    const read = periodRead({ spot, levels: lv, range: m, rangeWhy: pricedWhy, cdf: modelWhy ? null : i.cdf, expiryIso: iso, levelsFrom: piv.from });
+    const read = periodRead({ spot, levels: lv, range: m, rangeWhy: pricedWhy, cdf: modelWhy ? null : i.cdf, expiryIso: iso, levelsFrom: piv.from, latestAsOf: piv.latestAsOf });
     return { ...base, read, status: "ahead", closedWhy: null, priced: m, pricedWhy, bar: null };
   });
 
@@ -409,20 +421,22 @@ const trendTone = (s: TrendRow["state"]): Tone | undefined => (s === "above" || 
 
 export interface WeekFaces { vix: Face; trend: Face; levels: Face; range: Face; expiries: Face; dayodds: Face; days: { title: string; sub: string; cards: Face[] } }
 
-/** A finished day's levels reached: "Reached Ceiling 7,350, Hold line 7,321", "Reached no plan level", or not read. */
+/**
+ * A finished day's levels reached: "Reached Ceiling 7,350, Hold line 7,321, against today's levels", "Reached no plan
+ * level", or not read. The plan's levels are today's read, not the ones in force that day (review of #382), so the line
+ * says so every time.
+ */
 export function reachedLine(d: Pick<DayCard, "reached" | "bar">, short = false): string {
   if (!d.bar || d.reached == null) return "Levels reached not read";
-  if (!d.reached.length) return short ? "No plan level reached" : "Reached no plan level";
-  return `Reached ${d.reached.map((l) => (short ? l.name : `${l.name} ${px(l.price)}`)).join(", ")}`;
+  if (!d.reached.length) return short ? "No plan level reached (today's levels)" : "Reached no plan level, against today's levels";
+  return `Reached ${d.reached.map((l) => (short ? l.name : `${l.name} ${px(l.price)}`)).join(", ")}${short ? " (today's levels)" : ", against today's levels"}`;
 }
 
 /** Every card's face, as the tab draws it and as the share image draws it. At most WEEK_FACE_WORDS words each (tested). */
 export function weekFaces(b: WeekBoard): WeekFaces {
   const chips = chipsOf(b);
   const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
-  const fri = addDays(b.mondayIso, 4);
-  const yr = b.mondayIso.slice(0, 7) === fri.slice(0, 7) ? `${md(b.mondayIso)}–${+fri.slice(8, 10)}, ${fri.slice(0, 4)}`
-    : b.mondayIso.slice(0, 4) === fri.slice(0, 4) ? `${md(b.mondayIso)}–${md(fri)}, ${fri.slice(0, 4)}` : `${fullDate(b.mondayIso)}–${fullDate(fri)}`;
+  const yr = weekSpan(b.mondayIso);
 
   const v = b.vix;
   const vix = v.state !== "ok" || v.last == null
@@ -629,14 +643,22 @@ export function weekShareChart(b: WeekBoard): ShareChart | null {
   const c = b.chart;
   if (!c || b.spot == null) return null;
   const p = b.plan;
-  const lv: ShareLevel[] = c.levels.map((l) => ({
-    name: l.name, price: l.price,
-    tone: l.tone === "call" ? "call" : l.tone === "put" ? "put" : l.tone === "hold" ? "hold" : /pivot/i.test(l.name) ? "pivot" : /Max pain/.test(l.name) ? "pain" : "plain",
-    style: l.tone === "call" || l.tone === "put" || /Max pain/.test(l.name) ? "dashed" : /pivot/i.test(l.name) ? "dotted" : "solid",
-  }));
-  // Most telling first: the hold line, ceiling and floor, then the walls and max pain, then the pivot.
-  const rank = (l: ShareLevel) => (l.tone === "hold" ? 0 : l.style === "solid" ? 1 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : 4);
-  lv.sort((x, y) => rank(x) - rank(y));
+  // Every level the picture names: the plan's three, the week's last expiry's walls and max pain, the week pivot, and
+  // each level the day cards name (review of #382: a card's chop edges and ladder levels were not on the chart). The
+  // chart keeps what falls near the candles and bands; a far level is an edge tag (shared/shareChart.ts).
+  const lv: ShareLevel[] = [];
+  const put = (name: string, price: number | null | undefined, tone: ShareLevel["tone"], style: ShareLevel["style"], card = false) => {
+    if (!fin(price)) return;
+    const same = lv.find((l) => Math.abs(l.price - price) < 0.5 && l.name === name);
+    if (same) { if (card) same.card = true; return; }
+    lv.push({ name, price, tone, style, ...(card ? { card } : {}) });
+  };
+  if (!b.modelWhy) { put("Hold line", p.hold?.price, "hold", "solid"); put("Ceiling", p.ceiling?.price, "plain", "solid"); put("Floor", p.floor?.price, "plain", "solid"); }
+  const wk = b.expiries.rows.filter((r) => r.status === "ahead").slice(-1)[0];
+  if (wk) { put(`Call wall ${fullDate(wk.iso)}`, wk.callWall, "call", "dashed"); put(`Put wall ${fullDate(wk.iso)}`, wk.putWall, "put", "dashed"); put(`Max pain ${fullDate(wk.iso)}`, wk.maxPain, "pain", "dashed"); }
+  for (const l of readChartLevels(b.days.map((d) => ({ read: d.read, expiryIso: d.iso })), "Day")) put(l.name, l.price, isPivotName(l.name) ? "pivot" : "plain", isPivotName(l.name) ? "dotted" : "solid", true);
+  const wp = b.trend.rows[0];
+  if (wp.line != null) put("Week pivot", wp.line, "pivot", "dotted");
   const first = c.ahead[0];
   const next = first ? b.days.find((d) => d.iso === first.iso)?.priced ?? null : null;
   return buildShareChart({
@@ -658,10 +680,20 @@ export function planRoutesOf(p: Pick<GamePlan, "spot" | "pricedMove" | "ladders"
   return pivotRoutes(p.spot, routeLevels(lv, p.spot), { bull: p.pricedMove.hi, base: p.spot, bear: p.pricedMove.lo });
 }
 
+/**
+ * The plan's levels a period card reads, by name: the hold line, ceiling and floor, then every ladder level (Prior-day
+ * high, Second pin...). Review of #382: the cards read only the first three, so a day said "no level to 7,562" above a
+ * ladder that listed 7,557 on the same image.
+ */
+export function planReadLevels(p: Pick<GamePlan, "ceiling" | "floor" | "hold" | "ladders">): Array<{ name: string; price: number | null | undefined }> {
+  return [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
+    ...[...p.ladders.up, ...p.ladders.down].map((r) => ({ name: houseLevelName(r.name), price: r.price }))];
+}
+
 const stateChips = (state: GamePlanState) => (STATE_CHIP[state] && STATE_CHIP[state] !== "not read" ? [STATE_CHIP[state] as string] : []);
 
 /** The bottom strip's title on the Week picture: what each line of a day is. */
-export const STRIP_TITLE_DAYS = "Day by day: upside and downside levels to each day's priced range (one standard deviation), and the chop zone between the nearest two";
+export const STRIP_TITLE_DAYS = "Day by day: levels up and down inside each day's priced range (one standard deviation), and the chop zone between them";
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The share card of the week (the 16:9 card by default; "full" for the 2000 by 1300 picture). */
@@ -670,9 +702,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   const p = b.plan;
   const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
   const stale = b.modelWhy ? `Not read: ${b.modelWhy}` : null;
-  const fri = addDays(b.mondayIso, 4);
-  const range = b.mondayIso.slice(0, 7) === fri.slice(0, 7) ? `${md(b.mondayIso)}–${+fri.slice(8, 10)}, ${fri.slice(0, 4)}`
-    : b.mondayIso.slice(0, 4) === fri.slice(0, 4) ? `${md(b.mondayIso)}–${md(fri)}, ${fri.slice(0, 4)}` : `${fullDate(b.mondayIso)}–${fullDate(fri)}`;
+  const range = weekSpan(b.mondayIso);
   const L = b.levels;
   const key = ["Ceiling", "Hold line", "Floor"];
   const levelRows = [...L.rows.filter((r) => key.includes(r.name)), ...L.rows.filter((r) => !key.includes(r.name))].slice(0, 3).sort((x, y) => y.price - x.price);
@@ -681,23 +711,26 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   const blocks = {
     levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
-    range: { label: b.range.bands.length || b.range.pricedMove?.optionPriced ? "Priced range (options)" : "Estimated range (VIX)", sub: b.range.expiry && b.range.bands.length ? `${fullDate(b.range.expiry)} expiry` : null,
+    range: { label: b.range.bands.length || b.range.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: b.range.expiry && b.range.bands.length ? `option-priced, ${fullDate(b.range.expiry)}` : b.range.bands.length || b.range.pricedMove?.optionPriced ? "option-priced" : "from VIX",
       notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
       rows: b.range.bands.length ? b.range.bands.map((x) => ({ name: `Central ${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) })) : b.range.pricedMove ? [{ name: "One standard deviation", value: span(b.range.pricedMove.lo, b.range.pricedMove.hi) }] : [] },
-    trend: { label: "Trend", notRead: dead, rows: T.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
+    trend: { label: "Trend", sub: "against pivots and 13-bar averages", compact: true, notRead: dead, rows: T.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "above" || r.state === "up" ? "up" as const : r.state === "below" || r.state === "down" ? "down" as const : "muted" as const })) },
     walls: { label: "Walls", sub: wk ? `${DAY_SHORT[weekdayOf(wk.iso)]} ${fullDate(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left this week")}`),
       rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
   } satisfies Record<string, RailBlock>;
-  // The 16:9 card has room for three blocks with every row whole; the full picture adds the trend.
-  const rail: RailBlock[] = format === "full" ? [blocks.levels, blocks.range, blocks.trend, blocks.walls] : [blocks.levels, blocks.range, blocks.walls];
-  // One structure for every day (owner, Monday, December 14, 2026, 2:41 AM ET): above, chop zone, below, the event.
+  // Four blocks on both formats (review of #382: the owner's reference had the trend): the trend compact, two to a line.
+  const rail: RailBlock[] = [blocks.trend, blocks.levels, blocks.range, blocks.walls];
+  // One structure for every day (owner, Monday, December 14, 2026, 2:41 AM ET): up, the chop zone, down, the event.
   const cards: StripCard[] = b.days.map((d) => {
     const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
-    const ev = eventLine(d.events, b.eventsWhy, { short: true });
-    if (d.status === "closed") return { label, lines: [{ t: "Market closed" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted" }], muted: true };
-    if (d.status === "done") return { label, lines: d.bar ? [{ t: `Closed ${px(d.bar.close)}` }, { t: `Range ${span(d.bar.low, d.bar.high)}` }, { t: reachedLine(d, true) }, { t: ev, tone: "muted" }] : [{ t: "Session bar not posted yet" }, { t: ev, tone: "muted" }], muted: true };
-    return { label, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev), muted: !d.read || !!d.read.why };
+    const tag = d.status === "closed" ? null : earlyCloseTag(d.iso);
+    const ev: StripLine = { t: eventLine(d.events, b.eventsWhy, { short: true }), tone: "muted", kind: "event" };
+    if (d.status === "closed") return { label, lines: [{ t: "Market closed", label: "Closed", value: "Market closed", kind: "main", tone: "muted" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted", kind: "sub" }], muted: true };
+    if (d.status === "done") return { label, tag, lines: d.bar ? [{ t: `Closed ${px(d.bar.close)}`, label: "Close", value: px(d.bar.close), kind: "main" }, { t: `Range ${span(d.bar.low, d.bar.high)}`, label: "Range", value: span(d.bar.low, d.bar.high), kind: "main" }, { t: reachedLine(d, true), tone: "muted", kind: "sub" }, ev] : [{ t: "Session bar not posted yet", kind: "sub" }, ev], muted: true };
+    return { label, tag, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev.t), muted: !d.read || !!d.read.why };
   });
+  const ahead = b.days.filter((d) => d.status === "ahead");
+  const note = latestPivotsNote(ahead.map((d) => ({ name: DAY_SHORT[weekdayOf(d.iso)], latestAsOf: d.read?.latestAsOf })), "session");
   const closes = (b.chart?.candles ?? []).map((k) => ({ date: k.iso, close: k.c }));
   return {
     format, file: `batcave-spx-week-${b.mondayIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
@@ -706,7 +739,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
     chips: stateChips(b.state), sample: b.sample,
     chart: dead ? null : weekShareChart(b), chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.spot == null ? "Chart not read: no price read" : null,
     rail,
-    strip: { title: STRIP_TITLE_DAYS, cards: dead ? [] : cards, notRead: dead },
+    strip: { title: STRIP_TITLE_DAYS, cards: dead ? [] : cards, notRead: dead, note: dead ? null : note },
     ladders: dead || b.modelWhy ? [] : [ladderLine("Ladder up", p.ladders.up.map((r) => r.price)), ladderLine("Ladder down", p.ladders.down.map((r) => r.price))],
     mark: SHARE_MARK, notice: SHARE_NOTICE,
   };

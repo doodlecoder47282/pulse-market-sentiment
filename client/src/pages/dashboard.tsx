@@ -779,7 +779,8 @@ export default function Dashboard() {
             </ErrorBoundary>
 
             {/* Owner review, Sunday, December 20, 2026: one chart per view. The daily playbook repeated the chart with
-                other levels (R-M2; it stays on the Trade Desk), and the ML lab (R-M4) is empty: it is a card under
+                other levels (R-M2), so it is no longer drawn anywhere (client/src/components/DailyPlaybookChart.tsx is kept only
+                for the tests that read its source; the Trade Desk has its own playbook card), and the ML lab (R-M4) is empty: it is a card under
                 Customize, Add (models-ml-lab), off by default. */}
           </TabsContent>
 

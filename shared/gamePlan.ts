@@ -447,15 +447,19 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   ].filter(Boolean).join(" · ");
   const chips = chip ? [chip] : [];
   const tiles: GamePlanFace["tiles"] = [];
+  // Week, Month and 3M: each level beside the 0DTE view's own (R-M11), so the two sets read side by side; when the
+  // 0DTE read is missing the tile says so (review of #382: it showed nothing).
+  const t0 = p.view !== "daily" ? p.today ?? null : null;
+  // With no 0DTE read at all the hold tile says "0DTE not read" once for the three (the face's 40-word budget); one
+  // value missing from a read says "0DTE not read" on its own tile.
+  const tie = (v: number | null | undefined, lead = false) => (p.view === "daily" ? null : t0 && v != null && fin(v) ? `0DTE ${px(v)}` : t0 || lead ? "0DTE not read" : null);
   if (p.hold) {
     const side = holdSide(p);
     const place = holdPlace(p);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}`, tone: "hold" });
+    const t = tie(t0?.hold, true);
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}${t ? ` · ${t}` : ""}`, tone: "hold" });
     // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
-  } else tiles.push({ name: "Hold", value: "none", note: null, tone: "hold" });
-  // Week, Month and 3M: each level beside the 0DTE view's own (R-M11), so the two sets read side by side.
-  const t0 = p.view !== "daily" ? p.today ?? null : null;
-  const tie = (v: number | null | undefined) => (t0 && v != null && fin(v) ? `0DTE ${px(v)}` : null);
+  } else tiles.push({ name: "Hold", value: "none", note: tie(t0?.hold, true), tone: "hold" });
   tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: tie(t0?.ceiling), tone: "call" });
   tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: tie(t0?.floor), tone: "put" });
   // The move runs to the window's end, which the title already dates (Details give the date again).

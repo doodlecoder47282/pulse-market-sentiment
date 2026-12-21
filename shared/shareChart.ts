@@ -30,15 +30,17 @@ const dow = (iso: string) => DOW[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 /** An index level the way the desk writes it. */
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
 
-/** Share of the plot's width the real candles take; the rest is the projection. */
-export const PAST_SHARE = 0.56;
+/** Share of the plot's width the real candles take; the rest is the projection (review of #382: about 45/55, so the
+ *  bands, day ranges and paths have room). */
+export const PAST_SHARE = 0.45;
 /** Points sampled along each band's edge, in trading time. */
 export const BAND_SAMPLES = 32;
 
 export type LevelTone = "call" | "put" | "hold" | "pivot" | "pain" | "plain";
 /** solid: a level the model or the plan names (ceiling, floor, hold line); dashed: a dealer wall or max pain of one expiry; dotted: a pivot. */
 export type LevelStyle = "solid" | "dashed" | "dotted";
-export interface ShareLevel { name: string; price: number; tone: LevelTone; style: LevelStyle }
+/** `card`: a level the step cards name (a chop zone's edge, an Up or Down level): named first on the scale. */
+export interface ShareLevel { name: string; price: number; tone: LevelTone; style: LevelStyle; card?: boolean }
 export type CandleKind = "15-minute" | "daily" | "weekly";
 
 export interface ShareChartIn {
@@ -80,7 +82,7 @@ export interface ShareChart {
   nested: Array<{ x: number; label: string; lo: number; hi: number }>;
   routes: Array<{ kind: Route["kind"]; pts: Array<{ x: number; price: number }>; end: number; label: string }>;
   levels: ShareLevel[];
-  /** Levels named for the view that sit outside the drawn price range (listed under the chart, not drawn). */
+  /** Levels named for the view that sit far outside the drawn price range: tagged at the plot's top or bottom edge with an arrow, not drawn as lines. */
   offScale: ShareLevel[];
   spot: number;
   yMin: number; yMax: number;
@@ -95,17 +97,24 @@ export const ROUTE_NOTE = "Paths through model levels, not forecasts.";
 
 /** The plain label of a level at the right edge: "Call wall 7,150". */
 export const levelLabel = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
+/** An off-scale level's tag at the plot's edge: "Put wall 7,350 ↓". */
+export const edgeTag = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
 /** A band's edge labels at the end: "90% 7,250" and "90% 6,880". */
 export const bandLabels = (b: { coverage: number; lo: number; hi: number }) => [`${Math.round(b.coverage * 100)}% ${px(b.hi)}`, `${Math.round(b.coverage * 100)}% ${px(b.lo)}`];
 export const routeLabel = (r: { kind: Route["kind"]; end: number }) => `${ROUTE_NAME[r.kind]} ${px(r.end)}`;
 
-/** A candle's tick on the time axis, Eastern: "Dec 11" for a day or week; "10:30 AM" for an intraday bar, "Dec 14" where a new day starts. */
+/**
+ * A candle's tick on the time axis, Eastern: "Dec 11" for a day or week. For 15-minute candles one consistent clock
+ * (review of #382): the date where a session starts, then every second whole hour ("12 PM", "2 PM"); other bars get
+ * no tick ("").
+ */
 function candleTick(kind: CandleKind, c: { ms: number; iso: string }, prevIso: string | null): string {
   if (kind !== "15-minute") return md(c.iso);
   if (prevIso !== c.iso) return md(c.iso);
   const k = etClock(c.ms);
+  if (k.mm !== 0 || k.hh % 2) return "";
   const h = k.hh % 12 || 12;
-  return `${h}:${String(k.mm).padStart(2, "0")} ${k.hh < 12 ? "AM" : "PM"}`;
+  return `${h} ${k.hh < 12 ? "AM" : "PM"}`;
 }
 
 const closeOf = (iso: string) => sessionCloseMs(iso) ?? Date.parse(`${iso}T21:00:00Z`);
@@ -129,7 +138,7 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
 
   const cs = candles.map((c, k) => ({ x: slot * (k + 0.5), o: c.o, h: c.h, l: c.l, c: c.c }));
   const times: ShareChart["times"] = [];
-  candles.forEach((c, k) => times.push({ x: slot * (k + 0.5), text: candleTick(i.candleKind, c, k ? candles[k - 1].iso : null), future: false }));
+  candles.forEach((c, k) => { const text = candleTick(i.candleKind, c, k ? candles[k - 1].iso : null); if (text) times.push({ x: slot * (k + 0.5), text, future: false }); });
 
   // Bands: each edge at the end, opened from the price with the square root of trading time.
   const bands = (lateBands ? [] : i.bands).filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage).map((b) => ({
@@ -159,17 +168,22 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), endIso])].filter(inWindow).sort();
   for (const iso of futureIsos) times.push({ x: xAt(closeOf(iso)), text: `${dow(iso)} ${md(iso)}`, future: true });
 
-  // The price range: the candles, the widest band, the boxes, the routes and the price; levels inside it are drawn.
+  // The price range (review of #382: fit what matters): the candles, the widest band, the boxes, the routes and the
+  // price. A level a little past that (within an eighth of the span) widens it; a level farther out is not drawn on the
+  // plot but tagged at its edge ("Put wall 7,350" with an arrow), so it never leaves a fifth of the plot empty.
   const core = [i.spot, ...cs.flatMap((c) => [c.h, c.l]), ...bands.flatMap((b) => [b.lo, b.hi]), ...boxes.flatMap((b) => [b.lo, b.hi]),
-    ...nested.flatMap((n) => [n.lo, n.hi]), ...routes.map((r) => r.end)].filter(fin);
-  // The view's own plan levels (solid) are kept in range too: they are what the picture is about.
-  const own = i.levels.filter((l) => l.style === "solid").map((l) => l.price);
-  const lo0 = Math.min(...core, ...own), hi0 = Math.max(...core, ...own);
-  const pad = Math.max(1, (hi0 - lo0) * 0.05);
-  const sc = niceScale(lo0 - pad, hi0 + pad, 7);
-  const levels = i.levels.filter((l) => fin(l.price) && l.price >= sc.min && l.price <= sc.max);
-  const offScale = i.levels.filter((l) => fin(l.price) && !(l.price >= sc.min && l.price <= sc.max));
-  if (offScale.length) notes.push(`Outside the price range drawn: ${offScale.map(levelLabel).join(", ")}.`);
+    ...(stepBand ?? []).flatMap((b) => [b.lo, b.hi]), ...routes.map((r) => r.end)].filter(fin);
+  let lo0 = Math.min(...core), hi0 = Math.max(...core);
+  const reach = Math.max(1, (hi0 - lo0) * 0.125);
+  const near = i.levels.filter((l) => fin(l.price) && l.price >= lo0 - reach && l.price <= hi0 + reach).map((l) => l.price);
+  lo0 = Math.min(lo0, ...near); hi0 = Math.max(hi0, ...near);
+  const pad = Math.max(1, (hi0 - lo0) * 0.045);
+  const yMin = lo0 - pad, yMax = hi0 + pad;
+  const sc = niceScale(yMin, yMax, 6);
+  const ticks = sc.ticks.filter((t) => t >= yMin && t <= yMax);
+  const levels = i.levels.filter((l) => fin(l.price) && l.price >= yMin && l.price <= yMax);
+  const offScale = i.levels.filter((l) => fin(l.price) && !(l.price >= yMin && l.price <= yMax));
+  if (offScale.length) notes.push(`Outside the price range drawn, tagged at its edge: ${offScale.map(levelLabel).join(", ")}.`);
 
   const kindWord = i.candleKind === "15-minute" ? "15-minute candles" : i.candleKind === "daily" ? "Daily candles" : "Weekly candles";
   const legend = [
@@ -180,13 +194,13 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
     ...(routes.length ? [ROUTE_NOTE] : []),
     "Price now",
   ];
-  return { title: i.current, candleKind: i.candleKind, pastShare, candles: cs, slot, nowX, times, bands, stepBand, boxes, nested, routes, levels, offScale, spot: i.spot, yMin: sc.min, yMax: sc.max, ticks: sc.ticks, legend, notes };
+  return { title: i.current, candleKind: i.candleKind, pastShare, candles: cs, slot, nowX, times, bands, stepBand, boxes, nested, routes, levels, offScale, spot: i.spot, yMin, yMax, ticks, legend, notes };
 }
 
 /** Every string the chart can draw (the banned-word test and the scan read this). */
 export function shareChartTexts(c: ShareChart): string[] {
   return [c.title, ...c.times.map((t) => t.text), ...c.legend, ...c.notes, ...c.levels.map(levelLabel), ...c.bands.flatMap(bandLabels), ...c.routes.map((r) => r.label),
-    ...c.nested.map((n) => n.label), `Price now ${px(c.spot)}`, "Now", ...c.ticks.map((t) => px(t))].filter(Boolean);
+    ...c.nested.map((n) => n.label), `Price now ${px(c.spot)}`, "Now", ...c.ticks.map((t) => px(t)), ...c.offScale.map(edgeTag)].filter(Boolean);
 }
 
 /** Schwab daily bars as candles (the last `n` finished sessions before `beforeMs`). */
@@ -232,14 +246,33 @@ export function quarterHourCandles(bars: ReadonlyArray<{ t: number; o: number; h
 export type CardTone = "call" | "put" | "up" | "down" | "warn" | "muted" | "accent";
 export interface RailRow { name: string; value: string; note?: string | null; tone?: CardTone }
 /** A stat block: its label (upper case on the card), a short muted note on the same line (an expiry), and its rows. */
-export interface RailBlock { label: string; sub?: string | null; rows: RailRow[]; notRead: string | null }
+export interface RailBlock { label: string; sub?: string | null; rows: RailRow[]; notRead: string | null; /** Rows two to a line, name and a coloured value (the trend block). */ compact?: boolean }
 /**
  * One step of the bottom strip (a day, an hour of the session, a week, a month), one structure for all (owner, Monday,
  * December 14, 2026, 2:41 AM ET): Above to the range top, the chop zone, Below to the range bottom, then the step's event
  * on its own line; a step not read says why in the same place.
  */
-export interface StripLine { t: string; tone?: CardTone }
-export interface StripCard { label: string; lines: StripLine[]; muted: boolean }
+export interface StripLine {
+  /** The whole line in words (the scan, the banned-word test). */
+  t: string;
+  tone?: CardTone;
+  /** A main line is drawn as a short label and a large value ("UP 7,557 · 7,572"); a chop line the same, highlighted. */
+  label?: string; value?: string;
+  /** The value without its range edge, drawn when the whole value does not fit the card. */
+  valueShort?: string;
+  kind?: "main" | "chop" | "sub" | "event";
+}
+/** `tag`: a short mark beside the label ("1 PM close" on a half day). */
+export interface StripCard { label: string; tag?: string | null; lines: StripLine[]; muted: boolean }
+/** "1 PM close" when the session closes early (Thursday, December 24, 2026), else null. */
+export function earlyCloseTag(iso: string): string | null {
+  const c = sessionCloseMs(iso);
+  if (c == null) return null;
+  const k = etClock(c);
+  if (k.hh >= 16) return null;
+  const h = k.hh % 12 || 12;
+  return `${h}${k.mm ? `:${String(k.mm).padStart(2, "0")}` : ""} ${k.hh < 12 ? "AM" : "PM"} close`;
+}
 export type ShareFormat = "card" | "full";
 export const SHARE_FORMATS: Record<ShareFormat, { width: number; height: number; scale: number; out: [number, number] }> = {
   card: { width: 1200, height: 675, scale: 2, out: [2400, 1350] },
@@ -269,7 +302,8 @@ export interface ShareCardSpec {
   chart: ShareChart | null;
   chartNotRead: string | null;
   rail: RailBlock[];
-  strip: { title: string; cards: StripCard[]; notRead: string | null };
+  /** `note`: one line under the strip (which steps read the latest pivots because their prior period has not traded). */
+  strip: { title: string; cards: StripCard[]; notRead: string | null; note?: string | null };
   ladders: string[];
   mark: string;
   notice: string;
@@ -281,7 +315,7 @@ export function shareCardTexts(s: ShareCardSpec): string[] {
     s.ticker, s.price ?? "", s.change?.text ?? "", s.horizon, s.asOf, ...s.chips, s.sample ? "SAMPLE DATA" : "", s.chartNotRead ?? "",
     ...(s.chart ? shareChartTexts(s.chart) : []),
     ...s.rail.flatMap((b) => [b.label, b.sub ?? "", b.notRead ?? "", ...b.rows.flatMap((r) => [r.name, r.value, r.note ?? ""])]),
-    s.strip.title, s.strip.notRead ?? "", ...s.strip.cards.flatMap((c) => [c.label, ...c.lines.map((l) => l.t)]),
+    s.strip.title, s.strip.notRead ?? "", s.strip.note ?? "", ...s.strip.cards.flatMap((c) => [c.label, c.tag ?? "", ...c.lines.flatMap((l) => [l.t, l.label ?? "", l.value ?? ""])]),
     ...s.ladders, s.mark.toUpperCase(), s.notice,
   ].filter(Boolean);
 }

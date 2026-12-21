@@ -58,7 +58,9 @@ function inputs(nowMs = MON_1030, over: Partial<WeekBoardInputs> = {}): WeekBoar
 
 test("the title carries both full dates and the year; a week across New Year carries both years", () => {
   assert.equal(weekTitle("2026-12-14"), "SPX week of Monday, December 14 to Friday, December 18, 2026");
-  assert.equal(weekTitle("2026-12-28"), "SPX week of Monday, December 28, 2026 to Friday, January 1, 2027");
+  // To the week's last trading day (review of #382): New Year's Day and Christmas are Fridays in 2026.
+  assert.equal(weekTitle("2026-12-28"), "SPX week of Monday, December 28 to Thursday, December 31, 2026");
+  assert.equal(weekTitle("2026-12-21"), "SPX week of Monday, December 21 to Thursday, December 24, 2026");
   const b = buildWeekBoard(inputs());
   assert.equal(b.title, "SPX week of Monday, December 14 to Friday, December 18, 2026");
   assert.equal(b.mondayIso, "2026-12-14");
@@ -272,12 +274,12 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.equal(IMAGE_MARK, "Batcave");
   assert.equal(IMAGE_DISCLAIMER, "Not financial advice.");
   assert.equal(SHARE_NOTICE, "Schwab data · option-priced figures are not forecasts · Not financial advice.");
-  // The 16:9 card holds three rail blocks with every row whole; the full picture adds the trend.
-  assert.deepEqual(s.rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Walls"]);
-  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
+  // Both formats hold four rail blocks: the trend compact (review of #382), levels, priced range, walls.
+  assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
   assert.equal(s.strip.cards.length, 5);
   // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
-  for (const c of s.strip.cards) assert.deepEqual(c.lines.map((l) => l.t.split(/[ :]/)[0]).slice(0, 3), ["Upside", "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), ["Upside", "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
   assert.deepEqual(s.ladders.map((l) => l.split(" ").slice(0, 2).join(" ")), ["Ladder up", "Ladder down"]);
   // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
@@ -477,8 +479,8 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
     assert.deepEqual(b.range.bands, []);
     assert.equal(b.range.pricedMove, null);
     // The image: the plan rows, the ladders and the chart's ceiling, floor and hold line are left out and it says why.
-    assert.equal(spec.rail[0].notRead, `Not read: ${why}`, name);
     assert.equal(spec.rail[1].notRead, `Not read: ${why}`, name);
+    assert.equal(spec.rail[2].notRead, `Not read: ${why}`, name);
     assert.deepEqual(spec.ladders, []);
     assert.ok(!spec.chart!.levels.some((l) => /^(Ceiling|Floor|Hold line)$/.test(l.name)), `${name}: no plan level on the chart`);
     assert.equal(spec.chart!.bands.length, 0, `${name}: no ended week's bands`);
@@ -602,7 +604,9 @@ test("dates carry the year: a read from another day, the chart's wall tags, the 
   const spec = weekImageSpec(closed);
   const tags = spec.chart!.levels.map(levelLabel).filter((t) => /wall|Max pain/.test(t));
   assert.ok(tags.length >= 2, tags.join(" | "));
-  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 18, 2026 [\d,]+$/, t);
+  // The week's own expiry's walls, and a day's own where a day card names one: each with its full date.
+  assert.ok(tags.some((t) => /^(Call wall|Put wall|Max pain) Dec 18, 2026 /.test(t)), tags.join(" | "));
+  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 1[4-8], 2026 [\d,]+$/, t);
   // Every date written with a month name in any string of the board carries a year, or sits in a line that does.
   for (const s of weekBoardStrings(closed)) {
     if (!/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/.test(s)) continue;

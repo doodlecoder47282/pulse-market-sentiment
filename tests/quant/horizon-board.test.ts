@@ -187,20 +187,25 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
   for (const h of BOARD_HORIZONS) {
     const s = horizonImageSpec(buildHorizonBoard(inputs(h)));
     assert.equal(s.format, "card");
-    // The 16:9 card: levels, priced range and walls, every row whole; the full picture adds the trend.
-    assert.deepEqual(s.rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Walls"]);
-    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
-    // One structure for every step card: above, the chop zone, below, then the event on its own line.
+    // Both formats: the trend (compact, review of #382), levels, priced range and walls.
+    assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+    assert.equal(s.rail[0].compact, true);
+    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+    // One structure for every step card: Up, the chop zone (and its edges by name), Down, then the event on its own line.
     assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
     for (const c of s.strip.cards) {
-      assert.equal(c.lines.length, 4, c.lines.map((l) => l.t).join(" | "));
-      assert.match(c.lines[0].t, /^Upside/); assert.match(c.lines[1].t, /^(Chop zone|Range not read)/); assert.match(c.lines[2].t, /^Downside/);
+      const main = c.lines.filter((l) => l.kind === "main" || l.kind === "chop");
+      assert.deepEqual(main.map((l) => l.label), ["Up", "Chop", "Down"], c.lines.map((l) => l.t).join(" | "));
+      assert.match(main[0].t, /^Upside/); assert.match(main[1].t, /^Chop zone/); assert.match(main[2].t, /^Downside/);
+      assert.equal(c.lines[c.lines.length - 1].kind, "event");
+      // A chance always keeps its noun (review of #382: "· 30%").
+      for (const l of c.lines) assert.ok(!/\d%(?! close inside)/.test(l.t), l.t);
     }
     assert.equal(s.ticker, "SPX"); assert.equal(s.price, "7,066");
     assert.equal(s.notice, SHARE_NOTICE);
     assert.equal(s.ladders.length, 2);
     assert.ok(s.ladders.every((l) => /^Ladder (up|down) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
-    assert.match(s.rail[0].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
+    assert.match(s.rail[1].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
     const t = shareCardTexts(s);
     assert.ok(!t.some((x) => BANNED_WORDS_RE.test(x)), t.find((x) => BANNED_WORDS_RE.test(x)));
     assert.ok(/\d{4}/.test(s.horizon), s.horizon);
@@ -234,9 +239,10 @@ test("the Week image is the same share card: the week's candles, bands and day b
   assert.ok(s.chart && s.chart.candles.length === 10 && s.chart.bands.length === 3 && s.chart.boxes.length === 5);
   assert.ok(s.chart.levels.some((l) => l.name === "Call wall Dec 18, 2026" && l.tone === "call" && l.style === "dashed"));
   assert.equal(s.strip.cards.length, 5);
-  assert.equal(s.rail.length, 3);
+  assert.equal(s.rail.length, 4);
   assert.equal(weekImageSpec(buildWeekBoard(wi), "full").rail.length, 4);
-  assert.deepEqual(s.strip.cards[0].lines.map((l) => l.t.split(/[ :]/)[0]), ["Upside", "Chop", "Downside", "No"]);
+  assert.deepEqual(s.strip.cards[0].lines.filter((l) => l.label).map((l) => l.label), ["Up", "Chop", "Down"]);
+  assert.equal(s.strip.cards[0].lines[s.strip.cards[0].lines.length - 1].t, "No scheduled event");
 });
 
 test("the gatherer: one chain read for every expiry, each part fails on its own with a plain reason, nothing filled in", async () => {
@@ -301,15 +307,62 @@ test("registry: every horizon card is a registered Models card with a short titl
   for (const f of ["client/src/components/models/HorizonBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx", "client/src/lib/shareCardImage.ts"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
 });
 
-test("every period names a chop zone at the price's nearest levels, even when its own range holds none (owner, Monday, December 14, 2026, 2:41 AM ET)", async () => {
-  const { periodRead, readLines, readShort } = await import("../../shared/periodRead");
-  const levels = [{ name: "Day pivot", price: 7530 }, { name: "R1", price: 7580 }, { name: "Ceiling", price: 7600 }];
+test("a period's chop zone lies inside its own range and names its edges; no empty span; ladder levels read (review of #382)", async () => {
+  const { periodRead, readLines, readShort, stepLines, edgeShown, latestPivotsNote } = await import("../../shared/periodRead");
+  const levels = [{ name: "Pivot", price: 7530 }, { name: "R1", price: 7580 }, { name: "Ceiling", price: 7600 }];
+  // The hour's narrow range holds no level: no zone past the range, said plainly (never a zone that contradicts Upside).
   const r = periodRead({ spot: 7552, levels, range: { lo: 7545, hi: 7562 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
   assert.deepEqual([r.up.length, r.down.length], [0, 0], "no level inside the hour's narrow range");
-  assert.deepEqual(r.chop && [r.chop.lo, r.chop.hi, r.chop.loName, r.chop.hiName], [7530, 7580, "Day pivot", "R1"]);
-  assert.equal(readLines(r).chop, "Chop zone 7,530–7,580 (Day pivot to R1)");
+  assert.equal(r.chop, null);
+  assert.equal(readShort(r).chop, "Chop zone: none inside the range");
   assert.equal(readLines(r).above, "Upside: no level before the range top 7,562");
-  // The range edge is not repeated when the last level listed is that edge.
-  const e = periodRead({ spot: 7552, levels, range: { lo: 7500, hi: 7600 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
-  assert.equal(readShort(e).above, "Upside 7,580, 7,600");
+  // With the plan's ladder levels (Prior-day high 7,557, Second pin 7,572) the same hour reads them.
+  const lad = [...levels, { name: "Prior-day high", price: 7557 }, { name: "Second pin", price: 7572 }];
+  const r2 = periodRead({ spot: 7552, levels: lad, range: { lo: 7520, hi: 7562 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
+  assert.deepEqual(r2.up.map((l) => l.price), [7557]);
+  assert.deepEqual(r2.chop && [r2.chop.lo, r2.chop.hi], [7530, 7557]);
+  assert.equal(readShort(r2).chop, "Chop zone 7,530–7,557 (pivot to prior-day high)");
+  // The range edge is hidden when within 3 points or a tenth of the half-range of the last level listed.
+  const e = periodRead({ spot: 7552, levels, range: { lo: 7500, hi: 7581 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
+  assert.equal(readShort(e).above, "Upside 7,580");
+  assert.equal(edgeShown([{ name: "R1", price: 7580 }], 7581, 7500, 7600), false);
+  assert.equal(edgeShown([{ name: "R1", price: 7580 }], 7640, 7500, 7640), true);
+  // A chance keeps its noun.
+  const cdf = { expiry: "2026-12-21", points: [{ k: 7400, p: 0 }, { k: 7700, p: 1 }] };
+  const o = periodRead({ spot: 7552, levels, range: { lo: 7500, hi: 7600 }, cdf, expiryIso: "2026-12-21", levelsFrom: "x" });
+  assert.match(readShort(o).chop, /, \d+% close inside$/);
+  assert.ok(stepLines(o, null, "No scheduled event").some((l) => /^pivot to R1 · \d+% close inside$/.test(l.t)));
+  // Later steps whose prior period has not traded say so in one line.
+  assert.equal(latestPivotsNote([{ name: "Mon", latestAsOf: null }, { name: "Tue", latestAsOf: "2026-12-21" }, { name: "Wed", latestAsOf: "2026-12-21" }, { name: "Thu", latestAsOf: "2026-12-21" }], "session"), "Tue–Thu use Monday's pivots until each prior session trades");
+  assert.equal(latestPivotsNote([{ name: "Mon", latestAsOf: null }], "session"), null);
+});
+
+test("Christmas week: the header ends on the last trading day, the half day is marked, a finished day says whose levels (review of #382)", async () => {
+  const { earlyCloseTag } = await import("../../shared/shareChart");
+  const { weekSpan, reachedLine } = await import("../../shared/weekBoard");
+  assert.equal(earlyCloseTag("2026-12-24"), "1 PM close");
+  assert.equal(earlyCloseTag("2026-12-23"), null);
+  assert.equal(weekSpan("2026-12-21"), "Dec 21–24, 2026");
+  assert.equal(weekSpan("2026-12-14"), "Dec 14–18, 2026");
+  const bar = { open: 7500, high: 7560, low: 7490, close: 7552 };
+  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }, true), "Reached Ceiling (today's levels)");
+  assert.equal(reachedLine({ bar, reached: [{ name: "Ceiling", price: 7550 }] }), "Reached Ceiling 7,550, against today's levels");
+});
+
+test("the share chart fits the candles, the 90% band and the levels near them; a far level is an edge tag, never stretching the scale (review of #382)", () => {
+  const b = buildHorizonBoard(inputs("daily"));
+  const c = b.chart!;
+  const core = [...c.candles.flatMap((k) => [k.h, k.l]), ...c.bands.flatMap((x) => [x.lo, x.hi])];
+  const lo = Math.min(...core), hi = Math.max(...core);
+  // The scale hugs what matters: at most an eighth of the span plus a small pad past it on either side.
+  assert.ok(c.yMin >= lo - (hi - lo) * 0.25 && c.yMax <= hi + (hi - lo) * 0.25, `${c.yMin}..${c.yMax} for ${lo}..${hi}`);
+  for (const l of c.levels) assert.ok(l.price >= c.yMin && l.price <= c.yMax, l.name);
+  for (const l of c.offScale) assert.ok(l.price < c.yMin || l.price > c.yMax, l.name);
+  // The candles take about 45% of the width, the projection the rest.
+  assert.equal(c.nowX, 0.45);
+  // One clock on the 0DTE axis: a date where a session starts, else whole even hours.
+  for (const t of c.times.filter((x) => !x.future)) assert.match(t.text, /^([A-Z][a-z]{2} \d{1,2}|\d{1,2} (AM|PM))$/, t.text);
+  // Every level a step card names is drawn on the chart (or tagged at its edge).
+  const drawn = [...c.levels, ...c.offScale].map((l) => Math.round(l.price));
+  for (const card of b.periods.cards) if (card.read?.chop) for (const v of [card.read.chop.lo, card.read.chop.hi]) assert.ok(drawn.includes(Math.round(v)), `chop edge ${v}`);
 });
