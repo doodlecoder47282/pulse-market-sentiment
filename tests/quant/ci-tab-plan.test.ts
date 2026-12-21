@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W11", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -190,7 +190,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // default against it (HMDI-3 part 2: the default as before), Part W5, which measures the Models tab's (part 3), and
   // Part W7, which measures the Heatseeker tab's (part 4), and Part W8, which measures the Trade Desk tab's (part 5).
   // Part X is served it only when the glass itself changed (below).
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3", "W5", "W7", "W8"].includes(x)), `${s.shard} base_demo`);
+  // Part W11 (flow you can read) takes its before pictures from it.
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3", "W5", "W7", "W8", "W11"].includes(x)), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -227,7 +228,8 @@ test("Part C6 (the Chart tab's Active Flow section) has its own shard and its wo
   }
   const scan = src("tests/ux/phone-layout-scan.mjs");
   for (const g of ["chart active flow at ${vp.width}px (${st})", "chart active flow card ${id} at", "chart active flow sample rows at ${vp.width}px", "chart active flow Copy for AI at ${vp.width}px"]) assert.ok(scan.includes(g), `scan prints: ${g}`);
-  assert.match(scan, /const FLOW_CARDS = \["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"\];/);
+  // The structures card replaced "Spreads still open" (flow you can read).
+  assert.match(scan, /const FLOW_CARDS = \["chart-flow-alerts", "chart-flow-whales", "chart-flow-structures", "chart-flow-darkpool"\];/);
 });
 
 // Part H (Heatseeker in the session, 2026-12-14) measures on a sample server whose clock is moved into the session
@@ -293,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];'), "W3, W5, W6, W7, W8 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W11", "H", "I", "X"];'), "W3, W5, W6, W7, W8, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
   // for the wide widths (HMDI-5).
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
@@ -315,7 +317,7 @@ test("the phone scan refuses a part it does not know", () => {
   // W3: one line per width for the Chart stack, and the Add to a board, overlays and Copy for AI lines.
   assert.ok(scan.includes("customize chart at ${width}px") && scan.includes("customize chart overlays after collapse at ${width}px") && scan.includes("customize chart add to a board at ${width}px"), "the W3 lines");
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W3,*)"), "the workflow checks the W3 lines");
-  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,W8,*|*,X,*)'), "the base build is served for W3, W5, W7, W8 and X");
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,W8,*|*,W11,*|*,X,*)'), "the base build is served for W3, W5, W7, W8, W11 and X");
   // Part X (the liquid glass as before, without :has()) has its own shard with the base build, and the workflow checks
   // one line per tab and width.
   // Part X gates on the head alone, on every push. The base build is served for it (and compared, printed, not gated)
@@ -362,6 +364,13 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W8,*)"), "the workflow checks the W8 lines");
   for (const l of ["customize tradedesk at ${w}px:", "customize tradedesk keeps card state at ${w}px:", "customize tradedesk copy for AI at ${w}px:", "customize tradedesk copy for AI, every section open at ${w}px:", "customize tradedesk collapsed card reads at ${w}px:", "customize tradedesk add to a board at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["customize tradedesk at ${width}px", "customize tradedesk keeps card state at ${width}px:", "customize tradedesk copy for AI at ${width}px:", "customize tradedesk copy for AI, every section open at ${width}px:", "customize tradedesk collapsed card reads at ${width}px:", "customize tradedesk add to a board at ${width}px"]) assert.ok(scan.includes(l), l);
+  // W11 (flow you can read): its own shard with the base build served for the before pictures, three lines per width
+  // and the phone rows line.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-flow-read" && x.scan_parts === "W11" && x.base_demo === "1"));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W11,*)"), "the workflow checks the W11 lines");
+  for (const l of ["flow read workspace at ${w}px:", "flow read big orders at ${w}px:", "flow read active flow at ${w}px:", "flow read copy for AI at ${w}px:", "flow read alerts abnormal at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
+  for (const l of ["flow read workspace at ${width}px:", "flow read big orders at ${width}px:", "flow read active flow at ${width}px:", "flow read copy for AI at ${width}px:", "flow read options flow rows at 390px:", "flow read alerts abnormal at ${width}px:"]) assert.ok(scan.includes(l), l);
+  assert.ok(wf.includes("'flow read options flow rows at 390px:'"));
   for (const l of ["customize heatseeker path link on a collapsed card at 1024px", "customize heatseeker path link on a hidden card at 1024px", "customize tradedesk ladder link on a collapsed card at 1024px", "customize tradedesk ladder link on a hidden card at 1024px"]) assert.ok(wf.includes(`'${l}:'`), l);
   assert.ok(scan.includes("const label = `customize ${name} on a ${mode} card at 1024px`;") && scan.includes('"heatseeker path link"') && scan.includes('"tradedesk ladder link"'), "the scan prints the four link lines");
   assert.ok(wf.includes('for w in 390 1024 1920; do for l in "customize chart at ${w}px:"'), "each width");

@@ -8,6 +8,9 @@ import { desc, eq } from "drizzle-orm";
 const sqlite = new Database(mainDbPath());
 export { sqlite };
 sqlite.pragma("journal_mode = WAL");
+// After a checkpoint the WAL is cut back to at most 64 MB (it otherwise keeps its largest size, e.g. after a big
+// prune); server/volRecord.ts also checkpoints after the daily chunked prune.
+sqlite.pragma("journal_size_limit = 67108864");
 
 // Create tables if they don't exist
 sqlite.exec(`

@@ -120,8 +120,14 @@ const COMPONENTS: Record<string, PanelComponent> = {
   // (aiTab "Workspace"); in the Chart tab's stack, the tab's own (chart/ChartDeskPanels.tsx).
   "net-premium": panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartNetPremiumPanel"),
   "flow-tide": panel(() => import("@/components/panels/FlowTidePanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  // The Mag 7's own net call and put premium (the Flow Tide reader on the seven alone, /api/flow-tide?set=mag7).
+  "mag7-flow": panel(() => import("@/components/panels/Mag7FlowPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
   "contract-chart": panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartContractPanel"),
   watchlist: panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartWatchlistPanel"),
+  // Structures: the board ticker's inferred two-leg structures (the Active Flow reader, /api/flow/structures).
+  "flow-structures": panel(() => import("@/components/panels/StructuresPanel"), (p) => ({ ...p })),
+  // Big orders: every expiry, every scanned ticker, a ticker search (/api/flow/big-orders).
+  "flow-big-orders": panel(() => import("@/components/panels/BigOrdersPanel"), (p) => ({ ...p })),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(
