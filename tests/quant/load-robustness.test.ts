@@ -65,7 +65,8 @@ test("client poll pacing: live in the session, slower in extended hours, five mi
 
 test("wiring: cache sweep on write, killbox seeder through the shared ladder, 0DTE tracker makes no off-hours request, panels paced", () => {
   const sw = readFileSync(new URL("../../server/schwab.ts", import.meta.url), "utf8");
-  assert.match(sw, /if \(ttl > 0\) _cache\.set\(cacheKey, \{ data, fetchedAt, expiresAt: fetchedAt \+ ttl, fingerprint, kind \}\);\s*if \(fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS\) sweepSchwabCache\(fetchedAt\);/);
+  // The entry is cached at once; its fingerprint is worked out a turn later unless a receipt reader waits for it (Dec 20, 2026).
+  assert.match(sw, /const entry: CacheEntry \| null = ttl > 0 \? \{ data, fetchedAt, expiresAt: fetchedAt \+ ttl, fingerprint, kind \} : null;\s*if \(entry\) _cache\.set\(cacheKey, entry\);[\s\S]{0,400}?\}\);\s*if \(fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS\) sweepSchwabCache\(fetchedAt\);/);
   assert.match(sw, /if \(cacheEntryUnservable\(e\.kind, e\.fetchedAt, nowMs, settled\)\) \{ _cache\.delete\(k\); n\+\+; \}/);
   assert.match(sw, /cacheEvictedTotal: _cacheEvicted,/);
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");

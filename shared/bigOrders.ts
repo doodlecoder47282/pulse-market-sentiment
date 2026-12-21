@@ -430,3 +430,44 @@ export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly s
   }
   return null;
 }
+
+// ── Horizons (owner review, Dec 20, 2026, R-S6, R-C8, R-W5) ──────────────────────────────────────────────────────
+// "The biggest structures and big orders per horizon: this week, this month, this year, beyond." Days to expiry from
+// the session the order was flagged, so a group never mixes a 2-day order with a 2-year one.
+
+export type Horizon = "week" | "month" | "year" | "beyond";
+export const HORIZONS: ReadonlyArray<{ id: Horizon; label: string; fromDte: number; toDte: number | null }> = [
+  { id: "week", label: "This week", fromDte: 0, toDte: 7 },
+  { id: "month", label: "This month", fromDte: 8, toDte: 31 },
+  { id: "year", label: "This year", fromDte: 32, toDte: 365 },
+  { id: "beyond", label: "Beyond a year", fromDte: 366, toDte: null },
+];
+export function horizonOf(dte: number): Horizon {
+  for (const h of HORIZONS) if (dte >= h.fromDte && (h.toDte == null || dte <= h.toDte)) return h.id;
+  return "week";
+}
+const addDaysIso = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** The horizon's expiries from the session day: "Dec 20 – Dec 27, 2026"; the last one "after Dec 20, 2027". */
+export function horizonSpan(h: Horizon, day: string): string {
+  const x = HORIZONS.find((y) => y.id === h)!;
+  if (x.toDte == null) return `after ${fullDate(addDaysIso(day, x.fromDte - 1))}`;
+  const from = addDaysIso(day, x.fromDte), to = addDaysIso(day, x.toDte);
+  const md = (d: string) => fullDate(d).replace(/, \d{4}$/, "");
+  return from.slice(0, 4) === to.slice(0, 4) ? `${md(from)} – ${fullDate(to)}` : `${fullDate(from)} – ${fullDate(to)}`;
+}
+
+export interface HorizonGroup<S> { id: Horizon; label: string; span: string; orders: BigOrder[]; structures: S[]; count: number; premium: number }
+
+/**
+ * The orders and structures in each horizon, biggest first, `per` of each kept per horizon; empty horizons are kept
+ * (with count 0) so the card can say "none". A structure goes by its latest leg's expiry.
+ */
+export function byHorizon<S extends { legs: ReadonlyArray<{ expiry: string }>; dollars: number | null }>(orders: readonly BigOrder[], structures: readonly S[], day: string, per = 3): Array<HorizonGroup<S>> {
+  const t = Date.parse(`${day}T12:00:00Z`);
+  const dteOf = (e: string) => Math.round((Date.parse(`${e}T12:00:00Z`) - t) / 86_400_000);
+  return HORIZONS.map((h) => {
+    const os = orders.filter((o) => horizonOf(o.dte) === h.id).slice().sort(rankOrders);
+    const ss = structures.filter((s) => horizonOf(Math.max(...s.legs.map((l) => dteOf(l.expiry)))) === h.id).slice().sort((a, b) => (b.dollars ?? 0) - (a.dollars ?? 0));
+    return { id: h.id, label: h.label, span: horizonSpan(h.id, day), orders: os.slice(0, per), structures: ss.slice(0, per), count: os.length, premium: os.reduce((a, o) => a + o.premium, 0) };
+  });
+}

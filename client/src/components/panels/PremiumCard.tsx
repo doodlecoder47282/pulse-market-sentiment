@@ -90,13 +90,13 @@ function TideBySymbol({ rows, id }: { rows: NonNullable<NetPremiumResponse["bySy
   );
 }
 
-function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market" }: PanelProps & { kind: "ticker" | "tide"; aiTab: string; set?: "market" | "mag7" }) {
   const [range, setRange] = useState<PremiumRange>("1D");
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
   const symbol = kind === "tide" ? null : (ticker || "SPY").toUpperCase();
-  const url = kind === "tide" ? `/api/flow-tide?range=${range}` : `/api/net-premium?symbol=${encodeURIComponent(symbol!)}&range=${range}`;
+  const url = kind === "tide" ? `/api/flow-tide?range=${range}${set === "mag7" ? "&set=mag7" : ""}` : `/api/net-premium?symbol=${encodeURIComponent(symbol!)}&range=${range}`;
   const q = useQuery<NetPremiumResponse>({
-    queryKey: kind === "tide" ? ["/api/flow-tide", range] : ["/api/net-premium", symbol, range],
+    queryKey: kind === "tide" ? ["/api/flow-tide", range, set] : ["/api/net-premium", symbol, range],
     queryFn: async () => (await apiRequest("GET", url)).json(),
     // The record grows every five minutes at most: a minute's pace in the session, paused off screen.
     refetchInterval: visible ? livePoll(60_000) : false,
@@ -132,8 +132,8 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
 
   const chip = r ? premiumChip(r) : { text: "reading the record", tone: "quiet" as const };
   const t = r?.rollup ?? null;
-  const id = `${instanceId}-${kind === "tide" ? "flow-tide" : "net-premium"}`;
-  const title = kind === "tide" ? "Flow Tide" : "Net premium";
+  const id = `${instanceId}-${kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"}`;
+  const title = kind === "tide" ? (set === "mag7" ? "Mag 7 flow" : "Flow Tide") : "Net premium";
   const tideSet = kind === "tide" ? r?.symbols ?? [] : [];
   const lines = r ? premiumDetailLines(r, tideSet) : [];
   const state = !r ? "loading" : r.state;
@@ -145,7 +145,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
   const readText = r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
 
   return (
-    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · Flow Tide` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
+    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · ${title}` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={symbol ? <span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span> : null}
       controls={<Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" />}>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -213,7 +213,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
 
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
         aiExtra={kind === "tide" && r?.bySymbol?.length ? r.bySymbol.map((b) => `By ticker, ${b.symbol.replace(/^\$/, "")}: net call ${usdShort(b.netCall, true)}, net put ${usdShort(b.netPut, true)}, of ${usdShort(b.total)} premium added`) : undefined}
-        ai={{ title: kind === "tide" ? "Flow Tide (market-wide net option premium)" : `Net premium · ${symbol}`, read: readText,
+        ai={{ title: kind === "tide" ? (set === "mag7" ? "Mag 7 flow (net option premium of the seven, summed)" : "Flow Tide (market-wide net option premium)") : `Net premium · ${symbol}`, read: readText,
           readAt: r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
           states: [chip.text, "estimate", ...(r?.missing.length ? [`not read: ${r.missing.join(", ")}`] : [])],
           figures: t ? [
@@ -228,6 +228,6 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
 }
 
 /** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
-export default function PremiumCard(props: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+export default function PremiumCard(props: PanelProps & { kind: "ticker" | "tide"; aiTab: string; set?: "market" | "mag7" }) {
   return <ErrorBoundary compact label={props.kind === "tide" ? "Flow Tide" : "Net premium"}><PremiumCardInner {...props} /></ErrorBoundary>;
 }

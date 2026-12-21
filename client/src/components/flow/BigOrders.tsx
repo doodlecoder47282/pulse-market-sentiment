@@ -13,7 +13,7 @@ import CardDetails from "@/components/CardDetails";
 import { fullDate } from "@shared/fullDate";
 import { etTimeLabel } from "@shared/etTime";
 import {
-  BIG_RULES, BUCKET_LABEL, DTE_BUCKETS, bigDetailLines, coverageLine, oiNextText, orderLine, premiumText, ruleNames,
+  BIG_RULES, BUCKET_LABEL, DTE_BUCKETS, bigDetailLines, byHorizon, coverageLine, oiNextText, orderLine, premiumText, ruleNames,
   type BigOrder, type BigOrdersResponse, type DteBucket,
 } from "@shared/bigOrders";
 import { structureLine } from "@shared/structures";
@@ -41,9 +41,9 @@ const bucketCounts = (rows: readonly BigOrder[]) => {
   return m;
 };
 
-function OrderRow({ o, max, watched, showSymbol }: { o: BigOrder; max: number; watched: Set<string>; showSymbol: boolean }) {
+function OrderRow({ o, max, watched, showSymbol, horizon }: { o: BigOrder; max: number; watched: Set<string>; showSymbol: boolean; horizon?: string }) {
   return (
-    <li className="bc-big min-w-0" data-testid="big-orders-row" data-bucket={o.bucket} data-side={o.side} data-premium={Math.round(o.premium)} data-rules={o.rules.map((h) => h.id).join(",")} aria-label={orderLine(o)}>
+    <li className="bc-big min-w-0" data-testid="big-orders-row" data-horizon={horizon ?? ""} data-bucket={o.bucket} data-side={o.side} data-premium={Math.round(o.premium)} data-rules={o.rules.map((h) => h.id).join(",")} aria-label={orderLine(o)}>
       <div className="flex min-w-0 items-center gap-2">
         {showSymbol && <span className="w-[3.25rem] flex-none truncate text-[13px] font-semibold text-foreground" data-testid="big-orders-symbol">{o.symbol}</span>}
         <ContractChip symbol={o.symbol} type={o.type} strike={o.strike} expiry={o.expiry} spot={o.spot} watched={watched} today={o.day} shortOnPhone testId="contract-chip" />
@@ -68,6 +68,9 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
 }) {
   const watched = useWatched();
   const [off, setOff] = useState<ReadonlySet<DteBucket>>(new Set());
+  // By horizon is the default (owner review, Dec 20, 2026, R-S6, R-C8, R-W5): the biggest orders and spreads this week,
+  // this month, this year and beyond; Ranked is every order by premium.
+  const [view, setView] = useState<"horizon" | "ranked">("horizon");
   const [draft, setDraft] = useState(search?.value ?? "");
   const lastMode = data.rows.length === 0 && !!data.last?.rows.length;
   const all = lastMode ? data.last!.rows : data.rows;
@@ -75,6 +78,11 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
   const rows = all.filter((o) => !off.has(o.bucket));
   const max = rows.reduce((m, o) => Math.max(m, o.premium), 0);
   const structs = data.structures.filter((s) => s.face);
+  const per = face > 5 ? 3 : 2;
+  const groups = useMemo(() => byHorizon(rows, structs, lastMode ? data.last!.day : data.day, per), [rows, structs, lastMode, data, per]);
+  // Details holds what the face does not: past the face in Ranked, past each horizon's few in By horizon.
+  const shownIds = new Set(view === "horizon" ? groups.flatMap((g) => g.orders.map((o) => o.id)) : rows.slice(0, face).map((o) => o.id));
+  const more = rows.filter((o) => !shownIds.has(o.id)).slice(0, 60);
   const cover = coverageLine(data.coverage, data.sample);
   const readAt = `${fullDate(data.day)}, ${etTimeLabel(data.asOfMs)}`;
   const toggle = (b: DteBucket) => setOff((cur) => { const n = new Set(cur); if (n.has(b)) n.delete(b); else n.add(b); return n; });
@@ -109,7 +117,33 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
         )}
       </div>
       {lastMode && <p className="text-[12px] text-muted-foreground" data-testid="big-orders-last-label">None today yet. Last session, {fullDate(data.last!.day)}, with the next day's open interest:</p>}
-      {rows.length ? (
+      <div className="flex items-center gap-1" role="group" aria-label="Order of the list" data-testid="big-orders-view">
+        {([["horizon", "By horizon"], ["ranked", "Ranked"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} data-testid={`big-orders-view-${k}`}
+            className={`min-h-[44px] rounded-md border px-3 text-[12px] lg:min-h-[30px] ${view === k ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}>{label}</button>
+        ))}
+      </div>
+      {rows.length && view === "horizon" ? (
+        <div className="space-y-3" data-testid="big-orders-horizons">
+          {groups.map((g) => (
+            <section key={g.id} className="bc-horizon space-y-1.5" data-testid={`big-orders-horizon-${g.id}`} data-count={g.count} aria-label={`${g.label}, ${g.span}`}>
+              <header className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border/30 pb-1">
+                <span className="min-w-0 truncate">
+                  <span className="text-[13px] font-semibold text-foreground">{g.label}</span>
+                  <span className="ml-1.5 text-[11px] tabular-nums text-muted-foreground">{g.span}</span>
+                </span>
+                <span className="flex-none text-[12px] tabular-nums text-muted-foreground">{g.count ? `${g.count} · ${premiumText(g.premium)}` : "none"}</span>
+              </header>
+              {g.orders.length > 0 && (
+                <ol className="space-y-2.5">
+                  {g.orders.map((o) => <OrderRow key={o.id} o={o} max={max} watched={watched} showSymbol={showSymbol} horizon={g.id} />)}
+                </ol>
+              )}
+              {g.structures.length > 0 && <StructuresList rows={g.structures} testId={`big-orders-structures-${g.id}`} />}
+            </section>
+          ))}
+        </div>
+      ) : rows.length ? (
         <ol className="space-y-2.5" data-testid="big-orders-list">
           {rows.slice(0, face).map((o) => <OrderRow key={o.id} o={o} max={max} watched={watched} showSymbol={showSymbol} />)}
         </ol>
@@ -118,7 +152,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
           {data.state === "not_read" ? `Not read (${data.reason ?? "no reason given"}).` : all.length ? "None in the expiries shown." : `None flagged${data.symbol ? ` on ${data.symbol}` : ""} today.`}
         </p>
       )}
-      {structs.length > 0 && (
+      {structs.length > 0 && view === "ranked" && (
         <div className="space-y-1.5" data-testid="big-orders-structures-block">
           <p className="text-[12px] text-muted-foreground">Spreads among these, every expiry · inferred</p>
           <StructuresList rows={structs.slice(0, 2)} testId="big-orders-structures" />
@@ -137,16 +171,17 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
         }}
         aiExtra={[
           `Coverage: ${data.coverage.readToday} of ${data.coverage.tickers} tickers read today, ${count(data.coverage.contracts)} contracts on ${count(data.coverage.expiries)} expiries in the latest reads; on screen: ${data.coverage.onScreen.join(", ") || "none"}; scanner ${data.coverage.requestsLastMin} of ${data.coverage.budgetPerMin} requests in the last minute.`,
+          ...groups.map((g) => `Horizon ${g.label} (${g.span}): ${g.count} order${g.count === 1 ? "" : "s"}, ${premiumText(g.premium)}${g.orders[0] ? `; largest ${orderLine(g.orders[0])}` : ""}${g.structures[0] ? `; largest spread ${structureLine(g.structures[0])}` : ""}.`),
           ...rows.map((o) => `Big order: ${orderLine(o)}`),
           ...data.structures.map((s) => `Structure${s.face ? "" : " (Details only)"}: ${structureLine(s)}`),
         ]}
       >
-        {rows.length > face && (
+        {more.length > 0 && (
           <ol className="space-y-2.5" data-testid="big-orders-more">
-            {rows.slice(face, 60).map((o) => <OrderRow key={o.id} o={o} max={max} watched={watched} showSymbol={showSymbol} />)}
+            {more.map((o) => <OrderRow key={o.id} o={o} max={max} watched={watched} showSymbol={showSymbol} />)}
           </ol>
         )}
-        {structs.length > 2 && <StructuresList rows={structs.slice(2)} testId="big-orders-structures-more" />}
+        {view === "ranked" && structs.length > 2 && <StructuresList rows={structs.slice(2)} testId="big-orders-structures-more" />}
       </CardDetails>
     </div>
   );

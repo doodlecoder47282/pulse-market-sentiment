@@ -23,6 +23,8 @@ test("the far windows start where the near ladder ends, leave no gap, and the pa
   const worst = flowPassRequests(3, chainLadderSegments(FLOW_NEAR_DTE).length);
   // One pass with nothing cached, against 100 requests a minute shared with the whole terminal.
   assert.ok(worst <= 25, `worst case ${worst}`);
+  // To the last listed expiry: SPY lists about three years out (Dec 2029 from Dec 2026).
+  assert.ok(FLOW_FAR_WINDOWS[FLOW_FAR_WINDOWS.length - 1].toDte >= 3 * 365 + 30);
 });
 
 test("flow coverage asks for the widest band at any tenor, and says when the strike cap cut it", () => {

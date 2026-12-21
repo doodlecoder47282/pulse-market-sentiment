@@ -22,7 +22,7 @@ import {
   type CoveragePart, type NetPremiumResponse, type PremiumAgg, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
 } from "../shared/netPremium";
 import { lastRecordedReadMs } from "./contractVolume";
-import { FLOW_TIDE_SYMBOLS } from "./flow";
+import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
 
@@ -74,9 +74,9 @@ function freshnessOf(latestDay: string | null, lastReadMs: number | null, nowMs:
   return lastReadMs != null && nowMs - lastReadMs <= LIVE_MAX_AGE_MS ? "live" : "stale";
 }
 
-function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly string[], range: PremiumRange, nowMs: number): NetPremiumResponse {
+function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly string[], range: PremiumRange, nowMs: number, tidePrice = "SPY"): NetPremiumResponse {
   const maxDte = kind === "tide" ? TIDE_MAX_DTE : null;
-  const priceSymbol = kind === "tide" ? "SPY" : symbol!;
+  const priceSymbol = kind === "tide" ? tidePrice : symbol!;
   const base = { kind, symbol, symbols: [...symbols], range, asOfMs: nowMs, maxDte, priceSymbol };
   const sample = isDemo();
   let held: string[];
@@ -153,7 +153,8 @@ export function netPremium(symbol: string, range: PremiumRange, nowMs = Date.now
   return cached(`t|${symbol}|${range}`, nowMs, () => build("ticker", symbol, [symbol], range, nowMs));
 }
 
-export function flowTide(range: PremiumRange, nowMs = Date.now()): NetPremiumResponse {
+export function flowTide(range: PremiumRange, nowMs = Date.now(), set: "market" | "mag7" = "market"): NetPremiumResponse {
+  if (set === "mag7") return cached(`tide-mag7|${range}`, nowMs, () => ({ ...build("tide", null, MAG7_TIDE_SYMBOLS, range, nowMs, "QQQ"), set: "mag7" as const }));
   return cached(`tide|${range}`, nowMs, () => build("tide", null, FLOW_TIDE_SYMBOLS, range, nowMs));
 }
 
@@ -246,7 +247,9 @@ export function registerNetPremiumRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const range = rangeOf(req.query.range);
     if (!range) return res.status(400).json({ error: "bad_range", message: "range must be 1D or 5D" });
-    try { res.json(flowTide(range)); }
+    const set = req.query.set == null || req.query.set === "" || req.query.set === "market" ? "market" : req.query.set === "mag7" ? "mag7" : null;
+    if (!set) return res.status(400).json({ error: "bad_set", message: "set must be market or mag7" });
+    try { res.json(flowTide(range, Date.now(), set)); }
     catch (e: any) { res.status(500).json({ error: "flow_tide_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/net-premium/contracts", (req, res) => {

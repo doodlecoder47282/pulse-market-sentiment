@@ -6739,6 +6739,8 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       return {
         rows: rows.length, buckets: Array.from(new Set(rows.map((r) => r.getAttribute("data-bucket")))), sides: Array.from(new Set(rows.map((r) => r.getAttribute("data-side")))),
         premiums: rows.map((r) => Number(r.getAttribute("data-premium"))), structs,
+        // By horizon (the default since Dec 20, 2026): ranked within each horizon; the horizons present.
+        horizons: Array.from(el.querySelectorAll('[data-testid^="big-orders-horizon-"]')).map((h) => ({ id: h.getAttribute("data-testid").replace("big-orders-horizon-", ""), count: Number(h.getAttribute("data-count")), premiums: Array.from(h.querySelectorAll('[data-testid="big-orders-row"]')).map((r) => Number(r.getAttribute("data-premium"))) })),
         coverage: (el.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(),
         bucketCounts: Object.fromEntries(Array.from(el.querySelectorAll('[data-testid^="big-orders-bucket-"]')).map((b) => [b.getAttribute("data-testid").replace("big-orders-bucket-", ""), Number(b.getAttribute("data-count"))])),
         chips: el.querySelectorAll('[data-testid="contract-chip"]').length, search: !!el.querySelector('[data-testid="big-orders-search"]'),
@@ -6759,10 +6761,14 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       if (!(big.sides || []).includes("bid")) bb.push("no order at the bid");
       if (!(big.structs || []).some((x) => /calendar|diagonal|roll/.test(x.kind) && /inferred/.test(x.label))) bb.push(`no spread across expiries ${JSON.stringify((big.structs || []).slice(0, 2))}`);
       if (!/^(Sample data\. )?Scanned \d+ of \d+ tickers, every expiry; .*on-screen tickers every \d+ min; .*ET\.$/.test(big.coverage || "")) bb.push(`coverage "${big.coverage}"`);
-      if ((big.premiums || []).some((v, i, a) => i > 0 && a[i - 1] < v)) bb.push("not ranked by premium");
+      const hz = big.horizons || [];
+      if (hz.length) {
+        if (hz.map((h) => h.id).join(",") !== "week,month,year,beyond") bb.push(`horizons ${JSON.stringify(hz.map((h) => h.id))}`);
+        if (hz.some((h) => h.premiums.some((v, i, a) => i > 0 && a[i - 1] < v))) bb.push("not ranked by premium within a horizon");
+      } else if ((big.premiums || []).some((v, i, a) => i > 0 && a[i - 1] < v)) bb.push("not ranked by premium");
       if ((bigOff.buckets || []).includes("0")) bb.push("0DTE filter did not hide its rows");
       if (!big.search) bb.push("no ticker search");
-      console.log(`${bb.length ? "FAIL" : "PASS"} flow read big orders at ${width}px: ${big.rows} rows in buckets ${JSON.stringify(big.buckets)} (counts ${JSON.stringify(big.bucketCounts)}), sides ${JSON.stringify(big.sides)}, ${(big.structs || []).length} spreads (${(big.structs || []).map((x) => x.kind).join(", ")}), ${big.chips} chips; "${big.coverage}"${bb.length ? `; problems ${JSON.stringify(bb)}` : ""}`);
+      console.log(`${bb.length ? "FAIL" : "PASS"} flow read big orders at ${width}px: horizons ${JSON.stringify((big.horizons || []).map((h) => `${h.id} ${h.count}`))}, ${big.rows} rows in buckets ${JSON.stringify(big.buckets)} (counts ${JSON.stringify(big.bucketCounts)}), sides ${JSON.stringify(big.sides)}, ${(big.structs || []).length} spreads (${(big.structs || []).map((x) => x.kind).join(", ")}), ${big.chips} chips; "${big.coverage}"${bb.length ? `; problems ${JSON.stringify(bb)}` : ""}`);
       if (bb.length) failed = true;
       row.bigOrders = { ...big, problems: bb };
     }

@@ -333,3 +333,22 @@ test("the whale gate is unchanged: constants as locked, and the same fixtures gi
     assert.equal(r.whale, false, `${orderLine(o)}: ${r.reason}`);
   }
 });
+
+// Owner review, Dec 20, 2026 (R-S6, R-C8, R-W5): the biggest orders and structures per horizon.
+test("horizons: this week, this month, this year, beyond; biggest first in each, every horizon kept, spans dated", async () => {
+  const { byHorizon, horizonOf, horizonSpan, HORIZONS } = await import("../../shared/bigOrders.ts");
+  assert.deepEqual(HORIZONS.map((h) => h.label), ["This week", "This month", "This year", "Beyond a year"]);
+  assert.deepEqual([0, 7, 8, 31, 32, 365, 366, 900].map(horizonOf), ["week", "week", "month", "month", "year", "year", "beyond", "beyond"]);
+  const day = "2026-12-20";
+  assert.equal(horizonSpan("week", day), "Dec 20 – Dec 27, 2026");
+  assert.equal(horizonSpan("month", day), "Dec 28, 2026 – Jan 20, 2027");
+  assert.equal(horizonSpan("beyond", day), "after Dec 20, 2027");
+  const o = (id: string, dte: number, premium: number) => ({ id, dte, premium, readMs: 0 }) as any;
+  const leg = (expiry: string) => ({ expiry });
+  const g = byHorizon([o("a", 2, 1e6), o("b", 5, 4e6), o("c", 400, 3e8), o("d", 40, 2e6), o("e", 3, 2e6), o("f", 6, 3e6)],
+    [{ legs: [leg("2026-12-24"), leg("2027-01-15")], dollars: 5e5 }, { legs: [leg("2028-12-15"), leg("2028-12-15")], dollars: 9e6 }], day, 3);
+  assert.deepEqual(g.map((x) => [x.id, x.count, x.orders.map((y) => y.id).join("")]), [["week", 4, "bfe"], ["month", 0, ""], ["year", 1, "d"], ["beyond", 1, "c"]]);
+  assert.equal(g[0].premium, 10e6, "the horizon's dollars count every order in it, not only the three shown");
+  assert.equal(g[1].structures.length, 1, "a calendar goes by its latest leg (Jan 15, 2027: this month)");
+  assert.equal(g[3].structures[0].dollars, 9e6, "a two-year vertical sits beyond a year");
+});

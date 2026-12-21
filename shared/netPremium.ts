@@ -417,6 +417,8 @@ export interface NetPremiumResponse {
   priceSymbol: string;
   /** Flow Tide: each ticker's own net call and net put premium over the same sessions (which names drive the tide). */
   bySymbol?: Array<{ symbol: string; netCall: number; netPut: number; total: number }>;
+  /** Flow Tide: which set was summed ("mag7": the seven alone, on the Mag 7 board); absent for the market set. */
+  set?: "market" | "mag7";
 }
 
 export interface StoredContract {
