@@ -117,7 +117,7 @@ test("on the wide tier each card is composed for the width: figures beside their
   // Signals: the two level cards share the row, and from 2560 px the rest card's rows go two across.
   const today = src("client/src/components/TodayCard.tsx");
   assert.match(today, /\$\{sn\.shown\.length > 0 \? "wide:grid-cols-2 wide:items-stretch ultra:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]" : "wide:grid-cols-1 wide:items-start"\}`\} data-testid="today-levels"/);
-  assert.match(today, /bc-card bc-rest \$\{sn\.shown\.length > 0 \? "ultra:grid ultra:grid-cols-2 ultra:content-between /);
+  assert.match(today, /bc-card bc-rest \$\{sn\.shown\.length > 0 \? "wide:justify-center ultra:grid ultra:grid-cols-2 ultra:content-center /);
   assert.match(today, /: "wide:grid wide:grid-cols-3 wide:gap-x-10/, "SNIPR with no level: the levels three across under it (review of #380)");
   // The projection: the chart (896 px) with the three figures beside it; its detail in three columns.
   const proj = src("client/src/components/StockProjectionCard.tsx");

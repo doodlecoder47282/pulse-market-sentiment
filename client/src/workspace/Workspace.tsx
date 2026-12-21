@@ -16,7 +16,7 @@
 // The board ticker never changes the Chart tab's ticker (TickerContext's activeChart): panels get it as a prop.
 // Panels off screen are not mounted (their polling stops; react-query keeps their last answer), and react-query does
 // not poll while the browser tab is hidden. A board reads at most 8 option chains (shared/workspacePanels.ts).
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
@@ -172,7 +172,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   };
 
   // ── Pointer: drag the header to move, the corner to resize ──
-  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean; cell?: string } | null>(null);
+  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean; cell?: string; want?: [number, number]; done?: [number, number]; raf?: number; result?: Item[] } | null>(null);
   const onDown = (e: RPointerEvent, id: string, mode: "move" | "resize", drawnRows?: number) => {
     if (cls === "phone" || readOnly || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button,input,a,select")) return;
@@ -190,27 +190,6 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     }
     drag.current = { id, mode, sx: e.clientX, sy: e.clientY, base, orig, moved: false };
   };
-  // R-W1: folding a section inside a panel gives up the space under it: the place shrinks to the content (never under
-  // the panel's minimum), so the space below is really free. Unfolding brings back the height it had before the fold.
-  const foldMem = useRef(new Map<string, number>());
-  const onFold = (id: string, rows: number) => {
-    if (!board || cls === "phone" || readOnly) return;
-    const it = layout.find((i) => i.id === id);
-    const h = Math.max(minOf(id).h, rows);
-    if (!it || h >= it.h) return;
-    const k = `${board.id}:${cls}:${id}`;
-    if (!foldMem.current.has(k)) foldMem.current.set(k, it.h);
-    commit(resizeItem(layout, id, it.w, h, minOf(id), cols, minOf));
-  };
-  const onUnfold = (id: string) => {
-    if (!board || cls === "phone" || readOnly) return;
-    const k = `${board.id}:${cls}:${id}`;
-    const was = foldMem.current.get(k);
-    foldMem.current.delete(k);
-    const it = layout.find((i) => i.id === id);
-    if (!it || was == null || was <= it.h) return;
-    commit(resizeItem(layout, id, it.w, was, minOf(id), cols, minOf));
-  };
   const onMove = (e: RPointerEvent) => {
     const d = drag.current;
     if (!d) return;
@@ -218,17 +197,32 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const dy = snapCells(e.clientY - d.sy, rowPx + gap);
     if (!d.moved && dx === 0 && dy === 0) return;
     d.moved = true;
-    // The layout is worked out once per cell the pointer reaches, not on every pointer event.
+    // The layout is worked out once per animation frame, for the latest cell the pointer reached (not on every pointer
+    // event, nor for cells it passed over within a frame).
     const cell = `${dx},${dy}`;
     if (d.cell === cell) return;
     d.cell = cell;
+    d.want = [dx, dy];
+    if (!d.raf) d.raf = requestAnimationFrame(() => { if (drag.current === d) settleDrag(d); });
+  };
+  const settleDrag = (d: NonNullable<typeof drag.current>): Item[] | null => {
+    d.raf = 0;
+    if (!d.want) return null;
+    const [dx, dy] = d.want;
     const min = minOf(d.id);
-    setPreview(d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols, minOf) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols, minOf));
+    const next = d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols, minOf) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols, minOf);
+    d.done = d.want;
+    d.result = next;
+    setPreview(next);
+    return next;
   };
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved && preview) commit(preview);
+    if (d?.raf) cancelAnimationFrame(d.raf);
+    // A cell reached in the last frame is worked out now, so the drop is where the pointer was let go.
+    const last = d?.moved ? (d.want && d.want !== d.done ? settleDrag(d) : d.result ?? null) : null;
+    if (last) commit(last);
     setPreview(null);
   };
 
@@ -429,7 +423,6 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
                 key={id} board={board} panel={p} item={it} cls={cls} rowPx={rowPx} gap={gap} grabbed={grab === id} dragging={!!preview && (drag.current?.id === id)}
                 arranging={arranging} readOnly={readOnly} first={idx === 0} last={idx === ordered.length - 1}
                 onDown={onDown} onKey={onKey} onClose={() => closePanel(id)} onPin={(pin) => setPin(id, pin)}
-                onFold={(rows) => onFold(id, rows)} onUnfold={() => onUnfold(id)}
                 onPhoneMove={(dir) => commit(phoneMove(layout, id, dir))}
               />
             );
@@ -639,7 +632,6 @@ function PanelCard(props: {
   board: Board; panel: BoardPanel; item: Item; cls: ScreenClass; rowPx: number; gap: number; grabbed: boolean; dragging: boolean; arranging: boolean; readOnly: boolean;
   first: boolean; last: boolean;
   onDown: (e: RPointerEvent, id: string, mode: "move" | "resize", drawnRows?: number) => void; onKey: (e: RKeyboardEvent, id: string, title: string) => void;
-  onFold: (rows: number) => void; onUnfold: () => void;
   onClose: () => void; onPin: (pin: string | null) => void; onPhoneMove: (dir: -1 | 1) => void;
 }) {
   const { board, panel, item, cls, rowPx, readOnly } = props;
@@ -672,17 +664,6 @@ function PanelCard(props: {
   const [fitPx, setFitPx] = useState<number | null>(null);
   // The rows a card `px` tall takes on the grid.
   const rowsFor = (px: number) => Math.max(1, Math.ceil((px + props.gap) / (rowPx + props.gap)));
-  // A fold control inside the body (data-ws-fold) was just used: folding shrinks the place to the content once it is
-  // measured; unfolding asks for the height from before the fold back at once.
-  const foldAt = useRef(0);
-  const onFoldRef = useRef(props.onFold);
-  onFoldRef.current = props.onFold;
-  const onBodyClick = (e: RMouseEvent) => {
-    const ctl = (e.target as HTMLElement).closest?.("[data-ws-fold]");
-    if (!ctl || phone || readOnly) return;
-    if (ctl.getAttribute("aria-expanded") === "false" || ctl.closest("details:not([open])")) { foldAt.current = 0; props.onUnfold(); }
-    else foldAt.current = Date.now();
-  };
   const canFit = !phone && onScreen === true && !props.grabbed && !props.dragging;
   const bodyMax = heightPx - HEADER_PX[cls];
   useEffect(() => {
@@ -725,7 +706,6 @@ function PanelCard(props: {
       }
       const content = Math.ceil(bottom);
       const next = content > 0 && content < bodyMax - 48 ? content : null;
-      if (next != null && foldAt.current && Date.now() - foldAt.current < 2_000) onFoldRef.current(rowsFor(next + HEADER_PX[cls] + 2));
       // 2 px either way is the same: the measure through a wrapper and around it can differ by a margin.
       setFitPx((cur) => (cur != null && next != null && Math.abs(cur - next) <= 2 ? cur : next));
     };
@@ -794,7 +774,7 @@ function PanelCard(props: {
         )}
         <button type="button" className={ICON_BTN} disabled={readOnly} aria-label={`Remove ${meta.title} from the board`} onClick={props.onClose} data-testid={`ws-panel-close-${panel.id}`}><X className="h-4 w-4" aria-hidden="true" /></button>
       </header>
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`} onClickCapture={onBodyClick}>
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>
         {onScreen === false ? (
           <p className="p-3 text-[13px] text-muted-foreground" data-testid="ws-panel-paused" data-ws-placeholder="">Paused off screen</p>
         ) : onScreen ? (

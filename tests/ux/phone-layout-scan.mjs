@@ -3916,8 +3916,11 @@ if (PARTS.has("W")) {
       const types = new Set(all.map((r) => r.key)).size;
       const nCtl = all.reduce((n, r) => n + r.collapsed, 0);
       const nFound = all.reduce((n, r) => n + r.controls, 0);
-      const okC = types === keys.length && keys.length > 0 && bad.length === 0 && hides.length === 0;
-      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${nFound} fold controls (data-ws-fold) found in ${all.filter((r) => r.controls > 0).length} panels, each opened then folded: ${nCtl} folds clicked in ${all.filter((r) => r.collapsed > 0).length} panels; ${all.filter((r) => r.shrunk).length} places shrunk to their content; ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; a card drawn to its content, or a place shrunk on a fold, that hides content: ${hides.length}${hides.length ? ` (${hides.map((r) => `${r.key} ${r.scrollPx} px`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
+      // A fold changes no saved place (re-check of #380: a shrink that was saved while the fold itself was not came back
+      // after a reload drawn expanded in the short place, scrolling, with its controls doing nothing).
+      const nShrunk = all.filter((r) => r.shrunk).length;
+      const okC = types === keys.length && keys.length > 0 && bad.length === 0 && hides.length === 0 && nShrunk === 0;
+      console.log(`${okC ? "PASS" : "FAIL"} workspace collapse every panel type at ${W}px: ${types} of ${keys.length} panel types on ${Math.ceil(keys.length / 20)} boards, ${nFound} fold controls (data-ws-fold) found in ${all.filter((r) => r.controls > 0).length} panels, each opened then folded: ${nCtl} folds clicked in ${all.filter((r) => r.collapsed > 0).length} panels; places changed by a fold ${nShrunk} (must be 0); ${all.filter((r) => r.fit).length} cards drawn to their content; empty backdrop over 56 px: ${bad.length}${bad.length ? ` (${bad.map((r) => `${r.key} ${r.empty} px of ${r.cardPx}`).join(", ")})` : ""}; a card drawn to its content, or a place shrunk on a fold, that hides content: ${hides.length}${hides.length ? ` (${hides.map((r) => `${r.key} ${r.scrollPx} px`).join(", ")})` : ""}; not drawn yet ${all.length - drawn.length}`);
       for (const r of all) console.log(`  ${(r.empty > 56 || r.hides) && !r.placeholder ? "BAD " : "ok  "} ${r.key}: ${r.collapsed} folded${r.shrunk ? " (place shrunk)" : ""}, card ${r.cardPx} px, empty under content ${r.empty} px${r.scrollPx > 2 ? `, scrolls ${r.scrollPx} px` : ""}${r.fit ? ", drawn to its content" : ""}${r.placeholder ? ", not drawn yet" : ""}`);
       if (!okC) failed = true;
       // R-W1 resize: a card drawn to its content is resized from where it is drawn. A move under half a row changes
@@ -5990,7 +5993,13 @@ function w7Measure(anchors) {
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
   }
-  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth, rows: document.querySelectorAll('[data-testid^="row-heatmap-"]').length };
+  // Each strike row of the grid: its height, and its level chip (the Strike cell's second element) if any, with whether
+  // the chip wraps onto two lines (main's chip has no nowrap in its 92 px column).
+  const heatRows = Array.from(document.querySelectorAll('[data-testid^="row-heatmap-"]')).map((row) => {
+    const chip = row.firstElementChild ? row.firstElementChild.children[1] || null : null;
+    return { strike: row.getAttribute("data-testid"), h: Math.round(row.getBoundingClientRect().height * 100) / 100, chip: !!chip, wraps: chip ? chip.getClientRects().length > 1 || chip.getBoundingClientRect().height > 24 : false };
+  });
+  return { boxes, heatRows, overflowX: document.documentElement.scrollWidth - innerWidth, rows: heatRows.length };
 }
 async function w7Open(vp, url, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -6020,15 +6029,13 @@ async function w7Open(vp, url, setup = null) {
 }
 // Head against the base build: each section's left, width and height, its gap to the section before, and the span from
 // the first section's top to the last one's bottom. Differences are taken on the unrounded boxes; each must be under 0.5 px.
-// The strike grid's card may be up to W7_GRID_SLACK px SHORTER than the base build's (never taller): R-W12 (owner
-// review 2026-12-20) names saved levels in plain words on their strike rows in a 150 px Strike column. On a day the
-// sample puts a saved level on a strike in the few rows shown, the card is shorter than main's (measured 2026-12-21,
-// with main's calendar fixtures merged: 359.25 to 354.25 px at 390 px, 267 to 243 px at 1024 px; head 6731c900a, from
-// before the review of #380, measures the same). Its left and width, every other section and the gaps stay strict; the
-// span is compared without that difference; the difference is printed.
-const W7_GRID_SLACK = 30;
+// The strike grid's card is checked row by row against the base build (review of #380): R-W12 (owner review
+// 2026-12-20) names saved levels in plain words on their strike rows, on one line in a 150 px Strike column. Main's
+// chip has no nowrap in its 92 px column, so a two-word name wraps to two lines there and its row is taller. A row
+// without a chip must match main exactly; a row with a chip may only be shorter, and only where main's chip wraps.
+// The card may differ by the sum of those rows and nothing more. Every other section and the gaps stay strict.
 const w7Notes = [];
-function w7Compare(h, bs) {
+function w7Compare(h, bs, hRows = [], bRows = []) {
   const diffs = [];
   let max = 0;
   let gridDelta = 0;
@@ -6039,9 +6046,21 @@ function w7Compare(h, bs) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    if (k === "grid" && x.height <= y.height && y.height - x.height <= W7_GRID_SLACK) {
-      gridDelta = x.height - y.height;
-      if (Math.abs(gridDelta) >= 0.5) w7Notes.push(`the strike grid's card ${f(y.height)} px before, ${f(x.height)} now (R-W12 level names; up to ${W7_GRID_SLACK} px shorter allowed)`);
+    if (k === "grid") {
+      // Row by row: what the chip rows may take off, and any row that differs without leave.
+      let allowed = 0;
+      const byStrike = new Map(bRows.map((r) => [r.strike, r]));
+      for (const r of hRows) {
+        const o = byStrike.get(r.strike);
+        if (!o) continue;
+        const d = r.h - o.h;
+        if (Math.abs(d) < 0.5) continue;
+        if (o.chip && o.wraps && d < 0) { allowed += d; w7Notes.push(`${r.strike}: ${f(o.h)} px before (its level name on two lines), ${f(r.h)} now (one line)`); }
+        else diffs.push(`grid row ${r.strike}: height ${f(o.h)} before, ${f(r.h)} now${o.chip ? (o.wraps ? " (taller)" : " (its chip on one line before)") : " (no level chip)"}`);
+      }
+      if (hRows.length !== bRows.length) diffs.push(`grid: ${bRows.length} strike rows before, ${hRows.length} now`);
+      gridDelta = allowed;
+      note(k, "height less what the chip rows took off", y.height, x.height - allowed);
     } else note(k, "height", y.height, x.height);
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }
@@ -6109,7 +6128,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
     w7Notes.length = 0;
-    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.

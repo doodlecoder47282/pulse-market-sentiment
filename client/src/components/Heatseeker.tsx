@@ -1297,10 +1297,14 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [embedded]);
+  // With only a few traded strikes the grid is a few rows tall beside a tall column (review of #380: about 350 px of
+  // dead board under a three-row grid at 1440 and 1920 px): the map stays stacked then.
+  const traded = (map?.strikes ?? []).filter((st) => (st.callVol ?? 0) + (st.putVol ?? 0) > 0 || (st.totalVol ?? 0) > 0).length;
+  const useSplit = split && traded >= 10;
   return (
-    <div ref={boxRef} className="space-y-4" data-heat-whole={split ? "split" : "stack"}>
+    <div ref={boxRef} className="space-y-4" data-heat-whole={useSplit ? "split" : "stack"}>
       <HeatHead embedded={embedded} />
-      {map && split && (
+      {map && useSplit && (
         <div className="space-y-5">
           <div className="grid grid-cols-[minmax(300px,360px)_minmax(0,1fr)] items-start gap-4" data-heat-split="1" data-testid="heat-whole-split">
             <div className="min-w-0 space-y-4">
@@ -1321,7 +1325,7 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
           </HeatSection>
         </div>
       )}
-      {map && !split && (
+      {map && !useSplit && (
         <div className="space-y-5">
           <HeatHeaderCard />
           <HeatGridCard />

@@ -72,9 +72,10 @@ test("placing a panel: what it lands on goes to the free spot nearest it, and no
   assert.deepEqual(byId(out, "b"), { id: "b", x: 6, y: 4, w: 6, h: 4 }, "the panel landed on goes beside, the nearest free spot");
   assert.equal(byId(out, "c").y, 8, "the full-width panel under them keeps its place (it used to be pushed down)");
   assert.equal(anyOverlap(out), false);
-  // Dropped across two panels: each goes to the spot nearest it; the panel under them stays.
+  // Dropped across the foot of one panel (half of it) and the top of the next: it lands just under the first, which
+  // stays (R-W7 re-check); the one it lands on steps beside; the panel under them stays.
   const over = placeItem(items, "d", { x: 0, y: 2, w: 6, h: 4 }, sz(1, 1), 12);
-  assert.deepEqual(["d", "a", "b", "c"].map((id) => [byId(over, id).x, byId(over, id).y]), [[0, 2], [6, 0], [6, 4], [0, 8]]);
+  assert.deepEqual(["d", "a", "b", "c"].map((id) => [byId(over, id).x, byId(over, id).y]), [[0, 4], [0, 0], [6, 4], [0, 8]]);
   assert.equal(anyOverlap(over), false);
 });
 
@@ -121,6 +122,30 @@ test("R-W7 review: on Confluence, Game plan dragged onto the Price chart (or nud
   assert.equal(anyOverlap(nud), false);
 });
 
+test("R-W7 re-check: a drop one or two rows too high lands under the panel above; that panel and the board stay", () => {
+  const run = (pk: string, cls: "desktop", aKey: string, bKey: string, k: number) => {
+    const b = presetBoard(pk)!;
+    const lay = boardLayout(b, cls);
+    const key = (i: string) => b.panels.find((p) => p.id === i)!.key;
+    const minOf = (i: string) => panelMeta(key(i))!.min[cls];
+    const A = lay.find((l) => key(l.id) === aKey)!, B = lay.find((l) => key(l.id) === bKey)!;
+    const out = moveItem(lay, A.id, B.x, B.y + B.h - k, minOf(A.id), CLASS_COLS[cls], minOf);
+    assert.equal(anyOverlap(out), false);
+    return { lay, out, A, B, key };
+  };
+  // Confluence: Flow alerts dropped at 0,8, one row into Game plan's foot. Game plan and the Price chart stay on row 0.
+  const c = run("confluence", "desktop", "flow-alerts", "game-plan", 1);
+  assert.deepEqual([byId(c.out, c.B.id).x, byId(c.out, c.B.id).y], [0, 0], "Game plan stays (it went to 0,18)");
+  assert.equal(c.out.find((o) => c.key(o.id) === "price-chart")!.y, 0, "the Price chart stays (it went to 5,18)");
+  assert.equal(byId(c.out, c.A.id).y, 9, "Flow alerts lands just under Game plan");
+  // Mag 7 premium: a Net premium tile dropped at 0,4, one row into the header's foot. The header stays on row 0.
+  const m = run("mag7-premium", "desktop", "net-premium", "mag7", 1);
+  assert.equal(byId(m.out, m.B.id).y, 0, "the header stays (it went to 0,14)");
+  // Flow: Flow alerts dropped a row into the foot of Active flow. Active flow stays on row 0.
+  const f = run("flow", "desktop", "flow-alerts", "chart-active-flow", 1);
+  assert.equal(byId(f.out, f.B.id).y, 0, "Active flow stays (it went to 0,25)");
+});
+
 test("R-W7 property: on every preset and screen class, a panel dropped on any other (or nudged) moves none more than its own height plus the dropped one's", () => {
   let n = 0;
   for (const pr of PRESETS) {
@@ -149,6 +174,20 @@ test("R-W7 property: on every preset and screen class, a panel dropped on any ot
           }
         }
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) check(nudge(lay, a.id, dx, dy, false, minOf(a.id), cols, minOf), a, `${pr.key} ${cls} nudge ${a.id} ${dx},${dy}`);
+        // Foot drops: one or two rows into the bottom of every other panel, at its left and its middle. The panel whose
+        // foot is covered never moves more rows than its own height (unless it swapped into the dropped panel's place).
+        for (const above of lay) {
+          if (above.id === a.id) continue;
+          for (const k of [1, 2]) for (const x of [above.x, above.x + Math.floor(above.w / 2)]) {
+            const y = above.y + above.h - k;
+            if (y < 0) continue;
+            const out = moveItem(lay, a.id, x, y, minOf(a.id), cols, minOf);
+            check(out, a, `${pr.key} ${cls} ${a.id} into the foot of ${above.id} at ${x},${y}`);
+            const o = byId(out, above.id);
+            const swapped = o.x < a.x + a.w && a.x < o.x + o.w && o.y < a.y + a.h && a.y < o.y + o.h;
+            assert.ok(swapped || o.y - above.y <= above.h, `${pr.key} ${cls}: ${a.id} into the foot of ${above.id} moves it ${o.y - above.y} rows (h ${above.h})`);
+          }
+        }
       }
     }
   }
@@ -207,6 +246,14 @@ test("a new panel: a free spot within two screens comes before the top, and a ho
       assert.ok(out.at.w >= u.w && out.at.h >= u.h, `${pr.key} ${c} ${m.key} at ${JSON.stringify(out.at)}, usable ${JSON.stringify(u)}`);
     }
   }
+});
+
+test("R-W1 re-check: a fold is drawn, never saved as a smaller place (it would come back expanded in a short place after a reload)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ws = readFileSync("client/src/workspace/Workspace.tsx", "utf8");
+  assert.doesNotMatch(ws, /foldMem|onFold|onUnfold/, "no fold commits a place");
+  assert.match(ws, /data-fit-content=\{fitPx != null && canFit \? "1" : "0"\}/, "a folded card is drawn to its content");
+  assert.match(ws, /props\.onDown\(e, panel\.id, "resize", fitPx != null && canFit \? rowsFor\(/, "a resize starts from the drawn rows");
 });
 
 test("a save refused with 409 adds the reader's new panel again, once, to the copy adopted from the server", async () => {

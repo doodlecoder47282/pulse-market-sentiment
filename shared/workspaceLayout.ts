@@ -197,15 +197,21 @@ function settle(out: Item[], fixed: Set<string>, pending: Item[], cols: number, 
  */
 export function placeItem(items: readonly Item[], id: string, target: Rect, min: Size, cols: number, minOf?: (id: string) => Size): Item[] {
   const out = placeAt(items, id, target, min, cols, minOf);
-  if (out.inReach) return out.items;
-  // Nothing in reach: a drop that covers only the bottom rows (under half) of a panel above it lands just under that
-  // panel instead, when that keeps every panel in reach (a drop a row too high over a tall panel).
+  // A drop that covers only the foot (half or less) of a panel above it is also tried just under that panel; that is
+  // taken when its largest single move is smaller, or when the drop as made moves some panel out of reach (owner review
+  // 2026-12-20, R-W7: a drop a row or two too high used to push the panel above, and the board, down).
   const r = clampRect(target, min, cols);
   const edge = items.filter((o) => o.id !== id && overlaps(o, r) && o.y < r.y && o.y + o.h - r.y <= Math.floor(o.h / 2));
   if (!edge.length) return out.items;
   const y = Math.max(...edge.map((o) => o.y + o.h));
   const snapped = placeAt(items, id, { ...target, y }, min, cols, minOf);
-  return snapped.inReach ? snapped.items : out.items;
+  if (!snapped.inReach) return out.items;
+  if (!out.inReach) return snapped.items;
+  // A panel whose foot was covered never moves more rows than its own height when the place just under it allows that.
+  const far = (res: Item[]) => edge.some((o) => { const n = res.find((i) => i.id === o.id)!; return Math.abs(n.y - o.y) > o.h; });
+  if (far(out.items) !== far(snapped.items)) return far(out.items) ? snapped.items : out.items;
+  const a = moveScore(items, out.items, id), b = moveScore(items, snapped.items, id);
+  return b.max < a.max || (b.max === a.max && b.sum < a.sum) ? snapped.items : out.items;
 }
 
 function placeAt(items: readonly Item[], id: string, target: Rect, min: Size, cols: number, minOf?: (id: string) => Size): { items: Item[]; inReach: boolean } {
