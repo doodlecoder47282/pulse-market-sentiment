@@ -4668,6 +4668,11 @@ function w3Measure(anchors) {
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The last part of the One ticker card before Net premium (its workups): Net premium must follow it at the same
+  // distance however tall the parts above it are (owner review, Dec 20, 2026, R-C11 and R-C12 added a coverage strip
+  // and the three-step read inside the card).
+  const dd = document.querySelector('[data-testid="ticker-desk-detail"]');
+  boxes.__deskDetail = dd ? { bottom: Math.round(dd.getBoundingClientRect().bottom + scrollY) } : null;
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
@@ -4690,7 +4695,10 @@ function w3Compare(h, bs, width) {
       const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
       // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
       const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // Net premium inside the One ticker frame: the same distance (3 px) under the card's last part as on the base build
+      // passes, so the card's own parts may grow above it; a moved or re-spaced Net premium still fails.
+      const followsSame = k === "premium" && pk === "desk" && h.__deskDetail && bs.__deskDetail && Math.abs((x.top - h.__deskDetail.bottom) - (y.top - bs.__deskDetail.bottom)) <= 3;
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }

@@ -11,7 +11,7 @@ const TONE: Record<CoverageState, string> = {
   read: "border-emerald-400/30 text-emerald-200/90",
   none: "border-border/60 text-muted-foreground",
   not_read: "border-amber-400/50 bg-amber-400/[0.07] text-amber-200",
-  reading: "border-border/40 text-muted-foreground/70",
+  reading: "border-border/40 text-muted-foreground",
 };
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
 
