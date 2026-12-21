@@ -1532,7 +1532,7 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
       onClick={(e) => { e.stopPropagation(); setTech((v) => !v); }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`relative z-[1] min-w-[44px] whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold leading-4 underline decoration-dotted underline-offset-2 max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px] ${LEVEL_CHIP_TONE[side]}`}
+      className={`whitespace-nowrap rounded-sm px-1 max-lg:relative max-lg:z-[1] max-lg:min-w-[44px] text-[11px] font-semibold leading-4 underline decoration-dotted underline-offset-2 max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px] ${LEVEL_CHIP_TONE[side]}`}
     >
       {tech ? technical : plain}
     </button>
@@ -1540,7 +1540,8 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
 }
 
 // The strike grid's columns: Strike, GEX, DEX, Vanna, Charm, OI · Vol. The wide Strike column holds a level's name.
-const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px]";
+// 92 px only from 768 to 1023 px (an iPad), where the grid now fits its card; elsewhere as before, 150 px.
+const HEAT_COLS = "grid-cols-[150px_repeat(4,1fr)_96px] md:grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_96px]";
 const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
 const HeatRow = memo(function HeatRow({
   s, isSpotRow, lockedHit, wideStrike, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
