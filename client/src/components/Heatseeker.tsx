@@ -1189,7 +1189,7 @@ function StickyBody({ m }: { m: HeatMap }) {
     "Score = 50% |GEX| + 30% OI density + 20% charm acceleration. Higher rank = largest exposure concentration.",
     "Each zone: its rank, strike, side of the price and distance, its score, and the three parts of the score (GEX, OI, charm, each out of 100).",
     chainDead && `scores return when ${expiry} posts OI (morning) or live volume · a rank built on zeros is not edge`,
-    ...(chainDead ? [] : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)}: ${z.interpretation}`)),
+    ...(chainDead ? [] : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)}${Math.abs(z.distancePct) <= STICKY_AT_PRICE_PCT ? " (at the price)" : ""}: ${z.interpretation}`)),
   ]);
   useAiCard({
     id: "heat-sticky", order: 60, title: `Sticky zones · top 5 · ${symbol} · exp ${fullDate(expiry)}`,
@@ -1704,8 +1704,11 @@ function StickyCard({ zone, spot }: { zone: StickyZone; spot: number }) {
             </Badge>
             <span className="font-mono text-xl font-bold tabular-nums">{strikeText(zone.strike)}</span>
             {Math.abs(zone.distancePct) <= STICKY_AT_PRICE_PCT && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-foreground/10 px-2 text-[11px] font-medium leading-5 text-foreground" data-testid="sticky-at-price" title="within 0.1% of the price">
-                <span className="h-1.5 w-1.5 rounded-full bg-foreground/75" aria-hidden="true" />at the price
+              // A mark, not words (the strike grid's at-price dot): five zones fill the card face's 40 words, and the
+              // three words "at the price" took it to 43 whenever a zone sat at the price (pre-market). The words are in
+              // the mark's label and title, the zone's line in Details and Copy for AI.
+              <span role="img" aria-label="at the price" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-foreground/10" data-testid="sticky-at-price" title="at the price: within 0.1% of it">
+                <span className="h-1.5 w-1.5 rounded-full bg-foreground/75" aria-hidden="true" />
               </span>
             )}
           </div>

@@ -75,6 +75,12 @@ test("the two strike grids scroll inside a box that opens on the current price",
   assert.doesNotMatch(chip, /data-tap-exempt/);
   assert.match(chip, /max-lg:-my-\[14px\] max-lg:py-\[14px\]/);
   assert.match(chip, /onClick=\{\(e\) => \{ e\.stopPropagation\(\);/);
+  // Sticky zones: the at-price mark carries no words on the card face (five zones fill its 40 words; "at the price"
+  // took it to 43 whenever a zone sat at the price). The words are in its label, its title and the zone's Details line.
+  const mark = h.slice(h.indexOf('data-testid="sticky-at-price"') - 200, h.indexOf('data-testid="sticky-at-price"') + 300);
+  assert.match(mark, /role="img" aria-label="at the price"/);
+  assert.match(mark, /<span className="h-1\.5 w-1\.5 rounded-full bg-foreground\/75" aria-hidden="true" \/>\s*<\/span>/, "no text in the mark");
+  assert.match(h, /\$\{Math\.abs\(z\.distancePct\) <= STICKY_AT_PRICE_PCT \? " \(at the price\)" : ""\}/, "the words in Details");
   // Layers, bottom to top: the GEX figures (z-10), the rows' pinned Strike cells, the header row, its Strike corner.
   // Scrolled sideways on a phone, the GEX figures had been drawn over the Strike cells (both z-10).
   assert.match(h, /<div className="sticky left-0 z-40 bg-card pr-1">Strike<\/div>/);
