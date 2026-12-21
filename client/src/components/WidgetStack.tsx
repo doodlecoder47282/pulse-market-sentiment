@@ -20,6 +20,10 @@
  *   components are lazy, and a lazy component suspends once even when its module is in memory: sixteen cards from one
  *   loaded module were sixteen suspensions on every tab mount (the Trade Desk). A card named here is drawn at once from
  *   the component given; the keys, titles and rules are still the registry's, and every other card is its lazy one.
+ * - `wide`: from 1920 px the stack lays its cards on twelve columns (client/src/screens.css, "The wide tier"): a card
+ *   named here takes that many of them (and, with a second number, that many from 2560 px), so cards sit two or three
+ *   across in the stack's own order where each stretched over a row; every other card keeps the whole row. Not while
+ *   customizing: the stack is one column then, each card under its controls.
  * - `head`: drawn under the toolbar and above the cards, in the stack's own spacing; never moved or hidden (the Models
  *   tab's rotation chip and Copy for AI, its control bar and the build's state, which every card below follows).
  * - Copy image (owner, 2026-12-13; CardImageButton.tsx): the toolbar's "Image" lists every card drawn (and the named
@@ -67,7 +71,7 @@ const SAVE_TONE: Record<string, string> = {
 /** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
 export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
 
-export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, wide, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
   tab: string;
   defaults: string[];
   /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
@@ -82,6 +86,8 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   local?: Readonly<Record<string, ComponentType<PanelProps>>>;
   /** Cards drawn with no box of their own while not customizing (a hidden marker holds the id). */
   bare?: boolean;
+  /** From 1920 px: the columns of twelve a card takes (and from 2560 px, when a second number is given). */
+  wide?: Readonly<Record<string, number | readonly [number, number]>>;
   /** The gap between rows (Outlook keeps its own). */
   spacing?: string;
   /** Told when customizing starts and stops (the page turns the tab swipe off meanwhile). */
@@ -154,6 +160,11 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
     if (!w) return null;
     const Panel = (local?.[id] ?? w.component) as ComponentType<PanelProps>;
     const collapsed = layout.collapsed.includes(id);
+    // The card's share of the wide tier's twelve columns: on its own box, or on the marker before a card with no box.
+    // A card collapsed to its header has none: the header takes a row, and its neighbour fills its own.
+    const share = collapsed ? undefined : wide?.[id];
+    const w3 = share == null ? undefined : typeof share === "number" ? share : share[0];
+    const w4 = share == null || typeof share === "number" ? undefined : share[1];
     const panel = (
       <ErrorBoundary compact label={w.title}>
         <Suspense fallback={<PanelSkeleton variant="chart" />}><AiCardTrack track={track(id)}><Panel ticker={null} instanceId={id} size={null} /></AiCardTrack></Suspense>
@@ -200,7 +211,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
       // never draws it again: its view, picks and typed text stay. The marker before it holds the id, and the controls
       // while customizing or the header while collapsed; otherwise it is hidden and the card has no box of its own.
       const marker = (
-        <div data-widget={id} data-collapsed={collapsed ? "1" : "0"} hidden={!controls && !header}
+        <div data-widget={id} data-collapsed={collapsed ? "1" : "0"} hidden={!controls && !header} data-w3n={inPair ? undefined : w3} data-w4n={inPair ? undefined : w4}
           className={editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : undefined}>
           {controls}
           {header}
@@ -209,7 +220,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
       // In a pair the two sit in a stable one-column grid, so the card still fills the row's height as it did.
       // A hidden end mark after the panel (display none: no box, no gap) tells Copy image where the card's own elements end.
       const end = collapsed ? null : <span hidden data-widget-end={id} />;
-      if (inPair) return <div key={id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)]${editing ? " content-start gap-2" : ""}`}>{marker}{collapsed ? null : panel}{end}</div>;
+      if (inPair) return <div key={id} data-w3={w3} data-w4={w4} className={`grid min-w-0 grid-cols-[minmax(0,1fr)]${editing ? " content-start gap-2" : ""}`}>{marker}{collapsed ? null : panel}{end}</div>;
       return <Fragment key={id}>{marker}{collapsed ? null : panel}{end}</Fragment>;
     }
     return (
@@ -217,6 +228,8 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
         key={id}
         data-widget={id}
         data-collapsed={collapsed ? "1" : "0"}
+        data-w3={w3}
+        data-w4={w4}
         className={`${inPair ? "min-w-0 " : ""}${editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : ""}`.trim() || undefined}
       >
         {controls}
@@ -228,15 +241,17 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   const row = (ids: string[]) => {
     if (ids.length !== 2) return item(ids[0], layout.order.indexOf(ids[0]), false);
     const cls = pairs?.find(([x, y]) => x === ids[0] && y === ids[1])?.[2] ?? "grid gap-4 lg:grid-cols-2";
+    // On the wide tier a pair whose two cards have a share of their own joins the stack's columns.
+    const flat = wide?.[ids[0]] != null && wide?.[ids[1]] != null ? " bc-wide-flat" : "";
     return (
-      <div key={ids.join("+")} className={cls} data-widget-pair={ids.join("+")}>
+      <div key={ids.join("+")} className={cls + flat} data-widget-pair={ids.join("+")}>
         {ids.map((id) => item(id, layout.order.indexOf(id), true))}
       </div>
     );
   };
 
   return (
-    <div ref={rootRef} className={spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
+    <div ref={rootRef} className={wide ? `${spacing} bc-wide-grid` : spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`widgets-toolbar-${tab}`}>
         {lead ? <div className="mr-auto" data-widgets-lead="">{lead}</div> : null}

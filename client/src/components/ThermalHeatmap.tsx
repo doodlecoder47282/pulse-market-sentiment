@@ -1,7 +1,7 @@
 import { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
-import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalOiChip, thermalPartialChip, thermalSymbolChip } from "@shared/regimeCompact";
+import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalCellWidth, thermalOiChip, thermalPartialChip, thermalSymbolChip } from "@shared/regimeCompact";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -192,19 +192,33 @@ export default function ThermalHeatmap() {
     return m;
   }, [data]);
 
+  // The width the grid's box has to give, on the wide tier only (a window of 1920 px or more; HMDI-5): there the
+  // columns share it, so the map fills its card where it used to stop at 72 px a date with the rest left dark. Under
+  // 1920 px it stays 0 and the columns are 72 px, as ever.
+  const [roomW, setRoomW] = useState(0);
   const grid = useMemo(() => {
     if (!data) return null;
     const nStrikes = data.strikes.length;
     const nExps = data.expiries.length;
     if (!nStrikes || !nExps) return null;
     const height = marginTop + nStrikes * rowH + marginBottom;
-    const cellW = 72;
+    const cellW = thermalCellWidth(roomW, nExps, marginLeft + marginRight);
     const width = marginLeft + nExps * cellW + marginRight;
     return { height, width, cellW, nStrikes, nExps };
-  }, [data]);
+  }, [data, roomW]);
 
   // Open the scroll box on the current price (strikes run high to low down the canvas).
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const hasGrid = grid != null;
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || !hasGrid || viewMode !== "grid" || typeof ResizeObserver === "undefined") return;
+    const read = () => setRoomW(window.innerWidth >= 1920 ? Math.floor(box.clientWidth) : 0);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [hasGrid, viewMode]);
   const centredFor = useRef<string | null>(null);
   useEffect(() => {
     const box = boxRef.current;

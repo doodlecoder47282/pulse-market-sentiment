@@ -86,7 +86,7 @@ export default function TradeEnvironmentStrip() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        data-testid="trade-environment-toggle"
+        data-testid="trade-environment-toggle" data-ws-fold="" aria-expanded={open}
         className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-left sm:gap-x-3 sm:px-4"
       >
         <span

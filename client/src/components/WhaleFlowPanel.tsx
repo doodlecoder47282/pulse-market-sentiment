@@ -301,7 +301,7 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
         type="button"
         onClick={() => setOpen(o => !o)}
         className="min-w-0 flex-1 flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
-        data-testid={`whale-toggle-${hit.occ}`}
+        data-testid={`whale-toggle-${hit.occ}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
         <span className="font-bold text-foreground text-sm" data-testid={`whale-ticker-${hit.occ}`}>{hit.symbol}</span>
@@ -369,7 +369,7 @@ function TickerGroup({ ticker, whales, defaultOpen }: { ticker: string; whales: 
         type="button"
         onClick={() => setOpen(o => !o)}
         className="w-full flex min-h-[44px] items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
-        data-testid={`ticker-toggle-${ticker}`}
+        data-testid={`ticker-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <span className="font-bold text-base text-foreground" data-testid={`ticker-name-${ticker}`}>{ticker}</span>
@@ -495,7 +495,7 @@ function TrackedTickerGroup({
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-[44px] w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left rounded-t-md hover:bg-muted/20 transition-colors"
-        data-testid={`tracked-toggle-${ticker}`}
+        data-testid={`tracked-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <span className="font-bold text-base text-foreground">{ticker}</span>
@@ -560,7 +560,7 @@ function ClosedTickerGroup({
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left rounded-t-md hover:bg-muted/20 transition-colors opacity-90"
-        data-testid={`closed-toggle-${ticker}`}
+        data-testid={`closed-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <span className="font-bold text-sm text-foreground">{ticker}</span>
@@ -673,7 +673,7 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
         type="button"
         onClick={() => setOpen(o => !o)}
         className="w-full flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
-        data-testid={`uoa-toggle-${cl.key}`}
+        data-testid={`uoa-toggle-${cl.key}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
         <span className="font-bold text-foreground text-sm" data-testid={`uoa-ticker-${cl.key}`}>{cl.symbol}</span>
@@ -724,7 +724,7 @@ function UoaTickerGroup({ ticker, clusters }: { ticker: string; clusters: UoaClu
         type="button"
         onClick={() => setOpen(o => !o)}
         className="w-full flex min-h-[44px] items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
-        data-testid={`uoa-ticker-toggle-${ticker}`}
+        data-testid={`uoa-ticker-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <span className="font-bold text-base text-foreground" data-testid={`uoa-ticker-name-${ticker}`}>{ticker}</span>
@@ -954,7 +954,7 @@ function PerformanceCard() {
         </div>
       )}
       {snap?.priceBasisNote && (
-        <div className="mt-1.5 text-[11px] text-muted-foreground" data-testid="performance-basis">
+        <div className="mt-1.5 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="performance-basis">
           Whale rows: {snap.priceBasisNote}.{snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}
         </div>
       )}
@@ -1149,7 +1149,7 @@ export default function WhaleFlowPanel() {
             average -76%, all from one day. A list with that record is not put in front of the reader as a signal;
             it stays one click away, with the record said first, until a rule earns a better one. */}
         <details className="rounded border border-border/40 px-3 py-2" data-testid="fresh-whales-details">
-        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option trades today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
+        <summary className="cursor-pointer text-xs text-muted-foreground 3xl:max-w-[66ch]">Largest single option trades today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
         <section data-testid="section-fresh-whales" className="pt-2">
           <SectionHeader icon={<TrendingUp className="h-3.5 w-3.5" />} label="Fresh Whales" count={totalWhales} />
           {previewQuery.isLoading ? (

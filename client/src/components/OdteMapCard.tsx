@@ -166,7 +166,7 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
                     </div>
                   );
                 })}
-                <div className="text-[11px] text-muted-foreground">{units === "pct" ? "$ per 1% move" : "$ per index point"}, dealer-signed, OI + ¼ today's volume · {m.strikes.length} strikes within 2% in the data, labelled and largest shown</div>
+                <div className="text-[11px] text-muted-foreground 3xl:max-w-[66ch]">{units === "pct" ? "$ per 1% move" : "$ per index point"}, dealer-signed, OI + ¼ today's volume · {m.strikes.length} strikes within 2% in the data, labelled and largest shown</div>
               </div>
             )}
 
