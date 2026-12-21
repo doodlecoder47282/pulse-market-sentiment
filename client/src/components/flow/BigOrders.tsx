@@ -106,7 +106,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
               // A 44 px target on a phone around a slim pill: the tap area stays, the pill does not look oversized.
               <button key={b} type="button" aria-pressed={on} onClick={() => toggle(b)} data-testid={`big-orders-bucket-${b}`} data-count={counts.get(b) ?? 0}
                 className="group flex min-h-[44px] shrink-0 items-center lg:min-h-[32px]">
-                <span className={`bc-bucket inline-flex h-[28px] items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[12px] tabular-nums transition-colors ${on ? "border-foreground/25 bg-foreground/[0.06] text-foreground" : "border-dashed border-border/50 text-muted-foreground/70"}`}>
+                <span className={`bc-bucket inline-flex h-[28px] items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[12px] tabular-nums transition-colors ${on ? "border-foreground/25 bg-foreground/[0.06] text-foreground" : "border-dashed border-border/50 text-muted-foreground"}`}>
                   {BUCKET_LABEL[b]} <span className="text-muted-foreground">{counts.get(b) ?? 0}</span>
                 </span>
               </button>
