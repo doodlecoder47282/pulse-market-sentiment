@@ -26,7 +26,7 @@ import {
   nextGridBox, placeNew, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
-  MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
+  MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, usableSize, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
   panelMeta, panelTicker, presetBoard, type Board, type BoardPanel,
 } from "@shared/workspacePanels";
 import { REGISTRY } from "./registry";
@@ -260,12 +260,12 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   };
 
   // ── Board edits ──
-  const tryUpdate = (fn: (b: Board) => Board): boolean => {
+  const tryUpdate = (fn: (b: Board) => Board, again?: (b: Board) => Board | null): boolean => {
     if (!board || readOnly) return false;
     const next = fn(board);
     const problem = chainBudgetProblem(next);
     if (problem) { setNotice(problem); return false; }
-    update(board.id, () => next);
+    update(board.id, () => next, again);
     return true;
   };
   const setTicker = (raw: string) => {
@@ -284,13 +284,15 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const m = panelMeta(key);
     if (!m) return null;
     const id = newPanelId(b, key);
+    // The board given (on a refused save, the copy adopted from the server), not the one on screen.
+    const layout = boardLayout(b, cls);
     if (near === "first-free") {
       const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
       const p: BoardPanel = { id, key, pin, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
       return { board: { ...b, panels: [...b.panels, p] }, id };
     }
     const nearRows = cls === "phone" ? 1 : Math.max(6, Math.ceil(vp.h / (rowPx + gap)));
-    const placed = placeNew(layout, m.def[cls], m.min[cls], cols, nearRows);
+    const placed = placeNew(layout, m.def[cls], m.min[cls], cols, nearRows, usableSize(key, cls));
     const moved = new Map(placed.items.filter((it, i) => it.y !== layout[i]?.y).map((it) => [it.id, it]));
     const panels = b.panels.map((x) => {
       const it = moved.get(x.id);
@@ -305,7 +307,13 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const m = panelMeta(key);
     const next = placeNewPanel(board, key, null);
     if (!m || !next) return;
-    if (tryUpdate(() => next.board)) { setMenu(null); setNotice(`${m.title} added.`); scrollWhenReady(`[data-panel-id="${next.id}"]`); }
+    // Refused because the board changed on another device (409): the add is made again, once, on the adopted copy.
+    const again = (b: Board): Board | null => {
+      if (b.panels.length >= MAX_PANELS || b.panels.some((p) => p.id === next.id)) return null;
+      const r = placeNewPanel(b, key, null);
+      return r && !chainBudgetProblem(r.board) ? r.board : null;
+    };
+    if (tryUpdate(() => next.board, again)) { setMenu(null); setNotice(`${m.title} added.`); scrollWhenReady(`[data-panel-id="${next.id}"]`); }
   };
   const closePanel = (id: string) => tryUpdate((b) => ({ ...b, panels: b.panels.filter((p) => p.id !== id) }));
 

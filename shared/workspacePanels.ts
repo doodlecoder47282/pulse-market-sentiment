@@ -234,6 +234,26 @@ export function upgradeSavedPanels(preset: string | null, panels: readonly Board
 }
 
 const BY_KEY = new Map(PANELS.map((p) => [p.key, p]));
+/** Sizes a new panel is never shrunk under when it is fitted into a hole (Add panel, placeNew), where two thirds of
+ *  its default would still squeeze it: by key and class. */
+const USABLE_OVERRIDES: Readonly<Record<string, Partial<Record<ScreenClass, Partial<Size>>>>> = {
+  "whale-flow": { tablet: { w: 4 } },
+  "options-flow": { tablet: { w: 5 }, desktop: { w: 7 } },
+  "greek-map": { tablet: { w: 6 }, desktop: { w: 9 } },
+  "chart-active-flow": { tablet: { w: 6 }, desktop: { w: 7 } },
+};
+/** The smallest size a new panel is fitted into a hole at: two thirds of its default size (rounded up), never under
+ *  its minimum, at least half a tablet's grid, raised where a panel needs more (USABLE_OVERRIDES). */
+export function usableSize(key: string, cls: ScreenClass): Size {
+  const m = BY_KEY.get(key);
+  if (!m) return { w: 1, h: 1 };
+  const o = USABLE_OVERRIDES[key]?.[cls] ?? {};
+  // On a tablet (6 columns, 600 to 1023 px) a panel narrower than half the grid (about 230 px at 768 px) is a sliver.
+  const w = Math.max(m.min[cls].w, Math.ceil((m.def[cls].w * 2) / 3), o.w ?? 0, cls === "tablet" ? 3 : 0);
+  const h = Math.max(m.min[cls].h, Math.ceil((m.def[cls].h * 2) / 3), o.h ?? 0);
+  return { w: Math.min(w, m.def[cls].w), h: Math.min(h, m.def[cls].h) };
+}
+
 export const PANEL_KEYS: readonly string[] = PANELS.map((p) => p.key);
 export function panelMeta(key: string): PanelMeta | undefined {
   return BY_KEY.get(key);

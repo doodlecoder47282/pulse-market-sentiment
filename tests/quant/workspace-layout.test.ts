@@ -11,7 +11,7 @@ import {
 } from "../../shared/workspaceLayout";
 import {
   MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, PANEL_KEYS, PRESETS, TAB_KEYS, boardLayout, chainBudgetProblem, chainTickers, checkBoard,
-  cleanName, isTabKey, newPanelId, normalizeTicker, panelMeta, panelTicker, presetBoard, upgradeSavedPanels, type Board,
+  cleanName, isTabKey, newPanelId, normalizeTicker, panelMeta, panelTicker, presetBoard, upgradeSavedPanels, usableSize, type Board,
 } from "../../shared/workspacePanels";
 
 const sz = (w: number, h: number) => ({ w, h });
@@ -166,7 +166,7 @@ test("a new panel lands in the first free spot near the top, shrinks to fit a ho
   assert.deepEqual(placeNew(tight, sz(6, 8), sz(3, 3), 12, 20).at, { x: 8, y: 0, w: 4, h: 6 });
   // No room near the top: it goes on top and the whole board moves down by its height, keeping its arrangement.
   const full: Item[] = [{ id: "a", x: 0, y: 0, w: 12, h: 30 }, { id: "b", x: 0, y: 30, w: 6, h: 4 }];
-  const top = placeNew(full, sz(6, 8), sz(3, 3), 12, 20);
+  const top = placeNew(full, sz(6, 8), sz(3, 3), 12, 14);
   assert.deepEqual(top.at, { x: 0, y: 0, w: 6, h: 8 });
   assert.deepEqual(top.items.map((i) => i.y), [8, 38]);
   assert.equal(anyOverlap([{ id: "new", ...top.at }, ...top.items]), false);
@@ -175,6 +175,47 @@ test("a new panel lands in the first free spot near the top, shrinks to fit a ho
   // Phone (one column): on top of the stack.
   assert.deepEqual(placeNew([{ id: "a", x: 0, y: 0, w: 1, h: 10 }], sz(1, 12), sz(1, 6), 1, 4).items[0].y, 12);
   assert.deepEqual(placeNew([], sz(6, 6), sz(3, 3), 12, 20).at, { x: 0, y: 0, w: 6, h: 6 }, "an empty board: top left");
+});
+
+test("a new panel: a free spot within two screens comes before the top, and a hole never squeezes it under a usable size (review of #380)", () => {
+  // A 12 x 30 panel fills the first screen (20 rows); a free 6 x 8 spot sits at row 30, inside the second screen.
+  const full: Item[] = [{ id: "a", x: 0, y: 0, w: 12, h: 30 }, { id: "b", x: 0, y: 30, w: 6, h: 4 }];
+  const two = placeNew(full, sz(6, 8), sz(3, 3), 12, 20);
+  assert.deepEqual(two.at, { x: 6, y: 30, w: 6, h: 8 }, "the free spot in the second screen");
+  assert.deepEqual(two.items, full, "nothing moves");
+  // A 4 x 6 hole at the top: with a usable size of 5 x 6 it is skipped for a spot under the first panel.
+  const tight: Item[] = [{ id: "a", x: 0, y: 0, w: 8, h: 6 }, { id: "b", x: 0, y: 6, w: 12, h: 4 }];
+  const r = placeNew(tight, sz(6, 8), sz(3, 3), 12, 20, sz(5, 6));
+  assert.ok(r.at.w >= 5 && r.at.h >= 6, `never under the usable size: ${JSON.stringify(r.at)}`);
+  assert.deepEqual(r.at, { x: 0, y: 10, w: 6, h: 8 });
+  // The usable floor: two thirds of the default, never under the minimum, never over the default; Whale Flow keeps
+  // 4 of the tablet's 6 columns.
+  for (const m of PANELS) for (const c of SCREEN_CLASSES) {
+    const u = usableSize(m.key, c);
+    assert.ok(u.w >= m.min[c].w && u.h >= m.min[c].h && u.w <= m.def[c].w && u.h <= m.def[c].h, `${m.key} ${c}`);
+  }
+  assert.ok(usableSize("whale-flow", "tablet").w >= 4);
+  // Every preset, every class, every panel: placed inside the grid, no overlap, never under its usable size.
+  for (const pr of PRESETS) for (const c of ["tablet", "desktop", "wide"] as const) {
+    const lay = boardLayout(presetBoard(pr.key)!, c);
+    for (const m of PANELS) {
+      const out = placeNew(lay, m.def[c], m.min[c], CLASS_COLS[c], Math.ceil(1080 / (ROW_PX + GAP_PX)), usableSize(m.key, c));
+      const all = [...out.items, { id: "new", ...out.at }];
+      assert.equal(anyOverlap(all), false, `${pr.key} ${c} ${m.key}`);
+      assert.ok(out.at.x >= 0 && out.at.x + out.at.w <= CLASS_COLS[c], `${pr.key} ${c} ${m.key} on the grid`);
+      const u = usableSize(m.key, c);
+      assert.ok(out.at.w >= u.w && out.at.h >= u.h, `${pr.key} ${c} ${m.key} at ${JSON.stringify(out.at)}, usable ${JSON.stringify(u)}`);
+    }
+  }
+});
+
+test("a save refused with 409 adds the reader's new panel again, once, to the copy adopted from the server", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ub = readFileSync("client/src/workspace/useBoards.ts", "utf8");
+  assert.match(ub, /redo\.current\.get\(id\)/, "the changes marked to be made again are taken");
+  assert.match(ub, /redo\.current\.delete\(id\);\s*setBoards/, "once: the list is cleared before the copy is set");
+  const ws = readFileSync("client/src/workspace/Workspace.tsx", "utf8");
+  assert.match(ws, /if \(tryUpdate\(\(\) => next\.board, again\)\)/, "Add panel marks its change to be made again");
 });
 
 test("moving up swaps with the panel above; moving down by one row pushes the panel below under it", () => {

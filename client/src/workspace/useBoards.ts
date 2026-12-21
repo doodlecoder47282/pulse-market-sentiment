@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
 import { parseEdition, type Edition } from "@shared/edition";
 import { PRESETS, isPanelKey, presetBoard, upgradeSavedPanels, type Board } from "@shared/workspacePanels";
-import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, leaveAction, mergeRead, saveOutcome } from "@shared/workspaceSync";
+import { canCreateBoard, conflictNotice, keptAddNotice, errorBody, errorStatus, errorWords, leaveAction, mergeRead, saveOutcome } from "@shared/workspaceSync";
 import { withDemoChanges } from "./handoff";
 
 export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
@@ -78,6 +78,8 @@ export function useBoards() {
   const attempt = useRef(0);
   // The tab was left (unmounted) with a change still to send: when it lands, the boards are read again.
   const left = useRef(false);
+  // Changes to make again on the adopted copy when a save is refused with 409 (update's `again`), by board id.
+  const redo = useRef(new Map<string, Array<(b: Board) => Board | null>>());
 
   useEffect(() => { const t = setTimeout(() => setLate(true), EDITION_WAIT_MS); return () => clearTimeout(t); }, []);
 
@@ -121,7 +123,7 @@ export function useBoards() {
         setBoards((cur) => cur?.map((x) => (x.id === id ? { ...x, version: r.board.version, updatedAt: r.board.updatedAt } : x)) ?? cur);
         // The next save of this board names the version just stored.
         if (boardsRef.current) boardsRef.current = boardsRef.current.map((x) => (x.id === id ? { ...x, version: r.board.version } : x));
-        if (dirty.current.get(id) === seq) dirty.current.delete(id);
+        if (dirty.current.get(id) === seq) { dirty.current.delete(id); redo.current.delete(id); }
         setRefused((cur) => { if (!(id in cur)) return cur; const n = { ...cur }; delete n[id]; return n; });
       } catch (e) {
         const outcome = saveOutcome(errorStatus(e));
@@ -130,8 +132,16 @@ export function useBoards() {
           // Changed, created or deleted on another device: adopt the stored copy, say so, never retry this save.
           dirty.current.delete(id);
           const stored = (errorBody(e)?.board ?? null) as Board | null;
-          setBoards((cur) => (cur ? (stored ? cur.map((x) => (x.id === id ? stored : x)) : cur.filter((x) => x.id !== id)) : cur));
-          setNotice(conflictNotice(b.name, !stored));
+          // The changes marked to be made again (a new panel), once each, on the adopted copy; that copy is then saved.
+          let kept = stored;
+          for (const fn of stored ? redo.current.get(id) ?? [] : []) { const r = fn(kept!); if (r) kept = r; }
+          redo.current.delete(id);
+          setBoards((cur) => (cur ? (kept ? cur.map((x) => (x.id === id ? kept! : x)) : cur.filter((x) => x.id !== id)) : cur));
+          if (kept && kept !== stored) {
+            if (boardsRef.current) boardsRef.current = boardsRef.current.map((x) => (x.id === id ? kept! : x));
+            dirty.current.set(id, 1);
+            setNotice(keptAddNotice(b.name));
+          } else setNotice(conflictNotice(b.name, !stored));
           reread = true;
         } else {
           // Refused for good (a 4xx): keep the board as it is on screen, keep the reason on screen, save the others.
@@ -231,9 +241,12 @@ export function useBoards() {
     schedule();
   }, [demo, schedule]);
 
-  const update = useCallback((id: string, fn: (b: Board) => Board) => {
+  // `again`: when this change's save is refused because the board changed on another device (409), it is made again,
+  // once, on the copy adopted from the server (Add panel: the reader's new panel is not lost).
+  const update = useCallback((id: string, fn: (b: Board) => Board, again?: (b: Board) => Board | null) => {
     if (readOnly) return;
     setBoards((cur) => cur?.map((b) => (b.id === id ? fn(b) : b)) ?? cur);
+    if (again) redo.current.set(id, [...(redo.current.get(id) ?? []), again]);
     touch(id);
   }, [readOnly, touch]);
 

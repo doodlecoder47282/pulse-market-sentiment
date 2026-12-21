@@ -13,9 +13,9 @@
 //     own place, or is pushed straight down: whichever has the smallest largest single move, and swap and nearest
 //     only when no panel moves more rows than its own height plus the moved one's. Panels never overlap. Nothing is pulled up on its own: gaps stay until the user
 //     runs Auto-arrange (owner review 2026-12-20, R-W7: "dragging one panel sends another to the bottom").
-//   - A new panel goes into the first free spot near the top (within a screen of rows), at its default size or, if
-//     only a smaller hole is free there, at the largest size down to its minimum that fits; failing that it goes on
-//     top and the board moves down under it, whole (placeNew).
+//   - A new panel goes into the first free spot near the top (within a screen of rows, then two), at its default size
+//     or, if only a smaller hole is free there, at the largest size down to a usable size that fits; failing that it
+//     goes on top and the board moves down under it, whole (placeNew).
 //   - Auto-arrange packs panels by priority, then reading order, then id, first fit from the top left.
 //   - A class with no saved arrangement is built from the nearest larger saved class (then the nearest smaller),
 //     keeping that class's reading order. Saved positions are never overwritten; a panel missing from a saved
@@ -272,25 +272,35 @@ function placeAt(items: readonly Item[], id: string, target: Rect, min: Size, co
 }
 
 /**
- * Where a new panel goes (R-W7: "place it at the first free slot near the top"): the first free spot within the top
- * `nearRows` rows at its default size; else at the largest size, down to its minimum, that fits a free spot there;
- * else on top (x 0, y 0) with every other panel moved down by its height, so the board keeps its arrangement.
- * Returns the new rectangle and the others (moved only in the last case).
+ * Where a new panel goes (R-W7: "place it at the first free slot near the top"), first that holds:
+ *   1. the first free spot within the top `nearRows` rows (a screen) at its default size;
+ *   2. there, at the largest size down to `usable` (never under its minimum) that fits;
+ *   3. the same two within twice `nearRows` rows (two screens);
+ *   4. on top (x 0, y 0) with every other panel moved down by its height, so the board keeps its arrangement.
+ * `usable` is the smallest size the panel still reads well at (shared/workspacePanels.ts usableSize); left out, the
+ * minimum. Returns the new rectangle and the others (moved only in the last case).
  */
-export function placeNew(items: readonly Item[], def: Size, min: Size, cols: number, nearRows: number): { at: Rect; items: Item[] } {
-  const minW = int(min.w, 1, cols), minH = Math.max(1, Math.round(min.h));
+export function placeNew(items: readonly Item[], def: Size, min: Size, cols: number, nearRows: number, usable?: Size): { at: Rect; items: Item[] } {
+  const minW = int(Math.max(min.w, usable?.w ?? 0), 1, cols), minH = Math.max(1, Math.round(Math.max(min.h, usable?.h ?? 0)));
   const w0 = int(def.w, minW, cols), h0 = Math.max(minH, Math.round(def.h));
   const sizes: Size[] = [];
   for (let w = w0; w >= minW; w--) for (let h = h0; h >= minH; h--) sizes.push({ w, h });
   // Largest first; of two the same area, the wider (a narrow sliver reads worse than a short panel).
   sizes.sort((a, b) => b.w * b.h - a.w * a.h || b.w - a.w);
-  const limit = Math.max(1, Math.round(nearRows));
-  for (const s of sizes) {
+  const fit = (s: Size, limit: number): Rect | null => {
     for (let y = 0; y < limit; y++) {
       for (let x = 0; x + s.w <= cols; x++) {
         const r = { x, y, ...s };
-        if (!items.some((o) => overlaps(o, r))) return { at: r, items: items.map((i) => ({ ...i })) };
+        if (!items.some((o) => overlaps(o, r))) return r;
       }
+    }
+    return null;
+  };
+  const one = Math.max(1, Math.round(nearRows));
+  for (const limit of [one, one * 2]) {
+    for (const s of sizes) {
+      const r = fit(s, limit);
+      if (r) return { at: r, items: items.map((i) => ({ ...i })) };
     }
   }
   if (items.length === 0) return { at: { x: 0, y: 0, w: w0, h: h0 }, items: [] };
