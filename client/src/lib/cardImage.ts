@@ -503,7 +503,8 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // A long card shows its top: up to its key part's end where it marks one, else up to the height for its width.
   const maxH = cardImageMaxH(W);
   let cutAt: number | null = null;
-  if (H > maxH) cutAt = keyAt != null && keyAt >= 240 && keyAt < maxH ? keyAt : maxH;
+  // A marked key part is kept whole up to the tallest picture (CARD_IMAGE_MAX_H), even past the height for its width.
+  if (H > maxH) cutAt = keyAt != null && keyAt >= 240 && keyAt <= CARD_IMAGE_MAX_H ? keyAt : maxH;
   const cut = cutAt != null || st.held;
   if (cutAt != null) { H = cutAt; root.style.height = `${H}px`; root.style.overflow = "hidden"; }
 
@@ -535,11 +536,13 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
  * The frame's sizes for a card `bw` layout px wide. A chat shows the picture about 550 px wide, so the header and the
  * footer grow with a wide card (u, from 1 at a phone card's width) and stay as readable there as on a phone card.
  */
-interface Metrics { u: number; out: number; title: number; head: number; foot: number; cutRow: number; radius: number }
+interface Metrics { u: number; out: number; left: number; title: number; head: number; foot: number; cutRow: number; radius: number }
 function metrics(bw: number): Metrics {
   const u = Math.max(1, Math.min(2.2, (bw + 48) / 560));
   const out = Math.round(24 * u), title = Math.round(19 * u * 10) / 10;
-  return { u, out, title, head: out + Math.round(50 * u) + Math.round(14 * u), foot: Math.round(18 * u) + Math.round(22 * u) + out, cutRow: Math.round(34 * u), radius: Math.round(14 * Math.min(u, 1.4)) };
+  // A card narrower than the narrowest picture sits in the middle, with the header and the footer lined up on it.
+  const left = Math.max(out, (MIN_W - bw) / 2);
+  return { u, out, left, title, head: out + Math.round(50 * u) + Math.round(14 * u), foot: Math.round(18 * u) + Math.round(22 * u) + out, cutRow: Math.round(34 * u), radius: Math.round(14 * Math.min(u, 1.4)) };
 }
 
 interface Frame { title: string; ticker: string | null; asOf: string; cut: boolean; sample: boolean; footer: string }
@@ -552,8 +555,8 @@ function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
 
 /** The frame around a card drawn `bw` by `bh` layout px; `draw` paints the card inside its rounded panel at (0, 0). */
 function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: CanvasRenderingContext2D) => void): { canvas: HTMLCanvasElement; texts: string[]; W: number; H: number } {
-  const m = metrics(bw), u = m.u, OUT = m.out;
-  const W = Math.max(MIN_W, Math.ceil(bw + OUT * 2));
+  const m = metrics(bw), u = m.u, OUT = m.left, TOP = m.out;
+  const W = Math.max(MIN_W, Math.ceil(bw + m.out * 2));
   const H = Math.ceil(m.head + bh + (fr.cut ? m.cutRow : 0) + m.foot);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
@@ -580,28 +583,31 @@ function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: Can
   ctx.fillStyle = warm; ctx.fillRect(0, 0, W, H);
 
   // Header: an accent bar, the name, the ticker pill, the ribbon; the time under them.
-  const fTitle = `700 ${m.title}px ${SANS}`, fPill = `600 ${px(12.5)}px ${MONO}`, fSmall = `500 ${px(13)}px ${SANS}`, fRibbon = `700 ${px(11)}px ${SANS}`;
+  const fPill = `600 ${px(12.5)}px ${MONO}`, fSmall = `500 ${px(13)}px ${SANS}`, fRibbon = `700 ${px(11)}px ${SANS}`;
   const pillH = px(23), bar = px(4), tx = OUT + bar + px(10);
   const ribbonW = fr.sample ? measure(CARD_IMAGE_SAMPLE.toUpperCase(), fRibbon) + px(20) : 0;
   const pillW = fr.ticker ? measure(fr.ticker, fPill) + px(18) : 0;
   const titleMax = W - tx - OUT - (ribbonW ? ribbonW + px(12) : 0) - (pillW ? pillW + px(10) : 0);
-  const accent = ctx.createLinearGradient(0, OUT, 0, OUT + px(46));
+  const accent = ctx.createLinearGradient(0, TOP, 0, TOP + px(46));
   accent.addColorStop(0, C.call); accent.addColorStop(1, "rgba(96,165,250,0.25)");
-  ctx.fillStyle = accent; rounded(ctx, OUT, OUT + px(1), bar, px(44), bar / 2); ctx.fill();
-  const tw = text(fr.title, tx, OUT + m.title, fTitle, C.text, "left", Math.max(80, titleMax));
+  ctx.fillStyle = accent; rounded(ctx, OUT, TOP + px(1), bar, px(44), bar / 2); ctx.fill();
+  // A long name steps down in size (to 72%) before it is narrowed to fit.
+  let tSize = m.title;
+  while (tSize > m.title * 0.72 && measure(fr.title, `700 ${tSize}px ${SANS}`) > titleMax) tSize = Math.round((tSize - 0.5) * 10) / 10;
+  const tw = text(fr.title, tx, TOP + m.title, `700 ${tSize}px ${SANS}`, C.text, "left", Math.max(80, titleMax));
   if (fr.ticker) {
-    const x0 = tx + tw + px(10), y0 = OUT + m.title - pillH + px(5);
+    const x0 = tx + tw + px(10), y0 = TOP + m.title - pillH + px(5);
     ctx.fillStyle = "rgba(96,165,250,0.14)"; rounded(ctx, x0, y0, pillW, pillH, pillH / 2); ctx.fill();
     ctx.strokeStyle = "rgba(96,165,250,0.55)"; ctx.lineWidth = Math.max(1, u * 0.8); ctx.stroke();
     text(fr.ticker, x0 + pillW / 2, y0 + pillH / 2 + px(4.5), fPill, C.call, "center");
   }
   if (fr.sample) {
-    const rx = W - OUT - ribbonW, ry = OUT + m.title - pillH + px(5);
+    const rx = W - OUT - ribbonW, ry = TOP + m.title - pillH + px(5);
     ctx.fillStyle = "rgba(252,211,77,0.14)"; rounded(ctx, rx, ry, ribbonW, pillH, px(6)); ctx.fill();
     ctx.strokeStyle = "rgba(252,211,77,0.6)"; ctx.lineWidth = Math.max(1, u * 0.8); ctx.stroke();
     text(CARD_IMAGE_SAMPLE.toUpperCase(), rx + ribbonW / 2, ry + pillH / 2 + px(4), fRibbon, C.put, "center");
   }
-  text(fr.asOf, tx, OUT + m.title + px(24), fSmall, C.muted, "left", W - tx - OUT);
+  text(fr.asOf, tx, TOP + m.title + px(24), fSmall, C.muted, "left", W - tx - OUT);
 
   // The card: a solid panel with rounded corners and a soft shadow, the capture clipped to it, a hairline edge.
   const x = OUT, y = m.head, R = m.radius;
@@ -642,15 +648,19 @@ function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: Can
   return { canvas, texts, W, H };
 }
 
-/** Share of the card's area that is not the panel or the ground: an empty capture (a browser that drew nothing) fails. */
-function drawnShare(canvas: HTMLCanvasElement, scale: number, bw: number, bh: number): number {
+/**
+ * How much of the card's area is drawn (not the panel or the ground): a share of fine samples, and how many samples
+ * were. A browser that drew nothing leaves the panel bare; a sparse card (a few lines of small text at night) still has
+ * its letters, so it is judged by a fine grid (up to 240 by 240) and only a bare panel counts as nothing.
+ */
+function drawnShare(canvas: HTMLCanvasElement, scale: number, bw: number, bh: number): { share: number; lit: number } {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return 0;
+  if (!ctx) return { share: 0, lit: 0 };
   const m = metrics(bw);
-  const x0 = Math.round((m.out + m.radius) * scale), y0 = Math.round((m.head + m.radius) * scale), w = Math.max(1, Math.round((bw - m.radius * 2) * scale)), h = Math.max(1, Math.round((bh - m.radius * 2) * scale));
+  const x0 = Math.round((m.left + m.radius) * scale), y0 = Math.round((m.head + m.radius) * scale), w = Math.max(1, Math.round((bw - m.radius * 2) * scale)), h = Math.max(1, Math.round((bh - m.radius * 2) * scale));
   const bgs = [hex(C.bg), hex(C.panel)];
   let n = 0, lit = 0;
-  const stepY = Math.max(1, Math.floor(h / 60)), stepX = Math.max(1, Math.floor(w / 60));
+  const stepY = Math.max(1, Math.floor(h / 240)), stepX = Math.max(1, Math.floor(w / 240));
   for (let yy = y0; yy < y0 + h; yy += stepY) {
     const line = ctx.getImageData(x0, yy, w, 1).data;
     for (let xx = 0; xx < w; xx += stepX) {
@@ -658,7 +668,7 @@ function drawnShare(canvas: HTMLCanvasElement, scale: number, bw: number, bh: nu
       if (bgs.every((bg) => Math.abs(line[i] - bg[0]) + Math.abs(line[i + 1] - bg[1]) + Math.abs(line[i + 2] - bg[2]) > 18)) lit++;
     }
   }
-  return n ? lit / n : 0;
+  return { share: n ? lit / n : 0, lit };
 }
 
 /** Encoded under the byte limit: drawn again smaller until it fits. */
@@ -689,6 +699,9 @@ async function textPicture(t: CardTarget, fr0: Omit<Frame, "cut">, nodeText: str
   let body = "";
   try { body = t.aiText?.() ?? ""; } catch { body = ""; }
   if (!body.trim()) body = nodeText;
+  // The card's own section: the Copy for AI preamble (who copied it and from which tab) is not the card.
+  const sec = body.search(/^## /m);
+  if (sec > 0) body = body.slice(sec);
   const COLS = 72, LH = 21, BW = 700;
   const { lines, cut } = cardImageTextLines(body, COLS, Math.floor((CARD_IMAGE_MAX_H - 60) / LH));
   const bh = 44 + lines.length * LH + 16;
@@ -723,7 +736,8 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
     const scale = cardImageScale(W, H, 2 / k);
     const r = await encode((s) => frame(fr, bw, bh, s, (ctx) => ctx.drawImage(cap.img, 0, 0, bw, bh)), scale, (c, s) => {
       // getImageData throws on a tainted canvas (SecurityError): the text fallback then.
-      if (drawnShare(c, s, bw, bh) < 0.004) throw new Error("the browser drew nothing");
+      const d = drawnShare(c, s, bw, bh);
+      if (d.lit < 40 && d.share < 0.004) throw new Error("the browser drew nothing");
     });
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: cap.width, cardHeight: cap.height,
       fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0) };
