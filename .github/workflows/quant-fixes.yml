@@ -1069,6 +1069,19 @@ jobs:
           }
           // A strip of a plain shared card's left padding (no text there), brought to the middle of the screen.
           async function glassCardStrip(p) {
+            // A shared card with no tint of its own. Signals drew one above its closed sections (the ticker box) until the box
+            // moved to the Chart tab (owner review, December 20, 2026, R-S4): when Signals has none in view, the same card
+            // is measured on the Chart tab, over the same glass.
+            const first = await glassCardStripOn(p);
+            if (first) return first;
+            const top = p.locator('[data-testid="tab-chart"]').first(), bottom = p.locator('[data-testid="bottomnav-chart"]').first();
+            if (await top.isVisible().catch(() => false)) await top.click({ timeout: 5000 }).catch(() => {});
+            else await bottom.click({ timeout: 5000 }).catch(() => {});
+            await p.locator('[data-testid="ticker-scan-card"]').waitFor({ timeout: 30000 }).catch(() => {});
+            await p.waitForTimeout(600);
+            return await glassCardStripOn(p);
+          }
+          async function glassCardStripOn(p) {
             return await p.evaluate(() => {
               const cards = Array.from(document.querySelectorAll("main .bc-glass-card")).filter((el) => !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface") && el.getBoundingClientRect().height >= 80 && el.getBoundingClientRect().width >= 200);
               const el = cards[0]; if (!el) return null;

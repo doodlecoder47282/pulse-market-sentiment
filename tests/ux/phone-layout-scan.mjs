@@ -1438,9 +1438,6 @@ if (PARTS.has("C3")) try {
     const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(OUTLOOK_ST.applied)})` : "";
     console.log(`${label} outlook card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);
-    // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
-    // failure for it to be drawn on Signals again.
-    if (!isBase && ids.has("ticker-scan")) missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)");
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
     // The house rule on the copied text too, in every state (review of #353): the preamble says the desk gives no buy
@@ -2145,9 +2142,6 @@ if (PARTS.has("C5")) try {
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${least} words (fixture applied ${JSON.stringify(REGIME_ST.applied)})` : `, least headroom ${least} words`;
     console.log(`${label} regime card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}, under 44 px ${JSON.stringify(r.small)}${worstHead}`);
     if (!isBase && least != null && least < 5) console.log(`  NOTE least headroom under 5 words at ${vp.width}px${tag}`);
-    // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
-    // failure for it to be drawn on Signals again.
-    if (!isBase && ids.has("ticker-scan")) missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)");
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
     if (balancedNotRead) console.log(`  the size axis was not read but reads Balanced at ${vp.width}px${tag}`);
@@ -6232,6 +6226,7 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 function w8Compare(anchors, h, bs) {
   const diffs = [];
   const reworded = [];
+  let prevRew = false;
   let max = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
@@ -6244,9 +6239,16 @@ function w8Compare(anchors, h, bs) {
     // height by design: it is printed, not gated, and taken out of the span. Its left, its width and its gap to the part
     // before are still held to 0.5 px. Once the change is on main both builds carry the same revision and the height is
     // held again, so this never widens the gate for a card that was not reworded on the branch being checked.
-    if ((x.rev || "") !== (y.rev || "")) reworded.push(`${k} (${x.rev || "none"}, was ${y.rev || "none"}): height ${f(y.height)} before, ${f(x.height)} now`);
+    const rew = (x.rev || "") !== (y.rev || "");
+    if (rew) reworded.push(`${k} (${x.rev || "none"}, was ${y.rev || "none"}): height ${f(y.height)} before, ${f(x.height)} now`);
     else note(k, "height", y.height, x.height);
-    if (ph && pb) note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    // A part drawn inside the part before (a card in its section) is placed from that section's top when the section
+    // holds a reworded card: the section's bottom moved with the card, its top did not.
+    if (ph && pb) {
+      if (prevRew && x.top < ph.top + ph.height && y.top < pb.top + pb.height) note(k, "offset from the top of the part before", y.top - pb.top, x.top - ph.top);
+      else note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    }
+    prevRew = rew;
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }

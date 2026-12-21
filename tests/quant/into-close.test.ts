@@ -248,8 +248,13 @@ test("R-S1: every card state says what a magnet is on its face, and no state's f
   // The quiet line (before the card's hour, no session) is one chip: no magnet line there.
   assert.equal(intoClose({ ...live, nowMs: at(MON, 10 * 60) }).what, "");
   assert.deepEqual(intoCloseFace(intoClose({ ...live, nowMs: at(MON, 10 * 60) })), []);
-  // The card draws the face list's parts, the word "Magnet" as the tap, and keeps the full sentence in Details.
   const card = readFileSync("client/src/components/IntoCloseCard.tsx", "utf8");
+  // After the close the card is short: no sentence repeats "closed"; the chip says what is missing, the Details the rest.
+  const noRow = intoClose({ ...live, nowMs: closed });
+  assert.deepEqual(intoCloseFace(noRow, intoCloseStateChip(noRow)), ["Into the close", "closed at 4:00 PM ET · Monday, December 7, 2026", "Closed", MAGNET_SHORT, "not in the record", "Details"]);
+  assert.equal(intoClose({ ...live, nowMs: closed, today: { ...row, pin: null } }).sub, "no magnet named at 3:30 PM ET");
+  assert.match(card, /\{!r\.sub && r\.state !== "closed" && <p className="bc-close-read"/);
+  // The card draws the face list's parts, the word "Magnet" as the tap, and keeps the full sentence in Details.
   assert.match(card, /data-testid=\{`\$\{testId\}-what`\}/);
   assert.match(card, /<DefineLevel label=\{CLOSE_MAGNET_NAME\}[^>]*>Magnet<\/DefineLevel>/);
   assert.match(card, /r\.what && !read\.includes\(MAGNET_IS\) \? MAGNET_IS : null/);

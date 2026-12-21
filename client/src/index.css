@@ -1538,6 +1538,8 @@ html:not(.dark) { --bc-call: 37 99 235; --bc-put: 180 83 9; }
    The tag, the lines and the amber bar are the SNIPR card's and the headline bar's own classes. */
 .bc-close { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px 14px; }
 .bc-close-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; }
+/* No number beside the headline (after the close with no saved close): the row is as tall as its words. */
+.bc-close-main--bare { min-height: 0; }
 .bc-close-name { flex: 1; min-width: 0; }
 .bc-close-title { display: block; font-size: clamp(17px, 5.2vw, 20px); letter-spacing: 0.06em; line-height: 1.2; color: #FFF7EA; }
 /* No forced capitals on the number, as on the SNIPR rows. */
@@ -1545,7 +1547,7 @@ html:not(.dark) { --bc-call: 37 99 235; --bc-put: 180 83 9; }
 .bc-close-number--quiet { font-size: clamp(28px, 9vw, 36px); color: #D8CFC0; }
 .bc-close-read { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: #FFF7EA; }
 /* What a magnet is (R-S1): one quiet line under the band, the word itself the tap for the full definition. */
-.bc-close-what { margin: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 8px; font-size: 13px; font-weight: 500; line-height: 1.4; color: #D8CFC0; }
+.bc-close-what { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.4; color: #D8CFC0; }
 
 /* The phone tab strip as a pill bar: the active tab amber with dark capitals. */
 .bc-tabbar { position: relative; overflow: hidden; margin: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 5px; background-color: #101013; }

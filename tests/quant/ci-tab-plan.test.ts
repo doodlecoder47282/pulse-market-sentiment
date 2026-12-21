@@ -419,5 +419,5 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 holds a reworded card's left, width and gap, and its height again once both builds carry the same revision.
-  assert.ok(scan.includes('if ((x.rev || "") !== (y.rev || "")) reworded.push(') && scan.includes('else note(k, "height", y.height, x.height);'));
+  assert.ok(scan.includes('const rew = (x.rev || "") !== (y.rev || "");') && scan.includes('else note(k, "height", y.height, x.height);'));
 });

@@ -102,10 +102,10 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
         <p className="bc-snipr-line" data-testid={`${testId}-clock`}>{r.clock}</p>
       </div>
       {waiting ? (
-        <p className={`bc-close-read ${r.state === "closed" ? "min-h-[156px]" : "min-h-[228px]"}`} data-testid={`${testId}-read`}>{r.state === "closed" ? "Reading today's saved row." : "Reading today's option map."}</p>
+        <p className={`bc-close-read ${r.state === "closed" ? "min-h-[118px]" : "min-h-[228px]"}`} data-testid={`${testId}-read`}>{r.state === "closed" ? "Reading today's saved row." : "Reading today's option map."}</p>
       ) : (
         <>
-          <div className="bc-close-main">
+          <div className={`bc-close-main${r.number ? "" : " bc-close-main--bare"}`}>
             <div className="bc-close-name">
               {r.numberIsMagnet ? (
                 // The name and its note are one tap target: what the magnet is, where the number comes from, what it is not.
@@ -133,8 +133,9 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
             </div>
           )}
           {/* The read repeats the headline and the line under it when there is one; then only its first sentence
-              stands here when there is none. The whole read is in the Details. */}
-          {!r.sub && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
+              stands here when there is none. After the close it is not drawn: the headline, the clock and the chip say
+              it, and the card stays short above the Today card. The whole read is in the Details. */}
+          {!r.sub && r.state !== "closed" && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
           {/* What a magnet is, on the face in every state (owner review, December 20, 2026, R-S1). The word is the tap for
               the whole definition: where the number comes from and what it is not. */}
           {r.what && (

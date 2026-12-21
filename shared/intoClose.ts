@@ -247,7 +247,7 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
       const closeText = levelText(t.close, t.price);
       const savedAt = `${etTime(t.savedMs)} ET`;
       if (t.pin == null) {
-        return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, caveat: "", read: `Closed ${closeText}. No magnet was named at ${savedAt}, when the price was ${levelText(t.price, t.price)}.` };
+        return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `no magnet named at ${savedAt}`, caveat: "", read: `Closed ${closeText}. No magnet was named at ${savedAt}, when the price was ${levelText(t.price, t.price)}.` };
       }
       const pinText = levelText(t.pin, t.price);
       const was = t.move == null ? "" : inMove(t) ? ` It was inside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).` : ` It was outside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).`;
@@ -303,5 +303,8 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
 export function intoCloseFace(r: IntoCloseRead, chip: string | null = null, read: string = r.read): string[] {
   if (r.show !== "card") return [];
   const first = /^.+?\.(?=\s+[A-Z]|$)/.exec(read.trim());
-  return ["Into the close", r.clock, r.headline, r.number, r.sub || (first ? first[0] : read), r.band, r.what, chip ?? "", "Details"].filter((x) => x.length > 0);
+  // After the close the headline and the clock already say the session has closed, and the chip says what is missing:
+  // the read's sentence is in the Details only, so the card stays short above the Today card.
+  const line = r.sub || (r.state === "closed" ? "" : first ? first[0] : read);
+  return ["Into the close", r.clock, r.headline, r.number, line, r.band, r.what, chip ?? "", "Details"].filter((x) => x.length > 0);
 }
