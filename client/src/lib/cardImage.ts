@@ -203,6 +203,8 @@ interface CloneState {
   origOf: Map<Element, Element>;
   /** Caveats that qualify the card's numbers (data-bc-image-caveat): each must show in the picture, on the card or in the frame. */
   caveats: Array<{ text: string; el: HTMLElement }>;
+  /** How much wider a box that scrolls sideways may make the card when it is opened (up to a chat's width). */
+  roomX: number;
 }
 
 /** Logical twins of the physical properties (the cards are written left to right, so the physical ones say it all). */
@@ -304,7 +306,8 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   const scrollsY = (oy === "auto" || oy === "scroll") && he.scrollHeight > he.clientHeight + 2;
   const scrollsX = (ox === "auto" || ox === "scroll") && he.scrollWidth > he.clientWidth + 2;
   const openY = scrollsY && cardImageOpens("y", he.clientHeight, he.scrollHeight);
-  const openX = scrollsX && cardImageOpens("x", he.clientWidth, he.scrollWidth);
+  // Opened sideways only while the card stays within a chat's width (REFLOW_W): a wider picture is a smaller one.
+  const openX = scrollsX && cardImageOpens("x", he.clientWidth, he.scrollWidth) && he.scrollWidth - he.clientWidth <= st.roomX;
   const holdY = scrollsY && !openY, holdX = scrollsX && !openX;
   if (holdY || holdX) { o["overflow-x"] = "hidden"; o["overflow-y"] = "hidden"; st.held = true; }
   // A scroll box's scroll shadows (gradients fixed to the box, covers that scroll with the content) cannot be drawn
@@ -510,15 +513,16 @@ async function pageFontsReady(): Promise<void> {
 // ── The reflow: a desktop card laid out at a chat's width ─────────────────────────────────────────────────────────
 //
 // A chat shows the picture about 550 px wide, so a card drawn 964 px wide on a desktop had 5 to 7 px text there. A card
-// wider than REFLOW_MIN is laid out again at REFLOW_W in an off-screen frame of that width that holds the page's own
+// wider than REFLOW_MIN is laid out again at REFLOW_W (480 px: with the frame the picture is 528 px wide, so the phone
+// layout's 11 px text reads at 11.5 px in a 550 px chat preview; at 560 it read at 9.9) in an off-screen frame of that width that holds the page's own
 // style sheets, so the page's responsive rules give it its phone layout (one column, the phone's sizes). Its charts are
 // drawn again at their new width by their own library (recharts and lightweight-charts follow their box: the page's
 // chart is set to that width for a moment, captured, and given its width back). A card that does not fit that width
 // (a layout fixed in px) is drawn as it stands, at a higher scale.
 
 /** The width a desktop card is laid out at for its picture, and the narrowest card that is laid out again. */
-export const REFLOW_W = 560;
-const REFLOW_MIN = 640;
+export const REFLOW_W = 480;
+const REFLOW_MIN = 500;
 /** The page's charts that redraw at their box's width: recharts' responsive box and the lightweight-charts card. */
 const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight']";
 
@@ -727,7 +731,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;
   const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
-  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [] };
+  const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [], roomX: Math.max(0, REFLOW_W - W0) };
   let root: HTMLElement;
   // Whether the card has padding and an edge of its own (read while its reflow frame is still there).
   let bare = false;

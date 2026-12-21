@@ -6676,14 +6676,6 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   if (png && png.w < 700) why.push(`only ${png.w} px wide`);
   if (r && !r.error && !(r.share >= 0.015 && r.colors >= 4)) why.push(`blank: ${(r.share * 100).toFixed(1)}% drawn, ${r.colors} colours`);
   if (r && r.corner && r.corner[0] + r.corner[1] + r.corner[2] > 120) why.push("the ground is not dark");
-  // Readable in a chat (owner, 2026-12-20: the pictures are read in Discord at about 550 px wide): the card's body text
-  // (the size four fifths of its letters are at or above) is at least 11 px there.
-  if (h && !h.fallback && h.text550 && !(h.text550.body >= 11)) why.push(`body text ${h.text550.body} px at 550 px wide (smallest ${h.text550.min} px; ${h.reflowed ? "laid out at a chat's width" : "drawn as it stands"})`);
-  // A caveat that qualifies the card's numbers is never cut: each one the card marks is in the picture, on the card
-  // or drawn in the frame under it.
-  const lostCaveats = caveats.filter((c) => !(h?.caveats ?? []).includes(c));
-  const frameCaveats = (h?.caveatsInFrame ?? []).filter((c) => !texts.some((t) => c.startsWith(t) || t.startsWith(c.split(" ").slice(0, 3).join(" "))));
-  if (h && !h.fallback && (lostCaveats.length || frameCaveats.length)) why.push(`caveat cut: ${JSON.stringify([...lostCaveats, ...frameCaveats])}`);
   if (h?.fallback) why.push(`the text fallback (${h.reason}; captured ${JSON.stringify(h.nodes ?? [])})`);
   const texts = h?.texts ?? [];
   const all = texts.join(" \n ");
@@ -6695,6 +6687,14 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   // and ticker in the header come from the page (a coin's name, a headline) and are the person's content, not ours.
   const pageWords = new Set([h?.title, h?.ticker, h?.ticker ? String(h.ticker).toUpperCase() : null].filter(Boolean).map((x) => String(x).replace(/\s+/g, " ").trim()));
   const ownTexts = h?.fallback ? texts.filter((t) => /^(As of |BATCAVE$|SAMPLE DATA$|Continues in the app$)|Not financial advice\.$/.test(t)) : texts.filter((t) => !pageWords.has(t.replace(/\s+/g, " ").trim()));
+  // Readable in a chat (owner, 2026-12-20: the pictures are read in Discord at about 550 px wide): the card's body text
+  // (the size four fifths of its letters are at or above) is at least 11 px there.
+  if (h && !h.fallback && h.text550 && !(h.text550.body >= 11)) why.push(`body text ${h.text550.body} px at 550 px wide (smallest ${h.text550.min} px; ${h.reflowed ? "laid out at a chat's width" : "drawn as it stands"})`);
+  // A caveat that qualifies the card's numbers is never cut: each one the card marks is in the picture, on the card
+  // or drawn in the frame under it.
+  const lostCaveats = caveats.filter((c) => !(h?.caveats ?? []).includes(c));
+  const frameCaveats = (h?.caveatsInFrame ?? []).filter((c) => !texts.some((t) => c.startsWith(t) || t.startsWith(c.split(" ").slice(0, 3).join(" "))));
+  if (h && !h.fallback && (lostCaveats.length || frameCaveats.length)) why.push(`caveat cut: ${JSON.stringify([...lostCaveats, ...frameCaveats])}`);
   const banned = [...ownTexts, ...(said?.text ? [said.text] : [])].filter((t) => W6_BANNED.test(t));
   if (banned.length) why.push(`banned word in our own frame or status words: ${banned.join(" | ")}`);
   const nodeText = (h?.nodeText || "").replace(/\s+/g, " ").toLowerCase();
