@@ -1324,8 +1324,8 @@ export default function Dashboard() {
 const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move, under the usual convention that customers sell calls and buy puts (dealers long calls, short puts). Positive = dealers long gamma (stabilizing); negative = short gamma (amplifying moves). Uses the prior session's open interest.",
   "Regime": "Gamma regime based on net dealer positioning. Positive gamma → mean-reversion / range-bound. Negative gamma → trend-following / breakout potential.",
-  "Call Wall": "Strike with the largest positive gamma exposure (call concentration). Acts as a ceiling — dealers sell rallies above this level to hedge.",
-  "Put Wall": "Strike with the largest negative gamma exposure (put concentration). Acts as a floor — dealers buy dips below this level.",
+  "Call Wall": "Strike with the largest positive gamma exposure (call concentration). Acts as a ceiling: dealer hedging leans against rallies above this level.",
+  "Put Wall": "Strike with the largest negative gamma exposure (put concentration). Acts as a floor: dealer hedging leans against dips below this level.",
   "Zero-Γ Flip": "Zero Gamma level: the price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
   "Max Pain": "Options max pain: the strike price where the total value of outstanding options contracts is minimized. Price tends to gravitate here near expiry.",
   "PCR (OI)": "Put/Call ratio by open interest. >1.5 = heavy put positioning (fear/hedging); <0.7 = call-heavy (complacency/bullish). DTE bucket selectable below.",

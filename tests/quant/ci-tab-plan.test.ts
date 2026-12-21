@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X", "R1"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X"];'), "W3, W5, W6, W7, W8, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X", "R1"];'), "W3, W5, W6, W7, W8, W11, X and R1 are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
   // for the wide widths (HMDI-5).
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
@@ -404,4 +404,20 @@ test("the Workspace is a tab of its own: its root plans only that tab, and every
   assert.deepEqual([...uxTabs].sort(), [...plan.TABS].sort());
   const wf = src(".github/workflows/quant-fixes.yml");
   for (const l of ["workspace keyboard move at 1024px:", "workspace saving states at 1024px:", "workspace phone arrange at 390px:"]) assert.ok(wf.includes(l), l);
+});
+
+// Part R1: the owner's review of December 20, 2026, the Signals items (the ticker box on the Chart tab, the level terms on tap).
+test("R1 (owner review, Signals items): its own shard with no base build, a line per width, and the workflow checks each", () => {
+  const scan = readFileSync(new URL("../../tests/ux/phone-layout-scan.mjs", import.meta.url), "utf8");
+  const wf = readFileSync(new URL("../../.github/workflows/quant-fixes.yml", import.meta.url), "utf8");
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-review" && x.scan_parts === "R1" && !x.base_demo));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,R1,*)"), "the workflow checks the R1 lines");
+  assert.ok(wf.includes('"review lookup at ${w}px:"') && wf.includes('review level terms at ${w}px:'));
+  assert.ok(scan.includes("const label = `review lookup at ${width}px:`;") && scan.includes("const l2 = `review level terms at ${width}px:`;"));
+  assert.ok(scan.includes("for (const width of [390, 768, 1024, 1440, 1920])"), "phone, tablet, laptop, desktop and wide");
+  // The ticker box is a Chart card now: a change to it runs the Chart tab's checks, and Signals no longer requires it.
+  assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
+  assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
+  // Part W8 holds a reworded card's left, width and gap, and its height again once both builds carry the same revision.
+  assert.ok(scan.includes('if ((x.rev || "") !== (y.rev || "")) reworded.push(') && scan.includes('else note(k, "height", y.height, x.height);'));
 });

@@ -333,6 +333,10 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // Part I (the price chart's overlays and the flow row menus, HMDI-4: the Chart tab and a Workspace board at 390 and
     // 1232 px, the switches, the layout inside the plot, the row menu's actions; four page loads and a reload).
     { shard: "phone-overlays", kind: "demo", scan_parts: "I" },
+    // Part R1 (the owner's review of December 20, 2026, the Signals items: the ticker box at the top of the Chart tab and
+    // not on Signals at 390, 768, 1024, 1440 and 1920 px, a typed ticker shown on the chart, a scan with the level pairs,
+    // and the trade's term in the definition sheet; five page loads, nothing measured against the base build).
+    { shard: "phone-review", kind: "demo", scan_parts: "R1" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });

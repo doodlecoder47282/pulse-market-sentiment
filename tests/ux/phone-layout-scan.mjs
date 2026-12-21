@@ -208,8 +208,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W9,W9W,W11,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W9,W9W,W11,H,I,X,R1").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X", "R1"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1155,8 +1155,11 @@ if (PARTS.has("C2")) try {
     const ids = new Set(r.rows.map((x) => x.id));
     // The morning sheet is in the Today card's Details (owner, 2026-12-12). On a phone the two strips are folded into
     // one line (ShellFold.tsx); from 768 px they are drawn as before.
-    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "ticker-scan", "signals-rotation", ...(vp.width < 768 ? ["shell-fold"] : ["shell-regime-headline", "shell-trade-environment"])];
+    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "signals-rotation", ...(vp.width < 768 ? ["shell-fold"] : ["shell-regime-headline", "shell-trade-environment"])];
     const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
+    // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
+    // failure for it to be drawn on Signals again.
+    if (!isBase && ids.has("ticker-scan")) missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)");
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     // The Today card whole: at most 60 words, 75 in a worst state (the per-part budget above still holds).
     const whole = r.groups["today card (whole)"]?.words ?? null;
@@ -1435,6 +1438,9 @@ if (PARTS.has("C3")) try {
     const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(OUTLOOK_ST.applied)})` : "";
     console.log(`${label} outlook card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);
+    // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
+    // failure for it to be drawn on Signals again.
+    if (!isBase && ids.has("ticker-scan")) missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)");
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
     // The house rule on the copied text too, in every state (review of #353): the preamble says the desk gives no buy
@@ -2139,6 +2145,9 @@ if (PARTS.has("C5")) try {
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${least} words (fixture applied ${JSON.stringify(REGIME_ST.applied)})` : `, least headroom ${least} words`;
     console.log(`${label} regime card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}, under 44 px ${JSON.stringify(r.small)}${worstHead}`);
     if (!isBase && least != null && least < 5) console.log(`  NOTE least headroom under 5 words at ${vp.width}px${tag}`);
+    // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
+    // failure for it to be drawn on Signals again.
+    if (!isBase && ids.has("ticker-scan")) missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)");
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
     if (balancedNotRead) console.log(`  the size axis was not read but reads Balanced at ${vp.width}px${tag}`);
@@ -6182,7 +6191,9 @@ function w8Measure(anchors) {
     if (!el) { boxes[k] = null; continue; }
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
-    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // A card whose face was changed on purpose carries data-face-rev (on itself or inside it): its content revision.
+    const rv = el.getAttribute("data-face-rev") ?? el.querySelector("[data-face-rev]")?.getAttribute("data-face-rev") ?? "";
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height), rev: rv };
   }
   return { boxes, inner, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
@@ -6220,6 +6231,7 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px.
 function w8Compare(anchors, h, bs) {
   const diffs = [];
+  const reworded = [];
   let max = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
@@ -6227,14 +6239,23 @@ function w8Compare(anchors, h, bs) {
   for (const [k] of anchors) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
-    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width); note(k, "height", y.height, x.height);
+    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
+    // A card whose words were changed on purpose (data-face-rev on head, another or none on the base build) has another
+    // height by design: it is printed, not gated, and taken out of the span. Its left, its width and its gap to the part
+    // before are still held to 0.5 px. Once the change is on main both builds carry the same revision and the height is
+    // held again, so this never widens the gate for a card that was not reworded on the branch being checked.
+    if ((x.rev || "") !== (y.rev || "")) reworded.push(`${k} (${x.rev || "none"}, was ${y.rev || "none"}): height ${f(y.height)} before, ${f(x.height)} now`);
+    else note(k, "height", y.height, x.height);
     if (ph && pb) note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
   const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB)) : null;
-  if (span != null && span >= 0.5) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now`);
+  // With a reworded card the span moves by that card's own change (a section that holds it moves with it), so it is
+  // printed and not compared: every gap and every other height above is still held, which fixes the span between them.
+  if (span != null && span >= 0.5 && reworded.length === 0) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now`);
+  for (const r of reworded) console.log(`  customize tradedesk: reworded on this branch, height not compared: ${r}`);
   // Not compared: how far the whole tab moved down under the Customize row (taken on the first part both builds draw).
   const first = anchors.map(([k]) => k).find((k) => h[k] && bs[k]);
   const shift = first ? f(h[first].top - bs[first].top) : null;
@@ -7895,5 +7916,105 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
   await closeCtx(ctx);
 } catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
+// ── Part R1: the owner's review of December 20, 2026, the Signals items ─────────────────────────────────────────
+// At 390, 768, 1024, 1440 and 1920 px on the sample edition:
+//   1. the ticker box (R-S4: "Look up a ticker" jumps straight to Chart, so it need not live on Signals): not drawn on
+//      Signals; drawn at the top of the Chart tab above the chart, inside the screen with no sideways scroll, its input
+//      and both buttons at least 44 px tall under 1024 px, its face (nothing scanned) within CARD_WORD_BUDGET with no
+//      house-banned word; a typed ticker and Enter shows that ticker on the chart; a scan draws its reads, the level
+//      tiles named with the plain name and the trade's term from the one table (shared/levelTerms.ts);
+//   2. the level terms on tap (R-S3, owner decision R-D1 still open): at 390 and 1440 px a level name on Signals opens
+//      the definition sheet, which shows the trade's term. A sample state that draws no ceiling, floor or turning point
+//      is said as a NOTE (nothing to tap), never passed silently.
+// SCAN_OUT/41-review-*.
+const R1_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|target|targets|bias)\b/i;
+const r1Rows = {};
+if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
+  const label = `review lookup at ${width}px:`;
+  let ctx = null;
+  try {
+    const vp = { width, height: width < 768 ? 844 : width < 1024 ? 1024 : 900 };
+    ctx = await b.newContext({ viewport: vp, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(45000);
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "signals").catch(() => {});
+    await p.locator('[data-testid="today-block"]').first().waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const onSignals = await p.locator('[data-testid="ticker-scan-card"]').count();
+    // The level terms on tap, from a level name on the Signals tab.
+    if (width === 390 || width === 1440) {
+      const l2 = `review level terms at ${width}px:`;
+      const name = p.locator('[data-testid="define-level-ceiling"]:visible, [data-testid="define-level-floor"]:visible, [data-testid="define-level-turning-point"]:visible').first();
+      if (await name.count()) {
+        await name.scrollIntoViewIfNeeded().catch(() => {});
+        await name.click({ timeout: 8000 });
+        const sheet = p.locator('[data-testid="define-level-sheet"]');
+        await sheet.waitFor({ timeout: 8000 });
+        const term = (await sheet.locator('[data-testid="define-level-term"]').textContent().catch(() => "")) || "";
+        const box = await sheet.boundingBox();
+        const inScreen = !!box && box.x >= -1 && box.x + box.width <= width + 1;
+        await p.waitForTimeout(400);
+        await p.screenshot({ path: `${OUT}/41-review-level-term-${width}.png` }).catch(() => {});
+        const okT = /The trade's term\s*(call wall|put wall|gamma flip \(zero gamma\))/i.test(term) && inScreen && !R1_BANNED.test(term);
+        r1Rows[`terms-${width}`] = { term, inScreen, ok: okT };
+        console.log(`${okT ? "PASS" : "FAIL"} ${l2} the sheet shows "${term.replace(/\s+/g, " ").trim()}", inside the screen ${inScreen}`);
+        if (!okT) failed = true;
+        await p.locator('[data-testid="define-level-got-it"]').click({ timeout: 5000 }).catch(() => {});
+        await sheet.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      } else {
+        r1Rows[`terms-${width}`] = { term: null, ok: null };
+        console.log(`NOTE ${l2} no ceiling, floor or turning point is drawn on Signals in this sample state, so there was no name to tap; the sheet was not checked at this width`);
+      }
+    }
+    await gotoTab(p, "chart");
+    const card = p.locator('[data-testid="ticker-scan-card"]');
+    await card.waitFor({ timeout: 45000 });
+    await p.locator('[data-testid="text-chart-symbol"]').first().waitFor({ timeout: 45000 });
+    await p.waitForTimeout(1500);
+    const m = await p.evaluate(() => {
+      const card = document.querySelector('[data-testid="ticker-scan-card"]');
+      const r = card.getBoundingClientRect();
+      const sym = document.querySelector('[data-testid="text-chart-symbol"]');
+      const h = (sel) => { const e = card.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null; };
+      let text = "";
+      const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement; if (!e || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"]')) continue; text += " " + n.textContent; }
+      return {
+        left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), height: Math.round(r.height),
+        symTop: sym ? Math.round(sym.getBoundingClientRect().top + scrollY) : null,
+        input: h('[data-testid="ticker-scan-input"]'), chart: h('[data-testid="ticker-lookup-go"]'), scan: h('[data-testid="ticker-scan-go"]'),
+        text: text.replace(/\s+/g, " ").trim(), overflowX: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    const words = wordCount(m.text);
+    const small = width < 1024 ? [["input", m.input], ["Chart", m.chart], ["Scan", m.scan]].filter(([, v]) => v == null || v < 44).map(([k, v]) => `${k} ${v}`) : [];
+    await shoot(p, card, `${OUT}/41-review-lookup-${width}.png`).catch(() => {});
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/41-review-chart-top-${width}.png` }).catch(() => {});
+    // A typed ticker and Enter: the chart under the box shows it.
+    await p.locator('[data-testid="ticker-scan-input"]').fill("nvda");
+    await p.locator('[data-testid="ticker-scan-input"]').press("Enter");
+    const opened = await p.waitForFunction(() => (document.querySelector('[data-testid="text-chart-symbol"]')?.textContent || "").trim() === "NVDA", null, { timeout: 20000 }).then(() => true).catch(() => false);
+    // A scan: its reads in the card, the level tiles named from the one table.
+    await p.locator('[data-testid="ticker-scan-input"]').fill("QQQ");
+    await p.locator('[data-testid="ticker-scan-go"]').click();
+    const scanned = await p.locator('[data-testid="ticker-scan-structure"]').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+    const tiles = scanned ? ((await p.locator('[data-testid="ticker-scan-structure"]').textContent()) || "").toLowerCase() : "";
+    const pairs = ["ceiling · call wall", "turning point · gamma flip (zero gamma)", "floor · put wall"].filter((x) => !tiles.includes(x));
+    const after = scanned ? await p.evaluate(() => { const c = document.querySelector('[data-testid="ticker-scan-card"]'); const r = c.getBoundingClientRect(); return { right: Math.round(r.right), overflowX: document.documentElement.scrollWidth - innerWidth }; }) : null;
+    if (scanned) await shoot(p, card, `${OUT}/41-review-lookup-${width}-scanned.png`).catch(() => {});
+    const inScreen = m.left >= 0 && m.right <= width && (!after || after.right <= width);
+    const above = m.symTop != null && m.bottom <= m.symTop;
+    const banned = R1_BANNED.test(m.text);
+    const ok = onSignals === 0 && inScreen && above && m.overflowX <= 0 && (!after || after.overflowX <= 0) && small.length === 0 && words <= CARD_WORD_BUDGET && !banned && opened && scanned && pairs.length === 0;
+    r1Rows[`lookup-${width}`] = { ...m, words, small, onSignals, opened, scanned, missingPairs: pairs, after, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label} on Signals ${onSignals} (0 wanted), on Chart above the chart ${above} (card ${m.top} to ${m.bottom}, symbol at ${m.symTop}), inside the screen ${inScreen} (left ${m.left}, right ${m.right}), overflowX ${m.overflowX}${after ? `/${after.overflowX} scanned` : ""}, face ${words} words of ${CARD_WORD_BUDGET} ("${m.text.slice(0, 120)}"), banned word ${banned}, controls under 44 px ${small.length ? small.join(", ") : "none"} (input ${m.input}, Chart ${m.chart}, Scan ${m.scan}), NVDA and Enter shown on the chart ${opened}, QQQ scan drawn ${scanned}, level pairs missing ${pairs.length ? pairs.join("; ") : "none"}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label} ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("R1")) writeFileSync(`${OUT}/41-review.json`, JSON.stringify(r1Rows, null, 1));
 await b.close();
 process.exit(failed ? 1 : 0);

@@ -724,7 +724,9 @@ jobs:
             const consistent = /ok|stale|last session|no data/i.test(stateTxt) ? !tags.includes("unavailable") : tags.every((t) => t === "unavailable");
             console.log(((rows === 3 && tagOk && consistent) ? "PASS" : "FAIL") + " chart levels: " + rows + " rows, tags " + tags.join("/") + ", map state " + stateTxt.replace(/\s+/g, " ").slice(0, 40));
             await p.locator('[data-testid="chart-levels-card"]').screenshot({ path: "rep/demo/16-chart-levels.png" });
-            await p.locator('[data-testid="tab-signals"]').first().click({ timeout: 5000 });
+            // The ticker box is at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
+            await p.locator('[data-testid="tab-chart"]').first().click({ timeout: 5000 });
+            await p.locator('[data-testid="ticker-scan-input"]').waitFor({ timeout: 30000 });
             await p.locator('[data-testid="ticker-scan-input"]').fill("QQQ");
             await p.locator('[data-testid="ticker-scan-go"]').click();
             await p.locator('[data-testid="ticker-scan-quote"]').waitFor({ timeout: 60000 });
@@ -1662,6 +1664,15 @@ jobs:
           done; done
           grep -q 'glass as before, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL glass as before: the total did not print"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,R1,*)
+          # The owner's review of December 20, 2026, the Signals items (Part R1): the ticker box on the Chart tab at five
+          # widths, one line each. The level-terms line prints PASS, FAIL or NOTE (no level name drawn to tap).
+          for w in 390 768 1024 1440 1920; do
+            grep -q "review lookup at ${w}px:" "$SCAN_LOG" || { echo "FAIL review lookup at ${w}px: did not run"; fail=1; }
+          done
+          for w in 390 1440; do
+            grep -qE "^(PASS|FAIL|NOTE) review level terms at ${w}px:" "$SCAN_LOG" || { echo "FAIL review level terms at ${w}px: did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390
           # and 1232 px, the switches over a reload, Details, the row menu's actions; each prints one line.
