@@ -2192,8 +2192,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           </div>
           {/* The VIX strip under the chart, full width. */}
           <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>
-          {/* Copy image: a long view's picture ends here (its chart, side cards and VIX strip); hidden, no layout. */}
-          <div hidden data-bc-image-key-end="" />
           {/* The model's lower sections, full width again. */}
           <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid="models-week-rest">
             <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest}</div>
@@ -2214,8 +2212,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <div className="flex gap-0 overflow-hidden">
             <div className="flex-1 min-w-0 p-3">
               {chartTop}
-              {/* Copy image: a long view's picture ends here (its header, audit and chart); hidden, no layout. */}
-              <div hidden data-bc-image-key-end="" />
               {chartRest}
             </div>
           </div>
