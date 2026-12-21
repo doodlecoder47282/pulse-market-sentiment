@@ -94,7 +94,13 @@ export function periodRead(i: {
   const down = lv.filter((l) => l.price < spot - near && (lo == null || l.price >= lo)).sort((a, b) => b.price - a.price).slice(0, n);
   let chop: PeriodRead["chop"] = null;
   if (lo != null && hi != null) {
-    const c = chopBox(spot, lv.map((l) => ({ kind: l.name, price: l.price })), { bull: hi, bear: lo });
+    // The chop zone at the price's pivots: the nearest level each side inside the period's range (chopBox); when the
+    // range holds none on a side, the nearest level that side at any distance, so every period names its chop area.
+    const box = chopBox(spot, lv.map((l) => ({ kind: l.name, price: l.price })), { bull: hi, bear: lo });
+    const at = Math.max(near, (hi - lo) * 0.02);
+    const nUp = lv.filter((l) => l.price > spot + at).sort((a, b) => a.price - b.price)[0];
+    const nDn = lv.filter((l) => l.price < spot - at).sort((a, b) => b.price - a.price)[0];
+    const c = box ? { lo: box.lo, hi: box.hi, loKind: box.loKind, hiKind: box.hiKind } : nUp && nDn ? { lo: nDn.price, hi: nUp.price, loKind: nDn.name, hiKind: nUp.name } : null;
     if (c) {
       const own = i.cdf && i.cdf.expiry && i.expiryIso && i.cdf.expiry === i.expiryIso ? i.cdf.points : null;
       const a = own ? cdfAt(own, c.lo) : null, b = own ? cdfAt(own, c.hi) : null;
@@ -107,11 +113,10 @@ export function periodRead(i: {
 /** Why no chop zone was found inside a read range: the side with no level, in a few words. */
 function chopMissing(r: PeriodRead): string {
   if (r.lo == null || r.hi == null) return "Chop zone not read";
-  if (!r.up.length && !r.down.length) return "Chop zone: no level on either side";
-  if (!r.up.length) return "Chop zone: no level above";
-  if (!r.down.length) return "Chop zone: no level below";
-  return "Chop zone: levels too near the price";
+  return "Chop zone: no level read on one side";
 }
+/** " to 7,622" unless the last level listed is the range's edge itself. */
+const edge = (xs: ReadLevel[], at: number) => (xs.length && Math.abs(xs[xs.length - 1].price - at) < 1 ? "" : ` to ${px(at)}`);
 
 /**
  * The read as card lines (owner, Monday, December 14, 2026, 2:41 AM ET: "every upside and downside to chop areas at
@@ -148,7 +153,8 @@ const EVENT_NAMES: Array<[RegExp, string]> = [
 ];
 /** A calendar title as a whole, short event name ("Nonfarm payrolls (Nov)" → "Jobs report"); unknown titles whole. */
 export function eventShort(title: string | null | undefined): string {
-  const t = String(title ?? "").replace(/\s+/g, " ").trim();
+  // A time written into a calendar title ("Chicago Fed 8:30", "FOMC 2pm") is left out: the line carries the time.
+  const t = String(title ?? "").replace(/\s+/g, " ").trim().replace(/\s+\d{1,2}(?::\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)(?:\s*ET)?$/i, "").trim() || String(title ?? "").trim();
   for (const [re, name] of EVENT_NAMES) if (re.test(t)) return name;
   return t;
 }
@@ -156,8 +162,8 @@ export function eventShort(title: string | null | undefined): string {
 /** The read as short lines for the share picture's step cards: at most `n` levels each way, then the range edge. */
 export function readShort(r: PeriodRead, n = 2): { above: string; chop: string; below: string } {
   const list = (xs: ReadLevel[]) => xs.slice(0, n).map((l) => px(l.price)).join(", ");
-  const above = r.hi == null ? "Upside: range not read" : r.up.length ? `Upside ${list(r.up)} to ${px(r.hi)}` : `Upside: no level to ${px(r.hi)}`;
-  const below = r.lo == null ? "Downside: range not read" : r.down.length ? `Downside ${list(r.down)} to ${px(r.lo)}` : `Downside: no level to ${px(r.lo)}`;
+  const above = r.hi == null ? "Upside: range not read" : r.up.length ? `Upside ${list(r.up)}${edge(r.up.slice(0, n), r.hi)}` : `Upside: no level to ${px(r.hi)}`;
+  const below = r.lo == null ? "Downside: range not read" : r.down.length ? `Downside ${list(r.down)}${edge(r.down.slice(0, n), r.lo)}` : `Downside: no level to ${px(r.lo)}`;
   const chop = !r.chop ? chopMissing(r)
     : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)}${r.chop.odds != null ? ` · ${pc(r.chop.odds)} inside` : ""}`;
   return { above, chop, below };

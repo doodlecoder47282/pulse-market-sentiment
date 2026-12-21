@@ -5144,6 +5144,10 @@ function w5Measure(anchors) {
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
     // The Game plan's Hold tile names a hold line outside the ceiling or floor (review of #382): one more note line.
     if (k === "plan") boxes[k].holdPlace = /\b(below floor|above ceiling)\b/.test(el.textContent || "");
+    // Owner review R-S2: the Game plan's read line names the level set ("live map 4:00 PM ET"), and the opening card
+    // names its levels' read under its tiles; each can take one more line on a narrow screen.
+    if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
+    if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
@@ -5219,7 +5223,10 @@ function w5Compare(h, bs) {
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
-  if (dPlan !== 0 && h.plan.holdPlace) parts.push(["Game plan hold line note", dPlan, dPlan > 0 && dPlan <= 24]);
+  const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
+  if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
+  const dOpen = h.opening && bs.opening ? h.opening.height - bs.opening.height : 0;
+  if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
   const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);
   for (const [name, v, okd] of parts) if (!okd) diffs.push(`${name} changed ${f(v)} px, past its bound`);
   if (both.length >= 2) {

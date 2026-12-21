@@ -300,3 +300,16 @@ test("registry: every horizon card is a registered Models card with a short titl
   assert.ok(btn.includes('const spxOnly = symbol !== "^GSPC";') && btn.includes('"Copy image: SPX only"') && btn.includes("`Copy ${word} image`"));
   for (const f of ["client/src/components/models/HorizonBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx", "client/src/lib/shareCardImage.ts"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
 });
+
+test("every period names a chop zone at the price's nearest levels, even when its own range holds none (owner, Monday, December 14, 2026, 2:41 AM ET)", async () => {
+  const { periodRead, readLines, readShort } = await import("../../shared/periodRead");
+  const levels = [{ name: "Day pivot", price: 7530 }, { name: "R1", price: 7580 }, { name: "Ceiling", price: 7600 }];
+  const r = periodRead({ spot: 7552, levels, range: { lo: 7545, hi: 7562 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
+  assert.deepEqual([r.up.length, r.down.length], [0, 0], "no level inside the hour's narrow range");
+  assert.deepEqual(r.chop && [r.chop.lo, r.chop.hi, r.chop.loName, r.chop.hiName], [7530, 7580, "Day pivot", "R1"]);
+  assert.equal(readLines(r).chop, "Chop zone 7,530–7,580 (Day pivot to R1)");
+  assert.equal(readLines(r).above, "Upside: no level before the range top 7,562");
+  // The range edge is not repeated when the last level listed is that edge.
+  const e = periodRead({ spot: 7552, levels, range: { lo: 7500, hi: 7600 }, cdf: null, expiryIso: "2026-12-21", levelsFrom: "x" });
+  assert.equal(readShort(e).above, "Upside 7,580, 7,600");
+});

@@ -73,9 +73,14 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fillStyle = C.panel; rr(ctx, x, y, w, h, r); ctx.fill();
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.stroke();
 }
-/** Shorten a line to fit `maxW` with an ellipsis rather than squeezing the letters. */
+/**
+ * Shorten a line to fit `maxW` with an ellipsis rather than squeezing the letters. A step card's line first loses its
+ * least telling words: the "+2" count of more events, then "inside" after a chance, "(est.)" becoming "est.".
+ */
 function fit(p: Pen, s: string, size: number, maxW: number, weight = 400): string {
   if (measure(p, s, size, weight) <= maxW) return s;
+  const lighter = [s.replace(/ \+\d+$/, ""), s.replace(/ \+\d+$/, "").replace(/ inside$/, "").replace(/ \(est\.\)/, " est.")];
+  for (const t of lighter) if (t !== s && measure(p, t, size, weight) <= maxW) return t;
   let t = s;
   while (t.length > 1 && measure(p, `${t}…`, size, weight) > maxW) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
@@ -88,8 +93,11 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   panel(ctx, X, Y, W, H);
   // Title and legend.
   text(p, c.title, X + 16, Y + 24, T.mid, { weight: 600 });
-  const legend = [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", " of the close, option-priced") ?? ""}` : c.stepBand ? "Band: each expiry's priced move, one standard deviation" : "", c.routes.length ? "Paths through model levels, not forecasts" : ""].filter(Boolean).join("  ·  ");
-  text(p, fit(p, legend, T.small, W - 32 - measure(p, c.title, T.mid, 600) - 24), X + W - 16, Y + 23, T.small, { color: C.muted, align: "right" });
+  const legendOf = (short: boolean) => [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", short ? ", option-priced" : " of the close, option-priced") ?? ""}` : c.stepBand ? (short ? "Band: each expiry's priced move" : "Band: each expiry's priced move, one standard deviation") : "", c.routes.length ? "Paths through model levels, not forecasts" : ""].filter(Boolean).join("  ·  ");
+  // The legend whole where it fits beside the title, else its short form (never cut mid-word).
+  const room = W - 32 - measure(p, c.title, T.mid, 600) - 24;
+  const legend = measure(p, legendOf(false), T.small) <= room ? legendOf(false) : legendOf(true);
+  text(p, fit(p, legend, T.small, room), X + W - 16, Y + 23, T.small, { color: C.muted, align: "right" });
   const AX = 200;
   // Why the option-priced bands are not drawn: one muted line under the legend, never on the plot.
   const why = !c.bands.length && c.notes[0] ? c.notes[0] : null;
