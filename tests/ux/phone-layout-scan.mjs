@@ -6154,7 +6154,10 @@ function w7Measure(anchors) {
     const chip = row.firstElementChild ? row.firstElementChild.children[1] || null : null;
     return { strike: row.getAttribute("data-testid"), h: Math.round(row.getBoundingClientRect().height * 100) / 100, chip: !!chip, wraps: chip ? chip.getClientRects().length > 1 || chip.getBoundingClientRect().height > 24 : false };
   });
-  return { boxes, heatRows, overflowX: document.documentElement.scrollWidth - innerWidth, rows: heatRows.length };
+  // The strike grid's scroll box (it stops at 70% of the window): what it holds and what it shows.
+  const gb = document.querySelector('[data-testid="heatseeker-grid-box"]');
+  const gridBox = gb ? { holds: gb.scrollHeight, shows: gb.clientHeight } : null;
+  return { boxes, heatRows, gridBox, overflowX: document.documentElement.scrollWidth - innerWidth, rows: heatRows.length };
 }
 async function w7Open(vp, url, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -6190,9 +6193,11 @@ async function w7Open(vp, url, setup = null) {
 // 2026-12-20) names saved levels in plain words on their strike rows, on one line in a 150 px Strike column. Main's
 // chip has no nowrap in its 92 px column, so a two-word name wraps to two lines there and its row is taller. A row
 // without a chip must match main exactly; a row with a chip may only be shorter, and only where main's chip wraps.
-// The card may differ by the sum of those rows and nothing more. Every other section and the gaps stay strict.
+// The card may differ by what those rows take off the scroll box as shown, and nothing more: a grid taller than its box
+// (70% of the window) keeps its height when its rows get shorter, until they no longer fill it. Every other section and
+// the gaps stay strict.
 const w7Notes = [];
-function w7Compare(h, bs, hRows = [], bRows = []) {
+function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
   const diffs = [];
   let max = 0;
   let gridDelta = 0;
@@ -6216,6 +6221,8 @@ function w7Compare(h, bs, hRows = [], bRows = []) {
         else diffs.push(`grid row ${r.strike}: height ${f(o.h)} before, ${f(r.h)} now${o.chip ? (o.wraps ? " (taller)" : " (its chip on one line before)") : " (no level chip)"}`);
       }
       if (hRows.length !== bRows.length) diffs.push(`grid: ${bRows.length} strike rows before, ${hRows.length} now`);
+      // Exact, not a margin: main's rows overfill the box by (holds - shows) px, and only what goes past that shows.
+      if (bBox && bBox.holds > bBox.shows) allowed = Math.min(0, allowed + (bBox.holds - bBox.shows));
       gridDelta = allowed;
       note(k, "height less what the chip rows took off", y.height, x.height - allowed);
     } else note(k, "height", y.height, x.height);
@@ -6287,7 +6294,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
     w7Notes.length = 0;
-    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     if (cmp.diffs.length) cmpDiagPrint(`W7 heatseeker at ${width}px`, cmpDiagStore.get(`w7-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
