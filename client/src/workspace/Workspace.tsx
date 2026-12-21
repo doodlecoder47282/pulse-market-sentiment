@@ -610,6 +610,23 @@ function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string
   );
 }
 
+// A panel still waiting for its data keeps its whole place (no pop when the data lands or the ticker changes): a
+// marked placeholder (data-ws-placeholder: the board's own, the shared skeletons), a busy region, a skeleton block
+// (a pulsing box larger than a live dot), or a short body whose line says it is loading or reading.
+const LOADING_LINE = /^(loading|reading|building|working out|waiting for|replaying|fetching)\b.{0,90}(\u2026|\.\.\.)$/i;
+function isLoadingBody(body: HTMLElement): boolean {
+  if (body.querySelector('[data-ws-placeholder], [aria-busy="true"]')) return true;
+  // A skeleton block: an HTML box that pulses, holds no text and is larger than a live dot (a pulsing chart line or a
+  // banner with words is not one).
+  for (const el of Array.from(body.querySelectorAll("div.animate-pulse, span.animate-pulse")) as HTMLElement[]) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 24 && r.height > 12 && !(el.textContent || "").trim()) return true;
+  }
+  const text = (body.innerText || "").trim();
+  if (text.length > 400) return false;
+  return text.split("\n").some((l) => LOADING_LINE.test(l.trim()));
+}
+
 function PanelCard(props: {
   board: Board; panel: BoardPanel; item: Item; cls: ScreenClass; rowPx: number; gap: number; grabbed: boolean; dragging: boolean; arranging: boolean; readOnly: boolean;
   first: boolean; last: boolean;
@@ -670,7 +687,7 @@ function PanelCard(props: {
     // card or a boundary drawn at full height holds the real content one level down, or more).
     const measure = () => {
       raf = 0;
-      if (body.querySelector("[data-ws-placeholder]")) { setFitPx(null); return; }
+      if (isLoadingBody(body)) { setFitPx(null); return; }
       const top = body.getBoundingClientRect().top - body.scrollTop;
       let host: HTMLElement = body;
       for (let k = 0; k < 6; k++) {
