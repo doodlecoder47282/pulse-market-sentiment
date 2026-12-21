@@ -381,7 +381,9 @@ export default function Dashboard() {
     if (!el) return;
     const mark = () => {
       const more = el.scrollWidth - el.clientWidth;
-      const left = el.scrollLeft > 2, right = el.scrollLeft < more - 2;
+      // The margin is at most half the overflow: a row that overflows by 3 px still marks each end it can reach.
+      const pad = Math.min(2, more / 2);
+      const left = el.scrollLeft > pad, right = el.scrollLeft < more - pad;
       const v = more <= 1 ? "" : left && right ? "both" : left ? "left" : right ? "right" : "";
       if (v) el.setAttribute("data-more", v); else el.removeAttribute("data-more");
     };
