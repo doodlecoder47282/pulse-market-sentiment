@@ -100,7 +100,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
       <p className={`text-[12px] leading-snug ${rotationState(data.coverage) === "slow" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`} data-testid="big-orders-coverage" data-rotation={rotationState(data.coverage)}>{cover}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         {/* One line that scrolls, with a fade at the right edge as the cue, until there is room for all five (1280 px). */}
-        <div className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] xl:flex-wrap xl:overflow-visible xl:pr-1 xl:[mask-image:none]" role="group" aria-label="Days to expiry" data-testid="big-orders-buckets">
+        <div className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] xl:flex-wrap xl:overflow-visible xl:pr-1 xl:[mask-image:none]" role="group" aria-label="Days to expiry" data-scroll-x="" data-testid="big-orders-buckets">
           {DTE_BUCKETS.map((b) => {
             const on = !off.has(b);
             return (
