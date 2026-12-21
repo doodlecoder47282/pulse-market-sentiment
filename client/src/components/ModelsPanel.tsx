@@ -1435,7 +1435,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
           {a.closeTargets.bull && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bull}55`, background: `${COLORS.bull}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bull }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.bull }}>Bull</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.bull }}>Upper</span>
               <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bull.price)}</span>
               <span className="text-muted-foreground" data-testid="close-chip-odds-bull">{chipOdds("bull")}</span>
             </div>
@@ -1451,7 +1451,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
           {a.closeTargets.bear && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bear}55`, background: `${COLORS.bear}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bear }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.bear }}>Bear</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.bear }}>Lower</span>
               <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bear.price)}</span>
               <span className="text-muted-foreground" data-testid="close-chip-odds-bear">{chipOdds("bear")}</span>
             </div>
