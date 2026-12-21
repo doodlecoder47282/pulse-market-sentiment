@@ -119,6 +119,9 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "midPct",     label: "% chg / mark" },
 ];
 
+/** The sort in a word on the closed control (the list keeps the full wording). */
+const SORT_SHORT: Partial<Record<SortKey, string>> = { notional: "Notional", expiryAsc: "Nearest", expiryDesc: "Farthest", strikeAsc: "Strike", volume: "Volume", volOiRatio: "Vol/OI", midPct: "% chg" };
+
 const EXPIRY_SPANS: { value: ExpiryFilter; label: string; desc: string }[] = [
   { value: "0DTE",    label: "Today (0DTE)",       desc: "expires today" },
   { value: "WEEK",    label: "Within 7 days",      desc: "0 to 7 days to expiry" },
@@ -358,17 +361,17 @@ function BuildTable({ rows, onRowClick, symbol, spot }: {
       <table className="w-full text-[12px]">
         <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
           <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-            <th className="px-2 py-1.5">Contract</th>
-            <th className="px-2 py-1.5 text-right">
+            <th className="px-1.5 py-1.5">Contract</th>
+            <th className="px-1.5 py-1.5 text-right">
               <MathTip content="Dollars on this contract in the latest chain read: volume x mid x 100. Where size is loading.">Built $</MathTip>
             </th>
-            <th className="px-2 py-1.5 text-right">Vol</th>
-            <th className="px-2 py-1.5 text-right">OI</th>
-            <th className="px-2 py-1.5 text-right">Vol/OI</th>
-            <th className="px-2 py-1.5">
+            <th className="px-1.5 py-1.5 text-right">Vol</th>
+            <th className="px-1.5 py-1.5 text-right">OI</th>
+            <th className="px-1.5 py-1.5 text-right">Vol/OI</th>
+            <th className="px-1.5 py-1.5">
               <MathTip content="Where the last trade sat against the quote at the read: at ask, at bid or between. One trade standing for the day, not a count.">Side</MathTip>
             </th>
-            <th className="px-2 py-1.5 text-right">
+            <th className="px-1.5 py-1.5 text-right">
               <MathTip content="Calls at the ask and puts at the bid, less calls at the bid and puts at the ask, in dollars. A tally of sides, not a forecast.">Net of sides</MathTip>
             </th>
           </tr>
@@ -489,37 +492,37 @@ function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf, ctx }: { c: Un
         </td>
       )}
       {/* The last trade's time from the chain (tradeTimeInLong), Eastern: one trade, not a tape. */}
-      <td className="px-2 py-2 text-[12px] text-muted-foreground font-mono whitespace-nowrap" data-testid="flow-last-trade">
+      <td className="px-1.5 py-2 text-[12px] text-muted-foreground font-mono whitespace-nowrap" data-testid="flow-last-trade">
         {lastTradeText(c.tradeTimeMs, ctx.readMs)}
       </td>
-      <td className="px-2 py-2 font-sans">
+      <td className="px-1.5 py-2 font-sans">
         <div className="flex items-center gap-1.5">
           <ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={ctx.spot} watched={ctx.watched} />
           {ctx.largest.has(c.occ) && <QuietTag testId="flow-largest">largest</QuietTag>}
           {repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, ""))) && <QuietTag testId="flow-repeat">{repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, "")))}</QuietTag>}
         </div>
       </td>
-      <td className="px-2 py-2 font-sans">
+      <td className="px-1.5 py-2 font-sans">
         <SideTag side={side} label={c.tag === "ABOVE_ASK" || c.tag === "BELOW_BID" ? `${c.type === "C" ? "call" : "put"} ${ts.label}` : sideTypeLabel(c.type, side)} />
       </td>
-      <td className="px-2 py-2 text-right font-mono tabular-nums">{fmtNum(c.volume)}</td>
-      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums">{fmtNum(c.openInterest)}</td>
-      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums whitespace-nowrap" data-testid="flow-voloi">
+      <td className="px-1.5 py-2 text-right font-mono tabular-nums">{fmtNum(c.volume)}</td>
+      <td className="px-1.5 py-2 text-right text-muted-foreground font-mono tabular-nums">{fmtNum(c.openInterest)}</td>
+      <td className="px-1.5 py-2 text-right text-muted-foreground font-mono tabular-nums whitespace-nowrap" data-testid="flow-voloi">
         {oiNext ? <span title={oiNext.title} data-testid="flow-oi-next">{oiNext.text}</span> : c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}×`}
       </td>
-      <td className="whitespace-nowrap px-2 py-2 text-right text-muted-foreground font-mono tabular-nums text-[12px]">
+      <td className="whitespace-nowrap px-1.5 py-2 text-right text-muted-foreground font-mono tabular-nums text-[12px]">
         {c.bid.toFixed(2)} × {c.ask.toFixed(2)}
       </td>
-      <td className="px-2 py-2 text-right font-mono tabular-nums">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
-      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums">
+      <td className="px-1.5 py-2 text-right font-mono tabular-nums">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
+      <td className="px-1.5 py-2 text-right text-muted-foreground font-mono tabular-nums">
         {c.iv > 0 ? `${c.iv.toFixed(0)}%` : "—"}
       </td>
-      <td className="px-2 py-2 text-right font-semibold text-foreground font-mono tabular-nums">
+      <td className="px-1.5 py-2 text-right font-semibold text-foreground font-mono tabular-nums">
         {fmtMoney(c.notional)}
         <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="ml-auto mt-1 w-16" />
       </td>
       {/* Track button — stops row click via onClick stopPropagation inside TrackButton */}
-      <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+      <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
         <TrackButton
           source="unusual-flow"
           symbol={symbol}
@@ -1030,14 +1033,16 @@ export default function UnusualFlowPanel({ symbol }: Props) {
   const s = data.summary;
   // The side tiles come from the rows shown, never a separate total (they must agree with the rows).
   const sides = sidesSummary(data.contracts);
-  const callPutRatio = s.callPutNotionalRatio;
+  // Puts over calls in dollars, from the two totals shown beside it (the server's callPutNotionalRatio is calls over puts).
+  const callPutRatio = s.callNotional > 0 ? s.putNotional / s.callNotional : null;
   const readMs = data.asOf * 1000;
   const sub = `${data.spot != null ? `${sym} ${data.spot.toFixed(2)} · ` : ""}read ${fullDate(etDate(readMs))}, ${etTimeLabel(readMs)}`;
 
   return (
     <Card data-testid="unusual-flow-panel">
       <CardHeader className="space-y-1 pb-2">
-        <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        {/* In a Workspace panel the panel's own header already names the card and the ticker: the title is not repeated. */}
+        <CardTitle className="bc-panel-dup flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" /> Options flow · {sym}
           <Badge variant="outline" className="border-border/60 text-[11px] font-normal text-muted-foreground">Schwab chain</Badge>
         </CardTitle>
@@ -1067,7 +1072,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums">{s.flaggedCount}</div>
-            <div className="truncate text-[11px] text-muted-foreground">Vol/OI ≥ 2 · vol ≥ 100</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">vol/OI 2+, volume 100+</div>
           </div>
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Calls / puts $</div>
@@ -1076,12 +1081,12 @@ export default function UnusualFlowPanel({ symbol }: Props) {
               <span className="text-muted-foreground">/</span>
               <span className="text-[rgb(var(--bc-put))]">{fmtTile(s.putNotional)}</span>
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</div>
           </div>
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Net of sides $</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-foreground">{signedTile(sides.net)}</div>
-            <div className="truncate text-[11px] text-muted-foreground">calls at ask + puts at bid, less calls at bid + puts at ask</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">calls at ask and puts at bid, less the reverse</div>
           </div>
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At ask / at bid $</div>
@@ -1090,7 +1095,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
               <span className="text-muted-foreground">/</span>
               <span className="bc-bid-ink">{fmtTile(sides.atBid)}</span>
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">most rows: {s.topTag ? tagStyle(s.topTag).label : "—"}</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">most rows: {s.topTag ? tagStyle(s.topTag).label : "—"}</div>
           </div>
         </div>
 
@@ -1187,7 +1192,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                 data-testid="sort-select"
                 aria-label="Sort"
               >
-                <SelectValue />
+                <SelectValue>{SORT_SHORT[sortKey] ?? "Sort"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {SORT_OPTIONS.map((o) => (

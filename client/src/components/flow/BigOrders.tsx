@@ -103,29 +103,35 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
           {DTE_BUCKETS.map((b) => {
             const on = !off.has(b);
             return (
+              // A 44 px target on a phone around a slim pill: the tap area stays, the pill does not look oversized.
               <button key={b} type="button" aria-pressed={on} onClick={() => toggle(b)} data-testid={`big-orders-bucket-${b}`} data-count={counts.get(b) ?? 0}
-                className={`bc-bucket min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-2.5 text-[12px] tabular-nums lg:min-h-[32px] ${on ? "border-foreground/30 bg-foreground/[0.07] text-foreground" : "border-border/50 text-muted-foreground"}`}>
-                {BUCKET_LABEL[b]} <span className="text-muted-foreground">{counts.get(b) ?? 0}</span>
+                className="group flex min-h-[44px] shrink-0 items-center lg:min-h-[32px]">
+                <span className={`bc-bucket inline-flex h-[28px] items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[12px] tabular-nums transition-colors ${on ? "border-foreground/25 bg-foreground/[0.06] text-foreground" : "border-dashed border-border/50 text-muted-foreground/70"}`}>
+                  {BUCKET_LABEL[b]} <span className="text-muted-foreground">{counts.get(b) ?? 0}</span>
+                </span>
               </button>
             );
           })}
         </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Order of the list" data-testid="big-orders-view">
+        <div className="flex items-center gap-0.5" role="group" aria-label="Order of the list" data-testid="big-orders-view">
         {([["horizon", "By horizon"], ["ranked", "Ranked"]] as const).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} data-testid={`big-orders-view-${k}`}
-            className={`min-h-[44px] rounded-md border px-3 text-[12px] lg:min-h-[30px] ${view === k ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}>{label}</button>
+            className="flex min-h-[44px] items-center lg:min-h-[30px]">
+            <span className={`inline-flex h-[28px] items-center rounded-md px-2.5 text-[12px] transition-colors ${view === k ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</span>
+          </button>
         ))}
         </div>
         {search && (
           <form className="ml-auto flex items-center gap-1" onSubmit={submit} data-testid="big-orders-search-form">
             <label className="sr-only" htmlFor={`${cardId}-search`}>Ticker to read now</label>
             <input id={`${cardId}-search`} value={draft} onChange={(e) => setDraft(e.target.value.toUpperCase().slice(0, 10))} placeholder="Ticker"
-              className="h-[44px] w-[6.5rem] rounded-md border border-border/60 bg-background/60 px-2 text-[13px] uppercase tabular-nums lg:h-[32px]" data-testid="big-orders-search" autoComplete="off" spellCheck={false} />
-            <button type="submit" className="h-[44px] rounded-md border border-border/60 px-3 text-[13px] lg:h-[32px]" data-testid="big-orders-scan">Read</button>
+              className="h-[44px] w-[5.25rem] rounded-md border border-border/40 bg-foreground/[0.03] px-2 text-[14px] uppercase tabular-nums placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:outline-none lg:h-[32px] lg:text-[13px]" data-testid="big-orders-search" autoComplete="off" spellCheck={false} />
+            <button type="submit" className="h-[44px] rounded-md border border-border/40 px-2.5 text-[13px] text-foreground/90 lg:h-[32px]" data-testid="big-orders-scan">Read</button>
             {search.value && <button type="button" className="h-[44px] rounded-md px-2 text-[13px] text-muted-foreground lg:h-[32px]" onClick={() => { setDraft(""); search.onSearch(null); }} data-testid="big-orders-all">All</button>}
           </form>
         )}
       </div>
+      {data.searchNote && <p className="text-[12px] text-amber-700 dark:text-amber-300" data-testid="big-orders-search-note">{data.searchNote}.</p>}
       {lastMode && <p className="text-[12px] text-muted-foreground" data-testid="big-orders-last-label">None today yet. Last session, {fullDate(data.last!.day)}, with the next day's open interest:</p>}
       {rows.length && view === "horizon" ? (
         <div className="space-y-3" data-testid="big-orders-horizons">

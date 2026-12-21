@@ -1783,7 +1783,8 @@ async function flowSection(vp, state) {
           const th0 = box.querySelector("th"), td0 = box.querySelector("tbody td");
           const before = { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth };
           box.scrollLeft = box.scrollWidth;
-          const ths = box.querySelectorAll("th");
+          // The last column drawn (a column hidden on a phone, its figures under the chip, is not one).
+          const ths = Array.from(box.querySelectorAll("th")).filter((h) => h.getBoundingClientRect().width > 0);
           const last = ths[ths.length - 1].getBoundingClientRect();
           // The sticky column must stay at the box's left edge after scrolling.
           const stickLeft = td0 ? Math.round(td0.getBoundingClientRect().left - br.left) : null;

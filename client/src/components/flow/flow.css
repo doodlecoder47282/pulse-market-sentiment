@@ -61,3 +61,6 @@ html:not(.dark) { --bc-ask: 15 118 110; --bc-bid: 109 40 217; --bc-between: 100 
   .bc-chip, .bc-side, .bc-qtag, .bc-tier, .bc-bucket { font-size: 13px; }
   .bc-qtag { line-height: 18px; }
 }
+
+/* A card's own title inside a Workspace panel whose header already names it (Options flow): not drawn twice. */
+[data-testid="ws-panel"] .bc-panel-dup { display: none; }

@@ -7,7 +7,7 @@
 // Every rule and sentence comes from shared/activeFlow.ts; the server assembles the reply (server/activeFlow.ts).
 // Calls are blue and puts amber (the insider markers' colours), closed rows grey; never red and green alone.
 // No buy, sell, take, will, target or bias: "closed", "at ask" and "at bid" are the words.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
@@ -63,7 +63,7 @@ function Chip({ children, warn = false, testId }: { children: ReactNode; warn?: 
 }
 
 /** The contract chip (strike in the call or put colour, the expiry and DTE muted), grey when closed; the row menu (HMDI-4) before it. */
-function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu, watched, tags, note }: { symbol: string; type: OptType; strike: number; expiry: string; closed?: boolean; sub?: string; menu?: ReactNode; watched: Set<string>; tags?: ReactNode; note?: ReactNode }) {
+function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu, watched, tags, note, phoneLine }: { symbol: string; type: OptType; strike: number; expiry: string; closed?: boolean; sub?: string; menu?: ReactNode; watched: Set<string>; tags?: ReactNode; note?: ReactNode; phoneLine?: ReactNode }) {
   return (
     <td className={`${TD} ${STICKY}`} data-col="strike">
       <div className="flex items-center gap-2">
@@ -73,6 +73,8 @@ function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu,
           {(sub || tags) && <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">{sub}{tags}</div>}
           {/* A note that wraps inside the sticky column (an expiry today or tomorrow, closed or rolled): never wider than it. */}
           {note && <div className="mt-0.5 max-w-[11.5rem] whitespace-normal text-[11px] leading-snug text-muted-foreground">{note}</div>}
+          {/* On a phone the columns hidden there (side, open interest, time) read here, under the chip. */}
+          {phoneLine && <div className="mt-1 flex max-w-[13.5rem] flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-[12px] text-muted-foreground sm:hidden" data-testid="flow-phone-line">{phoneLine}</div>}
         </div>
       </div>
     </td>
@@ -88,16 +90,35 @@ function useIsolate(symbol: string) {
 type Isolate = ReturnType<typeof useIsolate>;
 const alertRow = (symbol: string, a: AlertRow, nowMs: number): FlowRow => ({ symbol, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, source: "Active flow · whale alert", read: alertLine(a, nowMs), readAt: `${whenText(nowMs)} (when the flow record was read)` });
 const whaleRow = (symbol: string, w: WhaleRow, nowMs: number): FlowRow => ({ symbol, occ: w.occ, type: w.type, strike: w.strike, expiry: w.expiry, source: "Active flow · whale still open", read: whaleLine(w), readAt: `${whenText(nowMs)} (when the flow record was read)` });
-/** A table that scrolls inside its own box, first column sticky; counted as data, not words. */
-function DataTable({ testId, heads, children }: { testId: string; heads: string[]; children: ReactNode }) {
+/**
+ * A table that scrolls inside its own box, first column sticky; counted as data, not words. `phoneHide` heads (by index)
+ * are not drawn under 640 px: their figures sit under the contract chip there, so the table fits a phone. While more
+ * columns sit off to the right a soft fade marks the edge (no column is cut off without a sign that the table scrolls).
+ */
+function DataTable({ testId, heads, children, phoneHide = [] }: { testId: string; heads: string[]; children: ReactNode; phoneHide?: number[] }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", check); ro?.disconnect(); };
+  }, []);
   return (
-    <div className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid={`${testId}-box`} data-word-budget="data">
-      <table className="w-max min-w-full border-collapse text-[13px]" data-testid={testId}>
-        <thead>
-          <tr>{heads.map((h, i) => <th key={h} className={`${TH} ${i === 0 ? STICKY : ""}`}>{h}</th>)}</tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
+    <div className="relative">
+      <div ref={box} className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid={`${testId}-box`} data-word-budget="data" data-more={more ? "1" : "0"}>
+        <table className="w-max min-w-full border-collapse text-[13px]" data-testid={testId}>
+          <thead>
+            <tr>{heads.map((h, i) => <th key={h} className={`${TH} ${i === 0 ? STICKY : ""} ${phoneHide.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>)}</tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+      {more && <div aria-hidden="true" className="pointer-events-none absolute inset-y-px right-[-3px] w-8 rounded-r-md bg-gradient-to-l from-card to-transparent" data-testid={`${testId}-fade`} />}
     </div>
   );
 }
@@ -117,14 +138,15 @@ function AlertRows({ rows, nowMs, symbol, iso, all }: { rows: AlertRow[]; nowMs:
           <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
             <ContractCell symbol={symbol} type={a.type} strike={a.strike} expiry={a.expiry} closed={closed} watched={watched}
               tags={<>{top.has(String(a.id)) && <QuietTag testId="flow-largest">largest</QuietTag>}{rep && <QuietTag testId="flow-repeat">{rep}</QuietTag>}</>}
+              phoneLine={<><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /><span className={a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : ""}>{oiCell(a.oi)}</span><span className={NUM}>{whenText(a.detectedAt)}</span></>}
               menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
             <td className={`${TD} text-right`}>
               <div className={`${NUM} text-[13px] font-semibold`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</div>
               <SizeBar value={a.premium} max={max} type={a.type} className="mt-1 ml-auto w-16" />
             </td>
-            <td className={TD}><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /></td>
-            <td className={`${TD} text-[12px] ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
-            <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
+            <td className={`${TD} hidden sm:table-cell`}><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /></td>
+            <td className={`${TD} hidden text-[12px] sm:table-cell ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
+            <td className={`${TD} hidden sm:table-cell`}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
           </tr>
         );
       })}
@@ -251,12 +273,12 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Latest alerts</div>
             <IsolatedNote row={isoAlertRow ? { ...isoAlertRow, symbol: r.symbol } : null} onClear={isoAlerts.clear} testId="flow-alerts-isolated" />
             {alerts.length > 0
-              ? <DataTable testId="flow-alerts-table" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
+              ? <DataTable testId="flow-alerts-table" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
               : <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-alerts-none-live">None live: the alerts of the last {r.windowDays} days are on contracts that have expired.</p>}
           </>
         )}
         <ExpiredGroup testId="flow-alerts-expired" count={expAlerts.length} last={expAlerts.map((a) => a.expiry).sort().pop() ?? null}>
-          <DataTable testId="flow-alerts-expired-table" heads={ALERT_HEADS}><AlertRows rows={expAlerts} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={expAlerts} /></DataTable>
+          <DataTable testId="flow-alerts-expired-table" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={expAlerts} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={expAlerts} /></DataTable>
         </ExpiredGroup>
         <CardDetails
           id="chart-flow-alerts"
@@ -272,7 +294,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           aiExtra={[...allAlerts.map((a) => `Alert: ${alertLine(a, nowMs)}`), ...expAlerts.map((a) => `Expired alert: ${alertLine(a, nowMs)}`)]}
         >
           {alerts.length > FACE_ROWS && (
-            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
+            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS} phoneHide={[2, 3, 4]}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
           )}
         </CardDetails>
       </Card>
