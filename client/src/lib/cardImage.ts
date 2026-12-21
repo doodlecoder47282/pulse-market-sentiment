@@ -522,7 +522,7 @@ const REFLOW_MIN = 640;
 /** The page's charts that redraw at their box's width: recharts' responsive box and the lightweight-charts card. */
 const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight']";
 
-interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number }
+interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number; width: number }
 
 /** Every element of `copy` paired with the page's own (the copy is a deep clone, so the trees match). */
 function pairTrees(orig: Element, copy: Element, map: Map<Element, Element>): void {
@@ -627,8 +627,24 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
     const fonts = (doc as Document & { fonts?: FontFaceSet }).fonts;
     if (fonts) await race(fonts.ready.then(() => undefined), FONT_WAIT_MS, undefined);
     await frameTick();
-    // A card that does not fit the frame (a layout fixed in px) is drawn as it stands.
-    if (cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4)) { done(); return null; }
+    // A card that does not fit the frame (a layout fixed in px) is drawn as it stands. A chart's own drawing is still
+    // at its old width here (it is redrawn below), so it is not counted.
+    const hostCopies = cards.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>(CHART_HOSTS)));
+    const hostStyle = hostCopies.map((h) => h.getAttribute("style"));
+    for (const h of hostCopies) h.style.setProperty("overflow", "hidden", "important");
+    const wider = cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4);
+    hostCopies.forEach((h, i) => { const v = hostStyle[i]; if (v == null) h.removeAttribute("style"); else h.setAttribute("style", v); });
+    if (wider) { done(); return null; }
+    // A short card (one line "Into the close") gets a frame its own size: its content's width, at least 352 px.
+    let width = w;
+    if (cards.length === 1 && cards[0].getBoundingClientRect().height <= 90 && !hostCopies.length) {
+      const c = cards[0];
+      const was = c.getAttribute("style") ?? "";
+      c.setAttribute("style", `${was};width:max-content!important;max-width:${w}px!important`);
+      const fit = Math.ceil(c.getBoundingClientRect().width), tall = c.getBoundingClientRect().height;
+      if (fit > 0 && fit < w - 40 && tall <= 90) { width = Math.max(352, fit + 2); c.setAttribute("style", `${was};width:${width}px!important`); }
+      else c.setAttribute("style", was);
+    }
     // Each chart redrawn by its own library at the width it has in the frame.
     const hosts: Array<{ el: HTMLElement; copy: HTMLElement; w: number }> = [];
     for (const c of cards) for (const h of Array.from(c.querySelectorAll<HTMLElement>(CHART_HOSTS))) {
@@ -656,7 +672,7 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
       if (oe.scrollTop > 0) (c as HTMLElement).scrollTop = oe.scrollTop;
       if (oe.scrollLeft > 0) (c as HTMLElement).scrollLeft = oe.scrollLeft;
     }
-    return { cards, origOf, done, charts: hosts.length };
+    return { cards, origOf, done, charts: hosts.length, width };
   } catch {
     done();
     return null;
@@ -709,12 +725,21 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   const wide = Math.ceil(Math.max(...rects.map((r) => r.width)));
   // A desktop card is laid out again at a chat's width; a phone card is drawn as it is.
   const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;
-  const W0 = rf ? REFLOW_W : wide;
+  const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
   const st: CloneState = { defaults, families: new Set(), italic: false, openY: [], openX: [], canvases: 0, skipped: 0, count: 0, held: false, keyEnd: null, origOf: rf?.origOf ?? new Map(), caveats: [] };
   let root: HTMLElement;
+  // Whether the card has padding and an edge of its own (read while its reflow frame is still there).
+  let bare = false;
   try {
     const src = rf ? rf.cards : shown;
+    {
+      const fcs = css(src[0]);
+      const padL = parseFloat(fcs.paddingLeft) || 0, padT = parseFloat(fcs.paddingTop) || 0;
+      // A card with its own border keeps its edge on the panel's edge (its padding is inside it).
+      const edged = (parseFloat(fcs.borderLeftWidth) || 0) > 0 && (rgba(fcs.borderLeftColor)?.[3] ?? 0) > 0.05;
+      bare = !edged && (padL < 8 || padT < 6);
+    }
     const parts = src.map((n, i) => {
       const c = cloneTree(n, st, null) as HTMLElement | null;
       if (!c) return null;
@@ -751,12 +776,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   root.style.boxSizing = "border-box";
   // A card with no inner padding (a board panel's body, the 0DTE Greek map) gets the panel's padding in the picture,
   // so its first line and its edges do not sit on the rounded panel's edge.
-  const first = rf ? rf.cards[0] : shown[0];
-  const fcs = css(first);
-  const padL = parseFloat(fcs.paddingLeft) || 0, padT = parseFloat(fcs.paddingTop) || 0;
-  // A card with its own border keeps its edge on the panel's edge (its padding is inside it).
-  const edged = (parseFloat(fcs.borderLeftWidth) || 0) > 0 && (rgba(fcs.borderLeftColor)?.[3] ?? 0) > 0.05;
-  if (!edged && (padL < 8 || padT < 6)) {
+  if (bare) {
     const pad = W < 480 ? 12 : 16;
     const wrap = document.createElement("div");
     wrap.setAttribute("style", `box-sizing:border-box;padding:${pad}px;width:${W + pad * 2}px`);
@@ -778,17 +798,8 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   let H: number, keyAt: number | null = null, text = { min: 0, body: 0 };
   const caveatAt: Array<{ text: string; top: number }> = [];
   try {
-    let top = root.getBoundingClientRect().top;
+    const top = root.getBoundingClientRect().top;
     H = Math.ceil(root.getBoundingClientRect().height);
-    // A short card on a wide frame (one line "Into the close") gets a frame its own size: laid out at its content's
-    // width, at least the narrowest picture's card.
-    if (H <= 90 && W > 360) {
-      const was = root.style.width;
-      root.style.width = "max-content";
-      const fit = Math.ceil(root.getBoundingClientRect().width);
-      root.style.width = was;
-      if (fit > 0 && fit < W - 40) { W = Math.max(352, fit + 4); root.style.width = `${W}px`; host.style.width = `${W}px`; top = root.getBoundingClientRect().top; H = Math.ceil(root.getBoundingClientRect().height); }
-    }
     if (st.keyEnd) keyAt = Math.round(st.keyEnd.getBoundingClientRect().top - top);
     for (const c of st.caveats) if (c.text && c.el.isConnected) caveatAt.push({ text: c.text, top: c.el.getBoundingClientRect().bottom - top });
     text = textSizes(root, H);
