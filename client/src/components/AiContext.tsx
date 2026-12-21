@@ -158,6 +158,7 @@ export function AiContextButton({ testId, className = "", compact = false }: { t
     <button
       type="button"
       onClick={onCopy}
+      data-bc-image-skip=""
       data-testid={testId}
       data-ai-chars={copied ? copied.text.length : undefined}
       data-ai-path={copied?.path}

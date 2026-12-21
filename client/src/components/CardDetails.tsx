@@ -59,6 +59,7 @@ export default function CardDetails({
     <div className={`bc-section border-t border-border/30 pt-1 ${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
       <button
         type="button"
+        data-bc-image-skip=""
         onClick={toggle}
         aria-expanded={open}
         aria-controls={`card-details-body-${id}`}

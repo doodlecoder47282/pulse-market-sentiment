@@ -83,6 +83,8 @@ export interface CardImage {
   text550: { min: number; body: number } | null;
   /** The card's caveats (data-bc-image-caveat), and those drawn in the frame because the cut passed them. */
   caveats: string[]; caveatsInFrame: string[];
+  /** Controls drawn that do nothing in a paste (none wanted). */
+  controlsDrawn?: string[];
 }
 
 /** What the layout scan reads back. */
@@ -261,6 +263,8 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   if (tag === "script" || tag === "style" || tag === "noscript" || tag === "template" || tag === "link" || tag === "iframe") return null;
   // The picture's own buttons and status lines are not part of the card.
   if (el.hasAttribute("data-bc-image-skip")) return null;
+  // A closed card Details (CardDetails) is only its toggle, which does nothing in a paste: not drawn.
+  if (el.getAttribute("data-open") === "0" && /^card-details-/.test(el.getAttribute("data-testid") ?? "")) return null;
   // Where the card's key part ends (hidden on the page): a mark of no size in the clone, measured once it is laid out.
   if (el.hasAttribute("data-bc-image-key-end")) {
     if (st.keyEnd) return null;
@@ -580,21 +584,40 @@ function freezeCanvases(orig: Element, copy: Element): void {
 }
 
 /** The page's chart redrawn by its library at `w` px: its box set to that width until it stops changing. */
-async function liveResize(hosts: Array<{ el: HTMLElement; w: number }>): Promise<() => void> {
+async function liveResize(hosts: Array<{ el: HTMLElement; w: number }>): Promise<() => Promise<void>> {
+  // A still of each chart over it while it is narrowed, so the page does not flicker (the still goes once the chart
+  // is back at its own width).
+  const ghosts = hosts.map((h) => {
+    const r = h.el.getBoundingClientRect();
+    const g = h.el.cloneNode(true) as HTMLElement;
+    freezeCanvases(h.el, g);
+    for (const t of [g, ...Array.from(g.querySelectorAll("[data-testid], [id]"))]) { t.removeAttribute("data-testid"); t.removeAttribute("id"); }
+    g.setAttribute("aria-hidden", "true");
+    g.setAttribute("data-bc-image-skip", "");
+    g.style.cssText += `;position:absolute !important;left:${r.left + window.scrollX}px !important;top:${r.top + window.scrollY}px !important;width:${r.width}px !important;height:${r.height}px !important;margin:0 !important;z-index:2147483000 !important;pointer-events:none !important;background:${C.panel}`;
+    document.body.appendChild(g);
+    return g;
+  });
   const saved = hosts.map((h) => ({ el: h.el, style: h.el.getAttribute("style") }));
   for (const h of hosts) h.el.style.cssText += `;width:${h.w}px !important;max-width:${h.w}px !important;min-width:${h.w}px !important;flex:none !important`;
   const sig = () => hosts.map((h) => `${h.el.innerHTML.length}:${Array.from(h.el.querySelectorAll("canvas")).map((c) => c.width).join(",")}`).join("|");
-  await frameTick(); await frameTick();
-  const t0 = performance.now();
-  let last = "";
-  for (let same = 0; performance.now() - t0 < 1600 && same < 2;) {
-    await sleep(70);
-    const now = sig();
-    same = now === last ? same + 1 : 0;
-    last = now;
-  }
-  await frameTick();
-  return () => { for (const s of saved) { if (s.style == null) s.el.removeAttribute("style"); else s.el.setAttribute("style", s.style); } };
+  const settle = async () => {
+    await frameTick(); await frameTick();
+    const t0 = performance.now();
+    let last = "";
+    for (let same = 0; performance.now() - t0 < 1600 && same < 2;) {
+      await sleep(70);
+      const now = sig();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+    await frameTick();
+  };
+  await settle();
+  return async () => {
+    for (const s of saved) { if (s.style == null) s.el.removeAttribute("style"); else s.el.setAttribute("style", s.style); }
+    try { await settle(); } finally { for (const g of ghosts) g.remove(); }
+  };
 }
 
 /** The style that makes a copied ancestor a plain full-width block (it keeps its classes for the page's own selectors). */
@@ -645,6 +668,8 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
     const origOf = new Map<Element, Element>();
     const cards = nodes.map((n) => {
       const c = doc.importNode(n, true) as HTMLElement;
+      // An embedded page (TradingView's widget) is not drawn in a picture: in the copy it is an empty box, not loaded again.
+      for (const f of Array.from(c.querySelectorAll("iframe"))) { const d = doc.createElement("div"); for (const a of ["class", "style", "width", "height"]) { const v = f.getAttribute(a); if (v != null) d.setAttribute(a, v); } f.replaceWith(d); }
       c.setAttribute("style", `${n.getAttribute("style") ?? ""};margin:0!important;width:auto!important;max-width:none!important;min-width:0!important;left:auto!important;top:auto!important;right:auto!important;transform:none!important;position:${/^(absolute|fixed|sticky)$/.test(css(n).position) ? "relative" : css(n).position}!important`);
       holder(n.parentElement).appendChild(c);
       pairTrees(n, c, origOf);
@@ -708,7 +733,7 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
           h.copy.replaceWith(c);
           pairTrees(h.el, c, origOf);
         }
-      } finally { restore(); }
+      } finally { await restore(); }
       await frameTick();
     }
     // A box that scrolls inside the card keeps its place (the thermal map is centred on the price).
@@ -761,6 +786,8 @@ interface Captured {
   text: { min: number; body: number };
   /** Caveats under the cut, drawn in the frame instead; and every caveat the card has. */
   caveatsBelow: string[]; caveats: string[];
+  /** Controls that do nothing in a paste and were still drawn (Copy for AI, Image, Details): the scan wants none. */
+  controlsDrawn: string[];
 }
 
 async function capture(nodes: HTMLElement[]): Promise<Captured> {
@@ -875,6 +902,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   }
   // A caveat that qualifies the card's numbers is never cut: one under the cut is drawn in the frame, under the card.
   const caveatsBelow = caveatAt.filter((c) => c.top > H - 4).map((c) => c.text);
+  const controlsDrawn = Array.from(root.querySelectorAll("button")).map((b) => (b.textContent || "").replace(/\s+/g, " ").trim()).filter((t) => /^(copy for ai|ai|image)$/i.test(t));
 
   const style = fonts.css ? `<style>${fonts.css.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</style>` : "";
   const body = new XMLSerializer().serializeToString(root);
@@ -889,7 +917,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   wake(img);
   await sleep(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) ? 250 : 60);
   return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped, reflowed: !!rf, charts: rf?.charts ?? 0, reflowWhy: rf ? null : reflowWhy, text,
-    caveatsBelow, caveats: caveatAt.map((c) => c.text) };
+    caveatsBelow, caveats: caveatAt.map((c) => c.text), controlsDrawn };
 }
 
 // ── The picture ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1157,7 +1185,7 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
     });
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: cap.width, cardHeight: cap.height,
       fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0),
-      reflowed: cap.reflowed, charts: cap.charts, reflowWhy: cap.reflowWhy, text550, caveats: cap.caveats, caveatsInFrame: cap.caveatsBelow };
+      reflowed: cap.reflowed, charts: cap.charts, reflowWhy: cap.reflowWhy, text550, caveats: cap.caveats, caveatsInFrame: cap.caveatsBelow, controlsDrawn: cap.controlsDrawn };
   } catch (e) {
     const reason = String((e as Error)?.message ?? e).slice(0, 160);
     const r = await textPicture(t, fr0, nodeText);

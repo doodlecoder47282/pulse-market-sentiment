@@ -6694,6 +6694,8 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   // or drawn in the frame under it.
   const lostCaveats = caveats.filter((c) => !(h?.caveats ?? []).includes(c));
   const frameCaveats = (h?.caveatsInFrame ?? []).filter((c) => !texts.some((t) => c.startsWith(t) || t.startsWith(c.split(" ").slice(0, 3).join(" "))));
+  // No control that does nothing in a paste (Copy for AI, Image, a Details toggle) is drawn in the picture.
+  if (h && !h.fallback && (h.controlsDrawn ?? []).length) why.push(`controls drawn: ${h.controlsDrawn.join(", ")}`);
   if (h && !h.fallback && (lostCaveats.length || frameCaveats.length)) why.push(`caveat cut: ${JSON.stringify([...lostCaveats, ...frameCaveats])}`);
   const banned = [...ownTexts, ...(said?.text ? [said.text] : [])].filter((t) => W6_BANNED.test(t));
   if (banned.length) why.push(`banned word in our own frame or status words: ${banned.join(" | ")}`);

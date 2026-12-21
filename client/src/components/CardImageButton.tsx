@@ -125,7 +125,8 @@ export function CardImageMenu({ tab, entries, toolClass, portal = false }: { tab
   useEffect(() => {
     if (!list) return;
     const away = (e: PointerEvent) => { const t = e.target as Node; if (box.current && !box.current.contains(t) && !menu.current?.contains(t)) setList(null); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setList(null); };
+    // Escape closes the list and gives the focus back to the Image button.
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setList(null); box.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); } };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };

@@ -24,11 +24,11 @@ const SCHWAB_CAL = "Schwab data and economic calendars";
 /** The cards whose every figure is Schwab's (prices, chains, the desk's own records built from them). */
 export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   "whale-flow", "tracked-signals", "pc-flow", "mag7", "canary", "thermal-heatmap", "order-flow", "regime-panel", "depth-skew-flow", "odte-tracker", "ml-accuracy",
-  "outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "chart-market",
+  "outlook-header", "outlook-levels", "outlook-expiries", "chart-market",
   "models-lead", "models-opening", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit",
   "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds",
   "heat-header", "heat-grid", "heat-bands", "heat-profile", "heat-sticky", "odte-forward",
-  "desk-close", "desk-board", "desk-playbook", "desk-intraday", "desk-vix", "desk-gamma", "desk-level-record", "desk-odte-map", "desk-chart-levels", "desk-regime-ahead", "desk-edge", "desk-sizer",
+  "desk-close", "desk-board", "desk-intraday", "desk-vix", "desk-gamma", "desk-level-record", "desk-odte-map", "desk-chart-levels", "desk-regime-ahead", "desk-edge", "desk-sizer",
   "gex-heatmap", "greek-map", "game-plan", "options-flow", "ticker-flow", "flow-alerts", "net-premium", "flow-tide", "contract-chart", "watchlist",
 ];
 /** Cards that read Schwab and another source, each naming every source it draws (the footer says all of them). */
@@ -47,6 +47,10 @@ const MIXED: Record<string, string> = {
   "models-week-days": SCHWAB_CAL,
   // Windows ahead: FOMC, CPI and jobs dates (/api/vol-calendar); release replay, setups and protocols read the tier-1 calendar.
   "outlook-windows": SCHWAB_CAL,
+  // Price and time draws the next releases on its chart ("Next: Jobs report Jan 8 · CPI Jan 13", useOutlook's calendar).
+  "outlook-chart": SCHWAB_CAL,
+  // The playbook lists the day's releases (playbook.newsPlaybook, from the release calendars; server/playbook.ts).
+  "desk-playbook": SCHWAB_CAL,
   "desk-events": SCHWAB_CAL,
   "desk-setups": SCHWAB_CAL,
   "desk-protocols": SCHWAB_CAL,

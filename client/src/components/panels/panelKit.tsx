@@ -92,7 +92,7 @@ export function PanelFrame({ instanceId, cardId, title, sub, aiTab, state, contr
 /** A two- or more-way switch with 44 px buttons under 1024 px. */
 export function Segmented<T extends string>({ value, options, onChange, testId, label }: { value: T; options: readonly T[]; onChange: (v: T) => void; testId: string; label: string }) {
   return (
-    <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label={label} data-testid={testId}>
+    <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label={label} data-testid={testId} data-bc-image-controls="">
       {options.map((o) => (
         <button key={o} type="button" onClick={() => onChange(o)} aria-pressed={value === o} data-testid={`${testId}-${o}`}
           className={`min-h-[44px] min-w-[44px] px-2 text-[12px] font-semibold lg:min-h-[30px] ${value === o ? "bg-foreground/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>

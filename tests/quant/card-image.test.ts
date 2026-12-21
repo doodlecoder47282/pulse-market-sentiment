@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import * as require_fs from "node:fs";
+import * as require_path from "node:path";
 import { join } from "node:path";
 import {
   CARD_IMAGE_AS_TEXT, CARD_IMAGE_CUT, CARD_IMAGE_MAX_BYTES, CARD_IMAGE_MAX_H, CARD_IMAGE_MAX_PIXELS, CARD_IMAGE_SAID, CARD_IMAGE_SAMPLE,
@@ -10,7 +12,8 @@ import {
   cardImageAsOf, cardImageFile, cardImageFooter, cardImageMaxH, cardImageOpens, cardImageScale, cardImageSmaller, cardImageTextLines, cardImageTitle,
 } from "../../shared/cardImage.ts";
 import { BANNED_WORDS_RE } from "../../shared/gamePlanRules.ts";
-import { PANEL_KEYS } from "../../shared/workspacePanels.ts";
+import { PANEL_KEYS, PANELS } from "../../shared/workspacePanels.ts";
+const PANEL_TITLES = PANELS.map((p) => p.title);
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -156,7 +159,7 @@ test("a desktop card is laid out at a chat's width, keeps its caveats, and its t
   assert.ok(w >= 440 && w <= 720, `the chat width ${w}`);
   assert.ok(cap.includes("const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W"), "a wide card is reflowed");
   assert.ok(cap.includes(".recharts-responsive-container, [data-chart-engine='lightweight']"), "both chart libraries are redrawn");
-  assert.ok(cap.includes("finally { restore(); }"), "the page's chart gets its width back");
+  assert.ok(cap.includes("finally { await restore(); }"), "the page's chart gets its width back");
   // The text gate's measure: body text at 550 px wide, from font size times the picture's scale.
   assert.ok(cap.includes("const at550 = (v: number) => Math.round(v * k * (550 / W) * 10) / 10;"));
   // A caveat under the cut is drawn in the frame; the Models chart marks its two.
@@ -173,4 +176,71 @@ test("a desktop card is laid out at a chat's width, keeps its caveats, and its t
   assert.ok(read("client/src/components/edgelab/EdgeBriefing.tsx").includes('data-bc-image-group=""') && read("client/src/components/EdgeLabPanel.tsx").includes('data-bc-image-group=""'));
   // The scan's facts are left only on the demo edition and in a test browser.
   assert.ok(cap.includes("const keep = !!t.sample || (typeof navigator !== \"undefined\" && navigator.webdriver === true);"));
+});
+
+test("a Schwab-only card reads nothing but Schwab: its component draws no calendar, filing, flow, news or crypto read", () => {
+  const ROOT = new URL("../../client/src", import.meta.url).pathname;
+  const { existsSync } = require_fs;
+  const { resolve, dirname } = require_path;
+  const CAL = /\b(cal|calWarnings|events|nextChip|eventsChip|chartEventsChip|eventsLine|shownWindows|windows|calNotes|windowDetail)\b/;
+  const BAD = /newsPlaybook|\/api\/(econ-week|vol-calendar|ticker-calendar|insiders|active-flow|news|crypto)\b/;
+  const res = (spec, from) => { const p = spec.startsWith("@/") ? ROOT + "/" + spec.slice(2) : spec.startsWith(".") ? resolve(dirname(from), spec) : null; if (!p) return null; for (const e of ["", ".tsx", ".ts", "/index.tsx", "/index.ts"]) if (existsSync(p + e) && /\.tsx?$/.test(p + e)) return p + e; return null; };
+  function bodyOf(src, name) {
+    // A card made by wrapping another (const X = withOutlookData(ChartCard)): the inner one.
+    const w = new RegExp(`const\\s+${name}\\s*=\\s*\\w+\\((\\w+)\\)\\s*;`).exec(src);
+    if (w) return bodyOf(src, w[1]);
+    const m = new RegExp(`(?:function\\s+${name}\\s*\\(|const\\s+${name}\\s*=\\s*(?:\\w+\\()?(?:function\\b|\\(|async\\b))`).exec(src);
+    if (!m) return null;
+    let i = src.indexOf("{", src.indexOf(")", m.index)); if (i < 0) return null;
+    let d = 0, j = i;
+    for (; j < src.length; j++) { if (src[j] === "{") d++; else if (src[j] === "}") { d--; if (!d) break; } }
+    return src.slice(m.index, j + 1);
+  }
+  function scan(file, name, seen, depth) {
+    const key = file + "#" + name; if (seen.has(key) || depth > 5) return []; seen.add(key);
+    const src = readFileSync(file, "utf8");
+    const body = name === "default" ? (() => { const m = /export default function\s+(\w+)/.exec(src); return m ? bodyOf(src, m[1]) : src; })() : bodyOf(src, name);
+    if (!body) return [];
+    const hits = BAD.test(body) ? [`${file.replace(ROOT + "/", "")}#${name}: ${body.match(BAD)[0]}`] : [];
+    // The Outlook cards' one data hook reads /api/vol-calendar: a card that draws its calendar fields reads the calendar.
+    if (/useOutlook\(\)/.test(body) && CAL.test(body)) hits.push(`${file.replace(ROOT + "/", "")}#${name}: useOutlook ${body.match(CAL)[0]}`);
+    const imports = new Map();
+    for (const m of src.matchAll(/import\s+(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*["']([^"']+)["']/g)) {
+      const f = res(m[3], file); if (!f) continue;
+      if (m[1]) imports.set(m[1], [f, "default"]);
+      for (const n of (m[2] || "").split(",").map((x) => x.trim()).filter(Boolean)) { const [a, b] = n.split(/\s+as\s+/); imports.set((b || a).replace(/^type\s+/, ""), [f, a.replace(/^type\s+/, "")]); }
+    }
+    const used = new Set([...body.matchAll(/<([A-Z]\w*)/g), ...body.matchAll(/\b(use[A-Z]\w*)\(/g), ...body.matchAll(/=\{([A-Z]\w*)\}/g)].map((m) => m[1]));
+    for (const u of used) {
+      if (imports.has(u)) { const [f, n] = imports.get(u); hits.push(...scan(f, n, seen, depth + 1)); }
+      else if (bodyOf(src, u)) hits.push(...scan(file, u, seen, depth + 1));
+    }
+    return hits;
+  }
+  const reg = readFileSync(ROOT + "/workspace/registry.tsx", "utf8");
+  const found: string[] = [];
+  let checked = 0;
+  for (const line of reg.split("\n")) {
+    const m = /^\s*"?([a-z0-9-]+)"?: panel\(\(\) => import\("([^"]+)"\)(.*)$/.exec(line);
+    if (!m || !CARD_IMAGE_SCHWAB_ONLY.includes(m[1])) continue;
+    const name = /"(\w+)"\)?,?\s*$/.exec(m[3])?.[1];
+    const f = res(m[2], ROOT + "/workspace/registry.tsx");
+    assert.ok(f, `${m[1]}: component file`);
+    checked++;
+    const hits = scan(f!, name || "default", new Set(), 0);
+    if (hits.length) found.push(`${m[1]}: ${hits[0]}`);
+  }
+  assert.equal(checked, CARD_IMAGE_SCHWAB_ONLY.length, "every Schwab-only key's component was read");
+  assert.deepEqual(found, [], "a Schwab-only card draws another source");
+  // The guard itself finds a card that does (so a broken guard cannot pass quietly).
+  const probe = scan(res("@/components/outlook/OutlookCards", ROOT + "/x.ts")!, "OutlookChartCard", new Set(), 0);
+  assert.ok(probe.length > 0, "the guard finds Price and time's calendar");
+});
+
+test("our own card names (the registry titles a picture's header can carry) hold no house-banned word", () => {
+  const titles = PANEL_TITLES;
+  assert.ok(titles.length >= PANEL_KEYS.length);
+  for (const t of titles) assert.ok(!BANNED_WORDS_RE.test(t), t);
+  // And the words the picture's frame and the Image list say.
+  for (const t of ["Copy a card as an image", "No card is drawn yet.", "Copy image", ...Object.values(CARD_IMAGE_TAB_SOURCES).filter((x): x is string => !!x), ...Object.values(CARD_IMAGE_SOURCES).filter((x): x is string => !!x)]) assert.ok(!BANNED_WORDS_RE.test(t), t);
 });
