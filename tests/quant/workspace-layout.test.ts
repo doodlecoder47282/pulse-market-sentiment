@@ -475,6 +475,22 @@ test("R-W6: a saved Flow board still as first saved takes the filled layout; one
   assert.deepEqual(upgradeSavedPanels("confluence", old), old, "another preset: kept");
 });
 
+test("presets have their own tablet arrangement: every cell of every row filled, nothing under its minimum (review of #380 at 768 px)", () => {
+  for (const pr of PRESETS) {
+    const b = presetBoard(pr.key)!;
+    assert.ok(b.panels.every((p) => p.pos.tablet), `${pr.key}: a tablet place for every panel`);
+    const lay = boardLayout(b, "tablet");
+    assert.equal(anyOverlap(lay), false, pr.key);
+    for (const it of lay) {
+      const m = panelMeta(b.panels.find((p) => p.id === it.id)!.key)!;
+      assert.ok(it.w >= m.min.tablet.w && it.h >= m.min.tablet.h && it.x + it.w <= CLASS_COLS.tablet, `${pr.key} ${it.id}`);
+    }
+    for (let y = 0; y < totalRows(lay); y++) for (let x = 0; x < CLASS_COLS.tablet; x++) {
+      assert.ok(lay.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h), `${pr.key}: a hole at column ${x}, row ${y}`);
+    }
+  }
+});
+
 test("preset phone orders follow section 8", () => {
   const order = (k: string) => {
     const b = presetBoard(k)!;

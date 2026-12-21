@@ -397,7 +397,9 @@ export function boardLayout(board: Pick<Board, "panels">, cls: ScreenClass): Ite
 
 // \u2500\u2500 Presets (section 8) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 
-export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; phone: number }
+/** A preset panel: its desktop place (12 columns), its tablet place (6 columns; review of #380: built from desktop,
+ *  the halved widths left a 2-column hole beside the first price chart at 768 px), and its place in the phone stack. */
+export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; tablet?: [number, number, number, number]; phone: number }
 export interface Preset {
   key: string; name: string; ticker: string; panels: PresetPanel[];
   /** Shown instead of `panels` while the panel `until` is still a slot (its component not merged yet). */
@@ -415,12 +417,13 @@ export const PRESETS: readonly Preset[] = [
   {
     key: "gex-sniper", name: "GEX Sniper", ticker: "$SPX",
     panels: [
-      { key: "price-chart", desktop: [0, 0, 7, 9], phone: 0 },
-      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], phone: 2 },
-      { key: "gex-heatmap", desktop: [7, 0, 5, 9], phone: 1 },
-      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], phone: 3 },
+      // Tablet: each chart across the grid, the two heat maps side by side between them, the Greek map under.
+      { key: "price-chart", desktop: [0, 0, 7, 9], tablet: [0, 0, 6, 9], phone: 0 },
+      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], tablet: [0, 18, 6, 9], phone: 2 },
+      { key: "gex-heatmap", desktop: [7, 0, 5, 9], tablet: [0, 9, 3, 9], phone: 1 },
+      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], tablet: [3, 9, 3, 9], phone: 3 },
       // R-W12: taller, so the stacked map (levels left, strikes right) shows more strikes at once.
-      { key: "greek-map", desktop: [0, 18, 12, 18], phone: 4 },
+      { key: "greek-map", desktop: [0, 18, 12, 18], tablet: [0, 27, 6, 18], phone: 4 },
     ],
   },
   {
@@ -428,12 +431,13 @@ export const PRESETS: readonly Preset[] = [
     // collide (review of #368 at 1024 px).
     key: "confluence", name: "Confluence", ticker: "SPY",
     panels: [
-      { key: "game-plan", desktop: [0, 0, 5, 9], phone: 0 },
-      { key: "price-chart", desktop: [5, 0, 7, 9], phone: 1 },
-      { key: "options-flow", desktop: [0, 9, 12, 10], phone: 3 },
-      { key: "gex-heatmap", desktop: [0, 19, 5, 10], phone: 2 },
-      { key: "flow-alerts", desktop: [5, 19, 7, 10], phone: 4 },
-      { key: "flow-tide", desktop: [0, 29, 12, 10], phone: 5 },
+      // Tablet: Game plan beside the heat map, then the chart and each table across the grid.
+      { key: "game-plan", desktop: [0, 0, 5, 9], tablet: [0, 0, 3, 9], phone: 0 },
+      { key: "price-chart", desktop: [5, 0, 7, 9], tablet: [0, 9, 6, 9], phone: 1 },
+      { key: "options-flow", desktop: [0, 9, 12, 10], tablet: [0, 18, 6, 10], phone: 3 },
+      { key: "gex-heatmap", desktop: [0, 19, 5, 10], tablet: [3, 0, 3, 9], phone: 2 },
+      { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 28, 6, 10], phone: 4 },
+      { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 38, 6, 10], phone: 5 },
     ],
   },
   {
@@ -444,29 +448,32 @@ export const PRESETS: readonly Preset[] = [
     // chart. The first five keep their ids (f-1 is still the unusual-flow table); the two new ones come after.
     key: "flow", name: "Flow", ticker: "SPY",
     panels: [
-      { key: "options-flow", desktop: [0, 26, 12, 10], phone: 5 },
-      { key: "off-exchange", desktop: [8, 0, 4, 6], phone: 2 },
-      { key: "flow-alerts", desktop: [0, 16, 7, 10], phone: 3 },
-      { key: "net-premium", desktop: [8, 6, 4, 10], phone: 1 },
-      { key: "contract-chart", desktop: [0, 36, 12, 15], phone: 6 },
-      { key: "chart-active-flow", desktop: [0, 0, 8, 16], phone: 0 },
-      { key: "ticker-flow", desktop: [7, 16, 5, 10], phone: 4 },
+      // Tablet: Active flow across the grid; Off-exchange beside Net premium; Flow alerts; the unusual-activity rows
+      // beside the Contract chart; the unusual-flow table.
+      { key: "options-flow", desktop: [0, 26, 12, 10], tablet: [0, 51, 6, 10], phone: 5 },
+      { key: "off-exchange", desktop: [8, 0, 4, 6], tablet: [0, 16, 3, 10], phone: 2 },
+      { key: "flow-alerts", desktop: [0, 16, 7, 10], tablet: [0, 26, 6, 10], phone: 3 },
+      { key: "net-premium", desktop: [8, 6, 4, 10], tablet: [3, 16, 3, 10], phone: 1 },
+      { key: "contract-chart", desktop: [0, 36, 12, 15], tablet: [3, 36, 3, 15], phone: 6 },
+      { key: "chart-active-flow", desktop: [0, 0, 8, 16], tablet: [0, 0, 6, 16], phone: 0 },
+      { key: "ticker-flow", desktop: [7, 16, 5, 10], tablet: [0, 36, 3, 15], phone: 4 },
     ],
   },
   {
     // The seven, largest market value first, in a 4 by 2 grid with Flow Tide in the eighth place.
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
-      { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
-      { key: "pc-flow", desktop: [0, 5, 12, 10], phone: 1 },
-      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], phone: 2 + i })),
-      { key: "flow-tide", desktop: [9, 25, 3, 10], phone: 9 },
+      // Tablet: the eight two across, half the grid each.
+      { key: "mag7", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 5], phone: 0 },
+      { key: "pc-flow", desktop: [0, 5, 12, 10], tablet: [0, 5, 6, 10], phone: 1 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], tablet: [(i % 2) * 3, 15 + Math.floor(i / 2) * 10, 3, 10], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 25, 3, 10], tablet: [3, 45, 3, 10], phone: 9 },
     ],
   },
 ];
 export const PRESET_KEYS: readonly string[] = PRESETS.map((p) => p.key);
 
-/** A preset as a board: desktop and phone positions as set out; tablet and wide are built from them. */
+/** A preset as a board: desktop, tablet and phone positions as set out; wide is built from desktop. */
 export function presetBoard(key: string, id = `preset-${key}`, name?: string, form: "now" | "full" = "now"): Board | null {
   const p = PRESETS.find((x) => x.key === key);
   if (!p) return null;
@@ -479,12 +486,15 @@ export function presetBoard(key: string, id = `preset-${key}`, name?: string, fo
     y += panelMeta(list[i].key)!.def.phone.h;
   }
   const short = key.split("-").map((s) => s[0]).join("");
+  // A tablet arrangement is used only when every panel has one (a compact form may not).
+  const withTablet = list.every((pp) => !!pp.tablet);
   const panels: BoardPanel[] = list.map((pp, i) => {
     const [x, yy, w, h] = pp.desktop;
     const m = panelMeta(pp.key)!;
+    const t = withTablet ? pp.tablet! : null;
     return {
       id: `${short}-${i + 1}`, key: pp.key, pin: pp.pin ?? null,
-      pos: { desktop: { x, y: yy, w, h }, phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
+      pos: { desktop: { x, y: yy, w, h }, ...(t ? { tablet: { x: t[0], y: t[1], w: t[2], h: t[3] } } : {}), phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
     };
   });
   return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels, version: 0, updatedAt: 0 };
