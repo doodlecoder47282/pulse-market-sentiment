@@ -3989,3 +3989,15 @@ EdgeInfo.tsx. No server, data-source or calculation change.
 - Not verified: the drawing has not been seen rendered; half-dollar strikes on a live SPY payload; an unpriced date
   on a closed-market payload.
 - Next step: the owner looks at the map on the CI screenshots, then on the live Regime tab after the merge.
+
+## 2026-12-20: the exposure map's level tags renamed (branch feat/thermal-map-restyle, #366)
+
+An independent trace and a grader found that this branch tagged the map's lower level "Floor". On this map that
+level is the strike with the most negative total below the price (moves grow there), the opposite kind of level
+from the Signals floor (shared/levelGlossary.ts). The tags, legend, help text and aria label now use Heatseeker's
+names: "Calming above", "Turning point", "Swing below", "Price". No calculation change.
+- Evidence: heat-regime-sections, copy-display-sweep, audit-models, no-advice-language and liquid-glass pass here.
+  Not built and not seen rendered; CI is the check.
+- Still open: main has the same naming on the Chart gamma map (TickerHeatmapCard.tsx, pinned by
+  tests/quant/ticker-heatmap.test.ts); that waits for the owner's decision on what "floor" and "ceiling" are.
+- Next step: unchanged for this branch. Merge after #384, #382, #383 and #380, outside 9:20 to 10:00 AM ET.

@@ -150,7 +150,7 @@ export default function ThermalHeatmap() {
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
-  // The ceiling, floor and turning point are read from the gamma map (the server sends them with GEX only). On any
+  // The calming level above, the swing level below and the turning point are read from the gamma map (the server sends them with GEX only). On any
   // other Greek the same three are drawn from the gamma read of the same symbol, so the levels do not vanish.
   const { data: gexRaw, isError: gexFailed } = useQuery<ThermalResp>({
     queryKey: ["/api/heatmap/thermal", symbol, "gex"],
@@ -325,10 +325,13 @@ export default function ThermalHeatmap() {
     };
 
     // Levels: a line across the map at the level's own height and a plain-words tag beside it. Amber for the three
-    // read from the gamma map (ceiling, turning point, floor), white dashes for the price.
+    // read from the gamma map, white dashes for the price. The names are Heatseeker's, not the Signals card's: this
+    // map's lower level is the strike with the most negative total (moves grow there), the opposite kind of level
+    // from the Signals floor (shared/levelGlossary.ts, "LARGEST BIGGER-SWING LEVEL BELOW"), so it is never called
+    // a floor here.
     type Tag = { y: number; text: string; kind: "edge" | "key" | "price" };
     const tags: Tag[] = [];
-    // edge: a wall is always a strike, so its line sits on that row's outer edge (ceiling above the row, floor
+    // edge: a wall is always a strike, so its line sits on that row's outer edge (the upper level above its row, the lower
     // below it) and never runs through the row's own numbers.
     const addLevel = (level: number | null | undefined, name: string, kind: Tag["kind"], edge = 0, digits = 2) => {
       if (level == null || !Number.isFinite(level)) return;
@@ -345,9 +348,9 @@ export default function ThermalHeatmap() {
       ctx.setLineDash([]);
       tags.push({ y, text: `${name} ${fmtLevel(level, digits)}`, kind });
     };
-    addLevel(levels?.callWall, "Ceiling", "edge", -1);
+    addLevel(levels?.callWall, "Calming above", "edge", -1);
     addLevel(levels?.gammaFlip, "Turning point", "key", 0, 0);
-    addLevel(levels?.putWall, "Floor", "edge", 1);
+    addLevel(levels?.putWall, "Swing below", "edge", 1);
     addLevel(data.spot, "Price", "price", 0, 0);
     // Tags that would sit on top of each other are spread apart; each line stays at its true height.
     tags.sort((a, b) => a.y - b.y);
@@ -548,7 +551,7 @@ export default function ThermalHeatmap() {
             onMouseLeave={() => setHover(null)}
             data-testid="thermal-heatmap-canvas"
             role="img"
-            aria-label={`${greek.toUpperCase()} exposure grid by strike and expiry, with the price${levels ? ", ceiling, turning point and floor" : ""} marked. Exact values are available in the data table below.`}
+            aria-label={`${greek.toUpperCase()} exposure grid by strike and expiry, with the price${levels ? ", the calming level above, the turning point and the swing level below" : ""} marked. Exact values are available in the data table below.`}
             className="cursor-crosshair"
           />
         </div>
@@ -609,11 +612,11 @@ export default function ThermalHeatmap() {
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm border-2 border-primary" /> largest in each date</span>
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-primary" /> largest on the map</span>
               <span>total under each date</span>
-              {levels?.callWall != null && <span className="text-primary">ceiling {fmtLevel(levels.callWall)}</span>}
+              {levels?.callWall != null && <span className="text-primary">calming above {fmtLevel(levels.callWall)}</span>}
               {levels?.gammaFlip != null && <span className="text-primary">turning point {fmtLevel(levels.gammaFlip, 0)}</span>}
-              {levels?.putWall != null && <span className="text-primary">floor {fmtLevel(levels.putWall)}</span>}
+              {levels?.putWall != null && <span className="text-primary">swing below {fmtLevel(levels.putWall)}</span>}
               {levels ? <span data-testid="thermal-levels-basis">this map's own levels (its 12 nearest expiries{greek !== "gex" ? ", read from the gamma view" : ""}); other tabs name their own view</span> : null}
-              {levelsMissing ? <span role="status" data-testid="thermal-levels-missing">ceiling, turning point and floor not read: the gamma view did not answer</span> : null}
+              {levelsMissing ? <span role="status" data-testid="thermal-levels-missing">levels not read: the gamma view did not answer</span> : null}
             </div>
             <div className="flex items-center gap-2">
               {data.chain && data.chain.asOfMs != null ? (
