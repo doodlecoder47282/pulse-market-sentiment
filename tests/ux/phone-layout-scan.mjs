@@ -7572,7 +7572,18 @@ async function w4Width([width, height, touch]) {
         }) : null;
         const heatBad = row.heatGrid ? (row.heatGrid.sideways > 1 ? 1 : 0) + (row.heatGrid.oiCut > 1 ? 1 : 0) : 0;
         row.problems = heatBad + row.chartText.length + row.lopsided.length + (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
-        if (W4_SHOTS.has(width) || view === "workspace") await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
+        if (view === "workspace") {
+          // The Workspace pauses a panel more than a screen away ("Paused off screen"): the window is grown to the
+          // picture's height first, so every panel in it is drawn (review of #380), then put back.
+          const shotH = Math.min(m.height, width > 1920 ? 1700 : 2400);
+          await p.setViewportSize({ width, height: Math.max(height, shotH) });
+          await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+          await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+          await p.waitForTimeout(4000);
+          await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: shotH }, animations: "disabled" }).catch(() => {});
+          await p.setViewportSize({ width, height });
+          await p.waitForTimeout(500);
+        } else if (W4_SHOTS.has(width)) await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
         // An error card before the row was measured, or once its picture is taken (the page is given a moment to fall over).
         await p.waitForTimeout(600);
         row.errorCards = [...new Set([...cardsBefore, ...(await errorCards(p))])];
