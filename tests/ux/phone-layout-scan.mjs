@@ -6020,12 +6020,13 @@ async function w7Open(vp, url, setup = null) {
 }
 // Head against the base build: each section's left, width and height, its gap to the section before, and the span from
 // the first section's top to the last one's bottom. Differences are taken on the unrounded boxes; each must be under 0.5 px.
-// The strike grid's card may differ in height from the base build by up to W7_GRID_SLACK px: R-W12 (owner review
-// 2026-12-20) names saved levels in plain words on their strike rows in a 150 px Strike column, so on a day the sample
-// puts a level on a strike the card's height differs from the base build's on purpose (seen 2026-12-21: 5 px at
-// 390 px, 24 px at 1024 px, the same on the head before the review of #380). Its left and width, every other section
-// and the gaps stay strict; the span is compared without that difference; the difference is printed.
-const W7_GRID_SLACK = 48;
+// The strike grid's card may be up to W7_GRID_SLACK px SHORTER than the base build's (never taller): R-W12 (owner
+// review 2026-12-20) names saved levels in plain words on their strike rows in a 150 px Strike column. On a day the
+// sample puts a saved level on a strike in the few rows shown, the card is shorter than main's (measured 2026-12-21,
+// with main's calendar fixtures merged: 359.25 to 354.25 px at 390 px, 267 to 243 px at 1024 px; head 6731c900a, from
+// before the review of #380, measures the same). Its left and width, every other section and the gaps stay strict; the
+// span is compared without that difference; the difference is printed.
+const W7_GRID_SLACK = 30;
 const w7Notes = [];
 function w7Compare(h, bs) {
   const diffs = [];
@@ -6038,9 +6039,9 @@ function w7Compare(h, bs) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    if (k === "grid" && Math.abs(x.height - y.height) <= W7_GRID_SLACK) {
+    if (k === "grid" && x.height <= y.height && y.height - x.height <= W7_GRID_SLACK) {
       gridDelta = x.height - y.height;
-      if (Math.abs(gridDelta) >= 0.5) w7Notes.push(`the strike grid's card ${f(y.height)} px before, ${f(x.height)} now (R-W12 level names; allowed up to ${W7_GRID_SLACK} px)`);
+      if (Math.abs(gridDelta) >= 0.5) w7Notes.push(`the strike grid's card ${f(y.height)} px before, ${f(x.height)} now (R-W12 level names; up to ${W7_GRID_SLACK} px shorter allowed)`);
     } else note(k, "height", y.height, x.height);
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }

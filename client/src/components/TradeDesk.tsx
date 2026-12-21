@@ -623,7 +623,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
                   </li>
                 ))}
               </ul>
-              <div className="mt-2 font-mono text-[11px] leading-snug text-muted-foreground" data-testid="news-playbook-levels">
+              <div className="mt-2 font-mono text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="news-playbook-levels">
                 Option-map levels on this read, as context and not entries, stops or targets: {playbook.newsPlaybook[0].callWall}; {playbook.newsPlaybook[0].putWall}.
               </div>
             </div>

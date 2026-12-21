@@ -1262,9 +1262,12 @@ export default function Dashboard() {
                   </div>
                   {social.posts.length === 0 ? (
                     <div className="rounded-md border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                      Social feed unavailable{social.sources?.length
-                        ? ` (${social.sources.map((x) => `${x.name}: ${x.state}`).join(", ")})`
-                        : ""}. The social gauge is left out of the composite until collection recovers.
+                      {/* About 100 characters a line from 1920 px (the wide tier's line length), centred in the box. */}
+                      <span className="inline-block 3xl:max-w-[66ch]">
+                        Social feed unavailable{social.sources?.length
+                          ? ` (${social.sources.map((x) => `${x.name}: ${x.state}`).join(", ")})`
+                          : ""}. The social gauge is left out of the composite until collection recovers.
+                      </span>
                     </div>
                   ) : (
                     <ScrollArea className="h-[300px] pr-3 [&>div>div]:!block">
