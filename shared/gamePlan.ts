@@ -406,6 +406,16 @@ export function dealerFace(sign: 1 | -1 | null): string {
 }
 
 /**
+ * The Hold tile's note: two parts at most, so it never takes a third line in the 390 px tile (review of #382: "turning
+ * point · above price · above ceiling" did, and moved the page by where the hold line sat). One place word: "below floor"
+ * or "above ceiling" where it applies, else its side of the price. Beside a 0DTE value the kind gives way. Details say
+ * the kind, the side, the place and the 0DTE value in full.
+ */
+export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null): string {
+  const where = place ?? (side ? `${side} price` : null);
+  return (tie ? [where ?? kind, tie] : [kind, where]).filter(Boolean).join(" · ");
+}
+/**
  * Where the hold line sits against the ceiling and floor (review of #382: on the 0DTE and 3 Months views the hold line
  * 7,318 sat under the floor 7,321). The hold line is the view's turning point (dealer gamma's zero line) and the floor is
  * its put wall, two different reads of the chain, so a turning point under the put wall is real, not an error: it is
@@ -460,8 +470,7 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   if (p.hold) {
     const side = holdSide(p);
     const place = holdPlace(p);
-    const t = tie(t0?.hold, true);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}${t ? ` · ${t}` : ""}`, tone: "hold" });
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: holdNote(p.hold.kind, side, place, tie(t0?.hold, true)), tone: "hold" });
     // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
   } else tiles.push({ name: "Hold", value: "none", note: tie(t0?.hold, true), tone: "hold" });
   // "not in plan", never a bare "none": the model chart beside it still labels the chain's walls CEILING and FLOOR

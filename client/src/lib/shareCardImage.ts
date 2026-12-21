@@ -20,7 +20,7 @@
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
 import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard, StripLine } from "@shared/shareChart";
-import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, scaleGroups, type ScaleGroup } from "@shared/shareChart";
+import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, placeClipMark, scaleGroups, type ScaleGroup } from "@shared/shareChart";
 import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
 import { handOverImage, releaseCanvas, toBlob, type ShareOutcome } from "@/lib/imageHandOff";
@@ -37,7 +37,7 @@ const toneColor = (t: CardTone | undefined, fallback = C.text) => (t === "call" 
 const levelColor = (l: ShareLevel) => (l.tone === "call" ? C.call : l.tone === "put" ? C.put : l.tone === "hold" ? "#e5e7eb" : l.tone === "pain" ? "#c4b5fd" : l.tone === "pivot" ? "#9aa3b2" : "#cbd5e1");
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
 
-export interface ChartCheck { candles: number; bands: number[]; plotRight: number; /** Each band label drawn and its baseline y (smaller is higher). */ bandTags: Array<{ coverage: number; y: number }>; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
+export interface ChartCheck { /** The clip marks' boxes and the path and band labels' boxes (layout px): never intersecting. */ clipBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; tagBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; candles: number; bands: number[]; plotRight: number; /** Each band label drawn and its baseline y (smaller is higher). */ bandTags: Array<{ coverage: number; y: number }>; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
 /** A line of text drawn inside a rail or strip panel: where its box ends and where the panel ends (layout px). */
 export interface PanelFit { panel: string; text: string; bottom: number; panelBottom: number }
 export interface ShareImage { canvas: HTMLCanvasElement; texts: Array<{ text: string; px: number }>; width: number; height: number; file: string; chart: ChartCheck | null; fits: PanelFit[] }
@@ -129,7 +129,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     const two = out.length > 2 ? [out[0], fit(p, out.slice(1).join(" "), fs, room)] : out;
     for (const l of two) { headY += fs + 6; text(p, l, X + 16, headY, fs, { color: C.put }); }
   }
-  const L = X + 14, R = X + W - AX, top = headY + 12 * k, B = Y + H - fs - 14;
+  const L = X + 14, R = X + W - AX, top = headY + (o.compact ? 14 : 12 * k), B = Y + H - fs - 14;
   const yOf = (v: number) => B - ((v - c.yMin) / (c.yMax - c.yMin)) * (B - top);
   // The data stop short of the plot's right edge so the last box and the path ends are whole; level lines run to it.
   const Rp = R - 20 - 12 * k;
@@ -255,14 +255,20 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
 
   // Older candles past the range (third review of #382: the scale fits the 90% band and the current session): one
   // mark at the plot's top or bottom left with the extreme and its date ("↓ low 7,204 on Dec 7, 2026").
-  const edge = (t: string, y: number, color: string) => {
-    if (measure(p, t, fs, 600) + 12 > R - L - 8) t = t.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "");
-    const w = measure(p, t, fs, 600) + 12, x0 = L + 4;
-    ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x0, y - fs - 1, w, fs + 6, (fs + 6) / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
-    text(p, t, x0 + 6, y, fs, { color, weight: 600 });
+  // A clip mark never covers a path end or a band label (shared/shareChart.ts placeClipMark); the labels stay put.
+  const tagBoxes = keptTags.map((t) => { const w = measure(p, t.t, fs, 600) + 8; return { x: t.x - w + 4, y: t.y - fs, w, h: fs + 4, text: t.t }; });
+  const clipBoxes: ChartCheck["clipBoxes"] = [];
+  const edge = (whole: string, color: string, fromTop: boolean) => {
+    const texts = [whole, whole.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")].filter((t) => measure(p, t, fs, 600) + 12 <= R - L - 8);
+    const at = placeClipMark(texts.map((t) => measure(p, t, fs, 600) + 12), L + 4, fs + 6, fs + 8, { top: top + 4, bottom: B - 1 }, fromTop, [...tagBoxes, ...clipBoxes]);
+    if (!at) return;
+    const { x, y, w, h } = at.box, t = texts[at.text];
+    ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+    text(p, t, x + 6, y + fs + 1, fs, { color, weight: 600 });
+    clipBoxes.push({ x, y, w, h, text: t });
   };
-  if (c.clipped.high) edge(`↑ ${clipTag("high", c.clipped.high)}`, top + fs + 6, C.muted);
-  if (c.clipped.low) edge(`↓ ${clipTag("low", c.clipped.low)}`, B - 6, C.muted);
+  if (c.clipped.high) edge(`↑ ${clipTag("high", c.clipped.high)}`, C.muted, true);
+  if (c.clipped.low) edge(`↓ ${clipTag("low", c.clipped.low)}`, C.muted, false);
 
   // The scale (third review of #382): each pill names one level by its own price. Nearby levels join it only on the
   // same side of the price, within two rows, and never two key levels (hold line, ceiling, floor, walls, max pain) in
@@ -348,7 +354,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
   const wide = c.bands[0] ? { lo: c.bands[0].lo, hi: c.bands[0].hi } : c.stepBand ? { lo: Math.min(...c.stepBand.map((q) => q.lo)), hi: Math.max(...c.stepBand.map((q) => q.hi)) } : null;
   const bandShare = wide ? Math.round(((yOf(wide.lo) - yOf(wide.hi)) / (B - top)) * 1000) / 1000 : null;
-  return { candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, bandShare, bandTags, levelLines, labels };
+  return { clipBoxes, tagBoxes, candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, bandShare, bandTags, levelLines, labels };
 }
 
 // ── The card ────────────────────────────────────────────────────────────────

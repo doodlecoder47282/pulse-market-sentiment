@@ -5667,6 +5667,9 @@ function shareImageJudge(t, [W, H], width, extra) {
     let over = 0;
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
+    // A clip mark never covers a path end or a band label (fourth review of #382: "ower 7,488").
+    const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const m of c.clipBoxes ?? []) for (const t of c.tagBoxes ?? []) if (meet(m, t)) bad.push(`clip mark "${m.text}" covers "${t.text}"`);
     // Band labels keep their order (fourth review of #382): 90% above 75% above 50%, never swapped.
     const bt = (c.bandTags ?? []).slice().sort((a, b) => b.coverage - a.coverage);
     for (let i = 1; i < bt.length; i++) if (!(bt[i - 1].y < bt[i].y)) bad.push(`band label ${Math.round(bt[i - 1].coverage * 100)}% drawn below ${Math.round(bt[i].coverage * 100)}%`);

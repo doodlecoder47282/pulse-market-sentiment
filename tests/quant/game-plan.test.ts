@@ -12,7 +12,7 @@ import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { cdfBetween } from "../../shared/modelFractal";
 import {
-  bannedWordIn, buildGamePlan, centralBand, cdfQuantile, faceText, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, ladderPart, ladderText,
+  bannedWordIn, buildGamePlan, centralBand, cdfQuantile, faceText, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, holdNote, ladderPart, ladderText,
   planLadders, planWindow, type GamePlanInputs,
 } from "../../shared/gamePlan";
 import {
@@ -57,9 +57,9 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.equal(f.expiry, "Walls 7,000–7,400 · max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
   // The Week view's fixture has no 0DTE read: the hold tile says so once for the three (review of #382).
-  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "turning point · below price · 0DTE not read", tone: "hold" });
+  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "below price · 0DTE not read", tone: "hold" });
   const withTie = gamePlanFace({ ...p, today: { ceiling: 7150, floor: null, hold: 7040, asOfMs: null } });
-  assert.deepEqual(withTie.tiles.map((t) => t.note), ["turning point · below price · 0DTE 7,040", "0DTE 7,150", "0DTE not read"]);
+  assert.deepEqual(withTie.tiles.map((t) => t.note), ["below price · 0DTE 7,040", "0DTE 7,150", "0DTE not read"]);
   const dt = gamePlanDetails(p);
   assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
   assert.ok(dt.some((l) => /^Walls on the expiry line are Heatseeker's dealer walls .* the Ceiling and Floor tiles are the model's levels/.test(l)), "two measures, labelled");
@@ -78,7 +78,7 @@ test("each line maps from what the tab already has: hold = turning point, priced
   const up = fixtureInputs("weekly", MON_1030);
   up.model!.levels = up.model!.levels.map((l) => (l.kind === "zeroGamma" ? { ...l, price: 7160 } : l));
   const pu = buildGamePlan(up);
-  assert.equal(gamePlanFace(pu).tiles[0].note, "turning point · above price · 0DTE not read");
+  assert.equal(gamePlanFace(pu).tiles[0].note, "above price · 0DTE not read");
   assert.ok(gamePlanDetails(pu).some((l) => /^The hold line sits above the price \(7,066\): "held" means no daily close above it .* so the price stayed under it/.test(l)));
 });
 
@@ -645,4 +645,22 @@ test("worst tiles: all three 0DTE ties read and the hold line below the floor, s
       assert.ok(wordCount(`${faceText(f)} Details`) <= FACE_WORD_BUDGET, `${v} ${st}: ${wordCount(`${faceText(f)} Details`)} words: ${faceText(f)}`);
     }
   }
+});
+
+test("the Hold tile's note is two short lines at most in every state, with the full wording in Details (review of #382)", () => {
+  // The 390 px tile holds about 16 characters a line at 11 px: wrap the way the browser does, at spaces.
+  const lines = (t: string) => t.split(" ").reduce<string[]>((o, w) => { const l = o[o.length - 1]; if (l && `${l} ${w}`.length <= 16) o[o.length - 1] = `${l} ${w}`; else o.push(w); return o; }, []);
+  for (const kind of ["turning point", "pivot"]) for (const side of ["above", "below", null] as const) for (const place of ["below floor", "above ceiling", null] as const)
+    for (const tie of [null, "0DTE not read", "0DTE 7,041", "0DTE 12,041"]) {
+      const n = holdNote(kind, side, place, tie);
+      assert.ok(n.length <= 30 && lines(n).length <= 2, `${n}: ${lines(n).join(" / ")}`);
+      if (tie) assert.ok(n.endsWith(tie), n);
+      if (place) assert.ok(n.includes(place) && !/ price/.test(n), n);
+    }
+  // What the note leaves out is in Details: the kind, the side of the price, the place and the 0DTE hold line.
+  const base = gamePlanFixture("weekly", "ok");
+  const p = { ...base, today: { ceiling: 7150, floor: 6990, hold: 7041, asOfMs: base.nowMs }, hold: { ...base.hold!, price: base.floor!.price - 12 } };
+  assert.equal(gamePlanFace(p).tiles[0].note, "below floor · 0DTE 7,041");
+  const d = gamePlanDetails(p).join(" ");
+  for (const w of [/turning point/, /sits below the price/, /sits below the floor/, /turning point 7,041/]) assert.match(d, w);
 });

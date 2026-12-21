@@ -475,3 +475,22 @@ test("the scale pill's count always says \"more\" (fourth review of #382: \"Floo
   assert.ok(!/` \+\$\{[^}]+\}`/.test(block), "a bare +n");
   assert.equal((block.match(/ more`/g) ?? []).length >= 2, true);
 });
+
+test("the share picture's clip mark steps clear of the path ends and band labels, inside the plot (review of #382)", async () => {
+  const { boxesMeet, placeClipMark } = await import("../../shared/shareChart");
+  const plot = { top: 100, bottom: 260 };
+  const taken = [{ x: 300, y: 232, w: 150, h: 28 }, { x: 420, y: 110, w: 60, h: 28 }];
+  for (const fromTop of [true, false]) for (const widths of [[320, 120], [200, 120], [460, 120]]) {
+    const at = placeClipMark(widths, 40, 30, 32, plot, fromTop, taken);
+    assert.ok(at && taken.every((t) => !boxesMeet(at.box, t)) && at.box.y >= plot.top && at.box.y + at.box.h <= plot.bottom, JSON.stringify(at));
+  }
+  // The sample's case: the low's mark would cover "Lower 7,488" at the bottom, so it sits one row up with its date.
+  assert.deepEqual(placeClipMark([320, 120], 40, 30, 32, plot, false, taken), { box: { x: 40, y: 198, w: 320, h: 30 }, text: 0 });
+  // No clear row at full width: the date goes, never the clearance.
+  const wall = [{ x: 200, y: 90, w: 60, h: 200 }];
+  assert.equal(placeClipMark([320, 120], 40, 30, 32, plot, false, wall)?.text, 1);
+  assert.equal(placeClipMark([320], 40, 30, 32, plot, false, wall), null);
+  // Every picture in both formats is checked for it by the scan's one judge (W6 the week, W10 the other three).
+  const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
+  assert.ok(scan.includes('bad.push(`clip mark "${m.text}" covers "${t.text}"`)'));
+});

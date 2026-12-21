@@ -421,3 +421,21 @@ export function eventFit(whole: string, fits: (s: string) => boolean, cut: (s: s
   const est = / \(est\.\)$/.test(noTime) ? " (est.)" : "";
   return `${cut(noTime.replace(/ \(est\.\)$/, ""), est)}${est}`;
 }
+
+export interface LabelBox { x: number; y: number; w: number; h: number }
+/** Whether two label boxes cover any of the same area. */
+export const boxesMeet = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/**
+ * Where a clip mark ("low 7,204 on Dec 7, 2026") goes, clear of every path end and band label (review of #382: it hid the
+ * "L" of "Lower 7,488"). From its corner it steps inward a row at a time, inside the plot; when no row is clear at its
+ * full width, the same with its short text. `widths` are the texts' box widths, longest first. Null: no clear place.
+ */
+export function placeClipMark(widths: readonly number[], x: number, h: number, step: number, plot: { top: number; bottom: number }, fromTop: boolean, taken: readonly LabelBox[]): { box: LabelBox; text: number } | null {
+  for (let text = 0; text < widths.length; text++) {
+    for (let y = fromTop ? plot.top : plot.bottom - h; fromTop ? y + h <= plot.bottom : y >= plot.top; y += fromTop ? step : -step) {
+      const box = { x, y, w: widths[text], h };
+      if (!taken.some((q) => boxesMeet(box, q))) return { box, text };
+    }
+  }
+  return null;
+}
