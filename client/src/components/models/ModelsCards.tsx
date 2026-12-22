@@ -10,10 +10,13 @@
 //   models-scorecard     Plans vs outcome: past plans graded against the session (SPX, not on the years zoom)
 //   models-engine        the physics engine, in testing (SPX)
 //   models-record        how the model has done: the backtest and the accuracy history (closed until asked for)
-//   models-longer        longer range: the 10-session range and the monthly and quarterly levels (closed until asked for)
+//   models-longer        longer range: the monthly and quarterly levels (closed until asked for)
+//   models-cone          the multi-day forward cone (off by default; Customize, Add; owner review R-M6)
+//   models-ml-lab        the ML lab (off by default; Customize, Add; owner review R-M4)
 //   models-chain-audit   for options specialists: the full chain audit (closed until asked for)
 // Every number comes from models/modelsData.tsx (one read per key). A card hidden or collapsed in Customize is not
 // mounted, so it reads nothing; off the Models tab a card brings its own reads and says it covers the S&P 500 only.
+import { lazy, Suspense } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import QuickDetails from "@/components/QuickDetails";
 import ChainAudit from "@/components/ChainAudit";
@@ -89,7 +92,7 @@ function GamePlanBody() {
   if (!planShown) return null;
   return (
         <ErrorBoundary label="Game plan">
-          <GamePlanCard plan={planQ.data} failed={failedText(planQ)} loading={planQ.isLoading} viewWord={viewWordOf(horizon)} />
+          <GamePlanCard plan={planQ.data} view={horizon} failed={failedText(planQ)} loading={planQ.isLoading} viewWord={viewWordOf(horizon)} />
         </ErrorBoundary>
   );
 }
@@ -150,11 +153,7 @@ export function ModelsRecordCard({ size = null }: CardProps) {
 function LongerBody() {
   const { symbol } = useModels();
   return (
-      <QuickDetails id="models-longer" startClosed label="longer range: the 10-session range and the monthly and quarterly levels">
-        {/* Multi-Day Forward Cone: vol-based, 10 sessions */}
-        <ErrorBoundary label="Multi-Day Cone">
-          <MultiDayCone defaultSymbol={symbol} />
-        </ErrorBoundary>
+      <QuickDetails id="models-longer" startClosed label="longer range: the monthly and quarterly levels">
         {/* Pivot Point Projection: 1-2 month levels */}
         <ErrorBoundary label="Pivot Projection">
           <PivotProjection defaultSymbol={symbol} />
@@ -162,9 +161,30 @@ function LongerBody() {
       </QuickDetails>
   );
 }
-/** Longer range: the 10-session range and the monthly and quarterly levels, closed until asked for. */
+/** Longer range: the monthly and quarterly levels, closed until asked for. */
 export function ModelsLongerCard({ size = null }: CardProps) {
   return <ModelsCardShell card="models-longer" onBoard={size != null} scope="longer"><LongerBody /></ModelsCardShell>;
+}
+
+/**
+ * The multi-day forward cone (10 sessions, from volatility) and the ML lab: off the default layout (owner review,
+ * Sunday, December 20, 2026, R-M4 and R-M6: the ML lab is empty and the cone has not earned its place); each is a card
+ * under Customize, Add, and draws as before when added.
+ */
+export function ModelsConeCard({ size = null }: CardProps) {
+  return <ModelsCardShell card="models-cone" onBoard={size != null} scope="record"><ConeBody /></ModelsCardShell>;
+}
+function ConeBody() {
+  const { symbol } = useModels();
+  return <ErrorBoundary label="Multi-Day Cone"><MultiDayCone defaultSymbol={symbol} /></ErrorBoundary>;
+}
+const MLProjectionPanel = lazy(() => import("@/components/MLProjectionPanel"));
+export function ModelsMlLabCard({ size = null }: CardProps) {
+  return (
+    <ModelsCardShell card="models-ml-lab" onBoard={size != null} scope="spx">
+      <ErrorBoundary label="ML Lab"><Suspense fallback={<p className="text-sm text-muted-foreground">Loading the ML lab</p>}><MLProjectionPanel /></Suspense></ErrorBoundary>
+    </ModelsCardShell>
+  );
 }
 
 function ChainAuditBody() {

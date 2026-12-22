@@ -26,7 +26,7 @@ import { etDate, isTradingDay, sessionCloseMs } from "../shared/exchangeCalendar
 import { dailyBarEtDate } from "../shared/macroCalendar";
 import { addDays } from "../shared/exchangeCalendar";
 import { buildWeekBoard, notRead, type EventIn, type ExpiryIn, type Part, type StackIn, type WeekBoard, type WeekBoardInputs } from "../shared/weekBoard";
-import type { GamePlan } from "../shared/gamePlan";
+import { staleWeekOf, type GamePlan } from "../shared/gamePlan";
 
 const SYMBOL = "$SPX";
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -145,7 +145,8 @@ export async function gatherWeekInputs(nowMs: number, deps: WeekBoardDeps): Prom
   // The titled week against the week the model prices: its last date has to fall inside Monday to Friday of the title.
   const inWeek = (iso: unknown) => typeof iso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= mondayIso && iso <= weekEnd;
   const target = typeof h?.targetIso === "string" ? h.targetIso : null;
-  const staleWeek = h && target && !inWeek(target) ? target : null;
+  // One rule with the Game plan (shared/gamePlan.ts staleWeekOf): the view's last date outside the titled week.
+  const staleWeek = h ? staleWeekOf(plan.window, target) : null;
   const priced = a?.scenarioProbSource === "risk-neutral-implied" && a?.impliedCdfGrid?.points?.length;
   const gridExpiry = priced ? a.impliedCdfGrid.expiry ?? null : null;
   // A grid for an expiry outside the titled week prices another week's close: not this board's odds.

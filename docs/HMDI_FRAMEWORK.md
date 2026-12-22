@@ -238,7 +238,7 @@ WidgetStack and the Workspace import it. No second registry. Each entry has:
 |---|---|---|
 | **GEX Sniper** | SPX chart over SPY chart (left, 7 wide). SPX and SPY GEX heat maps (`TickerHeatmapCard`, right, 5 wide). 0DTE Greek map (Heatseeker) below. | SPX chart, SPX heat map, SPY chart, SPY heat map, Greek map |
 | **Confluence** | Game plan 0DTE, chart, GEX heat map, options flow, flow alerts, Flow Tide | Game plan, chart, heat map, flow, alerts, Flow Tide |
-| **Flow** | Options flow (8 wide), dark pool (4 wide), Contract chart, Net premium, flow alerts | Flow, Net premium, dark pool, Contract chart, alerts |
+| **Flow** | Flow summary across the top (R-W9: six kinds of flow for the ticker, each tile a jump to its panel), Active flow (8 wide) with dark pool and Net premium beside it (4 wide), flow alerts beside Unusual activity rows, Options flow, Contract chart | Flow summary, Active flow, Net premium, dark pool, alerts, Unusual activity rows, Options flow, Contract chart |
 | **Mag 7 premium** | Net premium for AAPL, MSFT, NVDA, AMZN, GOOGL, META and TSLA, with Flow Tide in the eighth slot | The seven in market-cap order, then Flow Tide |
 
 **Before HMDI-2 lands.** Mag 7 premium is seeded with the existing `Mag7Panel` and `FlowPanel`. Flow Tide,
@@ -296,6 +296,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
     under 0.5 px of difference allowed for each section, and for the whole span from the first section to the last.
   - `W6`: the Models week board (the week cards beside and under the model on the Week view) and its share image, at
     390, 1024 and 1920 px.
+  - `W10`: the Models horizon boards (the 0DTE, Month and 3 Months views' cards beside and under the model) and their
+    share cards (Copy image at 16:9 and Large image), at 390, 1024 and 1920 px.
   - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
     with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
   - `W8`: Customize on the Trade Desk tab (HMDI-3 part 5), measured against the base build at 390, 1024 and 1920 px

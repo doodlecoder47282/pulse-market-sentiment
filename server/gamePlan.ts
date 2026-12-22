@@ -71,13 +71,31 @@ function viewExpiry(view: PlanView, h: any, endIso: string): string | null {
   return h?.audit?.impliedDistribution?.expiry ?? h?.audit?.expectedMove?.expiry ?? h?.audit?.impliedCdfGrid?.expiry ?? endIso ?? null;
 }
 
+/**
+ * The 0DTE view's own ceiling, floor and turning point (owner review, Sunday, December 20, 2026, R-M11), as the 0DTE
+ * Game plan reads them (the opening re-read in charge, else the served levels), with their read time.
+ */
+async function todayLevels(d: any, opening: any): Promise<{ ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null> {
+  if (!d || !Array.isArray(d.levels) || !fin(d.spot)) return null;
+  let levels: Array<{ kind: string; price: number }> = d.levels.filter((l: any) => fin(l?.price) && typeof l?.kind === "string").map((l: any) => ({ kind: l.kind, price: l.price }));
+  let asOfMs: number | null = fin(d.chainAsOfMs) ? d.chainAsOfMs : null;
+  if (opening?.inCharge) {
+    const { applyOpeningRead } = await import("../shared/openingRead");
+    levels = applyOpeningRead(levels.map((l) => ({ ...l, label: l.kind })), opening, d.spot).map((l: any) => ({ kind: l.kind, price: l.price }));
+    asOfMs = fin(opening?.shown?.readAtMs) ? opening.shown.readAtMs : asOfMs;
+  }
+  const at = (k: string) => levels.find((l) => l.kind === k)?.price ?? null;
+  const out = { ceiling: at("callWall"), floor: at("putWall"), hold: at("zeroGamma"), asOfMs };
+  return out.ceiling == null && out.floor == null && out.hold == null ? null : out;
+}
+
 /** Gather the inputs for one view now. Every part that fails says why. */
 export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlanDeps): Promise<GamePlanInputs> {
   const [mr, fr, rec, opening] = await Promise.all([
     deps.models().catch((e: any) => ({ data: null, reason: String(e?.message ?? e) })),
     deps.fractal().catch(() => null),
     view === "daily" ? deps.record().catch(() => null) : Promise.resolve(null),
-    view === "daily" ? deps.opening().catch(() => null) : Promise.resolve(null),
+    deps.opening().catch(() => null),
   ]);
   const h = mr.data?.horizons?.[view] ?? null;
   const modelReason = h ? null : mr.reason ?? (mr.data ? `the ${view} view was not built${Array.isArray(mr.data.warnings) && mr.data.warnings[0] ? ` (${String(mr.data.warnings[0]).slice(0, 120)})` : ""}` : "the models read failed");
@@ -99,6 +117,7 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
     cdf: a?.impliedCdfGrid?.points?.length ? { expiry: a.impliedCdfGrid.expiry ?? null, points: a.impliedCdfGrid.points } : null,
     oddsSource: a?.scenarioProbSource ?? null,
     levelsFrom: levelsFromWords(h.levelSource, openingLine),
+    today: view === "daily" ? null : await todayLevels(mr.data?.horizons?.daily ?? null, opening),
   } : null;
   const window = planWindow(view, nowMs, h?.targetIso ?? null);
 

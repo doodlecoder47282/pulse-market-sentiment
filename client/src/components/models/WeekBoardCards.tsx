@@ -11,7 +11,7 @@
 //   models-week-dayodds    which weekday held past weeks' low and high, with n
 //   models-week-days       one card per weekday
 // Every word comes from shared/weekBoard.ts (weekFaces, weekDetails, weekAi), the same faces the share image draws
-// (client/src/lib/weekBoardImage.ts). On the Models tab the cards draw on the Week view of SPX only, so the Today view
+// (client/src/lib/shareCardImage.ts). On the Models tab the cards draw on the Week view of SPX only, so the Today view
 // is as it was; a hidden or collapsed card is not mounted and reads nothing. One read for all of them (weekBoardData.ts).
 import { useMemo, type ReactNode } from "react";
 import CardDetails from "@/components/CardDetails";
