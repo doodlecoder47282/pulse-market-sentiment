@@ -12,7 +12,7 @@ import { flowSummary, flowSummaryFace, flowSummaryLines, largerSide, higherNet, 
 import { volumeAccount, sharePct } from "../../shared/volumeAccount";
 import { closeGap, anyOverlap, type Item } from "../../shared/workspaceLayout";
 import { PANELS, PRESETS, PRICE_VIEWS, DEFAULT_PRICE_VIEW, boardLayout, checkBoard, checkPanelView, panelMeta, presetBoard, upgradeSavedPanels, type BoardPanel } from "../../shared/workspacePanels";
-import { WHALE_MARKER_DELAY } from "../../shared/chartOverlays";
+import { WHALE_MARKER_DELAY, WHALE_SINCE_POLL_MS, alertsSince, mergeFlowAlerts, selectFlowMarkers, sinceCursor } from "../../shared/chartOverlays";
 import { cardImageSource } from "../../shared/cardImage";
 import { gateShort } from "../../shared/flowGates";
 
@@ -195,24 +195,60 @@ test("R-W11 price chart view: 5 minutes to one month, kept on the panel, a view 
   assert.match(src("client/src/workspace/Workspace.tsx"), /view=\{panel\.view \?\? null\} onView=\{readOnly \? undefined : props\.onView\}/);
 });
 
-test("R-W11 check: whale alerts reach a chart within about 80 seconds of the scan that flags them, as the code stands", () => {
+test("R-W11 check: traced, a whale alert could be 80 seconds behind its scan; with the light read it is one 15-second poll behind", () => {
   const engine = src("server/flowAlertEngine.ts"), af = src("server/activeFlow.ts"), sec = src("client/src/components/ActiveFlowSection.tsx"), follow = src("server/whaleFollowThrough.ts");
   const scanMs = Number(engine.match(/const EVAL_INTERVAL_MS = ([\d_]+);/)![1].replace(/_/g, ""));
   const holdMs = Number(af.match(/const HOLD_MS = ([\d_]+);/)![1].replace(/_/g, ""));
   const pollMs = Number(sec.match(/sessionOpen \? ([\d_]+) :/)![1].replace(/_/g, ""));
   assert.deepEqual([scanMs, holdMs, pollMs], [30_000, 20_000, 60_000]);
-  assert.match(engine, /each\s*\n?\s*\/\/ watchlist name is scanned every 2 minutes/);
+  assert.match(engine, /watchlist name is scanned every 2 minutes/);
   // A hit is written to the alert record in the scan that finds it, before the 60 s message coalescing.
   assert.match(engine, /function queueHit\(hit: WhaleHit\): void \{[\s\S]{0,400}registerWhale\(hit\);/);
   assert.match(follow, /persistWhaleAlert\(hit\);/);
   // The chart's markers are that record, through the Active Flow reply.
-  assert.match(src("client/src/components/chartOverlays.tsx"), /const af = useActiveFlow\(symbol, \{ enabled: active && \(p\.flow \|\| p\.finra\) \}\);/);
-  const fromScan = (holdMs + pollMs) / 1000, fromTradePriority = (scanMs + holdMs + pollMs) / 1000, fromTradeList = (120_000 + holdMs + pollMs) / 1000;
-  assert.deepEqual([fromScan, fromTradePriority, fromTradeList], [80, 110, 200], "worst case in seconds: from the flagging scan; from the trade on SPX, QQQ, SPY; from the trade on a watch-list name");
+  const ov = src("client/src/components/chartOverlays.tsx");
+  assert.match(ov, /const af = useActiveFlow\(symbol, \{ enabled: active && \(p\.flow \|\| p\.finra\) \}\);/);
+  // Before: worst case in seconds from the flagging scan; from the trade on SPX, QQQ, SPY; from the trade on a watch-list name.
+  assert.deepEqual([(holdMs + pollMs) / 1000, (scanMs + holdMs + pollMs) / 1000, (120_000 + holdMs + pollMs) / 1000], [80, 110, 200], "the answer to the check as the code stood: not within a minute");
+  // Now: the chart also asks the alert record for anything newer, every 15 seconds while the session is open.
+  assert.equal(WHALE_SINCE_POLL_MS, 15_000);
+  assert.deepEqual([WHALE_SINCE_POLL_MS / 1000, (scanMs + WHALE_SINCE_POLL_MS) / 1000, (120_000 + WHALE_SINCE_POLL_MS) / 1000], [15, 45, 135], "from the scan; from the trade on SPX, QQQ, SPY; from the trade on a watch-list name (its scan is every 2 minutes)");
+  assert.match(ov, /queryKey: \["\/api\/whales\/since", symbol\]/);
+  assert.match(ov, /refetchInterval: WHALE_SINCE_POLL_MS/);
+  assert.match(ov, /enabled: active && p\.flow && !!symbol && !!r && r\.sessionOpen && !r\.sample/, "only while the session is open, the markers are on, and never on the sample edition");
+  assert.match(ov, /selectFlowMarkers\(mergeFlowAlerts\(baseAlerts, newer\), times/);
+  // The route reads the alert record only: no Schwab, no FINRA, nothing held.
+  const route = af.slice(af.indexOf('app.get("/api/whales/since"'), af.indexOf('app.get("/api/active-flow"'));
+  assert.ok(route.length > 200);
+  assert.match(route, /getWhaleAlertHistoryOrNull\(\{ days: 1, symbol: key, limit: WHALE_SINCE_MAX_ROWS \}\)/);
+  assert.ok(!/schwab|finra|getPriceHistory|buildActiveFlow|held\./i.test(route.replace(/no Schwab request, no FINRA request/, "")), "the alert record only");
+  assert.match(route, /state: "not_read"/, "a failed database read is not an empty list");
+  // The pure parts.
+  const rows = [
+    { id: 3, occ: "SPY 3", type: "C", strike: 750, expiration: "2026-12-22", detectedAt: 3_000, premium: 4e6 },
+    { id: 2, occ: "SPY 2", type: "P", strike: 720, expiration: "2026-12-23", detectedAt: 2_000, premium: 3e6 },
+    { id: 1, occ: "SPY 1", type: "C", strike: 745, expiration: "2026-12-22", detectedAt: 1_000, premium: 2.6e6 },
+    { id: 9, occ: "bad", type: "X", strike: 1, expiration: "2026-12-22", detectedAt: 9_000, premium: 5e6 },
+    { id: 8, occ: "zero", type: "C", strike: 1, expiration: "2026-12-22", detectedAt: 9_000, premium: 0 },
+  ];
+  assert.deepEqual(alertsSince(rows, 1_000).map((a) => a.id), [2, 3], "newer than the cursor only, oldest first; a row that is not a call or put, or has no premium, is left out");
+  assert.deepEqual(alertsSince(rows, 1_000)[0], { id: 2, occ: "SPY 2", type: "P", strike: 720, expiry: "2026-12-23", detectedAt: 2_000, premium: 3e6 });
+  assert.deepEqual(alertsSince(rows, NaN).map((a) => a.id), [1, 2, 3]);
+  const base = alertsSince(rows, 0).slice(0, 2);
+  const merged = mergeFlowAlerts(base, alertsSince(rows, 0));
+  assert.deepEqual(merged.map((a) => a.id), [1, 2, 3], "each alert once");
+  assert.deepEqual(mergeFlowAlerts(base, null), base);
+  assert.notEqual(mergeFlowAlerts(base, []), base, "a copy");
+  assert.equal(sinceCursor(base, 500_000), 440_000, "no alert newer than a minute before the read: ask from a minute before it");
+  assert.equal(sinceCursor([{ ...base[0], detectedAt: 499_000 }], 500_000), 499_000, "else from the newest alert the read holds");
+  // A merged alert becomes a marker on its candle like any other.
+  const t0 = 1_800_000_000;
+  const sel = selectFlowMarkers(mergeFlowAlerts([], [{ id: 7, type: "C", strike: 750, expiry: "2026-12-22", detectedAt: (t0 + 310) * 1000, premium: 4e6 }]), [t0, t0 + 300, t0 + 600]);
+  assert.deepEqual(sel.shown.map((m) => m.t), [t0 + 300]);
   assert.match(WHALE_MARKER_DELAY, /every 30 seconds/);
   assert.match(WHALE_MARKER_DELAY, /every 2 minutes/);
-  assert.match(WHALE_MARKER_DELAY, /within about 80 seconds/);
-  assert.match(WHALE_MARKER_DELAY, /Not measured on the live site\./);
+  assert.match(WHALE_MARKER_DELAY, /new alerts every 15 seconds/);
+  assert.match(WHALE_MARKER_DELAY, /not measured on the live site\./);
   assert.ok(!BANNED.test(WHALE_MARKER_DELAY));
 });
 

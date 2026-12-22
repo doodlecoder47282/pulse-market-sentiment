@@ -8,15 +8,15 @@
 //   - /api/offexchange/levels (the Schwab sample), the same query the off-exchange card uses.
 // A switched-off overlay makes no request. The toggles are kept in this browser (localStorage, every read and write in
 // try/catch); a browser that refuses storage gets the defaults (all on) each time.
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useActiveFlow } from "./ActiveFlowSection";
 import { isIndexSymbol, WINDOW_DAYS } from "@shared/activeFlow";
 import {
   DEFAULT_OVERLAY_PREFS, FLOW_MARKER_HOW, LEVEL_HOW, OVERLAY_KEYS, OVERLAY_NAMES, OVERLAY_PREFS_KEY, finraLines, flowMarkerLine, flowMarkerRule, parseOverlayPrefs,
-  schwabLines, selectFlowMarkers,
-  type FlowMarker, type FlowMarkerSelection, type LevelLine, type OffExchangeViewLike, type OverlayKey, type OverlayPrefs, type SourceState,
+  schwabLines, selectFlowMarkers, mergeFlowAlerts, sinceCursor, WHALE_SINCE_POLL_MS,
+  type FlowAlertIn, type WhaleSinceReply, type FlowMarker, type FlowMarkerSelection, type LevelLine, type OffExchangeViewLike, type OverlayKey, type OverlayPrefs, type SourceState,
 } from "@shared/chartOverlays";
 import type { OverlayReport } from "./LightweightCandlestick";
 
@@ -78,7 +78,21 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
   });
   const times = useMemo(() => candles.map((c) => c.t), [candles]);
   const r = af.data;
-  const sel = useMemo(() => selectFlowMarkers((r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), times, undefined, { capped: !!r?.whales.capped }), [r, times]);
+  const baseAlerts = useMemo<FlowAlertIn[]>(() => (r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), [r]);
+  // Alerts newer than that read, from the alert record alone (R-W11: a marker within a minute of the scan that flags
+  // it). Asked only while the session is open, the markers are on and the ticker is scanned; never on the sample edition.
+  const cursor = useRef(0);
+  cursor.current = r ? sinceCursor(baseAlerts, r.readAtMs) : 0;
+  const since = useQuery<WhaleSinceReply>({
+    queryKey: ["/api/whales/since", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/whales/since?symbol=${encodeURIComponent(symbol)}&after=${cursor.current}`)).json(),
+    enabled: active && p.flow && !!symbol && !!r && r.sessionOpen && !r.sample && r.whales.state !== "not_scanned" && r.whales.state !== "not_read",
+    refetchInterval: WHALE_SINCE_POLL_MS,
+    staleTime: 5_000,
+    retry: false,
+  });
+  const newer = r && r.sessionOpen && !r.sample ? since.data?.alerts : null;
+  const sel = useMemo(() => selectFlowMarkers(mergeFlowAlerts(baseAlerts, newer), times, undefined, { capped: !!r?.whales.capped }), [baseAlerts, newer, r, times]);
 
   const flowState: SourceState = !r
     ? af.isError ? { kind: "not_read", chip: "not read", text: `${OVERLAY_NAMES.flow}: not read (the request to this server failed).` } : { kind: "reading", chip: "reading", text: `${OVERLAY_NAMES.flow}: reading.` }
