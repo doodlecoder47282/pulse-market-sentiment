@@ -153,7 +153,7 @@ test("on the wide tier each card is composed for the width: figures beside their
     assert.match(src(f), /<div className="hscroll-contain rounded border border-border\/40 bg-black\/40 3xl:mx-auto 3xl:max-w-4xl">/, f);
   }
   // Running text in a <div> keeps about 100 characters a line from 1920 px too.
-  assert.match(src("client/src/components/WhaleFlowPanel.tsx"), /3xl:max-w-\[66ch\]" data-testid="performance-basis"/);
+  assert.match(src("client/src/components/WhaleFlowPanel.tsx"), /<CardDetails id="whale-performance" className="mt-2 3xl:max-w-\[66ch\]"/); // the basis note is in the section's Details (R-X3), at the same reading measure
   assert.match(src("client/src/components/OiFollowBlock.tsx"), /<div className="mt-1 text-xs text-muted-foreground 3xl:max-w-\[66ch\]">\{d\.note\}<\/div>/);
   assert.match(src("client/src/components/ContractBuildList.tsx"), /\{d && <div className="mt-2 text-xs text-muted-foreground 3xl:max-w-\[66ch\]">\{d\.note\}<\/div>\}/);
 });

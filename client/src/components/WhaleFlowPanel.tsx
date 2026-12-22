@@ -948,7 +948,7 @@ function PerformanceCard() {
       {spreadText && (snap?.daySpread?.dayHoldsMostPositions || snap?.daySpread?.dayHoldsMostWins) && (
         <p className="mt-1.5"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid="performance-day-chip">one day carries most of this record</span></p>
       )}
-      <CardDetails id="whale-performance" className="mt-2" lines={[spreadText, snap?.priceBasisNote ? `Whale rows: ${snap.priceBasisNote}.${snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}` : null]}>
+      <CardDetails id="whale-performance" className="mt-2 3xl:max-w-[66ch]" lines={[spreadText, snap?.priceBasisNote ? `Whale rows: ${snap.priceBasisNote}.${snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}` : null]}>
         {spreadText && (snap?.daySpread?.byDay.length ?? 0) > 1 && (
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground" data-testid="performance-day-spread">
             <span className="font-sans">made money, by day flagged:</span>
