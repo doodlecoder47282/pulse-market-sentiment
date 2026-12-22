@@ -86,6 +86,20 @@ export function planWindow(view: PlanView, nowMs: number, targetIso: string | nu
   return { view, startIso: session, endIso: end, label, key: `${view}:${end}` };
 }
 
+/**
+ * The Week view's own last date when it falls outside the plan's titled week, else null (one rule for the Game plan
+ * and the week board, server/weekBoard.ts). From Friday's close to midnight Eastern, and on a holiday Friday, the
+ * plan's window is already next week (planSession) while /api/models still prices the week that ended
+ * (server/horizonDates.ts): the view's levels, odds and priced move are then another week's.
+ */
+export function staleWeekOf(window: Pick<PlanWindow, "view" | "key">, targetIso: string | null | undefined): string | null {
+  if (window.view !== "weekly" || typeof targetIso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(targetIso)) return null;
+  const mon = window.key.replace(/^weekly:/, "");
+  return targetIso >= mon && targetIso <= addDays(mon, 4) ? null : targetIso;
+}
+/** Why the week's levels are not read while the Week view still prices another week. */
+export const staleWeekWhy = (endedIso: string) => `the Week view still prices the week that ended ${fullDate(endedIso)}`;
+
 // ── Inputs ──────────────────────────────────────────────────────────────────
 
 export interface PlanLevelIn { kind: string; price: number; band?: { low: number; high: number } }
@@ -115,6 +129,9 @@ export interface GamePlanInputs {
     oddsSource: string | null;
     /** Where the ceiling, floor and turning point come from, in words ("the Signals map", "the opening re-read locked at 10:00 AM ET"). */
     levelsFrom: string | null;
+    /** Week, Month and 3M (owner review, Sunday, December 20, 2026, R-M11): the 0DTE view's own ceiling, floor and
+     *  turning point with their read time, so the view's levels sit beside today's. Null on the 0DTE view or unread. */
+    today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
   };
   modelReason: string | null;
   /** The last completed session's close before the window, from Schwab's daily bars. */
@@ -160,7 +177,14 @@ export interface GamePlan {
   dealer: { sign: 1 | -1 | null; atMs: number | null; expiry: string | null; why: string | null };
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
+  /** The 0DTE view's levels beside this view's (Week, Month and 3M only), as read; null when not read. */
+  today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
   notReadWhy: string | null;
+  /**
+   * Week only: the ended week's last date while the Week view still prices it under next week's title (staleWeekOf).
+   * The hold line, ceiling, floor, ladders, priced move, bands, expiry line and dealer line are then left out.
+   */
+  staleWeek?: string | null;
 }
 
 /**
@@ -212,8 +236,12 @@ export function rungName(kind: string): string {
  * the price, nearest first, up to LADDER_MAX each way, with levels within LADDER_SAME_SHARE of the price merged
  * into the nearer-listed rung. Also returns the full ordered sets (for the next level past the ceiling and floor).
  */
+/** A level this close to the price (index points) is not a ladder rung. */
+export const LADDER_AT_PRICE_PTS = 1;
 export function planLadders(levels: ReadonlyArray<PlanLevelIn>, spot: number): { up: PlanRung[]; down: PlanRung[]; allUp: PlanRung[]; allDown: PlanRung[] } {
-  const set = routeLevels(levels.filter((l) => !LADDER_LEFT_OUT_KINDS.includes(l.kind) && fin(l.price) && l.price > 0), spot);
+  // A level within a point of the price is where the price is, not a rung up or down (review of #382: "Ladder down
+  // 7,552" under a price of 7,552.55).
+  const set = routeLevels(levels.filter((l) => !LADDER_LEFT_OUT_KINDS.includes(l.kind) && fin(l.price) && l.price > 0 && Math.abs(l.price - spot) > LADDER_AT_PRICE_PTS), spot);
   const same = LADDER_SAME_SHARE * spot;
   const side = (dir: 1 | -1): PlanRung[] => {
     const xs = set.filter((l) => (l.price - spot) * dir > 0).sort((a, b) => (a.price - b.price) * dir);
@@ -254,7 +282,7 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
     ceiling: null, floor: null, ladders: { up: [], down: [] },
     expiry: { iso: null, putWall: null, callWall: null, maxPain: null, wallsWhy: null, maxPainWhy: null, wallsAtMs: null, maxPainAtMs: null },
     dealer: { sign: null, atMs: null, expiry: null, why: "not read" }, timing: i.view === "weekly" ? i.timing : null, levelsFrom: m?.levelsFrom ?? null,
-    notReadWhy: null,
+    notReadWhy: null, staleWeek: null,
   };
   if (!m || !fin(m.spot) || !(m.spot > 0)) return { ...base, notReadWhy: i.modelReason ?? "the view was not built" };
   const spot = m.spot;
@@ -316,10 +344,21 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
   else if (m.session === "last-close") state = "closed";
   else if (m.chainLastSession || closedNow) state = "last_session";
   else if (missing.length || oldParts.some(Boolean)) state = "partial";
+  // Friday after the close to midnight, and a holiday Friday: next week's title over the ended week's model. Nothing
+  // of the ended week is shown (the same rule as the week board's).
+  const staleWeek = staleWeekOf(window, m.targetIso);
+  if (staleWeek) {
+    const why = staleWeekWhy(staleWeek);
+    return {
+      ...base, state, missing: [{ part: "the week's levels, odds and priced move", why }], spot, staleWeek, bandsWhy: why,
+      dealer: { sign: null, atMs: null, expiry: null, why }, expiry: { ...base.expiry, wallsWhy: why, maxPainWhy: why },
+    };
+  }
   // "partial" is said beside the other states too (as a second chip) when parts are missing.
   return {
     ...base, state, missing, spot, hold, pricedMove, bands: ob.bands, bandsWhy: ob.why, ceiling, floor,
     ladders: { up: lad.up, down: lad.down }, expiry, dealer,
+    today: i.view === "daily" ? null : m.today ?? null,
   };
 }
 
@@ -329,7 +368,10 @@ export interface GamePlanFace {
   title: string;
   sub: string;
   chips: string[];
-  tiles: Array<{ name: string; value: string; note: string | null }>;
+  /** tone: the share card's colours (owner review R-M11): "call" for the ceiling, "put" for the floor, "hold" white. */
+  tiles: Array<{ name: string; value: string; note: string | null; tone?: "call" | "put" | "hold" }>;
+  /** The expiry line in coloured parts (the put wall amber, the call wall blue, max pain violet); its text is `expiry`. */
+  expiryParts?: Array<{ t: string; tone?: "call" | "put" | "pain" }> | null;
   move: string | null;
   odds: string | null;
   expiry: string | null;
@@ -337,6 +379,15 @@ export interface GamePlanFace {
   notRead: string | null;
 }
 export interface LadderPart { up: string | null; down: string | null; timing: string | null }
+
+/** The levels' set in two words or fewer, from where they come (server/gamePlan.ts levelsFromWords). */
+export function levelSetWord(from: string | null | undefined): string | null {
+  const f = String(from ?? "");
+  if (/opening re-read/.test(f)) return "re-read";
+  if (/Signals map/.test(f)) return "live map";
+  if (/model's own count/.test(f)) return "model";
+  return null;
+}
 
 /** "read 1:29 AM ET", or "read Dec 11, 4:15 PM ET" when not today. */
 export function readWhen(ms: number | null, nowMs: number, verb = "read"): string {
@@ -352,6 +403,29 @@ export function dealerFace(sign: 1 | -1 | null): string {
   if (sign === -1) return "Short gamma: moves tend to speed up";
   if (sign === 1) return "Long gamma: moves tend to slow";
   return "Dealer gamma unknown";
+}
+
+/**
+ * The Hold tile's note: two parts at most, so it never takes a third line in the 390 px tile (review of #382: "turning
+ * point · above price · above ceiling" did, and moved the page by where the hold line sat). One place word: "below floor"
+ * or "above ceiling" where it applies, else its side of the price. Beside a 0DTE value the kind gives way. Details say
+ * the kind, the side, the place and the 0DTE value in full.
+ */
+export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null): string {
+  const where = place ?? (side ? `${side} price` : null);
+  return (tie ? [where ?? kind, tie] : [kind, where]).filter(Boolean).join(" · ");
+}
+/**
+ * Where the hold line sits against the ceiling and floor (review of #382: on the 0DTE and 3 Months views the hold line
+ * 7,318 sat under the floor 7,321). The hold line is the view's turning point (dealer gamma's zero line) and the floor is
+ * its put wall, two different reads of the chain, so a turning point under the put wall is real, not an error: it is
+ * labelled, never moved. Null when it sits between them or a part is missing.
+ */
+export function holdPlace(p: Pick<GamePlan, "hold" | "ceiling" | "floor">): "below floor" | "above ceiling" | null {
+  if (!p.hold) return null;
+  if (p.floor && p.hold.price < p.floor.price) return "below floor";
+  if (p.ceiling && p.hold.price > p.ceiling.price) return "above ceiling";
+  return null;
 }
 
 /** Where the hold line sits against the plan's price: "above" or "below" (null at the price, within 10 points). */
@@ -373,21 +447,36 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   }
   // Beside a "last session", "closed" or "stale" chip the read time needs no "read".
   const chip = STATE_CHIP[p.state];
+  if (p.staleWeek) {
+    const c = chip && chip !== "partial" ? [chip] : [];
+    return { title, sub: readWhen(p.readAtMs, p.nowMs, c.length ? "" : "read"), chips: c, tiles: [], move: null, odds: null, expiry: null, dealer: dealerFace(null), notRead: `Not read: ${staleWeekWhy(p.staleWeek)}` };
+  }
+  // The levels' set and read time beside them (owner review R-S2, R-M8): the same level on another tab may be another
+  // read ("re-read 10:00 AM ET", "live map 3:10 PM ET"). The model's own count is shown on no other tab: "read".
+  const set = levelSetWord(p.levelsFrom);
   const sub = [
     p.priorClose ? `Prior close ${px(p.priorClose.price)}` : null,
     p.vix != null ? `VIX ${p.vix.toFixed(2)}` : null,
-    readWhen(p.readAtMs, p.nowMs, chip && chip !== "partial" ? "" : "read"),
+    readWhen(p.readAtMs, p.nowMs, set === "model" || !set ? (chip && chip !== "partial" ? "" : "read") : set),
   ].filter(Boolean).join(" · ");
   const chips = chip ? [chip] : [];
   const tiles: GamePlanFace["tiles"] = [];
+  // Week, Month and 3M: each level beside the 0DTE view's own (R-M11), so the two sets read side by side; when the
+  // 0DTE read is missing the tile says so (review of #382: it showed nothing).
+  const t0 = p.view !== "daily" ? p.today ?? null : null;
+  // With no 0DTE read at all the hold tile says "0DTE not read" once for the three (the face's 40-word budget); one
+  // value missing from a read says "0DTE not read" on its own tile.
+  const tie = (v: number | null | undefined, lead = false) => (p.view === "daily" ? null : t0 && v != null && fin(v) ? `0DTE ${px(v)}` : t0 || lead ? "0DTE not read" : null);
   if (p.hold) {
     const side = holdSide(p);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
-  } else tiles.push({ name: "Hold", value: "none", note: null });
+    const place = holdPlace(p);
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: holdNote(p.hold.kind, side, place, tie(t0?.hold, true)), tone: "hold" });
+    // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
+  } else tiles.push({ name: "Hold", value: "none", note: tie(t0?.hold, true), tone: "hold" });
   // "not in plan", never a bare "none": the model chart beside it still labels the chain's walls CEILING and FLOOR
   // (owner, 2026-12-13: "Floor none" read against "FLOOR 7,321"). The plan names one only when its rule picks one.
-  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "not in plan", note: null });
-  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "not in plan", note: null });
+  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "not in plan", note: tie(t0?.ceiling), tone: "call" });
+  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "not in plan", note: tie(t0?.floor), tone: "put" });
   // The move runs to the window's end, which the title already dates (Details give the date again).
   const move = p.pricedMove ? `Priced move: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
   const odds = p.bands
@@ -398,12 +487,16 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const expiry = walls
     ? [`Walls ${e.putWall != null ? px(e.putWall) : "none"}–${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`max pain ${px(e.maxPain)}`] : [])].join(" · ")
     : e.maxPain != null ? `Walls not read · max pain ${px(e.maxPain)}` : "Expiry walls not read";
-  return { title, sub, chips, tiles, move, odds, expiry, dealer: dealerFace(p.dealer.sign), notRead: null };
+  const expiryParts: GamePlanFace["expiryParts"] = walls
+    ? [{ t: "Walls " }, { t: e.putWall != null ? px(e.putWall) : "none", tone: "put" }, { t: "–" }, { t: e.callWall != null ? px(e.callWall) : "none", tone: "call" },
+      ...(e.maxPain != null ? [{ t: " · max pain " }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
+    : null;
+  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null };
 }
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
 export function ladderPart(p: GamePlan): LadderPart {
-  if (p.state === "not_read") return { up: null, down: null, timing: null };
+  if (p.state === "not_read" || p.staleWeek) return { up: null, down: null, timing: null };
   const row = (rs: PlanRung[]) => (rs.length ? rs.map((r) => px(r.price)).join(" → ") : null);
   const up = row(p.ladders.up), down = row(p.ladders.down);
   return { up: up ? `Up ${up}` : "Up: none read", down: down ? `Down ${down}` : "Down: none read", timing: p.timing?.show ? p.timing.face : null };
@@ -432,8 +525,19 @@ export function gamePlanDetails(p: GamePlan): string[] {
   const view = PLAN_VIEW_NAME[p.view];
   out.push(`SPX ${p.view === "daily" ? `session of ${p.window.label}` : p.window.label}${p.priorClose ? ` · prior close ${px(p.priorClose.price)} (${fullDate(p.priorClose.date)})` : ""}${p.vix != null ? ` · VIX ${p.vix.toFixed(2)}` : ""} · ${when(p.readAtMs, p.nowMs)}. Laid out like an outside weekly plan from the Models tab's own ${view} numbers; nothing here is new math.`);
   if (p.state === "not_read") { out.push(`Not read: ${p.notReadWhy ?? "the view was not built"}.`); return out; }
+  if (p.staleWeek) {
+    out.push(`Not read: ${staleWeekWhy(p.staleWeek)}. The plan is titled for the week ahead, and the Week view moves to it at midnight Eastern after the week's last session; until then its hold line, ceiling, floor, ladders, priced move, odds, expiry walls and dealer line belong to the week that ended, so none is shown here.`);
+    out.push(`Rules version ${p.version} (shared/gamePlanRules.ts).`);
+    return out;
+  }
   out.push(stateLine(p));
   if (p.missing.length) out.push(`Parts not read: ${p.missing.map((x) => `${x.part} (${x.why})`).join("; ")}.`);
+  // Which set the levels are and when they were read (owner review R-S2, R-M8): the same name on another tab can be
+  // another read of the same chain.
+  out.push(`Levels from ${p.levelsFrom ?? "a source not stated"}, ${when(p.readAtMs, p.nowMs)}. Another tab's level of the same name may be another read time; compare the times.`);
+  if (p.view !== "daily") out.push(p.today
+    ? `The 0DTE view's own levels beside these (its nearest expiry, ${when(p.today.asOfMs, p.nowMs)}): ceiling ${p.today.ceiling != null ? px(p.today.ceiling) : "not read"}, floor ${p.today.floor != null ? px(p.today.floor) : "not read"}, turning point ${p.today.hold != null ? px(p.today.hold) : "not read"}. The ${view} levels come from the ${view} view's expiries; the two sets differ by design.`
+    : "The 0DTE view's own levels were not read for this card.");
   if (p.hold) {
     out.push(`Hold line: ${p.hold.kind} ${px(p.hold.price)}, from ${p.hold.from}. ${p.hold.record
       ? `Record: reached ${p.hold.record.of} times, held ${p.hold.record.held}, broke ${p.hold.record.broke} (${p.hold.recordWhy}; a count of what happened, not a forecast).`
@@ -446,6 +550,9 @@ export function gamePlanDetails(p: GamePlan): string[] {
       : side === "below"
         ? `The hold line sits below the price (${px(p.spot as number)}): "held" means no daily close below it by more than 0.2% of the level in the window; a close below it loses it.`
         : `The hold line sits at the price (within ${TOUCH_AWAY_PTS} points), so "held" is not graded for this plan.`);
+    const place = holdPlace(p);
+    if (place === "below floor") out.push(`The hold line (${px(p.hold.price)}) sits below the floor (${px(p.floor!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the floor is its put wall, two different reads of the same chain. Shown as read, not moved.`);
+    else if (place === "above ceiling") out.push(`The hold line (${px(p.hold.price)}) sits above the ceiling (${px(p.ceiling!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the ceiling is its call wall, two different reads of the same chain. Shown as read, not moved.`);
   }
   if (p.pricedMove) out.push(`Priced move ${p.view === "daily" ? "to the close" : `by ${fullDate(p.pricedMove.byIso)}`}: ${px(p.pricedMove.lo)} to ${px(p.pricedMove.hi)}, the price now plus and minus one standard deviation of this view's close (${SOURCE_WORDS[p.pricedMove.source ?? ""] ?? "source not stated"}). Not a forecast of the high or the low.`);
   if (p.bands) out.push(`Odds bands, option-priced (risk-neutral, not a forecast): ${Math.round(p.bands.inner.coverage * 100)}% of the distribution of the close between ${px(p.bands.inner.lo)} and ${px(p.bands.inner.hi)}, ${Math.round(p.bands.outer.coverage * 100)}% between ${px(p.bands.outer.lo)} and ${px(p.bands.outer.hi)}; both read off the same option-implied grid (${p.bands.gridPoints} points${p.bands.expiry ? `, expiry ${fullDate(p.bands.expiry)}` : ""}) the view's odds come from.`);

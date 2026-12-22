@@ -14,11 +14,12 @@ import { buildGamePlan, centralBand } from "../../shared/gamePlan";
 import { fixtureInputs, gamePlanFixture, GAME_PLAN_FIXTURE_STATES } from "../../shared/gamePlanFixture";
 import { dayTable, timingWeeks, type DayBar } from "../../shared/dowTiming";
 import {
-  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, cleanWhy, readWhenYear, staleWeekWhy, eventName, eventTime, houseLevelName, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_IMAGE, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
+  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, cleanWhy, readWhenYear, staleWeekWhy, eventName, eventTime, houseLevelName, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
   levelOdds, niceStep, notRead, weekAi, weekBannedWord, weekBoardStrings, weekDetails, weekFaces, weekImageSpec, weekTitle, type WeekBoardInputs,
 } from "../../shared/weekBoard";
 import { gatherWeekInputs, getWeekBoard, heatChainWindow, heatsFromOneChain, type WeekBoardDeps } from "../../server/weekBoard";
 import { PANELS, STACK_KEYS } from "../../shared/workspacePanels";
+import { SHARE_FORMATS, SHARE_NOTICE, levelLabel } from "../../shared/shareChart";
 
 const MON_1030 = etWallToEpochMs("2026-12-14", 10 * 60 + 30);
 const WED_1200 = etWallToEpochMs("2026-12-16", 12 * 60);
@@ -57,12 +58,14 @@ function inputs(nowMs = MON_1030, over: Partial<WeekBoardInputs> = {}): WeekBoar
 
 test("the title carries both full dates and the year; a week across New Year carries both years", () => {
   assert.equal(weekTitle("2026-12-14"), "SPX week of Monday, December 14 to Friday, December 18, 2026");
-  assert.equal(weekTitle("2026-12-28"), "SPX week of Monday, December 28, 2026 to Friday, January 1, 2027");
+  // To the week's last trading day (review of #382): New Year's Day and Christmas are Fridays in 2026.
+  assert.equal(weekTitle("2026-12-28"), "SPX week of Monday, December 28 to Thursday, December 31, 2026");
+  assert.equal(weekTitle("2026-12-21"), "SPX week of Monday, December 21 to Thursday, December 24, 2026");
   const b = buildWeekBoard(inputs());
   assert.equal(b.title, "SPX week of Monday, December 14 to Friday, December 18, 2026");
   assert.equal(b.mondayIso, "2026-12-14");
   const spec = weekImageSpec(b);
-  assert.match(spec.asOf, /^As of \d{1,2}:\d{2} (AM|PM) Eastern, Monday, December 14, 2026$/);
+  assert.match(spec.asOf, /^As of \d{1,2}:\d{2} (AM|PM) ET, Monday, December 14, 2026$/);
   assert.equal(spec.file, "batcave-spx-week-2026-12-14");
 });
 
@@ -128,7 +131,7 @@ test("day moves: each remaining day's own expiry, around the price now; a day wi
   assert.equal(Math.round(b.days[4].priced!.hi), 7193);
 });
 
-test("day cards: Monday to Friday, a finished session shows its real bar, a holiday says closed, the weekday shares come with their n", () => {
+test("day cards: Monday to Friday, a finished session shows its real bar, a holiday says closed, every day ahead reads above, chop zone and below", () => {
   const b = buildWeekBoard(inputs(WED_1200));
   assert.deepEqual(b.days.map((d) => d.iso), WEEK);
   assert.deepEqual(b.days.map((d) => d.status), ["done", "done", "ahead", "ahead", "ahead"]);
@@ -138,9 +141,22 @@ test("day cards: Monday to Friday, a finished session shows its real bar, a holi
   const f = weekFaces(b);
   assert.equal(f.days.cards.length, 5);
   assert.equal(f.days.cards[0].title, "Mon, Dec 14, 2026");
-  assert.ok(faceStrings(f.days.cards[1]).includes("Closed at"));
-  assert.ok(faceStrings(f.days.cards[2]).includes("By the close") && faceStrings(f.days.cards[2]).includes("Middle half"));
-  for (const c of f.days.cards) assert.ok(faceStrings(c).some((s) => /^n=\d[\d,]* weeks$/.test(s)), `${c.title}: the shares carry their n`);
+  assert.ok(faceStrings(f.days.cards[1]).includes("Close"));
+  // One layout for every day ahead: Above to the range top, the chop zone named by its two levels, Below to the bottom.
+  for (const c of f.days.cards.slice(2)) {
+    const t = faceStrings(c);
+    assert.ok(t.some((x) => /^Upside [\d,]+( → [\d,]+)* \(range top [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Chop zone [\d,]+–[\d,]+ \([A-Z][\w ]+ to [A-Z][\w ]+\)(, (<1%|>99%|\d+%) chance of a close inside)?$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Downside [\d,]+( → [\d,]+)* \(range bottom [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+  }
+  // The chance of a close in the chop zone only on the day whose expiry the week's grid is for (Friday).
+  const reads = b.days.filter((d) => d.read?.chop).map((d) => ({ iso: d.iso, odds: d.read!.chop!.odds }));
+  assert.ok(reads.every((r) => (r.iso === "2026-12-18") === (r.odds != null)), JSON.stringify(reads));
+  // Above and below come from real levels inside the day's own priced range.
+  for (const d of b.days.filter((x) => x.read && x.priced)) {
+    for (const l of d.read!.up) assert.ok(l.price > b.spot! && l.price <= d.priced!.hi);
+    for (const l of d.read!.down) assert.ok(l.price < b.spot! && l.price >= d.priced!.lo);
+  }
   // Christmas week 2026: Friday, December 25 is a holiday.
   const gi = fixtureInputs("weekly", etWallToEpochMs("2026-12-21", 630));
   const x = buildWeekBoard({ ...inputs(), nowMs: gi.nowMs, plan: buildGamePlan(gi) });
@@ -206,7 +222,7 @@ test("every face holds at most 40 words, in every state and with every part miss
   let most = 0;
   for (const i of cases) {
     const f = weekFaces(buildWeekBoard(i));
-    for (const c of [f.vix, f.trend, f.levels, f.range, f.expiries, f.dayodds, ...f.days.cards, weekImageSpec(buildWeekBoard(i)).plan]) {
+    for (const c of [f.vix, f.trend, f.levels, f.range, f.expiries, f.dayodds, ...f.days.cards]) {
       const w = faceWords(c);
       most = Math.max(most, w);
       assert.ok(w <= WEEK_FACE_WORDS, `${c.id} (${i.plan.state}): ${w} words: ${faceStrings(c).join(" | ")}`);
@@ -245,33 +261,42 @@ test("no banned word and no emoji in any string the cards, their Details, Copy f
   assert.equal(weekBannedWord(b), null);
 });
 
-test("the share image: a fixed 2000 by 1300 at 2x, text never under 22 px, the title, the Eastern as-of time, the source line, the mark and the notice, nothing private", () => {
-  assert.deepEqual(WEEK_IMAGE, { width: 2000, height: 1300, scale: 2, minTextPx: 22 });
+test("the share image: the 16:9 card by default and the full picture, the headline, the rail, the strip, the ladders, the mark and the notice, nothing private", () => {
+  assert.deepEqual(SHARE_FORMATS.card.out, [2400, 1350]);
+  assert.deepEqual(SHARE_FORMATS.full.out, [4000, 2600]);
   const b = buildWeekBoard(inputs());
   const s = weekImageSpec(b);
   const t = imageTexts(s);
-  assert.ok(t.includes(b.title) && t.includes(s.asOf) && t.includes(IMAGE_MARK) && t.includes(IMAGE_DISCLAIMER));
+  assert.equal(s.format, "card");
+  assert.equal(weekImageSpec(b, "full").format, "full");
+  assert.ok(t.includes(s.horizon) && t.includes(s.asOf) && t.includes("BATCAVE") && t.includes(SHARE_NOTICE));
+  assert.equal(s.horizon, "Week of Dec 14–18, 2026");
   assert.equal(IMAGE_MARK, "Batcave");
-  assert.equal(IMAGE_DISCLAIMER, "Not financial advice. For education only.");
-  assert.match(s.source, /^Source: Schwab prices and option chains/);
-  assert.equal(s.side.length, 5);
-  assert.equal(s.days.length, 5);
-  assert.deepEqual(s.ladders.map((l) => l.split(":")[0]), ["Levels above", "Levels below"]);
-  // The chart: ten real candles, the week's five sessions ahead with their priced ranges, the levels inside the axis.
+  assert.equal(IMAGE_DISCLAIMER, "Not financial advice.");
+  assert.equal(SHARE_NOTICE, "Schwab data · option-priced figures are not forecasts · Not financial advice.");
+  // Both formats hold four rail blocks: the trend compact (review of #382), levels, priced range, walls.
+  assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+  assert.equal(s.strip.cards.length, 5);
+  // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
+  // Every day prints its own Up, chop zone and Down, even when they match the day before (third review of #382).
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), ["Upside", c.lines.some((l) => l.label === "At") ? "Price" : "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
+  assert.deepEqual(s.ladders.map((l) => l.split(" ").slice(0, 2).join(" ")), ["Ladder up", "Ladder down"]);
+  // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
-  assert.deepEqual(s.chart!.ahead.map((a) => a.iso), WEEK);
-  assert.ok(s.chart!.ahead.every((a) => a.lo! < 7066 && a.hi! > 7066));
+  assert.deepEqual(s.chart!.bands.map((x) => x.coverage), [0.9, 0.75, 0.5]);
+  assert.equal(s.chart!.boxes.length, 5);
   assert.ok(s.chart!.levels.some((l) => l.name === "Hold line") && s.chart!.levels.some((l) => l.tone === "call") && s.chart!.levels.some((l) => l.tone === "put"));
   assert.ok(s.chart!.levels.every((l) => l.price >= s.chart!.yMin && l.price <= s.chart!.yMax));
-  assert.ok(s.chartText.prices.length >= 4);
+  assert.ok(s.chart!.ticks.length >= 4);
   for (const x of t) assert.ok(!/@|api[_ -]?key|token|account|password/i.test(x), x);
   // Sample data is said on the image.
-  assert.match(weekImageSpec(buildWeekBoard({ ...inputs(), sample: true })).source, /Sample data from a simulated market\.$/);
+  assert.ok(imageTexts(weekImageSpec(buildWeekBoard({ ...inputs(), sample: true }))).includes("SAMPLE DATA"));
   // Not read: the image says so and draws no number.
   const dead = weekImageSpec(buildWeekBoard({ ...inputs(), plan: gamePlanFixture("weekly", "not_read") }));
   assert.equal(dead.chart, null);
   assert.match(dead.chartNotRead!, /^Chart not read: /);
-  assert.match(dead.plan.notRead!, /^Not read: /);
+  assert.match(dead.rail[0].notRead!, /^Not read: /);
   assert.deepEqual(dead.ladders, []);
   assert.equal(niceStep(37), 50);
   assert.equal(niceStep(0.3), 0.5);
@@ -354,7 +379,7 @@ test("off the Models tab each card says its own cover: the record SPX, the longe
   const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
   assert.ok(!data.includes("picks its own index with its own switches"), "the one sentence for every card is gone");
   assert.ok(data.includes('record: "The Models tab covers the S&P 500 only (SPX)."'));
-  assert.ok(data.includes('longer: "The 10-session range is SPX. The pivot levels pick their own index, SPX first."'));
+  assert.ok(data.includes('longer: "The pivot levels pick their own index, SPX first."'));
   assert.ok(data.includes('audit: "The Models tab covers the S&P 500 only (SPX or SPY, picked below)."'));
   assert.ok(data.includes('week: "The Models tab covers the S&P 500 only (SPX, the Week view)."'));
   for (const [card, scope] of [["models-record", "record"], ["models-longer", "longer"], ["models-chain-audit", "audit"]]) assert.ok(cards.includes(`<ModelsCardShell card="${card}" onBoard={size != null} scope="${scope}">`), card);
@@ -376,14 +401,14 @@ test("off the Models tab the Nearest level card says its state when the model is
 
 test("the Models tab places the week board: after the model view in the defaults, the side cards in the frame, Copy image on the toolbar", () => {
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.ok(panel.includes('MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS] : [id]))'));
-  assert.ok(panel.includes('ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")]'));
+  assert.ok(panel.includes('MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS.filter((w) => w !== "models-week-days"), ...HORIZON_FRAMED, "models-week-days", ...HORIZON_BENEATH] : [id]))'));
+  assert.ok(panel.includes('ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days"), ...HORIZON_FRAMED]'));
   assert.ok(panel.includes("lg:grid-cols-[minmax(0,1fr)_320px]"), "the side column from 1024 px");
   assert.ok(panel.includes("lead={<WeekImageButton />}"));
-  const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
+  const img = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");
   // The hand-over is the site's one path for a picture (client/src/lib/imageHandOff.ts, shared with every card's Copy image).
   const hand = readFileSync(new URL("../../client/src/lib/imageHandOff.ts", import.meta.url), "utf8");
-  assert.ok(img.includes("return handOverImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show, (o) => { hook.outcome = o; });"), "the week board hands over through it");
+  assert.ok(img.includes("return handOverImage(rendered.then((r) => ({ blob: r.blob, file: r.img.file })), show, (o) => { hook.outcome = o; });"), "the share card hands over through it");
   assert.ok(hand.includes('navigator.clipboard.write([new Item({ "image/png": blob })])'), "the image clipboard first");
   assert.ok(hand.includes("nav.share({ files: [f] })"), "then the share sheet");
   assert.ok(hand.indexOf("navigator.clipboard.write") < hand.indexOf("nav.share(") && hand.indexOf("nav.share(") < hand.indexOf("download(png, file)"), "clipboard, share sheet, download, in that order");
@@ -400,8 +425,9 @@ test("the Models tab places the week board: after the model view in the defaults
 /** The gatherer's parts for one instant: the plan's own window, and the Week view's last date as the server labels it. */
 function depsAt(nowMs: number, over: Partial<WeekBoardDeps> = {}): WeekBoardDeps {
   const gi = fixtureInputs("weekly", nowMs);
-  const plan = buildGamePlan(gi);
   const target = buildHorizonDates("weekly", nowMs).targetIso;
+  // The plan is built from the same /api/models read, so it carries the Week view's own last date.
+  const plan = buildGamePlan({ ...gi, model: { ...gi.model!, targetIso: target } });
   const mon = plan.window.key.replace(/^weekly:/, "");
   const days = [0, 1, 2, 3, 4].map((d) => addDays(mon, d));
   return {
@@ -424,8 +450,9 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
     ["Friday 4:30 PM ET", etWallToEpochMs("2026-12-18", 16 * 60 + 30), "2026-12-21", "2026-12-18"],
     ["Friday 10:00 PM ET", etWallToEpochMs("2026-12-18", 22 * 60), "2026-12-21", "2026-12-18"],
     ["Saturday 1:00 AM ET", etWallToEpochMs("2026-12-19", 60), "2026-12-21", null],
-    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-03"],
-    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-03"],
+    // The week's own last date is its last trading day (review of #382): Thursday, April 2, before Good Friday.
+    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-02"],
+    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-02"],
     ["Monday 10:30 AM ET", MON_1030, "2026-12-14", null],
     ["Friday 3:00 PM ET", etWallToEpochMs("2026-12-18", 15 * 60), "2026-12-14", null],
   ];
@@ -442,7 +469,7 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
       assert.ok(b.levels.rows.length >= 3 && b.range.bands.length === 3 && spec.ladders.length === 2, name);
       continue;
     }
-    const why = `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 3, 2026"}`;
+    const why = `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 2, 2026"}`;
     assert.equal(staleWeekWhy(stale), why);
     assert.equal(b.modelWhy, why, name);
     assert.equal(i.cdf, null, `${name}: the ended week's grid is not passed on`);
@@ -458,12 +485,14 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
     assert.deepEqual(b.range.bands, []);
     assert.equal(b.range.pricedMove, null);
     // The image: the plan rows, the ladders and the chart's ceiling, floor and hold line are left out and it says why.
-    assert.equal(spec.plan.notRead, `Not read: ${why}`, name);
-    assert.deepEqual(spec.plan.rows, []);
+    assert.equal(spec.rail[1].notRead, `Not read: ${why}`, name);
+    assert.equal(spec.rail[2].notRead, `Not read: ${why}`, name);
     assert.deepEqual(spec.ladders, []);
     assert.ok(!spec.chart!.levels.some((l) => /^(Ceiling|Floor|Hold line)$/.test(l.name)), `${name}: no plan level on the chart`);
-    assert.ok(imageTexts(spec).filter((t) => t === `Not read: ${why}`).length >= 3, `${name}: said on the image`);
-    assert.ok(!imageTexts(spec).some((t) => /^Levels (above|below)/.test(t)));
+    assert.equal(spec.chart!.bands.length, 0, `${name}: no ended week's bands`);
+    assert.equal(spec.chart!.routes.length, 0);
+    assert.ok(imageTexts(spec).filter((t) => t === `Not read: ${why}`).length >= 2, `${name}: said on the image`);
+    assert.ok(!imageTexts(spec).some((t) => /^(Above|Below) [\d,]+( · [\d,]+)+$/.test(t)), `${name}: no ladder line`);
     // What is the titled week's own still shows: its expiries' walls, its days' priced ranges, the weekday count.
     assert.equal(b.expiries.rows.filter((r) => r.status === "ahead" && r.callWall === 7200).length, b.expiries.rows.filter((r) => r.status === "ahead").length, name);
     assert.ok(b.days.some((d) => d.priced), `${name}: the days ahead are priced from their own expiries`);
@@ -477,7 +506,7 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
   assert.equal(j.cdf, null);
   assert.equal(j.oddsWhy, "the Week view's odds are for the close on Dec 31, 2026, outside this week");
   const src = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
-  assert.ok(src.includes("const staleWeek = h && target && !inWeek(target) ? target : null;"));
+  assert.ok(src.includes("const staleWeek = h ? staleWeekOf(plan.window, target) : null;"), "one rule with the Game plan");
 });
 
 test("the weekday count leaves out a week still in progress, so n weeks are complete weeks", () => {
@@ -579,9 +608,11 @@ test("dates carry the year: a read from another day, the chart's wall tags, the 
   assert.match(f.vix.sub!, /, 2026$/);
   assert.match(f.dayodds.sub!, /, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   const spec = weekImageSpec(closed);
-  const tags = spec.chartText.levels.filter((t) => /wall|Max pain/.test(t));
+  const tags = spec.chart!.levels.map(levelLabel).filter((t) => /wall|Max pain/.test(t));
   assert.ok(tags.length >= 2, tags.join(" | "));
-  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 18, 2026 [\d,]+$/, t);
+  // The week's own expiry's walls, and a day's own where a day card names one: each with its full date.
+  assert.ok(tags.some((t) => /^(Call wall|Put wall|Max pain) Dec 18, 2026 /.test(t)), tags.join(" | "));
+  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 1[4-8], 2026 [\d,]+$/, t);
   // Every date written with a month name in any string of the board carries a year, or sits in a line that does.
   for (const s of weekBoardStrings(closed)) {
     if (!/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/.test(s)) continue;
@@ -591,11 +622,11 @@ test("dates carry the year: a read from another day, the chart's wall tags, the 
 });
 
 test("the image is made safely: the poster face waited on briefly, the canvas given back, one retry at 1x, no stray rejection", () => {
-  const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
+  const img = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");
   const hand = readFileSync(new URL("../../client/src/lib/imageHandOff.ts", import.meta.url), "utf8");
-  assert.ok(img.includes(`fonts.load('44px "Anton"')`) && img.includes("Promise.race([loaded, new Promise<boolean>((res) => setTimeout(() => res(false), waitMs))])"), "a bounded wait for Anton");
+  assert.ok(img.includes(`fonts.load('32px "Anton"')`) && img.includes("Promise.race([loaded, new Promise<boolean>((res) => setTimeout(() => res(false), waitMs))])"), "a bounded wait for Anton");
   assert.ok(img.includes("export const FONT_WAIT_MS = 1500;"));
-  assert.ok(img.includes("await posterFontReady();") && img.indexOf("await posterFontReady();") < img.indexOf("const r = await renderWeekBoard(s);"), "before the drawing");
+  assert.ok(img.includes("await posterFontReady();") && img.indexOf("await posterFontReady();") < img.indexOf("const r = await renderShareCard(s);"), "before the drawing");
   assert.ok(img.includes('if (!ctx) throw new Error("no canvas context");'), "a missing context is an error to retry, not a crash");
   assert.ok(img.includes("for (const scale of s.scale > 1 ? [s.scale, 1] : [1])"), "once more at 1x");
   assert.ok(img.includes("canvas: opts.keepCanvas ? r.img.canvas : null") && img.includes("if (!opts.keepCanvas) releaseCanvas(r.img.canvas);"), "the canvas is kept only for the demo's scan");
@@ -609,16 +640,43 @@ test("the image is made safely: the poster face waited on briefly, the canvas gi
 
 test("the week frame: the side column ends with the model's top block, the table's first column stays on one line", () => {
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.ok(panel.includes('data-testid="models-week-top"') && panel.includes('data-testid="models-week-rest"'));
+  assert.ok(panel.includes('data-testid="models-week-top"') && panel.includes('"models-week-rest"'));
   const iTop = panel.indexOf('data-testid="models-week-top"');
-  assert.ok(iTop < panel.indexOf("{slots.aside}", iTop) && panel.indexOf("{slots.aside}", iTop) < panel.indexOf('data-testid="models-week-below"') && panel.indexOf('data-testid="models-week-below"') < panel.indexOf('data-testid="models-week-rest"'), "the side cards beside the chart, then the VIX strip, then the lower sections");
+  assert.ok(iTop < panel.indexOf("{slots.aside}", iTop) && panel.indexOf("{slots.aside}", iTop) < panel.indexOf('"models-week-below"') && panel.indexOf('"models-week-below"') < panel.indexOf('"models-week-rest"', panel.indexOf('"models-week-below"')), "the side cards beside the chart, then the VIX strip, then the lower sections");
   assert.ok(panel.includes('<div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>'), "the two columns are bound to the chart block");
-  assert.ok(panel.includes("<WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>"));
-  assert.ok(panel.includes('const inside = week && !!view && !layout.collapsed.includes("models-view");'));
-  const at = panel.indexOf('data-testid="models-week-rest"');
+  assert.ok(panel.includes("<WeekSlots.Provider value={slots}>"));
+  assert.ok(panel.includes("const inside = week && viewDrawn;") && panel.includes('const viewDrawn = !!view && !layout.collapsed.includes("models-view");'));
+  const at = panel.indexOf('"models-week-rest" : "models-board-rest"');
   const rest = panel.slice(at, panel.indexOf("      ) : (", at));
   assert.ok(rest.includes("{chartRest}") && rest.includes("<RightRail horizon={horizon} />"));
   const cards = readFileSync(new URL("../../client/src/components/models/WeekBoardCards.tsx", import.meta.url), "utf8");
   assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(0,1fr))`;"));
   assert.ok(cards.includes('n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"'));
+});
+
+test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesday show their real result and levels reached, Thursday and Friday their read (owner review, R-M9)", () => {
+  const WED_2100 = etWallToEpochMs("2026-12-16", 21 * 60);
+  const daily = bars("2026-12-16");
+  const b = buildWeekBoard(inputs(WED_2100, { daily: { state: "ok", reason: null, asOfMs: WED_2100, value: daily } }));
+  assert.deepEqual(b.days.map((d) => d.status), ["done", "done", "done", "ahead", "ahead"]);
+  for (const d of b.days.slice(0, 3)) {
+    const bar = daily.find((x) => x.date === d.iso)!;
+    assert.deepEqual(d.bar, { open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+    assert.ok(Array.isArray(d.reached) && d.reached.every((l) => l.price >= bar.low && l.price <= bar.high), JSON.stringify(d.reached));
+  }
+  const s = weekImageSpec(b);
+  assert.equal(s.strip.cards.length, 5);
+  for (const c of s.strip.cards.slice(0, 3)) {
+    assert.match(c.lines[0].t, /^Closed [\d,]+$/);
+    assert.match(c.lines[1].t, /^Range [\d,]+–[\d,]+$/);
+    assert.match(c.lines[2].t, /^(Reached [A-Z]|No plan level reached)/);
+    assert.equal(c.muted, true);
+  }
+  // Thursday and Friday read in full (third review of #382: no short repeat card).
+  assert.match(s.strip.cards[3].lines[0].t, /^Upside/);
+  for (const c of s.strip.cards.slice(4)) assert.match(c.lines[0].t, /^Upside/);
+  // The tab's cards say the same.
+  const f = weekFaces(b);
+  assert.ok(faceStrings(f.days.cards[2]).some((t) => /^(Reached [A-Z]|Reached no plan level)/.test(t)), faceStrings(f.days.cards[2]).join(" | "));
+  assert.ok(faceStrings(f.days.cards[3]).some((t) => /^Upside/.test(t)));
 });

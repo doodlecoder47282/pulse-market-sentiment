@@ -12,9 +12,10 @@ import OdteContractChart from "@/components/OdteContractChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { strikeText } from "@shared/flowRead";
-import { CONTRACT_CHART_EXACT, noTimedVolumeLine, usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
+import { CONTRACT_CHART_EXACT, usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
 import { etDate, expiryPassed } from "@shared/exchangeCalendar";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
+import { volumeAccount } from "@shared/volumeAccount";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
 import { ContractChip, useWatched } from "@/components/flow/FlowBits";
@@ -26,7 +27,7 @@ const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => 
  * and the share of contracts at the ask), the chosen one marked. A listbox with arrow keys; `data-value` is the
  * chosen contract (tests read it as they read a select's value).
  */
-function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: string; symbol: string; contracts: StoredContract[]; chosen: StoredContract | null; extra: StoredContract | null; onPick: (occ: string) => void }) {
+function ContractPicker({ id, symbol, contracts, chosen, extra, onPick, short }: { id: string; symbol: string; contracts: StoredContract[]; chosen: StoredContract | null; extra: StoredContract | null; onPick: (occ: string) => void; /** On a board: three rows tall, so the chart under it fits the panel. */ short?: boolean }) {
   const watched = useWatched();
   const items = extra ? [extra, ...contracts] : contracts;
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -38,7 +39,7 @@ function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: 
   };
   return (
     <div role="listbox" tabIndex={0} aria-label={`Contract of ${symbol}`} aria-activedescendant={chosen ? `${id}-opt-${chosen.occ}` : undefined} onKeyDown={onKey}
-      className="max-h-[180px] overflow-y-auto rounded-lg border border-border/50 bg-background/40 p-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40"
+      className={`${short ? "max-h-[112px]" : "max-h-[180px]"} overflow-y-auto rounded-lg border border-border/50 bg-background/40 p-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40`}
       data-testid={`${id}-pick`} data-value={chosen?.occ ?? ""} data-word-budget="data">
       {items.map((x) => {
         const on = x.occ === chosen?.occ;
@@ -119,16 +120,17 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   if (list.data?.state === "not_read") lines.push(`Not read: ${list.data.reason ?? "no record"}. Contracts are recorded only while their chain is read.`);
   const expiries = list.data?.expiries ?? [];
   const today = etDate(Date.now());
-  const noTimed = c && !isExtra ? noTimedVolumeLine(c) : null;
   if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}${expiry ? ` expiring ${fullDate(expiry)}` : ""}; the list shows the ${contracts.length} with the most premium.`);
   if (expiries.length) lines.push(`Expiries in the record for that session (n=${expiries.length}): ${expiries.map((e) => `${fullDate(e.expiry)} (${e.contracts} contract${e.contracts === 1 ? "" : "s"}${expiryPassed(e.expiry, Date.now()) ? ", expired" : ""})`).join("; ")}. The record holds only the expiries whose chain the server read, and a contract only once it traded 250 contracts that day; a later expiry not listed was not recorded, not absent from the market.`);
   if (list.data?.day && list.data.day < today) lines.push(`The session drawn is ${fullDate(list.data.day)}, the latest one in the record for ${symbol}: its chain has not been recorded in a session since.`);
-  if (noTimed) lines.push(noTimed);
   lines.push(CONTRACT_CHART_EXACT);
   if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c && c.state !== "ok" ? ` (${c.reason ?? "nothing recorded"}; the record keeps a contract once it trades 250 contracts in a day while its chain is read)` : ""}.`);
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
-    lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
+    // The day's account (shared/volumeAccount.ts): its untimed part is capped by the day's running total.
+    const account = volumeAccount({ baseline: c.baseline, atAsk: c.atAsk, atBid: c.atBid, between: c.between, noQuote: c.noQuote, dayVolume: c.dayVolume ?? null }, c.firstTs != null ? etTimeLabel(c.firstTs) : null);
+    lines.push(`Premium added: ${usdShort(c.premium)}. Before recording: ${account.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
+    lines.push(...account.details);
     lines.push(`Open interest at the last read that carried it: ${c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}. Last price ${c.last != null ? `$${c.last.toFixed(2)}` : "not read"}, quote ${c.bid != null && c.ask != null ? `$${c.bid.toFixed(2)} by $${c.ask.toFixed(2)}` : "not read"}${c.lastTs != null ? `, last step ${etTimeLabel(c.lastTs)}` : ""}.`);
   }
   lines.push("Price line: the last price at each step's last read (one price per five minutes, so the high and low of a step are not known).");
@@ -158,19 +160,18 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
         <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
       ) : contracts.length || isExtra ? (
         <>
-          <ContractPicker id={id} symbol={symbol} contracts={contracts} chosen={chosen} extra={isExtra ? chosen : null} onPick={setOcc} />
+          <ContractPicker id={id} symbol={symbol} contracts={contracts} chosen={chosen} extra={isExtra ? chosen : null} onPick={setOcc} short={!!size} />
           {/* A contract opened from a flow row that the record does not hold, or holds with no step that added
               contracts: said so, the picker kept, no empty chart drawn. */}
           {isExtra && (state === "not_read" || state === "none") ? (
             <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>{state === "none" ? "Not in the record: no five-minute step added contracts for this contract." : "Not in the record: no five-minute steps for this contract in the last ten sessions."}</p>
           ) : chosen && (
-            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470 - (expiries.length > 1 ? 50 : 0))) : undefined}
+            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - (size.cls === "phone" ? 560 : 640) - (expiries.length > 1 ? (size.cls === "phone" ? 54 : 40) : 0))) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}
               meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
                 last: c?.last ?? null, spot: NaN, bid: c?.bid ?? null, ask: c?.ask ?? null, mid: c?.bid != null && c?.ask != null ? (c.bid + c.ask) / 2 : null,
                 volume: chosen.volume + chosen.baseline, openInterest: c?.oi ?? undefined, notional: c?.premium }} />
           )}
-          {noTimed && <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-no-timed`}><span data-word-budget="data">{noTimed}</span></p>}
           {c && total > 0 && (
             <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
               premium <span data-word-budget="data">{usdShort(c.premium)}</span> · OI <span data-word-budget="data">{c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}</span>

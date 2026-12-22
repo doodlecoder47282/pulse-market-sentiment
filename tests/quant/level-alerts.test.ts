@@ -56,7 +56,7 @@ test("REACHED: inside the tolerance sends once; just outside it sends nothing", 
   assert.equal(e.title, "SPY reached CEILING 100.00");
   assert.equal(e.time, "10:01 AM ET");
   assert.equal(e.detail, "The price was 99.95 at 10:01 AM ET on Dec 7, 2026.");
-  assert.equal(e.follows, "The heaviest level above the price. Rallies tend to stall here; a break above it opens the upside target. A model: it assumes dealers hold the other side of the open contracts, and a level is a tendency, not a wall the price must respect.");
+  assert.equal(e.follows, "The heaviest level above the price. Rallies tend to stall here; a break above it opens the level above the ceiling. A model: it assumes dealers hold the other side of the open contracts, and a level is a tendency, not a wall the price must respect.");
   assert.match(e.follows, /A model: .* a tendency, not a wall/);
   assert.equal(r.sent[0].title, e.title);
   // Still near on the third sample: nothing more, and nothing recorded as held back.

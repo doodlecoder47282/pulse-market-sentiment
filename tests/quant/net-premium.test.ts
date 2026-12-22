@@ -299,13 +299,10 @@ test("the server's grouped SQL reader gives the rows path's sums, cached and unc
 });
 
 // ── Contract chart (owner review, Dec 20, 2026, R-C15) ─────────────────────────────────────────────────────────
-test("contract chart: a contract with only untimed volume says so with the count; an expired contract is marked", async () => {
+test("contract chart: how exact it is, said once; an expired contract is marked from its close", async () => {
   const { expiryPassed } = await import("../../shared/exchangeCalendar");
   const { contractChip } = await import("../../shared/flowRead");
-  const { noTimedVolumeLine, CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
-  assert.equal(noTimedVolumeLine({ state: "none", baseline: 41200, day: "2026-12-18" }), "No volume timed: 41,200 contracts had traded before the first read on Dec 18, 2026, and none were added after it.");
-  assert.equal(noTimedVolumeLine({ state: "none", baseline: 0, day: "2026-12-18" }), "No volume timed: no contracts were added after the first read on Dec 18, 2026.");
-  assert.equal(noTimedVolumeLine({ state: "ok", baseline: 5, day: "2026-12-18" }), null);
+  const { CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
   // Expiry day: live until the close, expired from it, 4 PM ET and 1 PM ET on a half day.
   for (const [d, close] of [["2026-12-21", "2026-12-21T21:00:00Z"], ["2026-11-27", "2026-11-27T18:00:00Z"]] as const) {
     const at = Date.parse(close);

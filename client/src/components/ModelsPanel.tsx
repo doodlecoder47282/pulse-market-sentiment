@@ -11,7 +11,7 @@
 //   ├──────────────────────────────────────────────┤  • CHARM POCKET / VANNA SQ.  │
 //   │ MAIN CHART (path projections)                │  • DOUBLE ZERO ZONE          │
 //   │  • BULL / BASE / BEAR lines                  │  • BULL / BASE / BEAR proj.  │
-//   │  • Inline callout text on each path          │  • DOWNSIDE TARGET           │
+//   │  • Inline callout text on each path          │  • BELOW FLOOR               │
 //   │  • Spot + open circles                       │  • BEAR / ZOMMA / FLOOR      │
 //   ├──────────────────────────────────────────────┴──────────────────────────────┤
 //   │ SCENARIO LEGEND + BOTTOM STATUS STRIP                                        │
@@ -57,14 +57,17 @@ import ModelPathChart from "@/components/models/ModelPathChart";
 import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
 import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS } from "@shared/modelLead";
+import { LeadRoom, Unseen, useShapeIn } from "@/components/models/CardGhost";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
 import WeekImageButton from "@/components/models/WeekImageButton";
 import { WEEK_CARDS, type WeekCard } from "@shared/weekBoard";
+import { ALL_HORIZON_CARDS, CARD_TITLE, HORIZON_CARDS, SIDE_KINDS, VIEW_WORD, cardOf, horizonTag, tagDay, type BoardHorizon } from "@shared/horizonBoard";
+import { daySession, tradingOnOrBefore } from "@shared/modelFractal";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
-import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, type ModelsCard } from "@/components/models/modelsData";
+import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, viewLabelOf, viewWordOf, type ModelsCard } from "@/components/models/modelsData";
 import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
@@ -537,7 +540,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       <RailRow label={modelLevelTagFor("callWall", horizon.levelSource)} value={pFmt(callWall?.price)} sub={distPct(callWall?.price)} color={COLORS.bear} backtestKind="callWall" backtestHorizon={horizon.horizon as BacktestHorizon} />
       {upVomma && <RailRow label="FAR LEVEL ABOVE" value={pFmt(upVomma?.price)} sub={distPct(upVomma?.price)} color={COLORS.bear} />}
       {/* The ceiling row above is this level; a second "CALL WALL" row at the same price was a duplicate. */}
-      {upPivot  && <RailRow label="UPSIDE TARGET" value={pFmt(upPivot.price)} sub={distPct(upPivot.price)} color={COLORS.bull} backtestKind="upsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {upPivot  && <RailRow label="ABOVE CEILING" value={pFmt(upPivot.price)} sub={distPct(upPivot.price)} color={COLORS.bull} backtestKind="upsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {negGamma && <RailRow label="FASTER ABOVE" value={pFmt(negGamma.price)} sub={distPct(negGamma.price)} color={COLORS.bear} />}
       {vannaFlip && <RailRow label="VOLATILITY FLIP" value={pFmt(vannaFlip.price)} sub={distPct(vannaFlip.price)} color={COLORS.vanna} />}
 
@@ -560,7 +563,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Downside */}
       <RailDivider label="support" />
-      {dnPivot  && <RailRow label="DOWNSIDE TARGET" value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {dnPivot  && <RailRow label="BELOW FLOOR" value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {putWall  && <RailRow label={modelLevelTagFor("putWall", horizon.levelSource)} value={pFmt(putWall.price)} sub={putWall.gex != null ? `${(Math.abs(putWall.gex)/1e6).toFixed(1)}M GEX` : undefined} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {loVomma  && <RailRow label="FAR LEVEL BELOW" value={pFmt(loVomma.price)} sub={distPct(loVomma.price)} color={COLORS.negGamma} />}
       {extVac   && <RailRow label="FAST-MOVE ZONE" value={pFmt(extVac.price)} sub={distPct(extVac.price)} color={COLORS.bear} backtestKind="extremeVac" backtestHorizon={horizon.horizon as BacktestHorizon} />}
@@ -631,12 +634,12 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         )}
         {horizon.levels.find(l => l.kind === "upsidePivot") && (
           <>
-            <span>UPSIDE TARGET: <span className="text-green-400">{fmtK(horizon.levels.find(l => l.kind === "upsidePivot")!.price)}</span></span>
+            <span>ABOVE CEILING: <span className="text-green-400">{fmtK(horizon.levels.find(l => l.kind === "upsidePivot")!.price)}</span></span>
             <span>|</span>
           </>
         )}
         {horizon.levels.find(l => l.kind === "downsidePivot") && (
-          <span>DOWNSIDE TARGET: <span className="text-red-400">{fmtK(horizon.levels.find(l => l.kind === "downsidePivot")!.price)}</span></span>
+          <span>BELOW FLOOR: <span className="text-red-400">{fmtK(horizon.levels.find(l => l.kind === "downsidePivot")!.price)}</span></span>
         )}
       </div>
 
@@ -737,11 +740,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Line 7: Scenario probabilities */}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/30 pt-0.5">
-        <span className="text-green-400">BULL {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
+        <span className="text-green-400">UPPER {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
         <span>·</span>
         <span className="text-cyan-400">BASE {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
         <span>·</span>
-        <span className="text-red-400">BEAR {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
+        <span className="text-red-400">LOWER {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
         <span className="text-muted-foreground">
           ({scenarioSourceLabel(a.scenarioProbSource)})
         </span>
@@ -1027,11 +1030,11 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       )}
       <span>{zoneLabel(a.doubleZeroLow, a.doubleZeroHigh)} {dzStr}</span>
       <span>|</span>
-      <span className="text-red-400">BEAR {probs.bear}%</span>
+      <span className="text-red-400">LOWER {probs.bear}%</span>
       <span>/</span>
       <span className="text-cyan-400">BASE {probs.base}%</span>
       <span>/</span>
-      <span className="text-green-400">BULL {probs.bull}%</span>
+      <span className="text-green-400">UPPER {probs.bull}%</span>
       <span className="text-muted-foreground">{probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
       <span>|</span>
       <span>{dateStr}</span>
@@ -1438,7 +1441,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
           {a.closeTargets.bull && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bull}55`, background: `${COLORS.bull}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bull }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.bull }}>Bull</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.bull }}>Upper</span>
               <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bull.price)}</span>
               <span className="text-muted-foreground" data-testid="close-chip-odds-bull">{chipOdds("bull")}</span>
             </div>
@@ -1454,7 +1457,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
           {a.closeTargets.bear && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bear}55`, background: `${COLORS.bear}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bear }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.bear }}>Bear</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.bear }}>Lower</span>
               <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bear.price)}</span>
               <span className="text-muted-foreground" data-testid="close-chip-odds-bear">{chipOdds("bear")}</span>
             </div>
@@ -1693,9 +1696,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
   };
 
   const driftDirLabel = traj.drivers.totalDriftPerWeek > 0.0005
-    ? "BULLISH TILT"
+    ? "UPWARD TILT"
     : traj.drivers.totalDriftPerWeek < -0.0005
-      ? "BEARISH TILT"
+      ? "DOWNWARD TILT"
       : "NEUTRAL";
   const driftDirColor = traj.drivers.totalDriftPerWeek > 0.0005
     ? "text-green-400"
@@ -1710,9 +1713,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
     return (
       <div className="rounded border border-amber-500/40 bg-black/95 px-3 py-2 font-mono text-[11px] shadow-lg">
         <div className="font-bold text-amber-400 mb-1">{label} · <span className="text-muted-foreground">{row.date}</span></div>
-        <div className="text-yellow-400">BULL {fmtPrice(row.bull)}</div>
+        <div className="text-yellow-400">UPPER {fmtPrice(row.bull)}</div>
         <div className="text-foreground">BASE {fmtPrice(row.base)}</div>
-        <div className="text-red-400">BEAR {fmtPrice(row.bear)}</div>
+        <div className="text-red-400">LOWER {fmtPrice(row.bear)}</div>
         {row.sigma > 0 && (
           <div className="mt-1 text-[11px] text-muted-foreground">
             ±1σ ±{fmtPrice(row.sigma)} · cum drift {(row.drift * 100).toFixed(2)}%
@@ -1738,7 +1741,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
       <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest">
         <span className="text-amber-400 font-bold">13-WEEK TRAJECTORY</span>
         <span className="text-border">|</span>
-        <span className="text-muted-foreground">BULL / BASE / BEAR · WEEK BY WEEK</span>
+        <span className="text-muted-foreground">UPPER / BASE / LOWER · WEEK BY WEEK</span>
         <span className="text-border">|</span>
         <span className={driftDirColor + " font-bold"}>{driftDirLabel}</span>
         <span className="text-border">|</span>
@@ -1815,7 +1818,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bull"
-              name="BULL"
+              name="UPPER"
               stroke="#facc15"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#facc15" }}
@@ -1845,7 +1848,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bear"
-              name="BEAR"
+              name="LOWER"
               stroke="#ef4444"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#ef4444" }}
@@ -1867,12 +1870,12 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
         <div className="rounded border border-amber-500/20 bg-black/50 p-2 font-mono text-[11px]">
           <div className="mb-1 text-[11px] uppercase tracking-widest text-amber-400/80">3-MONTH ENDPOINT (WK13 · {traj.weeks[12]?.weekEndDate})</div>
           <div className="flex items-center gap-3">
-            <span className="text-yellow-400">BULL <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
+            <span className="text-yellow-400">UPPER <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
             <span className="text-foreground">BASE <span className="font-bold">{fmtPrice(traj.endpoint.base)}</span></span>
-            <span className="text-red-400">BEAR <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
+            <span className="text-red-400">LOWER <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
           </div>
           <div className="mt-1 text-[11px] text-muted-foreground">
-            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · BULL/BEAR = t(4) 84%/16% quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
+            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · UPPER/LOWER = t(4) 84%/16% quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
           </div>
         </div>
 
@@ -1979,6 +1982,13 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
 const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
+/** The level source in a few words with its read time ("Levels: the Signals map of today's expiry, read 3:10 PM ET"). */
+export function levelSourceSummary(ls: LevelSourceView): string {
+  if (ls.openingLine) return "Levels: the 0DTE opening re-read";
+  const at = ls.readAtMs != null ? `, read ${etDayTimeLabel(ls.readAtMs)}` : "";
+  if (!ls.shared.length) return `Levels: this model's own count${at}`;
+  return `Levels: the Signals map of ${ls.view === "today" ? "today's" : "this week's"} expiry${at}`;
+}
 export function levelSourceLine(ls: LevelSourceView): string {
   if (ls.openingLine) return ls.openingLine;
   // From the expiry the levels were read for, not the viewer's clock (a build can be half an hour old):
@@ -1996,8 +2006,23 @@ export function levelSourceLine(ls: LevelSourceView): string {
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
-/** The week board's cards handed to the model view on the Week view (WeekFrame): the strip under the chart, the column beside it. */
-const WeekSlots = createContext<{ below: ReactNode; aside: ReactNode } | null>(null);
+/**
+ * The board's cards handed to the model view (WeekFrame): the strip under the chart, the column beside it. `board` is
+ * the view they belong to: the Week view keeps its own element names (models-week-*); the 0DTE, Month and 3 Months
+ * boards use models-board-* (shared/horizonBoard.ts).
+ */
+const WeekSlots = createContext<{ below: ReactNode; aside: ReactNode; board?: Horizon } | null>(null);
+
+/** The chart card's title: which horizon is drawn, with its real end date ("Model chart: Week to Fri Dec 18, 2026"). */
+export function chartTitleOf(view: Horizon, targetIso: string | null | undefined, years: boolean, nowMs: number): string {
+  if (years) return "Model chart: Years, daily closes on a log scale";
+  if (!targetIso) return `Model chart: ${view === "daily" ? "0DTE" : view === "weekly" ? "Week" : view === "monthly" ? "Month" : "3 Months"}`;
+  const seg = view === "daily" ? "day" : view === "weekly" ? "week" : view === "monthly" ? "month" : "quarter";
+  const end = seg === "day" ? daySession(targetIso, nowMs) : tradingOnOrBefore(targetIso);
+  const tag = horizonTag(seg, end, etDate(nowMs));
+  // "Today" carries its date and year in the title (the envelope tag on the chart says "Today").
+  return `Model chart: ${tag === "Today" ? `Today, ${tagDay(end)}` : tag}${view === "daily" ? " (0DTE)" : ""}`;
+}
 
 function ModelView({ horizon, session, stale = false, symbol, lead, all, years = false }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; years?: boolean }) {
   const a = horizon.audit;
@@ -2066,7 +2091,14 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         <PlainRead testId="models-vix-plain" read={readVixTerm(horizon.vol.vix, horizon.vol.termRatio)} />
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {horizon.levelSource
-          ? <p className="px-1 text-[11px] text-muted-foreground" data-testid="models-level-source">{levelSourceLine(horizon.levelSource)}</p>
+          ? (
+            // Owner review, Sunday, December 20, 2026 (R-X3, R-S2): the method note behind one tap, its set and read time
+            // on the line itself.
+            <details className="px-1 text-[11px] text-muted-foreground" data-testid="models-level-source-details">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]" data-testid="models-level-source-summary">{levelSourceSummary(horizon.levelSource)}</summary>
+              <p data-testid="models-level-source">{levelSourceLine(horizon.levelSource)}</p>
+            </details>
+          )
           : <LevelScopeNote panel="models" horizon={horizon.horizon} className="px-1" />}
       </div>
 
@@ -2087,7 +2119,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
         <span>·</span>
-        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">BEAR {probs.bear}% / BASE {probs.base}% / BULL {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
+        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">LOWER {probs.bear}% / BASE {probs.base}% / UPPER {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
 
       {/* Batcave #3 + #4 — recal tracking + DoD term structure strip */}
@@ -2146,8 +2178,13 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       )}
 
       {/* ── Schwab intraday tape (SPX only, daily/weekly views) ── */}
+      {/* One chart per view (owner review, Sunday, December 20, 2026, R-M2): the 5-minute tape repeated the model chart
+          with other levels, so it is one tap away. */}
       {tapeShown(horizon.horizon, symbol) && (
-        <SpxIntradayChart symbol={symbol} horizon={horizon} />
+        <details className="border-t border-border/30 px-3 py-1 text-[11px] text-muted-foreground" data-testid="models-intraday-details">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">SPX 5-minute tape (the model chart below is this view's chart)</summary>
+          <SpxIntradayChart symbol={symbol} horizon={horizon} />
+        </details>
       )}
 
     </>
@@ -2159,8 +2196,10 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
             <AuditBox horizon={horizon} />
           </div>
   );
+  const chartTitle = chartTitleOf(horizon.horizon, horizon.targetIso ?? null, years, a.asOf * 1000);
   const chartTop = (
     <>
+              <h3 className="mb-2 text-[14px] font-semibold leading-snug text-foreground" data-testid="models-chart-title" data-view={years ? "years" : horizon.horizon}>{chartTitle}</h3>
               {horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
               {years
                 ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
@@ -2188,17 +2227,25 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         <>
           {head}
           {audit}
+          {/* The Week view keeps its own element names; the 0DTE, Month and 3 Months boards use models-board-*. */}
           {/* The week board around the model's chart: the side cards beside the chart block from 1024 px, under it on
               a phone. The two columns end where the taller of them ends (the chart block and the side cards are about
               as tall), so nothing below is narrowed beside empty space. */}
+          {(slots.board ?? "weekly") === "weekly" ? (
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-week-top">
             <div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>
             <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side">{slots.aside}</div>
           </div>
-          {/* The VIX strip under the chart, full width. */}
-          <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>
+          ) : (
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-board-top" data-board={slots.board}>
+            <div className="min-w-0 p-3" data-board-col="main">{chartTop}</div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-board-col="side">{slots.aside}</div>
+          </div>
+          )}
+          {/* The strip under the chart (VIX, VIX1D or the years context), full width. */}
+          <div className="space-y-3 border-t border-border/30 p-3" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-below" : "models-board-below"}>{slots.below}</div>
           {/* The model's lower sections, full width again. */}
-          <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid="models-week-rest">
+          <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-rest" : "models-board-rest"}>
             <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest}</div>
             <RightRail horizon={horizon} />
           </div>
@@ -2244,7 +2291,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
 // ─── The tab: its control bar, the build's state, the model view card and the Customize stack ────────────────
 
 /**
- * The control bar: the view (Today, Week, Month, 3M, Years) and the symbol (SPX, SPY), the build's state and Refresh.
+ * The control bar: the view (0DTE, Week, Month, 3 Months, Years) and the symbol (SPX, SPY), the build's state and Refresh.
  * On the tab it drives every card; off the tab it is the model view card's own.
  */
 export function ModelsControlBar() {
@@ -2267,7 +2314,7 @@ export function ModelsControlBar() {
               onClick={() => { setHorizon(h); setYears(false); }}
               data-testid={`btn-horizon-${h}`}
             >
-              {h === "quarterly" ? "3M" : h === "daily" ? "Today" : h === "weekly" ? "Week" : "Month"}
+              {viewWordOf(h)}
             </Button>
           ))}
           <Button
@@ -2300,9 +2347,10 @@ export function ModelsControlBar() {
           ))}
         </div>
 
-        {data && !active && (
-          <Badge variant="outline" className="border-border/60 font-mono text-[11px] text-muted-foreground" data-testid="badge-models-session">
-            NOT BUILT
+        {/* The two badges keep their room before the read lands and when nothing is built, so Refresh stays on its row. */}
+        {!(data && active) && (
+          <Badge variant="outline" className="min-w-[126px] justify-center border-border/60 font-mono text-[11px] text-muted-foreground" data-testid="badge-models-session">
+            {data ? "NOT BUILT" : isFetching ? "READING" : "NOT READ"}
           </Badge>
         )}
         {data && active && (
@@ -2310,8 +2358,8 @@ export function ModelsControlBar() {
             variant="outline"
             className={
               data.session === "live" && !(data as any).stale
-                ? "border-green-500/40 font-mono text-[11px] text-green-400"
-                : "border-amber-500/40 font-mono text-[11px] text-amber-300"
+                ? "min-w-[126px] justify-center border-green-500/40 font-mono text-[11px] text-green-400"
+                : "min-w-[126px] justify-center border-amber-500/40 font-mono text-[11px] text-amber-300"
             }
             data-testid="badge-models-session"
           >
@@ -2319,6 +2367,7 @@ export function ModelsControlBar() {
           </Badge>
         )}
 
+        {!(updatedAgo && active) && <Badge variant="outline" aria-hidden="true" className="invisible font-mono text-[11px]"><span className="mr-1 inline-block h-1.5 w-1.5" />UPDATED 0m ago · NEXT 30M</Badge>}
         {updatedAgo && active && (
           <Badge
             variant="outline"
@@ -2353,34 +2402,56 @@ export function ModelsControlBar() {
 }
 
 /** The build's state under the control bar: reading, failed, or not built for this view (with why, in one sentence). */
+/**
+ * The build's state, above the cards. While it reads it takes the room of what replaces it: the nearest-level banner, or,
+ * where Schwab is known not to be connected, the "not built" box. (On a Workspace board the banner is another panel, so
+ * only the view's own block says it reads.) (It was a block as tall as the chart, from when the
+ * chart sat here: every card under it jumped up the screen when the read landed.)
+ */
 export function ModelsStatus() {
-  const { symbol, horizon, data, isLoading, isError, active } = useModels();
+  const { symbol, horizon, data, isLoading, isError, active, onTab } = useModels();
+  const { connected, nowMs } = useShapeIn();
+  const name = symbol === "^GSPC" ? "SPX" : symbol;
   return (
     <>
-      {isLoading && (
-        <div className="rounded-lg border border-border bg-[#030712] p-6">
-          <Skeleton className="h-[540px] w-full bg-muted/20" />
+      {isLoading && (connected === false ? (
+        <div className="relative" data-testid="models-reading">
+          <Unseen><NotBuiltBox title={`${viewWordOf(horizon)} model not built`} why="Waiting for Schwab: connect Schwab in Settings and the models build from the live option chain." /></Unseen>
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-border bg-card/40 text-sm text-muted-foreground">Reading the model…</div>
         </div>
-      )}
+      ) : onTab && (
+        <div className="relative" data-testid="models-reading">
+          <LeadRoom symbolLabel={name} viewLabel={viewLabelOf(horizon)} nowMs={nowMs} />
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-border bg-card/40 text-sm text-muted-foreground">Reading the model…</div>
+        </div>
+      ))}
       {isError && !isLoading && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-6 text-center font-mono text-[11px] text-red-400">
           <AlertTriangle className="mx-auto mb-2 h-5 w-5" />
           Couldn't build model. Options chain may be rate-limited — try again in a minute.
         </div>
       )}
-      {data && !active && !isLoading && (
-        <div className="rounded-lg border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground" data-testid="models-not-built">
-          <div className="font-medium text-foreground">{horizon === "quarterly" ? "3M" : horizon.charAt(0).toUpperCase() + horizon.slice(1)} model not built</div>
-          <div className="mt-1">{summarizeModelWarnings(data.warnings, symbol === "^GSPC" ? "SPX" : symbol)}</div>
-        </div>
-      )}
+      {data && !active && !isLoading && <NotBuiltBox testId="models-not-built" title={`${viewWordOf(horizon)} model not built`} why={summarizeModelWarnings(data.warnings, name)} />}
     </>
+  );
+}
+function NotBuiltBox({ title, why, testId }: { title: string; why: string; testId?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground" data-testid={testId}>
+      <div className="font-medium text-foreground">{title}</div>
+      <div className="mt-1">{why}</div>
+    </div>
   );
 }
 
 function ModelViewBody() {
-  const { active, served, data, symbol, horizon, years, livePrice, lead } = useModels();
+  const { active, served, data, symbol, horizon, years, livePrice, lead, isLoading } = useModels();
+  const { connected } = useShapeIn();
   const slots = useContext(WeekSlots);
+  // While it reads the chart keeps its place here, so the cards under it do not start on screen and drop off it.
+  if (!active && isLoading && connected !== false) {
+    return <div className="rounded-lg border border-border bg-[#030712] p-6" data-testid="models-view-reading"><Skeleton className="h-[540px] w-full bg-muted/20" /></div>;
+  }
   // The view not built: the week cards still have their say, each with its own "not read".
   if (!active) return slots ? <div className="space-y-3" data-testid="models-week-outside">{slots.aside}{slots.below}</div> : null;
   return (
@@ -2410,7 +2481,7 @@ const MODELS_AI_CARDS: Record<ModelsCard, string> = {
   "models-scorecard": "Plans vs outcome (past plans graded against the session)",
   "models-engine": "Physics engine (in testing)",
   "models-record": "Model record (the backtest and the accuracy history)",
-  "models-longer": "Longer range (the 10-session range and the monthly and quarterly levels)",
+  "models-longer": "Longer range (the monthly and quarterly pivot levels)",
   "models-chain-audit": "Full chain audit (exposure by strike, skew, term structure and volatility premium)",
 };
 /** The week board's cards for the copied text when hidden or collapsed (shared/weekBoard.ts; drawn on the Week view). */
@@ -2423,11 +2494,21 @@ const WEEK_AI_CARDS: Record<WeekCard, string> = {
   "models-week-dayodds": "Week low and high day odds (which weekday held past weeks' low and high, with n; Week view)",
   "models-week-days": "Day by day (one card per weekday; Week view)",
 };
-const AI_CARDS: Record<string, string> = { ...MODELS_AI_CARDS, ...WEEK_AI_CARDS };
+/** The horizon boards' cards for the copied text when hidden or collapsed (shared/horizonBoard.ts; each on its own view). */
+const HORIZON_AI_CARDS: Record<string, string> = Object.fromEntries(ALL_HORIZON_CARDS.map((id) => {
+  const o = cardOf(id)!;
+  return [id, `${CARD_TITLE[o.horizon][o.kind]} (${VIEW_WORD[o.horizon]} board; ${VIEW_WORD[o.horizon]} view)`];
+}));
+const AI_CARDS: Record<string, string> = { ...MODELS_AI_CARDS, ...WEEK_AI_CARDS, ...HORIZON_AI_CARDS };
 // The tab's order: the nine cards as always, with the week board after the model view (the side cards beside its chart
 // from 1024 px, the VIX strip under the chart, the day cards beneath). On every view but the Week view the week cards draw
 // nothing, so the tab is as it was.
-const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS] : [id]));
+/** The cards a horizon board hands to the model view: its side cards and its strip (its periods card sits beneath). */
+const HORIZON_FRAMED: readonly string[] = ALL_HORIZON_CARDS.filter((id) => cardOf(id)!.kind !== "periods");
+const HORIZON_BENEATH: readonly string[] = ALL_HORIZON_CARDS.filter((id) => cardOf(id)!.kind === "periods");
+// The frame takes the run of its cards that sit together in the order (shared/widgetStack.ts stackBlocks), so every
+// framed card comes straight after the model view; the bottom cards (Day by day and the three periods cards) follow.
+const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS.filter((w) => w !== "models-week-days"), ...HORIZON_FRAMED, "models-week-days", ...HORIZON_BENEATH] : [id]));
 
 /**
  * The model view with the week board around it (a WidgetStack frame). On the Week view the VIX strip and the side
@@ -2440,17 +2521,26 @@ const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? 
 function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }) {
   const { horizon, symbol, years } = useModels();
   const { layout } = useWidgetLayout("models", DEFAULTS);
-  const week = horizon === "weekly" && symbol === "^GSPC" && !years;
+  const spx = symbol === "^GSPC" && !years;
+  const week = horizon === "weekly" && spx;
   const view = rows.find((r) => r.ids.includes("models-view")) ?? null;
-  const below = rows.filter((r) => r.ids.includes("models-week-vix"));
-  const side = rows.filter((r) => r !== view && !below.includes(r));
+  const viewDrawn = !!view && !layout.collapsed.includes("models-view");
+  // The board on screen: the Week view's, or the 0DTE, Month or 3 Months board (shared/horizonBoard.ts).
+  const hb = spx && horizon !== "weekly" ? (horizon as BoardHorizon) : null;
+  const own = (r: { ids: string[] }) => (week ? r.ids.some((id) => (WEEK_CARDS as readonly string[]).includes(id)) : hb ? r.ids.some((id) => HORIZON_CARDS[hb].includes(id)) : false);
+  const isStrip = (r: { ids: string[] }) => r.ids.includes("models-week-vix") || r.ids.some((id) => cardOf(id)?.kind === "strip");
+  const below = rows.filter((r) => r !== view && own(r) && isStrip(r));
+  const side = rows.filter((r) => r !== view && own(r) && !isStrip(r) && (week || r.ids.some((id) => (SIDE_KINDS as readonly string[]).includes(cardOf(id)?.kind ?? ""))));
+  const rest = rows.filter((r) => r !== view && !below.includes(r) && !side.includes(r));
   // Inside the model view only while it is drawn there: a collapsed model view is a header, with no room for them.
-  const inside = week && !!view && !layout.collapsed.includes("models-view");
+  const inside = week && viewDrawn;
+  const boardInside = !!hb && viewDrawn;
+  const slots = inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node), board: "weekly" as Horizon } : boardInside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node), board: hb as Horizon } : null;
   return (
-    <div data-testid="models-week-frame" data-week={week ? "1" : "0"} data-inside={inside ? "1" : "0"} className="space-y-3">
-      <WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>
+    <div data-testid="models-week-frame" data-week={week ? "1" : "0"} data-inside={inside ? "1" : "0"} data-board={hb ?? (week ? "weekly" : "")} data-board-inside={boardInside ? "1" : "0"} className="space-y-3">
+      <WeekSlots.Provider value={slots}>
         {view ? view.node : null}
-        {inside ? null : <>{side.map((r) => r.node)}{below.map((r) => r.node)}</>}
+        {slots ? <>{rest.map((r) => r.node)}</> : <>{[...side, ...below, ...rest].map((r) => r.node)}</>}
       </WeekSlots.Provider>
     </div>
   );
@@ -2460,7 +2550,7 @@ function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }
 // (one is half the other's height); the game plan lays its own face and routes side by side (GamePlanCard.tsx).
 const WIDE = { "models-record": 6, "models-longer": 6 } as const;
 const FRAMES: StackFrameView[] = [
-  { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
+  { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days"), ...HORIZON_FRAMED], render: ({ rows }) => <WeekFrame rows={rows} /> },
 ];
 
 /** The tab's head: the rotation chip and Copy for AI, the control bar and the build's state, above the cards. */

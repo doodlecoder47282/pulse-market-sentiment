@@ -450,22 +450,9 @@ export interface StoredContractsResponse {
   expiry?: string | null;
 }
 
-/**
- * Why a stored contract's chart has no volume bars, in plain words (owner review, Dec 20, 2026, R-C15). The record
- * times only the contracts added between two reads of the chain; what had traded before the contract's first read
- * that day has no time and is not drawn. Null when bars were timed.
- */
-export function noTimedVolumeLine(c: Pick<StoredChartResponse, "state" | "baseline" | "day">): string | null {
-  if (c.state !== "none") return null;
-  const day = c.day ? fullDate(c.day) : "that session";
-  return c.baseline > 0
-    ? `No volume timed: ${c.baseline.toLocaleString("en-US")} contracts had traded before the first read on ${day}, and none were added after it.`
-    : `No volume timed: no contracts were added after the first read on ${day}.`;
-}
-
 /** What the contract chart is and is not, said once (R-C15: "is it exact?"). */
 export const CONTRACT_CHART_EXACT =
-  "How exact this is: the volume bars are exact counts of contracts added between two reads of Schwab's chain, in five-minute steps. The side of each step (at the ask, at the bid) is an estimate from its last trade. The price line is one last price per step, so a step's high and low are not known. Volume traded before the contract's first read that day has no time and is not drawn.";
+  "How exact this is: the volume bars are exact counts of contracts added between two reads of Schwab's chain, in five-minute steps. The side of each step (at the ask, at the bid) is an estimate from its last trade. The price line is one last price per step, so a step's high and low are not known. Volume traded before the contract's first read that day has no time, so it is no bar: the Day volume strip shows it.";
 
 export interface StoredChartResponse {
   key: string; occ: string; symbol: string | null; expiry: string | null; strike: number | null; side: "C" | "P" | null;
@@ -473,6 +460,8 @@ export interface StoredChartResponse {
   state: "ok" | "none" | "not_read"; sample: boolean; source: "stored";
   baseline: number; premium: number; atAsk: number; atBid: number; between: number; noQuote: number; steps: number;
   last: number | null; bid: number | null; ask: number | null; oi: number | null; reason: string | null;
+  /** The day's volume as the record's running total last had it (null when the rows carry none): caps the untimed part. */
+  dayVolume?: number | null;
 }
 
 // ── Words (shared by the cards, their Details and Copy for AI) ─────────────

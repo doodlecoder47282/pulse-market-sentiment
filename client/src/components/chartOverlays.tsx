@@ -8,15 +8,15 @@
 //   - /api/offexchange/levels (the Schwab sample), the same query the off-exchange card uses.
 // A switched-off overlay makes no request. The toggles are kept in this browser (localStorage, every read and write in
 // try/catch); a browser that refuses storage gets the defaults (all on) each time.
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useActiveFlow } from "./ActiveFlowSection";
 import { isIndexSymbol, WINDOW_DAYS } from "@shared/activeFlow";
 import {
   DEFAULT_OVERLAY_PREFS, FLOW_MARKER_HOW, LEVEL_HOW, OVERLAY_KEYS, OVERLAY_NAMES, OVERLAY_PREFS_KEY, finraLines, flowMarkerLine, flowMarkerRule, parseOverlayPrefs,
-  schwabLines, selectFlowMarkers,
-  type FlowMarker, type FlowMarkerSelection, type LevelLine, type OffExchangeViewLike, type OverlayKey, type OverlayPrefs, type SourceState,
+  schwabLines, selectFlowMarkers, mergeFlowAlerts, sinceCursor, WHALE_SINCE_POLL_MS,
+  type FlowAlertIn, type WhaleSinceReply, type FlowMarker, type FlowMarkerSelection, type LevelLine, type OffExchangeViewLike, type OverlayKey, type OverlayPrefs, type SourceState,
 } from "@shared/chartOverlays";
 import type { OverlayReport } from "./LightweightCandlestick";
 
@@ -78,7 +78,21 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
   });
   const times = useMemo(() => candles.map((c) => c.t), [candles]);
   const r = af.data;
-  const sel = useMemo(() => selectFlowMarkers((r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), times, undefined, { capped: !!r?.whales.capped }), [r, times]);
+  const baseAlerts = useMemo<FlowAlertIn[]>(() => (r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), [r]);
+  // Alerts newer than that read, from the alert record alone (R-W11: a marker within a minute of the scan that flags
+  // it). Asked only while the session is open, the markers are on and the ticker is scanned; never on the sample edition.
+  const cursor = useRef(0);
+  cursor.current = r ? sinceCursor(baseAlerts, r.readAtMs) : 0;
+  const since = useQuery<WhaleSinceReply>({
+    queryKey: ["/api/whales/since", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/whales/since?symbol=${encodeURIComponent(symbol)}&after=${cursor.current}`)).json(),
+    enabled: active && p.flow && !!symbol && !!r && r.sessionOpen && !r.sample && r.whales.state !== "not_scanned" && r.whales.state !== "not_read",
+    refetchInterval: WHALE_SINCE_POLL_MS,
+    staleTime: 5_000,
+    retry: false,
+  });
+  const newer = r && r.sessionOpen && !r.sample ? since.data?.alerts : null;
+  const sel = useMemo(() => selectFlowMarkers(mergeFlowAlerts(baseAlerts, newer), times, undefined, { capped: !!r?.whales.capped }), [baseAlerts, newer, r, times]);
 
   const flowState: SourceState = !r
     ? af.isError ? { kind: "not_read", chip: "not read", text: `${OVERLAY_NAMES.flow}: not read (the request to this server failed).` } : { kind: "reading", chip: "reading", text: `${OVERLAY_NAMES.flow}: reading.` }
@@ -132,9 +146,12 @@ function Swatch({ k, on }: { k: OverlayKey; on: boolean }) {
  * One switch per overlay, each with its swatch, so the row is the legend too. 44 px under 1024 px. A switched-on
  * overlay with nothing drawn says why in a short chip (none, not read, too few, reading, not for an index).
  */
-export function OverlayToggles({ ov, testId }: { ov: ChartOverlays; testId: string }) {
+/** Short switch names for a narrow board panel, so the three sit on one row (the full name is the switch's title and spoken name). */
+const SHORT_NAMES: Record<OverlayKey, string> = { flow: "Whales", finra: "FINRA", schwab: "Schwab" };
+
+export function OverlayToggles({ ov, testId, compact = null }: { ov: ChartOverlays; testId: string; /** A board panel under 1024 px: short names so the three switches sit on one row and the chart keeps its height; a tablet has room for each one's state too, and a phone still says "not read" (a failed read never looks like a good one). Nothing scrolls sideways: on a very narrow panel they wrap. */ compact?: "phone" | "tablet" | null }) {
   return (
-    <div role="group" aria-label="Chart overlays" className="flex flex-wrap items-center gap-1.5" data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
+    <div role="group" aria-label="Chart overlays" className={`flex flex-wrap items-center ${compact === "phone" ? "gap-1" : "gap-1.5"}`} data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
       {OVERLAY_KEYS.map((k) => {
         const on = ov.prefs[k], st = ov.states[k];
         return (
@@ -142,11 +159,12 @@ export function OverlayToggles({ ov, testId }: { ov: ChartOverlays; testId: stri
             key={k} type="button" aria-pressed={on} onClick={() => ov.toggle(k)}
             data-testid={`overlay-toggle-${k}`} data-on={on ? "1" : "0"} data-state={on ? st.kind : "off"}
             title={on ? st.text : `${OVERLAY_NAMES[k]}: switched off`}
-            className={`inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
+            aria-label={compact ? `${OVERLAY_NAMES[k]}${!on ? ", off" : st.chip ? `, ${st.chip}` : ""}` : undefined}
+            className={`inline-flex min-h-[44px] max-w-full ${compact === "phone" ? "!px-2" : ""} items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
           >
             <Swatch k={k} on={on} />
             {/* One text, so a narrow panel wraps it as a line rather than squeezing a chip. */}
-            <span className="min-w-0" data-testid={`overlay-label-${k}`}>{`${OVERLAY_NAMES[k]}${!on ? " · off" : st.chip ? ` · ${st.chip}` : ""}`}</span>
+            <span className="min-w-0" data-testid={`overlay-label-${k}`}>{`${compact ? SHORT_NAMES[k] : OVERLAY_NAMES[k]}${!on ? " · off" : st.chip && (compact !== "phone" || st.kind === "not_read") ? ` · ${st.chip}` : ""}`}</span>
           </button>
         );
       })}

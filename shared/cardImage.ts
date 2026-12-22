@@ -5,7 +5,7 @@
 import { etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
 
-/** The terminal's dark palette for the picture's frame (client/src/lib/weekBoardImage.ts uses the same). */
+/** The terminal's dark palette for the picture's frame (client/src/lib/shareCardImage.ts uses the same). */
 export const CARD_IMAGE_COLORS = { bg: "#060a12", panel: "#0d1422", line: "#1e293b", text: "#e8ebf1", muted: "#9aa4b6", faint: "#6b7588", call: "#60a5fa", put: "#fcd34d" } as const;
 
 /** The wordmark at the footer's left, and the notice at its right after the data's source. */
@@ -33,6 +33,10 @@ export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   // PR #384: Mag 7 flow (/api/flow-tide?set=mag7), Structures (/api/flow/structures, the stored Schwab chain reads) and
   // Big orders (the Schwab flow record).
   "mag7-flow", "flow-structures", "flow-big-orders",
+  // PR #382: the 0DTE, Month and 3 Months boards' Schwab-only cards (trend, levels and odds, range, expiries' walls and
+  // max pain, the VIX strip and the years zoom from Schwab's daily closes), the ML lab and the forward cone.
+  ...["today", "month", "quarter"].flatMap((h) => ["trend", "levels", "range", "expiries", "strip"].map((k) => `models-${h}-${k}`)),
+  "models-ml-lab", "models-cone",
 ];
 /** Cards that read Schwab and another source, each naming every source it draws (the footer says all of them). */
 const MIXED: Record<string, string> = {
@@ -41,6 +45,8 @@ const MIXED: Record<string, string> = {
   "off-exchange": "Schwab and FINRA data",
   // The workspace price chart's overlays: FINRA's inferred levels and Schwab's sampled ones (chartOverlays.tsx).
   "price-chart": "Schwab and FINRA data",
+  // The Flow summary (R-W9) counts what Active flow reads: the Schwab-built records and FINRA's inferred levels.
+  "flow-summary": "Schwab and FINRA data",
   // The chart: overlays (FINRA), insider markers (SEC EDGAR), the earnings date (Nasdaq calendar), the news overlay.
   "chart-price": "Schwab, FINRA, SEC EDGAR, Nasdaq and news data",
   // One ticker: its read with the earnings date (/api/ticker-calendar, Nasdaq) and its off-exchange card (FINRA).
@@ -48,6 +54,9 @@ const MIXED: Record<string, string> = {
   // The model view's event band (/api/econ-week) and the week board's days list the week's releases.
   "models-view": SCHWAB_CAL,
   "models-week-days": SCHWAB_CAL,
+  // PR #382: each board's events card and its period cards (each step's event line) list the releases.
+  "models-today-events": SCHWAB_CAL, "models-month-events": SCHWAB_CAL, "models-quarter-events": SCHWAB_CAL,
+  "models-today-periods": SCHWAB_CAL, "models-month-periods": SCHWAB_CAL, "models-quarter-periods": SCHWAB_CAL,
   // Windows ahead: FOMC, CPI and jobs dates (/api/vol-calendar); release replay, setups and protocols read the tier-1 calendar.
   "outlook-windows": SCHWAB_CAL,
   // Price and time draws the next releases on its chart ("Next: Jobs report Jan 8 · CPI Jan 13", useOutlook's calendar).

@@ -14,23 +14,23 @@ const targets = { bull: 7300.12, base: 7249.12, bear: 7198.12 };
 
 test("each of the three odds is named for the close it is the odds of, at its path's own end", () => {
   const bull = closeOdds("bull", probs, targets);
-  assert.deepEqual([bull.pct, bull.label, bull.rangeText, bull.chip], [16, "BULL 16%", "7,300 or higher", "16% at or above"]);
+  assert.deepEqual([bull.pct, bull.label, bull.rangeText, bull.chip], [16, "UPPER 16%", "7,300 or higher", "16% at or above"]);
   const base = closeOdds("base", probs, targets);
   assert.deepEqual([base.pct, base.label, base.rangeText, base.chip], [68, "BASE 68%", "7,198 to 7,300", "68% in between"]);
   const bear = closeOdds("bear", probs, targets);
-  assert.deepEqual([bear.pct, bear.label, bear.rangeText, bear.chip], [16, "BEAR 16%", "7,198 or lower", "16% at or below"]);
+  assert.deepEqual([bear.pct, bear.label, bear.rangeText, bear.chip], [16, "LOWER 16%", "7,198 or lower", "16% at or below"]);
   assert.equal(bull.pct + base.pct + bear.pct, 100);
   assert.equal(closeOdds("bull", probs, { bull: 730.01, base: 724.9, bear: 719.8 }).rangeText, "730.01 or higher", "SPY keeps its cents");
 });
 
 test("without targets the odds still print, and no price is made up for them", () => {
-  assert.deepEqual([closeOdds("bull", probs, null).label, closeOdds("bull", probs, null).rangeText], ["BULL 16%", ""]);
+  assert.deepEqual([closeOdds("bull", probs, null).label, closeOdds("bull", probs, null).rangeText], ["UPPER 16%", ""]);
   assert.equal(closeOdds("base", probs, { bull: 7300 }).rangeText, "");
 });
 
 test("the note says there is one set of odds and what each is for, without calling any a forecast", () => {
   assert.match(ONE_ODDS_NOTE, /^One set of odds, each for the price its path ends at\./);
-  assert.match(ONE_ODDS_NOTE, /BULL: a close at or above the bull path's end, one expected move above the current price\./);
+  assert.match(ONE_ODDS_NOTE, /UPPER: a close at or above the upper path's end, one expected move above the current price\./);
   assert.match(ONE_ODDS_NOTE, /BASE: a close between the two, which is where an unchanged close lands\./);
   assert.match(ONE_ODDS_NOTE, /The levels on the chart are marked lines, not path ends\./);
   assert.doesNotMatch(ONE_ODDS_NOTE, /\bwill\b|forecast|halfway/);

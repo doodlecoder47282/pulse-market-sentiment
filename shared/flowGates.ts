@@ -56,3 +56,8 @@ export function emptyReason(symbol: string, g: FlowGates | null | undefined): st
 export function gateRule(g: Pick<FlowGates, "minVolume" | "minVolOi" | "maxDte">): string {
   return `Flagged at ${n(g.minVolume)} contracts or more today, volume at least ${g.minVolOi} times open interest (or a new strike), ${g.maxDte} days or less to expiry.`;
 }
+
+/** The gate in a few words, for a card's face (R-W2: the gate must be visible, not only in Details). */
+export function gateShort(g: Pick<FlowGates, "minVolume" | "minVolOi" | "maxDte"> = { minVolume: 100, minVolOi: 2, maxDte: 90 }): string {
+  return `Gate: ${n(g.minVolume)}+ contracts, ${g.minVolOi}x open interest, within ${g.maxDte} days.`;
+}
