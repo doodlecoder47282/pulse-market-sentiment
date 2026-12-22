@@ -1,0 +1,105 @@
+phone scan parts: C5
+PASS regime card words at 390px, word budget 40 per card, every Details closed: 9 cards, 238 words on the tab (61 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 12 words
+  ok    12 words   13 tokens  headroom  28  no Details  [regime-headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  ok    15 words   19 tokens  headroom  25  Details  [regime-read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation large-cap-led · early read 2:43 AM ET Details
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details · 7 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 weeks -0.80 σ Details · 11 names
+  ok    14 words   20 tokens  headroom  26  Details  [regime-axis-size] Small / Large Large-Cap-led −0.44σ early IWM +0.4% vs SPY +2.0% over 4 weeks -0.44 σ 1 catch-up Details · 9 names
+  ok    27 words   42 tokens  headroom  13  Details  [regime-canary] Canary Quiet outside regular hours read 2:43 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% — Crude (USO) 80.31 0% 0σ Dollar (UUP) 26.75 0% 0σ Credit (HYG/TLT) 0.8734 0% — Gold 
+  ok    28 words   35 tokens  headroom  12  Details  [regime-thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma last session read 4:00 PM ET on Dec 21, 2026 12 nearest expiries model call wall 7550 put wall 7300 flip 7455 Details
+  ok    24 words   27 tokens  headroom  16  Details  [order-flow] Signed tick volume · 1m (SPY proxy) last session · Sample 10h 45m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 432K) Details
+  outside cards: 61 words: Copy for AI Image Customize The four axes More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and the largest relative drawdowns More detail · seasonality research for any ticker Sea
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group   15 words  [this week's read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation large-cap-led · early read 2:43 AM ET Details
+  group   19 words  [axis risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details ·
+  group   19 words  [axis growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 na
+  group   19 words  [axis cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 wee
+  group   14 words  [axis size] Small / Large Large-Cap-led −0.44σ early IWM +0.4% vs SPY +2.0% over 4 weeks -0.44 σ 1 catch-up Details · 9 names
+  group   27 words  [canary] Canary Quiet outside regular hours read 2:43 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% — Cru
+  group   28 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma last session read 4:00 PM ET on Dec 21, 2026 12 nearest expiries mode
+  group   24 words  [order flow] Signed tick volume · 1m (SPY proxy) last session · Sample 10h 45m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 4
+  group  238 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize This week's read 4 weeks 13
+PASS regime every Details open at 390px: {"vw":390,"open":8,"toggles":8,"cards":[{"id":"regime-headline","right":378},{"id":"regime-read","right":378},{"id":"regime-axis-risk","right":378},{"id":"regime-axis-growth","right":378},{"id":"regime-axis-cyclical","right":378},{"id":"regime-axis-size","right":378},{"id":"regime-canary","right":378},{"id":"regime-thermal","right":378},{"id":"order-flow","right":378}],"overflowX":0,"past":[],"starved":[]}
+PASS regime Copy for AI at 390px: 19951 characters, 10 cards (4 axes for 4 on screen), missing [], buy/sell/take/will [], copied by copy-command (button reads "Copied"), clipboard not readable here
+PASS regime card words at 1232px, word budget 40 per card, every Details closed: 9 cards, 241 words on the tab (61 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 10 words
+  ok    12 words   13 tokens  headroom  28  no Details  [regime-headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  ok    15 words   19 tokens  headroom  25  Details  [regime-read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation large-cap-led · early read 2:43 AM ET Details
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details · 7 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 weeks -0.80 σ Details · 11 names
+  ok    14 words   20 tokens  headroom  26  Details  [regime-axis-size] Small / Large Large-Cap-led −0.44σ early IWM +0.4% vs SPY +2.0% over 4 weeks -0.44 σ 1 catch-up Details · 9 names
+  ok    30 words   45 tokens  headroom  10  Details  [regime-canary] Canary Quiet outside regular hours read 2:44 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% 0σ Crude (USO) 80.31 0% 0σ Dollar (UUP) 26.75 0% 0σ Credit (HYG/TLT) 0.8734 0% 0σ Gol
+  ok    28 words   35 tokens  headroom  12  Details  [regime-thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma last session read 4:00 PM ET on Dec 21, 2026 12 nearest expiries model call wall 7550 put wall 7300 flip 7455 Details
+  ok    24 words   27 tokens  headroom  16  Details  [order-flow] Signed tick volume · 1m (SPY proxy) last session · Sample 10h 45m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 432K) Details
+  outside cards: 61 words: Copy for AI Image Customize The four axes More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and the largest relative drawdowns More detail · seasonality research for any ticker Sea
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group   15 words  [this week's read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation large-cap-led · early read 2:43 AM ET Details
+  group   19 words  [axis risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details ·
+  group   19 words  [axis growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 na
+  group   19 words  [axis cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 wee
+  group   14 words  [axis size] Small / Large Large-Cap-led −0.44σ early IWM +0.4% vs SPY +2.0% over 4 weeks -0.44 σ 1 catch-up Details · 9 names
+  group   30 words  [canary] Canary Quiet outside regular hours read 2:44 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% 0σ Cr
+  group   28 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma last session read 4:00 PM ET on Dec 21, 2026 12 nearest expiries mode
+  group   24 words  [order flow] Signed tick volume · 1m (SPY proxy) last session · Sample 10h 45m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 4
+  group  241 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize This week's read 4 weeks 13
+PASS regime card words at 390px-worst, word budget 40 per card, every Details closed: 9 cards, 258 words on the tab (61 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 5 words (fixture applied {"regime":true,"canary":true,"thermal":true,"ofi":true})
+PASS regime Copy for AI at 390px-worst: 20570 characters, 10 cards, buy/sell/take/will []
+  ok    12 words   13 tokens  headroom  28  no Details  [regime-headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  ok    27 words   37 tokens  headroom  13  Details  [regime-read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation on the measured axes partial: 3 of 4 axes not read: 2 symbols stale: 3 symbols read 4:10 PM ET on Dec 21, 2026 Details
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details · 7 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 names
+  ok    19 words   28 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 weeks -0.80 σ Details · 11 names
+  ok    10 words   12 tokens  headroom  30  Details  [regime-axis-size] Small / Large Not read no price history 1 catch-up Details · 9 names
+  ok    35 words   48 tokens  headroom   5  Details  [regime-canary] Canary Divergence outside regular hours read 4:00 PM ET on Dec 21, 2026 0 composite z SPY 0% AUDJPY (FXA/FXY) not read — Copper/Gold (CPER/GLD) not read — Crude (USO) 80.31 0% 0σ div Dollar (UUP) 26.75 0% 0σ Credit (HYG/
+  ok    31 words   39 tokens  headroom   9  Details  [regime-thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma stale read 2:27 AM ET 12 nearest expiries model OI held from Dec 21, 2026 partial: 12 unpriced call wall 7550 put wall 7300 flip 7455 Details
+  ok    25 words   28 tokens  headroom  15  Details  [order-flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 2:43 AM ET line stops at a gap trend withheld: 3 of last 15 bars missing volume Details
+  outside cards: 61 words: Copy for AI Image Customize The four axes More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and the largest relative drawdowns More detail · seasonality research for any ticker Sea
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group   27 words  [this week's read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation on the measured axes partial: 3 of 4 axes not read: 2 symbols stale: 3 symbo
+  group   19 words  [axis risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details ·
+  group   19 words  [axis growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 na
+  group   19 words  [axis cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 wee
+  group   10 words  [axis size] Small / Large Not read no price history 1 catch-up Details · 9 names
+  group   35 words  [canary] Canary Divergence outside regular hours read 4:00 PM ET on Dec 21, 2026 0 composite z SPY 0% AUDJPY (FXA/FXY) not read — Copper/Gold (CPER/G
+  group   31 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma stale read 2:27 AM ET 12 nearest expiries model OI held from Dec 21, 
+  group   25 words  [order flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 2:43 AM ET line stops at a gap trend withheld: 3 of last 15 bars missing volume
+  group  258 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize This week's read 4 weeks 13
+PASS regime card words at 390px-worst-failed, word budget 40 per card, every Details closed: 5 cards, 63 words on the tab (5 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 23 words (fixture applied {"regime":true,"canary":true,"thermal":true,"ofi":true})
+PASS regime Copy for AI at 390px-worst-failed: 6334 characters, 6 cards, buy/sell/take/will []
+  ok    12 words   13 tokens  headroom  28  no Details  [regime-headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  ok     8 words    8 tokens  headroom  32  Details  [regime-read] regime data offline — rotation snapshot failed unavailable Details
+  ok     5 words    5 tokens  headroom  35  Details  [regime-canary] Canary unavailable snapshot unavailable Details
+  ok    16 words   16 tokens  headroom  24  Details  [regime-thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma heatmap unavailable unavailable Details
+  ok    17 words   17 tokens  headroom  23  Details  [order-flow] Signed tick volume · 1m (SPY proxy) request failed request failed; nothing shown in place of flow Details
+  outside cards: 5 words: Copy for AI Image Customize
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group    8 words  [this week's read] regime data offline — rotation snapshot failed unavailable Details
+  group    5 words  [canary] Canary unavailable snapshot unavailable Details
+  group   16 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma heatmap unavailable unavailable Details
+  group   17 words  [order flow] Signed tick volume · 1m (SPY proxy) request failed request failed; nothing shown in place of flow Details
+  group   63 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize regime data offline — rotat
+INFO regime card words at 390px-base, word budget 40 per card, every Details closed: 9 cards, 241 words on the tab (61 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 10 words
+  outside cards: 61 words: Copy for AI Image Customize The four axes More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and the largest relative drawdowns More detail · seasonality research for any ticker Sea
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group   15 words  [this week's read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation large-cap-led · early read 2:44 AM ET Details
+  group   19 words  [axis risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details ·
+  group   19 words  [axis growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 na
+  group   19 words  [axis cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 wee
+  group   14 words  [axis size] Small / Large Large-Cap-led −0.44σ early IWM +0.4% vs SPY +2.0% over 4 weeks -0.44 σ 1 catch-up Details · 9 names
+  group   30 words  [canary] Canary Quiet outside regular hours read 2:45 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% 0σ Cr
+  group   28 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma last session read 4:00 PM ET on Dec 21, 2026 12 nearest expiries mode
+  group   24 words  [order flow] Signed tick volume · 1m (SPY proxy) last session · Sample 10h 46m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 4
+  group  241 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize This week's read 4 weeks 13
+INFO regime card words at 390px-base-worst, word budget 40 per card, every Details closed: 9 cards, 258 words on the tab (61 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 5 words
+  outside cards: 61 words: Copy for AI Image Customize The four axes More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and the largest relative drawdowns More detail · seasonality research for any ticker Sea
+  group   12 words  [tab headline] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+  group   27 words  [this week's read] This week's read 4 weeks 13 weeks 52 weeks No dominant rotation on the measured axes partial: 3 of 4 axes not read: 2 symbols stale: 3 symbo
+  group   19 words  [axis risk] Risk-on / Risk-off Balanced +0.27σ early SPY +2.0% vs TLT +0.4% over 4 weeks + 0.31 σ HYG -2.1% vs LQD -2.1% over 4 weeks + 0.11 σ Details ·
+  group   19 words  [axis growth] Growth / Value Balanced −0.25σ early IWF +0.9% vs IWD +2.9% over 4 weeks -0.10 σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30 σ Details · 10 na
+  group   19 words  [axis cyclical] Cyclicals / Defensives Balanced +0.03σ early XLY+XLF+XLI +4.1% vs XLP+XLU+XLV +1.2% over 4 weeks + 0.85 σ CPER -3.6% vs GLD +2.3% over 4 wee
+  group   10 words  [axis size] Small / Large Not read no price history 1 catch-up Details · 9 names
+  group   35 words  [canary] Canary Divergence outside regular hours read 4:00 PM ET on Dec 21, 2026 0 composite z SPY 0% AUDJPY (FXA/FXY) not read — Copper/Gold (CPER/G
+  group   31 words  [thermal] Thermal · dealer exposure map grid 3D 2.5D GEX Vanna Charm Vomma Zomma stale read 2:28 AM ET 12 nearest expiries model OI held from Dec 21, 
+  group   25 words  [order flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 2:44 AM ET line stops at a gap trend withheld: 3 of last 15 bars missing volume
+  group  258 words  [whole tab] Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET. Copy for AI Image Customize This week's read 4 weeks 13

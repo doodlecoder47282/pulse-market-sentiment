@@ -1,0 +1,72 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Models. Copied at 2:38 AM ET on 2026-12-22. Cards: 3.
+
+## Opening re-read
+Read: Pre-market map before 9:35 AM ET Re-read starts 9:35 AM ET Ceiling 7,455 Floor none Turning point 7,447 Magnet 7,455 Levels: live map 2:37 AM ET In testing · not graded
+Read at: 2:37 AM ET
+Data state: before; before 9:35 AM ET; Re-read starts 9:35 AM ET
+Figures:
+- Ceiling: 7,455 [pre-market map]
+- Floor: none [pre-market map]
+- Turning point: 7,447 [pre-market map]
+- Magnet: 7,455 [pre-market map]
+Details (closed on screen):
+- Before 9:35 AM ET on Dec 22, 2026: the levels shown are the pre-market map. The re-read reads the map at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM ET, then locks the 10:00 map for the day.
+- The 0DTE map as read at 2:37 AM ET (expiry Dec 22, 2026): ceiling 7,455, floor none, turning point 7,447, magnet 7,455; the same map the Signals card and Heatseeker show.
+- No pre-market map was kept today (9:00 to 9:29 AM ET); the comparison, if shown, is against the map the Models tab reads now.
+- How the locked levels held is not graded here: the demo edition keeps no bars or record. In testing.
+- Demo edition: reads are kept in memory only, on sample data, and lost on restart.
+- Rule, levels: Ceiling (the call wall), floor (the put wall), turning point and magnet are the 0DTE map's own, from the same SPX chain gamma Heatseeker and the Signals card read. The re-read uses them as they are; it never moves or recomputes them.
+- Rule, marks: The map is read at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM Eastern on trading days (half days too). A mark not read within 4 minutes is missed and said so.
+- Rule, lock: The 10:00 AM read is locked as the day's map. When 10:00 was not read, the last good read before it is locked and the card says which.
+- Rule, wall-move threshold: After the lock the map is read every 5 minutes and is shown as moved only when the ceiling or the floor moves at least the wall-move threshold: the larger of 2 strikes and 0.3% of the price at the lock. Hand-set. A wall that appears or disappears also counts as moved. The moved read is then the map later reads are compared with.
+- Rule, ceiling contested: Ceiling contested: put volume since the open at the ceiling's strike is at least 1 times its call volume there and at least 1,000 contracts. Hand-set.
+- Rule, floor contested: Floor contested: call volume since the open at the floor's strike is at least 1 times its put volume there and at least 1,000 contracts. Hand-set.
+- Rule, flow level: Flow level: the strike within 2% of the price with the most option premium since the open in today's expiry (calls plus puts, volume times last price times 100, the flow code's measure), named when it holds at least $1,000,000 and at least 10% of the premium within that band. Hand-set.
+- Rule, vix up: VIX up 1 point or more since the prior close: wider ranges. Context only.
+- Rule, vix down: VIX down 1 point or more since the prior close: narrower ranges. Context only.
+- Rule, 10-year up: 10-year yield up 5 basis points or more since the prior close: rates rising. Context only.
+- Rule, 10-year down: 10-year yield down 5 basis points or more since the prior close: rates falling. Context only.
+- Rule, vix and 10-year: VIX is Schwab's $VIX quote and the 10-year yield Schwab's $TNX quote read by range: above 0 and up to 15 it is the yield in percent, above 15 and up to 150 it is ten times the yield and is divided by 10, and any other figure is not read. Each is shown with its quote time; a quote older than 15 minutes is shown as not current, and a quote with no time is shown as "time not stated"; neither raises a flag. Schwab is the only source.
+- Rule, stale: A read is stale when its chain was more than 5 minutes old when read or Schwab re-served it after a failed refresh. In the re-read window the card is stale when the newest read is more than 11 minutes old.
+- Rule, no score: No score: the flags are context beside the map's levels. Nothing is weighted, added together or turned into odds, and none of it says where the price goes.
+- Rule, record: Every read is kept with its time, levels, flags and inputs. The locked 10:00 levels are graded by the option-level record's touch rule against stored 1-minute bars; the re-read is in testing until that record has touches, and n is always shown.
+- Rules version 1 (2026-12-12).
+
+## Plans vs outcome (Today (0DTE))
+Read: No session graded yet
+Read at: time not stated
+Data state: kept in memory
+Figures:
+- Ours: hold line held: 0 of 0 · n=0
+Rules:
+- Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from 15 minutes after the monthly expiry's close until the next open; 3M from 15 minutes after a calendar quarter's last close until the next open. A window with no save is not graded.
+- Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than 0.2% of the level.
+- High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on.
+- Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds).
+- Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within 10 points of the start price is at the price and not graded.
+- Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within 10 points of the start price is not counted).
+- Each plan is graded once its window's last session has closed and Schwab's daily bar for it is in, on Schwab's daily $SPX bars (0DTE: the stored 1-minute bars from the minute after the save, else the day's bar, said so). Both plans of a window are graded by the same rules on the same bars.
+- Our past 0DTE plans are rebuilt only from rows stored by 9:45 AM ET that session (the morning map and the morning priced move); nothing later is used. Week, Month and 3M plans start from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+Details (closed on screen):
+- Every session of the Today (0DTE) view, ours (the Game plan saved at the start of the window) beside each pasted plan, graded by the same rules on the same bars. The face shows ours and at most 2 pasted sources, each by the first word of its name; the line "Hold held, all sessions" gives held of graded in the same column order. A plan pasted or edited after its window's first session opened is still graded and is marked late ("pasted after the window opened"). A window with no plan of ours says "Ours: not saved (no save in its slot)". Kept in memory only (sample edition).
+- Ours, 0 sessions graded: hold line held 0 of 0; close inside the inner range 0 of 0; close inside the outer range 0 of 0; high vs stated high n=0; low vs stated low n=0; close vs stated close n=0; breakout level reached 0 of 0; next level up reached 0 of 0; breakdown level reached 0 of 0; next level down reached 0 of 0; ladder levels reached n=0.
+- Past 0DTE plans rebuilt from rows stored by 9:45 AM ET each session: 0 on the last pass. Odds bands and unusual-volume areas were not stored then, so rebuilt plans state none.
+- No plan saved for this view yet.
+
+## Rotation chip (sector and style rotation, 4-week window)
+Read: Rotation: balanced
+Read at: 2:37 AM ET
+Figures:
+- Risk-on / Risk-off: z +0.27 (early)
+- Growth / Value: z -0.25 (early)
+- Cyclicals / Defensives: z +0.03 (early)
+- Small / Large: z -0.44 (early)
+Details (closed on screen):
+- Regime tab headline: No dominant rotation
+- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.
+- Balanced — no clear rotation on this axis.
+- Balanced — no clear rotation on this axis.
+- Balanced — no clear rotation on this axis.
+- An early-stage large-cap-led rotation: large caps leading — breadth narrowing to mega-cap.

@@ -1,0 +1,1863 @@
+{
+ "tradedesk-390": {
+  "width": 390,
+  "pushDown": 0,
+  "order": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "before": {
+   "chip": {
+    "top": 369.75,
+    "left": 12,
+    "width": 129,
+    "height": 22.5
+   },
+   "close": {
+    "top": 408.25,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "board": {
+    "top": 468.25,
+    "left": 12,
+    "width": 366,
+    "height": 1144
+   },
+   "charts": {
+    "top": 1628.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "rules": {
+    "top": 1702.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "map": {
+    "top": 1776.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "research": {
+    "top": 1850.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   }
+  },
+  "now": {
+   "chip": {
+    "top": 369.75,
+    "left": 12,
+    "width": 129,
+    "height": 22.5
+   },
+   "close": {
+    "top": 408.25,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "board": {
+    "top": 468.25,
+    "left": 12,
+    "width": 366,
+    "height": 1144
+   },
+   "charts": {
+    "top": 1628.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "rules": {
+    "top": 1702.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "map": {
+    "top": 1776.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "research": {
+    "top": 1850.25,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "open": {
+   "before": {
+    "chip": {
+     "top": 369.75,
+     "left": 12,
+     "width": 129,
+     "height": 22.5
+    },
+    "close": {
+     "top": 408.25,
+     "left": 12,
+     "width": 366,
+     "height": 44
+    },
+    "board": {
+     "top": 468.25,
+     "left": 12,
+     "width": 366,
+     "height": 1144
+    },
+    "charts": {
+     "top": 1628.25,
+     "left": 4,
+     "width": 382,
+     "height": 6426.72
+    },
+    "playbook": {
+     "top": 1940.75,
+     "left": 12,
+     "width": 366,
+     "height": 1797.16
+    },
+    "squeeze": {
+     "top": 3753.91,
+     "left": 12,
+     "width": 366,
+     "height": 465.5
+    },
+    "spx": {
+     "top": 4235.41,
+     "left": 12,
+     "width": 366,
+     "height": 752
+    },
+    "spy": {
+     "top": 5003.41,
+     "left": 12,
+     "width": 366,
+     "height": 752
+    },
+    "flow": {
+     "top": 5771.41,
+     "left": 12,
+     "width": 366,
+     "height": 321
+    },
+    "vix": {
+     "top": 6108.41,
+     "left": 12,
+     "width": 366,
+     "height": 731.5
+    },
+    "gamma": {
+     "top": 6878.41,
+     "left": 12,
+     "width": 366,
+     "height": 1168.56
+    },
+    "rules": {
+     "top": 8070.97,
+     "left": 4,
+     "width": 382,
+     "height": 1241.58
+    },
+    "protocols": {
+     "top": 8152.97,
+     "left": 12,
+     "width": 366,
+     "height": 561.63
+    },
+    "record": {
+     "top": 8738.59,
+     "left": 12,
+     "width": 366,
+     "height": 82.5
+    },
+    "setups": {
+     "top": 8845.09,
+     "left": 12,
+     "width": 366,
+     "height": 459.45
+    },
+    "map": {
+     "top": 9328.55,
+     "left": 4,
+     "width": 382,
+     "height": 2389.14
+    },
+    "odte": {
+     "top": 9410.55,
+     "left": 12,
+     "width": 366,
+     "height": 1062.89
+    },
+    "levels": {
+     "top": 10497.44,
+     "left": 12,
+     "width": 366,
+     "height": 1212.25
+    },
+    "research": {
+     "top": 11733.69,
+     "left": 4,
+     "width": 382,
+     "height": 2858.16
+    },
+    "events": {
+     "top": 11815.69,
+     "left": 12,
+     "width": 366,
+     "height": 1146.16
+    },
+    "regime": {
+     "top": 12985.84,
+     "left": 12,
+     "width": 366,
+     "height": 165.5
+    },
+    "edge": {
+     "top": 13175.34,
+     "left": 12,
+     "width": 366,
+     "height": 661.5
+    },
+    "sizer": {
+     "top": 13860.84,
+     "left": 12,
+     "width": 366,
+     "height": 723
+    }
+   },
+   "now": {
+    "chip": {
+     "top": 369.75,
+     "left": 12,
+     "width": 129,
+     "height": 22.5
+    },
+    "close": {
+     "top": 408.25,
+     "left": 12,
+     "width": 366,
+     "height": 44
+    },
+    "board": {
+     "top": 468.25,
+     "left": 12,
+     "width": 366,
+     "height": 1144
+    },
+    "charts": {
+     "top": 1628.25,
+     "left": 4,
+     "width": 382,
+     "height": 6426.72
+    },
+    "playbook": {
+     "top": 1940.75,
+     "left": 12,
+     "width": 366,
+     "height": 1797.16
+    },
+    "squeeze": {
+     "top": 3753.91,
+     "left": 12,
+     "width": 366,
+     "height": 465.5
+    },
+    "spx": {
+     "top": 4235.41,
+     "left": 12,
+     "width": 366,
+     "height": 752
+    },
+    "spy": {
+     "top": 5003.41,
+     "left": 12,
+     "width": 366,
+     "height": 752
+    },
+    "flow": {
+     "top": 5771.41,
+     "left": 12,
+     "width": 366,
+     "height": 321
+    },
+    "vix": {
+     "top": 6108.41,
+     "left": 12,
+     "width": 366,
+     "height": 731.5
+    },
+    "gamma": {
+     "top": 6878.41,
+     "left": 12,
+     "width": 366,
+     "height": 1168.56
+    },
+    "rules": {
+     "top": 8070.97,
+     "left": 4,
+     "width": 382,
+     "height": 1241.58
+    },
+    "protocols": {
+     "top": 8152.97,
+     "left": 12,
+     "width": 366,
+     "height": 561.63
+    },
+    "record": {
+     "top": 8738.59,
+     "left": 12,
+     "width": 366,
+     "height": 82.5
+    },
+    "setups": {
+     "top": 8845.09,
+     "left": 12,
+     "width": 366,
+     "height": 459.45
+    },
+    "map": {
+     "top": 9328.55,
+     "left": 4,
+     "width": 382,
+     "height": 2389.14
+    },
+    "odte": {
+     "top": 9410.55,
+     "left": 12,
+     "width": 366,
+     "height": 1062.89
+    },
+    "levels": {
+     "top": 10497.44,
+     "left": 12,
+     "width": 366,
+     "height": 1212.25
+    },
+    "research": {
+     "top": 11733.69,
+     "left": 4,
+     "width": 382,
+     "height": 2858.16
+    },
+    "events": {
+     "top": 11815.69,
+     "left": 12,
+     "width": 366,
+     "height": 1146.16
+    },
+    "regime": {
+     "top": 12985.84,
+     "left": 12,
+     "width": 366,
+     "height": 165.5
+    },
+    "edge": {
+     "top": 13175.34,
+     "left": 12,
+     "width": 366,
+     "height": 661.5
+    },
+    "sizer": {
+     "top": 13860.84,
+     "left": 12,
+     "width": 366,
+     "height": 723
+    }
+   },
+   "diffs": [],
+   "maxPx": 0,
+   "spanPx": 0,
+   "shift": 0
+  },
+  "faceWords": {
+   "desk-close": 6,
+   "desk-board": 290,
+   "desk-playbook": 370,
+   "desk-intraday": 57,
+   "order-flow": 31,
+   "desk-vix": 60,
+   "desk-gamma": 177,
+   "desk-protocols": 105,
+   "desk-level-record": 19,
+   "desk-setups": 65,
+   "desk-odte-map": 219,
+   "desk-chart-levels": 262,
+   "desk-events": 171,
+   "desk-regime-ahead": 25,
+   "desk-edge": 74,
+   "desk-sizer": 78
+  },
+  "keep": {
+   "before": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 120,
+    "sections": "1111"
+   },
+   "after": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 120,
+    "sections": "1111"
+   },
+   "bad": []
+  },
+  "copy": {
+   "words": 683,
+   "notRead": "- Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab\n- Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen\n- Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen\n- Signed tick volume (order flow): its section was closed, so its data was not read on this screen\n- VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen\n- Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen\n- Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen\n- Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen\n- Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen\n- 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen\n- Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen\n- Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen\n- Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen\n- Edge loop (the graded record of alerts and ",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": 0,
+  "zero": {
+   "readsCollapsed": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Level board Expand",
+   "btnW": 89,
+   "btnH": 44
+  },
+  "resetOrder": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-desk-close",
+    "words": 6,
+    "text": "Into the close from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 5,
+    "text": "Level board from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-playbook",
+    "words": 6,
+    "text": "Playbook and squeeze from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-intraday",
+    "words": 5,
+    "text": "Intraday charts from Trade Desk"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widget-controls-desk-vix",
+    "words": 5,
+    "text": "VIX chart from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-gamma",
+    "words": 5,
+    "text": "Gamma map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-protocols",
+    "words": 4,
+    "text": "Protocols from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-level-record",
+    "words": 5,
+    "text": "Level record from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-setups",
+    "words": 5,
+    "text": "Setup log from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-odte-map",
+    "words": 5,
+    "text": "0DTE map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-chart-levels",
+    "words": 6,
+    "text": "Your chart levels from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-events",
+    "words": 5,
+    "text": "Release replay from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-regime-ahead",
+    "words": 5,
+    "text": "Regime now from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-edge",
+    "words": 5,
+    "text": "Edge loop from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-sizer",
+    "words": 5,
+    "text": "Position sizer from Trade Desk"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 6,
+    "text": "Level board from Trade Desk , collapsed"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 251,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi"
+   },
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-desk-board",
+    "words": 3,
+    "text": "Level board Expand"
+   }
+  ],
+  "ok": true
+ },
+ "tradedesk-1024": {
+  "width": 1024,
+  "pushDown": 0,
+  "order": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "before": {
+   "chip": {
+    "top": 440.38,
+    "left": 30,
+    "width": 143,
+    "height": 25.25
+   },
+   "close": {
+    "top": 480.63,
+    "left": 30,
+    "width": 964,
+    "height": 25.25
+   },
+   "board": {
+    "top": 520.88,
+    "left": 30,
+    "width": 964,
+    "height": 651.52
+   },
+   "charts": {
+    "top": 1187.39,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "rules": {
+    "top": 1241.14,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "map": {
+    "top": 1294.89,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "research": {
+    "top": 1348.64,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   }
+  },
+  "now": {
+   "chip": {
+    "top": 440.38,
+    "left": 30,
+    "width": 143,
+    "height": 25.25
+   },
+   "close": {
+    "top": 480.63,
+    "left": 30,
+    "width": 964,
+    "height": 25.25
+   },
+   "board": {
+    "top": 520.88,
+    "left": 30,
+    "width": 964,
+    "height": 651.52
+   },
+   "charts": {
+    "top": 1187.39,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "rules": {
+    "top": 1241.14,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "map": {
+    "top": 1294.89,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "research": {
+    "top": 1348.64,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "open": {
+   "before": {
+    "chip": {
+     "top": 440.38,
+     "left": 30,
+     "width": 143,
+     "height": 25.25
+    },
+    "close": {
+     "top": 480.63,
+     "left": 30,
+     "width": 964,
+     "height": 25.25
+    },
+    "board": {
+     "top": 520.88,
+     "left": 30,
+     "width": 964,
+     "height": 651.52
+    },
+    "charts": {
+     "top": 1187.39,
+     "left": 22,
+     "width": 980,
+     "height": 4758.38
+    },
+    "playbook": {
+     "top": 1314.14,
+     "left": 30,
+     "width": 637.66,
+     "height": 1309.94
+    },
+    "squeeze": {
+     "top": 1314.14,
+     "left": 682.66,
+     "width": 311.34,
+     "height": 1309.94
+    },
+    "spx": {
+     "top": 2639.08,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "spy": {
+     "top": 3346.7,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "flow": {
+     "top": 4054.33,
+     "left": 30,
+     "width": 964,
+     "height": 254.88
+    },
+    "vix": {
+     "top": 4324.2,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "gamma": {
+     "top": 5057.08,
+     "left": 30,
+     "width": 964,
+     "height": 880.69
+    },
+    "rules": {
+     "top": 5960.77,
+     "left": 22,
+     "width": 980,
+     "height": 884.78
+    },
+    "protocols": {
+     "top": 6022.02,
+     "left": 30,
+     "width": 964,
+     "height": 438.44
+    },
+    "record": {
+     "top": 6482.95,
+     "left": 30,
+     "width": 964,
+     "height": 66.59
+    },
+    "setups": {
+     "top": 6572.05,
+     "left": 30,
+     "width": 964,
+     "height": 265.5
+    },
+    "map": {
+     "top": 6860.55,
+     "left": 22,
+     "width": 980,
+     "height": 1604.38
+    },
+    "odte": {
+     "top": 6921.8,
+     "left": 30,
+     "width": 964,
+     "height": 812
+    },
+    "levels": {
+     "top": 7756.3,
+     "left": 30,
+     "width": 964,
+     "height": 700.63
+    },
+    "research": {
+     "top": 8479.92,
+     "left": 22,
+     "width": 980,
+     "height": 1687.06
+    },
+    "events": {
+     "top": 8541.17,
+     "left": 30,
+     "width": 964,
+     "height": 661.75
+    },
+    "regime": {
+     "top": 9225.42,
+     "left": 30,
+     "width": 964,
+     "height": 126.22
+    },
+    "edge": {
+     "top": 9374.14,
+     "left": 30,
+     "width": 964,
+     "height": 383.75
+    },
+    "sizer": {
+     "top": 9780.39,
+     "left": 30,
+     "width": 964,
+     "height": 378.59
+    }
+   },
+   "now": {
+    "chip": {
+     "top": 440.38,
+     "left": 30,
+     "width": 143,
+     "height": 25.25
+    },
+    "close": {
+     "top": 480.63,
+     "left": 30,
+     "width": 964,
+     "height": 25.25
+    },
+    "board": {
+     "top": 520.88,
+     "left": 30,
+     "width": 964,
+     "height": 651.52
+    },
+    "charts": {
+     "top": 1187.39,
+     "left": 22,
+     "width": 980,
+     "height": 4758.38
+    },
+    "playbook": {
+     "top": 1314.14,
+     "left": 30,
+     "width": 637.66,
+     "height": 1309.94
+    },
+    "squeeze": {
+     "top": 1314.14,
+     "left": 682.66,
+     "width": 311.34,
+     "height": 1309.94
+    },
+    "spx": {
+     "top": 2639.08,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "spy": {
+     "top": 3346.7,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "flow": {
+     "top": 4054.33,
+     "left": 30,
+     "width": 964,
+     "height": 254.88
+    },
+    "vix": {
+     "top": 4324.2,
+     "left": 30,
+     "width": 964,
+     "height": 692.63
+    },
+    "gamma": {
+     "top": 5057.08,
+     "left": 30,
+     "width": 964,
+     "height": 880.69
+    },
+    "rules": {
+     "top": 5960.77,
+     "left": 22,
+     "width": 980,
+     "height": 884.78
+    },
+    "protocols": {
+     "top": 6022.02,
+     "left": 30,
+     "width": 964,
+     "height": 438.44
+    },
+    "record": {
+     "top": 6482.95,
+     "left": 30,
+     "width": 964,
+     "height": 66.59
+    },
+    "setups": {
+     "top": 6572.05,
+     "left": 30,
+     "width": 964,
+     "height": 265.5
+    },
+    "map": {
+     "top": 6860.55,
+     "left": 22,
+     "width": 980,
+     "height": 1604.38
+    },
+    "odte": {
+     "top": 6921.8,
+     "left": 30,
+     "width": 964,
+     "height": 812
+    },
+    "levels": {
+     "top": 7756.3,
+     "left": 30,
+     "width": 964,
+     "height": 700.63
+    },
+    "research": {
+     "top": 8479.92,
+     "left": 22,
+     "width": 980,
+     "height": 1687.06
+    },
+    "events": {
+     "top": 8541.17,
+     "left": 30,
+     "width": 964,
+     "height": 661.75
+    },
+    "regime": {
+     "top": 9225.42,
+     "left": 30,
+     "width": 964,
+     "height": 126.22
+    },
+    "edge": {
+     "top": 9374.14,
+     "left": 30,
+     "width": 964,
+     "height": 383.75
+    },
+    "sizer": {
+     "top": 9780.39,
+     "left": 30,
+     "width": 964,
+     "height": 378.59
+    }
+   },
+   "diffs": [],
+   "maxPx": 0,
+   "spanPx": 0,
+   "shift": 0
+  },
+  "faceWords": {
+   "desk-close": 6,
+   "desk-board": 289,
+   "desk-playbook": 370,
+   "desk-intraday": 57,
+   "order-flow": 31,
+   "desk-vix": 60,
+   "desk-gamma": 172,
+   "desk-protocols": 105,
+   "desk-level-record": 19,
+   "desk-setups": 65,
+   "desk-odte-map": 219,
+   "desk-chart-levels": 262,
+   "desk-events": 171,
+   "desk-regime-ahead": 25,
+   "desk-edge": 74,
+   "desk-sizer": 78
+  },
+  "keep": {
+   "before": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 0,
+    "sections": "1111"
+   },
+   "after": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 0,
+    "sections": "1111"
+   },
+   "bad": []
+  },
+  "orderAcrossClasses": {
+   "390": "desk-board,desk-close,desk-playbook,desk-intraday,order-flow,desk-vix,desk-gamma,desk-protocols,desk-level-record,desk-setups,desk-odte-map,desk-chart-levels,desk-events,desk-regime-ahead,desk-edge,desk-sizer",
+   "1920": "desk-board,desk-close,desk-playbook,desk-intraday,order-flow,desk-vix,desk-gamma,desk-protocols,desk-level-record,desk-setups,desk-odte-map,desk-chart-levels,desk-events,desk-regime-ahead,desk-edge,desk-sizer"
+  },
+  "copy": {
+   "words": 683,
+   "notRead": "- Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab\n- Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen\n- Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen\n- Signed tick volume (order flow): its section was closed, so its data was not read on this screen\n- VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen\n- Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen\n- Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen\n- Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen\n- Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen\n- 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen\n- Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen\n- Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen\n- Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen\n- Edge loop (the graded record of alerts and ",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": 0,
+  "zero": {
+   "readsCollapsed": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Level board Expand",
+   "btnW": 92,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-desk-close",
+    "words": 6,
+    "text": "Into the close from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 5,
+    "text": "Level board from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-playbook",
+    "words": 6,
+    "text": "Playbook and squeeze from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-intraday",
+    "words": 5,
+    "text": "Intraday charts from Trade Desk"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widget-controls-desk-vix",
+    "words": 5,
+    "text": "VIX chart from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-gamma",
+    "words": 5,
+    "text": "Gamma map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-protocols",
+    "words": 4,
+    "text": "Protocols from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-level-record",
+    "words": 5,
+    "text": "Level record from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-setups",
+    "words": 5,
+    "text": "Setup log from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-odte-map",
+    "words": 5,
+    "text": "0DTE map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-chart-levels",
+    "words": 6,
+    "text": "Your chart levels from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-events",
+    "words": 5,
+    "text": "Release replay from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-regime-ahead",
+    "words": 5,
+    "text": "Regime now from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-edge",
+    "words": 5,
+    "text": "Edge loop from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-sizer",
+    "words": 5,
+    "text": "Position sizer from Trade Desk"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 6,
+    "text": "Level board from Trade Desk , collapsed"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 251,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi"
+   },
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-desk-board",
+    "words": 3,
+    "text": "Level board Expand"
+   }
+  ],
+  "ok": true
+ },
+ "tradedesk-1920": {
+  "width": 1920,
+  "pushDown": 0,
+  "order": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "before": {
+   "chip": {
+    "top": 463.56,
+    "left": 42.5,
+    "width": 147,
+    "height": 25.75
+   },
+   "close": {
+    "top": 510.56,
+    "left": 42.5,
+    "width": 1835,
+    "height": 25.75
+   },
+   "board": {
+    "top": 557.56,
+    "left": 42.5,
+    "width": 1835,
+    "height": 575.89
+   },
+   "charts": {
+    "top": 1154.7,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "rules": {
+    "top": 1217.45,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "map": {
+    "top": 1280.2,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "research": {
+    "top": 1342.95,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   }
+  },
+  "now": {
+   "chip": {
+    "top": 463.56,
+    "left": 42.5,
+    "width": 147,
+    "height": 25.75
+   },
+   "close": {
+    "top": 510.56,
+    "left": 42.5,
+    "width": 1835,
+    "height": 25.75
+   },
+   "board": {
+    "top": 557.56,
+    "left": 42.5,
+    "width": 1835,
+    "height": 575.89
+   },
+   "charts": {
+    "top": 1154.7,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "rules": {
+    "top": 1217.45,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "map": {
+    "top": 1280.2,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   },
+   "research": {
+    "top": 1342.95,
+    "left": 42.5,
+    "width": 1835,
+    "height": 41.5
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "open": {
+   "before": {
+    "chip": {
+     "top": 463.56,
+     "left": 42.5,
+     "width": 147,
+     "height": 25.75
+    },
+    "close": {
+     "top": 510.56,
+     "left": 42.5,
+     "width": 1835,
+     "height": 25.75
+    },
+    "board": {
+     "top": 557.56,
+     "left": 42.5,
+     "width": 1835,
+     "height": 575.89
+    },
+    "charts": {
+     "top": 1154.7,
+     "left": 34.5,
+     "width": 1835,
+     "height": 3927.97
+    },
+    "playbook": {
+     "top": 1296.45,
+     "left": 42.5,
+     "width": 1207,
+     "height": 1110.91
+    },
+    "squeeze": {
+     "top": 1296.45,
+     "left": 1266.5,
+     "width": 595,
+     "height": 1110.91
+    },
+    "spx": {
+     "top": 2428.61,
+     "left": 42.5,
+     "width": 1819,
+     "height": 486.13
+    },
+    "spy": {
+     "top": 2935.98,
+     "left": 42.5,
+     "width": 1819,
+     "height": 486.13
+    },
+    "flow": {
+     "top": 3443.36,
+     "left": 42.5,
+     "width": 1819,
+     "height": 233.13
+    },
+    "vix": {
+     "top": 3697.73,
+     "left": 42.5,
+     "width": 1819,
+     "height": 466.63
+    },
+    "gamma": {
+     "top": 4211.36,
+     "left": 42.5,
+     "width": 1819,
+     "height": 863.31
+    },
+    "rules": {
+     "top": 5103.92,
+     "left": 34.5,
+     "width": 1835,
+     "height": 937
+    },
+    "protocols": {
+     "top": 5170.92,
+     "left": 42.5,
+     "width": 1819,
+     "height": 469
+    },
+    "record": {
+     "top": 5661.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 70.75
+    },
+    "setups": {
+     "top": 5753.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 279.75
+    },
+    "map": {
+     "top": 6062.17,
+     "left": 34.5,
+     "width": 1835,
+     "height": 969.5
+    },
+    "odte": {
+     "top": 6129.17,
+     "left": 42.5,
+     "width": 896.75,
+     "height": 894.5
+    },
+    "levels": {
+     "top": 6129.17,
+     "left": 964.75,
+     "width": 896.75,
+     "height": 850.88
+    },
+    "research": {
+     "top": 7052.92,
+     "left": 34.5,
+     "width": 1835,
+     "height": 1263.88
+    },
+    "events": {
+     "top": 7119.92,
+     "left": 42.5,
+     "width": 1819,
+     "height": 574
+    },
+    "regime": {
+     "top": 7715.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 136.63
+    },
+    "edge": {
+     "top": 7873.05,
+     "left": 42.5,
+     "width": 896.75,
+     "height": 415.5
+    },
+    "sizer": {
+     "top": 7873.05,
+     "left": 964.75,
+     "width": 896.75,
+     "height": 435.75
+    }
+   },
+   "now": {
+    "chip": {
+     "top": 463.56,
+     "left": 42.5,
+     "width": 147,
+     "height": 25.75
+    },
+    "close": {
+     "top": 510.56,
+     "left": 42.5,
+     "width": 1835,
+     "height": 25.75
+    },
+    "board": {
+     "top": 557.56,
+     "left": 42.5,
+     "width": 1835,
+     "height": 575.89
+    },
+    "charts": {
+     "top": 1154.7,
+     "left": 34.5,
+     "width": 1835,
+     "height": 3927.97
+    },
+    "playbook": {
+     "top": 1296.45,
+     "left": 42.5,
+     "width": 1207,
+     "height": 1110.91
+    },
+    "squeeze": {
+     "top": 1296.45,
+     "left": 1266.5,
+     "width": 595,
+     "height": 1110.91
+    },
+    "spx": {
+     "top": 2428.61,
+     "left": 42.5,
+     "width": 1819,
+     "height": 486.13
+    },
+    "spy": {
+     "top": 2935.98,
+     "left": 42.5,
+     "width": 1819,
+     "height": 486.13
+    },
+    "flow": {
+     "top": 3443.36,
+     "left": 42.5,
+     "width": 1819,
+     "height": 233.13
+    },
+    "vix": {
+     "top": 3697.73,
+     "left": 42.5,
+     "width": 1819,
+     "height": 466.63
+    },
+    "gamma": {
+     "top": 4211.36,
+     "left": 42.5,
+     "width": 1819,
+     "height": 863.31
+    },
+    "rules": {
+     "top": 5103.92,
+     "left": 34.5,
+     "width": 1835,
+     "height": 937
+    },
+    "protocols": {
+     "top": 5170.92,
+     "left": 42.5,
+     "width": 1819,
+     "height": 469
+    },
+    "record": {
+     "top": 5661.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 70.75
+    },
+    "setups": {
+     "top": 5753.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 279.75
+    },
+    "map": {
+     "top": 6062.17,
+     "left": 34.5,
+     "width": 1835,
+     "height": 969.5
+    },
+    "odte": {
+     "top": 6129.17,
+     "left": 42.5,
+     "width": 896.75,
+     "height": 894.5
+    },
+    "levels": {
+     "top": 6129.17,
+     "left": 964.75,
+     "width": 896.75,
+     "height": 850.88
+    },
+    "research": {
+     "top": 7052.92,
+     "left": 34.5,
+     "width": 1835,
+     "height": 1263.88
+    },
+    "events": {
+     "top": 7119.92,
+     "left": 42.5,
+     "width": 1819,
+     "height": 574
+    },
+    "regime": {
+     "top": 7715.17,
+     "left": 42.5,
+     "width": 1819,
+     "height": 136.63
+    },
+    "edge": {
+     "top": 7873.05,
+     "left": 42.5,
+     "width": 896.75,
+     "height": 415.5
+    },
+    "sizer": {
+     "top": 7873.05,
+     "left": 964.75,
+     "width": 896.75,
+     "height": 435.75
+    }
+   },
+   "diffs": [],
+   "maxPx": 0,
+   "spanPx": 0,
+   "shift": 0
+  },
+  "faceWords": {
+   "desk-close": 6,
+   "desk-board": 289,
+   "desk-playbook": 370,
+   "desk-intraday": 57,
+   "order-flow": 31,
+   "desk-vix": 60,
+   "desk-gamma": 172,
+   "desk-protocols": 105,
+   "desk-level-record": 19,
+   "desk-setups": 65,
+   "desk-odte-map": 219,
+   "desk-chart-levels": 262,
+   "desk-events": 171,
+   "desk-regime-ahead": 25,
+   "desk-edge": 74,
+   "desk-sizer": 78
+  },
+  "keep": {
+   "before": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 0,
+    "sections": "1111"
+   },
+   "after": {
+    "window5d": true,
+    "pivotsFib": true,
+    "fibLegend": true,
+    "unitsPt": true,
+    "boardOpen": 1,
+    "draft": "7686, 7643",
+    "account": "31000",
+    "tableLeft": 0,
+    "sections": "1111"
+   },
+   "bad": []
+  },
+  "copy": {
+   "words": 683,
+   "notRead": "- Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab\n- Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen\n- Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen\n- Signed tick volume (order flow): its section was closed, so its data was not read on this screen\n- VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen\n- Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen\n- Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen\n- Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen\n- Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen\n- 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen\n- Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen\n- Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen\n- Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen\n- Edge loop (the graded record of alerts and ",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": 0,
+  "zero": {
+   "readsCollapsed": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Level board Expand",
+   "btnW": 98,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "desk-close",
+   "desk-board",
+   "desk-playbook",
+   "desk-intraday",
+   "order-flow",
+   "desk-vix",
+   "desk-gamma",
+   "desk-protocols",
+   "desk-level-record",
+   "desk-setups",
+   "desk-odte-map",
+   "desk-chart-levels",
+   "desk-events",
+   "desk-regime-ahead",
+   "desk-edge",
+   "desk-sizer"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-desk-close",
+    "words": 6,
+    "text": "Into the close from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 5,
+    "text": "Level board from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-playbook",
+    "words": 6,
+    "text": "Playbook and squeeze from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-intraday",
+    "words": 5,
+    "text": "Intraday charts from Trade Desk"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widget-controls-desk-vix",
+    "words": 5,
+    "text": "VIX chart from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-gamma",
+    "words": 5,
+    "text": "Gamma map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-protocols",
+    "words": 4,
+    "text": "Protocols from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-level-record",
+    "words": 5,
+    "text": "Level record from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-setups",
+    "words": 5,
+    "text": "Setup log from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-odte-map",
+    "words": 5,
+    "text": "0DTE map from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-chart-levels",
+    "words": 6,
+    "text": "Your chart levels from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-events",
+    "words": 5,
+    "text": "Release replay from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-regime-ahead",
+    "words": 5,
+    "text": "Regime now from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-edge",
+    "words": 5,
+    "text": "Edge loop from Trade Desk"
+   },
+   {
+    "id": "widget-controls-desk-sizer",
+    "words": 5,
+    "text": "Position sizer from Trade Desk"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-desk-board",
+    "words": 6,
+    "text": "Level board from Trade Desk , collapsed"
+   },
+   {
+    "id": "widgets-addbox-tradedesk",
+    "words": 251,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi"
+   },
+   {
+    "id": "widgets-toolbar-tradedesk",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-desk-board",
+    "words": 3,
+    "text": "Level board Expand"
+   }
+  ],
+  "ok": true
+ },
+ "board-390": {
+  "key": "desk-odte-map",
+  "resText": "0DTE map is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmxyengoh",
+   "has": 1,
+   "ticker": "",
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "spot 7,446",
+  "scope": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 16,
+  "ok": true
+ },
+ "board-1024": {
+  "key": "desk-events",
+  "resText": "Release replay is on Confluence for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-confluence",
+   "has": 1,
+   "ticker": "",
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "14",
+  "scope": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ },
+ "board-1920": {
+  "key": "desk-setups",
+  "resText": "Setup log is on Flow for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-flow",
+   "has": 1,
+   "ticker": "",
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "6",
+  "scope": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ },
+ "link-heatseeker-collapsed": {
+  "setOk": true,
+  "clicked": true,
+  "said": "the card was expanded (collapsed now false), drawn true, its section open true, in view true (top 268 px), no notice (0)",
+  "ok": true
+ },
+ "link-heatseeker-hidden": {
+  "setOk": true,
+  "clicked": true,
+  "said": "the tab says \"Path to the close is hidden on the Heatseeker tab. Turn it on in Customize.\" (15 words, 14 px), the card still hidden true, overflowX 0",
+  "ok": true
+ },
+ "link-tradedesk-collapsed": {
+  "setOk": true,
+  "clicked": true,
+  "said": "the card was expanded (collapsed now false), drawn true, its section open true, in view true (top 7 px), no notice (0)",
+  "ok": true
+ },
+ "link-tradedesk-hidden": {
+  "setOk": true,
+  "clicked": true,
+  "said": "the tab says \"0DTE map is hidden on the Trade Desk tab. Turn it on in Customize.\" (14 words, 14 px), the card still hidden true, overflowX 0",
+  "ok": true
+ }
+}

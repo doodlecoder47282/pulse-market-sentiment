@@ -1,0 +1,333 @@
+{
+ "live": {
+  "longTaskMs": 4493,
+  "longTasks": 21,
+  "maxTaskMs": 773,
+  "mut": {},
+  "added": {},
+  "forced": {},
+  "rows": {
+   "grid": 148,
+   "tracker": 80
+  },
+  "nodes": 5851,
+  "polls": {
+   "heat": 6,
+   "tracker": 9,
+   "api": 31
+  },
+  "cdp": {
+   "taskMs": 6685,
+   "scriptMs": 1217,
+   "layoutMs": 692,
+   "styleMs": 2112,
+   "layouts": 15,
+   "styles": 212
+  }
+ },
+ "closed": {
+  "longTaskMs": 2140,
+  "longTasks": 12,
+  "maxTaskMs": 584,
+  "mut": null,
+  "added": null,
+  "forced": null,
+  "rows": {
+   "grid": 147,
+   "tracker": 0
+  },
+  "nodes": 2817,
+  "polls": {
+   "heat": 6,
+   "tracker": 0,
+   "api": 15
+  },
+  "cdp": {
+   "taskMs": 3355,
+   "scriptMs": 613,
+   "layoutMs": 365,
+   "styleMs": 1188,
+   "layouts": 8,
+   "styles": 157
+  }
+ },
+ "open": {
+  "longTaskMs": 2332,
+  "longTasks": 11,
+  "maxTaskMs": 550,
+  "mut": {},
+  "added": {},
+  "forced": {},
+  "rows": {
+   "grid": 148,
+   "tracker": 0
+  },
+  "nodes": 3275,
+  "polls": {
+   "heat": 5,
+   "tracker": 10,
+   "api": 24
+  },
+  "cdp": {
+   "taskMs": 4196,
+   "scriptMs": 679,
+   "layoutMs": 425,
+   "styleMs": 1307,
+   "layouts": 10,
+   "styles": 238
+  }
+ },
+ "clicks": [
+  {
+   "go": {
+    "clickMs": 535,
+    "shownMs": 642,
+    "error": null
+   },
+   "back": {
+    "clickMs": 1136,
+    "shownMs": 1193,
+    "error": null
+   }
+  },
+  {
+   "go": {
+    "clickMs": 399,
+    "shownMs": 439,
+    "error": null
+   },
+   "back": {
+    "clickMs": 1045,
+    "shownMs": 2682,
+    "error": null
+   }
+  },
+  {
+   "go": {
+    "clickMs": 455,
+    "shownMs": 523,
+    "error": null
+   },
+   "back": {
+    "clickMs": 1422,
+    "shownMs": 1497,
+    "error": null
+   }
+  }
+ ],
+ "toHeat": {
+  "clickMs": 326,
+  "shownMs": 506,
+  "error": null
+ },
+ "closedClick": {
+  "go": {
+   "clickMs": 476,
+   "shownMs": 568,
+   "error": null
+  },
+  "back": {
+   "clickMs": 2351,
+   "shownMs": 2702,
+   "error": null
+  }
+ },
+ "profile": {
+  "forced": [],
+  "files": [
+   "((idle)) 8303 ms",
+   "((program)) 1342 ms",
+   "vendor-DEQGm0ZY.js 168 ms",
+   "index-6WzEOycU.js 68 ms",
+   "((garbage collector)) 46 ms",
+   "Heatseeker-CN4Sys-3.js 35 ms",
+   "(fetch) 19 ms",
+   "vendor-icons-taIaLqwo.js 5 ms",
+   "HeatLiveCards-C8Lwz1lm.js 4 ms",
+   "(setAttribute) 4 ms",
+   "(postMessage) 2 ms",
+   "(setTimeout) 2 ms"
+  ],
+  "top": [
+   {
+    "ms": 8303,
+    "fn": "(idle) ((idle)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 1342,
+    "fn": "(program) ((program)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 46,
+    "fn": "(garbage collector) ((garbage collector)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 23,
+    "fn": "qr index-6WzEOycU.js:7:120898",
+    "code": "unavailable:\"unavailable\"},qr=e=>new Date(e).toLocaleString(\"en-US\",{timeZone:\"America/New_York\",month:\"short\",day:\"numeric\",hour:\"numeric\","
+   },
+   {
+    "ms": 19,
+    "fn": "fetch (fetch):0:0",
+    "code": ""
+   },
+   {
+    "ms": 16,
+    "fn": "Gw vendor-DEQGm0ZY.js:8:44112",
+    "code": "(a),Kw(s,c)}var Gw;Gw=function(s,a,c){if(s!==null)if(s.memoizedProps!==a.pendingProps||Ce.current)Pe=!0;else{if((s.lanes&c)===0&&(a.flags&12"
+   },
+   {
+    "ms": 15,
+    "fn": "IR vendor-DEQGm0ZY.js:8:14742",
+    "code": "d,s.childLanes=c,a}function IR(s,a,c){var d=a.pendingProps;switch($c(a),a.tag){case 2:case 16:case 15:case 0:case 11:case 7:case 8:case 12:c"
+   },
+   {
+    "ms": 14,
+    "fn": "fe index-6WzEOycU.js:7:253",
+    "code": "digit\",hour12:!0});function fe(e,s){const a=typeof e==\"string\"?Date.parse(e):e;return a==null||!Number.isFinite(a)?\"\":(s?.seconds?Lp:Pp).for"
+   },
+   {
+    "ms": 14,
+    "fn": "wE vendor-DEQGm0ZY.js:8:66490",
+    "code": "ype.hasOwnProperty;function wE(e,t,n=0){if(e===t)return e;if(n>500)return t;const r=b1(e)&&b1(t);if(!r&&!(vg(e)&&vg(t)))return t;const o=(r?"
+   },
+   {
+    "ms": 13,
+    "fn": "Pw vendor-DEQGm0ZY.js:8:12590",
+    "code": "}},_h=function(){},Pw=function(s,a,c,d){var v=s.memoizedProps;if(v!==d){s=a.stateNode,zr(vn.current);var w=null;switch(c){case\"input\":v=Pt(s"
+   },
+   {
+    "ms": 10,
+    "fn": "vy vendor-DEQGm0ZY.js:5:7500",
+    "code": "\"+a).trim():a+\"px\"}function vy(s,a){s=s.style;for(var c in a)if(a.hasOwnProperty(c)){var d=c.indexOf(\"--\")===0,v=gy(c,a[c],d);c===\"float\"&&("
+   },
+   {
+    "ms": 7,
+    "fn": "xe index-6WzEOycU.js:2:16615",
+    "code": "Thu:4,Fri:5,Sat:6};function xe(e=Date.now()){const s=$p.formatToParts(new Date(e)),a=i=>s.find(l=>l.type===i)?.value??\"\",n=parseInt(a(\"hour\""
+   },
+   {
+    "ms": 6,
+    "fn": "Iw vendor-DEQGm0ZY.js:8:27695",
+    "code": "w(a,s),a=a.sibling}function Iw(s,a){var c=s.alternate,d=s.flags;switch(s.tag){case 0:case 11:case 14:case 15:if(an(a,s),wn(s),d&4){try{io(3,"
+   },
+   {
+    "ms": 6,
+    "fn": "ph vendor-DEQGm0ZY.js:8:3093",
+    "code": ",a.flags|=2097152)}function ph(s,a,c,d,v){var w=Ee(c)?Lr:pe.current;return w=Ti(a,w),Li(a,v),c=ih(s,a,c,d,w,v),d=sh(),s!==null&&!Pe?(a.updat"
+   },
+   {
+    "ms": 6,
+    "fn": "u vendor-DEQGm0ZY.js:1:7701",
+    "code": "elf:!0,__source:!0};function u(l,h,f){var p,m={},g=null,b=null;f!==void 0&&(g=\"\"+f),h.key!==void 0&&(g=\"\"+h.key),h.ref!==void 0&&(b=h.ref);f"
+   },
+   {
+    "ms": 6,
+    "fn": "Ds Heatseeker-CN4Sys-3.js:1:61938",
+    "code": "eturn Q.set(d,c),c}function Ds({callGex:a,putGex:t,max:s,symbol:r,strike:o,expiry:n,dayKey:d}){const i=a-t,c=s>0?Math.min(a/s*100,100):0,l=s"
+   },
+   {
+    "ms": 5,
+    "fn": "fs Heatseeker-CN4Sys-3.js:1:38831",
+    "code": ".jsx(a,{m:t}):null}function fs({m:a}){const{strikes:t,spot:s,expiry:r,dte:o,symbol:n,tickTime:d,isNearestExpiry:i,effectiveLevels:c,visibleL"
+   },
+   {
+    "ms": 5,
+    "fn": "(anon) Heatseeker-CN4Sys-3.js:1:48628",
+    "code": "a,charm:f.netCharm})),[t]),p=(()=>{const f=c-i,y=Math.max(240,Math.min(typeof window<\"u\"?window.innerWidth:1200,1500)-150),k=Wt([s,...l.map("
+   },
+   {
+    "ms": 4,
+    "fn": "ps index-6WzEOycU.js:7:51911",
+    "code": "s:n,notLoaded:[]})}function ps(e){const s=f.useContext(ea),a=f.useContext(Nc),n=f.useContext($c),r=e&&a?{...e,id:`${a.prefix}:${e.id}`,title"
+   },
+   {
+    "ms": 4,
+    "fn": "Fs Heatseeker-CN4Sys-3.js:1:61744",
+    "code": "merica/New_York\"})}function Fs(a,t,s,r,o=Date.now(),n=Ce()){const d=`${n}|${a}|${r??\"nearest\"}|${t}`,i=Q.get(d);if(i)return i;Q.size>=Es&&Q."
+   },
+   {
+    "ms": 4,
+    "fn": "Ww vendor-DEQGm0ZY.js:8:40043",
+    "code": "ull&&!pk();)Ww(Qt)}function Ww(s){var a=Gw(s.alternate,s,Fe);s.memoizedProps=s.pendingProps,a===null?Hw(s):Qt=a,Ch.current=null}function Hw("
+   },
+   {
+    "ms": 4,
+    "fn": "at vendor-DEQGm0ZY.js:6:8997",
+    "code": "(O,et)}return null}function at(L,O,j,et){for(var ct=null,ft=null,dt=O,mt=O=0,ie=null;dt!==null&&mt<j.length;mt++){dt.index>mt?(ie=dt,dt=null"
+   },
+   {
+    "ms": 4,
+    "fn": "setAttribute (setAttribute):0:0",
+    "code": ""
+   },
+   {
+    "ms": 3,
+    "fn": "(anon) index-6WzEOycU.js:2:24543",
+    "code": "er(s=>typeof s==\"string\").map(s=>s.replace(/\\s+/g,\" \").trim()).filter(s=>s.length>0)}const Op=[\"Context copied from the Batcave market termi"
+   },
+   {
+    "ms": 3,
+    "fn": "$R vendor-DEQGm0ZY.js:8:39962",
+    "code": "rn re=null,ue=0,Zt}function $R(){for(;Qt!==null;)Ww(Qt)}function BR(){for(;Qt!==null&&!pk();)Ww(Qt)}function Ww(s){var a=Gw(s.alternate,s,Fe"
+   }
+  ]
+ },
+ "tracker": {
+  "server": 39,
+  "fixture": 1
+ },
+ "renders": {
+  "commits": 46,
+  "perPoll": 1082,
+  "hostsPerPoll": 3473,
+  "walkMs": 68,
+  "byCard": "heat-grid 760, heat-header 61, heat-bands 58, shell 56, heat-sticky 43, tab:heatseeker 31, heat-depth-skew-flow 22, heat-profile 18, quick-details-heat-profiles 10, heatseeker-ticker-picker 7, quick-details-heat-live 6, heatseeker-expiry-picker 5, quick-details-heat-levels 4, odte-forward 1",
+  "byName": "be 447, ? 187, Ds 149, Presence 28, ve 15, Dialog 14, DialogProvider 14, DialogContent 14, DialogPortal 14, DialogPortalProvider 14, Button 12, rg 12, ChevronDown 10, Wa 8, Wl 8, TrendingDown 8, Cs 7, Ge 6"
+ },
+ "rendersLive": {
+  "commits": 53,
+  "perPoll": 1430,
+  "hostsPerPoll": 4559,
+  "walkMs": 73,
+  "byCard": "heat-grid 775, shell 209, heat-tracker 80, heat-header 77, heat-bands 75, heat-sticky 54, tab:heatseeker 49, heat-depth-skew-flow 33, heat-profile 23, quick-details-heat-profiles 15, quick-details-heat-live 10, heatseeker-ticker-picker 9, today-levels 7, heatseeker-expiry-picker 6",
+  "byName": "be 452, ? 252, Ds 151, Presence 44, Button 36, rg 35, Dialog 20, DialogProvider 20, DialogContent 20, DialogPortal 20, DialogPortalProvider 20, dv 20, TrendingDown 19, ve 19, ChevronDown 16, TrendingUp 12, Wa 11, Ge 10"
+ },
+ "hasRules": 0,
+ "board": {
+  "panels": [
+   {
+    "id": "gm1",
+    "key": "greek-map",
+    "ticker": "$SPX",
+    "pinned": true,
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 18,
+    "grabbed": false
+   },
+   {
+    "id": "gs-5",
+    "key": "greek-map",
+    "ticker": "SPY",
+    "pinned": false,
+    "x": 0,
+    "y": 36,
+    "w": 12,
+    "h": 18,
+    "grabbed": false
+   }
+  ],
+  "by": {
+   "$SPX|nearest": 6,
+   "SPY|nearest": 5
+  },
+  "maps": 2,
+  "dsf": 2,
+  "longTaskMs": 4356
+ }
+}

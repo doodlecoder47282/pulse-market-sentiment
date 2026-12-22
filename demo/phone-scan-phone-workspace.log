@@ -1,0 +1,249 @@
+phone scan parts: W
+PASS workspace preset gex-sniper at 390px: class phone (1 columns), 5 panels, header 19 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, phone panels with over 120 px empty or past the 80% cap 0, controls under 44 px 0 (hosted cards 24 to 44 px: 2), Workspace text under 13 px 0, panels under their minimum 0, save state demo
+  header: Set Add panel Arrange demo: not saved Image Copy for AI GEX Sniper: 5 panels on $SPX, 2 of 8 chains. Details
+  ok   [gs-1] price-chart (phone: 547 px tall, empty 0 px) $SPX: 0,0 1x11 units (min 1x6), 366x547 px (min 366x300), face 16 words (Workspace face, budget 40), header 3
+  ok   [gs-3] gex-heatmap (phone: 675 px tall, empty 0 px) $SPX: 0,11 1x12 units (min 1x9), 366x675 px (min 366x456), face 335 words (hosted card, for information), header 4
+  ok   [gs-2] price-chart (phone: 547 px tall, empty 0 px) SPY (pinned): 0,23 1x11 units (min 1x6), 366x547 px (min 366x300), face 18 words (Workspace face, budget 40), header 3
+  ok   [gs-4] gex-heatmap (phone: 675 px tall, empty 0 px) SPY (pinned): 0,34 1x12 units (min 1x9), 366x675 px (min 366x456), face 332 words (hosted card, for information), header 4
+  ok   [gs-5] greek-map (phone: 675 px tall, empty 0 px) $SPX: 0,46 1x16 units (min 1x8), 366x675 px (min 366x404), face 79 words (hosted card, for information), header 4
+  hosted controls 24 to 44 px (information): a "" 35x19 (chart library attribution); a "" 35x19 (chart library attribution)
+PASS workspace preset confluence at 390px: class phone (1 columns), 6 panels, header 18 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, phone panels with over 120 px empty or past the 80% cap 0, controls under 44 px 0 (hosted cards 24 to 44 px: 1), Workspace text under 13 px 0, panels under their minimum 0, save state demo
+  header: Set Add panel Arrange demo: not saved Image Copy for AI Confluence: 6 panels on SPY, 1 of 8 chains. Details
+  ok   [c-1] game-plan (phone: 500 px tall, empty 0 px): 0,0 1x12 units (min 1x6), 366x500 px (min 366x300), face 37 words (hosted card, for information), header 3
+  ok   [c-2] price-chart (phone: 547 px tall, empty 0 px) SPY: 0,12 1x11 units (min 1x6), 366x547 px (min 366x300), face 18 words (Workspace face, budget 40), header 3
+  ok   [c-4] gex-heatmap (phone: 675 px tall, empty 0 px) SPY: 0,23 1x12 units (min 1x9), 366x675 px (min 366x456), face 332 words (hosted card, for information), header 4
+  ok   [c-3] options-flow (phone: 556 px tall, empty 0 px) SPY: 0,35 1x14 units (min 1x6), 366x556 px (min 366x300), face 152 words (hosted card, for information), header 3
+  ok   [c-5] flow-alerts (phone: 413 px tall, empty 0 px) SPY: 0,49 1x10 units (min 1x5), 366x413 px (min 366x248), face 92 words (hosted card, for information), header 3
+  ok   [c-6] flow-tide (phone: 660 px tall, empty 0 px): 0,59 1x11 units (min 1x8), 366x660 px (min 366x404), face 26 words (Workspace face, budget 40), header 2
+  hosted controls 24 to 44 px (information): a "" 35x19 (chart library attribution)
+PASS workspace preset flow at 390px: Flow summary tiles 6 (6 on the Flow preset), cut none
+PASS workspace preset flow at 390px: class phone (1 columns), 8 panels, header 18 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, phone panels with over 120 px empty or past the 80% cap 0, controls under 44 px 0 (hosted cards 24 to 44 px: 0), Workspace text under 13 px 0, panels under their minimum 0, save state demo
+  header: Set Add panel Arrange demo: not saved Image Copy for AI Flow: 8 panels on SPY, 1 of 8 chains. Details
+  ok   [f-8] flow-summary (phone: 498 px tall, empty 0 px) SPY: 0,0 1x10 units (min 1x5), 366x498 px (min 366x248), face 39 words (Workspace face, budget 40), header 3
+  ok   [f-6] chart-active-flow (phone: 675 px tall, empty 0 px) SPY: 0,10 1x18 units (min 1x10), 366x675 px (min 366x508), face 165 words (hosted card, for information), header 3
+  ok   [f-4] net-premium (phone: 624 px tall, empty 0 px) SPY: 0,28 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [f-2] off-exchange (phone: 197 px tall, empty 0 px) SPY: 0,39 1x9 units (min 1x5), 366x197 px (min 366x248), face 37 words (hosted card, for information), header 3
+  ok   [f-3] flow-alerts (phone: 413 px tall, empty 0 px) SPY: 0,48 1x10 units (min 1x5), 366x413 px (min 366x248), face 92 words (hosted card, for information), header 3
+  ok   [f-7] ticker-flow (phone: 265 px tall, empty 0 px) SPY: 0,58 1x14 units (min 1x6), 366x265 px (min 366x300), face 45 words (hosted card, for information), header 4
+  ok   [f-1] options-flow (phone: 556 px tall, empty 0 px) SPY: 0,72 1x14 units (min 1x6), 366x556 px (min 366x300), face 152 words (hosted card, for information), header 3
+  ok   [f-5] contract-chart (phone: 675 px tall, empty 0 px) SPY: 0,86 1x15 units (min 1x13), 366x675 px (min 366x664), face 34 words (Workspace face, budget 40), header 3
+PASS workspace preset mag7-premium at 390px: class phone (1 columns), 10 panels, header 19 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, phone panels with over 120 px empty or past the 80% cap 0, controls under 44 px 0 (hosted cards 24 to 44 px: 0), Workspace text under 13 px 0, panels under their minimum 0, save state demo
+  header: Set Add panel Arrange demo: not saved Image Copy for AI Mag 7 premium: 10 panels on SPY, 0 of 8 chains. Details
+  ok   [mp-1] mag7 (phone: 648 px tall, empty 0 px): 0,0 1x10 units (min 1x5), 366x648 px (min 366x248), face 33 words (hosted card, for information), header 2
+  ok   [mp-2] mag7-flow (phone: 638 px tall, empty 0 px): 0,10 1x11 units (min 1x8), 366x638 px (min 366x404), face 26 words (hosted card, for information), header 2
+  ok   [mp-3] net-premium (phone: 624 px tall, empty 0 px) NVDA (pinned): 0,21 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-4] net-premium (phone: 624 px tall, empty 0 px) AAPL (pinned): 0,32 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-5] net-premium (phone: 624 px tall, empty 0 px) MSFT (pinned): 0,43 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-6] net-premium (phone: 624 px tall, empty 0 px) GOOGL (pinned): 0,54 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-7] net-premium (phone: 624 px tall, empty 0 px) AMZN (pinned): 0,65 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-8] net-premium (phone: 624 px tall, empty 0 px) META (pinned): 0,76 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-9] net-premium (phone: 624 px tall, empty 0 px) TSLA (pinned): 0,87 1x11 units (min 1x8), 366x624 px (min 366x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-10] flow-tide (phone: 660 px tall, empty 0 px): 0,98 1x11 units (min 1x8), 366x660 px (min 366x404), face 26 words (Workspace face, budget 40), header 2
+PASS workspace ticker linking at 390px: board ticker QQQ; unpinned gs-1 QQQ, gs-3 QQQ, gs-5 QQQ; pinned gs-2 SPY, gs-4 SPY; unpinned chart draws QQQ true; pinned chart head "(not on screen)"
+PASS workspace phone arrange at 390px: swipe off while arranging true, back on after true; up/down buttons [[44,44],[44,44]] px; order gs-1,gs-3,gs-2,gs-4,gs-5 -> gs-3,gs-1,gs-2,gs-4,gs-5
+PASS workspace preset gex-sniper at 1024px: class desktop (12 columns), 5 panels, header 21 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI GEX Sniper: 5 panels on $SPX, 2 of 8 chains. Details
+  ok   [gs-1] price-chart $SPX: 0,0 7x9 units (min 4x6), 557x456 px (min 313x300), face 29 words (Workspace face, budget 40), header 3
+  ok   [gs-3] gex-heatmap $SPX: 7,0 5x9 units (min 3x9), 395x456 px (min 232x456), face 335 words (hosted card, for information), header 4
+  ok   [gs-2] price-chart SPY (pinned): 0,9 7x9 units (min 4x6), 557x456 px (min 313x300), face 23 words (Workspace face, budget 40), header 3
+  ok   [gs-4] gex-heatmap SPY (pinned): 7,9 5x9 units (min 3x9), 395x456 px (min 232x456), face 332 words (hosted card, for information), header 4
+  ok   [gs-5] greek-map $SPX: 0,18 12x18 units (min 6x8), 964x924 px (min 476x404), face 79 words (hosted card, for information), header 4
+PASS workspace preset confluence at 1024px: class desktop (12 columns), 6 panels, header 20 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Confluence: 6 panels on SPY, 1 of 8 chains. Details
+  ok   [c-1] game-plan: 0,0 5x9 units (min 4x6), 395x456 px (min 313x300), face 37 words (hosted card, for information), header 3
+  ok   [c-2] price-chart SPY: 5,0 7x9 units (min 4x6), 557x456 px (min 313x300), face 23 words (Workspace face, budget 40), header 3
+  ok   [c-3] options-flow SPY: 0,9 12x10 units (min 8x6), 964x441 px (min 639x300), face 181 words (hosted card, for information), header 3
+  ok   [c-4] gex-heatmap SPY: 0,19 5x10 units (min 3x9), 395x508 px (min 232x456), face 332 words (hosted card, for information), header 4
+  ok   [c-5] flow-alerts SPY: 5,19 7x10 units (min 7x5), 557x329 px (min 557x248), face 92 words (hosted card, for information), header 3
+  ok   [c-6] flow-tide: 0,29 12x10 units (min 3x8), 964x508 px (min 232x404), face 26 words (Workspace face, budget 40), header 2
+PASS workspace preset flow at 1024px: Flow summary tiles 6 (6 on the Flow preset), cut none
+PASS workspace preset flow at 1024px: class desktop (12 columns), 8 panels, header 20 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Flow: 8 panels on SPY, 1 of 8 chains. Details
+  ok   [f-8] flow-summary SPY: 0,0 12x5 units (min 5x5), 964x248 px (min 395x248), face 39 words (Workspace face, budget 40), header 3
+  ok   [f-6] chart-active-flow SPY: 0,5 8x16 units (min 6x10), 639x820 px (min 476x508), face 165 words (hosted card, for information), header 3
+  ok   [f-2] off-exchange SPY: 8,5 4x5 units (min 3x5), 313x248 px (min 232x248), face 37 words (hosted card, for information), header 3
+  ok   [f-4] net-premium SPY: 8,10 4x11 units (min 3x8), 313x560 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [f-3] flow-alerts SPY: 0,21 7x7 units (min 7x5), 557x352 px (min 557x248), face 92 words (hosted card, for information), header 3
+  ok   [f-7] ticker-flow SPY: 7,21 5x7 units (min 4x6), 395x243 px (min 313x300), face 45 words (hosted card, for information), header 4
+  ok   [f-1] options-flow SPY: 0,28 12x8 units (min 8x6), 964x404 px (min 639x300), face 181 words (hosted card, for information), header 3
+  ok   [f-5] contract-chart SPY: 0,36 12x17 units (min 4x13), 964x872 px (min 313x664), face 34 words (Workspace face, budget 40), header 3
+PASS workspace preset mag7-premium at 1024px: class desktop (12 columns), 10 panels, header 21 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Mag 7 premium: 10 panels on SPY, 0 of 8 chains. Details
+  ok   [mp-1] mag7: 0,0 12x5 units (min 12x5), 964x248 px (min 964x248), face 33 words (hosted card, for information), header 2
+  ok   [mp-2] mag7-flow: 0,5 12x10 units (min 3x8), 964x508 px (min 232x404), face 26 words (hosted card, for information), header 2
+  ok   [mp-3] net-premium NVDA (pinned): 0,15 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-4] net-premium AAPL (pinned): 3,15 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-5] net-premium MSFT (pinned): 6,15 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-6] net-premium GOOGL (pinned): 9,15 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-7] net-premium AMZN (pinned): 0,25 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-8] net-premium META (pinned): 3,25 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-9] net-premium TSLA (pinned): 6,25 3x10 units (min 3x8), 232x508 px (min 232x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-10] flow-tide: 9,25 3x10 units (min 3x8), 232x508 px (min 232x404), face 26 words (Workspace face, budget 40), header 2
+PASS workspace ticker linking at 1024px: board ticker QQQ; unpinned gs-1 QQQ, gs-3 QQQ, gs-5 QQQ; pinned gs-2 SPY, gs-4 SPY; unpinned chart draws QQQ true; pinned chart head "SPY 742.47-1.41%ok· Sample ~0s1D5D1M5m15"
+PASS workspace pin toggle at 1024px: pinned true on QQQ while the board is IWM; unpinned follows IWM
+PASS workspace board ticker leaves the Chart tab alone at 1024px: Chart tab shows "SPY"
+PASS workspace keyboard move at 1024px: picked up true; after Down and Shift+Left gs-1 at 0,1 6x9 (want 0,1 6x9), gs-2 pushed to row 10, overlap none; Escape put gs-3 back to 7,0 from 5 (was 7,0); still on the Workspace true
+PASS workspace reset to preset at 1024px: gs-1 at 0,0 7x9
+PASS workspace auto-arrange at 1024px: game-plan 0,0 5x9; price-chart 5,0 7x9; gex-heatmap 0,9 5x10; flow-alerts 5,9 7x10; options-flow 0,19 12x10; flow-tide 0,29 12x10; same twice true; overlap none
+PASS workspace add panel at 1024px: search "heat" lists the heat map true, hides Mag 7 true; panels 8 -> 9, overlap none
+PASS workspace Schwab budget at 1024px: a ninth chain refused (board ticker stays SPY, panels 16 -> 16): "A board reads at most 8 option chains; this change would make 9 (AAPL, AMZN, GOOGL, IWM, META, MSFT, NVDA, SPY, TSLA). Remove a panel or unpin a ticker first."
+PASS workspace board actions at 1024px: new "Scan board" (empty true), a 41-character name refused true, renamed "Renamed board", delete asked first true, boards 4 -> 5 -> 4
+PASS workspace demo never writes at 1024px: save state "demo: not saved", writes sent 0
+PASS workspace preset gex-sniper at 1920px: class wide (24 columns), 5 panels, header 21 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI GEX Sniper: 5 panels on $SPX, 2 of 8 chains. Details
+  ok   [gs-1] price-chart $SPX: 0,0 14x9 units (min 8x6), 1065x456 px (min 604x300), face 29 words (Workspace face, budget 40), header 3
+  ok   [gs-3] gex-heatmap $SPX: 14,0 10x9 units (min 6x9), 758x456 px (min 450x456), face 335 words (hosted card, for information), header 4
+  ok   [gs-2] price-chart SPY (pinned): 0,9 14x9 units (min 8x6), 1065x456 px (min 604x300), face 23 words (Workspace face, budget 40), header 3
+  ok   [gs-4] gex-heatmap SPY (pinned): 14,9 10x9 units (min 6x9), 758x456 px (min 450x456), face 332 words (hosted card, for information), header 4
+  ok   [gs-5] greek-map $SPX: 0,18 24x18 units (min 12x8), 1835x924 px (min 912x404), face 79 words (hosted card, for information), header 4
+PASS workspace preset confluence at 1920px: class wide (24 columns), 6 panels, header 20 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Confluence: 6 panels on SPY, 1 of 8 chains. Details
+  ok   [c-1] game-plan: 0,0 10x9 units (min 8x6), 758x456 px (min 604x300), face 37 words (hosted card, for information), header 3
+  ok   [c-2] price-chart SPY: 10,0 14x9 units (min 8x6), 1065x456 px (min 604x300), face 23 words (Workspace face, budget 40), header 3
+  ok   [c-3] options-flow SPY: 0,9 24x10 units (min 16x6), 1835x403 px (min 1219x300), face 181 words (hosted card, for information), header 3
+  ok   [c-4] gex-heatmap SPY: 0,19 10x10 units (min 6x9), 758x508 px (min 450x456), face 332 words (hosted card, for information), header 4
+  ok   [c-5] flow-alerts SPY: 10,19 14x10 units (min 14x5), 1065x322 px (min 1065x248), face 92 words (hosted card, for information), header 3
+  ok   [c-6] flow-tide: 0,29 24x10 units (min 6x8), 1835x508 px (min 450x404), face 26 words (Workspace face, budget 40), header 2
+PASS workspace preset flow at 1920px: Flow summary tiles 6 (6 on the Flow preset), cut none
+PASS workspace preset flow at 1920px: class wide (24 columns), 8 panels, header 20 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Flow: 8 panels on SPY, 1 of 8 chains. Details
+  ok   [f-8] flow-summary SPY: 0,0 24x5 units (min 10x5), 1835x248 px (min 758x248), face 39 words (Workspace face, budget 40), header 3
+  ok   [f-6] chart-active-flow SPY: 0,5 16x16 units (min 12x10), 1219x820 px (min 912x508), face 165 words (hosted card, for information), header 3
+  ok   [f-2] off-exchange SPY: 16,5 8x5 units (min 6x5), 604x178 px (min 450x248), face 37 words (hosted card, for information), header 3
+  ok   [f-4] net-premium SPY: 16,10 8x11 units (min 6x8), 604x560 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [f-3] flow-alerts SPY: 0,21 14x7 units (min 14x5), 1065x352 px (min 1065x248), face 92 words (hosted card, for information), header 3
+  ok   [f-7] ticker-flow SPY: 14,21 10x7 units (min 8x6), 758x211 px (min 604x300), face 45 words (hosted card, for information), header 4
+  ok   [f-1] options-flow SPY: 0,28 24x8 units (min 16x6), 1835x404 px (min 1219x300), face 181 words (hosted card, for information), header 3
+  ok   [f-5] contract-chart SPY: 0,36 24x17 units (min 8x13), 1835x872 px (min 604x664), face 34 words (Workspace face, budget 40), header 3
+PASS workspace preset mag7-premium at 1920px: class wide (24 columns), 10 panels, header 21 words, overflowX 0, overlaps 0, clipped text 0, text past the screen 0, text overlaps 0, controls under 44 px 0, Workspace text under 13 px 0 (hosted cards under 13 px: 0), panels under their minimum 0, save state demo
+  header: Set Add panel Auto-arrange Fit height demo: not saved Image Copy for AI Mag 7 premium: 10 panels on SPY, 0 of 8 chains. Details
+  ok   [mp-1] mag7: 0,0 24x5 units (min 24x5), 1835x248 px (min 1835x248), face 33 words (hosted card, for information), header 2
+  ok   [mp-2] mag7-flow: 0,5 24x10 units (min 6x8), 1835x508 px (min 450x404), face 26 words (hosted card, for information), header 2
+  ok   [mp-3] net-premium NVDA (pinned): 0,15 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-4] net-premium AAPL (pinned): 6,15 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-5] net-premium MSFT (pinned): 12,15 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-6] net-premium GOOGL (pinned): 18,15 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-7] net-premium AMZN (pinned): 0,25 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-8] net-premium META (pinned): 6,25 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-9] net-premium TSLA (pinned): 12,25 6x10 units (min 6x8), 450x508 px (min 450x404), face 22 words (Workspace face, budget 40), header 3
+  ok   [mp-10] flow-tide: 18,25 6x10 units (min 6x8), 450x508 px (min 450x404), face 26 words (Workspace face, budget 40), header 2
+PASS workspace ticker linking at 1920px: board ticker QQQ; unpinned gs-1 QQQ, gs-3 QQQ, gs-5 QQQ; pinned gs-2 SPY, gs-4 SPY; unpinned chart draws QQQ true; pinned chart head "SPY 742.47-1.41%ok· Sample ~0s1D5D1M5m15"
+PASS workspace fit height gex-sniper at 1920x1080: rows 44 px, board bottom 2261 px in a 1080 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 440 px; SPX chart drawn (lit share 0.050)
+PASS workspace fit height confluence at 1920x1080: rows 39 px, board bottom 2216 px in a 1080 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 440 px
+PASS workspace fit height flow at 1920x1080: rows 42 px, board bottom 3005 px in a 1080 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 620 px
+PASS workspace fit height mag7-premium at 1920x1080: rows 36 px, board bottom 1931 px in a 1080 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 400 px
+PASS workspace fit height gex-sniper at 1440x900: rows 44 px, board bottom 2234 px in a 900 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 440 px; SPX chart drawn (lit share 0.059)
+PASS workspace fit height confluence at 1440x900: rows 39 px, board bottom 2189 px in a 900 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 440 px
+PASS workspace fit height flow at 1440x900: rows 42 px, board bottom 2978 px in a 900 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 620 px
+PASS workspace fit height mag7-premium at 1440x900: rows 36 px, board bottom 1904 px in a 900 px window, taller than the screen (chip shown true); panels under their readable height 0; tallest minimum 400 px
+PASS workspace tab strip at 1024px: 13 tabs, smallest gap between labels 32 px, smallest padding 13 px, strip scrolls true, Workspace tab in view true, page overflowX 0
+PASS workspace tab strip at 1232px: 13 tabs, smallest gap between labels 36 px, smallest padding 15 px, strip scrolls false, Workspace tab in view true, page overflowX 0
+PASS workspace tab strip at 1440px: 13 tabs, smallest gap between labels 49 px, smallest padding 22 px, strip scrolls false, Workspace tab in view true, page overflowX 0
+PASS workspace saving states at 1024px: presets saved true (4 writes, first 807 ms after the read), then "saving" true, "not saved, retrying" true ("Last save failed: stub failure for the scan"), back to saved true; writes 6 (1 refused by the stub)
+PASS workspace drag keeps the others in place at 1440px: gs-3 (heat map) 7,0 -> 0,0; gs-1 (price chart) it landed on 0,0 -> 5,0; untouched panels in place 3 of 3 (gs-2, gs-4, gs-5); board rows 36 -> 36; overlap none
+PASS workspace drag on Confluence at 1440px: Game plan 0,0 -> 5,0; the Price chart it landed on 5,0 7x9 -> 0,0 5x9; untouched panels in place 4 of 4; board rows 39 -> 39; moved past its height 0; overlap none
+PASS workspace new panel near the top at 1440px: the list in 7 groups (Signals 7, Outlook 5, Chart 16, Models 41, Heatseeker 9, Trade Desk 15, Regime 4), 7 edge colours; Game plan placed at 0,0 5x9, its top 6 px in a 900 px window; overlap none
+PASS workspace collapse every panel type at 1440px: 97 of 97 panel types on 5 boards, 119 fold controls (data-ws-fold) found in 75 panels, each opened then folded: 118 folds clicked in 75 panels; places changed by a fold 0 (must be 0); 25 cards drawn to their content; empty backdrop over 56 px: 0; a card drawn to its content, or a place shrunk on a fold, that hides content: 0; not drawn yet 0
+  ok   chart-active-flow: 5 folded, card 820 px, empty under content 0 px, scrolls 1304 px
+  ok   contract-chart: 1 folded, card 768 px, empty under content 0 px, scrolls 114 px
+  ok   flow-summary: 1 folded, card 248 px, empty under content 4 px
+  ok   options-flow: 0 folded, card 460 px, empty under content 1 px, drawn to its content
+  ok   net-premium: 1 folded, card 508 px, empty under content 0 px, scrolls 17 px
+  ok   chart-price: 3 folded, card 716 px, empty under content 0 px, scrolls 225 px
+  ok   price-chart: 1 folded, card 456 px, empty under content 14 px
+  ok   gex-heatmap: 0 folded, card 456 px, empty under content 0 px, scrolls 617 px
+  ok   outlook-windows: 1 folded, card 250 px, empty under content 1 px, drawn to its content
+  ok   outlook-levels: 1 folded, card 155 px, empty under content 1 px, drawn to its content
+  ok   outlook-expiries: 1 folded, card 126 px, empty under content 1 px, drawn to its content
+  ok   outlook-header: 1 folded, card 196 px, empty under content 6 px
+  ok   outlook-chart: 1 folded, card 512 px, empty under content 1 px, drawn to its content
+  ok   flow-tide: 1 folded, card 508 px, empty under content 0 px, scrolls 75 px
+  ok   mag7-flow: 1 folded, card 508 px, empty under content 0 px, scrolls 54 px
+  ok   flow-alerts: 2 folded, card 88 px, empty under content 1 px, drawn to its content
+  ok   flow-big-orders: 1 folded, card 612 px, empty under content 0 px, scrolls 682 px
+  ok   whale-flow: 1 folded, card 612 px, empty under content 0 px, scrolls 76 px
+  ok   tracked-signals: 0 folded, card 270 px, empty under content 1 px, drawn to its content
+  ok   pc-flow: 2 folded, card 612 px, empty under content 0 px, scrolls 320 px
+  ok   models-today-trend: 1 folded, card 300 px, empty under content 0 px, scrolls 3 px
+  ok   models-week-levels: 1 folded, card 300 px, empty under content 0 px, scrolls 56 px
+  ok   models-today-events: 1 folded, card 300 px, empty under content 22 px
+  ok   models-today-expiries: 1 folded, card 300 px, empty under content 0 px, scrolls 29 px
+  ok   models-quarter-levels: 1 folded, card 300 px, empty under content 0 px, scrolls 80 px
+  ok   models-month-levels: 1 folded, card 300 px, empty under content 0 px, scrolls 56 px
+  ok   models-opening: 1 folded, card 300 px, empty under content 0 px, scrolls 47 px
+  ok   models-lead: 0 folded, card 248 px, empty under content 0 px, scrolls 126 px
+  ok   models-today-levels: 1 folded, card 248 px, empty under content 0 px, scrolls 134 px
+  ok   models-view: 3 folded, card 820 px, empty under content 0 px, scrolls 620 px
+  ok   game-plan: 1 folded, card 456 px, empty under content 36 px
+  ok   models-game-plan: 1 folded, card 456 px, empty under content 4 px
+  ok   chart-market: 1 folded, card 77 px, empty under content 1 px, drawn to its content
+  ok   ticker-flow: 0 folded, card 202 px, empty under content 0 px, drawn to its content
+  ok   flow-structures: 1 folded, card 612 px, empty under content 0 px, scrolls 19 px
+  ok   mag7: 0 folded, card 248 px, empty under content 39 px
+  ok   chart-ticker: 5 folded, card 820 px, empty under content 0 px, scrolls 522 px
+  ok   off-exchange: 0 folded, card 190 px, empty under content 2 px, drawn to its content
+  ok   watchlist: 1 folded, card 456 px, empty under content 0 px, scrolls 66 px
+  ok   chart-insiders: 1 folded, card 184 px, empty under content 2 px, drawn to its content
+  ok   models-today-strip: 1 folded, card 248 px, empty under content 0 px, scrolls 125 px
+  ok   models-month-strip: 1 folded, card 248 px, empty under content 0 px, scrolls 101 px
+  ok   models-scorecard: 1 folded, card 229 px, empty under content 1 px, drawn to its content
+  ok   models-week-dayodds: 1 folded, card 300 px, empty under content 0 px, scrolls 28 px
+  ok   models-month-periods: 1 folded, card 352 px, empty under content 22 px
+  ok   models-week-days: 1 folded, card 352 px, empty under content 0 px, scrolls 17 px
+  ok   models-today-range: 1 folded, card 248 px, empty under content 0 px, scrolls 108 px
+  ok   models-quarter-events: 1 folded, card 300 px, empty under content 0 px, scrolls 53 px
+  ok   models-quarter-range: 1 folded, card 248 px, empty under content 0 px, scrolls 36 px
+  ok   models-quarter-trend: 1 folded, card 300 px, empty under content 22 px
+  ok   models-quarter-expiries: 1 folded, card 298 px, empty under content 1 px, drawn to its content
+  ok   models-week-range: 1 folded, card 248 px, empty under content 0 px, scrolls 117 px
+  ok   models-month-events: 1 folded, card 300 px, empty under content 0 px, scrolls 27 px
+  ok   models-month-trend: 1 folded, card 300 px, empty under content 0 px, scrolls 46 px
+  ok   models-month-expiries: 1 folded, card 352 px, empty under content 33 px
+  ok   models-month-range: 1 folded, card 248 px, empty under content 0 px, scrolls 84 px
+  ok   models-week-trend: 1 folded, card 300 px, empty under content 0 px, scrolls 46 px
+  ok   models-week-expiries: 1 folded, card 352 px, empty under content 10 px
+  ok   models-today-periods: 1 folded, card 352 px, empty under content 0 px, scrolls 85 px
+  ok   models-quarter-periods: 1 folded, card 352 px, empty under content 0 px, scrolls 17 px
+  ok   desk-close: 1 folded, card 95 px, empty under content 1 px, drawn to its content
+  ok   desk-board: 2 folded, card 508 px, empty under content 0 px, scrolls 161 px
+  ok   heat-sticky: 1 folded, card 404 px, empty under content 0 px, scrolls 111 px
+  ok   heat-profile: 1 folded, card 508 px, empty under content 0 px, scrolls 51 px
+  ok   heat-bands: 1 folded, card 404 px, empty under content 13 px
+  ok   depth-skew-flow: 1 folded, card 404 px, empty under content 0 px, scrolls 96 px
+  ok   odte-forward: 2 folded, card 612 px, empty under content 0 px, scrolls 24 px
+  ok   heat-grid: 1 folded, card 455 px, empty under content 1 px, drawn to its content
+  ok   heat-header: 1 folded, card 404 px, empty under content 0 px, scrolls 20 px
+  ok   odte-tracker: 0 folded, card 130 px, empty under content 2 px, drawn to its content
+  ok   greek-map: 9 folded, card 924 px, empty under content 0 px, scrolls 104 px
+  ok   models-week-vix: 1 folded, card 248 px, empty under content 0 px, scrolls 108 px
+  ok   models-quarter-strip: 1 folded, card 248 px, empty under content 0 px, scrolls 27 px
+  ok   models-engine: 0 folded, card 135 px, empty under content 2 px, drawn to its content
+  ok   models-longer: 2 folded, card 109 px, empty under content 2 px, drawn to its content
+  ok   ml-accuracy: 0 folded, card 404 px, empty under content 0 px, scrolls 522 px
+  ok   models-record: 1 folded, card 109 px, empty under content 2 px, drawn to its content
+  ok   models-chain-audit: 8 folded, card 149 px, empty under content 0 px, drawn to its content
+  ok   models-cone: 1 folded, card 508 px, empty under content 0 px, scrolls 458 px
+  ok   models-ml-lab: 0 folded, card 238 px, empty under content 1 px, drawn to its content
+  ok   thermal-heatmap: 1 folded, card 612 px, empty under content 0 px, scrolls 5686 px
+  ok   order-flow: 1 folded, card 293 px, empty under content 1 px, drawn to its content
+  ok   canary: 1 folded, card 196 px, empty under content 0 px, scrolls 32 px
+  ok   regime-panel: 11 folded, card 716 px, empty under content 0 px, scrolls 350 px
+  ok   desk-edge: 1 folded, card 434 px, empty under content 1 px, drawn to its content
+  ok   desk-events: 0 folded, card 508 px, empty under content 0 px, scrolls 204 px
+  ok   desk-setups: 0 folded, card 355 px, empty under content 0 px, drawn to its content
+  ok   desk-sizer: 0 folded, card 508 px, empty under content 11 px
+  ok   desk-regime-ahead: 0 folded, card 404 px, empty under content 0 px, scrolls 188 px
+  ok   desk-level-record: 0 folded, card 137 px, empty under content 2 px, drawn to its content
+  ok   desk-vix: 0 folded, card 508 px, empty under content 0 px, scrolls 320 px
+  ok   desk-protocols: 2 folded, card 508 px, empty under content 0 px, scrolls 21 px
+  ok   desk-chart-levels: 0 folded, card 404 px, empty under content 0 px, scrolls 589 px
+  ok   desk-gamma: 0 folded, card 716 px, empty under content 0 px, scrolls 307 px
+  ok   desk-odte-map: 0 folded, card 612 px, empty under content 0 px, scrolls 207 px
+  ok   desk-intraday: 0 folded, card 716 px, empty under content 0 px, scrolls 819 px
+  ok   desk-playbook: 0 folded, card 612 px, empty under content 0 px, scrolls 571 px
+PASS workspace resize from the drawn height at 1440px: c-3 drawn 402 px (place 10 rows of 52 px); a move of 16 px: 402 px; a row up: 352 px; place after 7 rows
+PASS workspace Flow preset with no empty band at 1440px: 8 panels; gaps across the board 12 px under flow-summary, 12 px under chart-active-flow, 12 px under flow-alerts, 12 px under options-flow; over 40 px: 0
+PASS workspace Flow preset with no empty band at 1920px: 8 panels; gaps across the board 12 px under flow-summary, 12 px under chart-active-flow, 12 px under flow-alerts, 12 px under options-flow; over 40 px: 0
+PASS workspace price chart Details row inside its card at 1024px: 3 charts; gs-1 row 24 px, past the card's foot -21.6 px, body scrolls 0 px, chart 240 px; gs-2 row 24 px, past the card's foot -21.6 px, body scrolls 0 px, chart 240 px; c-2 row 24 px, past the card's foot -21.6 px, body scrolls 0 px, chart 240 px
+PASS workspace price chart Details row inside its card at 1440px: 3 charts; gs-1 row 24 px, past the card's foot -20.6 px, body scrolls 0 px, chart 270 px; gs-2 row 24 px, past the card's foot -20.2 px, body scrolls 0 px, chart 300 px; c-2 row 24 px, past the card's foot -20.2 px, body scrolls 0 px, chart 300 px
+PASS workspace price chart Details row inside its card at 1920px: 3 charts; gs-1 row 24 px, past the card's foot -14.7 px, body scrolls 0 px, chart 303 px; gs-2 row 24 px, past the card's foot -14.7 px, body scrolls 0 px, chart 303 px; c-2 row 24 px, past the card's foot -14.7 px, body scrolls 0 px, chart 303 px

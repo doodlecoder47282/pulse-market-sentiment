@@ -1,0 +1,4178 @@
+{
+ "week-390": {
+  "width": 390,
+  "drawn": {
+   "models-week-trend": "closed",
+   "models-week-levels": "closed",
+   "models-week-range": "closed",
+   "models-week-expiries": "closed",
+   "models-week-dayodds": "closed",
+   "models-week-vix": "closed",
+   "models-week-days": "closed"
+  },
+  "place": [],
+  "starved": [],
+  "faceWords": [
+   {
+    "id": "models-week-trend",
+    "words": 23,
+    "text": "Trend by timeframe SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Week Below Pivot 7,471 Day Below Pivot 7,473 60 min Mixed Line 7,488 15 min Down Line 7,469"
+   },
+   {
+    "id": "models-week-levels",
+    "words": 25,
+    "text": "Week levels and odds Chance of the close, option-priced, Dec 24, 2026 closed sample data Ceiling 7,500 17% above Hold line 7,462 45% above Magnet 7,451 54% above Max pain 7,441 39% below Floor 7,421 26% below"
+   },
+   {
+    "id": "models-week-range",
+    "words": 13,
+    "text": "Week range Share of closes inside, option-priced, Dec 24, 2026 closed sample data 50% 7,419–7,488 75% 7,388–7,509 90% 7,348–7,529 Priced move 7,389–7,503"
+   },
+   {
+    "id": "models-week-expiries",
+    "words": 30,
+    "text": "This week's expiries Dec 21–24, 2026 closed sample data Expiry Put wall Call wall Max pain Gamma Mon Dec 21 – – – settled Tue Dec 22 7,430 7,455 7,445 short Wed Dec 23 7,445 7,450 7,445 short Thu Dec 24 7,400 7,500 7,445 short Fri Dec 25 – – – closed"
+   },
+   {
+    "id": "models-week-dayodds",
+    "words": 28,
+    "text": "Week low and high day odds n=154 weeks, Jan 8, 2024 to Dec 14, 2026 closed sample data Mon Tue Wed Thu Fri Low 30% 16% 16% 12% 27% High 25% 17% 16% 14% 28% Past counts, not a forecast. Simulated history."
+   },
+   {
+    "id": "models-week-vix",
+    "words": 15,
+    "text": "VIX Daily closes to Dec 21, 2026 closed sample data Last 9.50 Change +0.00 30-session range 9.50–14.00 VIX3M over VIX 1.27"
+   },
+   {
+    "id": "models-week-days",
+    "words": 6,
+    "text": "Day by day Dec 21–24, 2026 sample data"
+   },
+   {
+    "id": "models-week-day-2026-12-21",
+    "words": 18,
+    "text": "Mon, Dec 21, 2026 done Close 7,446 Range 7,442–7,532 Reached Ceiling 7,500, Hold line 7,462, against the plan's current levels 8:30 AM ET, Chicago Fed"
+   },
+   {
+    "id": "models-week-day-2026-12-22",
+    "words": 18,
+    "text": "Tue, Dec 22, 2026 Upside 7,451 → 7,455 → 7,462 (range top 7,474) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,430 (range bottom 7,419) 8:30 AM ET, GDP (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-23",
+    "words": 18,
+    "text": "Wed, Dec 23, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,492) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,421 (range bottom 7,400) 10:00 AM ET, PCE (+3 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-24",
+    "words": 25,
+    "text": "Thu, Dec 24, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,503) Chop zone 7,441–7,451 (Max pain to Magnet), 7% chance of a close inside Downside 7,441 → 7,433 → 7,421 (range bottom 7,389) 8:30 AM ET, Jobless claims (est.) (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-25",
+    "words": 7,
+    "text": "Fri, Dec 25, 2026 closed Market closed: Christmas Day"
+   }
+  ],
+  "oddsBad": [],
+  "oddsFigures": 18,
+  "banned": null,
+  "aiMissing": [],
+  "today": {
+   "drawn": {
+    "models-week-trend": null,
+    "models-week-levels": null,
+    "models-week-range": null,
+    "models-week-expiries": null,
+    "models-week-dayodds": null,
+    "models-week-vix": null,
+    "models-week-days": null
+   },
+   "week": "0",
+   "frameExtra": 0
+  },
+  "boxes": {
+   "view": {
+    "top": 1665,
+    "bottom": 5422,
+    "left": 12,
+    "right": 378,
+    "width": 366
+   },
+   "main": {
+    "top": 2031,
+    "bottom": 3734,
+    "left": 13,
+    "right": 377,
+    "width": 364
+   },
+   "side": {
+    "top": 3734,
+    "bottom": 5078,
+    "left": 13,
+    "right": 377,
+    "width": 364
+   },
+   "rest": {
+    "top": 5376,
+    "bottom": 5421,
+    "left": 13,
+    "right": 377,
+    "width": 364
+   },
+   "vix": {
+    "top": 5091,
+    "bottom": 5364,
+    "left": 25,
+    "right": 365,
+    "width": 340
+   },
+   "trend": {
+    "top": 3747,
+    "bottom": 3990,
+    "left": 25,
+    "right": 365,
+    "width": 340
+   },
+   "days": {
+    "top": 5434,
+    "bottom": 6183,
+    "left": 12,
+    "right": 378,
+    "width": 366
+   }
+  },
+  "emptyBeside": 0,
+  "overflowX": 0,
+  "image": {
+   "width": 2400,
+   "height": 1350,
+   "file": "batcave-spx-week-2026-12-21.png",
+   "format": "card",
+   "share": 0.2960426179604262,
+   "colors": 95,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true,
+    "horizon": true,
+    "levels": true,
+    "days": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 160,
+      "w": 339,
+      "h": 30,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 282,
+      "w": 145,
+      "h": 30,
+      "text": "↓ low 7,292"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 397.8181818181818,
+      "y": 173.5113276955861,
+      "w": 62,
+      "h": 28,
+      "text": "90%"
+     },
+     {
+      "x": 398.8181818181818,
+      "y": 203.41381631014968,
+      "w": 61,
+      "h": 28,
+      "text": "50%"
+     },
+     {
+      "x": 313.8181818181818,
+      "y": 282.6161949326698,
+      "w": 146,
+      "h": 28,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 44,
+      "y": 118,
+      "w": 298,
+      "h": 28,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 512,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 197.5113276955861
+     },
+     {
+      "coverage": 0.5,
+      "y": 227.41381631014968
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 512
+     },
+     {
+      "name": "Ceiling",
+      "x2": 512
+     },
+     {
+      "name": "Floor",
+      "x2": 512
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Magnet",
+      "x2": 512
+     },
+     {
+      "name": "Shelf below",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     }
+    ],
+    "labels": [
+     {
+      "x": 519,
+      "y": 224,
+      "w": 133,
+      "h": 31,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 519,
+      "y": 156,
+      "w": 250,
+      "h": 31,
+      "text": "7,500 Ceiling +2 more"
+     },
+     {
+      "x": 519,
+      "y": 190,
+      "w": 268,
+      "h": 31,
+      "text": "7,462 Hold line, magnet"
+     },
+     {
+      "x": 519,
+      "y": 258,
+      "w": 228,
+      "h": 31,
+      "text": "7,421 Floor +3 more"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SPX",
+     "px": 96
+    },
+    {
+     "text": "7,446",
+     "px": 96
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "SAMPLE DATA",
+     "px": 48
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "closed",
+     "px": 48
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 48
+    },
+    {
+     "text": "bands 50/75/90%",
+     "px": 48
+    },
+    {
+     "text": "90%",
+     "px": 48
+    },
+    {
+     "text": "50%",
+     "px": 48
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 48
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 48
+    },
+    {
+     "text": "↓ low 7,292",
+     "px": 48
+    },
+    {
+     "text": "7,446",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "Ceiling +2 more",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "Hold line, magnet",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "Floor +3 more",
+     "px": 48
+    },
+    {
+     "text": "Dec 24",
+     "px": 48
+    },
+    {
+     "text": "Dec 22",
+     "px": 48
+    },
+    {
+     "text": "Dec 23",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "TREND",
+     "px": 48
+    },
+    {
+     "text": "↑ up  → mixed",
+     "px": 48
+    },
+    {
+     "text": "Week",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "60 min",
+     "px": 48
+    },
+    {
+     "text": "→",
+     "px": 48
+    },
+    {
+     "text": "15 min",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "CLOSE ODDS",
+     "px": 48
+    },
+    {
+     "text": "Ceiling",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "17% above",
+     "px": 48
+    },
+    {
+     "text": "Hold",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "45% above",
+     "px": 48
+    },
+    {
+     "text": "Floor",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "26% below",
+     "px": 48
+    },
+    {
+     "text": "▲ up  ◆ chop  ■ cluster  ▼ down",
+     "px": 48
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 48
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 48
+    },
+    {
+     "text": "Closed 7,446",
+     "px": 48
+    },
+    {
+     "text": "Range",
+     "px": 48
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 48
+    },
+    {
+     "text": "Reached Ceiling,",
+     "px": 48
+    },
+    {
+     "text": "Hold line",
+     "px": 48
+    },
+    {
+     "text": "Chicago Fed",
+     "px": 48
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "8:30 AM ET, GDP",
+     "px": 48
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "10:00 AM ET, PCE",
+     "px": 48
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 48
+    },
+    {
+     "text": "1 PM close",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "7% close inside",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "Jobless claims (est.)",
+     "px": 48
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 48
+    },
+    {
+     "text": "Closed",
+     "px": 48
+    },
+    {
+     "text": "Christmas",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "BATCAVE",
+     "px": 48
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 48
+    }
+   ]
+  },
+  "imageFull": {
+   "width": 4000,
+   "height": 2600,
+   "file": "batcave-spx-week-2026-12-21-full.png",
+   "format": "full",
+   "share": 0.30584772370486657,
+   "colors": 91,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 131,
+      "w": 172,
+      "h": 17,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 457,
+      "w": 163,
+      "h": 17,
+      "text": "↓ low 7,292 on Dec 9, 2026"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 539,
+      "y": 142.67084892479835,
+      "w": 33,
+      "h": 15,
+      "text": "90%"
+     },
+     {
+      "x": 540,
+      "y": 177.01280035660068,
+      "w": 32,
+      "h": 15,
+      "text": "75%"
+     },
+     {
+      "x": 539,
+      "y": 211.99891169996488,
+      "w": 33,
+      "h": 15,
+      "text": "50%"
+     },
+     {
+      "x": 498,
+      "y": 120.71769587146133,
+      "w": 74,
+      "h": 15,
+      "text": "Upper 7,503"
+     },
+     {
+      "x": 498,
+      "y": 384.46652837892873,
+      "w": 74,
+      "h": 15,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 123.04,
+      "y": 113,
+      "w": 154,
+      "h": 17,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 610,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 153.67084892479835
+     },
+     {
+      "coverage": 0.75,
+      "y": 188.01280035660068
+     },
+     {
+      "coverage": 0.5,
+      "y": 222.99891169996488
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 610
+     },
+     {
+      "name": "Ceiling",
+      "x2": 610
+     },
+     {
+      "name": "Floor",
+      "x2": 610
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Magnet",
+      "x2": 610
+     },
+     {
+      "name": "Shelf below",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Week pivot",
+      "x2": 610
+     }
+    ],
+    "labels": [
+     {
+      "x": 617,
+      "y": 266.6193279268771,
+      "w": 72,
+      "h": 18,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 617,
+      "y": 170.5796549966775,
+      "w": 85,
+      "h": 18,
+      "text": "7,500 Ceiling"
+     },
+     {
+      "x": 617,
+      "y": 191.5796549966775,
+      "w": 92,
+      "h": 18,
+      "text": "7,500 Call wall"
+     },
+     {
+      "x": 617,
+      "y": 245.61932792687708,
+      "w": 205,
+      "h": 18,
+      "text": "7,462 Hold line, magnet, Week pivot"
+     },
+     {
+      "x": 617,
+      "y": 287.6193279268771,
+      "w": 161,
+      "h": 18,
+      "text": "7,441 Max pain, shelf below"
+     },
+     {
+      "x": 617,
+      "y": 315.21224883641275,
+      "w": 74,
+      "h": 18,
+      "text": "7,421 Floor"
+     },
+     {
+      "x": 617,
+      "y": 351.62059250320556,
+      "w": 90,
+      "h": 18,
+      "text": "7,400 Put wall"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SAMPLE DATA · simulated market, not real prices",
+     "px": 36.7
+    },
+    {
+     "text": "SPX",
+     "px": 106.7
+    },
+    {
+     "text": "7,446",
+     "px": 106.7
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 46.7
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "closed",
+     "px": 36.7
+    },
+    {
+     "text": "Daily candles  ·  bands 50/75/90% of the close, option-priced, Dec 24, 2026  ·  paths through model levels, not forecasts",
+     "px": 36.7
+    },
+    {
+     "text": "90%",
+     "px": 36.7
+    },
+    {
+     "text": "75%",
+     "px": 36.7
+    },
+    {
+     "text": "50%",
+     "px": 36.7
+    },
+    {
+     "text": "Upper 7,503",
+     "px": 36.7
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 36.7
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↓ low 7,292 on Dec 9, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,462",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line, magnet, Week pivot",
+     "px": 36.7
+    },
+    {
+     "text": "7,441",
+     "px": 36.7
+    },
+    {
+     "text": "Max pain, shelf below",
+     "px": 36.7
+    },
+    {
+     "text": "7,421",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 36.7
+    },
+    {
+     "text": "7,400",
+     "px": 36.7
+    },
+    {
+     "text": "Put wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,350",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24",
+     "px": 36.7
+    },
+    {
+     "text": "Tue Dec 22",
+     "px": 36.7
+    },
+    {
+     "text": "Wed Dec 23",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "TREND",
+     "px": 36.7
+    },
+    {
+     "text": "against pivots and 13-bar averages",
+     "px": 36.7
+    },
+    {
+     "text": "Week",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "Day",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "60 min",
+     "px": 40
+    },
+    {
+     "text": "Mixed",
+     "px": 40
+    },
+    {
+     "text": "15 min",
+     "px": 40
+    },
+    {
+     "text": "Down",
+     "px": 40
+    },
+    {
+     "text": "KEY LEVELS",
+     "px": 36.7
+    },
+    {
+     "text": "close odds, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "close above 17%",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line",
+     "px": 40
+    },
+    {
+     "text": "7,462",
+     "px": 50
+    },
+    {
+     "text": "close above 45%",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 40
+    },
+    {
+     "text": "7,421",
+     "px": 50
+    },
+    {
+     "text": "close below 26%",
+     "px": 36.7
+    },
+    {
+     "text": "PRICED RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "option-priced, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Central 50%",
+     "px": 40
+    },
+    {
+     "text": "7,419–7,488",
+     "px": 50
+    },
+    {
+     "text": "Central 75%",
+     "px": 40
+    },
+    {
+     "text": "7,388–7,509",
+     "px": 50
+    },
+    {
+     "text": "Central 90%",
+     "px": 40
+    },
+    {
+     "text": "7,348–7,529",
+     "px": 50
+    },
+    {
+     "text": "WALLS",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24, 2026 expiry",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "Put wall",
+     "px": 40
+    },
+    {
+     "text": "7,400",
+     "px": 50
+    },
+    {
+     "text": "Max pain",
+     "px": 40
+    },
+    {
+     "text": "7,445",
+     "px": 50
+    },
+    {
+     "text": "Day by day: levels up and down inside each day's priced range (one standard deviation), and the chop zone between them",
+     "px": 36.7
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 36.7
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 40
+    },
+    {
+     "text": "CLOSE",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 80
+    },
+    {
+     "text": "RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 80
+    },
+    {
+     "text": "Reached Ceiling, Hold line (the",
+     "px": 43.3
+    },
+    {
+     "text": "plan's current levels)",
+     "px": 43.3
+    },
+    {
+     "text": "8:30 AM ET, Chicago Fed",
+     "px": 43.3
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "8:30 AM ET, GDP +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "10:00 AM ET, PCE +3 more",
+     "px": 43.3
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 40
+    },
+    {
+     "text": "1 PM close",
+     "px": 36.7
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet · 7% close",
+     "px": 43.3
+    },
+    {
+     "text": "inside",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "Jobless claims (est.) +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 40
+    },
+    {
+     "text": "Closed",
+     "px": 46.7
+    },
+    {
+     "text": "Christmas Day",
+     "px": 43.3
+    },
+    {
+     "text": "Ladder up 7,451 · 7,461 · 7,471 · 7,500",
+     "px": 40
+    },
+    {
+     "text": "Ladder down 7,441 · 7,433 · 7,421 · 7,385",
+     "px": 40
+    },
+    {
+     "text": "BATCAVE",
+     "px": 40
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 36.7
+    }
+   ]
+  },
+  "customize": {
+   "kept": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "moved": true,
+   "collapsedOk": true,
+   "hidOk": true,
+   "resetOrder": [
+    "models-lead",
+    "models-opening",
+    "models-game-plan",
+    "models-view",
+    "models-week-trend",
+    "models-week-levels",
+    "models-week-range",
+    "models-week-expiries",
+    "models-week-dayodds",
+    "models-week-vix",
+    "models-today-trend",
+    "models-today-levels",
+    "models-today-range",
+    "models-today-expiries",
+    "models-today-events",
+    "models-today-strip",
+    "models-month-trend",
+    "models-month-levels",
+    "models-month-range",
+    "models-month-expiries",
+    "models-month-events",
+    "models-month-strip",
+    "models-quarter-trend",
+    "models-quarter-levels",
+    "models-quarter-range",
+    "models-quarter-expiries",
+    "models-quarter-events",
+    "models-quarter-strip",
+    "models-week-days",
+    "models-today-periods",
+    "models-month-periods",
+    "models-quarter-periods",
+    "models-scorecard",
+    "models-engine",
+    "models-record",
+    "models-longer",
+    "models-chain-audit"
+   ],
+   "small": [],
+   "tiny": []
+  }
+ },
+ "week-1024": {
+  "width": 1024,
+  "drawn": {
+   "models-week-trend": "closed",
+   "models-week-levels": "closed",
+   "models-week-range": "closed",
+   "models-week-expiries": "closed",
+   "models-week-dayodds": "closed",
+   "models-week-vix": "closed",
+   "models-week-days": "closed"
+  },
+  "place": [],
+  "starved": [],
+  "faceWords": [
+   {
+    "id": "models-week-trend",
+    "words": 23,
+    "text": "Trend by timeframe SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Week Below Pivot 7,471 Day Below Pivot 7,473 60 min Mixed Line 7,488 15 min Down Line 7,469"
+   },
+   {
+    "id": "models-week-levels",
+    "words": 25,
+    "text": "Week levels and odds Chance of the close, option-priced, Dec 24, 2026 closed sample data Ceiling 7,500 17% above Hold line 7,462 45% above Magnet 7,451 54% above Max pain 7,441 39% below Floor 7,421 26% below"
+   },
+   {
+    "id": "models-week-range",
+    "words": 13,
+    "text": "Week range Share of closes inside, option-priced, Dec 24, 2026 closed sample data 50% 7,419–7,488 75% 7,388–7,509 90% 7,348–7,529 Priced move 7,389–7,503"
+   },
+   {
+    "id": "models-week-expiries",
+    "words": 30,
+    "text": "This week's expiries Dec 21–24, 2026 closed sample data Expiry Put wall Call wall Max pain Gamma Mon Dec 21 – – – settled Tue Dec 22 7,430 7,455 7,445 short Wed Dec 23 7,445 7,450 7,445 short Thu Dec 24 7,400 7,500 7,445 short Fri Dec 25 – – – closed"
+   },
+   {
+    "id": "models-week-dayodds",
+    "words": 28,
+    "text": "Week low and high day odds n=154 weeks, Jan 8, 2024 to Dec 14, 2026 closed sample data Mon Tue Wed Thu Fri Low 30% 16% 16% 12% 27% High 25% 17% 16% 14% 28% Past counts, not a forecast. Simulated history."
+   },
+   {
+    "id": "models-week-vix",
+    "words": 15,
+    "text": "VIX Daily closes to Dec 21, 2026 closed sample data Last 9.50 Change +0.00 30-session range 9.50–14.00 VIX3M over VIX 1.27"
+   },
+   {
+    "id": "models-week-days",
+    "words": 6,
+    "text": "Day by day Dec 21–24, 2026 sample data"
+   },
+   {
+    "id": "models-week-day-2026-12-21",
+    "words": 18,
+    "text": "Mon, Dec 21, 2026 done Close 7,446 Range 7,442–7,532 Reached Ceiling 7,500, Hold line 7,462, against the plan's current levels 8:30 AM ET, Chicago Fed"
+   },
+   {
+    "id": "models-week-day-2026-12-22",
+    "words": 18,
+    "text": "Tue, Dec 22, 2026 Upside 7,451 → 7,455 → 7,462 (range top 7,474) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,430 (range bottom 7,419) 8:30 AM ET, GDP (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-23",
+    "words": 18,
+    "text": "Wed, Dec 23, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,492) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,421 (range bottom 7,400) 10:00 AM ET, PCE (+3 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-24",
+    "words": 25,
+    "text": "Thu, Dec 24, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,503) Chop zone 7,441–7,451 (Max pain to Magnet), 7% chance of a close inside Downside 7,441 → 7,433 → 7,421 (range bottom 7,389) 8:30 AM ET, Jobless claims (est.) (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-25",
+    "words": 7,
+    "text": "Fri, Dec 25, 2026 closed Market closed: Christmas Day"
+   }
+  ],
+  "oddsBad": [],
+  "oddsFigures": 18,
+  "banned": null,
+  "aiMissing": [],
+  "today": {
+   "drawn": {
+    "models-week-trend": null,
+    "models-week-levels": null,
+    "models-week-range": null,
+    "models-week-expiries": null,
+    "models-week-dayodds": null,
+    "models-week-vix": null,
+    "models-week-days": null
+   },
+   "week": "0",
+   "frameExtra": 0
+  },
+  "boxes": {
+   "view": {
+    "top": 1324,
+    "bottom": 3757,
+    "left": 30,
+    "right": 994,
+    "width": 964
+   },
+   "main": {
+    "top": 1552,
+    "bottom": 3422,
+    "left": 31,
+    "right": 673,
+    "width": 642
+   },
+   "side": {
+    "top": 1552,
+    "bottom": 3422,
+    "left": 673,
+    "right": 993,
+    "width": 320
+   },
+   "rest": {
+    "top": 3711,
+    "bottom": 3756,
+    "left": 31,
+    "right": 993,
+    "width": 962
+   },
+   "vix": {
+    "top": 3434,
+    "bottom": 3700,
+    "left": 42,
+    "right": 982,
+    "width": 940
+   },
+   "trend": {
+    "top": 1563,
+    "bottom": 1799,
+    "left": 685,
+    "right": 982,
+    "width": 297
+   },
+   "days": {
+    "top": 3768,
+    "bottom": 4087,
+    "left": 30,
+    "right": 994,
+    "width": 964
+   }
+  },
+  "emptyBeside": 463,
+  "overflowX": 0,
+  "image": {
+   "width": 2400,
+   "height": 1350,
+   "file": "batcave-spx-week-2026-12-21.png",
+   "format": "card",
+   "share": 0.2960426179604262,
+   "colors": 95,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true,
+    "horizon": true,
+    "levels": true,
+    "days": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 160,
+      "w": 339,
+      "h": 30,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 282,
+      "w": 145,
+      "h": 30,
+      "text": "↓ low 7,292"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 397.8181818181818,
+      "y": 173.5113276955861,
+      "w": 62,
+      "h": 28,
+      "text": "90%"
+     },
+     {
+      "x": 398.8181818181818,
+      "y": 203.41381631014968,
+      "w": 61,
+      "h": 28,
+      "text": "50%"
+     },
+     {
+      "x": 313.8181818181818,
+      "y": 282.6161949326698,
+      "w": 146,
+      "h": 28,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 44,
+      "y": 118,
+      "w": 298,
+      "h": 28,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 512,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 197.5113276955861
+     },
+     {
+      "coverage": 0.5,
+      "y": 227.41381631014968
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 512
+     },
+     {
+      "name": "Ceiling",
+      "x2": 512
+     },
+     {
+      "name": "Floor",
+      "x2": 512
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Magnet",
+      "x2": 512
+     },
+     {
+      "name": "Shelf below",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     }
+    ],
+    "labels": [
+     {
+      "x": 519,
+      "y": 224,
+      "w": 133,
+      "h": 31,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 519,
+      "y": 156,
+      "w": 250,
+      "h": 31,
+      "text": "7,500 Ceiling +2 more"
+     },
+     {
+      "x": 519,
+      "y": 190,
+      "w": 268,
+      "h": 31,
+      "text": "7,462 Hold line, magnet"
+     },
+     {
+      "x": 519,
+      "y": 258,
+      "w": 228,
+      "h": 31,
+      "text": "7,421 Floor +3 more"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SPX",
+     "px": 96
+    },
+    {
+     "text": "7,446",
+     "px": 96
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "SAMPLE DATA",
+     "px": 48
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "closed",
+     "px": 48
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 48
+    },
+    {
+     "text": "bands 50/75/90%",
+     "px": 48
+    },
+    {
+     "text": "90%",
+     "px": 48
+    },
+    {
+     "text": "50%",
+     "px": 48
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 48
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 48
+    },
+    {
+     "text": "↓ low 7,292",
+     "px": 48
+    },
+    {
+     "text": "7,446",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "Ceiling +2 more",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "Hold line, magnet",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "Floor +3 more",
+     "px": 48
+    },
+    {
+     "text": "Dec 24",
+     "px": 48
+    },
+    {
+     "text": "Dec 22",
+     "px": 48
+    },
+    {
+     "text": "Dec 23",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "TREND",
+     "px": 48
+    },
+    {
+     "text": "↑ up  → mixed",
+     "px": 48
+    },
+    {
+     "text": "Week",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "60 min",
+     "px": 48
+    },
+    {
+     "text": "→",
+     "px": 48
+    },
+    {
+     "text": "15 min",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "CLOSE ODDS",
+     "px": 48
+    },
+    {
+     "text": "Ceiling",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "17% above",
+     "px": 48
+    },
+    {
+     "text": "Hold",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "45% above",
+     "px": 48
+    },
+    {
+     "text": "Floor",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "26% below",
+     "px": 48
+    },
+    {
+     "text": "▲ up  ◆ chop  ■ cluster  ▼ down",
+     "px": 48
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 48
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 48
+    },
+    {
+     "text": "Closed 7,446",
+     "px": 48
+    },
+    {
+     "text": "Range",
+     "px": 48
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 48
+    },
+    {
+     "text": "Reached Ceiling,",
+     "px": 48
+    },
+    {
+     "text": "Hold line",
+     "px": 48
+    },
+    {
+     "text": "Chicago Fed",
+     "px": 48
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "8:30 AM ET, GDP",
+     "px": 48
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "10:00 AM ET, PCE",
+     "px": 48
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 48
+    },
+    {
+     "text": "1 PM close",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "7% close inside",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "Jobless claims (est.)",
+     "px": 48
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 48
+    },
+    {
+     "text": "Closed",
+     "px": 48
+    },
+    {
+     "text": "Christmas",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "BATCAVE",
+     "px": 48
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 48
+    }
+   ]
+  },
+  "imageFull": {
+   "width": 4000,
+   "height": 2600,
+   "file": "batcave-spx-week-2026-12-21-full.png",
+   "format": "full",
+   "share": 0.30584772370486657,
+   "colors": 91,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 131,
+      "w": 172,
+      "h": 17,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 457,
+      "w": 163,
+      "h": 17,
+      "text": "↓ low 7,292 on Dec 9, 2026"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 539,
+      "y": 142.67084892479835,
+      "w": 33,
+      "h": 15,
+      "text": "90%"
+     },
+     {
+      "x": 540,
+      "y": 177.01280035660068,
+      "w": 32,
+      "h": 15,
+      "text": "75%"
+     },
+     {
+      "x": 539,
+      "y": 211.99891169996488,
+      "w": 33,
+      "h": 15,
+      "text": "50%"
+     },
+     {
+      "x": 498,
+      "y": 120.71769587146133,
+      "w": 74,
+      "h": 15,
+      "text": "Upper 7,503"
+     },
+     {
+      "x": 498,
+      "y": 384.46652837892873,
+      "w": 74,
+      "h": 15,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 123.04,
+      "y": 113,
+      "w": 154,
+      "h": 17,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 610,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 153.67084892479835
+     },
+     {
+      "coverage": 0.75,
+      "y": 188.01280035660068
+     },
+     {
+      "coverage": 0.5,
+      "y": 222.99891169996488
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 610
+     },
+     {
+      "name": "Ceiling",
+      "x2": 610
+     },
+     {
+      "name": "Floor",
+      "x2": 610
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Magnet",
+      "x2": 610
+     },
+     {
+      "name": "Shelf below",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Week pivot",
+      "x2": 610
+     }
+    ],
+    "labels": [
+     {
+      "x": 617,
+      "y": 266.6193279268771,
+      "w": 72,
+      "h": 18,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 617,
+      "y": 170.5796549966775,
+      "w": 85,
+      "h": 18,
+      "text": "7,500 Ceiling"
+     },
+     {
+      "x": 617,
+      "y": 191.5796549966775,
+      "w": 92,
+      "h": 18,
+      "text": "7,500 Call wall"
+     },
+     {
+      "x": 617,
+      "y": 245.61932792687708,
+      "w": 205,
+      "h": 18,
+      "text": "7,462 Hold line, magnet, Week pivot"
+     },
+     {
+      "x": 617,
+      "y": 287.6193279268771,
+      "w": 161,
+      "h": 18,
+      "text": "7,441 Max pain, shelf below"
+     },
+     {
+      "x": 617,
+      "y": 315.21224883641275,
+      "w": 74,
+      "h": 18,
+      "text": "7,421 Floor"
+     },
+     {
+      "x": 617,
+      "y": 351.62059250320556,
+      "w": 90,
+      "h": 18,
+      "text": "7,400 Put wall"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SAMPLE DATA · simulated market, not real prices",
+     "px": 36.7
+    },
+    {
+     "text": "SPX",
+     "px": 106.7
+    },
+    {
+     "text": "7,446",
+     "px": 106.7
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 46.7
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "closed",
+     "px": 36.7
+    },
+    {
+     "text": "Daily candles  ·  bands 50/75/90% of the close, option-priced, Dec 24, 2026  ·  paths through model levels, not forecasts",
+     "px": 36.7
+    },
+    {
+     "text": "90%",
+     "px": 36.7
+    },
+    {
+     "text": "75%",
+     "px": 36.7
+    },
+    {
+     "text": "50%",
+     "px": 36.7
+    },
+    {
+     "text": "Upper 7,503",
+     "px": 36.7
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 36.7
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↓ low 7,292 on Dec 9, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,462",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line, magnet, Week pivot",
+     "px": 36.7
+    },
+    {
+     "text": "7,441",
+     "px": 36.7
+    },
+    {
+     "text": "Max pain, shelf below",
+     "px": 36.7
+    },
+    {
+     "text": "7,421",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 36.7
+    },
+    {
+     "text": "7,400",
+     "px": 36.7
+    },
+    {
+     "text": "Put wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,350",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24",
+     "px": 36.7
+    },
+    {
+     "text": "Tue Dec 22",
+     "px": 36.7
+    },
+    {
+     "text": "Wed Dec 23",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "TREND",
+     "px": 36.7
+    },
+    {
+     "text": "against pivots and 13-bar averages",
+     "px": 36.7
+    },
+    {
+     "text": "Week",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "Day",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "60 min",
+     "px": 40
+    },
+    {
+     "text": "Mixed",
+     "px": 40
+    },
+    {
+     "text": "15 min",
+     "px": 40
+    },
+    {
+     "text": "Down",
+     "px": 40
+    },
+    {
+     "text": "KEY LEVELS",
+     "px": 36.7
+    },
+    {
+     "text": "close odds, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "close above 17%",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line",
+     "px": 40
+    },
+    {
+     "text": "7,462",
+     "px": 50
+    },
+    {
+     "text": "close above 45%",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 40
+    },
+    {
+     "text": "7,421",
+     "px": 50
+    },
+    {
+     "text": "close below 26%",
+     "px": 36.7
+    },
+    {
+     "text": "PRICED RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "option-priced, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Central 50%",
+     "px": 40
+    },
+    {
+     "text": "7,419–7,488",
+     "px": 50
+    },
+    {
+     "text": "Central 75%",
+     "px": 40
+    },
+    {
+     "text": "7,388–7,509",
+     "px": 50
+    },
+    {
+     "text": "Central 90%",
+     "px": 40
+    },
+    {
+     "text": "7,348–7,529",
+     "px": 50
+    },
+    {
+     "text": "WALLS",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24, 2026 expiry",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "Put wall",
+     "px": 40
+    },
+    {
+     "text": "7,400",
+     "px": 50
+    },
+    {
+     "text": "Max pain",
+     "px": 40
+    },
+    {
+     "text": "7,445",
+     "px": 50
+    },
+    {
+     "text": "Day by day: levels up and down inside each day's priced range (one standard deviation), and the chop zone between them",
+     "px": 36.7
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 36.7
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 40
+    },
+    {
+     "text": "CLOSE",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 80
+    },
+    {
+     "text": "RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 80
+    },
+    {
+     "text": "Reached Ceiling, Hold line (the",
+     "px": 43.3
+    },
+    {
+     "text": "plan's current levels)",
+     "px": 43.3
+    },
+    {
+     "text": "8:30 AM ET, Chicago Fed",
+     "px": 43.3
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "8:30 AM ET, GDP +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "10:00 AM ET, PCE +3 more",
+     "px": 43.3
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 40
+    },
+    {
+     "text": "1 PM close",
+     "px": 36.7
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet · 7% close",
+     "px": 43.3
+    },
+    {
+     "text": "inside",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "Jobless claims (est.) +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 40
+    },
+    {
+     "text": "Closed",
+     "px": 46.7
+    },
+    {
+     "text": "Christmas Day",
+     "px": 43.3
+    },
+    {
+     "text": "Ladder up 7,451 · 7,461 · 7,471 · 7,500",
+     "px": 40
+    },
+    {
+     "text": "Ladder down 7,441 · 7,433 · 7,421 · 7,385",
+     "px": 40
+    },
+    {
+     "text": "BATCAVE",
+     "px": 40
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 36.7
+    }
+   ]
+  },
+  "customize": {
+   "kept": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "moved": true,
+   "collapsedOk": true,
+   "hidOk": true,
+   "resetOrder": [
+    "models-lead",
+    "models-opening",
+    "models-game-plan",
+    "models-view",
+    "models-week-trend",
+    "models-week-levels",
+    "models-week-range",
+    "models-week-expiries",
+    "models-week-dayodds",
+    "models-week-vix",
+    "models-today-trend",
+    "models-today-levels",
+    "models-today-range",
+    "models-today-expiries",
+    "models-today-events",
+    "models-today-strip",
+    "models-month-trend",
+    "models-month-levels",
+    "models-month-range",
+    "models-month-expiries",
+    "models-month-events",
+    "models-month-strip",
+    "models-quarter-trend",
+    "models-quarter-levels",
+    "models-quarter-range",
+    "models-quarter-expiries",
+    "models-quarter-events",
+    "models-quarter-strip",
+    "models-week-days",
+    "models-today-periods",
+    "models-month-periods",
+    "models-quarter-periods",
+    "models-scorecard",
+    "models-engine",
+    "models-record",
+    "models-longer",
+    "models-chain-audit"
+   ],
+   "small": [],
+   "tiny": []
+  }
+ },
+ "week-1920": {
+  "width": 1920,
+  "drawn": {
+   "models-week-trend": "closed",
+   "models-week-levels": "closed",
+   "models-week-range": "closed",
+   "models-week-expiries": "closed",
+   "models-week-dayodds": "closed",
+   "models-week-vix": "closed",
+   "models-week-days": "closed"
+  },
+  "place": [],
+  "starved": [],
+  "faceWords": [
+   {
+    "id": "models-week-trend",
+    "words": 23,
+    "text": "Trend by timeframe SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Week Below Pivot 7,471 Day Below Pivot 7,473 60 min Mixed Line 7,488 15 min Down Line 7,469"
+   },
+   {
+    "id": "models-week-levels",
+    "words": 25,
+    "text": "Week levels and odds Chance of the close, option-priced, Dec 24, 2026 closed sample data Ceiling 7,500 17% above Hold line 7,462 45% above Magnet 7,451 54% above Max pain 7,441 39% below Floor 7,421 26% below"
+   },
+   {
+    "id": "models-week-range",
+    "words": 13,
+    "text": "Week range Share of closes inside, option-priced, Dec 24, 2026 closed sample data 50% 7,419–7,488 75% 7,388–7,509 90% 7,348–7,529 Priced move 7,389–7,503"
+   },
+   {
+    "id": "models-week-expiries",
+    "words": 30,
+    "text": "This week's expiries Dec 21–24, 2026 closed sample data Expiry Put wall Call wall Max pain Gamma Mon Dec 21 – – – settled Tue Dec 22 7,430 7,455 7,445 short Wed Dec 23 7,445 7,450 7,445 short Thu Dec 24 7,400 7,500 7,445 short Fri Dec 25 – – – closed"
+   },
+   {
+    "id": "models-week-dayodds",
+    "words": 28,
+    "text": "Week low and high day odds n=154 weeks, Jan 8, 2024 to Dec 14, 2026 closed sample data Mon Tue Wed Thu Fri Low 30% 16% 16% 12% 27% High 25% 17% 16% 14% 28% Past counts, not a forecast. Simulated history."
+   },
+   {
+    "id": "models-week-vix",
+    "words": 15,
+    "text": "VIX Daily closes to Dec 21, 2026 closed sample data Last 9.50 Change +0.00 30-session range 9.50–14.00 VIX3M over VIX 1.27"
+   },
+   {
+    "id": "models-week-days",
+    "words": 6,
+    "text": "Day by day Dec 21–24, 2026 sample data"
+   },
+   {
+    "id": "models-week-day-2026-12-21",
+    "words": 18,
+    "text": "Mon, Dec 21, 2026 done Close 7,446 Range 7,442–7,532 Reached Ceiling 7,500, Hold line 7,462, against the plan's current levels 8:30 AM ET, Chicago Fed"
+   },
+   {
+    "id": "models-week-day-2026-12-22",
+    "words": 18,
+    "text": "Tue, Dec 22, 2026 Upside 7,451 → 7,455 → 7,462 (range top 7,474) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,430 (range bottom 7,419) 8:30 AM ET, GDP (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-23",
+    "words": 18,
+    "text": "Wed, Dec 23, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,492) Chop zone 7,441–7,451 (Max pain to Magnet) Downside 7,441 → 7,433 → 7,421 (range bottom 7,400) 10:00 AM ET, PCE (+3 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-24",
+    "words": 25,
+    "text": "Thu, Dec 24, 2026 Upside 7,451 → 7,462 → 7,471 (range top 7,503) Chop zone 7,441–7,451 (Max pain to Magnet), 7% chance of a close inside Downside 7,441 → 7,433 → 7,421 (range bottom 7,389) 8:30 AM ET, Jobless claims (est.) (+2 more)"
+   },
+   {
+    "id": "models-week-day-2026-12-25",
+    "words": 7,
+    "text": "Fri, Dec 25, 2026 closed Market closed: Christmas Day"
+   }
+  ],
+  "oddsBad": [],
+  "oddsFigures": 18,
+  "banned": null,
+  "aiMissing": [],
+  "today": {
+   "drawn": {
+    "models-week-trend": null,
+    "models-week-levels": null,
+    "models-week-range": null,
+    "models-week-expiries": null,
+    "models-week-dayodds": null,
+    "models-week-vix": null,
+    "models-week-days": null
+   },
+   "week": "0",
+   "frameExtra": 0
+  },
+  "boxes": {
+   "view": {
+    "top": 1268,
+    "bottom": 3398,
+    "left": 43,
+    "right": 1878,
+    "width": 1835
+   },
+   "main": {
+    "top": 1477,
+    "bottom": 3044,
+    "left": 44,
+    "right": 1557,
+    "width": 1513
+   },
+   "side": {
+    "top": 1477,
+    "bottom": 3044,
+    "left": 1557,
+    "right": 1877,
+    "width": 320
+   },
+   "rest": {
+    "top": 3352,
+    "bottom": 3397,
+    "left": 44,
+    "right": 1877,
+    "width": 1833
+   },
+   "vix": {
+    "top": 3057,
+    "bottom": 3339,
+    "left": 56,
+    "right": 1864,
+    "width": 1808
+   },
+   "trend": {
+    "top": 1490,
+    "bottom": 1736,
+    "left": 1570,
+    "right": 1864,
+    "width": 294
+   },
+   "days": {
+    "top": 3419,
+    "bottom": 3707,
+    "left": 43,
+    "right": 1878,
+    "width": 1835
+   }
+  },
+  "emptyBeside": 154,
+  "overflowX": 0,
+  "image": {
+   "width": 2400,
+   "height": 1350,
+   "file": "batcave-spx-week-2026-12-21.png",
+   "format": "card",
+   "share": 0.2960426179604262,
+   "colors": 95,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true,
+    "horizon": true,
+    "levels": true,
+    "days": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 160,
+      "w": 339,
+      "h": 30,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 282,
+      "w": 145,
+      "h": 30,
+      "text": "↓ low 7,292"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 397.8181818181818,
+      "y": 173.5113276955861,
+      "w": 62,
+      "h": 28,
+      "text": "90%"
+     },
+     {
+      "x": 398.8181818181818,
+      "y": 203.41381631014968,
+      "w": 61,
+      "h": 28,
+      "text": "50%"
+     },
+     {
+      "x": 313.8181818181818,
+      "y": 282.6161949326698,
+      "w": 146,
+      "h": 28,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 44,
+      "y": 118,
+      "w": 298,
+      "h": 28,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 512,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 197.5113276955861
+     },
+     {
+      "coverage": 0.5,
+      "y": 227.41381631014968
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 512
+     },
+     {
+      "name": "Ceiling",
+      "x2": 512
+     },
+     {
+      "name": "Floor",
+      "x2": 512
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     },
+     {
+      "name": "Magnet",
+      "x2": 512
+     },
+     {
+      "name": "Shelf below",
+      "x2": 512
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 512
+     }
+    ],
+    "labels": [
+     {
+      "x": 519,
+      "y": 224,
+      "w": 133,
+      "h": 31,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 519,
+      "y": 156,
+      "w": 250,
+      "h": 31,
+      "text": "7,500 Ceiling +2 more"
+     },
+     {
+      "x": 519,
+      "y": 190,
+      "w": 268,
+      "h": 31,
+      "text": "7,462 Hold line, magnet"
+     },
+     {
+      "x": 519,
+      "y": 258,
+      "w": 228,
+      "h": 31,
+      "text": "7,421 Floor +3 more"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SPX",
+     "px": 96
+    },
+    {
+     "text": "7,446",
+     "px": 96
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "SAMPLE DATA",
+     "px": 48
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 48
+    },
+    {
+     "text": "closed",
+     "px": 48
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 48
+    },
+    {
+     "text": "bands 50/75/90%",
+     "px": 48
+    },
+    {
+     "text": "90%",
+     "px": 48
+    },
+    {
+     "text": "50%",
+     "px": 48
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 48
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 48
+    },
+    {
+     "text": "↓ low 7,292",
+     "px": 48
+    },
+    {
+     "text": "7,446",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "Ceiling +2 more",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "Hold line, magnet",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "Floor +3 more",
+     "px": 48
+    },
+    {
+     "text": "Dec 24",
+     "px": 48
+    },
+    {
+     "text": "Dec 22",
+     "px": 48
+    },
+    {
+     "text": "Dec 23",
+     "px": 48
+    },
+    {
+     "text": "Now",
+     "px": 48
+    },
+    {
+     "text": "TREND",
+     "px": 48
+    },
+    {
+     "text": "↑ up  → mixed",
+     "px": 48
+    },
+    {
+     "text": "Week",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "60 min",
+     "px": 48
+    },
+    {
+     "text": "→",
+     "px": 48
+    },
+    {
+     "text": "15 min",
+     "px": 48
+    },
+    {
+     "text": "↓",
+     "px": 48
+    },
+    {
+     "text": "CLOSE ODDS",
+     "px": 48
+    },
+    {
+     "text": "Ceiling",
+     "px": 48
+    },
+    {
+     "text": "7,500",
+     "px": 48
+    },
+    {
+     "text": "17% above",
+     "px": 48
+    },
+    {
+     "text": "Hold",
+     "px": 48
+    },
+    {
+     "text": "7,462",
+     "px": 48
+    },
+    {
+     "text": "45% above",
+     "px": 48
+    },
+    {
+     "text": "Floor",
+     "px": 48
+    },
+    {
+     "text": "7,421",
+     "px": 48
+    },
+    {
+     "text": "26% below",
+     "px": 48
+    },
+    {
+     "text": "▲ up  ◆ chop  ■ cluster  ▼ down",
+     "px": 48
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 48
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 48
+    },
+    {
+     "text": "Closed 7,446",
+     "px": 48
+    },
+    {
+     "text": "Range",
+     "px": 48
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 48
+    },
+    {
+     "text": "Reached Ceiling,",
+     "px": 48
+    },
+    {
+     "text": "Hold line",
+     "px": 48
+    },
+    {
+     "text": "Chicago Fed",
+     "px": 48
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "8:30 AM ET, GDP",
+     "px": 48
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "max pain to",
+     "px": 48
+    },
+    {
+     "text": "magnet",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "10:00 AM ET, PCE",
+     "px": 48
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 48
+    },
+    {
+     "text": "1 PM close",
+     "px": 48
+    },
+    {
+     "text": "▲",
+     "px": 48
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 48
+    },
+    {
+     "text": "◆",
+     "px": 48
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 48
+    },
+    {
+     "text": "7% close inside",
+     "px": 48
+    },
+    {
+     "text": "▼",
+     "px": 48
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 48
+    },
+    {
+     "text": "Jobless claims (est.)",
+     "px": 48
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 48
+    },
+    {
+     "text": "Closed",
+     "px": 48
+    },
+    {
+     "text": "Christmas",
+     "px": 48
+    },
+    {
+     "text": "Day",
+     "px": 48
+    },
+    {
+     "text": "BATCAVE",
+     "px": 48
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 48
+    }
+   ]
+  },
+  "imageFull": {
+   "width": 4000,
+   "height": 2600,
+   "file": "batcave-spx-week-2026-12-21-full.png",
+   "format": "full",
+   "share": 0.30584772370486657,
+   "colors": 91,
+   "said": {
+    "text": "Image saved",
+    "outcome": "saved",
+    "shown": true
+   },
+   "has": {
+    "price": true,
+    "asOf": true,
+    "notice": true,
+    "mark": true,
+    "sample": true
+   },
+   "chart": {
+    "clipBoxes": [
+     {
+      "x": 46,
+      "y": 131,
+      "w": 172,
+      "h": 17,
+      "text": "↑ high 7,557 on Dec 18, 2026"
+     },
+     {
+      "x": 46,
+      "y": 457,
+      "w": 163,
+      "h": 17,
+      "text": "↓ low 7,292 on Dec 9, 2026"
+     }
+    ],
+    "tagBoxes": [
+     {
+      "x": 539,
+      "y": 142.67084892479835,
+      "w": 33,
+      "h": 15,
+      "text": "90%"
+     },
+     {
+      "x": 540,
+      "y": 177.01280035660068,
+      "w": 32,
+      "h": 15,
+      "text": "75%"
+     },
+     {
+      "x": 539,
+      "y": 211.99891169996488,
+      "w": 33,
+      "h": 15,
+      "text": "50%"
+     },
+     {
+      "x": 498,
+      "y": 120.71769587146133,
+      "w": 74,
+      "h": 15,
+      "text": "Upper 7,503"
+     },
+     {
+      "x": 498,
+      "y": 384.46652837892873,
+      "w": 74,
+      "h": 15,
+      "text": "Lower 7,389"
+     },
+     {
+      "x": 123.04,
+      "y": 113,
+      "w": 154,
+      "h": 17,
+      "text": "Week to Thu Dec 24, 2026"
+     }
+    ],
+    "candles": 1,
+    "bands": [
+     0.9,
+     0.75,
+     0.5
+    ],
+    "plotRight": 610,
+    "bandShare": 0.85,
+    "bandTags": [
+     {
+      "coverage": 0.9,
+      "y": 153.67084892479835
+     },
+     {
+      "coverage": 0.75,
+      "y": 188.01280035660068
+     },
+     {
+      "coverage": 0.5,
+      "y": 222.99891169996488
+     }
+    ],
+    "levelLines": [
+     {
+      "name": "Hold line",
+      "x2": 610
+     },
+     {
+      "name": "Ceiling",
+      "x2": 610
+     },
+     {
+      "name": "Floor",
+      "x2": 610
+     },
+     {
+      "name": "Call wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Put wall Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Magnet",
+      "x2": 610
+     },
+     {
+      "name": "Shelf below",
+      "x2": 610
+     },
+     {
+      "name": "Max pain Dec 24, 2026",
+      "x2": 610
+     },
+     {
+      "name": "Week pivot",
+      "x2": 610
+     }
+    ],
+    "labels": [
+     {
+      "x": 617,
+      "y": 266.6193279268771,
+      "w": 72,
+      "h": 18,
+      "text": "7,446 Now"
+     },
+     {
+      "x": 617,
+      "y": 170.5796549966775,
+      "w": 85,
+      "h": 18,
+      "text": "7,500 Ceiling"
+     },
+     {
+      "x": 617,
+      "y": 191.5796549966775,
+      "w": 92,
+      "h": 18,
+      "text": "7,500 Call wall"
+     },
+     {
+      "x": 617,
+      "y": 245.61932792687708,
+      "w": 205,
+      "h": 18,
+      "text": "7,462 Hold line, magnet, Week pivot"
+     },
+     {
+      "x": 617,
+      "y": 287.6193279268771,
+      "w": 161,
+      "h": 18,
+      "text": "7,441 Max pain, shelf below"
+     },
+     {
+      "x": 617,
+      "y": 315.21224883641275,
+      "w": 74,
+      "h": 18,
+      "text": "7,421 Floor"
+     },
+     {
+      "x": 617,
+      "y": 351.62059250320556,
+      "w": 90,
+      "h": 18,
+      "text": "7,400 Put wall"
+     }
+    ]
+   },
+   "texts": [
+    {
+     "text": "SAMPLE DATA · simulated market, not real prices",
+     "px": 36.7
+    },
+    {
+     "text": "SPX",
+     "px": 106.7
+    },
+    {
+     "text": "7,446",
+     "px": 106.7
+    },
+    {
+     "text": "−106.36 (−1.41%) on Mon Dec 21, 2026",
+     "px": 46.7
+    },
+    {
+     "text": "Week of Dec 21–24, 2026",
+     "px": 60
+    },
+    {
+     "text": "As of 4:00 PM ET, Monday, December 21, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "closed",
+     "px": 36.7
+    },
+    {
+     "text": "Daily candles  ·  bands 50/75/90% of the close, option-priced, Dec 24, 2026  ·  paths through model levels, not forecasts",
+     "px": 36.7
+    },
+    {
+     "text": "90%",
+     "px": 36.7
+    },
+    {
+     "text": "75%",
+     "px": 36.7
+    },
+    {
+     "text": "50%",
+     "px": 36.7
+    },
+    {
+     "text": "Upper 7,503",
+     "px": 36.7
+    },
+    {
+     "text": "Lower 7,389",
+     "px": 36.7
+    },
+    {
+     "text": "Week to Thu Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↑ high 7,557 on Dec 18, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "↓ low 7,292 on Dec 9, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 36.7
+    },
+    {
+     "text": "7,500",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,462",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line, magnet, Week pivot",
+     "px": 36.7
+    },
+    {
+     "text": "7,441",
+     "px": 36.7
+    },
+    {
+     "text": "Max pain, shelf below",
+     "px": 36.7
+    },
+    {
+     "text": "7,421",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 36.7
+    },
+    {
+     "text": "7,400",
+     "px": 36.7
+    },
+    {
+     "text": "Put wall",
+     "px": 36.7
+    },
+    {
+     "text": "7,350",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24",
+     "px": 36.7
+    },
+    {
+     "text": "Tue Dec 22",
+     "px": 36.7
+    },
+    {
+     "text": "Wed Dec 23",
+     "px": 36.7
+    },
+    {
+     "text": "Now",
+     "px": 36.7
+    },
+    {
+     "text": "TREND",
+     "px": 36.7
+    },
+    {
+     "text": "against pivots and 13-bar averages",
+     "px": 36.7
+    },
+    {
+     "text": "Week",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "Day",
+     "px": 40
+    },
+    {
+     "text": "Below",
+     "px": 40
+    },
+    {
+     "text": "60 min",
+     "px": 40
+    },
+    {
+     "text": "Mixed",
+     "px": 40
+    },
+    {
+     "text": "15 min",
+     "px": 40
+    },
+    {
+     "text": "Down",
+     "px": 40
+    },
+    {
+     "text": "KEY LEVELS",
+     "px": 36.7
+    },
+    {
+     "text": "close odds, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Ceiling",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "close above 17%",
+     "px": 36.7
+    },
+    {
+     "text": "Hold line",
+     "px": 40
+    },
+    {
+     "text": "7,462",
+     "px": 50
+    },
+    {
+     "text": "close above 45%",
+     "px": 36.7
+    },
+    {
+     "text": "Floor",
+     "px": 40
+    },
+    {
+     "text": "7,421",
+     "px": 50
+    },
+    {
+     "text": "close below 26%",
+     "px": 36.7
+    },
+    {
+     "text": "PRICED RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "option-priced, Dec 24, 2026",
+     "px": 36.7
+    },
+    {
+     "text": "Central 50%",
+     "px": 40
+    },
+    {
+     "text": "7,419–7,488",
+     "px": 50
+    },
+    {
+     "text": "Central 75%",
+     "px": 40
+    },
+    {
+     "text": "7,388–7,509",
+     "px": 50
+    },
+    {
+     "text": "Central 90%",
+     "px": 40
+    },
+    {
+     "text": "7,348–7,529",
+     "px": 50
+    },
+    {
+     "text": "WALLS",
+     "px": 36.7
+    },
+    {
+     "text": "Thu Dec 24, 2026 expiry",
+     "px": 36.7
+    },
+    {
+     "text": "Call wall",
+     "px": 40
+    },
+    {
+     "text": "7,500",
+     "px": 50
+    },
+    {
+     "text": "Put wall",
+     "px": 40
+    },
+    {
+     "text": "7,400",
+     "px": 50
+    },
+    {
+     "text": "Max pain",
+     "px": 40
+    },
+    {
+     "text": "7,445",
+     "px": 50
+    },
+    {
+     "text": "Day by day: levels up and down inside each day's priced range (one standard deviation), and the chop zone between them",
+     "px": 36.7
+    },
+    {
+     "text": "Wed and Thu use Tuesday's pivots until each prior session trades",
+     "px": 36.7
+    },
+    {
+     "text": "MON DEC 21",
+     "px": 40
+    },
+    {
+     "text": "CLOSE",
+     "px": 36.7
+    },
+    {
+     "text": "7,446",
+     "px": 80
+    },
+    {
+     "text": "RANGE",
+     "px": 36.7
+    },
+    {
+     "text": "7,442–7,532",
+     "px": 80
+    },
+    {
+     "text": "Reached Ceiling, Hold line (the",
+     "px": 43.3
+    },
+    {
+     "text": "plan's current levels)",
+     "px": 43.3
+    },
+    {
+     "text": "8:30 AM ET, Chicago Fed",
+     "px": 43.3
+    },
+    {
+     "text": "TUE DEC 22",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,455",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "8:30 AM ET, GDP +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "WED DEC 23",
+     "px": 40
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "10:00 AM ET, PCE +3 more",
+     "px": 43.3
+    },
+    {
+     "text": "THU DEC 24",
+     "px": 40
+    },
+    {
+     "text": "1 PM close",
+     "px": 36.7
+    },
+    {
+     "text": "UP",
+     "px": 36.7
+    },
+    {
+     "text": "7,451 · 7,462",
+     "px": 80
+    },
+    {
+     "text": "CHOP",
+     "px": 36.7
+    },
+    {
+     "text": "7,441–7,451",
+     "px": 80
+    },
+    {
+     "text": "max pain to magnet · 7% close",
+     "px": 43.3
+    },
+    {
+     "text": "inside",
+     "px": 43.3
+    },
+    {
+     "text": "DOWN",
+     "px": 36.7
+    },
+    {
+     "text": "7,441 · 7,433",
+     "px": 80
+    },
+    {
+     "text": "Jobless claims (est.) +2 more",
+     "px": 43.3
+    },
+    {
+     "text": "FRI DEC 25",
+     "px": 40
+    },
+    {
+     "text": "Closed",
+     "px": 46.7
+    },
+    {
+     "text": "Christmas Day",
+     "px": 43.3
+    },
+    {
+     "text": "Ladder up 7,451 · 7,461 · 7,471 · 7,500",
+     "px": 40
+    },
+    {
+     "text": "Ladder down 7,441 · 7,433 · 7,421 · 7,385",
+     "px": 40
+    },
+    {
+     "text": "BATCAVE",
+     "px": 40
+    },
+    {
+     "text": "Schwab data · option-priced figures are not forecasts · Not financial advice.",
+     "px": 36.7
+    }
+   ]
+  },
+  "customize": {
+   "kept": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "moved": true,
+   "collapsedOk": true,
+   "hidOk": true,
+   "resetOrder": [
+    "models-lead",
+    "models-opening",
+    "models-game-plan",
+    "models-view",
+    "models-week-trend",
+    "models-week-levels",
+    "models-week-range",
+    "models-week-expiries",
+    "models-week-dayodds",
+    "models-week-vix",
+    "models-today-trend",
+    "models-today-levels",
+    "models-today-range",
+    "models-today-expiries",
+    "models-today-events",
+    "models-today-strip",
+    "models-month-trend",
+    "models-month-levels",
+    "models-month-range",
+    "models-month-expiries",
+    "models-month-events",
+    "models-month-strip",
+    "models-quarter-trend",
+    "models-quarter-levels",
+    "models-quarter-range",
+    "models-quarter-expiries",
+    "models-quarter-events",
+    "models-quarter-strip",
+    "models-week-days",
+    "models-today-periods",
+    "models-month-periods",
+    "models-quarter-periods",
+    "models-scorecard",
+    "models-engine",
+    "models-record",
+    "models-longer",
+    "models-chain-audit"
+   ],
+   "small": [],
+   "tiny": []
+  }
+ }
+}

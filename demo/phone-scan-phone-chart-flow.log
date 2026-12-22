@@ -1,0 +1,85 @@
+phone scan parts: C6
+PASS chart active flow card chart-flow-alerts at 390px (sample), word budget 40, Details closed: 22 words, 29 tokens, headroom 18
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:48 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Expired 1 contract , last expiry Dec 18, 2026 Details
+PASS chart active flow card chart-flow-whales at 390px (sample), word budget 40, Details closed: 31 words, 36 tokens, headroom 9
+  [chart-flow-whales] Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:48 AM ET sample 1 OI pending Expired 1 contract , last expiry Dec 18, 2026 Details
+PASS chart active flow card chart-flow-structures at 390px (sample), word budget 40, Details closed: 9 words, 16 tokens, headroom 31
+  [chart-flow-structures] Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details
+PASS chart active flow card chart-flow-darkpool at 390px (sample), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details
+PASS chart active flow at 390px (sample): states {"whales":"ok","spreads":"ok","dark":"ok"} (want {"whales":"ok","spreads":"ok","dark":"ok"}, fixture applied true), 2 tables ["flow-alerts-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1","flow-whales-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1"], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow sample rows at 390px: 1 closed (grey), unproven P&L ["—","—","—"], 3 dark pool levels, 2 more whale rows in Details
+PASS chart active flow Copy for AI at 390px: 26900 characters, copied by copy-command, lines with a word the house rule keeps out []
+PASS chart active flow card chart-flow-alerts at 390px (none), word budget 40, Details closed: 24 words, 29 tokens, headroom 16
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:48 AM ET · 0 alerts Blue = call Amber = put Grey = closed sample none No whales on SPY in the last 7 days. Details
+PASS chart active flow card chart-flow-whales at 390px (none), word budget 40, Details closed: 16 words, 18 tokens, headroom 24
+  [chart-flow-whales] Whales still open read 2:48 AM ET sample No whales on SPY in the last 7 days. Details
+PASS chart active flow card chart-flow-structures at 390px (none), word budget 40, Details closed: 12 words, 14 tokens, headroom 28
+  [chart-flow-structures] Structures inferred sample None inferred from 312 five-minute steps and 1,046 chain reads. Details
+PASS chart active flow card chart-flow-darkpool at 390px (none), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details
+PASS chart active flow at 390px (none): states {"whales":"none","spreads":"none","dark":"ok"} (want {"whales":"none","spreads":"none","dark":"ok"}, fixture applied true), 0 tables [], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 390px (not_read), word budget 40, Details closed: 25 words, 28 tokens, headroom 15
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:48 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not read Whales not read (database read failed). Details
+PASS chart active flow card chart-flow-whales at 390px (not_read), word budget 40, Details closed: 14 words, 15 tokens, headroom 26
+  [chart-flow-whales] Whales still open read 2:48 AM ET sample Whales not read (database read failed). Details
+PASS chart active flow card chart-flow-structures at 390px (not_read), word budget 40, Details closed: 12 words, 12 tokens, headroom 28
+  [chart-flow-structures] Structures inferred sample not read Structures not read (database read failed). Details
+PASS chart active flow card chart-flow-darkpool at 390px (not_read), word budget 40, Details closed: 20 words, 21 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample not read FINRA weekly: not connected Not read (stored FINRA files not read). Details
+PASS chart active flow at 390px (not_read): states {"whales":"not_read","spreads":"not_read","dark":"not_read"} (want {"whales":"not_read","spreads":"not_read","dark":"not_read"}, fixture applied true), 0 tables [], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 390px (not_scanned), word budget 40, Details closed: 35 words, 38 tokens, headroom 5
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:49 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not scanned Not read: SPY is not on the whale scan list; Big orders, below, reads every expiry. Details
+PASS chart active flow card chart-flow-whales at 390px (not_scanned), word budget 40, Details closed: 24 words, 25 tokens, headroom 16
+  [chart-flow-whales] Whales still open read 2:49 AM ET sample Not read: SPY is not on the whale scan list; Big orders, below, reads every expiry. Details
+PASS chart active flow card chart-flow-structures at 390px (not_scanned), word budget 40, Details closed: 29 words, 30 tokens, headroom 11
+  [chart-flow-structures] Structures inferred sample not read Structures not read (no chain read for SPY in the last 7 days: nothing on the desk read its option chain during a session). Details
+PASS chart active flow card chart-flow-darkpool at 390px (not_scanned), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details
+PASS chart active flow at 390px (not_scanned): states {"whales":"not_scanned","spreads":"not_read","dark":"ok"} (want {"whales":"not_scanned","spreads":"not_read","dark":"ok"}, fixture applied true), 0 tables [], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 390px (pending), word budget 40, Details closed: 17 words, 21 tokens, headroom 23
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Details
+PASS chart active flow card chart-flow-whales at 390px (pending), word budget 40, Details closed: 26 words, 28 tokens, headroom 14
+  [chart-flow-whales] Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 7 OI pending Details
+PASS chart active flow card chart-flow-structures at 390px (pending), word budget 40, Details closed: 8 words, 14 tokens, headroom 32
+  [chart-flow-structures] Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 Details
+PASS chart active flow card chart-flow-darkpool at 390px (pending), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details
+PASS chart active flow at 390px (pending): states {"whales":"ok","spreads":"ok","dark":"ok"} (want {"whales":"ok","spreads":"ok","dark":"ok"}, fixture applied true), 2 tables ["flow-alerts-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1","flow-whales-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1"], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 390px (stale), word budget 40, Details closed: 17 words, 21 tokens, headroom 23
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Details
+PASS chart active flow card chart-flow-whales at 390px (stale), word budget 40, Details closed: 28 words, 31 tokens, headroom 12
+  [chart-flow-whales] Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 1 OI pending 7 marks stale Details
+PASS chart active flow card chart-flow-structures at 390px (stale), word budget 40, Details closed: 9 words, 16 tokens, headroom 31
+  [chart-flow-structures] Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details
+PASS chart active flow card chart-flow-darkpool at 390px (stale), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample lagged: through Dec 18, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 19, 2026 – Dec 18, 2026 (21 sessions) Details
+PASS chart active flow at 390px (stale): states {"whales":"ok","spreads":"ok","dark":"lagged"} (want {"whales":"ok","spreads":"ok","dark":"lagged"}, fixture applied true), 2 tables ["flow-alerts-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1","flow-whales-table-box 5 rows box 34-348 card to 365 scrolls 312>312 last \"Contract\" 35-347 sticky true 1"], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 390px (failed), word budget 40, Details closed: 23 words, 26 tokens, headroom 17
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:49 AM ET · alerts not read Blue = call Amber = put Grey = closed not read Whales not read (request failed). Details
+PASS chart active flow card chart-flow-whales at 390px (failed), word budget 40, Details closed: 12 words, 13 tokens, headroom 28
+  [chart-flow-whales] Whales still open read 2:49 AM ET Whales not read (request failed). Details
+PASS chart active flow card chart-flow-structures at 390px (failed), word budget 40, Details closed: 10 words, 10 tokens, headroom 30
+  [chart-flow-structures] Structures inferred not read Structures not read (request failed). Details
+PASS chart active flow card chart-flow-darkpool at 390px (failed), word budget 40, Details closed: 16 words, 17 tokens, headroom 24
+  [chart-flow-darkpool] Top 3 dark pool levels inferred not read FINRA weekly: not read Not read (request failed). Details
+PASS chart active flow at 390px (failed): states {"whales":"not_read","spreads":"not_read","dark":"not_read"} (want {"whales":"not_read","spreads":"not_read","dark":"not_read"}, fixture applied true), 0 tables [], strike px 14, expiry px 14, under 44 px [], starved [], overflowX 0
+PASS chart active flow card chart-flow-alerts at 1232px (sample), word budget 40, Details closed: 22 words, 29 tokens, headroom 18
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Expired 1 contract , last expiry Dec 18, 2026 Details
+PASS chart active flow card chart-flow-whales at 1232px (sample), word budget 40, Details closed: 31 words, 36 tokens, headroom 9
+  [chart-flow-whales] Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 1 OI pending Expired 1 contract , last expiry Dec 18, 2026 Details
+PASS chart active flow card chart-flow-structures at 1232px (sample), word budget 40, Details closed: 9 words, 16 tokens, headroom 31
+  [chart-flow-structures] Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details
+PASS chart active flow card chart-flow-darkpool at 1232px (sample), word budget 40, Details closed: 20 words, 28 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details
+PASS chart active flow at 1232px (sample): states {"whales":"ok","spreads":"ok","dark":"ok"} (want {"whales":"ok","spreads":"ok","dark":"ok"}, fixture applied true), 2 tables ["flow-alerts-table-box 5 rows box 290-1170 card to 1186 scrolls 879>879 last \"Time\" 985-1169 sticky true 1","flow-whales-table-box 5 rows box 290-1170 card to 1186 scrolls 879>879 last \"Prem\" 1078-1169 sticky true 1"], strike px 13, expiry px 13, under 44 px [], starved [], overflowX 0
+PASS chart active flow sample rows at 1232px: 1 closed (grey), unproven P&L ["—","—","—"], 3 dark pool levels
+PASS chart active flow card chart-flow-alerts at 1232px (not_read), word budget 40, Details closed: 25 words, 28 tokens, headroom 15
+  [chart-flow-alerts] SPY Active flow Dec 22, 2026 · 2:50 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not read Whales not read (database read failed). Details
+PASS chart active flow card chart-flow-whales at 1232px (not_read), word budget 40, Details closed: 14 words, 15 tokens, headroom 26
+  [chart-flow-whales] Whales still open read 2:50 AM ET sample Whales not read (database read failed). Details
+PASS chart active flow card chart-flow-structures at 1232px (not_read), word budget 40, Details closed: 12 words, 12 tokens, headroom 28
+  [chart-flow-structures] Structures inferred sample not read Structures not read (database read failed). Details
+PASS chart active flow card chart-flow-darkpool at 1232px (not_read), word budget 40, Details closed: 20 words, 21 tokens, headroom 20
+  [chart-flow-darkpool] Top 3 dark pool levels inferred sample not read FINRA weekly: not connected Not read (stored FINRA files not read). Details
+PASS chart active flow at 1232px (not_read): states {"whales":"not_read","spreads":"not_read","dark":"not_read"} (want {"whales":"not_read","spreads":"not_read","dark":"not_read"}, fixture applied true), 0 tables [], strike px 13, expiry px 13, under 44 px [], starved [], overflowX 0

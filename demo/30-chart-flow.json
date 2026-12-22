@@ -1,0 +1,806 @@
+[
+ {
+  "state": "sample",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:48 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Expired 1 contract , last expiry Dec 18, 2026 Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-alerts-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:48 AM ET sample 1 OI pending Expired 1 contract , last expiry Dec 18, 2026 Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-whales-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 1,
+  "unproven": [
+   "—",
+   "—",
+   "—"
+  ],
+  "levels": 3,
+  "sections": {
+   "whales": "ok",
+   "spreads": "ok",
+   "dark": "ok"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true,
+  "copy": {
+   "text": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (numb",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "moreRows": 2
+ },
+ {
+  "state": "none",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:48 AM ET · 0 alerts Blue = call Amber = put Grey = closed sample none No whales on SPY in the last 7 days. Details",
+    "state": "none",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open read 2:48 AM ET sample No whales on SPY in the last 7 days. Details",
+    "state": "none",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample None inferred from 312 five-minute steps and 1,046 chain reads. Details",
+    "state": "none",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 0,
+  "unproven": [],
+  "levels": 3,
+  "sections": {
+   "whales": "none",
+   "spreads": "none",
+   "dark": "ok"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "not_read",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:48 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not read Whales not read (database read failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open read 2:48 AM ET sample Whales not read (database read failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample not read Structures not read (database read failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample not read FINRA weekly: not connected Not read (stored FINRA files not read). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 0,
+  "unproven": [],
+  "levels": 0,
+  "sections": {
+   "whales": "not_read",
+   "spreads": "not_read",
+   "dark": "not_read"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "not_scanned",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:49 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not scanned Not read: SPY is not on the whale scan list; Big orders, below, reads every expiry. Details",
+    "state": "not_scanned",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open read 2:49 AM ET sample Not read: SPY is not on the whale scan list; Big orders, below, reads every expiry. Details",
+    "state": "not_scanned",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample not read Structures not read (no chain read for SPY in the last 7 days: nothing on the desk read its option chain during a session). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 0,
+  "unproven": [],
+  "levels": 3,
+  "sections": {
+   "whales": "not_scanned",
+   "spreads": "not_read",
+   "dark": "ok"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "pending",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-alerts-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 7 OI pending Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-whales-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 0,
+  "unproven": [
+   "—",
+   "—",
+   "—",
+   "—",
+   "—"
+  ],
+  "levels": 3,
+  "sections": {
+   "whales": "ok",
+   "spreads": "ok",
+   "dark": "ok"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "stale",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-alerts-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 1 OI pending 7 marks stale Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [
+     {
+      "id": "flow-whales-table-box",
+      "left": 34,
+      "right": 348,
+      "cardRight": 365,
+      "scrollWidth": 312,
+      "clientWidth": 312,
+      "lastLeft": 35,
+      "lastRight": 347,
+      "lastText": "Contract",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details",
+    "state": "ok",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample lagged: through Dec 18, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 19, 2026 – Dec 18, 2026 (21 sessions) Details",
+    "state": "lagged",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 1,
+  "unproven": [
+   "—",
+   "—",
+   "—"
+  ],
+  "levels": 3,
+  "sections": {
+   "whales": "ok",
+   "spreads": "ok",
+   "dark": "lagged"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "failed",
+  "width": 390,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:49 AM ET · alerts not read Blue = call Amber = put Grey = closed not read Whales not read (request failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open read 2:49 AM ET Whales not read (request failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred not read Structures not read (request failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred not read FINRA weekly: not read Not read (request failed). Details",
+    "state": "not_read",
+    "right": 365,
+    "left": 25,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   14,
+   14
+  ],
+  "expiryPx": [
+   14,
+   14,
+   14,
+   14
+  ],
+  "closedRows": 0,
+  "unproven": [],
+  "levels": 0,
+  "sections": {
+   "whales": "not_read",
+   "spreads": "not_read",
+   "dark": "not_read"
+  },
+  "overflowX": 0,
+  "vw": 390,
+  "applied": true
+ },
+ {
+  "state": "sample",
+  "width": 1232,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:49 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample Latest alerts Expired 1 contract , last expiry Dec 18, 2026 Details",
+    "state": "ok",
+    "right": 1186,
+    "left": 281,
+    "tables": [
+     {
+      "id": "flow-alerts-table-box",
+      "left": 290,
+      "right": 1170,
+      "cardRight": 1186,
+      "scrollWidth": 879,
+      "clientWidth": 879,
+      "lastLeft": 985,
+      "lastRight": 1169,
+      "lastText": "Time",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open %LEFT is how much of the whale's new position is still open. Symbols explained in Details. read 2:49 AM ET sample 1 OI pending Expired 1 contract , last expiry Dec 18, 2026 Details",
+    "state": "ok",
+    "right": 1186,
+    "left": 281,
+    "tables": [
+     {
+      "id": "flow-whales-table-box",
+      "left": 290,
+      "right": 1170,
+      "cardRight": 1186,
+      "scrollWidth": 879,
+      "clientWidth": 879,
+      "lastLeft": 1078,
+      "lastRight": 1169,
+      "lastText": "Prem",
+      "sticky": true,
+      "stickLeft": 1,
+      "rows": 5
+     }
+    ],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample Within 7 days Dec 22, 2026 – Dec 29, 2026 2 of 5 Details",
+    "state": "ok",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample daily, through Dec 21, 2026 FINRA weekly: not connected FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions) Details",
+    "state": "ok",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13
+  ],
+  "expiryPx": [
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13,
+   13
+  ],
+  "closedRows": 1,
+  "unproven": [
+   "—",
+   "—",
+   "—"
+  ],
+  "levels": 3,
+  "sections": {
+   "whales": "ok",
+   "spreads": "ok",
+   "dark": "ok"
+  },
+  "overflowX": 0,
+  "vw": 1232,
+  "applied": true
+ },
+ {
+  "state": "not_read",
+  "width": 1232,
+  "cards": {
+   "chart-flow-alerts": {
+    "text": "SPY Active flow Dec 22, 2026 · 2:50 AM ET · alerts not read Blue = call Amber = put Grey = closed sample not read Whales not read (database read failed). Details",
+    "state": "not_read",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-whales": {
+    "text": "Whales still open read 2:50 AM ET sample Whales not read (database read failed). Details",
+    "state": "not_read",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-structures": {
+    "text": "Structures inferred sample not read Structures not read (database read failed). Details",
+    "state": "not_read",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   },
+   "chart-flow-darkpool": {
+    "text": "Top 3 dark pool levels inferred sample not read FINRA weekly: not connected Not read (stored FINRA files not read). Details",
+    "state": "not_read",
+    "right": 1186,
+    "left": 281,
+    "tables": [],
+    "detailsOpen": 0
+   }
+  },
+  "small": [],
+  "strikePx": [
+   13,
+   13
+  ],
+  "expiryPx": [
+   13,
+   13,
+   13,
+   13
+  ],
+  "closedRows": 0,
+  "unproven": [],
+  "levels": 0,
+  "sections": {
+   "whales": "not_read",
+   "spreads": "not_read",
+   "dark": "not_read"
+  },
+  "overflowX": 0,
+  "vw": 1232,
+  "applied": true
+ }
+]

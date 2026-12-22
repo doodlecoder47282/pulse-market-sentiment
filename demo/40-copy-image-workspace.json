@@ -1,0 +1,7267 @@
+[
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "price-chart (header)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 400,
+  "bytes": 431742,
+  "png": {
+   "w": 1096,
+   "h": 1572
+  },
+  "share": 0.1003948785449324,
+  "colors": 163,
+  "nodeBanned": null,
+  "want": [
+   "7,446.12",
+   "candles",
+   "Sample"
+  ],
+  "hash": "7b09130cf82e",
+  "viewText": "$SPX 7,446.12 -1.41% OK · Sample 0s 1D · 5m 1D · 15m 1D · 30m 1D · 60m 5D · 5m 5D · 15m 5D · 30m 5D · 60m 1M · 1d Whales FINRA Schwab Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1096,
+   "height": 1572,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 439,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 347,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "gex-heatmap (board list)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 655,
+  "bytes": 1091297,
+  "png": {
+   "w": 1096,
+   "h": 3160
+  },
+  "share": 0.4585119798234552,
+  "colors": 149,
+  "nodeBanned": null,
+  "want": [
+   "darker is larger · dashed line: price",
+   "Dec 21, 4:00 PM ET",
+   "(7,450, +$10.2B)"
+  ],
+  "hash": "32beb2eaefdf",
+  "viewText": "Gamma map · $SPXprice 7,446.12 LAST SESSION · option chain 10h 41m Copy image Save image One picture of the whole ladder, with the read time, the settings and $SPX's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$1.1B Dec 22, 2026 +$1.1B Dec 23, 2026 -$3.1B Dec 24, 2026 +$1.9B Dec 28, 2026 +$2.8B Dec 29, 2026 +$1.7B De",
+  "facts": {
+   "width": 1096,
+   "height": 3160,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 1002,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 565,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "price-chart (header)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 248,
+  "bytes": 460248,
+  "png": {
+   "w": 1096,
+   "h": 1572
+  },
+  "share": 0.16327629532128754,
+  "colors": 223,
+  "nodeBanned": null,
+  "want": [
+   "Schwab · not read",
+   "candles",
+   "742.47"
+  ],
+  "hash": "e29472cc6be2",
+  "viewText": "SPY 742.47 -1.41% OK · Sample 7s 1D · 5m 1D · 15m 1D · 30m 1D · 60m 5D · 5m 5D · 15m 5D · 30m 5D · 60m 1M · 1d Whales FINRA Schwab · not read Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1096,
+   "height": 1572,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 439,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 203,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "gex-heatmap (board list)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 1900,
+  "bytes": 1040557,
+  "png": {
+   "w": 1096,
+   "h": 3181
+  },
+  "share": 0.4608309348016519,
+  "colors": 156,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "73d7d29bf2b4",
+  "viewText": "Gamma map · SPYprice 742.47 LAST SESSION · option chain 10h 42m Copy image Save image One picture of the whole ladder, with the read time, the settings and SPY's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$755.8M Dec 22, 2026 -$107.5M Dec 23, 2026 -$437.1M Dec 24, 2026 -$489.8M Dec 28, 2026 -$297.6M Dec 29, 2026 -$4",
+  "facts": {
+   "width": 1096,
+   "height": 3181,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 1010,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 521,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "greek-map (header)",
+  "title": "greek-map",
+  "ok": true,
+  "why": [],
+  "ms": 586,
+  "bytes": 1092206,
+  "png": {
+   "w": 1099,
+   "h": 3997
+  },
+  "share": 0.25647279549718577,
+  "colors": 120,
+  "nodeBanned": null,
+  "want": [
+   "depth, skew, flow and the tracker",
+   "exposure curves and sticky zones",
+   "This Thursday · Dec 24, 2026"
+  ],
+  "hash": "744530bbf07e",
+  "viewText": "EXPIRY auto Today (0DTE) 0DTE This Thursday · Dec 24, 2026 Next Thursday · Dec 31, 2026 Monthly OPEX · Jan 15, 2027 OPEX custom… 2026-12-22 · 0DTE 2026-12-23 · 1DTE 2026-12-24 · 2DTE LIVE KILLBOX closed LAST SESSION · chain 10h 42m $SPX · 0DTE · exp Dec 22 OI pending sign assumption-dependent 7446.12 2:42 AM ET CALMING ABOVE 7455 TURNING POINT 7447 from Signals SWING BELOW 7430 GEX -843.8M DEX 37.",
+  "facts": {
+   "width": 1099,
+   "height": 3997,
+   "scale": 2.52,
+   "cardWidth": 388,
+   "cardHeight": 1400,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 462,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.9,
+    "body": 13.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "game-plan (header)",
+  "title": "game-plan",
+  "ok": true,
+  "why": [],
+  "ms": 297,
+  "bytes": 374415,
+  "png": {
+   "w": 1096,
+   "h": 1450
+  },
+  "share": 0.045472287275565966,
+  "colors": 126,
+  "nodeBanned": null,
+  "want": [
+   "Short gamma: moves tend to speed up",
+   "Game plan · Dec 22, 2026",
+   "Priced move: 7,419–7,474"
+  ],
+  "hash": "4c0291a96d6a",
+  "viewText": "Game plan · Dec 22, 2026 Prior close 7,446 · VIX 9.50 · live map Dec 21, 4:00 PM ET closed HOLD 7,447 turning point CEILING 7,455 FLOOR 7,421 Priced move: 7,419–7,474 Option-priced odds: 50% 7,430–7,467 · 80% 7,409–7,479 Walls 7,430–7,455 · max pain 7,445 Short gamma: moves tend to speed up Up 7,451 → 7,461 → 7,473 → 7,492 → 7,505 → 7,515 → 7,532 Down 7,442 → 7,433 → 7,421 → 7,415 → 7,391 → 7,384 ",
+  "facts": {
+   "width": 1096,
+   "height": 1450,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 393,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 249,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "price-chart (board list)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 265,
+  "bytes": 460437,
+  "png": {
+   "w": 1096,
+   "h": 1572
+  },
+  "share": 0.16327629532128754,
+  "colors": 224,
+  "nodeBanned": null,
+  "want": [
+   "Schwab · not read",
+   "candles",
+   "742.47"
+  ],
+  "hash": "ea32099a7156",
+  "viewText": "SPY 742.47 -1.41% OK · Sample 0s 1D · 5m 1D · 15m 1D · 30m 1D · 60m 5D · 5m 5D · 15m 5D · 30m 5D · 60m 1M · 1d Whales FINRA Schwab · not read Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1096,
+   "height": 1572,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 439,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 189,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "gex-heatmap (header)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 561,
+  "bytes": 1041217,
+  "png": {
+   "w": 1096,
+   "h": 3181
+  },
+  "share": 0.4608309348016519,
+  "colors": 155,
+  "nodeBanned": null,
+  "want": [
+   "darker is larger · dashed line: price",
+   "Dec 21, 4:00 PM ET",
+   "calls outweigh"
+  ],
+  "hash": "5d6ae57d7c22",
+  "viewText": "Gamma map · SPYprice 742.47 LAST SESSION · option chain 10h 42m Copy image Save image One picture of the whole ladder, with the read time, the settings and SPY's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$750.6M Dec 22, 2026 -$108.0M Dec 23, 2026 -$437.8M Dec 24, 2026 -$489.8M Dec 28, 2026 -$297.6M Dec 29, 2026 -$4",
+  "facts": {
+   "width": 1096,
+   "height": 3181,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 1010,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 519,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "options-flow (board list)",
+  "title": "options-flow",
+  "ok": true,
+  "why": [],
+  "ms": 1650,
+  "bytes": 472988,
+  "png": {
+   "w": 1096,
+   "h": 1761
+  },
+  "share": 0.07580327868852459,
+  "colors": 58,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "384202620946",
+  "viewText": "SPY 742.47 · read Dec 21, 2026, 4:00 PM ET None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. Flagged at 100 contracts or more today, volume at least 2 times open interest (or a new strike), 90 days or less to expiry. Size past 90 days: Big orders reads every expiry. 0 flagged calls $0 puts $0 P/C — Every expiry (37) Today (0",
+  "facts": {
+   "width": 1096,
+   "height": 1761,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 510,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 211,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "flow-alerts (header)",
+  "title": "flow-alerts",
+  "ok": true,
+  "why": [],
+  "ms": 223,
+  "bytes": 365862,
+  "png": {
+   "w": 1099,
+   "h": 1366
+  },
+  "share": 0.20112850382235165,
+  "colors": 74,
+  "nodeBanned": null,
+  "want": [
+   "CLOSED · LAST SESSION",
+   "Abnormal only · 0",
+   "All alerts · 15"
+  ],
+  "hash": "d669e4889f35",
+  "viewText": "FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the options chain, not direction. more Abnormal only · 0 All alerts · 15 Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike. None abnormal on SPY so far today: no contract w",
+  "facts": {
+   "width": 1099,
+   "height": 1366,
+   "scale": 2.52,
+   "cardWidth": 388,
+   "cardHeight": 390,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 184,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.9,
+    "body": 13.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "flow-tide (board list)",
+  "title": "flow-tide",
+  "ok": true,
+  "why": [],
+  "ms": 1606,
+  "bytes": 454456,
+  "png": {
+   "w": 1096,
+   "h": 1846
+  },
+  "share": 0.09272932048554625,
+  "colors": 114,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "585a8918f380",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$65.0M $65.0M $195M 741 747 753 net call net put SPY price By ticker, net call and net put SPY +$39.6M -$9.4M MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M QQQ +$26.9M -$229K GOOGL +$15.4M -$4.5M AMZN +$9.8M -$5.4M AAPL +$13.8M +$948K classified 71% of $1.3B (n=17,165) · uncla",
+  "facts": {
+   "width": 1096,
+   "height": 1846,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 542,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 234,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "flow-summary (header)",
+  "title": "flow-summary",
+  "ok": true,
+  "why": [],
+  "ms": 332,
+  "bytes": 377734,
+  "png": {
+   "w": 1096,
+   "h": 1452
+  },
+  "share": 0.09159510798855061,
+  "colors": 63,
+  "nodeBanned": null,
+  "want": [
+   "Calls larger: 4 of 4 kinds.",
+   "Whale alerts",
+   "Dec 22, 2026"
+  ],
+  "hash": "7e6d92a40880",
+  "viewText": "Whale alerts 8 $23.1M calls 65% 7 days Whales open 7 $20.2M calls 59% 7 days Big orders 2 $12.9M calls 91% Dec 22, 2026 Structures 7 inferred 7 days Net premium $50.7M calls puts -$7.8M Dec 21, 2026 Off-exchange 3 near 730.03 Dec 21, 2026 Calls larger: 4 of 4 kinds. sample 2:42 AM ET Details",
+  "facts": {
+   "width": 1096,
+   "height": 1452,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 394,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 285,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16,
+    "body": 17.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "chart-active-flow (board list)",
+  "title": "chart-active-flow",
+  "ok": true,
+  "why": [],
+  "ms": 673,
+  "bytes": 798585,
+  "png": {
+   "w": 1099,
+   "h": 3997
+  },
+  "share": 0.5978111319574734,
+  "colors": 95,
+  "nodeBanned": null,
+  "want": [
+   "Dec 22, 2026 · 2:42 AM ET · 8 alerts",
+   "width 15.00 · break-even 752.29",
+   "expires tomorrow, Dec 23, 2026"
+  ],
+  "hash": "dd93d1d65c75",
+  "viewText": "SPY ACTIVE FLOW Dec 22, 2026 · 2:42 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample LATEST ALERTS CONTRACT 720P · Dec 23 · 1DTE $2.6M at ask 91% OI pend Dec 21, 2026, 2:31 PM ET 710P · Dec 24 · 2DTE $2.5M at ask 68% OI +6,700 Dec 18, 2026, 9:48 AM ET 750C · Dec 23 · 1DTE largest ×2 today $2.9M at ask 82% OI +8,600 Dec 17, 2026, 3:55 PM ET 750C · Dec 23 · 1DTE largest ×2 today $4.3M a",
+  "facts": {
+   "width": 1099,
+   "height": 3997,
+   "scale": 2.52,
+   "cardWidth": 388,
+   "cardHeight": 1400,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 601,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.9,
+    "body": 13.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (header)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 289,
+  "bytes": 461091,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.14060069402895775,
+  "colors": 107,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "73% of $311M (n=2,274)"
+  ],
+  "hash": "9d90f254061f",
+  "viewText": "SPY 1D 5D estimate sample data · Dec 21, 2026 Net call +$50.7M Net put -$7.8M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$20.0M $0 $20.0M $40.0M $60.0M 741 744 747 750 753 net call net put SPY price Top 3 contracts 665C · Jan 25, 2027 · 34DTE $19.7M 54% ask 675C · Dec 21, 2026 · expired $18.8M 63% ask 695P · Dec 21, 2026 · expired $18.6M 23% ask classified 73% of $311M (n=2,274) · unclassified $82.8M · 14,",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 248,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "off-exchange (board list)",
+  "title": "off-exchange",
+  "ok": true,
+  "why": [],
+  "ms": 1498,
+  "bytes": 313591,
+  "png": {
+   "w": 1096,
+   "h": 803
+  },
+  "share": 0.10870413739266198,
+  "colors": 98,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "4b606b8b5390",
+  "viewText": "Off-exchange levels · SPY where sampled off-exchange trading added up to the most dollars, last 30 days Not shown: off in the demo edition: its quotes are made up, so there are no trades to sample.",
+  "facts": {
+   "width": 1096,
+   "height": 803,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 150,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 126,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "flow-alerts (header)",
+  "title": "flow-alerts",
+  "ok": true,
+  "why": [],
+  "ms": 204,
+  "bytes": 365862,
+  "png": {
+   "w": 1099,
+   "h": 1366
+  },
+  "share": 0.20112850382235165,
+  "colors": 74,
+  "nodeBanned": null,
+  "want": [
+   "CLOSED · LAST SESSION",
+   "Abnormal only · 0",
+   "All alerts · 15"
+  ],
+  "hash": "d669e4889f35",
+  "viewText": "FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the options chain, not direction. more Abnormal only · 0 All alerts · 15 Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike. None abnormal on SPY so far today: no contract w",
+  "facts": {
+   "width": 1099,
+   "height": 1366,
+   "scale": 2.52,
+   "cardWidth": 388,
+   "cardHeight": 390,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 164,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.9,
+    "body": 13.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "ticker-flow (board list)",
+  "title": "ticker-flow",
+  "ok": true,
+  "why": [],
+  "ms": 1511,
+  "bytes": 322151,
+  "png": {
+   "w": 1096,
+   "h": 984
+  },
+  "share": 0.060450819672131145,
+  "colors": 71,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "3e642e3e8d67",
+  "viewText": "Unusual option activity · SPY Gate: 100+ contracts, 2x open interest, within 90 days. What traded, largest dollars first; not a pick. None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. How rows are marked",
+  "facts": {
+   "width": 1096,
+   "height": 984,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 218,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 138,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "options-flow (header)",
+  "title": "options-flow",
+  "ok": true,
+  "why": [],
+  "ms": 277,
+  "bytes": 473175,
+  "png": {
+   "w": 1096,
+   "h": 1761
+  },
+  "share": 0.07580327868852459,
+  "colors": 58,
+  "nodeBanned": null,
+  "want": [
+   "Notional",
+   "flagged",
+   "calls"
+  ],
+  "hash": "06df0361b66c",
+  "viewText": "SPY 742.47 · read Dec 21, 2026, 4:00 PM ET None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. Flagged at 100 contracts or more today, volume at least 2 times open interest (or a new strike), 90 days or less to expiry. Size past 90 days: Big orders reads every expiry. 0 flagged calls $0 puts $0 P/C — Every expiry (37) Today (0",
+  "facts": {
+   "width": 1096,
+   "height": 1761,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 510,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 237,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "contract-chart (board list)",
+  "title": "contract-chart",
+  "ok": true,
+  "why": [],
+  "ms": 2567,
+  "bytes": 913755,
+  "png": {
+   "w": 1096,
+   "h": 2979
+  },
+  "share": 0.24022698612862547,
+  "colors": 142,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8fc20492ccf3",
+  "viewText": "SPY estimate sample data 665C · Jan 25, 2027 · 34DTE OI 4,992 $19.7M 54% ask 675C · Dec 21, 2026 · expired OI 10.3K $18.8M 63% ask 695P · Dec 21, 2026 · expired OI 9,560 $18.6M 23% ask 725P · Jan 25, 2027 · 34DTE OI 4,297 $17.7M 25% ask 690P · Dec 21, 2026 · expired OI 22.0K $15.7M 22% ask 700P · Dec 28, 2026 · 6DTE OI 5,148 $15.2M 19% ask 705P · Jan 25, 2027 · 34DTE OI 5,561 $12.9M 34% ask 655C ·",
+  "facts": {
+   "width": 1096,
+   "height": 2979,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 934,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1090,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.3,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "mag7 (header)",
+  "title": "mag7",
+  "ok": true,
+  "why": [],
+  "ms": 400,
+  "bytes": 788835,
+  "png": {
+   "w": 1096,
+   "h": 2003
+  },
+  "share": 0.45814040795895383,
+  "colors": 110,
+  "nodeBanned": null,
+  "want": [
+   "read 2:43 AM ET · 5 s ago",
+   "Equal-weight basket ·",
+   "difference vs SPY"
+  ],
+  "hash": "6853fe4c756d",
+  "viewText": "MAG 7 read 2:43 AM ET · 5 s ago Equal-weight basket · 7/7 members DAY -3.05% DIFFERENCE VS SPY -1.64% 4W +4.37% BREADTH 1 up · 6 down AAPL 301.24 -1.38% 4W -0.97% MSFT 526.43 +0.05% 4W +1.50% NVDA 228.74 -3.15% 4W +7.08% GOOGL 276.12 -3.30% 4W +10.31% META 976.38 -4.28% 4W +15.29% AMZN 226.79 -2.03% 4W +4.04% TSLA 449.23 -7.25% 4W -6.66%",
+  "facts": {
+   "width": 1096,
+   "height": 2003,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 601,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 352,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "mag7-flow (board list)",
+  "title": "mag7-flow",
+  "ok": true,
+  "why": [],
+  "ms": 1639,
+  "bytes": 455016,
+  "png": {
+   "w": 1096,
+   "h": 1788
+  },
+  "share": 0.09642442235704143,
+  "colors": 112,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "758385afd233",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$114M Net put -$35.0M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$40.0M $40.0M $120M 669 675 681 10:40 AM net call : +$21.9M net put : -$3.3M net call net put QQQ price By ticker, net call and net put MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M GOOGL +$15.4M -$4.5M AMZN +$9.8M -$5.4M AAPL +$13.8M +$948K NVDA +$8.4M +$637K classified 71% o",
+  "facts": {
+   "width": 1096,
+   "height": 1788,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 520,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 250,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (header)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 299,
+  "bytes": 461192,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.13748952973555104,
+  "colors": 101,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "73% of $114M (n=2,267)"
+  ],
+  "hash": "67639396d7fd",
+  "viewText": "NVDA 1D 5D estimate sample data · Dec 21, 2026 Net call +$15.2M Net put +$1.1K 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$5.5M $0 $5.5M $11.0M $16.5M 225 228 231 234 237 net call net put NVDA price Top 3 contracts 205P · Jan 25, 2027 · 34DTE $9.2M 25% ask 180C · Dec 21, 2026 · expired $8.9M 36% ask 175C · Jan 25, 2027 · 34DTE $8.2M 70% ask classified 73% of $114M (n=2,267) · unclassified $30.5M · 15,194 c",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 254,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1623,
+  "bytes": 461704,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.14179729568026803,
+  "colors": 106,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "fb502f49b59e",
+  "viewText": "AAPL 1D 5D estimate sample data · Dec 21, 2026 Net call +$20.3M Net put -$1.4M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$7.0M $0 $7.0M $14.0M $21.0M 298 300 302 304 306 net call net put AAPL price Top 3 contracts 297.5P · Jan 25, 2027 · 34DTE $10.2M 18% ask 287.5P · Jan 25, 2027 · 34DTE $8.8M 21% ask 272.5C · Dec 21, 2026 · expired $8.7M 64% ask classified 72% of $131M (n=2,274) · unclassified $36.9M · 1",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 246,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (header)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 297,
+  "bytes": 467001,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.14048103386382674,
+  "colors": 105,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "72% of $241M (n=2,336)"
+  ],
+  "hash": "3d14fd7c0388",
+  "viewText": "MSFT 1D 5D estimate sample data · Dec 21, 2026 Net call +$39.2M Net put -$5.4M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 522 524 526 528 530 net call net put MSFT price Top 3 contracts 520P · Jan 25, 2027 · 34DTE $21.9M 30% ask 460C · Jan 25, 2027 · 34DTE $18.2M 54% ask 495P · Dec 28, 2026 · 6DTE $15.8M 15% ask classified 72% of $241M (n=2,336) · unclassified $67.4M · 11,997",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 255,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1649,
+  "bytes": 468876,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.13940409237764748,
+  "colors": 108,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "af97caa53a82",
+  "viewText": "GOOGL 1D 5D estimate sample data · Dec 21, 2026 Net call +$28.7M Net put -$7.2M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$10.0M $0 $10.0M $20.0M $30.0M 276 278 280 282 284 net call net put GOOGL price Top 3 contracts 290C · Jan 25, 2027 · 34DTE $20.4M 59% ask 330P · Jan 25, 2027 · 34DTE $17.6M 26% ask 350P · Jan 25, 2027 · 34DTE $16.7M 20% ask classified 73% of $190M (n=2,267) · unclassified $51.3M · 12,",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 250,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (header)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 283,
+  "bytes": 462815,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.14179729568026803,
+  "colors": 100,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "69% of $124M (n=2,274)"
+  ],
+  "hash": "917cbfe8303c",
+  "viewText": "AMZN 1D 5D estimate sample data · Dec 21, 2026 Net call +$16.1M Net put -$4.8M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$5.5M $0 $5.5M $11.0M $16.5M 226 228 230 232 234 net call net put AMZN price Top 3 contracts 207.5C · Jan 25, 2027 · 34DTE $10.4M 60% ask 242.5P · Dec 28, 2026 · 6DTE $10.3M 11% ask 247.5P · Jan 25, 2027 · 34DTE $10.0M 19% ask classified 69% of $124M (n=2,274) · unclassified $39.1M · 15",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 240,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1643,
+  "bytes": 462082,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.14000239320330263,
+  "colors": 100,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "c231b7246367",
+  "viewText": "META 1D 5D estimate sample data · Dec 21, 2026 Net call +$43.6M Net put -$9.0M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 968 979 990 1001 1012 net call net put META price Top 3 contracts 600C · Jan 25, 2027 · 34DTE $27.2M 65% ask 650P · Dec 21, 2026 · expired $17.6M 10% ask 680P · Jan 25, 2027 · 34DTE $16.9M 31% ask classified 71% of $308M (n=2,333) · unclassified $89.5M · 1",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 260,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "net-premium (header)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 280,
+  "bytes": 456942,
+  "png": {
+   "w": 1096,
+   "h": 1753
+  },
+  "share": 0.1377886801483786,
+  "colors": 103,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "73% of $233M (n=2,287)"
+  ],
+  "hash": "ad9609c5020b",
+  "viewText": "TSLA 1D 5D estimate sample data · Dec 21, 2026 Net call +$37.5M Net put -$5.5M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 440 451 462 473 484 net call net put TSLA price Top 3 contracts 415C · Jan 25, 2027 · 34DTE $21.8M 65% ask 495P · Jan 25, 2027 · 34DTE $18.4M 40% ask 435C · Jan 25, 2027 · 34DTE $16.4M 63% ask classified 73% of $233M (n=2,287) · unclassified $63.2M · 13,88",
+  "facts": {
+   "width": 1096,
+   "height": 1753,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 507,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 239,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 390,
+  "id": "flow-tide (board list)",
+  "title": "flow-tide",
+  "ok": true,
+  "why": [],
+  "ms": 1626,
+  "bytes": 455384,
+  "png": {
+   "w": 1096,
+   "h": 1846
+  },
+  "share": 0.09272932048554625,
+  "colors": 114,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "6d44b329afa2",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$65.0M $65.0M $195M 741 747 753 net call net put SPY price By ticker, net call and net put SPY +$39.6M -$9.4M MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M QQQ +$26.9M -$229K GOOGL +$15.4M -$4.5M AMZN +$9.8M -$5.4M AAPL +$13.8M +$948K classified 71% of $1.3B (n=17,165) · uncla",
+  "facts": {
+   "width": 1096,
+   "height": 1846,
+   "scale": 2.66,
+   "cardWidth": 364,
+   "cardHeight": 542,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 254,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 16
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "price-chart (header)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 1101,
+  "bytes": 356648,
+  "png": {
+   "w": 1100,
+   "h": 1145
+  },
+  "share": 0.12728658536585366,
+  "colors": 145,
+  "nodeBanned": null,
+  "want": [
+   "Whale alerts",
+   "7,446.12",
+   "candles"
+  ],
+  "hash": "419e0e830887",
+  "viewText": "$SPX 7,446.12 -1.41% OK · Sample 0s 1D 5D 1M 5m 15m 30m 60m Whale alerts FINRA off-exchange volume · not for an index Schwab off-exchange trades · not for an index Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1100,
+   "height": 1145,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 331,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1054,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 13
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "gex-heatmap (board list)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 603,
+  "bytes": 1137659,
+  "png": {
+   "w": 1098,
+   "h": 3190
+  },
+  "share": 0.49868602177449634,
+  "colors": 149,
+  "nodeBanned": null,
+  "want": [
+   "darker is larger · dashed line: price",
+   "Dec 21, 4:00 PM ET",
+   "(7,450, +$10.2B)"
+  ],
+  "hash": "fa4e560df0f5",
+  "viewText": "Gamma map · $SPXprice 7,446.12 LAST SESSION · option chain 10h 43m Copy image Save image One picture of the whole ladder, with the read time, the settings and $SPX's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$1.1B Dec 22, 2026 +$1.1B Dec 23, 2026 -$3.1B Dec 24, 2026 +$1.9B Dec 28, 2026 +$2.8B Dec 29, 2026 +$1.7B De",
+  "facts": {
+   "width": 1098,
+   "height": 3190,
+   "scale": 2.49,
+   "cardWidth": 393,
+   "cardHeight": 1095,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 512,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16.2,
+    "body": 16.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "price-chart (header)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 1017,
+  "bytes": 390699,
+  "png": {
+   "w": 1100,
+   "h": 1211
+  },
+  "share": 0.2188497440529961,
+  "colors": 212,
+  "nodeBanned": null,
+  "want": [
+   "Schwab off-exchange trades · not read",
+   "FINRA off-exchange volume",
+   "Whale alerts"
+  ],
+  "hash": "054c028fce51",
+  "viewText": "SPY 742.47 -1.41% OK · Sample 12s 1D 5D 1M 5m 15m 30m 60m Whale alerts FINRA off-exchange volume Schwab off-exchange trades · not read Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1100,
+   "height": 1211,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 359,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 972,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 13
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "gex-heatmap (board list)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 692,
+  "bytes": 1076581,
+  "png": {
+   "w": 1098,
+   "h": 3207
+  },
+  "share": 0.48757481134530317,
+  "colors": 151,
+  "nodeBanned": null,
+  "want": [
+   "darker is larger · dashed line: price",
+   "Dec 21, 4:00 PM ET",
+   "calls outweigh"
+  ],
+  "hash": "e18dbf92f8c8",
+  "viewText": "Gamma map · SPYprice 742.47 LAST SESSION · option chain 10h 43m Copy image Save image One picture of the whole ladder, with the read time, the settings and SPY's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$739.3M Dec 22, 2026 -$108.6M Dec 23, 2026 -$438.5M Dec 24, 2026 -$489.9M Dec 28, 2026 -$297.6M Dec 29, 2026 -$4",
+  "facts": {
+   "width": 1098,
+   "height": 3207,
+   "scale": 2.49,
+   "cardWidth": 393,
+   "cardHeight": 1102,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 619,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16.2,
+    "body": 16.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "greek-map (header)",
+  "title": "greek-map",
+  "ok": true,
+  "why": [],
+  "ms": 538,
+  "bytes": 985853,
+  "png": {
+   "w": 1098,
+   "h": 3776
+  },
+  "share": 0.25136612021857924,
+  "colors": 125,
+  "nodeBanned": null,
+  "want": [
+   "depth, skew, flow and the tracker",
+   "exposure curves and sticky zones",
+   "This Thursday · Dec 24, 2026"
+  ],
+  "hash": "c05209035cef",
+  "viewText": "EXPIRY auto Today (0DTE) 0DTE This Thursday · Dec 24, 2026 Next Thursday · Dec 31, 2026 Monthly OPEX · Jan 15, 2027 OPEX custom… 2026-12-22 · 0DTE 2026-12-23 · 1DTE 2026-12-24 · 2DTE LIVE KILLBOX closed LAST SESSION · chain 10h 44m $SPX · 0DTE · exp Dec 22 OI pending sign assumption-dependent 7446.12 2:44 AM ET CALMING ABOVE 7455 TURNING POINT 7447 from Signals SWING BELOW 7430 GEX -852.5M DEX 37.",
+  "facts": {
+   "width": 1098,
+   "height": 3776,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1492,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 494,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-gex-sniper"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "game-plan (header)",
+  "title": "game-plan",
+  "ok": true,
+  "why": [],
+  "ms": 339,
+  "bytes": 360732,
+  "png": {
+   "w": 1098,
+   "h": 1434
+  },
+  "share": 0.05766978922716628,
+  "colors": 130,
+  "nodeBanned": null,
+  "want": [
+   "Short gamma: moves tend to speed up",
+   "Game plan · Dec 22, 2026",
+   "Priced move: 7,419–7,474"
+  ],
+  "hash": "2536b8e9d60f",
+  "viewText": "Game plan · Dec 22, 2026 Prior close 7,446 · VIX 9.50 · live map Dec 21, 4:00 PM ET closed HOLD 7,447 turning point CEILING 7,455 FLOOR 7,421 Priced move: 7,419–7,474 Option-priced odds: 50% 7,430–7,467 · 80% 7,409–7,479 Walls 7,430–7,455 · max pain 7,445 Short gamma: moves tend to speed up Up 7,451 → 7,461 → 7,473 → 7,492 → 7,505 → 7,515 → 7,532 Down 7,442 → 7,433 → 7,421 → 7,415 → 7,391 → 7,384 ",
+  "facts": {
+   "width": 1098,
+   "height": 1434,
+   "scale": 2.49,
+   "cardWidth": 393,
+   "cardHeight": 424,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 289,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16.2,
+    "body": 16.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "price-chart (board list)",
+  "title": "price-chart",
+  "ok": true,
+  "why": [],
+  "ms": 950,
+  "bytes": 390599,
+  "png": {
+   "w": 1100,
+   "h": 1211
+  },
+  "share": 0.21794640168623908,
+  "colors": 214,
+  "nodeBanned": null,
+  "want": [
+   "Schwab off-exchange trades · not read",
+   "FINRA off-exchange volume",
+   "Whale alerts"
+  ],
+  "hash": "8af082d11b4e",
+  "viewText": "SPY 742.47 -1.41% OK · Sample 0s 1D 5D 1M 5m 15m 30m 60m Whale alerts FINRA off-exchange volume Schwab off-exchange trades · not read Lightweight Charts · TradingView open-source 78 candles Details",
+  "facts": {
+   "width": 1100,
+   "height": 1211,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 359,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 851,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 13
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "options-flow (header)",
+  "title": "options-flow",
+  "ok": true,
+  "why": [],
+  "ms": 316,
+  "bytes": 383329,
+  "png": {
+   "w": 1098,
+   "h": 1301
+  },
+  "share": 0.0887440299470763,
+  "colors": 74,
+  "nodeBanned": null,
+  "want": [
+   "vol/OI 2+, volume 100+",
+   "At ask / at bid $",
+   "Group by expiry"
+  ],
+  "hash": "6af947bd50ac",
+  "viewText": "SPY 742.47 · read Dec 21, 2026, 4:00 PM ET None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. Flagged at 100 contracts or more today, volume at least 2 times open interest (or a new strike), 90 days or less to expiry. Size past 90 days: Big orders reads every expiry. FLAGGED 0 vol/OI 2+, volume 100+ CALLS / PUTS $ $0 / $0 P/C",
+  "facts": {
+   "width": 1098,
+   "height": 1301,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 426,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 272,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "gex-heatmap (board list)",
+  "title": "gex-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 1927,
+  "bytes": 1078300,
+  "png": {
+   "w": 1098,
+   "h": 3207
+  },
+  "share": 0.48757481134530317,
+  "colors": 152,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8706a0211a30",
+  "viewText": "Gamma map · SPYprice 742.47 LAST SESSION · option chain 10h 44m Copy image Save image One picture of the whole ladder, with the read time, the settings and SPY's unusual-volume areas and their dates marked on it. calls outweigh puts outweigh darker is larger · dashed line: price Strike -$736.7M Dec 22, 2026 -$109.8M Dec 23, 2026 -$438.5M Dec 24, 2026 -$489.9M Dec 28, 2026 -$297.6M Dec 29, 2026 -$4",
+  "facts": {
+   "width": 1098,
+   "height": 3207,
+   "scale": 2.49,
+   "cardWidth": 393,
+   "cardHeight": 1102,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 550,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16.2,
+    "body": 16.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-alerts (header)",
+  "title": "flow-alerts",
+  "ok": true,
+  "why": [],
+  "ms": 235,
+  "bytes": 318834,
+  "png": {
+   "w": 1098,
+   "h": 1186
+  },
+  "share": 0.23708862319733762,
+  "colors": 79,
+  "nodeBanned": null,
+  "want": [
+   "CLOSED · LAST SESSION",
+   "Abnormal only · 0",
+   "All alerts · 15"
+  ],
+  "hash": "1666b889dd96",
+  "viewText": "FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the options chain, not direction. more Abnormal only · 0 All alerts · 15 Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike. None abnormal on SPY so far today: no contract w",
+  "facts": {
+   "width": 1098,
+   "height": 1186,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 375,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 192,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-tide (board list)",
+  "title": "flow-tide",
+  "ok": true,
+  "why": [],
+  "ms": 2331,
+  "bytes": 407587,
+  "png": {
+   "w": 1100,
+   "h": 1645
+  },
+  "share": 0.07550261549127119,
+  "colors": 102,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "d9d9b8a0211e",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 10:10 AM 10:45 AM 11:20 AM 11:55 AM 12:30 PM 1:05 PM 1:35 PM 2:10 PM 2:45 PM 3:20 PM 4:00 PM -$65.0M $65.0M $195M 741 747 753 net call net put SPY price By ticker, net call and net put SPY +$39.6M -$9.4M MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M QQQ +$26.9M -$229K GOOGL +$15.4M -$4.5M AMZN +$9.8M -",
+  "facts": {
+   "width": 1100,
+   "height": 1645,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 542,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 920,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 14.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-confluence"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-summary (header)",
+  "title": "flow-summary",
+  "ok": true,
+  "why": [],
+  "ms": 383,
+  "bytes": 318695,
+  "png": {
+   "w": 1100,
+   "h": 735
+  },
+  "share": 0.1335252935862692,
+  "colors": 110,
+  "nodeBanned": null,
+  "want": [
+   "Calls larger: 4 of 4 kinds.",
+   "Whale alerts",
+   "Dec 22, 2026"
+  ],
+  "hash": "eb61f07f490d",
+  "viewText": "Whale alerts 8 $23.1M calls 65% 7 days Whales open 7 $20.2M calls 59% 7 days Big orders 2 $12.9M calls 91% Dec 22, 2026 Structures 7 inferred 7 days Net premium $50.7M calls puts -$7.8M Dec 21, 2026 Off-exchange 3 near 730.03 Dec 21, 2026 Calls larger: 4 of 4 kinds. sample 2:44 AM ET Details",
+  "facts": {
+   "width": 1100,
+   "height": 735,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 158,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 331,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.2,
+    "body": 15.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "chart-active-flow (board list)",
+  "title": "chart-active-flow",
+  "ok": true,
+  "why": [],
+  "ms": 852,
+  "bytes": 729124,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.6079127404156448,
+  "colors": 85,
+  "nodeBanned": null,
+  "want": [
+   "Dec 22, 2026 · 2:44 AM ET · 8 alerts",
+   "width 15.00 · break-even 752.29",
+   "expires tomorrow, Dec 23, 2026"
+  ],
+  "hash": "0e9189bc04ba",
+  "viewText": "SPY ACTIVE FLOW Dec 22, 2026 · 2:44 AM ET · 8 alerts Blue = call Amber = put Grey = closed sample LATEST ALERTS CONTRACT 720P · Dec 23, 2026 · 1DTE $2.6M at ask 91% OI pend Dec 21, 2026, 2:31 PM ET 710P · Dec 24, 2026 · 2DTE $2.5M at ask 68% OI +6,700 Dec 18, 2026, 9:48 AM ET 750C · Dec 23, 2026 · 1DTE largest ×2 today $2.9M at ask 82% OI +8,600 Dec 17, 2026, 3:55 PM ET 750C · Dec 23, 2026 · 1DTE ",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 769,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "off-exchange (header)",
+  "title": "off-exchange",
+  "ok": true,
+  "why": [],
+  "ms": 174,
+  "bytes": 345714,
+  "png": {
+   "w": 1100,
+   "h": 894
+  },
+  "share": 0.09616724738675958,
+  "colors": 95,
+  "nodeBanned": null,
+  "want": [
+   "Off-exchange levels ·",
+   "Not shown:"
+  ],
+  "hash": "2a267e39eed7",
+  "viewText": "Off-exchange levels · SPY where sampled off-exchange trading added up to the most dollars, last 30 days Not shown: off in the demo edition: its quotes are made up, so there are no trades to sample.",
+  "facts": {
+   "width": 1100,
+   "height": 894,
+   "scale": 2.75,
+   "cardWidth": 312,
+   "cardHeight": 173,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 134,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 331,
+  "bytes": 500592,
+  "png": {
+   "w": 1100,
+   "h": 2115
+  },
+  "share": 0.12720056334421612,
+  "colors": 88,
+  "nodeBanned": null,
+  "want": [
+   "contracts before first read",
+   "sample data · Dec 21, 2026",
+   "73% of $311M (n=2,274)"
+  ],
+  "hash": "01bf4f3faf85",
+  "viewText": "SPY 1D 5D estimate sample data · Dec 21, 2026 Net call +$50.7M Net put -$7.8M 9:35 AM 11:55 AM 4:00 PM -$20.0M $0 $20.0M $40.0M $60.0M 741 744 747 750 753 net call net put SPY price Top 3 contracts 665C · Jan 25, 2027 · 34DTE $19.7M 54% ask 675C · Dec 21, 2026 · expired $18.8M 63% ask 695P · Dec 21, 2026 · expired $18.6M 23% ask classified 73% of $311M (n=2,274) · unclassified $82.8M · 14,294 cont",
+  "facts": {
+   "width": 1100,
+   "height": 2115,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 617,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 255,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-alerts (header)",
+  "title": "flow-alerts",
+  "ok": true,
+  "why": [],
+  "ms": 262,
+  "bytes": 318834,
+  "png": {
+   "w": 1098,
+   "h": 1186
+  },
+  "share": 0.23708862319733762,
+  "colors": 79,
+  "nodeBanned": null,
+  "want": [
+   "CLOSED · LAST SESSION",
+   "Abnormal only · 0",
+   "All alerts · 15"
+  ],
+  "hash": "1666b889dd96",
+  "viewText": "FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the options chain, not direction. more Abnormal only · 0 All alerts · 15 Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike. None abnormal on SPY so far today: no contract w",
+  "facts": {
+   "width": 1098,
+   "height": 1186,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 375,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 220,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "ticker-flow (board list)",
+  "title": "ticker-flow",
+  "ok": true,
+  "why": [],
+  "ms": 1572,
+  "bytes": 315483,
+  "png": {
+   "w": 1098,
+   "h": 889
+  },
+  "share": 0.0808467979714589,
+  "colors": 79,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "c06cdece19bc",
+  "viewText": "Unusual option activity · SPY Gate: 100+ contracts, 2x open interest, within 90 days. What traded, largest dollars first; not a pick. None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. How rows are marked",
+  "facts": {
+   "width": 1098,
+   "height": 889,
+   "scale": 2.49,
+   "cardWidth": 393,
+   "cardHeight": 205,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 145,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 16.2,
+    "body": 16.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "options-flow (header)",
+  "title": "options-flow",
+  "ok": true,
+  "why": [],
+  "ms": 297,
+  "bytes": 383674,
+  "png": {
+   "w": 1098,
+   "h": 1301
+  },
+  "share": 0.0887440299470763,
+  "colors": 74,
+  "nodeBanned": null,
+  "want": [
+   "vol/OI 2+, volume 100+",
+   "At ask / at bid $",
+   "Group by expiry"
+  ],
+  "hash": "d8a7bb8b7542",
+  "viewText": "SPY 742.47 · read Dec 21, 2026, 4:00 PM ET None flagged on SPY, by the gate, not a fault: of 11,840 contracts within 90 days, 11,840 traded under 100 contracts today. Flagged at 100 contracts or more today, volume at least 2 times open interest (or a new strike), 90 days or less to expiry. Size past 90 days: Big orders reads every expiry. FLAGGED 0 vol/OI 2+, volume 100+ CALLS / PUTS $ $0 / $0 P/C",
+  "facts": {
+   "width": 1098,
+   "height": 1301,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 426,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 253,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "contract-chart (board list)",
+  "title": "contract-chart",
+  "ok": true,
+  "why": [],
+  "ms": 3086,
+  "bytes": 823925,
+  "png": {
+   "w": 1100,
+   "h": 2654
+  },
+  "share": 0.2308317698561601,
+  "colors": 133,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8bd0b82e8874",
+  "viewText": "SPY estimate sample data 665C · Jan 25, 2027 · 34DTE OI 4,992 $19.7M 54% ask 675C · Dec 21, 2026 · expired OI 10.3K $18.8M 63% ask 695P · Dec 21, 2026 · expired OI 9,560 $18.6M 23% ask 725P · Jan 25, 2027 · 34DTE OI 4,297 $17.7M 25% ask 690P · Dec 21, 2026 · expired OI 22.0K $15.7M 22% ask 700P · Dec 28, 2026 · 6DTE OI 5,148 $15.2M 19% ask 705P · Jan 25, 2027 · 34DTE OI 5,561 $12.9M 34% ask 655C ·",
+  "facts": {
+   "width": 1100,
+   "height": 2654,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 934,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1647,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 2,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.9,
+    "body": 13
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-flow"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "mag7 (header)",
+  "title": "mag7",
+  "ok": true,
+  "why": [],
+  "ms": 473,
+  "bytes": 743611,
+  "png": {
+   "w": 1098,
+   "h": 1658
+  },
+  "share": 0.49665825977301387,
+  "colors": 125,
+  "nodeBanned": null,
+  "want": [
+   "read 2:45 AM ET · 5 s ago",
+   "Equal-weight basket ·",
+   "difference vs SPY"
+  ],
+  "hash": "6b561abd9cf9",
+  "viewText": "MAG 7 read 2:45 AM ET · 5 s ago Equal-weight basket · 7/7 members DAY -3.05% DIFFERENCE VS SPY -1.64% 4W +4.37% BREADTH 1 up · 6 down AAPL 301.24 -1.38% 4W -0.97% MSFT 526.43 +0.05% 4W +1.50% NVDA 228.74 -3.15% 4W +7.08% GOOGL 276.12 -3.30% 4W +10.31% META 976.38 -4.28% 4W +15.29% AMZN 226.79 -2.03% 4W +4.04% TSLA 449.23 -7.25% 4W -6.66%",
+  "facts": {
+   "width": 1098,
+   "height": 1658,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 585,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 426,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "mag7-flow (board list)",
+  "title": "mag7-flow",
+  "ok": true,
+  "why": [],
+  "ms": 921,
+  "bytes": 399968,
+  "png": {
+   "w": 1100,
+   "h": 1593
+  },
+  "share": 0.08902146575422588,
+  "colors": 111,
+  "nodeBanned": null,
+  "want": [
+   "By ticker, net call and net put",
+   "contracts before first read",
+   "sample data · Dec 21, 2026"
+  ],
+  "hash": "439d7286ba55",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$114M Net put -$35.0M 9:35 AM 10:10 AM 10:45 AM 11:20 AM 11:55 AM 12:30 PM 1:05 PM 1:35 PM 2:10 PM 2:45 PM 3:20 PM 4:00 PM -$40.0M $40.0M $120M 669 675 681 net call net put QQQ price By ticker, net call and net put MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M GOOGL +$15.4M -$4.5M AMZN +$9.8M -$5.4M AAPL +$13.8M +$948K NVDA +$8.4M ",
+  "facts": {
+   "width": 1100,
+   "height": 1593,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 520,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 845,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 14.2
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1667,
+  "bytes": 528489,
+  "png": {
+   "w": 1100,
+   "h": 2112
+  },
+  "share": 0.11260482683566993,
+  "colors": 100,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "91b654899bff",
+  "viewText": "NVDA 1D 5D estimate sample data · Dec 21, 2026 Net call +$15.2M Net put +$1.1K 9:35 AM 4:00 PM -$5.5M $0 $5.5M $11.0M $16.5M 225 228 231 234 237 net call net put NVDA price Top 3 contracts 205P · Jan 25, 2027 · 34DTE $9.2M 25% ask 180C · Dec 21, 2026 · expired $8.9M 36% ask 175C · Jan 25, 2027 · 34DTE $8.2M 70% ask classified 73% of $114M (n=2,267) · unclassified $30.5M · 15,194 contracts before f",
+  "facts": {
+   "width": 1100,
+   "height": 2112,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 616,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 263,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1634,
+  "bytes": 528569,
+  "png": {
+   "w": 1100,
+   "h": 2112
+  },
+  "share": 0.11574162985724346,
+  "colors": 97,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7d101d8cc354",
+  "viewText": "AAPL 1D 5D estimate sample data · Dec 21, 2026 Net call +$20.3M Net put -$1.4M 9:35 AM 4:00 PM -$7.0M $0 $7.0M $14.0M $21.0M 298 300 302 304 306 net call net put AAPL price Top 3 contracts 297.5P · Jan 25, 2027 · 34DTE $10.2M 18% ask 287.5P · Jan 25, 2027 · 34DTE $8.8M 21% ask 272.5C · Dec 21, 2026 · expired $8.7M 64% ask classified 72% of $131M (n=2,274) · unclassified $36.9M · 14,824 contracts b",
+  "facts": {
+   "width": 1100,
+   "height": 2112,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 616,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 229,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1672,
+  "bytes": 533128,
+  "png": {
+   "w": 1100,
+   "h": 2112
+  },
+  "share": 0.11401318737596824,
+  "colors": 96,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "0f1d5ef61624",
+  "viewText": "MSFT 1D 5D estimate sample data · Dec 21, 2026 Net call +$39.2M Net put -$5.4M 9:35 AM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 522 524 526 528 530 net call net put MSFT price Top 3 contracts 520P · Jan 25, 2027 · 34DTE $21.9M 30% ask 460C · Jan 25, 2027 · 34DTE $18.2M 54% ask 495P · Dec 28, 2026 · 6DTE $15.8M 15% ask classified 72% of $241M (n=2,336) · unclassified $67.4M · 11,997 contracts before",
+  "facts": {
+   "width": 1100,
+   "height": 2112,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 616,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 274,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1674,
+  "bytes": 534531,
+  "png": {
+   "w": 1100,
+   "h": 2112
+  },
+  "share": 0.11439728570514052,
+  "colors": 100,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "68408c792e41",
+  "viewText": "GOOGL 1D 5D estimate sample data · Dec 21, 2026 Net call +$28.7M Net put -$7.2M 9:35 AM 4:00 PM -$10.0M $0 $10.0M $20.0M $30.0M 276 278 280 282 284 net call net put GOOGL price Top 3 contracts 290C · Jan 25, 2027 · 34DTE $20.4M 59% ask 330P · Jan 25, 2027 · 34DTE $17.6M 26% ask 350P · Jan 25, 2027 · 34DTE $16.7M 20% ask classified 73% of $190M (n=2,267) · unclassified $51.3M · 12,187 contracts bef",
+  "facts": {
+   "width": 1100,
+   "height": 2112,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 616,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 276,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1650,
+  "bytes": 534193,
+  "png": {
+   "w": 1100,
+   "h": 2167
+  },
+  "share": 0.1012846769689071,
+  "colors": 104,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8d3b343bb5fd",
+  "viewText": "AMZN 1D 5D estimate sample data · Dec 21, 2026 Net call +$16.1M Net put -$4.8M 9:35 AM 4:00 PM -$5.5M $0 $5.5M $11.0M $16.5M 226 228 230 232 234 net call net put AMZN price Top 3 contracts 207.5C · Jan 25, 2027 · 34DTE $10.4M 60% ask 242.5P · Dec 28, 2026 · 6DTE $10.3M 11% ask 247.5P · Jan 25, 2027 · 34DTE $10.0M 19% ask classified 69% of $124M (n=2,274) · unclassified $39.1M · 15,626 contracts be",
+  "facts": {
+   "width": 1100,
+   "height": 2167,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 636,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 254,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1658,
+  "bytes": 534625,
+  "png": {
+   "w": 1100,
+   "h": 2167
+  },
+  "share": 0.09898839446409731,
+  "colors": 105,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "674135fd084f",
+  "viewText": "META 1D 5D estimate sample data · Dec 21, 2026 Net call +$43.6M Net put -$9.0M 9:35 AM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 968 979 990 1001 1012 net call net put META price Top 3 contracts 600C · Jan 25, 2027 · 34DTE $27.2M 65% ask 650P · Dec 21, 2026 · expired $17.6M 10% ask 680P · Jan 25, 2027 · 34DTE $16.9M 31% ask classified 71% of $308M (n=2,333) · unclassified $89.5M · 15,575 contracts b",
+  "facts": {
+   "width": 1100,
+   "height": 2167,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 636,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 255,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "net-premium (board list)",
+  "title": "net-premium",
+  "ok": true,
+  "why": [],
+  "ms": 1682,
+  "bytes": 529270,
+  "png": {
+   "w": 1100,
+   "h": 2167
+  },
+  "share": 0.09830571588158629,
+  "colors": 101,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "761c41f850dd",
+  "viewText": "TSLA 1D 5D estimate sample data · Dec 21, 2026 Net call +$37.5M Net put -$5.5M 9:35 AM 4:00 PM -$15.0M $0 $15.0M $30.0M $45.0M 440 451 462 473 484 net call net put TSLA price Top 3 contracts 415C · Jan 25, 2027 · 34DTE $21.8M 65% ask 495P · Jan 25, 2027 · 34DTE $18.4M 40% ask 435C · Jan 25, 2027 · 34DTE $16.4M 63% ask classified 73% of $233M (n=2,287) · unclassified $63.2M · 13,886 contracts befor",
+  "facts": {
+   "width": 1100,
+   "height": 2167,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 636,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 274,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-tide (board list)",
+  "title": "flow-tide",
+  "ok": true,
+  "why": [],
+  "ms": 1648,
+  "bytes": 534291,
+  "png": {
+   "w": 1100,
+   "h": 2093
+  },
+  "share": 0.07936507936507936,
+  "colors": 96,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "56b6c0771e52",
+  "viewText": "1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 4:00 PM -$65.0M $65.0M $195M 741 747 753 net call net put SPY price By ticker, net call and net put SPY +$39.6M -$9.4M MSFT +$25.1M -$11.1M META +$20.9M -$8.5M TSLA +$20.8M -$7.0M QQQ +$26.9M -$229K GOOGL +$15.4M -$4.5M AMZN +$9.8M -$5.4M AAPL +$13.8M +$948K classified 71% of $1.3B (n=17,165) · unclassified $375M · 1",
+  "facts": {
+   "width": 1100,
+   "height": 2093,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 609,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 260,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.1,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-mag7-premium"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-expiries",
+  "title": "models-quarter-expiries",
+  "ok": true,
+  "why": [],
+  "ms": 375,
+  "bytes": 316722,
+  "png": {
+   "w": 1097,
+   "h": 1060
+  },
+  "share": 0.05862437633642195,
+  "colors": 75,
+  "nodeBanned": null,
+  "want": [
+   "To Mar 19, 2027; M marks a monthly",
+   "Monthly expiries",
+   "Fri Jan 15 M"
+  ],
+  "hash": "f4bb4be8734f",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. MONTHLY EXPIRIES To Mar 19, 2027; M marks a monthly closed sample data EXPIRY PUT WALL CALL WALL MAX PAIN GAMMA Fri Jan 15 M 7,300 7,550 7,450 short Fri Feb 19 M 7,400 7,600 7,450 long Fri Mar 19 M 7,400 7,800 7,450 long Details",
+  "facts": {
+   "width": 1097,
+   "height": 1060,
+   "scale": 2.36,
+   "cardWidth": 417,
+   "cardHeight": 297,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 278,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.4,
+    "body": 15.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-range",
+  "title": "models-quarter-range",
+  "ok": true,
+  "why": [],
+  "ms": 282,
+  "bytes": 334694,
+  "png": {
+   "w": 1100,
+   "h": 1086
+  },
+  "share": 0.0703652811175999,
+  "colors": 66,
+  "nodeBanned": null,
+  "want": [
+   "3-month range",
+   "VIX estimate",
+   "sample data"
+  ],
+  "hash": "c0bcd7a41be5",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. 3-MONTH RANGE Ranges not read: the view's odds are not option-priced closed sample data VIX estimate 7,184–7,708 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1086,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 243,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 190,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-range",
+  "title": "models-today-range",
+  "ok": true,
+  "why": [],
+  "ms": 285,
+  "bytes": 370825,
+  "png": {
+   "w": 1100,
+   "h": 1350
+  },
+  "share": 0.07865237743286524,
+  "colors": 60,
+  "nodeBanned": null,
+  "want": [
+   "Today's priced range",
+   "By the close",
+   "sample data"
+  ],
+  "hash": "bb48684c7a48",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. TODAY'S PRICED RANGE Share of closes inside, option-priced, Dec 22, 2026 closed sample data By the close 7,419–7,474 Middle half 7,428–7,465 50% 7,430–7,467 75% 7,414–7,477 90% 7,395–7,487 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1350,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 339,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 189,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-events",
+  "title": "models-quarter-events",
+  "ok": true,
+  "why": [],
+  "ms": 272,
+  "bytes": 375919,
+  "png": {
+   "w": 1100,
+   "h": 1309
+  },
+  "share": 0.06478658536585366,
+  "colors": 62,
+  "nodeBanned": null,
+  "want": [
+   "Wed Jan 27 2:00 PM ET Fed decision",
+   "Fri Jan 8 8:30 AM ET Jobs report",
+   "Fri Feb 5 8:30 AM ET Jobs report"
+  ],
+  "hash": "72ad5dcc27f8",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. MAJOR EVENTS To Mar 19, 2027 closed sample data Fri Jan 8 8:30 AM ET Jobs report Wed Jan 13 8:30 AM ET CPI Fri Jan 15 Monthly expiry Wed Jan 27 2:00 PM ET Fed decision Fri Feb 5 8:30 AM ET Jobs report +6 more in Details Details",
+  "facts": {
+   "width": 1100,
+   "height": 1309,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 324,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 182,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 19.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-events",
+  "title": "models-today-events",
+  "ok": true,
+  "why": [],
+  "ms": 1571,
+  "bytes": 334100,
+  "png": {
+   "w": 1100,
+   "h": 1106
+  },
+  "share": 0.06227416440831075,
+  "colors": 68,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "360cb2c52eff",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. TODAY'S EVENTS Tue Dec 22, 2026 closed sample data 8:30 AM ET GDP 10:00 AM ET Conf 10:00 AM ET Richmond Man Details",
+  "facts": {
+   "width": 1100,
+   "height": 1106,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 250,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 176,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 19.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-expiries",
+  "title": "models-today-expiries",
+  "ok": true,
+  "why": [],
+  "ms": 1542,
+  "bytes": 297478,
+  "png": {
+   "w": 1097,
+   "h": 1020
+  },
+  "share": 0.05349439171699741,
+  "colors": 58,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "69aef31643e4",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. TODAY'S EXPIRY Tue Dec 22, 2026 closed sample data Call wall 7,455 Put wall 7,430 Max pain 7,445 Dealer gamma short Short gamma: moves tend to speed up Details",
+  "facts": {
+   "width": 1097,
+   "height": 1020,
+   "scale": 2.36,
+   "cardWidth": 417,
+   "cardHeight": 280,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 154,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.4,
+    "body": 15.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-trend",
+  "title": "models-today-trend",
+  "ok": true,
+  "why": [],
+  "ms": 1543,
+  "bytes": 399008,
+  "png": {
+   "w": 1100,
+   "h": 1284
+  },
+  "share": 0.08168795973674023,
+  "colors": 63,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7b0212b59e02",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. INTRADAY TREND SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data 60 min Mixed Line 7,488 15 min Down Line 7,469 5 min Down Line 7,455 Day Below Pivot 7,473 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1284,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 315,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 152,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-opening",
+  "title": "models-opening",
+  "ok": true,
+  "why": [],
+  "ms": 1617,
+  "bytes": 289909,
+  "png": {
+   "w": 1098,
+   "h": 1195
+  },
+  "share": 0.06710300954245167,
+  "colors": 57,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "72947d86b621",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. Pre-market map before 9:35 AM ET Re-read starts 9:35 AM ET CEILING 7,455 FLOOR none TURNING POINT 7,447 MAGNET 7,455 Levels: live map 2:46 AM ET Details In testing · not graded",
+  "facts": {
+   "width": 1098,
+   "height": 1195,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 379,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 225,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-levels",
+  "title": "models-week-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1551,
+  "bytes": 385056,
+  "png": {
+   "w": 1100,
+   "h": 1350
+  },
+  "share": 0.08210150283321015,
+  "colors": 63,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "be8d333312e7",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. WEEK LEVELS AND ODDS Chance of the close, option-priced, Dec 24, 2026 closed sample data Ceiling 7,500 17% above Hold line 7,462 45% above Magnet 7,451 54% above Max pain 7,441 39% below Floor 7,421 26% below Details",
+  "facts": {
+   "width": 1100,
+   "height": 1350,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 339,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 156,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-levels",
+  "title": "models-today-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1851,
+  "bytes": 397943,
+  "png": {
+   "w": 1100,
+   "h": 1422
+  },
+  "share": 0.0880271392641984,
+  "colors": 59,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "49d83dd5f7b3",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. TODAY'S LEVELS AND ODDS Chance of the close, option-priced, Dec 22, 2026 closed sample data Ceiling 7,455 42% above Magnet 7,451 48% above Hold line 7,447 54% above Prior-day low 7,442 39% below Floor 7,421 17% below Pre-market map; re-read from 9:35 AM ET Details",
+  "facts": {
+   "width": 1100,
+   "height": 1422,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 365,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 365,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-levels",
+  "title": "models-quarter-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1694,
+  "bytes": 372911,
+  "png": {
+   "w": 1100,
+   "h": 1416
+  },
+  "share": 0.0663274258641867,
+  "colors": 50,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "9506496a20fb",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. 3-MONTH LEVELS AND ODDS Odds not read: the view's odds are not option-priced closed sample data Month R2 7,635 – Ceiling 7,622 – Month R1 7,457 – Hold line 7,452 – Floor 7,421 – Month S1 7,101 – Details",
+  "facts": {
+   "width": 1100,
+   "height": 1416,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 363,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 264,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-levels",
+  "title": "models-month-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1639,
+  "bytes": 382025,
+  "png": {
+   "w": 1100,
+   "h": 1350
+  },
+  "share": 0.08179354520817936,
+  "colors": 60,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "85f59d2beb07",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. MONTH LEVELS AND ODDS Chance of the close, option-priced, Jan 15, 2027 closed sample data Ceiling 7,622 19% above Month R1 7,457 57% above Hold line 7,454 58% above Floor 7,421 35% below Month S1 7,101 4% below Details",
+  "facts": {
+   "width": 1100,
+   "height": 1350,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 339,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 171,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-game-plan",
+  "title": "models-game-plan",
+  "ok": true,
+  "why": [],
+  "ms": 1698,
+  "bytes": 340758,
+  "png": {
+   "w": 1098,
+   "h": 1305
+  },
+  "share": 0.06576588114754098,
+  "colors": 114,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "c0b4f32c6552",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. Game plan · Dec 22, 2026 Prior close 7,446 · VIX 9.50 · live map Dec 21, 4:00 PM ET closed HOLD 7,447 turning point CEILING 7,455 FLOOR 7,421 Priced move: 7,419–7,474 Option-priced odds: 50% 7,430–7,467 · 80% 7,409–7,479 Walls 7,430–7,455 · max pain 7,445 Short gamma: moves tend to speed up Up 7,451 ",
+  "facts": {
+   "width": 1098,
+   "height": 1305,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 428,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 272,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-lead",
+  "title": "models-lead",
+  "ok": true,
+  "why": [],
+  "ms": 1712,
+  "bytes": 548630,
+  "png": {
+   "w": 1098,
+   "h": 1440
+  },
+  "share": 0.4604590163934426,
+  "colors": 135,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "10b64dab3117",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. SPX 7,446 MARKET CLOSED nearest level · day view 0.9 points under · 0.01% away TURNING POINT 7,447 7,441 MAX PAIN sits 4.7 below Above this price swings tend to be smaller; below it they tend to be bigger. Market closed: levels from the last session. Price 2:46 AM ET, Tuesday, December 22, 2026. Leve",
+  "facts": {
+   "width": 1098,
+   "height": 1440,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 488,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 294,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.5,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-view",
+  "title": "models-view",
+  "ok": true,
+  "why": [],
+  "ms": 2683,
+  "bytes": 777629,
+  "png": {
+   "w": 1098,
+   "h": 3413
+  },
+  "share": 0.26113334193881504,
+  "colors": 205,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "a0ee539dec0e",
+  "viewText": "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below). It does not follow the board ticker. BATCAVE MODEL · 0DTE WEEK MONTH 3 MONTHS YEARS SPX SPY ◌ LAST SESSION UPDATED 5m ago · NEXT 30M Refresh BATCAVE | SPX DAILY MODEL | TUE DEC 22, 2026 | LAST SESSION 2:41 AM ET | SPOT 7,446 | OI as of the close of Fri 18 Dec; today's posting may not be in yet today's trading is not i",
+  "facts": {
+   "width": 1098,
+   "height": 3413,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1283,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1234,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 2,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 12.4
+   },
+   "caveats": [
+    "Projected ranges from option prices, not prices.",
+    "Routes through the model's levels, not a forecast."
+   ],
+   "caveatsInFrame": [
+    "Projected ranges from option prices, not prices.",
+    "Routes through the model's levels, not a forecast."
+   ]
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "watchlist",
+  "title": "watchlist",
+  "ok": true,
+  "why": [],
+  "ms": 1711,
+  "bytes": 407506,
+  "png": {
+   "w": 1100,
+   "h": 1799
+  },
+  "share": 0.09584603658536585,
+  "colors": 73,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "10f2a50b2a67",
+  "viewText": "7 sample prices demo: not saved SPY 742.47 0.00% QQQ 670.01 0.00% IWM 250.03 0.00% NVDA 228.74 0.00% AAPL 301.24 0.00% TSLA 449.23 0.00% BTC not read no price Details",
+  "facts": {
+   "width": 1100,
+   "height": 1799,
+   "scale": 2.75,
+   "cardWidth": 254,
+   "cardHeight": 502,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 281,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "chart-market",
+  "title": "chart-market",
+  "ok": true,
+  "why": [],
+  "ms": 1570,
+  "bytes": 260068,
+  "png": {
+   "w": 1098,
+   "h": 527
+  },
+  "share": 0.11772392492278451,
+  "colors": 102,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7f3ff969c4d0",
+  "viewText": "More detail · the wider market: the seven largest stocks, put/call flow and signed tick volume",
+  "facts": {
+   "width": 1098,
+   "height": 527,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 82,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 161,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.8,
+    "body": 15.8
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "chart-ticker",
+  "title": "chart-ticker",
+  "ok": true,
+  "why": [],
+  "ms": 2028,
+  "bytes": 754285,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.14663740802891442,
+  "colors": 79,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "6598d20f695d",
+  "viewText": "One ticker SPY the summary first; each full workup opens below it · the board's ticker The read · SPYprice 742.47 Copy image Save image No direction call: the demo edition's prices are made up. NEXT LEVEL UP 743.91 turning point (gamma map) · 0.2% above NEXT LEVEL DOWN 730.00 floor (gamma map) · 1.7% below OPTIONS SEE IT FINISHING not read this week's option pricing did not come back AGAINST THE M",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 569,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "chart-insiders",
+  "title": "chart-insiders",
+  "ok": true,
+  "why": [],
+  "ms": 1634,
+  "bytes": 332583,
+  "png": {
+   "w": 1100,
+   "h": 844
+  },
+  "share": 0.0915250061591525,
+  "colors": 108,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "f0a8dd851878",
+  "viewText": "Insider filings (SEC Form 4) 24 months SPY: not a US filer, so no insider filings (an ETF) not a filer sample filings Details",
+  "facts": {
+   "width": 1100,
+   "height": 844,
+   "scale": 2.75,
+   "cardWidth": 312,
+   "cardHeight": 155,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 234,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "chart-price",
+  "title": "chart-price",
+  "ok": true,
+  "why": [],
+  "ms": 2649,
+  "bytes": 724711,
+  "png": {
+   "w": 1098,
+   "h": 2869
+  },
+  "share": 0.20864381520119224,
+  "colors": 158,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "fe0f6fb3f20a",
+  "viewText": "SPY 742.47 -1.41% last chart bar: Dec 21, 3:55 PM ET SPY PRICE GREEKS FLOW SVG LIGHT TV GAMMA ON Alpha News 1D 5D 1M 3M 1Y 5Y GRANULARITY 1M 5M 15M 30M 60M Whale alerts FINRA off-exchange volume Schwab off-exchange trades · not read Negative gamma model: dealer hedging adds to moves SPY · 1D Net gamma (model, per 1% move) -$5.04B Spot 742.47 · chain as of 4:00 PM ET Ceiling · $11.8B per 1% move 76",
+  "facts": {
+   "width": 1098,
+   "height": 2869,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1123,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1247,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-structures",
+  "title": "flow-structures",
+  "ok": true,
+  "why": [],
+  "ms": 1715,
+  "bytes": 651641,
+  "png": {
+   "w": 1100,
+   "h": 2712
+  },
+  "share": 0.1379668683904884,
+  "colors": 97,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "84c840221c6c",
+  "viewText": "inferred sample SPY · Dec 22, 2026, 2:46 AM ET Within 7 daysDec 22, 2026 – Dec 29, 2026 3 of 5 SPY 740C/740P · Dec 24, 2026 · 1.5K each inferred straddle tier B 740C at ask 1,500 @ 5.07 740P at ask 1,480 @ 4.83 paid 9.90 a share (~$1.5M) · break-even 730.10 and 749.90 net delta +0.08 a pair: moves little with SPY at first; gains from a large move either way OI next day: pending same chain read SPY",
+  "facts": {
+   "width": 1100,
+   "height": 2712,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 834,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 320,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "outlook-windows",
+  "title": "outlook-windows",
+  "ok": true,
+  "why": [],
+  "ms": 1566,
+  "bytes": 297641,
+  "png": {
+   "w": 1098,
+   "h": 709
+  },
+  "share": 0.07807524472225498,
+  "colors": 91,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "e0c083474389",
+  "viewText": "WINDOWS AHEAD Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details",
+  "facts": {
+   "width": 1098,
+   "height": 709,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 163,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 174,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "outlook-levels",
+  "title": "outlook-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1550,
+  "bytes": 256412,
+  "png": {
+   "w": 1098,
+   "h": 536
+  },
+  "share": 0.10708430913348946,
+  "colors": 103,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "fa42a2260b32",
+  "viewText": "EVERY MAPPED LEVEL, HIGHEST FIRST collar not on file for the Dec 22, 2026 session read 2:47 AM ET Details · 21 levels",
+  "facts": {
+   "width": 1098,
+   "height": 536,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 86,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 155,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "outlook-expiries",
+  "title": "outlook-expiries",
+  "ok": true,
+  "why": [],
+  "ms": 1542,
+  "bytes": 249756,
+  "png": {
+   "w": 1098,
+   "h": 475
+  },
+  "share": 0.10677771901991892,
+  "colors": 114,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "bf95a3cdd167",
+  "viewText": "OPTION EXPIRIES AHEAD read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries",
+  "facts": {
+   "width": 1098,
+   "height": 475,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 59,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 150,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "outlook-header",
+  "title": "outlook-header",
+  "ok": true,
+  "why": [],
+  "ms": 1549,
+  "bytes": 269761,
+  "png": {
+   "w": 1098,
+   "h": 655
+  },
+  "share": 0.1408811475409836,
+  "colors": 95,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "f20079f78bf8",
+  "viewText": "Outlook · SPX · now to Feb 19 LAST SESSION · option chain 10h 47m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details",
+  "facts": {
+   "width": 1098,
+   "height": 655,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 139,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 156,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "outlook-chart",
+  "title": "outlook-chart",
+  "ok": true,
+  "why": [],
+  "ms": 1793,
+  "bytes": 367262,
+  "png": {
+   "w": 1098,
+   "h": 1836
+  },
+  "share": 0.24120885996746338,
+  "colors": 115,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "980f4e9ff867",
+  "viewText": "PRICE AND TIME Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). now 7,446 NEAREST LEVELS top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415 Details",
+  "facts": {
+   "width": 1098,
+   "height": 1836,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 664,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 389,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "pc-flow",
+  "title": "pc-flow",
+  "ok": true,
+  "why": [],
+  "ms": 2442,
+  "bytes": 631854,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.09139021556731639,
+  "colors": 69,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "6aaa91767661",
+  "viewText": "Put / Call Flow Ratio offline Schwab chains 0-7 DTE · 2:47 AM ET FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the options chain, not direction. more Abnormal only · 0 All alerts · 15 Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not rea",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1039,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "tracked-signals",
+  "title": "tracked-signals",
+  "ok": true,
+  "why": [],
+  "ms": 1559,
+  "bytes": 354047,
+  "png": {
+   "w": 1100,
+   "h": 1188
+  },
+  "share": 0.08032275811479919,
+  "colors": 75,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "a7cdad3d5ad3",
+  "viewText": "Tracked Signals · grouped per ticker 0 open · 0 closed SOURCE ALL FLOW ALERT UOA WHALE MANUAL STATUS OPEN CLOSED ALL no tracked signals yet. hit the track button on any flow alert, unusual activity, or whale hit to start tracking.",
+  "facts": {
+   "width": 1100,
+   "height": 1188,
+   "scale": 2.75,
+   "cardWidth": 312,
+   "cardHeight": 280,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 160,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "flow-big-orders",
+  "title": "flow-big-orders",
+  "ok": true,
+  "why": [],
+  "ms": 1888,
+  "bytes": 748734,
+  "png": {
+   "w": 1100,
+   "h": 3474
+  },
+  "share": 0.19118198874296435,
+  "colors": 99,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "bab3d94c5330",
+  "viewText": "every expiry sample Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:44 AM ET. Within 7 days 4 8–30 days 3 31–90 days 2 91–365 days 1 Over a year 1 By horizon Ranked Ticker to read now Read Within 7 daysDec 22, 2026 – Dec 29, 2026 4 · $5.8M SPX 6050C · Dec 22, 2026 · 0DTE $2.0M 2,400 at ask Premium · Siz",
+  "facts": {
+   "width": 1100,
+   "height": 3474,
+   "scale": 2.37,
+   "cardWidth": 416,
+   "cardHeight": 1280,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 450,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13,
+    "body": 13
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "whale-flow",
+  "title": "whale-flow",
+  "ok": true,
+  "why": [],
+  "ms": 1847,
+  "bytes": 1276390,
+  "png": {
+   "w": 1098,
+   "h": 2291
+  },
+  "share": 0.16348616803278687,
+  "colors": 66,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "3056872ba020",
+  "viewText": "WHALE FLOW OK · Sample 7s 0 tracking 0 closed or expired (stored) gate: $2.5M • 15x • 1-3DTE • AT_ASK What the words on this panel mean PERFORMANCE 0 closed · last 7d 7d 30d IN PLAIN WORDSNo whale position closed with a scoreable result in the last 7 days. more no closed positions in the last 7d — closes show up here after expiration or fade Whale rows: entered at the logged ask at detection, exit",
+  "facts": {
+   "width": 1098,
+   "height": 2291,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 866,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 422,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "heat-bands",
+  "title": "heat-bands",
+  "ok": true,
+  "why": [],
+  "ms": 331,
+  "bytes": 276648,
+  "png": {
+   "w": 1098,
+   "h": 1040
+  },
+  "share": 0.08076181292189007,
+  "colors": 88,
+  "nodeBanned": null,
+  "want": [
+   "0DTE · exp Dec 22",
+   "Level bands",
+   "743.8"
+  ],
+  "hash": "5d38022e90bb",
+  "viewText": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab. Level bands 0DTE · exp Dec 22 FLIP 743.8 +0.18% SPOT 742.5 ACCEL 742.2 -0.04% ACCEL 740.1 -0.32% Details",
+  "facts": {
+   "width": 1098,
+   "height": 1040,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 310,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 223,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "odte-forward",
+  "title": "odte-forward",
+  "ok": true,
+  "why": [],
+  "ms": 898,
+  "bytes": 520434,
+  "png": {
+   "w": 1098,
+   "h": 2279
+  },
+  "share": 0.3698770491803279,
+  "colors": 168,
+  "nodeBanned": null,
+  "want": [
+   "$SPX · exp Dec 22 · pre-open",
+   "4:00 PM ET Dec 21 · 10.8h",
+   "odds: random-walk model"
+  ],
+  "hash": "3323afd9cf44",
+  "viewText": "0DTE WIENER MAP $SPX · EXP DEC 22 · PRE-OPEN chain 4:00 PM ET Dec 21 · 10.8h BIGGER-SWING SIDE RANDOM-WALK CLOSE 50%: 7427.54–7464.7 · 80%: 7410.81–7481.43 typical move ±27.55 · high 7468.1 · low 7424.14 left CENTRES options not drawn dealer 7451 heuristic ODDS DEALER LINE untested · n=0 Level Price Away Touch by close Close above GEX +7465 7465 +19 (0.69σ) 49% 25% Call Wall 7455 +9 (0.32σ) 75% 37",
+  "facts": {
+   "width": 1098,
+   "height": 2279,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 861,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 803,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "heat-grid",
+  "title": "heat-grid",
+  "ok": true,
+  "why": [],
+  "ms": 1603,
+  "bytes": 322899,
+  "png": {
+   "w": 1098,
+   "h": 934
+  },
+  "share": 0.2736357511789805,
+  "colors": 128,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "0fe83bc67140",
+  "viewText": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab. Greek heatmap traded only · 73 hidden STRIKE CALLGEXPUT DEX VANNA CHARM OI · VOL 742 -651.7M 589.8M 6.9M -247.5M 17.2K · 0 Details",
+  "facts": {
+   "width": 1098,
+   "height": 934,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 229,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 200,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "heat-header",
+  "title": "heat-header",
+  "ok": true,
+  "why": [],
+  "ms": 1690,
+  "bytes": 677621,
+  "png": {
+   "w": 1098,
+   "h": 1535
+  },
+  "share": 0.2246146317592366,
+  "colors": 116,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8f5454caff5b",
+  "viewText": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab. closed LAST SESSION · chain 10h 48m SPY · 0DTE · exp Dec 22 OI pending sign assumption-dependent 742.47 2:48 AM ET CALMING ABOVE 744 TURNING POINT 744 this map SWING BELOW 740 GEX -720.5M DEX 4.65B VANNA 104.8M CHARM -903.3M Details",
+  "facts": {
+   "width": 1098,
+   "height": 1535,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 530,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 292,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "odte-tracker",
+  "title": "odte-tracker",
+  "ok": true,
+  "why": [],
+  "ms": 1540,
+  "bytes": 253977,
+  "png": {
+   "w": 1098,
+   "h": 554
+  },
+  "share": 0.0926512153759186,
+  "colors": 111,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "da0e66428262",
+  "viewText": "Live 0DTE Tracker 0DTE tracker idle (outside session)",
+  "facts": {
+   "width": 1098,
+   "height": 554,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 94,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 152,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.8,
+    "body": 15.8
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-cone",
+  "title": "models-cone",
+  "ok": true,
+  "why": [],
+  "ms": 1923,
+  "bytes": 833218,
+  "png": {
+   "w": 1098,
+   "h": 2696
+  },
+  "share": 0.312779433681073,
+  "colors": 126,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8c9d233f18fc",
+  "viewText": "The Models tab covers the S&P 500 only (SPX). It does not follow the board ticker. IN PLAIN WORDSThe model puts 8 in 10 outcomes 10 sessions out between 7,266 and 7,630, from recent movement scaled by the VIX. No direction is assumed. more MULTI-DAY FORWARD CONE · 10 SESSIONS realized vol cone · q10/q25/q50/q75/q90 · honest, not a trained model vol cone · not ML SPOT (DAILY BAR) 7446.12 bar as of ",
+  "facts": {
+   "width": 1098,
+   "height": 2696,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1046,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 457,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-ml-lab",
+  "title": "models-ml-lab",
+  "ok": true,
+  "why": [],
+  "ms": 1657,
+  "bytes": 313050,
+  "png": {
+   "w": 1098,
+   "h": 1148
+  },
+  "share": 0.08609734400813318,
+  "colors": 65,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "a5b8d91ec5dc",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. The ML lab is not running. Nothing here is a model output. Reason: ML sidecar not installed (missing Python packages: fastapi, uvicorn, pydantic, numpy, pandas, sklearn, scipy, joblib, lightgbm (pip install -r ml_service/requirements.txt)). No projected path, band or scenario is drawn, and none is es",
+  "facts": {
+   "width": 1098,
+   "height": 1148,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 358,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 187,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.5,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-chain-audit",
+  "title": "models-chain-audit",
+  "ok": true,
+  "why": [],
+  "ms": 2173,
+  "bytes": 282921,
+  "png": {
+   "w": 1098,
+   "h": 754
+  },
+  "share": 0.0860655737704918,
+  "colors": 88,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7b734b5d6905",
+  "viewText": "The Models tab covers the S&P 500 only (SPX or SPY, picked below). It does not follow the board ticker. FOR OPTIONS SPECIALISTS: THE FULL CHAIN AUDIT Open the detailed option tables (exposure by strike, skew, term structure, volatility premium). Nothing above depends on reading these.",
+  "facts": {
+   "width": 1098,
+   "height": 754,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 183,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 731,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 5,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "ml-accuracy",
+  "title": "ml-accuracy",
+  "ok": true,
+  "why": [],
+  "ms": 1823,
+  "bytes": 739893,
+  "png": {
+   "w": 1098,
+   "h": 2655
+  },
+  "share": 0.17200504413619166,
+  "colors": 119,
+  "nodeBanned": "bias",
+  "want": [],
+  "hash": "1b394f201858",
+  "viewText": "SIGNIFICANTLY WORSE THAN THE BASE RATE Brier 0.063 vs base rate 0.000 (skill n/a; DM 9.01, n=23 sessions). On the graded sessions the matrix odds scored worse than always forecasting the base rate, and the gap is statistically significant. The matrix keeps publishing; this is a test result, not a trade instruction. MM MATRIX SCORECARD MM matrix hand-set priors (not a trained ML model) · graded vs ",
+  "facts": {
+   "width": 1098,
+   "height": 2655,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1028,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 364,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 10.1,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-record",
+  "title": "models-record",
+  "ok": true,
+  "why": [],
+  "ms": 1628,
+  "bytes": 273268,
+  "png": {
+   "w": 1098,
+   "h": 641
+  },
+  "share": 0.1111111111111111,
+  "colors": 93,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "131d945d2eb3",
+  "viewText": "The Models tab covers the S&P 500 only (SPX). It does not follow the board ticker. More detail · how the model has done: the backtest and the accuracy history",
+  "facts": {
+   "width": 1098,
+   "height": 641,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 133,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 183,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-engine",
+  "title": "models-engine",
+  "ok": true,
+  "why": [],
+  "ms": 1919,
+  "bytes": 274059,
+  "png": {
+   "w": 1098,
+   "h": 646
+  },
+  "share": 0.10726732928875694,
+  "colors": 99,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "3c76a99d4ddf",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. PHYSICS ENGINE in testing Not available: off in the demo edition: its bars are simulated.",
+  "facts": {
+   "width": 1098,
+   "height": 646,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 135,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 379,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-longer",
+  "title": "models-longer",
+  "ok": true,
+  "why": [],
+  "ms": 6355,
+  "bytes": 266583,
+  "png": {
+   "w": 1098,
+   "h": 641
+  },
+  "share": 0.10063752276867031,
+  "colors": 89,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "a85e3fd9975a",
+  "viewText": "The pivot levels pick their own index, SPX first. It does not follow the board ticker. More detail · longer range: the monthly and quarterly levels",
+  "facts": {
+   "width": 1098,
+   "height": 641,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 133,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 4834,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 14.7,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-strip",
+  "title": "models-quarter-strip",
+  "ok": true,
+  "why": [],
+  "ms": 1639,
+  "bytes": 351906,
+  "png": {
+   "w": 1100,
+   "h": 1092
+  },
+  "share": 0.07488835451734799,
+  "colors": 72,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "1b6bd0fd4db5",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. YEARS CONTEXT Daily closes, Jan 2, 2024 to Dec 21, 2026 Leg from Jan 2, 2024 +9% / 3 years Below the closing high -1.4% 0 sideways stretches, 0 falls of 20% or more Details",
+  "facts": {
+   "width": 1100,
+   "height": 1092,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 245,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 236,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-strip",
+  "title": "models-today-strip",
+  "ok": true,
+  "why": [],
+  "ms": 1553,
+  "bytes": 357529,
+  "png": {
+   "w": 1100,
+   "h": 1364
+  },
+  "share": 0.06516199490353113,
+  "colors": 61,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "b918138b8e92",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. VIX AND VIX1D Daily closes to Dec 21, 2026 VIX 9.50 Change +0.00 30-session range 9.50–14.00 VIX1D 9.51 VIX3M over VIX 1.27 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1364,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 344,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 161,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 19.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-strip",
+  "title": "models-month-strip",
+  "ok": true,
+  "why": [],
+  "ms": 1540,
+  "bytes": 346072,
+  "png": {
+   "w": 1100,
+   "h": 1298
+  },
+  "share": 0.05703860188208181,
+  "colors": 58,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "b5cbc6bbf24a",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. VIX Daily closes to Dec 21, 2026 VIX 9.50 Change +0.00 30-session range 9.50–14.00 VIX3M over VIX 1.27 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1298,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 320,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 148,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 19.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-vix",
+  "title": "models-week-vix",
+  "ok": true,
+  "why": [],
+  "ms": 1542,
+  "bytes": 353913,
+  "png": {
+   "w": 1100,
+   "h": 1394
+  },
+  "share": 0.0628885700621712,
+  "colors": 62,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "43ce584aa384",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. VIX Daily closes to Dec 21, 2026 closed sample data Last 9.50 Change +0.00 30-session range 9.50–14.00 VIX3M over VIX 1.27 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1394,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 355,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 152,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-scorecard",
+  "title": "models-scorecard",
+  "ok": true,
+  "why": [],
+  "ms": 1553,
+  "bytes": 268411,
+  "png": {
+   "w": 1098,
+   "h": 815
+  },
+  "share": 0.047579405737704916,
+  "colors": 72,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "b0ab3bd833a4",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker. Plans vs outcome No session graded yet Paste a plan Details",
+  "facts": {
+   "width": 1098,
+   "height": 815,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 210,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 158,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.5,
+    "body": 14.7
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-dayodds",
+  "title": "models-week-dayodds",
+  "ok": true,
+  "why": [],
+  "ms": 1581,
+  "bytes": 365923,
+  "png": {
+   "w": 1100,
+   "h": 1301
+  },
+  "share": 0.07637155111708598,
+  "colors": 61,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "771489aa7796",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. WEEK LOW AND HIGH DAY ODDS n=154 weeks, Jan 8, 2024 to Dec 14, 2026 closed sample data MON TUE WED THU FRI Low 30% 16% 16% 12% 27% High 25% 17% 16% 14% 28% Past counts, not a forecast. Simulated history. Details",
+  "facts": {
+   "width": 1100,
+   "height": 1301,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 321,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 185,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-periods",
+  "title": "models-month-periods",
+  "ok": true,
+  "why": [],
+  "ms": 1589,
+  "bytes": 456096,
+  "png": {
+   "w": 1098,
+   "h": 1775
+  },
+  "share": 0.09035909445745512,
+  "colors": 55,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "271eb9fc095a",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. WEEK BY WEEK To Jan 15, 2027 sample data WEEK TO THU DEC 24, 2026 Upside 7,454 → 7,471 → 7,500 (range top 7,503) Chop zone 7,433–7,454 (Shelf below to Hold line) Downside 7,433 → 7,421 → 7,400 (range bottom 7,389) No scheduled event WEEK TO THU DEC 31, 2026 Upside 7,454 → 7,471 → 7,522 (range top 7,5",
+  "facts": {
+   "width": 1098,
+   "height": 1775,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 637,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 197,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-days",
+  "title": "models-week-days",
+  "ok": true,
+  "why": [],
+  "ms": 1711,
+  "bytes": 466605,
+  "png": {
+   "w": 1098,
+   "h": 2070
+  },
+  "share": 0.09064966605950213,
+  "colors": 53,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "c529b492c308",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. DAY BY DAY Dec 21–24, 2026 sample data MON, DEC 21, 2026 done Close 7,446 Range 7,442–7,532 Reached Ceiling 7,500, Hold line 7,462, against the plan's current levels 8:30 AM ET, Chicago Fed TUE, DEC 22, 2026 Upside 7,451 → 7,455 → 7,462 (range top 7,474) Chop zone 7,441–7,451 (Max pain to Magnet) Down",
+  "facts": {
+   "width": 1098,
+   "height": 2070,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 768,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 308,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-periods",
+  "title": "models-quarter-periods",
+  "ok": true,
+  "why": [],
+  "ms": 1644,
+  "bytes": 399354,
+  "png": {
+   "w": 1098,
+   "h": 1458
+  },
+  "share": 0.07215696398605911,
+  "colors": 57,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "935c5e62c7f3",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. MONTH BY MONTH To Mar 19, 2027 sample data TO FRI JAN 15, 2027 Upside 7,522 → 7,557 → 7,622 (range top 7,629) Chop zone 7,421–7,522 (Floor to Second pin) Downside 7,421 → 7,321 → 7,300 (range bottom 7,263) Fri Jan 8 8:30 AM ET, Jobs report (+2 more) TO FRI FEB 19, 2027 Upside 7,522 → 7,557 → 7,622",
+  "facts": {
+   "width": 1098,
+   "height": 1458,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 496,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 247,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-today-periods",
+  "title": "models-today-periods",
+  "ok": true,
+  "why": [],
+  "ms": 1645,
+  "bytes": 628808,
+  "png": {
+   "w": 1098,
+   "h": 3076
+  },
+  "share": 0.07757841745191688,
+  "colors": 57,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "5e176271317c",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 0DTE view). It does not follow the board ticker. PATH TO THE CLOSE Heuristic dealer overlay, untested; not a forecast sample data 10:00 AM ET Path 7,447 Upside 7,447 → 7,451 → 7,455 (range top 7,456) Price at a level cluster 7,445–7,447 (Max pain and Hold line) Downside 7,445 → 7,442 (range bottom 7,439) 8:30 AM ET, GDP (+2 more) 11:00 AM ET Path 7,",
+  "facts": {
+   "width": 1098,
+   "height": 3076,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1215,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 253,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-expiries",
+  "title": "models-week-expiries",
+  "ok": true,
+  "why": [],
+  "ms": 1540,
+  "bytes": 323472,
+  "png": {
+   "w": 1097,
+   "h": 1097
+  },
+  "share": 0.07159234208414536,
+  "colors": 76,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "cf78a7d93803",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. THIS WEEK'S EXPIRIES Dec 21–24, 2026 closed sample data EXPIRY PUT WALL CALL WALL MAX PAIN GAMMA Mon Dec 21 – – – settled Tue Dec 22 7,430 7,455 7,445 short Wed Dec 23 7,445 7,450 7,445 short Thu Dec 24 7,400 7,500 7,445 short Fri Dec 25 – – – closed Details",
+  "facts": {
+   "width": 1097,
+   "height": 1097,
+   "scale": 2.36,
+   "cardWidth": 417,
+   "cardHeight": 313,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 150,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 15.4,
+    "body": 15.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-trend",
+  "title": "models-week-trend",
+  "ok": true,
+  "why": [],
+  "ms": 1537,
+  "bytes": 360134,
+  "png": {
+   "w": 1100,
+   "h": 1232
+  },
+  "share": 0.06633675032402497,
+  "colors": 69,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "1ee15c1d4083",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. TREND BY TIMEFRAME SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Week Below Pivot 7,471 Day Below Pivot 7,473 60 min Mixed Line 7,488 15 min Down Line 7,469 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1232,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 296,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 147,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-week-range",
+  "title": "models-week-range",
+  "ok": true,
+  "why": [],
+  "ms": 1718,
+  "bytes": 359432,
+  "png": {
+   "w": 1100,
+   "h": 1284
+  },
+  "share": 0.0845915602013163,
+  "colors": 56,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "f944c49543b2",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Week view). It does not follow the board ticker. WEEK RANGE Share of closes inside, option-priced, Dec 24, 2026 closed sample data 50% 7,419–7,488 75% 7,388–7,509 90% 7,348–7,529 Priced move 7,389–7,503 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1284,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 315,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 174,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-range",
+  "title": "models-month-range",
+  "ok": true,
+  "why": [],
+  "ms": 1600,
+  "bytes": 353971,
+  "png": {
+   "w": 1100,
+   "h": 1284
+  },
+  "share": 0.08355916892502259,
+  "colors": 54,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "9279de1f6e2f",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. MONTH RANGE Share of closes inside, option-priced, Jan 15, 2027 closed sample data 50% 7,366–7,591 75% 7,260–7,657 90% 7,119–7,721 Priced move 7,263–7,629 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1284,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 315,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 204,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-trend",
+  "title": "models-month-trend",
+  "ok": true,
+  "why": [],
+  "ms": 1534,
+  "bytes": 357846,
+  "png": {
+   "w": 1100,
+   "h": 1232
+  },
+  "share": 0.06462825497820196,
+  "colors": 73,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "0bb524a7d417",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. TREND BY TIMEFRAME SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Month Above Pivot 7,279 Week Below Pivot 7,471 Day Below Pivot 7,473 60 min Mixed Line 7,488 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1232,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 296,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 143,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-quarter-trend",
+  "title": "models-quarter-trend",
+  "ok": true,
+  "why": [],
+  "ms": 1571,
+  "bytes": 350503,
+  "png": {
+   "w": 1100,
+   "h": 1166
+  },
+  "share": 0.07304660832867871,
+  "colors": 78,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "c678a9b38ca2",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the 3 Months view). It does not follow the board ticker. TREND BY TIMEFRAME SPX 7,446, read Dec 21, 2026, 4:00 PM ET closed sample data Month Above Pivot 7,279 Week Below Pivot 7,471 Day Below Pivot 7,473 Details",
+  "facts": {
+   "width": 1100,
+   "height": 1166,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 272,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 142,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-events",
+  "title": "models-month-events",
+  "ok": true,
+  "why": [],
+  "ms": 1549,
+  "bytes": 356800,
+  "png": {
+   "w": 1100,
+   "h": 1238
+  },
+  "share": 0.06702930338655905,
+  "colors": 64,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "039146fdbb67",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. THE MONTH'S EVENTS To Jan 15, 2027 closed sample data Fri Jan 8 8:30 AM ET Jobs report Fri Jan 8 AC AVGO AC Fri Jan 8 AC COST AC Wed Jan 13 8:30 AM ET CPI Fri Jan 15 Monthly expiry Details",
+  "facts": {
+   "width": 1100,
+   "height": 1238,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 298,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 139,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 19.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "models-month-expiries",
+  "title": "models-month-expiries",
+  "ok": true,
+  "why": [],
+  "ms": 1575,
+  "bytes": 390169,
+  "png": {
+   "w": 1100,
+   "h": 1350
+  },
+  "share": 0.08314855875831485,
+  "colors": 80,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "8bf2c07e4c49",
+  "viewText": "The Models tab covers the S&P 500 only (SPX, the Month view). It does not follow the board ticker. EXPIRIES THIS MONTH To Jan 15, 2027; M marks a monthly closed sample data EXPIRY PUT WALL CALL WALL MAX PAIN GAMMA Thu Dec 24 7,400 7,500 7,445 short Thu Dec 31 7,300 7,550 7,450 short Fri Jan 8 7,300 7,550 7,450 short Fri Jan 15 M 7,300 7,550 7,450 short Details",
+  "facts": {
+   "width": 1100,
+   "height": 1350,
+   "scale": 2.75,
+   "cardWidth": 336,
+   "cardHeight": 339,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 164,
+   "outcome": "saved",
+   "reflowed": false,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 17.9,
+    "body": 17.9
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "thermal-heatmap",
+  "title": "thermal-heatmap",
+  "ok": true,
+  "why": [],
+  "ms": 753,
+  "bytes": 968456,
+  "png": {
+   "w": 1098,
+   "h": 2183
+  },
+  "share": 0.5282538499751614,
+  "colors": 284,
+  "nodeBanned": null,
+  "want": [
+   "read 4:00 PM ET on Dec 21, 2026",
+   "Thermal · dealer exposure map",
+   "12 nearest expiries"
+  ],
+  "hash": "8b81da58cdb3",
+  "viewText": "THERMAL · DEALER EXPOSURE MAP GRID 3D 2.5D GEX VANNA CHARM VOMMA ZOMMA LAST SESSION read 4:00 PM ET on Dec 21, 2026 12 nearest expiries model call wall 7550 put wall 7300 flip 7455 Details",
+  "facts": {
+   "width": 1098,
+   "height": 2183,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 784,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 661,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "order-flow",
+  "title": "order-flow",
+  "ok": true,
+  "why": [],
+  "ms": 894,
+  "bytes": 311535,
+  "png": {
+   "w": 1098,
+   "h": 887
+  },
+  "share": 0.11634626724849628,
+  "colors": 109,
+  "nodeBanned": null,
+  "want": [
+   "Signed tick volume · 1m (SPY proxy)",
+   "read 3:59 PM ET on Dec 21, 2026",
+   "last session"
+  ],
+  "hash": "b992976d13c3",
+  "viewText": "SIGNED TICK VOLUME · 1M (SPY PROXY) LAST SESSION · Sample 10h 50m read 3:59 PM ET on Dec 21, 2026 last session's tape: closed neutral (15m 432K) -200K 0 200K 400K -6.8M -6.3M -5.8M -5.4M Details",
+  "facts": {
+   "width": 1098,
+   "height": 887,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 242,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 808,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 11.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "canary",
+  "title": "canary",
+  "ok": true,
+  "why": [],
+  "ms": 1583,
+  "bytes": 289903,
+  "png": {
+   "w": 1098,
+   "h": 947
+  },
+  "share": 0.07216437749224634,
+  "colors": 86,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "42842990cf4e",
+  "viewText": "CANARY QUIET outside regular hours read 2:48 AM ET 0 composite z SPY 0% AUDJPY (FXA/FXY) 0.7252 0% 0σ Copper/Gold (CPER/GLD) 0.0829 0% 0σ Crude (USO) 80.31 0% 0σ Dollar (UUP) 26.75 0% 0σ Credit (HYG/TLT) 0.8734 0% 0σ Gold (GLD) 381.21 0% 0σ Details",
+  "facts": {
+   "width": 1098,
+   "height": 947,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 269,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 192,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "regime-panel",
+  "title": "regime-panel",
+  "ok": true,
+  "why": [],
+  "ms": 1968,
+  "bytes": 646857,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.06860720278817607,
+  "colors": 75,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7a7a37a60d0c",
+  "viewText": "THIS WEEK'S READ 4 weeks 13 weeks 52 weeks NO DOMINANT ROTATION large-cap-led · early read 2:41 AM ET Details The four axes RISK-ON / RISK-OFF BALANCED +0.27σ EARLY SPY +2.0% vs TLT +0.4% over 4 weeks +0.31σ HYG -2.1% vs LQD -2.1% over 4 weeks +0.11σ Details · 7 names GROWTH / VALUE BALANCED −0.25σ EARLY IWF +0.9% vs IWD +2.9% over 4 weeks -0.10σ QQQ +2.8% vs DIA +3.2% over 4 weeks -0.30σ Details ",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "Anton",
+     "Bebas Neue",
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 571,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-edge",
+  "title": "desk-edge",
+  "ok": true,
+  "why": [],
+  "ms": 1618,
+  "bytes": 378890,
+  "png": {
+   "w": 1098,
+   "h": 1901
+  },
+  "share": 0.18372799028536732,
+  "colors": 82,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "10cbd01bc8ec",
+  "viewText": "The desk's own graded record. It does not follow the board ticker. Edge Loop 30d window OK · graded DB 14s 14d 30d 60d 90d IN PLAIN WORDSNo whale alert has been graded in the last 30 days (0 pending). more WHALE HIT-30 — 0 graded · 0 pending · 0 no mark WHALE HIT-50 — reached +50% WHALE HIT-100 — reached +100% REGIME HIT — 0 graded on the called horizon · 1 pending hit matrix calibration suggestio",
+  "facts": {
+   "width": 1098,
+   "height": 1901,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 693,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 229,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-events",
+  "title": "desk-events",
+  "ok": true,
+  "why": [],
+  "ms": 1827,
+  "bytes": 703547,
+  "png": {
+   "w": 1098,
+   "h": 3040
+  },
+  "share": 0.06950819672131148,
+  "colors": 82,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "2dc166f92913",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Releases against the record SPX · 252 daily bars from 2025-12-22 PARTIAL · Sample 17s NFP · 11 PRICED median |close| +0.21% 4/11 up · range +1.14% · largest -1.65% (2026-07-02) FOMC · 8 PRICED median |close| +0.63% 4/8 up · range +1.08% · largest -1.82% (2026-04-29) CPI · 2 PRICED median |close| +0.35% 1/2 up · range",
+  "facts": {
+   "width": 1098,
+   "height": 3040,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1165,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 450,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-setups",
+  "title": "desk-setups",
+  "ok": true,
+  "why": [],
+  "ms": 1616,
+  "bytes": 327279,
+  "png": {
+   "w": 1098,
+   "h": 1474
+  },
+  "share": 0.061603483606557374,
+  "colors": 59,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "73ee7fe1095d",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Setup log rules 2026.10.21-1 · 0 logged · not running NO DATA Sample edition: the log is not kept; the rule book is shown as it would run. OPEN 0 HIT 0 INVALIDATED 0 EXPIRED 0 UNGRADED 0 TOTAL 0 OPEN SETUPS, RANKED BY MARGIN OVER THE RULES (NOT BY PREDICTED EDGE) · TOP 10, SECTOR CAP 3 no open setup inside its horizo",
+  "facts": {
+   "width": 1098,
+   "height": 1474,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 503,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 222,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-sizer",
+  "title": "desk-sizer",
+  "ok": true,
+  "why": [],
+  "ms": 1609,
+  "bytes": 400166,
+  "png": {
+   "w": 1098,
+   "h": 2095
+  },
+  "share": 0.09081446786364819,
+  "colors": 56,
+  "nodeBanned": "target",
+  "want": [],
+  "hash": "766800e013dc",
+  "viewText": "Your own inputs, for the S&P 500. It does not follow the board ticker. Position sizer account size ($) max risk per trade (%) option mid now ($/share) stop, mid level ($/share) grade score (0-100) target T1 gain (%) Kelly fraction (%) bid-ask spread ($/share; buy at ask, stop sells at bid) product (option root) fees $/contract/side (required for index) max loss if it gaps to zero (% acct, max 5) e",
+  "facts": {
+   "width": 1098,
+   "height": 2095,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 779,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 219,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 13.5,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-regime-ahead",
+  "title": "desk-regime-ahead",
+  "ok": true,
+  "why": [],
+  "ms": 1665,
+  "bytes": 416475,
+  "png": {
+   "w": 1098,
+   "h": 1935
+  },
+  "share": 0.3403590944574551,
+  "colors": 94,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "976c45b9fba7",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Regime now · current read, not a forecast read strength 72/100 weak trend is the regime read now (heuristic 96/100, a hand-set score, not a probability). This is the current read carried forward, not a forecast. Negative gamma, and spot is within half an expected move of the gamma flip (or the flip distance is not av",
+  "facts": {
+   "width": 1098,
+   "height": 1935,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 708,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 266,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 13.5
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-level-record",
+  "title": "desk-level-record",
+  "ok": true,
+  "why": [],
+  "ms": 1543,
+  "bytes": 271206,
+  "png": {
+   "w": 1098,
+   "h": 698
+  },
+  "share": 0.08477922699533326,
+  "colors": 87,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "d1f3005179de",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. LEVEL RECORD · SPX · PAST SESSIONS, COUNTS ONLY Level record unavailable: off in the demo edition: its bars are simulated",
+  "facts": {
+   "width": 1098,
+   "height": 698,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 158,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 145,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-vix",
+  "title": "desk-vix",
+  "ok": true,
+  "why": [],
+  "ms": 2404,
+  "bytes": 505430,
+  "png": {
+   "w": 1098,
+   "h": 2500
+  },
+  "share": 0.21702395964691046,
+  "colors": 96,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "52a2beef2cca",
+  "viewText": "SPX, SPY and the VIX, as on the Trade Desk tab. It does not follow the board ticker. TRADE DESK SAMPLE 2:49:52 AM ET · 1m bars WINDOW 1D 5D PIVOTS CLASSIC FIB CAM ^VIX Cboe Volatility Index (Schwab $VIX) 9.50 +0.00 (+0.00%) OPEN 9.50 HIGH 9.51 LOW 9.49 PREV 9.50 PP 9.50 9:30 AM 10:01 AM 10:32 AM 11:03 AM 11:34 AM 12:05 PM 12:36 PM 1:07 PM 1:38 PM 2:09 PM 2:40 PM 3:11 PM 3:42 PM 9.50 PP 9.50 R1 9.5",
+  "facts": {
+   "width": 1098,
+   "height": 2500,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 959,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1006,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 11.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-protocols",
+  "title": "desk-protocols",
+  "ok": true,
+  "why": [],
+  "ms": 1659,
+  "bytes": 378415,
+  "png": {
+   "w": 1098,
+   "h": 1721
+  },
+  "share": 0.1548876745598057,
+  "colors": 76,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7929990c0581",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Protocols book 2026.11.18-1 · hand-set rules · conditions as of 2:49 AM ET IN PLAIN WORDSThe market is closed, so no protocol can arm. The rules and their record are below. more At the ceiling above, VIX firm, tech lagging 1 of 5 conditions met Record: untested: 0 graded rule Sweep under a level and reclaim 1 of 4 co",
+  "facts": {
+   "width": 1098,
+   "height": 1721,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 613,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 256,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-chart-levels",
+  "title": "desk-chart-levels",
+  "ok": true,
+  "why": [],
+  "ms": 1693,
+  "bytes": 660570,
+  "png": {
+   "w": 1098,
+   "h": 3166
+  },
+  "share": 0.08246777624827932,
+  "colors": 77,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "10cb9f64623c",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Chart levels against the chain SPX · against the 0DTE map · ±7.4 pts LAST SESSION · 0DTE map 10h 50m The board's own price levels (from price bars, not from the option map) are checked against the option chain automatically. Levels you add from your own charts are checked the same way. A tag is a fact about mapped op",
+  "facts": {
+   "width": 1098,
+   "height": 3166,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1255,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 298,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-gamma",
+  "title": "desk-gamma",
+  "ok": true,
+  "why": [],
+  "ms": 2376,
+  "bytes": 749447,
+  "png": {
+   "w": 1098,
+   "h": 3548
+  },
+  "share": 0.18449128285193858,
+  "colors": 90,
+  "nodeBanned": "sell",
+  "want": [],
+  "hash": "543ac59f1f6d",
+  "viewText": "SPX, SPY and the VIX, as on the Trade Desk tab. It does not follow the board ticker. TRADE DESK SAMPLE 2:49:52 AM ET · 1m bars WINDOW 1D 5D PIVOTS CLASSIC FIB CAM STALE · Sample 10h 50m Gamma Map & Dealer Hedge Zones (SPY) REGIME NEGATIVE Γ NET GEX ($ per 1%) $-5.05B ZERO-Γ FLIP (SPY $) 743.30 SPOT Δ TO FLIP (% of spot) -0.11% Tiles are in SPY dollars ($ per 1% move); the 0DTE map above is in $SPX",
+  "facts": {
+   "width": 1098,
+   "height": 3548,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1391,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 985,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-playbook",
+  "title": "desk-playbook",
+  "ok": true,
+  "why": [],
+  "ms": 1891,
+  "bytes": 851400,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.30824835420162644,
+  "colors": 148,
+  "nodeBanned": "targets",
+  "want": [],
+  "hash": "9333dc8d0138",
+  "viewText": "SPX, SPY and the VIX, as on the Trade Desk tab. It does not follow the board ticker. TRADE DESK SAMPLE 2:49:52 AM ET · 1m bars WINDOW 1D 5D PIVOTS CLASSIC FIB CAM DAILY PLAYBOOK (MODEL) Inputs Lean Bearish — Partial Agreement BEARISH MODERATE CONVICTION Dealer gamma is NET SHORT (-5.05B/1%). Hedging flow tends to add to moves (model). VIX at 9.50 (0.0% d/d). VIX 9D/30D ratio 0.988 (contango = calm",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 465,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-intraday",
+  "title": "desk-intraday",
+  "ok": true,
+  "why": [],
+  "ms": 2583,
+  "bytes": 790916,
+  "png": {
+   "w": 1098,
+   "h": 3884
+  },
+  "share": 0.1609009939331354,
+  "colors": 109,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "2febab9bcee8",
+  "viewText": "SPX, SPY and the VIX, as on the Trade Desk tab. It does not follow the board ticker. TRADE DESK SAMPLE 2:49:52 AM ET · 1m bars WINDOW 1D 5D PIVOTS CLASSIC FIB CAM ^GSPC S&P 500 Index 7,446.12 -106.36 (-1.41%) OPEN 7529.40 HIGH 7533.61 LOW 7441.01 PREV 7552.48 PP 7473.25 9:30 AM 10:01 AM 10:32 AM 11:03 AM 11:34 AM 12:05 PM 12:36 PM 1:07 PM 1:38 PM 2:09 PM 2:40 PM 3:11 PM 3:42 PM 7303.6 7383.6 7463.",
+  "facts": {
+   "width": 1098,
+   "height": 3884,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1540,
+   "cut": true,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1175,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 2,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 11.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-odte-map",
+  "title": "desk-odte-map",
+  "ok": true,
+  "why": [],
+  "ms": 1781,
+  "bytes": 600188,
+  "png": {
+   "w": 1098,
+   "h": 2810
+  },
+  "share": 0.09708984623204982,
+  "colors": 119,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "e0f310b27fba",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. 0DTE map SPX · 2026-12-22 · spot 7,446 · preopen $ / 1% $ / PT copy OI as of the close of Fri 18 Dec; today's posting may not be in yet today's trading is not in these figures weight: open interest (differs by tab) WHY LEVELS DIFFERThese levels use the nearest expiry only. The daily and weekly SPX models on the Model",
+  "facts": {
+   "width": 1098,
+   "height": 2810,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1097,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 381,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-board",
+  "title": "desk-board",
+  "ok": true,
+  "why": [],
+  "ms": 1727,
+  "bytes": 639932,
+  "png": {
+   "w": 1098,
+   "h": 2833
+  },
+  "share": 0.27293204855462394,
+  "colors": 94,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "08e1edbb0757",
+  "viewText": "SPX, SPY, QQQ, the VIX and index futures. It does not follow the board ticker. Level board levels for 2026-12-22 · market closed, last prices · read 2:49 AM ET · option chain 4:00 PM ET IN PLAIN WORDSSPX 7,446 is at 7,448 (gamma flip 7,448 + prior-day close 7,446). more Bull case: above 7,455 (prior-month high 7,457 + pin level 7,455 + ceiling above 7,455) the next levels up are 7,468 (top of the ",
+  "facts": {
+   "width": 1098,
+   "height": 2833,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 1107,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 283,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "depth-skew-flow",
+  "title": "depth-skew-flow",
+  "ok": true,
+  "why": [],
+  "ms": 2690,
+  "bytes": 318045,
+  "png": {
+   "w": 1098,
+   "h": 1492
+  },
+  "share": 0.06103404791929382,
+  "colors": 73,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "9e199760062d",
+  "viewText": "Depth · $SPX 0DTE read 2:50 AM ET · 2 s ago Depth Skew Flow CALL OI 71K PUT OI 72K PCR (OI) 1.01 Spot 7446.12 5K 3K 0 3K 5K 7100 7165 7230 7295 7360 7425 7490 7555 7620 7685 7750 7815 spot Put OICall OI Details",
+  "facts": {
+   "width": 1098,
+   "height": 1492,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 511,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1254,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 11.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "desk-close",
+  "title": "desk-close",
+  "ok": true,
+  "why": [],
+  "ms": 1619,
+  "bytes": 257953,
+  "png": {
+   "w": 1098,
+   "h": 560
+  },
+  "share": 0.10144846171120593,
+  "colors": 96,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "7b0a58e693fe",
+  "viewText": "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker. Into-close read at 3:00 PM ET Details",
+  "facts": {
+   "width": 1098,
+   "height": 560,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 97,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 136,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "heat-sticky",
+  "title": "heat-sticky",
+  "ok": true,
+  "why": [],
+  "ms": 1838,
+  "bytes": 425901,
+  "png": {
+   "w": 1098,
+   "h": 2534
+  },
+  "share": 0.356929955290611,
+  "colors": 89,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "47e7975747fc",
+  "viewText": "$SPX, the nearest expiry. Other expiries are on the Heatseeker tab. Sticky zones · top 5 #1 7455 above spot · +0.12% 94 SCORE GEX 100 OI 80 CHARM 100 #2 7430 below spot · -0.22% 78 SCORE GEX 77 OI 88 CHARM 69 #3 7465 above spot · +0.25% 70 SCORE GEX 80 OI 62 CHARM 59 #4 7435 below spot · -0.15% 56 SCORE GEX 48 OI 75 CHARM 46 #5 7450 above spot · +0.05% 52 SCORE GEX 29 OI 100 CHARM 38 Details",
+  "facts": {
+   "width": 1098,
+   "height": 2534,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 974,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter",
+     "JetBrains Mono"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 356,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 0,
+   "reflowWhy": null,
+   "text550": {
+    "min": 12.4,
+    "body": 12.4
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ },
+ {
+  "tab": "workspace",
+  "width": 1024,
+  "id": "heat-profile",
+  "title": "heat-profile",
+  "ok": true,
+  "why": [],
+  "ms": 2555,
+  "bytes": 337644,
+  "png": {
+   "w": 1098,
+   "h": 1346
+  },
+  "share": 0.06389716840536512,
+  "colors": 119,
+  "nodeBanned": null,
+  "want": [],
+  "hash": "45dd7e5f279b",
+  "viewText": "$SPX, the nearest expiry. Other expiries are on the Heatseeker tab. Greek profile 7075 7275 7475 7815 -3.00B -1.50B 0 1.50B 3.00B -950.0M 0 950.0M 1.90B 2.85B SPOT 7446 Downside pivot 1 Downside pivot 2 Downside pivot 3 Pin 1 Pin 2 Pin 3 GEXDEXVannaCharm Strike 7635 GEX : 0 DEX : 24.6M VANNA : 0 CHARM : 866 Details",
+  "facts": {
+   "width": 1098,
+   "height": 1346,
+   "scale": 2.25,
+   "cardWidth": 440,
+   "cardHeight": 446,
+   "cut": false,
+   "fallback": false,
+   "fonts": {
+    "embedded": [
+     "DM Sans",
+     "Inter"
+    ],
+    "missing": []
+   },
+   "skipped": 0,
+   "ms": 1090,
+   "outcome": "saved",
+   "reflowed": true,
+   "charts": 1,
+   "reflowWhy": null,
+   "text550": {
+    "min": 11.3,
+    "body": 11.3
+   },
+   "caveats": [],
+   "caveatsInFrame": []
+  },
+  "run": "workspace-types"
+ }
+]

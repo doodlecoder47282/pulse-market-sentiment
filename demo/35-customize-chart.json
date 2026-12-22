@@ -1,0 +1,2058 @@
+{
+ "chart-390": {
+  "width": 390,
+  "order": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "before": {
+   "rail": {
+    "top": 480,
+    "left": 12,
+    "width": 366,
+    "height": 447
+   },
+   "symbol": {
+    "top": 956,
+    "left": 25,
+    "width": 42,
+    "height": 32
+   },
+   "chart": {
+    "top": 1813,
+    "left": 25,
+    "width": 340,
+    "height": 499
+   },
+   "copy": {
+    "top": 2572,
+    "left": 256,
+    "width": 109,
+    "height": 44
+   },
+   "flow": {
+    "top": 2624,
+    "left": 25,
+    "width": 340,
+    "height": 3161
+   },
+   "insiders": {
+    "top": 5793,
+    "left": 25,
+    "width": 340,
+    "height": 185
+   },
+   "market": {
+    "top": 6007,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "desk": {
+    "top": 6089,
+    "left": 12,
+    "width": 366,
+    "height": 4135
+   },
+   "premium": {
+    "top": 8468,
+    "left": 12,
+    "width": 366,
+    "height": 611
+   },
+   "contract": {
+    "top": 9095,
+    "left": 12,
+    "width": 366,
+    "height": 1129
+   },
+   "__legend": {
+    "height": 94
+   }
+  },
+  "now": {
+   "rail": {
+    "top": 480,
+    "left": 12,
+    "width": 366,
+    "height": 447
+   },
+   "symbol": {
+    "top": 956,
+    "left": 25,
+    "width": 42,
+    "height": 32
+   },
+   "chart": {
+    "top": 1813,
+    "left": 25,
+    "width": 340,
+    "height": 499
+   },
+   "copy": {
+    "top": 2572,
+    "left": 256,
+    "width": 109,
+    "height": 44
+   },
+   "flow": {
+    "top": 2624,
+    "left": 25,
+    "width": 340,
+    "height": 3161
+   },
+   "insiders": {
+    "top": 5793,
+    "left": 25,
+    "width": 340,
+    "height": 185
+   },
+   "market": {
+    "top": 6007,
+    "left": 12,
+    "width": 366,
+    "height": 58
+   },
+   "desk": {
+    "top": 6089,
+    "left": 12,
+    "width": 366,
+    "height": 4135
+   },
+   "premium": {
+    "top": 8468,
+    "left": 12,
+    "width": 366,
+    "height": 611
+   },
+   "contract": {
+    "top": 9095,
+    "left": 12,
+    "width": 366,
+    "height": 1129
+   },
+   "__legend": {
+    "height": 94
+   }
+  },
+  "diffs": [],
+  "shape": {
+   "rail": {
+    "top": 463,
+    "left": 12,
+    "right": 378,
+    "bottom": 910,
+    "width": 366
+   },
+   "symbol": {
+    "top": 939,
+    "left": 25,
+    "right": 67,
+    "bottom": 971,
+    "width": 42
+   },
+   "desk": {
+    "top": 6071,
+    "left": 12,
+    "right": 378,
+    "bottom": 10206,
+    "width": 366
+   },
+   "premium": {
+    "top": 8450,
+    "left": 12,
+    "right": 378,
+    "bottom": 9062,
+    "width": 366
+   },
+   "contract": {
+    "top": 9078,
+    "left": 12,
+    "right": 378,
+    "bottom": 10206,
+    "width": 366
+   },
+   "copyInFlow": true,
+   "copyInLead": false,
+   "copies": 1,
+   "vw": 390
+  },
+  "copy": {
+   "words": 728,
+   "notRead": "- Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab\n- Contract chart: hidden in Customize on this tab",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsedEmpty": {
+   "sections": 0,
+   "h": 89
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Active flow Expand",
+   "btnW": 89,
+   "btnH": 44
+  },
+  "resetOrder": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-watchlist",
+    "words": 3,
+    "text": "Watchlist from Chart"
+   },
+   {
+    "id": "widget-controls-chart-price",
+    "words": 5,
+    "text": "Chart with overlays from Chart"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 4,
+    "text": "Active flow from Chart"
+   },
+   {
+    "id": "widget-controls-chart-insiders",
+    "words": 4,
+    "text": "Insider filings from Chart"
+   },
+   {
+    "id": "widget-controls-chart-market",
+    "words": 5,
+    "text": "The wider market from Chart"
+   },
+   {
+    "id": "widget-controls-chart-ticker",
+    "words": 4,
+    "text": "One ticker from Chart"
+   },
+   {
+    "id": "widget-controls-net-premium",
+    "words": 4,
+    "text": "Net premium from Chart"
+   },
+   {
+    "id": "widget-controls-contract-chart",
+    "words": 4,
+    "text": "Contract chart from Chart"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 5,
+    "text": "Active flow from Chart , collapsed"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-chart-active-flow",
+    "words": 3,
+    "text": "Active flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "chart-1024": {
+  "width": 1024,
+  "order": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "before": {
+   "rail": {
+    "top": 506,
+    "left": 30,
+    "width": 220,
+    "height": 3678
+   },
+   "symbol": {
+    "top": 522,
+    "left": 281,
+    "width": 40,
+    "height": 30
+   },
+   "chart": {
+    "top": 956,
+    "left": 281,
+    "width": 697,
+    "height": 500
+   },
+   "copy": {
+    "top": 1641,
+    "left": 868,
+    "width": 110,
+    "height": 24
+   },
+   "flow": {
+    "top": 1674,
+    "left": 281,
+    "width": 697,
+    "height": 2342
+   },
+   "insiders": {
+    "top": 4023,
+    "left": 281,
+    "width": 697,
+    "height": 145
+   },
+   "market": {
+    "top": 4199,
+    "left": 30,
+    "width": 964,
+    "height": 39
+   },
+   "desk": {
+    "top": 4261,
+    "left": 30,
+    "width": 964,
+    "height": 2769
+   },
+   "premium": {
+    "top": 5578,
+    "left": 30,
+    "width": 964,
+    "height": 544
+   },
+   "contract": {
+    "top": 6137,
+    "left": 30,
+    "width": 964,
+    "height": 893
+   },
+   "__legend": {
+    "height": 24
+   }
+  },
+  "now": {
+   "rail": {
+    "top": 506,
+    "left": 30,
+    "width": 220,
+    "height": 3678
+   },
+   "symbol": {
+    "top": 522,
+    "left": 281,
+    "width": 40,
+    "height": 30
+   },
+   "chart": {
+    "top": 956,
+    "left": 281,
+    "width": 697,
+    "height": 500
+   },
+   "copy": {
+    "top": 1641,
+    "left": 868,
+    "width": 110,
+    "height": 24
+   },
+   "flow": {
+    "top": 1674,
+    "left": 281,
+    "width": 697,
+    "height": 2342
+   },
+   "insiders": {
+    "top": 4023,
+    "left": 281,
+    "width": 697,
+    "height": 145
+   },
+   "market": {
+    "top": 4199,
+    "left": 30,
+    "width": 964,
+    "height": 39
+   },
+   "desk": {
+    "top": 4261,
+    "left": 30,
+    "width": 964,
+    "height": 2769
+   },
+   "premium": {
+    "top": 5578,
+    "left": 30,
+    "width": 964,
+    "height": 544
+   },
+   "contract": {
+    "top": 6137,
+    "left": 30,
+    "width": 964,
+    "height": 893
+   },
+   "__legend": {
+    "height": 24
+   }
+  },
+  "diffs": [],
+  "shape": {
+   "rail": {
+    "top": 506,
+    "left": 30,
+    "right": 250,
+    "bottom": 4184,
+    "width": 220
+   },
+   "symbol": {
+    "top": 522,
+    "left": 281,
+    "right": 321,
+    "bottom": 552,
+    "width": 40
+   },
+   "desk": {
+    "top": 4261,
+    "left": 30,
+    "right": 994,
+    "bottom": 7030,
+    "width": 964
+   },
+   "premium": {
+    "top": 5578,
+    "left": 30,
+    "right": 994,
+    "bottom": 6122,
+    "width": 964
+   },
+   "contract": {
+    "top": 6137,
+    "left": 30,
+    "right": 994,
+    "bottom": 7030,
+    "width": 964
+   },
+   "copyInFlow": true,
+   "copyInLead": false,
+   "copies": 1,
+   "vw": 1024
+  },
+  "orderAcrossClasses": {
+   "390": "chart-price,watchlist,chart-active-flow,chart-insiders,chart-market,chart-ticker,net-premium,contract-chart",
+   "1920": "chart-price,watchlist,chart-active-flow,chart-insiders,chart-market,chart-ticker,net-premium,contract-chart"
+  },
+  "copy": {
+   "words": 728,
+   "notRead": "- Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab\n- Contract chart: hidden in Customize on this tab",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsedEmpty": {
+   "sections": 0,
+   "h": 56
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Active flow Expand",
+   "btnW": 92,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-watchlist",
+    "words": 3,
+    "text": "Watchlist from Chart"
+   },
+   {
+    "id": "widget-controls-chart-price",
+    "words": 5,
+    "text": "Chart with overlays from Chart"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 4,
+    "text": "Active flow from Chart"
+   },
+   {
+    "id": "widget-controls-chart-insiders",
+    "words": 4,
+    "text": "Insider filings from Chart"
+   },
+   {
+    "id": "widget-controls-chart-market",
+    "words": 5,
+    "text": "The wider market from Chart"
+   },
+   {
+    "id": "widget-controls-chart-ticker",
+    "words": 4,
+    "text": "One ticker from Chart"
+   },
+   {
+    "id": "widget-controls-net-premium",
+    "words": 4,
+    "text": "Net premium from Chart"
+   },
+   {
+    "id": "widget-controls-contract-chart",
+    "words": 4,
+    "text": "Contract chart from Chart"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 5,
+    "text": "Active flow from Chart , collapsed"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-chart-active-flow",
+    "words": 3,
+    "text": "Active flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "chart-1920": {
+  "width": 1920,
+  "order": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "before": {
+   "rail": {
+    "top": 551,
+    "left": 43,
+    "width": 220,
+    "height": 2710
+   },
+   "symbol": {
+    "top": 569,
+    "left": 298,
+    "width": 45,
+    "height": 34
+   },
+   "chart": {
+    "top": 853,
+    "left": 298,
+    "width": 1562,
+    "height": 503
+   },
+   "copy": {
+    "top": 1551,
+    "left": 1744,
+    "width": 116,
+    "height": 24
+   },
+   "flow": {
+    "top": 1586,
+    "left": 298,
+    "width": 1562,
+    "height": 1497
+   },
+   "insiders": {
+    "top": 3091,
+    "left": 298,
+    "width": 1562,
+    "height": 152
+   },
+   "market": {
+    "top": 3279,
+    "left": 43,
+    "width": 1835,
+    "height": 42
+   },
+   "desk": {
+    "top": 3346,
+    "left": 43,
+    "width": 1835,
+    "height": 1541
+   },
+   "premium": {
+    "top": 3346,
+    "left": 1154,
+    "width": 724,
+    "height": 557
+   },
+   "contract": {
+    "top": 3920,
+    "left": 1154,
+    "width": 724,
+    "height": 967
+   },
+   "__legend": {
+    "height": 24
+   }
+  },
+  "now": {
+   "rail": {
+    "top": 551,
+    "left": 43,
+    "width": 220,
+    "height": 2710
+   },
+   "symbol": {
+    "top": 569,
+    "left": 298,
+    "width": 45,
+    "height": 34
+   },
+   "chart": {
+    "top": 853,
+    "left": 298,
+    "width": 1562,
+    "height": 503
+   },
+   "copy": {
+    "top": 1551,
+    "left": 1744,
+    "width": 116,
+    "height": 24
+   },
+   "flow": {
+    "top": 1586,
+    "left": 298,
+    "width": 1562,
+    "height": 1497
+   },
+   "insiders": {
+    "top": 3091,
+    "left": 298,
+    "width": 1562,
+    "height": 152
+   },
+   "market": {
+    "top": 3279,
+    "left": 43,
+    "width": 1835,
+    "height": 42
+   },
+   "desk": {
+    "top": 3346,
+    "left": 43,
+    "width": 1835,
+    "height": 1541
+   },
+   "premium": {
+    "top": 3346,
+    "left": 1154,
+    "width": 724,
+    "height": 557
+   },
+   "contract": {
+    "top": 3920,
+    "left": 1154,
+    "width": 724,
+    "height": 967
+   },
+   "__legend": {
+    "height": 24
+   }
+  },
+  "diffs": [],
+  "shape": {
+   "rail": {
+    "top": 551,
+    "left": 43,
+    "right": 263,
+    "bottom": 3262,
+    "width": 220
+   },
+   "symbol": {
+    "top": 569,
+    "left": 298,
+    "right": 343,
+    "bottom": 603,
+    "width": 45
+   },
+   "desk": {
+    "top": 3346,
+    "left": 43,
+    "right": 1878,
+    "bottom": 4887,
+    "width": 1835
+   },
+   "premium": {
+    "top": 3346,
+    "left": 1154,
+    "right": 1877,
+    "bottom": 3903,
+    "width": 724
+   },
+   "contract": {
+    "top": 3920,
+    "left": 1154,
+    "right": 1877,
+    "bottom": 4887,
+    "width": 724
+   },
+   "copyInFlow": true,
+   "copyInLead": false,
+   "copies": 1,
+   "vw": 1920
+  },
+  "copy": {
+   "words": 728,
+   "notRead": "- Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab\n- Contract chart: hidden in Customize on this tab",
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsedEmpty": {
+   "sections": 0,
+   "h": 64
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Active flow Expand",
+   "btnW": 98,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "watchlist",
+   "chart-price",
+   "chart-active-flow",
+   "chart-insiders",
+   "chart-market",
+   "chart-ticker",
+   "net-premium",
+   "contract-chart"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 6,
+    "text": "demo: not saved Reset Image Done"
+   },
+   {
+    "id": "widget-controls-watchlist",
+    "words": 3,
+    "text": "Watchlist from Chart"
+   },
+   {
+    "id": "widget-controls-chart-price",
+    "words": 5,
+    "text": "Chart with overlays from Chart"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 4,
+    "text": "Active flow from Chart"
+   },
+   {
+    "id": "widget-controls-chart-insiders",
+    "words": 4,
+    "text": "Insider filings from Chart"
+   },
+   {
+    "id": "widget-controls-chart-market",
+    "words": 5,
+    "text": "The wider market from Chart"
+   },
+   {
+    "id": "widget-controls-chart-ticker",
+    "words": 4,
+    "text": "One ticker from Chart"
+   },
+   {
+    "id": "widget-controls-net-premium",
+    "words": 4,
+    "text": "Net premium from Chart"
+   },
+   {
+    "id": "widget-controls-contract-chart",
+    "words": 4,
+    "text": "Contract chart from Chart"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-chart-active-flow",
+    "words": 5,
+    "text": "Active flow from Chart , collapsed"
+   },
+   {
+    "id": "widgets-addbox-chart",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-chart",
+    "words": 5,
+    "text": "demo: not saved Image Customize"
+   },
+   {
+    "id": "widget-collapsed-chart-active-flow",
+    "words": 3,
+    "text": "Active flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "board-390": {
+  "key": "chart-active-flow",
+  "resText": "Active flow is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmxyecwtb",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "small": [],
+  "menuWords": 11,
+  "resultWords": 16,
+  "ok": true
+ },
+ "board-1024": {
+  "key": "chart-price",
+  "resText": "Chart with overlays is on GEX Sniper for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-gex-sniper",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "small": [],
+  "menuWords": 11,
+  "resultWords": 17,
+  "ok": true
+ },
+ "board-1920": {
+  "key": "chart-insiders",
+  "resText": "Insider filings is on Flow for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-flow",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ },
+ "overlays-390": {
+  "m1": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 52.7,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 52.7,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 135.7,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 187.7,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 215.3,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 239.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 64,
+     "y": 110,
+     "w": 128,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 64,
+     "y": 55,
+     "w": 129,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23"
+    }
+   ],
+   "flowDropped": 4,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 80,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 257,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 218,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 2,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 270,
+    "h": 432
+   },
+   "contW": 322,
+   "shown": true
+  },
+  "m2": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 52.7,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 52.7,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 135.7,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 187.7,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 215.3,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 239.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 64,
+     "y": 110,
+     "w": 128,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 64,
+     "y": 55,
+     "w": 129,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23"
+    }
+   ],
+   "flowDropped": 4,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 80,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 257,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 218,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 2,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 270,
+    "h": 432
+   },
+   "contW": 322,
+   "shown": true
+  },
+  "bad1": [],
+  "bad2": [],
+  "open1": {
+   "during": 1,
+   "afterFocus": 1,
+   "ms": 11007
+  },
+  "shut": {
+   "during": 0,
+   "afterFocus": 0,
+   "ms": 11011
+  },
+  "gone": {
+   "chart": 0,
+   "header": true
+  },
+  "ok": true
+ },
+ "overlays-1024": {
+  "m1": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 123.8,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 123.8,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 317,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 437.8,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 502.2,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 558.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 135,
+     "y": 110,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 135,
+     "y": 75,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:904:1797875164000",
+     "x": 328,
+     "y": 154,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 747C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:907:1797882067000",
+     "x": 289,
+     "y": 134,
+     "w": 202,
+     "h": 18,
+     "text": "$2.7M 734P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:908:1797884168000",
+     "x": 345,
+     "y": 230,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 751C Dec 23, whale alert"
+    }
+   ],
+   "flowDropped": 1,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 180,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 217,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 238,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:744.68",
+     "x": 4,
+     "y": 264,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 744.68",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:744.21",
+     "x": 4,
+     "y": 296,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 744.21",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 628,
+    "h": 432
+   },
+   "contW": 680,
+   "shown": true
+  },
+  "m2": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 123.8,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 123.8,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 317,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 437.8,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 502.2,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 558.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 135,
+     "y": 110,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 135,
+     "y": 75,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:904:1797875164000",
+     "x": 328,
+     "y": 154,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 747C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:907:1797882067000",
+     "x": 289,
+     "y": 134,
+     "w": 202,
+     "h": 18,
+     "text": "$2.7M 734P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:908:1797884168000",
+     "x": 345,
+     "y": 230,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 751C Dec 23, whale alert"
+    }
+   ],
+   "flowDropped": 1,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 180,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 217,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 238,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:744.68",
+     "x": 4,
+     "y": 264,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 744.68",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:744.21",
+     "x": 4,
+     "y": 296,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 744.21",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 628,
+    "h": 432
+   },
+   "contW": 680,
+   "shown": true
+  },
+  "bad1": [],
+  "bad2": [],
+  "open1": {
+   "during": 1,
+   "afterFocus": 1,
+   "ms": 11008
+  },
+  "shut": {
+   "during": 0,
+   "afterFocus": 0,
+   "ms": 11008
+  },
+  "gone": {
+   "chart": 0,
+   "header": true
+  },
+  "ok": true
+ },
+ "overlays-1920": {
+  "m1": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 295.1,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 295.1,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 753.6,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 1040.1,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 1192.9,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 1326.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 306,
+     "y": 130,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 306,
+     "y": 95,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:904:1797875164000",
+     "x": 765,
+     "y": 174,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 747C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:906:1797879666000",
+     "x": 1051,
+     "y": 171,
+     "w": 203,
+     "h": 18,
+     "text": "$4.4M 749C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:907:1797882067000",
+     "x": 1204,
+     "y": 194,
+     "w": 202,
+     "h": 18,
+     "text": "$2.7M 734P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:908:1797884168000",
+     "x": 1113,
+     "y": 230,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 751C Dec 23, whale alert"
+    }
+   ],
+   "flowDropped": 0,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 129,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 160,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 197,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 218,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:744.68",
+     "x": 4,
+     "y": 244,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 744.68",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:744.21",
+     "x": 4,
+     "y": 276,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 744.21",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 1490,
+    "h": 432
+   },
+   "contW": 1543,
+   "shown": true
+  },
+  "m2": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 295.1,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 295.1,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 753.6,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 1040.1,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 1192.9,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 1326.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 306,
+     "y": 130,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 306,
+     "y": 95,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:904:1797875164000",
+     "x": 765,
+     "y": 174,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 747C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:906:1797879666000",
+     "x": 1051,
+     "y": 171,
+     "w": 203,
+     "h": 18,
+     "text": "$4.4M 749C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:907:1797882067000",
+     "x": 1204,
+     "y": 194,
+     "w": 202,
+     "h": 18,
+     "text": "$2.7M 734P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:908:1797884168000",
+     "x": 1113,
+     "y": 230,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 751C Dec 23, whale alert"
+    }
+   ],
+   "flowDropped": 0,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 129,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 160,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 197,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 218,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:744.68",
+     "x": 4,
+     "y": 244,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 744.68",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:744.21",
+     "x": 4,
+     "y": 276,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 744.21",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 1490,
+    "h": 432
+   },
+   "contW": 1543,
+   "shown": true
+  },
+  "bad1": [],
+  "bad2": [],
+  "open1": {
+   "during": 1,
+   "afterFocus": 1,
+   "ms": 11007
+  },
+  "shut": {
+   "during": 0,
+   "afterFocus": 0,
+   "ms": 11008
+  },
+  "gone": {
+   "chart": 0,
+   "header": true
+  },
+  "ok": true
+ },
+ "keepState": {
+  "marked": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "st": {
+   "kept": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "greeks": true,
+   "pick": "SPY261221P00695000",
+   "typed": "QQQ"
+  },
+  "tv": {
+   "tf": true,
+   "iv": true
+  },
+  "want": "SPY261221P00695000",
+  "bad": [],
+  "ok": true
+ },
+ "flowRow": {
+  "occ": "SPY   261223C00743000",
+  "pick": "SPY261223C00743000",
+  "before": [
+   "contract-chart"
+  ],
+  "after": [],
+  "view": true,
+  "notice": "Net premium is hidden on the Chart tab. Turn it on in Customize.",
+  "ok": true,
+  "ok2": true
+ }
+}

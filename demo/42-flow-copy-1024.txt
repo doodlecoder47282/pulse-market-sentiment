@@ -1,0 +1,626 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Workspace. Copied at 2:44 AM ET on 2026-12-22. Cards: 13.
+
+## Active flow (SPY): Active flow · latest whale alerts · SPY
+Read: 8 whale alerts on SPY in the last 7 days
+Read at: Dec 22, 2026, 2:44 AM ET (when the flow record was read)
+Data state: sample data
+Figures:
+- Alerts in the window: 8 · n=8
+Details (closed on screen):
+- Whale gate: an estimated $2.5 million or more traded in it today; today's volume at least 15 times the contracts already open (or none were open before today); 1 to 3 calendar days to expiry; and the trading seen today was mostly on the ask side (sample edition)
+- Each row is one whale alert: when it fired, the contract, the print side the scanner read (at ask n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).
+- Expired: alerts whose contract expired before today are not in the list; they sit in the Expired group with the date.
+- OI pend: the next session's open interest is not posted yet. OI +n: contracts the next session's posted open interest shows opened (at most the day volume). OI no rise: open interest did not rise, so the volume did not show as new positions. OI not read: no posted figure was read when it was due.
+- Whale scanner now: market closed, not reading.
+- Alert: Dec 21, 2026, 2:31 PM ET (12h ago): 720P expiring Dec 23, 2026, at ask 91% of 6,020 contracts, OI pend, $2.6M
+- Alert: Dec 18, 2026, 9:48 AM ET (4d ago): 710P expiring Dec 24, 2026, at ask 68% of 7,000 contracts, OI +6,700, $2.5M
+- Alert: Dec 17, 2026, 3:55 PM ET (4d ago): 750C expiring Dec 23, 2026, at ask 82% of 9,850 contracts, OI +8,600, $2.9M
+- Alert: Dec 17, 2026, 3:08 PM ET (4d ago): 750C expiring Dec 23, 2026, at ask 82% of 9,850 contracts, OI +8,600, $4.3M
+- Alert: Dec 17, 2026, 1:40 PM ET (5d ago): 745C expiring Dec 23, 2026, at ask 77% of 6,400 contracts, OI closed, $2.7M
+- Alert: Dec 17, 2026, 12:15 PM ET (5d ago): 770C expiring Dec 24, 2026, at ask 88% of 11,800 contracts, OI closed, $2.5M
+- Alert: Dec 17, 2026, 11:02 AM ET (5d ago): 725P expiring Dec 24, 2026, at ask 50% of 7,700 contracts (not the ask side), OI +7,300, $3.0M
+- Alert: Dec 17, 2026, 10:12 AM ET (5d ago): 760C expiring Dec 28, 2026, last print at the ask (too few prints to attribute the day), OI no rise, $2.5M
+- Expired alert: Dec 17, 2026, 10:41 AM ET (5d ago): 730P expiring Dec 18, 2026, at ask 79% of 9,100 contracts, OI +8,700, $2.6M
+
+## Active flow (SPY): Active flow · whales still open · SPY
+Read: 3 open, 1 with open interest pending, 2 closed
+Read at: Dec 22, 2026, 2:44 AM ET (marks: Schwab quotes held by the follow-through tracker)
+Data state: sample data; 1 OI pending
+Figures:
+- Whales still open or followed: 7 · n=7
+Rules:
+- WINDOW_DAYS (7 days): whale alerts and whales are read over the last seven calendar days
+- OPENING_SHARE_MIN (50%): open interest confirms an opening when the next session's posted open interest rose by at least half the whale's day volume
+- STALE_QUOTE_MS (10 minutes): in the regular session a mark from a quote older than ten minutes is shown as stale
+Details (closed on screen):
+- Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.
+- Still open: whale contracts flagged in the window that have not expired, open ones first. A contract expiring today or tomorrow says so, with the date. Expired ones leave this list and sit in the Expired group under it.
+- Rolled: open interest fell on this contract and rose on another of the same type the next day, each by at least half the size (the structures reader's roll). Closed: open interest fell and no such pair was read.
+- %LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.
+- ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.
+- P&L: shown only while the position is open and its side is proven, the prints on the ask or bid side and open interest rising by at least 50% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.
+- Grey: open interest is back to or under the whale-day start: closed. Its P&L is —, because the exit price is not known.
+- 750C Dec 23, 2026: %LEFT 72% of 8,600 opened; print side at ask 82% of 9,850 contracts.
+- 725P Dec 24, 2026: %LEFT 40% of 7,300 opened; print side at ask 50% of 7,700 contracts (not the ask side).
+- 710P Dec 24, 2026: %LEFT 100% of 6,700 opened; print side at ask 68% of 7,000 contracts.
+- 720P Dec 23, 2026: %LEFT OI pend; print side at ask 91% of 6,020 contracts.
+- 745C Dec 23, 2026: %LEFT 0% of 6,000 opened; print side at ask 77% of 6,400 contracts.
+- 770C Dec 24, 2026: %LEFT 0% of 11,100 opened; print side at ask 88% of 11,800 contracts.
+- 760C Dec 28, 2026: %LEFT no rise; print side last print at the ask (too few prints to attribute the day).
+- 725P Dec 24, 2026: P&L — (print side not clear).
+- 720P Dec 23, 2026: P&L — (open interest not posted yet).
+- 745C Dec 23, 2026: P&L — (closed, exit price unknown).
+- 770C Dec 24, 2026: P&L — (closed, exit price unknown).
+- 760C Dec 28, 2026: P&L — (open interest did not rise).
+- Whale: Dec 17, 2026: 750C expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $4.3M, entry 4.31, mark 5.20, left 72% of 8,600 opened, P&L +21%, at ask 82% of 9,850 contracts
+- Whale: Dec 17, 2026: 725P expiring Dec 24, 2026, premium $3.0M, entry 3.81, mark ~3.42, left 40% of 7,300 opened, P&L — (print side not clear), at ask 50% of 7,700 contracts (not the ask side)
+- Whale: Dec 18, 2026: 710P expiring Dec 24, 2026, premium $2.5M, entry 3.44, mark 2.95, left 100% of 6,700 opened, P&L -14%, at ask 68% of 7,000 contracts
+- Whale: Dec 21, 2026: 720P expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $2.6M, entry 4.26, mark 4.10, left OI pend, P&L — (open interest not posted yet), at ask 91% of 6,020 contracts
+- Whale: Dec 17, 2026: 745C expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $2.7M, entry 4.15, mark 1.95, left 0% of 6,000 opened, P&L — (closed, exit price unknown), closed, at ask 77% of 6,400 contracts
+- Whale: Dec 17, 2026: 770C expiring Dec 24, 2026, premium $2.5M, entry 2.08, mark 2.55, left 0% of 11,100 opened, P&L — (closed, exit price unknown), closed, at ask 88% of 11,800 contracts
+- Whale: Dec 17, 2026: 760C expiring Dec 28, 2026, premium $2.5M, entry 2.77, mark 2.15, left no rise, P&L — (open interest did not rise), last print at the ask (too few prints to attribute the day)
+- Expired whale: Dec 17, 2026: 730P expiring Dec 18, 2026, premium $2.6M, entry 2.74, mark 0.03, left 100% of 8,700 opened, P&L -99%, at ask 79% of 9,100 contracts
+
+## Active flow (SPY): Active flow · big orders · SPY
+Read: Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET. 2 flags shown of 2; 0 inferred spreads.
+Read at: Dec 22, 2026, 2:44 AM ET
+Data state: sample data; structures inferred, not confirmed orders
+Rules:
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts
+Details (closed on screen):
+- Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Read 186,400 contracts on 4,120 expiries in the latest read of each ticker; strikes: the band each chain asks for around the price (10% to 35% either side, by expiry and volatility), at most 300 strikes. Read time 2:44 AM ET.
+- Scanner requests in the last minute: 24 of a budget of 30 (30 a minute usable now; 30 a minute achieved over the last 10 minutes, pauses for the whale scan and the flow collector included); all Schwab requests in the last minute: 61 of 100, the scanner yields at 70 (60 in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass. The pass time is worked out at the rate achieved, not the budget; a pass longer than 60 minutes, or none, is said to be slowed. On-screen tickers: SPY, NVDA.
+- Flags (each row names the rule it met):
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100.
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day.
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day.
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts.
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts.
+- Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.
+- One order counts once: a read adds only what traded since the previous read, and the first read of a contract today is a baseline whose timing is unknown.
+- Structures here are inferred from flagged contracts traded within two seconds of each other in one read, across every expiry; the next day's open interest is the only open or close signal.
+- The whale rule (1 to 3 days, at or above the ask, $2.5M and more) and its alerts are separate and unchanged.
+- Schwab is the only source for these chains. The desk never places orders.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Coverage: 231 of 231 list tickers read on every expiry today, 186,400 contracts on 4,120 expiries in the latest reads; on screen: SPY, NVDA; scanner 24 of 30 requests in the last minute.
+- Horizon Within 7 days (Dec 22, 2026 – Dec 29, 2026): 1 order, $1.1M; largest 2:40 AM ET Dec 22, 2026: SPY 600P Dec 22, 2026 (0DTE), 6,000 contracts at bid @ 1.85, premium $1.1M; premium $1.1M in one read; 34× its usual read (175); OI next day: not posted yet.
+- Horizon 8–30 days (Dec 30, 2026 – Jan 21, 2027): 0 orders, $0.
+- Horizon 31–90 days (Jan 22, 2027 – Mar 22, 2027): 0 orders, $0.
+- Horizon 91–365 days (Mar 23, 2027 – Dec 22, 2027): 0 orders, $0.
+- Horizon Over a year (after Dec 22, 2027): 1 order, $12M; largest 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet.
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 600P Dec 22, 2026 (0DTE), 6,000 contracts at bid @ 1.85, premium $1.1M; premium $1.1M in one read; 34× its usual read (175); OI next day: not posted yet
+
+## Big orders: Big orders
+Read: Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET. 11 flags shown of 11; 1 inferred spread.
+Read at: Dec 22, 2026, 2:44 AM ET
+Data state: sample data; structures inferred, not confirmed orders
+Rules:
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts
+Details (closed on screen):
+- Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Read 186,400 contracts on 4,120 expiries in the latest read of each ticker; strikes: the band each chain asks for around the price (10% to 35% either side, by expiry and volatility), at most 300 strikes. Read time 2:44 AM ET.
+- Scanner requests in the last minute: 24 of a budget of 30 (30 a minute usable now; 30 a minute achieved over the last 10 minutes, pauses for the whale scan and the flow collector included); all Schwab requests in the last minute: 61 of 100, the scanner yields at 70 (60 in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass. The pass time is worked out at the rate achieved, not the budget; a pass longer than 60 minutes, or none, is said to be slowed. On-screen tickers: SPY, NVDA.
+- Flags (each row names the rule it met):
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100.
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day.
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day.
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts.
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts.
+- Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.
+- One order counts once: a read adds only what traded since the previous read, and the first read of a contract today is a baseline whose timing is unknown.
+- Structures here are inferred from flagged contracts traded within two seconds of each other in one read, across every expiry; the next day's open interest is the only open or close signal.
+- The whale rule (1 to 3 days, at or above the ask, $2.5M and more) and its alerts are separate and unchanged.
+- Schwab is the only source for these chains. The desk never places orders.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Coverage: 231 of 231 list tickers read on every expiry today, 186,400 contracts on 4,120 expiries in the latest reads; on screen: SPY, NVDA; scanner 24 of 30 requests in the last minute.
+- Horizon Within 7 days (Dec 22, 2026 – Dec 29, 2026): 4 orders, $5.8M; largest 2:40 AM ET Dec 22, 2026: SPX 6050C Dec 22, 2026 (0DTE), 2,400 contracts at ask @ 8.50, premium $2.0M; premium $2.0M in one read; 34× its usual read (70); ×2 today; OI next day: not posted yet.
+- Horizon 8–30 days (Dec 30, 2026 – Jan 21, 2027): 3 orders, $2.3M; largest 2:40 AM ET Dec 22, 2026: TSLA 400P Jan 12, 2027 (21DTE), 1,500 contracts at bid @ 9.80, premium $1.5M; premium $1.5M in one read; 13× its usual read (116); OI next day: not posted yet.
+- Horizon 31–90 days (Jan 22, 2027 – Mar 22, 2027): 2 orders, $1.5M; largest 2:40 AM ET Dec 22, 2026: NVDA 150C Feb 5, 2027 (45DTE), 1,200 contracts at ask @ 7.30, premium $876K; premium $876K in one read; 12× its usual read (97); OI next day: not posted yet; largest spread 2:40 AM ET Dec 22, 2026: NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B; legs 150C Jan 12 at bid 1,200 @ 4.10 / 150C Feb 5 at ask 1,200 @ 7.30; paid 3.20 a share (~$384K); break-even depends on volatility; net delta +0.08 a spread: gains as NVDA rises; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.4 s apart.
+- Horizon 91–365 days (Mar 23, 2027 – Dec 22, 2027): 1 order, $17M; largest 2:40 AM ET Dec 22, 2026: QQQ 500P May 21, 2027 (150DTE), 12,000 contracts at bid @ 14.20, premium $17M; volume 6.0× open interest (12,000 on 2,000); OI next day: not posted yet.
+- Horizon Over a year (after Dec 22, 2027): 1 order, $12M; largest 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet.
+- Big order: 2:40 AM ET Dec 22, 2026: QQQ 500P May 21, 2027 (150DTE), 12,000 contracts at bid @ 14.20, premium $17M; volume 6.0× open interest (12,000 on 2,000); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: SPX 6050C Dec 22, 2026 (0DTE), 2,400 contracts at ask @ 8.50, premium $2.0M; premium $2.0M in one read; 34× its usual read (70); ×2 today; OI next day: not posted yet
+- Big order: 2:39 AM ET Dec 22, 2026: SPX 6050C Dec 22, 2026 (0DTE), 2,400 contracts at ask @ 8.50, premium $2.0M; premium $2.0M in one read; 35× its usual read (68); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: TSLA 400P Jan 12, 2027 (21DTE), 1,500 contracts at bid @ 9.80, premium $1.5M; premium $1.5M in one read; 13× its usual read (116); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 600P Dec 22, 2026 (0DTE), 6,000 contracts at bid @ 1.85, premium $1.1M; premium $1.1M in one read; 34× its usual read (175); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: NVDA 150C Feb 5, 2027 (45DTE), 1,200 contracts at ask @ 7.30, premium $876K; premium $876K in one read; 12× its usual read (97); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: NVDA 145C Dec 28, 2026 (6DTE), 3,000 contracts at ask @ 2.10, premium $630K; premium $630K in one read; 34× its usual read (87); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: AAPL 260C Feb 5, 2027 (45DTE), 1,800 contracts at ask @ 3.45, premium $621K; new strike: open interest 0, 1,800 traded; OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: NVDA 150C Jan 12, 2027 (21DTE), 1,200 contracts at bid @ 4.10, premium $492K; premium $492K in one read; 12× its usual read (97); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: META 640C Jan 4, 2027 (13DTE), 700 contracts between @ 5.00, premium $350K; premium $350K in one read; burst 7.2× its usual read; OI next day: not posted yet
+- Structure: 2:40 AM ET Dec 22, 2026: NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B; legs 150C Jan 12 at bid 1,200 @ 4.10 / 150C Feb 5 at ask 1,200 @ 7.30; paid 3.20 a share (~$384K); break-even depends on volatility; net delta +0.08 a spread: gains as NVDA rises; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.4 s apart
+
+## Active flow (SPY): Active flow · inferred structures · SPY
+Read: 5 inferred structures on the face
+Read at: Dec 22, 2026, 2:44 AM ET (when the flow record was read)
+Data state: sample data; inferred, not confirmed orders
+Rules:
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step)
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume)
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size
+Details (closed on screen):
+- Inferred, never confirmed: Schwab gives no option trade-by-trade record, only each contract's running day volume and its last trade at each chain read.
+- Size is the volume added in one chain read (or, where per-read rows are missing, in one five-minute step): every trade in it together, not one order.
+- Open or close is known only from the next session's posted open interest, the morning after.
+- There are no exchange or condition codes, so a complex order cannot be told from two single ones that lined up.
+- Net delta counts the leg at the ask as held and the leg at the bid as written; if the trader stood on the other side of both, the sign flips.
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step).
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger.
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart.
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume).
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day.
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart.
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size.
+- Tier: points for a burst of five times (one) or ten times (two), last trades within half a second (one), sizes within 3% (one), both quotes no wider than a tenth of their middle (one), both legs rising in the same chain read (one) and the next day's open interest confirming (two). A: six or more with open interest confirming; B: four or more; C: the rest.
+- Straddle: a call and a put at one strike and expiry, both at the ask (paid) or both at the bid (received). Busy same-day contracts near the price trade together all day, so those need a burst of ten times.
+- Vertical: two strikes of one expiry, one at the ask and one at the bid, in matched size within two seconds. Two separate orders can line up this way, most often on busy index options near the price.
+- Risk reversal: an out-of-the-money call and put of one expiry on opposite sides, sizes within a tenth. Two unrelated hedges can fit it.
+- Roll: one leg closed and another opened in matched size. On the face only after the next day's open interest fell on one leg and rose on the other; before that it can be any two trades.
+- Not read: butterflies, condors, ratios and anything with more than two legs; a call and a put of different expiries.
+- Read for SPY over 7 days: 1,046 chain reads with per-read rows and 312 five-minute steps.
+- Details only: 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Details only: 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+- Structure: 1:18 PM ET Dec 21, 2026: SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B; legs 740C at ask 1,500 @ 5.07 / 740P at ask 1,480 @ 4.83; paid 9.90 a share (~$1.5M); break-even 730.10 and 749.90; net delta +0.08 a pair: moves little with SPY at first; gains from a large move either way; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.2 s apart
+- Structure: 11:07 AM ET Dec 21, 2026: SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B; legs 715P at ask 760 @ 1.73 / 730P at bid 800 @ 3.59; received 1.86 a share (~$141K); width 15.00; break-even 728.14; net delta +0.24 a spread: gains as SPY rises; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.3 s apart
+- Structure: 2:32 PM ET Dec 18, 2026: SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A; legs 750C at ask 1,200 @ 4.21 / 765C at bid 1,180 @ 1.92; paid 2.29 a share (~$270K); width 15.00; break-even 752.29; net delta +0.24 a spread: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 0.9 s apart
+- Structure: 10:22 AM ET Dec 18, 2026: SPY 770C/710P · Dec 28, 2026 · 2.0K each · inferred risk reversal · tier B; legs 770C at ask 2,000 @ 1.48 / 710P at bid 1,950 @ 1.67; received 0.19 a share (~$37K); break-even 709.81; net delta +0.09 a pair: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 1.5 s apart
+- Structure: 3:02 PM ET Dec 17, 2026: SPY 755C Dec 23 to 755C Dec 28, 2026 · 980 each · inferred roll, OI confirmed · tier B; legs 755C Dec 23 at bid 1,000 @ 2.47 / 755C Dec 28 at ask 980 @ 3.84; paid 1.37 a share (~$134K); break-even depends on volatility; net delta 0.00 a pair: moves little with SPY at first; OI next day: old leg fell, new leg rose; paired by five-minute step (no per-read rows for that day); legs 0.6 s apart
+- Structure (Details only): 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Structure (Details only): 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+
+## Active flow (SPY): Active flow · dark pool levels (inferred from off-exchange volume) · SPY
+Read: 730.03 ($267.7B), 737.24 ($102.4B), 718.82 ($93.9B)
+Read at: Dec 22, 2026, 2:44 AM ET; FINRA daily file through Dec 21, 2026
+Data state: sample data; inferred, not trade prints; daily, through Dec 21, 2026; FINRA weekly: not connected
+Rules:
+- DARK_GROUP_PCT (0.5%): days whose typical prices sit within half a percent of each other are grouped into one inferred level of off-exchange volume (dark pools and wholesalers together)
+Details (closed on screen):
+- Inferred, not trade prints: FINRA's free files give off-exchange share volume per day (dark pools and wholesalers' internalized trades together), no prices. Each level is the dollar-weighted typical price ((high + low + close) / 3, Schwab daily bars) of the heaviest off-exchange days within 0.5% of each other; its dollars are those days' off-exchange shares times that price, summed over 30 days.
+- FINRA daily file (CNMS, consolidated NMS, cdn.finra.org): off-exchange share volume per symbol in the regular session, every trade reported to a FINRA trade reporting facility (dark pools and broker internalization together); posted by 6 PM ET the same trade day; free, no key.
+- FINRA weekly OTC Transparency (api.finra.org): share volume per symbol in alternative trading systems (dark pools) and other off-exchange trading, per week; about 2 weeks late for S&P 500 and Russell 1000 names (Tier 1), about 4 weeks for the rest; free, but every request needs a FINRA API key (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET on the server).
+- Neither source gives a trade's price or time. The levels are inferred and never real prints.
+- Measured: FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions). Each level is worked out from that volume and Schwab's daily bars, not from trade prices.
+- Newest FINRA daily file read: Dec 21, 2026. 21 trade days used.
+- Last day (Dec 21, 2026): off-exchange 46% of consolidated volume (28,537,999 of 61,938,143 shares).
+- Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.
+- Level 1: 730.03, $267.7B (366.8M shares) on 7 days: Nov 20, 2026; Dec 1, 2026; Dec 3, 2026; Dec 7, 2026; Dec 8, 2026; Dec 9, 2026; Dec 14, 2026.
+- Level 2: 737.24, $102.4B (139.0M shares) on 4 days: Dec 2, 2026; Dec 10, 2026; Dec 11, 2026; Dec 15, 2026.
+- Level 3: 718.82, $93.9B (130.6M shares) on 4 days: Nov 23, 2026; Nov 24, 2026; Nov 25, 2026; Nov 27, 2026.
+- FINRA weekly: no FINRA API key is set on the server (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET); nothing was called.
+
+## Structures (SPY): Structures · SPY
+Read: 5 inferred structures on the face
+Read at: Dec 22, 2026, 2:44 AM ET (when the stored chain reads were read)
+Data state: sample data; inferred, not confirmed orders
+Rules:
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step)
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume)
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size
+Details (closed on screen):
+- Inferred, never confirmed: Schwab gives no option trade-by-trade record, only each contract's running day volume and its last trade at each chain read.
+- Size is the volume added in one chain read (or, where per-read rows are missing, in one five-minute step): every trade in it together, not one order.
+- Open or close is known only from the next session's posted open interest, the morning after.
+- There are no exchange or condition codes, so a complex order cannot be told from two single ones that lined up.
+- Net delta counts the leg at the ask as held and the leg at the bid as written; if the trader stood on the other side of both, the sign flips.
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step).
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger.
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart.
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume).
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day.
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart.
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size.
+- Tier: points for a burst of five times (one) or ten times (two), last trades within half a second (one), sizes within 3% (one), both quotes no wider than a tenth of their middle (one), both legs rising in the same chain read (one) and the next day's open interest confirming (two). A: six or more with open interest confirming; B: four or more; C: the rest.
+- Straddle: a call and a put at one strike and expiry, both at the ask (paid) or both at the bid (received). Busy same-day contracts near the price trade together all day, so those need a burst of ten times.
+- Vertical: two strikes of one expiry, one at the ask and one at the bid, in matched size within two seconds. Two separate orders can line up this way, most often on busy index options near the price.
+- Risk reversal: an out-of-the-money call and put of one expiry on opposite sides, sizes within a tenth. Two unrelated hedges can fit it.
+- Roll: one leg closed and another opened in matched size. On the face only after the next day's open interest fell on one leg and rose on the other; before that it can be any two trades.
+- Not read: butterflies, condors, ratios and anything with more than two legs; a call and a put of different expiries.
+- Read for SPY over 7 days: 1,046 chain reads with per-read rows and 312 five-minute steps.
+- Details only: 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Details only: 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+- Structure: 1:18 PM ET Dec 21, 2026: SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B; legs 740C at ask 1,500 @ 5.07 / 740P at ask 1,480 @ 4.83; paid 9.90 a share (~$1.5M); break-even 730.10 and 749.90; net delta +0.08 a pair: moves little with SPY at first; gains from a large move either way; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.2 s apart
+- Structure: 11:07 AM ET Dec 21, 2026: SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B; legs 715P at ask 760 @ 1.73 / 730P at bid 800 @ 3.59; received 1.86 a share (~$141K); width 15.00; break-even 728.14; net delta +0.24 a spread: gains as SPY rises; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.3 s apart
+- Structure: 2:32 PM ET Dec 18, 2026: SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A; legs 750C at ask 1,200 @ 4.21 / 765C at bid 1,180 @ 1.92; paid 2.29 a share (~$270K); width 15.00; break-even 752.29; net delta +0.24 a spread: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 0.9 s apart
+- Structure: 10:22 AM ET Dec 18, 2026: SPY 770C/710P · Dec 28, 2026 · 2.0K each · inferred risk reversal · tier B; legs 770C at ask 2,000 @ 1.48 / 710P at bid 1,950 @ 1.67; received 0.19 a share (~$37K); break-even 709.81; net delta +0.09 a pair: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 1.5 s apart
+- Structure: 3:02 PM ET Dec 17, 2026: SPY 755C Dec 23 to 755C Dec 28, 2026 · 980 each · inferred roll, OI confirmed · tier B; legs 755C Dec 23 at bid 1,000 @ 2.47 / 755C Dec 28 at ask 980 @ 3.84; paid 1.37 a share (~$134K); break-even depends on volatility; net delta 0.00 a pair: moves little with SPY at first; OI next day: old leg fell, new leg rose; paired by five-minute step (no per-read rows for that day); legs 0.6 s apart
+- Structure (Details only): 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Structure (Details only): 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+
+## Live 0DTE tracker: Live 0DTE tracker · $SPX · 0DTE · exp 2026-12-22
+Read: 10 contracts tracked near the price; 2 at the ask at or over the flag size ($5.0K notional); 0 armed.
+Read at: 2:44 AM ET
+Figures:
+- Spot: 7330.00
+- 7320C: bid 2.90 ask 3.10 last 3.00 · vol 770 (Δ 30) · OI 1700 · notional $9.0K · at bid
+- 7320P: bid 3.30 ask 3.50 last 3.40 · vol 770 (Δ 30) · OI 1700 · notional $10.2K · at bid
+- 7325C: bid 4.40 ask 4.60 last 4.50 · vol 585 (Δ 25) · OI 1450 · notional $11.3K · at bid
+- 7325P: bid 4.80 ask 5.00 last 4.90 · vol 585 (Δ 25) · OI 1450 · notional $12.3K · at bid
+- 7330C: bid 5.90 ask 6.10 last 6.00 · vol 400 (Δ 20) · OI 1200 · notional $12.0K · at ask
+- 7330P: bid 6.30 ask 6.50 last 6.40 · vol 400 (Δ 20) · OI 1200 · notional $12.8K · at ask
+- 7335C: bid 4.40 ask 4.60 last 4.50 · vol 585 (Δ 25) · OI 1450 · notional $11.3K · between
+- 7335P: bid 4.80 ask 5.00 last 4.90 · vol 585 (Δ 25) · OI 1450 · notional $12.3K · between
+- 7340C: bid 2.90 ask 3.10 last 3.00 · vol 770 (Δ 30) · OI 1700 · notional $9.0K · between
+- 7340P: bid 3.30 ask 3.50 last 3.40 · vol 770 (Δ 30) · OI 1700 · notional $10.2K · between
+Details (closed on screen):
+- ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · flagged on the ask side when notional ≥ $5.0K (5 contracts at the average last price, at least $5K).
+- Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed exit.
+- Field manual, what it is: Live quotes, session volume, and which side of the quote each trade sat on (at ask, at bid, between) for strikes within ±20 of the money on today's SPX expiry.
+- Field manual, how to use it: Tap a row to open that contract's full tape. "Last trade" shows exactly when real money last printed — not just a stale quote.
+- Field manual, what it does and does not show: Yesterday's open interest cannot show what was added today. This tracker shows where 0DTE volume and open interest are building intraday; it does not show who is on which side or why.
+
+## Workspace board Flow
+Read: Flow: 14 panels on SPY, 1 of 8 chains.
+Read at: time not stated
+Data state: demo: not saved
+Details (closed on screen):
+- Flow: 14 panels, board ticker SPY. 1 of at most 8 option chains read (SPY).
+- Options flow: follows the board ticker (SPY).
+- Off-exchange levels: follows the board ticker (SPY).
+- Flow alerts: follows the board ticker (SPY).
+- Net premium: follows the board ticker (SPY).
+- Contract chart: follows the board ticker (SPY).
+- Active flow: follows the board ticker (SPY).
+- Unusual activity rows: follows the board ticker (SPY).
+- Flow summary: follows the board ticker (SPY).
+- Big orders: reads the whole market and does not follow the board ticker.
+- Structures: follows the board ticker (SPY).
+- Unusual activity rows: follows the board ticker (SPY).
+- Whale Flow: reads the whole market and does not follow the board ticker.
+- Flow Tide: reads the whole market and does not follow the board ticker.
+- Live 0DTE tracker: reads the whole market and does not follow the board ticker.
+- Demo: the boards are the four presets on sample data; changes stay on this screen and are never saved.
+- Keyboard: Enter on a panel's header picks it up, arrows move it, Shift with arrows resizes it, Enter drops it, Escape puts it back.
+- Panels off screen pause until scrolled back; nothing polls while the browser tab is hidden. The board ticker never changes the Chart tab's ticker.
+
+## Net premium (SPY): Net premium · SPY
+Read: Net premium SPY, 1D: net call +$50.7M, net put -$7.8M (estimate).
+Read at: 4:00 PM ET
+Data state: sample data · Dec 21, 2026; estimate
+Figures:
+- Net call: +$50.7M
+- Net put: -$7.8M
+- Classified share of premium: 73% · n=2,274
+- Unclassified premium: $82.8M
+- Contracts before first read: 14,294
+Details (closed on screen):
+- Sample data: made-up contract steps for the demo edition, summed by the same code as the live record. Not real trades.
+- Net premium for SPY, Dec 21, 2026: net call +$50.7M, net put -$7.8M (premium at the ask minus premium at the bid). An estimate.
+- Calls: at the ask $96.2M, at the bid $45.5M, between $6.1M, no quote or no last price $5.5M.
+- Puts: at the ask $39.4M, at the bid $47.2M, between $63.9M, no quote or no last price $7.3M.
+- Classified: 73% of $311M of premium was classified (n=2,274 contract steps, 1,647 of them at the ask or the bid).
+- Unclassified: $82.8M, kept apart from both sides.
+- Before first read: 14,294 contracts (calls 7,086, puts 7,208): no timing, no side, not counted as premium.
+- Coverage: 40 contracts, 4 expiries from Dec 21, 2026 to Jan 25, 2027, strikes 645 to 725.
+- Dec 21, 2026: first step (starts 9:30 AM ET), last step (starts 4:00 PM ET), net call +$50.7M, net put -$7.8M, classified 73% of $311M (n=2,274 steps).
+- Sessions in the record: 1 of at most 10; summed here: Dec 21, 2026.
+- Step spacing: as often as the server reads this ticker's chain. SPY, SPX and QQQ every 5 minutes (the option-activity collector); IWM and the seven largest stocks every 10 minutes (the put/call recorder); any other ticker only while someone has it open.
+- Times are the starts of five-minute steps: a step starting 9:30 AM ET holds what was read from 9:30 to 9:35 AM ET.
+- Read time: the server restarted or added nothing since, so the time shown is the start of the newest step, not the time of the last read.
+- Price line: SPY from Schwab bars (5-minute in 1D, 30-minute in 5D).
+- Side of a step: its last trade against the quote at the same read. At or near the ask, or above the middle of the quote, counts as at the ask; at or near the bid, or below the middle, counts as at the bid; within a hair of the middle counts as between (the hair is one fiftieth of the spread, at least 1 cent). It is one trade standing for the whole step: an estimate, not trade by trade.
+- Source: the terminal's own five-minute record of each option contract's volume (contract_vol_5m), built from the Schwab option chains the server reads. No other source.
+- Premium of a step: contracts added since the previous read, times the last price at each read, times 100.
+- Net premium: premium at the ask minus premium at the bid, for calls and for puts apart. It is an estimate: each step is given the side of its last trade against the quote at that read, so one trade stands for the whole step.
+- Unclassified: premium whose step traded between the bid and ask, or had no quote or no last price. It is shown apart, never added to either side.
+- Before first read: contracts already traded when a contract was first recorded that day. The record keeps a contract only once it has traded 250 contracts that day, so this also holds what traded before it reached 250. It has no timing and no side, and is counted in contracts, never as premium.
+- The record keeps about 10 sessions, so the longest view is 5D (the latest five sessions it holds).
+- Contracts are counted only while their chain is read: a ticker whose chain nobody reads that day is not read, never zero.
+
+## Contract chart (SPY): Contract chart · SPY · 665C Jan 25, 2027
+Read: 665C Jan 25, 2027: at the ask 3,682, at the bid 3,022, between 0 contracts; premium $19.7M (estimate).
+Read at: 4:00 PM ET
+Data state: sample data; estimate
+Figures:
+- At ask (contracts): 3,682 · n=56
+- At bid (contracts): 3,022 · n=56
+- Premium added: $19.7M
+- Open interest: 4,992
+Details (closed on screen):
+- Sample data: made-up contract steps for the demo edition. Not real trades.
+- 40 SPY contracts in the record for Dec 21, 2026; the list shows the 40 with the most premium.
+- 665C Jan 25, 2027 (SPY270125C00665000), Dec 21, 2026: 56 steps with contracts added; at the ask 3,682, at the bid 3,022, between 0, no quote 97 contracts.
+- Premium added: $19.7M. Before recording: 267 contracts (no timing, no side).
+- Day volume in the record: 7,068 contracts = 267 before recording + 3,682 at ask + 3,022 at bid + 97 no quote.
+- Before recording: contracts already traded when the terminal began to keep this contract that day. That is its first chain read of the day, or, for a contract that had traded fewer than 250 contracts by then, the read at which it crossed 250 (a contract is kept from that point). Schwab's chain gives a day total, not each trade, so that volume has no time and no side and is not a bar; it is the slate part of the strip.
+- The bars begin when recording began. A contract is timed from the open only when its chain was being read from the open and it had traded 250 contracts by then: SPY, SPX and QQQ are read every 5 minutes of the session, IWM and the seven largest stocks every 10 minutes, any other ticker only while someone has it open.
+- No quote: 97 timed contracts whose step had no bid and ask or no last price; they are counted here and drawn in faint grey where their step has a price.
+- Open interest at the last read that carried it: 4,992. Last price $26.98, quote $25.92 by $26.98, last step 4:00 PM ET.
+- Price line: the last price at each step's last read (one price per five minutes, so the high and low of a step are not known).
+- Side of a step: its last trade against the quote at the same read. At or near the ask, or above the middle of the quote, counts as at the ask; at or near the bid, or below the middle, counts as at the bid; within a hair of the middle counts as between (the hair is one fiftieth of the spread, at least 1 cent). It is one trade standing for the whole step: an estimate, not trade by trade.
+- Source: the terminal's own five-minute contract record (contract_vol_5m), built from the Schwab option chains the server reads. A contract is kept once it has traded 250 contracts that day.
+
+## Flow Tide: Flow Tide (market-wide net option premium)
+Read: Flow Tide, 1D: net call +$192M, net put -$42.5M (estimate).
+Read at: 4:00 PM ET
+Data state: sample data · Dec 21, 2026; estimate
+Figures:
+- Net call: +$192M
+- Net put: -$42.5M
+- Classified share of premium: 71% · n=17,165
+- Unclassified premium: $375M
+- Contracts before first read: 114,678
+Details (closed on screen):
+- Sample data: made-up contract steps for the demo edition, summed by the same code as the live record. Not real trades.
+- Flow Tide, Dec 21, 2026: net call +$192M, net put -$42.5M (premium at the ask minus premium at the bid). An estimate.
+- Calls: at the ask $380M, at the bid $188M, between $51.1M, no quote or no last price $27.8M.
+- Puts: at the ask $160M, at the bid $202M, between $269M, no quote or no last price $27.3M.
+- Classified: 71% of $1.3B of premium was classified (n=17,165 contract steps, 12,419 of them at the ask or the bid).
+- Unclassified: $375M, kept apart from both sides.
+- Before first read: 114,678 contracts (calls 57,828, puts 56,850): no timing, no side, not counted as premium.
+- Coverage: 300 contracts, 3 expiries from Dec 21, 2026 to Dec 28, 2026, strikes 170 to 715.
+- Dec 21, 2026: first step (starts 9:30 AM ET), last step (starts 4:00 PM ET), net call +$192M, net put -$42.5M, classified 71% of $1.3B (n=17,165 steps).
+- Sessions in the record: 1 of at most 10; summed here: Dec 21, 2026.
+- Tickers summed: SPY, QQQ, IWM, AAPL, MSFT, NVDA, GOOGL, META, AMZN, TSLA: the put/call recorder's set (server/flow.ts), VIX left out as in its aggregates; SPX is not in the set.
+- Expiries: 0 to 7 calendar days from each session, the window the recorder reads, so the coverage holds through the day.
+- Step spacing: when nobody has a flow panel open, the recorder reads this set every 10 minutes of the session (SPY and QQQ also every 5 minutes, by the option-activity collector); steps are finer while someone views them.
+- Times are the starts of five-minute steps: a step starting 9:30 AM ET holds what was read from 9:30 to 9:35 AM ET.
+- Read time: the server restarted or added nothing since, so the time shown is the start of the newest step, not the time of the last read.
+- Price line: SPY from Schwab bars (5-minute in 1D, 30-minute in 5D).
+- Side of a step: its last trade against the quote at the same read. At or near the ask, or above the middle of the quote, counts as at the ask; at or near the bid, or below the middle, counts as at the bid; within a hair of the middle counts as between (the hair is one fiftieth of the spread, at least 1 cent). It is one trade standing for the whole step: an estimate, not trade by trade.
+- Source: the terminal's own five-minute record of each option contract's volume (contract_vol_5m), built from the Schwab option chains the server reads. No other source.
+- Premium of a step: contracts added since the previous read, times the last price at each read, times 100.
+- Net premium: premium at the ask minus premium at the bid, for calls and for puts apart. It is an estimate: each step is given the side of its last trade against the quote at that read, so one trade stands for the whole step.
+- Unclassified: premium whose step traded between the bid and ask, or had no quote or no last price. It is shown apart, never added to either side.
+- Before first read: contracts already traded when a contract was first recorded that day. The record keeps a contract only once it has traded 250 contracts that day, so this also holds what traded before it reached 250. It has no timing and no side, and is counted in contracts, never as premium.
+- The record keeps about 10 sessions, so the longest view is 5D (the latest five sessions it holds).
+- Contracts are counted only while their chain is read: a ticker whose chain nobody reads that day is not read, never zero.
+- By ticker, SPY: net call +$39.6M, net put -$9.4M, of $212M premium added
+- By ticker, MSFT: net call +$25.1M, net put -$11.1M, of $153M premium added
+- By ticker, META: net call +$20.9M, net put -$8.5M, of $207M premium added
+- By ticker, TSLA: net call +$20.8M, net put -$7.0M, of $146M premium added
+- By ticker, QQQ: net call +$26.9M, net put -$229K, of $160M premium added
+- By ticker, GOOGL: net call +$15.4M, net put -$4.5M, of $111M premium added
+- By ticker, AMZN: net call +$9.8M, net put -$5.4M, of $75.7M premium added
+- By ticker, AAPL: net call +$13.8M, net put +$948K, of $85.7M premium added
+- By ticker, IWM: net call +$11.6M, net put +$2.1M, of $77.9M premium added
+- By ticker, NVDA: net call +$8.4M, net put +$637K, of $76.8M premium added
+
+## Flow summary (SPY): Flow summary · SPY
+Read: Calls larger: 4 of 4 kinds.
+Read at: Dec 22, 2026, 2:44 AM ET
+Data state: sample data; counts of what was read, not a score
+Figures:
+- Whale alerts: 8 ($23.1M, calls 65%, 7 days) · n=8
+- Whales open: 7 ($20.2M, calls 59%, 7 days) · n=7
+- Big orders: 2 ($12.9M, calls 91%, Dec 22, 2026) · n=2
+- Structures: 7 (inferred, 7 days) · n=7
+- Net premium: $50.7M (calls, puts -$7.8M, Dec 21, 2026) · n=2,274
+- Off-exchange: 3 (near 730.03, Dec 21, 2026) · n=3
+Details (closed on screen):
+- A map of the flow the terminal reads for SPY, read Dec 22, 2026, 2:44 AM ET. Each row opens the panel that shows it.
+- Whale alerts: 8 alerts on SPY in the last 7 days, call premium $14.9M, put premium $8.2M (each a day's traded premium on one contract, many trades, an estimate). Shown in: Active flow.
+- Whales still open: 7 contracts flagged in the last 7 days and not expired, call premium $12.0M, put premium $8.2M at the flag. Shown in: Active flow.
+- Big orders: 2 flags on SPY in the session of Dec 22, 2026, every expiry, call premium $11.8M, put premium $1.1M. Shown in: Big orders.
+- Structures: 7 two-leg structures inferred on SPY in the last 7 days (inferred from chain reads, not reported trades). Shown in: Structures.
+- Net premium: net call $50.7M, net put -$7.8M on SPY in the session of Dec 21, 2026 (premium at the ask less premium at the bid, from 2,274 five-minute steps; an estimate). Shown in: Net premium.
+- Off-exchange levels: 3 levels on SPY from 21 trade days through Dec 21, 2026, the largest near 730.03 ($267.7B); inferred from FINRA daily volume, not prints. Shown in: Off-exchange levels.
+- Calls larger: 4 of 4 kinds. "Larger" compares call dollars with put dollars inside one kind, and the tile's percent is the larger side's share of the two. Net premium counts only when one net figure is above zero and above the other. Sides within 10% are even. It counts kinds, it is not a score and not a forecast.
+- Unusual contracts (volume against open interest) are in Options flow and Unusual activity rows; each reads the ticker's option chain itself, so this summary does not repeat that read.
+- Trade-by-trade kinds (sweeps, blocks, hidden size) need a trade feed that is not connected: not read.
+- Sources: Schwab option chains as the server stored them (alerts, big orders, structures, net premium); FINRA daily off-exchange volume with Schwab daily bars (off-exchange levels).
+
+## Not read on this screen
+- Options flow: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+- Off-exchange levels: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+- Flow alerts: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+- Unusual activity rows: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+- Unusual activity rows: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+- Whale Flow: off screen when copied, so its reads were paused; scroll to it and copy again to include it
+
+
+---- chart ----
+
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Chart. Copied at 2:44 AM ET on 2026-12-22. Cards: 7.
+
+## Chart overlays · SPY
+Read: 1 whale alert marker drawn of 1 in the window; 3 FINRA inferred levels; 0 Schwab sampled levels
+Read at: time not stated
+Data state: sample data; whale alert markers are a day's traded premium on a contract, many trades, not one print; off-exchange levels: FINRA inferred, Schwab sampled; neither is a print
+Details (closed on screen):
+- Sample data: the whale alerts and FINRA levels here are the sample edition's, made up around its own prices. Not real trades.
+- Whale alerts: the 6 largest by premium of the whale alerts whose time falls in a candle of this chart (n=1 in this chart's window, 8 in the alert record's last 7 days). Each marker sits on the candle its alert fired in; markers on one candle, or close together, are stacked.
+- FINRA off-exchange volume: 3 levels from Nov 20, 2026 – Dec 21, 2026 (21 sessions).
+- Schwab off-exchange trades: not read (off in the demo edition: its quotes are made up, so there are no trades to sample).
+- A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put; the label names the contract (strike, type, expiry month and day; the year is the chart's). The marker's height on the chart is the candle's, not the option's price.
+- SPY $2.6M put flow, whale alert: 720P expiring Dec 23, 2026, whale alert at Dec 21, 2026, 2:31 PM ET.
+- FINRA off-exchange volume: FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.
+- Schwab off-exchange trades: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.
+- A level outside the chart's price range is not drawn and is listed here. The lines do not say who traded or why, and are not a forecast.
+- FINRA off-exchange volume 730.03: $267.7B of off-exchange volume (366,763,286 shares) on 7 days (n=7): Nov 20, 2026 – Dec 14, 2026 · 7 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices (inferred).
+- FINRA off-exchange volume 737.24: $102.4B of off-exchange volume (138,956,004 shares) on 4 days (n=4): Dec 2, 2026 – Dec 15, 2026 · 4 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices (inferred).
+- FINRA off-exchange volume 718.82: $93.9B of off-exchange volume (130,647,851 shares) on 4 days (n=4): Nov 23, 2026 – Nov 27, 2026 · 4 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices (inferred).
+- Outside this chart's price range, not drawn: FINRA off-exchange volume 737.24; FINRA off-exchange volume 730.03; FINRA off-exchange volume 718.82.
+- Each overlay has its own switch; the switches are kept in this browser.
+
+## Active flow · latest whale alerts · SPY
+Read: 8 whale alerts on SPY in the last 7 days
+Read at: Dec 22, 2026, 2:44 AM ET (when the flow record was read)
+Data state: sample data
+Figures:
+- Alerts in the window: 8 · n=8
+Details (closed on screen):
+- Whale gate: an estimated $2.5 million or more traded in it today; today's volume at least 15 times the contracts already open (or none were open before today); 1 to 3 calendar days to expiry; and the trading seen today was mostly on the ask side (sample edition)
+- Each row is one whale alert: when it fired, the contract, the print side the scanner read (at ask n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).
+- Expired: alerts whose contract expired before today are not in the list; they sit in the Expired group with the date.
+- OI pend: the next session's open interest is not posted yet. OI +n: contracts the next session's posted open interest shows opened (at most the day volume). OI no rise: open interest did not rise, so the volume did not show as new positions. OI not read: no posted figure was read when it was due.
+- Whale scanner now: market closed, not reading.
+- Alert: Dec 21, 2026, 2:31 PM ET (12h ago): 720P expiring Dec 23, 2026, at ask 91% of 6,020 contracts, OI pend, $2.6M
+- Alert: Dec 18, 2026, 9:48 AM ET (4d ago): 710P expiring Dec 24, 2026, at ask 68% of 7,000 contracts, OI +6,700, $2.5M
+- Alert: Dec 17, 2026, 3:55 PM ET (4d ago): 750C expiring Dec 23, 2026, at ask 82% of 9,850 contracts, OI +8,600, $2.9M
+- Alert: Dec 17, 2026, 3:08 PM ET (4d ago): 750C expiring Dec 23, 2026, at ask 82% of 9,850 contracts, OI +8,600, $4.3M
+- Alert: Dec 17, 2026, 1:40 PM ET (5d ago): 745C expiring Dec 23, 2026, at ask 77% of 6,400 contracts, OI closed, $2.7M
+- Alert: Dec 17, 2026, 12:15 PM ET (5d ago): 770C expiring Dec 24, 2026, at ask 88% of 11,800 contracts, OI closed, $2.5M
+- Alert: Dec 17, 2026, 11:02 AM ET (5d ago): 725P expiring Dec 24, 2026, at ask 50% of 7,700 contracts (not the ask side), OI +7,300, $3.0M
+- Alert: Dec 17, 2026, 10:12 AM ET (5d ago): 760C expiring Dec 28, 2026, last print at the ask (too few prints to attribute the day), OI no rise, $2.5M
+- Expired alert: Dec 17, 2026, 10:41 AM ET (5d ago): 730P expiring Dec 18, 2026, at ask 79% of 9,100 contracts, OI +8,700, $2.6M
+
+## Active flow · whales still open · SPY
+Read: 3 open, 1 with open interest pending, 2 closed
+Read at: Dec 22, 2026, 2:44 AM ET (marks: Schwab quotes held by the follow-through tracker)
+Data state: sample data; 1 OI pending
+Figures:
+- Whales still open or followed: 7 · n=7
+Rules:
+- WINDOW_DAYS (7 days): whale alerts and whales are read over the last seven calendar days
+- OPENING_SHARE_MIN (50%): open interest confirms an opening when the next session's posted open interest rose by at least half the whale's day volume
+- STALE_QUOTE_MS (10 minutes): in the regular session a mark from a quote older than ten minutes is shown as stale
+Details (closed on screen):
+- Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.
+- Still open: whale contracts flagged in the window that have not expired, open ones first. A contract expiring today or tomorrow says so, with the date. Expired ones leave this list and sit in the Expired group under it.
+- Rolled: open interest fell on this contract and rose on another of the same type the next day, each by at least half the size (the structures reader's roll). Closed: open interest fell and no such pair was read.
+- %LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.
+- ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.
+- P&L: shown only while the position is open and its side is proven, the prints on the ask or bid side and open interest rising by at least 50% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.
+- Grey: open interest is back to or under the whale-day start: closed. Its P&L is —, because the exit price is not known.
+- 750C Dec 23, 2026: %LEFT 72% of 8,600 opened; print side at ask 82% of 9,850 contracts.
+- 725P Dec 24, 2026: %LEFT 40% of 7,300 opened; print side at ask 50% of 7,700 contracts (not the ask side).
+- 710P Dec 24, 2026: %LEFT 100% of 6,700 opened; print side at ask 68% of 7,000 contracts.
+- 720P Dec 23, 2026: %LEFT OI pend; print side at ask 91% of 6,020 contracts.
+- 745C Dec 23, 2026: %LEFT 0% of 6,000 opened; print side at ask 77% of 6,400 contracts.
+- 770C Dec 24, 2026: %LEFT 0% of 11,100 opened; print side at ask 88% of 11,800 contracts.
+- 760C Dec 28, 2026: %LEFT no rise; print side last print at the ask (too few prints to attribute the day).
+- 725P Dec 24, 2026: P&L — (print side not clear).
+- 720P Dec 23, 2026: P&L — (open interest not posted yet).
+- 745C Dec 23, 2026: P&L — (closed, exit price unknown).
+- 770C Dec 24, 2026: P&L — (closed, exit price unknown).
+- 760C Dec 28, 2026: P&L — (open interest did not rise).
+- Whale: Dec 17, 2026: 750C expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $4.3M, entry 4.31, mark 5.20, left 72% of 8,600 opened, P&L +21%, at ask 82% of 9,850 contracts
+- Whale: Dec 17, 2026: 725P expiring Dec 24, 2026, premium $3.0M, entry 3.81, mark ~3.42, left 40% of 7,300 opened, P&L — (print side not clear), at ask 50% of 7,700 contracts (not the ask side)
+- Whale: Dec 18, 2026: 710P expiring Dec 24, 2026, premium $2.5M, entry 3.44, mark 2.95, left 100% of 6,700 opened, P&L -14%, at ask 68% of 7,000 contracts
+- Whale: Dec 21, 2026: 720P expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $2.6M, entry 4.26, mark 4.10, left OI pend, P&L — (open interest not posted yet), at ask 91% of 6,020 contracts
+- Whale: Dec 17, 2026: 745C expiring Dec 23, 2026 (expires tomorrow, Dec 23, 2026), premium $2.7M, entry 4.15, mark 1.95, left 0% of 6,000 opened, P&L — (closed, exit price unknown), closed, at ask 77% of 6,400 contracts
+- Whale: Dec 17, 2026: 770C expiring Dec 24, 2026, premium $2.5M, entry 2.08, mark 2.55, left 0% of 11,100 opened, P&L — (closed, exit price unknown), closed, at ask 88% of 11,800 contracts
+- Whale: Dec 17, 2026: 760C expiring Dec 28, 2026, premium $2.5M, entry 2.77, mark 2.15, left no rise, P&L — (open interest did not rise), last print at the ask (too few prints to attribute the day)
+- Expired whale: Dec 17, 2026: 730P expiring Dec 18, 2026, premium $2.6M, entry 2.74, mark 0.03, left 100% of 8,700 opened, P&L -99%, at ask 79% of 9,100 contracts
+
+## Active flow · big orders · SPY
+Read: Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET. 2 flags shown of 2; 0 inferred spreads.
+Read at: Dec 22, 2026, 2:44 AM ET
+Data state: sample data; structures inferred, not confirmed orders
+Rules:
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts
+Details (closed on screen):
+- Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Read 186,400 contracts on 4,120 expiries in the latest read of each ticker; strikes: the band each chain asks for around the price (10% to 35% either side, by expiry and volatility), at most 300 strikes. Read time 2:44 AM ET.
+- Scanner requests in the last minute: 24 of a budget of 30 (30 a minute usable now; 30 a minute achieved over the last 10 minutes, pauses for the whale scan and the flow collector included); all Schwab requests in the last minute: 61 of 100, the scanner yields at 70 (60 in the first 3 minutes after a start) and waits while the whale scan or the flow collector is in a pass. The pass time is worked out at the rate achieved, not the budget; a pass longer than 60 minutes, or none, is said to be slowed. On-screen tickers: SPY, NVDA.
+- Flags (each row names the rule it met):
+- Premium: premium in one chain read of $250K or more on a single name, $1M or more on an index product (SPX, NDX, RUT, VIX, XSP, SPY, QQQ, IWM, DIA); premium is contracts x last price x 100.
+- Volume over OI: day volume 5 times the open interest or more, with at least 250 contracts; flagged once a day.
+- New strike: open interest 0 at the start of the day and at least 250 contracts traded; flagged once a day.
+- Size: one read 10 times the contract's usual read today or more (the median of its other reads with volume, at least 3 of them), and at least 250 contracts.
+- Burst: one read 5 to 10 times the contract's usual read today, and at least 250 contracts.
+- Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.
+- One order counts once: a read adds only what traded since the previous read, and the first read of a contract today is a baseline whose timing is unknown.
+- Structures here are inferred from flagged contracts traded within two seconds of each other in one read, across every expiry; the next day's open interest is the only open or close signal.
+- The whale rule (1 to 3 days, at or above the ask, $2.5M and more) and its alerts are separate and unchanged.
+- Schwab is the only source for these chains. The desk never places orders.
+- Rotation: 231 of 231 list tickers read on every expiry today; the scanner sent 30 requests a minute over the last 10 minutes, so each list ticker about every 8 min; last full pass: 2:41 AM ET.
+- Coverage: 231 of 231 list tickers read on every expiry today, 186,400 contracts on 4,120 expiries in the latest reads; on screen: SPY, NVDA; scanner 24 of 30 requests in the last minute.
+- Horizon Within 7 days (Dec 22, 2026 – Dec 29, 2026): 1 order, $1.1M; largest 2:40 AM ET Dec 22, 2026: SPY 600P Dec 22, 2026 (0DTE), 6,000 contracts at bid @ 1.85, premium $1.1M; premium $1.1M in one read; 34× its usual read (175); OI next day: not posted yet.
+- Horizon 8–30 days (Dec 30, 2026 – Jan 21, 2027): 0 orders, $0.
+- Horizon 31–90 days (Jan 22, 2027 – Mar 22, 2027): 0 orders, $0.
+- Horizon 91–365 days (Mar 23, 2027 – Dec 22, 2027): 0 orders, $0.
+- Horizon Over a year (after Dec 22, 2027): 1 order, $12M; largest 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet.
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 700C Jan 26, 2028 (400DTE), 6,500 contracts at ask @ 18.20, premium $12M; volume 5.9× open interest (6,500 on 1,100); OI next day: not posted yet
+- Big order: 2:40 AM ET Dec 22, 2026: SPY 600P Dec 22, 2026 (0DTE), 6,000 contracts at bid @ 1.85, premium $1.1M; premium $1.1M in one read; 34× its usual read (175); OI next day: not posted yet
+
+## Active flow · inferred structures · SPY
+Read: 5 inferred structures on the face
+Read at: Dec 22, 2026, 2:44 AM ET (when the flow record was read)
+Data state: sample data; inferred, not confirmed orders
+Rules:
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step)
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume)
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size
+Details (closed on screen):
+- Inferred, never confirmed: Schwab gives no option trade-by-trade record, only each contract's running day volume and its last trade at each chain read.
+- Size is the volume added in one chain read (or, where per-read rows are missing, in one five-minute step): every trade in it together, not one order.
+- Open or close is known only from the next session's posted open interest, the morning after.
+- There are no exchange or condition codes, so a complex order cannot be told from two single ones that lined up.
+- Net delta counts the leg at the ask as held and the leg at the bid as written; if the trader stood on the other side of both, the sign flips.
+- LEG_MIN_CONTRACTS (250): each leg traded at least this many contracts in its read (or five-minute step).
+- SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger.
+- TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart.
+- BURST_MIN (5x): each leg's five-minute step is at least five times that contract's usual step that session (the median of its other steps with volume).
+- BURST_AT_PRICE_0DTE (10x): a same-day straddle or strangle within 0.5% of the price needs a burst of ten times: such contracts trade together all day.
+- MAX_WIDTH_PCT (5%): a vertical's or a diagonal's strikes are at most 5% of their midpoint apart.
+- OI_CONFIRM_SHARE (50%): a roll is confirmed when the next session's open interest fell on one leg and rose on the other, each by at least half the size.
+- Tier: points for a burst of five times (one) or ten times (two), last trades within half a second (one), sizes within 3% (one), both quotes no wider than a tenth of their middle (one), both legs rising in the same chain read (one) and the next day's open interest confirming (two). A: six or more with open interest confirming; B: four or more; C: the rest.
+- Straddle: a call and a put at one strike and expiry, both at the ask (paid) or both at the bid (received). Busy same-day contracts near the price trade together all day, so those need a burst of ten times.
+- Vertical: two strikes of one expiry, one at the ask and one at the bid, in matched size within two seconds. Two separate orders can line up this way, most often on busy index options near the price.
+- Risk reversal: an out-of-the-money call and put of one expiry on opposite sides, sizes within a tenth. Two unrelated hedges can fit it.
+- Roll: one leg closed and another opened in matched size. On the face only after the next day's open interest fell on one leg and rose on the other; before that it can be any two trades.
+- Not read: butterflies, condors, ratios and anything with more than two legs; a call and a put of different expiries.
+- Read for SPY over 7 days: 1,046 chain reads with per-read rows and 312 five-minute steps.
+- Details only: 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Details only: 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+- Structure: 1:18 PM ET Dec 21, 2026: SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B; legs 740C at ask 1,500 @ 5.07 / 740P at ask 1,480 @ 4.83; paid 9.90 a share (~$1.5M); break-even 730.10 and 749.90; net delta +0.08 a pair: moves little with SPY at first; gains from a large move either way; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.2 s apart
+- Structure: 11:07 AM ET Dec 21, 2026: SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B; legs 715P at ask 760 @ 1.73 / 730P at bid 800 @ 3.59; received 1.86 a share (~$141K); width 15.00; break-even 728.14; net delta +0.24 a spread: gains as SPY rises; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.3 s apart
+- Structure: 2:32 PM ET Dec 18, 2026: SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A; legs 750C at ask 1,200 @ 4.21 / 765C at bid 1,180 @ 1.92; paid 2.29 a share (~$270K); width 15.00; break-even 752.29; net delta +0.24 a spread: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 0.9 s apart
+- Structure: 10:22 AM ET Dec 18, 2026: SPY 770C/710P · Dec 28, 2026 · 2.0K each · inferred risk reversal · tier B; legs 770C at ask 2,000 @ 1.48 / 710P at bid 1,950 @ 1.67; received 0.19 a share (~$37K); break-even 709.81; net delta +0.09 a pair: gains as SPY rises; OI next day: both rose; paired by five-minute step (no per-read rows for that day); legs 1.5 s apart
+- Structure: 3:02 PM ET Dec 17, 2026: SPY 755C Dec 23 to 755C Dec 28, 2026 · 980 each · inferred roll, OI confirmed · tier B; legs 755C Dec 23 at bid 1,000 @ 2.47 / 755C Dec 28 at ask 980 @ 3.84; paid 1.37 a share (~$134K); break-even depends on volatility; net delta 0.00 a pair: moves little with SPY at first; OI next day: old leg fell, new leg rose; paired by five-minute step (no per-read rows for that day); legs 0.6 s apart
+- Structure (Details only): 2:51 PM ET Dec 21, 2026: SPY 745/760C · Dec 24, 2026 · 880 each · inferred vertical, sides unclear · tier B; legs 745C between 900 @ 4.52 / 760C at bid 880 @ 2.35; net not known: sides unclear; net delta not known: sides unclear; OI next day: pending; paired by chain read: both legs rose in the same read; legs 0.7 s apart; Details only: sides unclear: a leg's last trade was between the bid and ask, or had no quote
+- Structure (Details only): 10:41 AM ET Dec 17, 2026: SPY 760/775C · Dec 28, 2026 · 2.0K each · inferred vertical · tier B; legs 760C at ask 2,000 @ 3.22 / 775C at bid 1,950 @ 1.36; paid 1.86 a share (~$363K); width 15.00; break-even 761.86; net delta +0.19 a spread: gains as SPY rises; OI next day: fell; paired by five-minute step (no per-read rows for that day); legs 0.4 s apart; Details only: open interest fell on both legs the next day: not an opening
+
+## Active flow · dark pool levels (inferred from off-exchange volume) · SPY
+Read: 730.03 ($267.7B), 737.24 ($102.4B), 718.82 ($93.9B)
+Read at: Dec 22, 2026, 2:44 AM ET; FINRA daily file through Dec 21, 2026
+Data state: sample data; inferred, not trade prints; daily, through Dec 21, 2026; FINRA weekly: not connected
+Rules:
+- DARK_GROUP_PCT (0.5%): days whose typical prices sit within half a percent of each other are grouped into one inferred level of off-exchange volume (dark pools and wholesalers together)
+Details (closed on screen):
+- Inferred, not trade prints: FINRA's free files give off-exchange share volume per day (dark pools and wholesalers' internalized trades together), no prices. Each level is the dollar-weighted typical price ((high + low + close) / 3, Schwab daily bars) of the heaviest off-exchange days within 0.5% of each other; its dollars are those days' off-exchange shares times that price, summed over 30 days.
+- FINRA daily file (CNMS, consolidated NMS, cdn.finra.org): off-exchange share volume per symbol in the regular session, every trade reported to a FINRA trade reporting facility (dark pools and broker internalization together); posted by 6 PM ET the same trade day; free, no key.
+- FINRA weekly OTC Transparency (api.finra.org): share volume per symbol in alternative trading systems (dark pools) and other off-exchange trading, per week; about 2 weeks late for S&P 500 and Russell 1000 names (Tier 1), about 4 weeks for the rest; free, but every request needs a FINRA API key (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET on the server).
+- Neither source gives a trade's price or time. The levels are inferred and never real prints.
+- Measured: FINRA off-exchange volume, Nov 20, 2026 – Dec 21, 2026 (21 sessions). Each level is worked out from that volume and Schwab's daily bars, not from trade prices.
+- Newest FINRA daily file read: Dec 21, 2026. 21 trade days used.
+- Last day (Dec 21, 2026): off-exchange 46% of consolidated volume (28,537,999 of 61,938,143 shares).
+- Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.
+- Level 1: 730.03, $267.7B (366.8M shares) on 7 days: Nov 20, 2026; Dec 1, 2026; Dec 3, 2026; Dec 7, 2026; Dec 8, 2026; Dec 9, 2026; Dec 14, 2026.
+- Level 2: 737.24, $102.4B (139.0M shares) on 4 days: Dec 2, 2026; Dec 10, 2026; Dec 11, 2026; Dec 15, 2026.
+- Level 3: 718.82, $93.9B (130.6M shares) on 4 days: Nov 23, 2026; Nov 24, 2026; Nov 25, 2026; Nov 27, 2026.
+- FINRA weekly: no FINRA API key is set on the server (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET); nothing was called.
+
+## Insider filings (SEC Form 4) · SPY
+Read: SPY: not a US filer, so no insider filings (an ETF)
+Read at: time not stated
+Data state: not a filer; sample filings
+Details (closed on screen):
+- Source: SEC EDGAR Form 4 and 4/A filings, read from sec.gov with a declared contact (SEC fair access). The owner approved this source on Dec 12, 2026 for insider filings only; prices and charts stay Schwab only.
+- Sample edition: these rows come from written fixtures in the SEC's Form 4 format, with made-up names, dates moved to recent weeks. They are not real filings.
+- Why no filings: SPY is an ETF (exchange-traded fund): a fund has no Section 16 insiders filing Form 4 for it

@@ -1,0 +1,229 @@
+phone scan parts: W8
+customize tradedesk regime read: the head server's reply (status warming) is served to both builds
+PASS base against head: digits of one width on both builds while measured
+customize tradedesk card faces at 390px (words on each card's face as the tab draws it, every section open, card Details closed; reported, the wording is the tab's own): desk-close 6, desk-board 290, desk-playbook 370, desk-intraday 57, order-flow 31, desk-vix 60, desk-gamma 177, desk-protocols 105, desk-level-record 19, desk-setups 65, desk-odte-map 219, desk-chart-levels 262, desk-events 171, desk-regime-ahead 25, desk-edge 74, desk-sizer 78
+PASS customize tradedesk copy for AI, every section open at 390px: 2701 words from 18 cards; cards missing 0; a "not read" list false; lines with a banned word 0 of 227
+PASS customize tradedesk keeps card state at 390px: after Customize on and Done, the same 7 of 7 card elements; window 5D true, Fib pivots true, 0DTE map in $ / pt true, board tickers open 1, chart-levels text "7686, 7643", sizer account "31000", release table sideways scroll 120 px, sections open 1111
+PASS customize tradedesk copy for AI at 390px: 683 words copied from the cards drawn; the collapsed level board, the hidden sizer and the cards in closed sections named, no read of the collapsed card copied
+  not read: - Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab
+  not read: - Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen
+  not read: - Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen
+  not read: - Signed tick volume (order flow): its section was closed, so its data was not read on this screen
+  not read: - VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen
+  not read: - Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen
+  not read: - Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen
+  not read: - Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen
+  not read: - Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen
+  not read: - 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen
+  not read: - Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen
+  not read: - Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen
+  not read: - Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen
+  not read: - Edge loop (the graded record of alerts and regime calls): its section was closed, so its data was not read on this screen
+  not read: - Position sizer (your own inputs; nothing is sent to a broker): hidden in Customize on this tab
+PASS customize tradedesk collapsed card reads at 390px: with the level board collapsed, 0 /api/desk/board request(s) in 35 s (it polls every 30 s while drawn); expanded, it was drawn again (1) and read 1 time(s)
+PASS customize tradedesk at 390px: default as before (order desk-close, desk-board, desk-playbook, desk-intraday, order-flow, desk-vix, desk-gamma, desk-protocols, desk-level-record, desk-setups, desk-odte-map, desk-chart-levels, desk-events, desk-regime-ahead, desk-edge, desk-sizer; as it opens 0 difference(s) from the base build over 7 parts, largest 0 px, span 0 px; every section open 0 difference(s) from the base build over 23 parts, largest 0 px, span 0 px; the tab's cards 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed desk-board true (cards drawn 0), header with Expand true (89x44); hid desk-sizer true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  chip      before 12+129 x 22.5 at 369.75, now 12+129 x 22.5 at 369.75
+  close     before 12+366 x 44 at 408.25, now 12+366 x 44 at 408.25
+  board     before 12+366 x 1144 at 468.25, now 12+366 x 1144 at 468.25
+  charts    before 12+366 x 58 at 1628.25, now 12+366 x 58 at 1628.25
+  rules     before 12+366 x 58 at 1702.25, now 12+366 x 58 at 1702.25
+  map       before 12+366 x 58 at 1776.25, now 12+366 x 58 at 1776.25
+  research  before 12+366 x 58 at 1850.25, now 12+366 x 58 at 1850.25
+  open chip      before 12+129 x 22.5 at 369.75, now 12+129 x 22.5 at 369.75
+  open close     before 12+366 x 44 at 408.25, now 12+366 x 44 at 408.25
+  open board     before 12+366 x 1144 at 468.25, now 12+366 x 1144 at 468.25
+  open charts    before 4+382 x 6426.72 at 1628.25, now 4+382 x 6426.72 at 1628.25
+  open playbook  before 12+366 x 1797.16 at 1940.75, now 12+366 x 1797.16 at 1940.75
+  open squeeze   before 12+366 x 465.5 at 3753.91, now 12+366 x 465.5 at 3753.91
+  open spx       before 12+366 x 752 at 4235.41, now 12+366 x 752 at 4235.41
+  open spy       before 12+366 x 752 at 5003.41, now 12+366 x 752 at 5003.41
+  open flow      before 12+366 x 321 at 5771.41, now 12+366 x 321 at 5771.41
+  open vix       before 12+366 x 731.5 at 6108.41, now 12+366 x 731.5 at 6108.41
+  open gamma     before 12+366 x 1168.56 at 6878.41, now 12+366 x 1168.56 at 6878.41
+  open rules     before 4+382 x 1241.58 at 8070.97, now 4+382 x 1241.58 at 8070.97
+  open protocols before 12+366 x 561.63 at 8152.97, now 12+366 x 561.63 at 8152.97
+  open record    before 12+366 x 82.5 at 8738.59, now 12+366 x 82.5 at 8738.59
+  open setups    before 12+366 x 459.45 at 8845.09, now 12+366 x 459.45 at 8845.09
+  open map       before 4+382 x 2389.14 at 9328.55, now 4+382 x 2389.14 at 9328.55
+  open odte      before 12+366 x 1062.89 at 9410.55, now 12+366 x 1062.89 at 9410.55
+  open levels    before 12+366 x 1212.25 at 10497.44, now 12+366 x 1212.25 at 10497.44
+  open research  before 4+382 x 2858.16 at 11733.69, now 4+382 x 2858.16 at 11733.69
+  open events    before 12+366 x 1146.16 at 11815.69, now 12+366 x 1146.16 at 11815.69
+  open regime    before 12+366 x 165.5 at 12985.84, now 12+366 x 165.5 at 12985.84
+  open edge      before 12+366 x 661.5 at 13175.34, now 12+366 x 661.5 at 13175.34
+  open sizer     before 12+366 x 723 at 13860.84, now 12+366 x 723 at 13860.84
+  ok     6 words [widgets-toolbar-tradedesk] demo: not saved Reset Image Done
+  ok     6 words [widget-controls-desk-close] Into the close from Trade Desk
+  ok     5 words [widget-controls-desk-board] Level board from Trade Desk
+  ok     6 words [widget-controls-desk-playbook] Playbook and squeeze from Trade Desk
+  ok     5 words [widget-controls-desk-intraday] Intraday charts from Trade Desk
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  ok     5 words [widget-controls-desk-vix] VIX chart from Trade Desk
+  ok     5 words [widget-controls-desk-gamma] Gamma map from Trade Desk
+  ok     4 words [widget-controls-desk-protocols] Protocols from Trade Desk
+  ok     5 words [widget-controls-desk-level-record] Level record from Trade Desk
+  ok     5 words [widget-controls-desk-setups] Setup log from Trade Desk
+  ok     5 words [widget-controls-desk-odte-map] 0DTE map from Trade Desk
+  ok     6 words [widget-controls-desk-chart-levels] Your chart levels from Trade Desk
+  ok     5 words [widget-controls-desk-events] Release replay from Trade Desk
+  ok     5 words [widget-controls-desk-regime-ahead] Regime now from Trade Desk
+  ok     5 words [widget-controls-desk-edge] Edge loop from Trade Desk
+  ok     5 words [widget-controls-desk-sizer] Position sizer from Trade Desk
+  list   4 words [widgets-addbox-tradedesk] Add widget from anywhere
+  ok     6 words [widget-controls-desk-board] Level board from Trade Desk , collapsed
+  list 251 words [widgets-addbox-tradedesk] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi
+  ok     5 words [widgets-toolbar-tradedesk] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-desk-board] Level board Expand
+customize tradedesk card faces at 1024px (words on each card's face as the tab draws it, every section open, card Details closed; reported, the wording is the tab's own): desk-close 6, desk-board 289, desk-playbook 370, desk-intraday 57, order-flow 31, desk-vix 60, desk-gamma 172, desk-protocols 105, desk-level-record 19, desk-setups 65, desk-odte-map 219, desk-chart-levels 262, desk-events 171, desk-regime-ahead 25, desk-edge 74, desk-sizer 78
+PASS customize tradedesk copy for AI, every section open at 1024px: 2701 words from 18 cards; cards missing 0; a "not read" list false; lines with a banned word 0 of 227
+PASS customize tradedesk keeps card state at 1024px: after Customize on and Done, the same 7 of 7 card elements; window 5D true, Fib pivots true, 0DTE map in $ / pt true, board tickers open 1, chart-levels text "7686, 7643", sizer account "31000", release table sideways scroll 0 px, sections open 1111
+PASS customize tradedesk copy for AI at 1024px: 683 words copied from the cards drawn; the collapsed level board, the hidden sizer and the cards in closed sections named, no read of the collapsed card copied
+  not read: - Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab
+  not read: - Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen
+  not read: - Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen
+  not read: - Signed tick volume (order flow): its section was closed, so its data was not read on this screen
+  not read: - VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen
+  not read: - Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen
+  not read: - Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen
+  not read: - Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen
+  not read: - Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen
+  not read: - 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen
+  not read: - Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen
+  not read: - Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen
+  not read: - Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen
+  not read: - Edge loop (the graded record of alerts and regime calls): its section was closed, so its data was not read on this screen
+  not read: - Position sizer (your own inputs; nothing is sent to a broker): hidden in Customize on this tab
+PASS customize tradedesk collapsed card reads at 1024px: with the level board collapsed, 0 /api/desk/board request(s) in 35 s (it polls every 30 s while drawn); expanded, it was drawn again (1) and read 1 time(s)
+PASS customize tradedesk at 1024px: default as before (order desk-close, desk-board, desk-playbook, desk-intraday, order-flow, desk-vix, desk-gamma, desk-protocols, desk-level-record, desk-setups, desk-odte-map, desk-chart-levels, desk-events, desk-regime-ahead, desk-edge, desk-sizer; as it opens 0 difference(s) from the base build over 7 parts, largest 0 px, span 0 px; every section open 0 difference(s) from the base build over 23 parts, largest 0 px, span 0 px; the tab's cards 0 px lower under the Customize row); swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed desk-board true (cards drawn 0), header with Expand true (92x24); hid desk-sizer true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  chip      before 30+143 x 25.25 at 440.38, now 30+143 x 25.25 at 440.38
+  close     before 30+964 x 25.25 at 480.63, now 30+964 x 25.25 at 480.63
+  board     before 30+964 x 651.52 at 520.88, now 30+964 x 651.52 at 520.88
+  charts    before 30+964 x 38.75 at 1187.39, now 30+964 x 38.75 at 1187.39
+  rules     before 30+964 x 38.75 at 1241.14, now 30+964 x 38.75 at 1241.14
+  map       before 30+964 x 38.75 at 1294.89, now 30+964 x 38.75 at 1294.89
+  research  before 30+964 x 38.75 at 1348.64, now 30+964 x 38.75 at 1348.64
+  open chip      before 30+143 x 25.25 at 440.38, now 30+143 x 25.25 at 440.38
+  open close     before 30+964 x 25.25 at 480.63, now 30+964 x 25.25 at 480.63
+  open board     before 30+964 x 651.52 at 520.88, now 30+964 x 651.52 at 520.88
+  open charts    before 22+980 x 4758.38 at 1187.39, now 22+980 x 4758.38 at 1187.39
+  open playbook  before 30+637.66 x 1309.94 at 1314.14, now 30+637.66 x 1309.94 at 1314.14
+  open squeeze   before 682.66+311.34 x 1309.94 at 1314.14, now 682.66+311.34 x 1309.94 at 1314.14
+  open spx       before 30+964 x 692.63 at 2639.08, now 30+964 x 692.63 at 2639.08
+  open spy       before 30+964 x 692.63 at 3346.7, now 30+964 x 692.63 at 3346.7
+  open flow      before 30+964 x 254.88 at 4054.33, now 30+964 x 254.88 at 4054.33
+  open vix       before 30+964 x 692.63 at 4324.2, now 30+964 x 692.63 at 4324.2
+  open gamma     before 30+964 x 880.69 at 5057.08, now 30+964 x 880.69 at 5057.08
+  open rules     before 22+980 x 884.78 at 5960.77, now 22+980 x 884.78 at 5960.77
+  open protocols before 30+964 x 438.44 at 6022.02, now 30+964 x 438.44 at 6022.02
+  open record    before 30+964 x 66.59 at 6482.95, now 30+964 x 66.59 at 6482.95
+  open setups    before 30+964 x 265.5 at 6572.05, now 30+964 x 265.5 at 6572.05
+  open map       before 22+980 x 1604.38 at 6860.55, now 22+980 x 1604.38 at 6860.55
+  open odte      before 30+964 x 812 at 6921.8, now 30+964 x 812 at 6921.8
+  open levels    before 30+964 x 700.63 at 7756.3, now 30+964 x 700.63 at 7756.3
+  open research  before 22+980 x 1687.06 at 8479.92, now 22+980 x 1687.06 at 8479.92
+  open events    before 30+964 x 661.75 at 8541.17, now 30+964 x 661.75 at 8541.17
+  open regime    before 30+964 x 126.22 at 9225.42, now 30+964 x 126.22 at 9225.42
+  open edge      before 30+964 x 383.75 at 9374.14, now 30+964 x 383.75 at 9374.14
+  open sizer     before 30+964 x 378.59 at 9780.39, now 30+964 x 378.59 at 9780.39
+  ok     6 words [widgets-toolbar-tradedesk] demo: not saved Reset Image Done
+  ok     6 words [widget-controls-desk-close] Into the close from Trade Desk
+  ok     5 words [widget-controls-desk-board] Level board from Trade Desk
+  ok     6 words [widget-controls-desk-playbook] Playbook and squeeze from Trade Desk
+  ok     5 words [widget-controls-desk-intraday] Intraday charts from Trade Desk
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  ok     5 words [widget-controls-desk-vix] VIX chart from Trade Desk
+  ok     5 words [widget-controls-desk-gamma] Gamma map from Trade Desk
+  ok     4 words [widget-controls-desk-protocols] Protocols from Trade Desk
+  ok     5 words [widget-controls-desk-level-record] Level record from Trade Desk
+  ok     5 words [widget-controls-desk-setups] Setup log from Trade Desk
+  ok     5 words [widget-controls-desk-odte-map] 0DTE map from Trade Desk
+  ok     6 words [widget-controls-desk-chart-levels] Your chart levels from Trade Desk
+  ok     5 words [widget-controls-desk-events] Release replay from Trade Desk
+  ok     5 words [widget-controls-desk-regime-ahead] Regime now from Trade Desk
+  ok     5 words [widget-controls-desk-edge] Edge loop from Trade Desk
+  ok     5 words [widget-controls-desk-sizer] Position sizer from Trade Desk
+  list   4 words [widgets-addbox-tradedesk] Add widget from anywhere
+  ok     6 words [widget-controls-desk-board] Level board from Trade Desk , collapsed
+  list 251 words [widgets-addbox-tradedesk] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi
+  ok     5 words [widgets-toolbar-tradedesk] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-desk-board] Level board Expand
+customize tradedesk card faces at 1920px (words on each card's face as the tab draws it, every section open, card Details closed; reported, the wording is the tab's own): desk-close 6, desk-board 289, desk-playbook 370, desk-intraday 57, order-flow 31, desk-vix 60, desk-gamma 172, desk-protocols 105, desk-level-record 19, desk-setups 65, desk-odte-map 219, desk-chart-levels 262, desk-events 171, desk-regime-ahead 25, desk-edge 74, desk-sizer 78
+PASS customize tradedesk copy for AI, every section open at 1920px: 2701 words from 18 cards; cards missing 0; a "not read" list false; lines with a banned word 0 of 227
+PASS customize tradedesk keeps card state at 1920px: after Customize on and Done, the same 7 of 7 card elements; window 5D true, Fib pivots true, 0DTE map in $ / pt true, board tickers open 1, chart-levels text "7686, 7643", sizer account "31000", release table sideways scroll 0 px, sections open 1111
+PASS customize tradedesk copy for AI at 1920px: 683 words copied from the cards drawn; the collapsed level board, the hidden sizer and the cards in closed sections named, no read of the collapsed card copied
+  not read: - Level board (the index's two cases and the nearest levels by ticker): collapsed to its header in Customize on this tab
+  not read: - Playbook and squeeze (the model's scenarios, key levels and the squeeze tally): its section was closed, so its data was not read on this screen
+  not read: - Intraday charts (S&P 500 and SPY with pivots): its section was closed, so its data was not read on this screen
+  not read: - Signed tick volume (order flow): its section was closed, so its data was not read on this screen
+  not read: - VIX chart (intraday with pivots): its section was closed, so its data was not read on this screen
+  not read: - Gamma map (dealer hedge zones on the SPY chain): its section was closed, so its data was not read on this screen
+  not read: - Protocols (the if-then rule book and the level-hit log): its section was closed, so its data was not read on this screen
+  not read: - Level record (what the index did at each kind of level, counts only): its section was closed, so its data was not read on this screen
+  not read: - Setup log (the rule book, the log and its graded summary): its section was closed, so its data was not read on this screen
+  not read: - 0DTE map (the day's option map by strike): its section was closed, so its data was not read on this screen
+  not read: - Your chart levels (your own levels against the option map): its section was closed, so its data was not read on this screen
+  not read: - Release replay (past scheduled releases against the record): its section was closed, so its data was not read on this screen
+  not read: - Regime now (the regime read and what drives it): its section was closed, so its data was not read on this screen
+  not read: - Edge loop (the graded record of alerts and regime calls): its section was closed, so its data was not read on this screen
+  not read: - Position sizer (your own inputs; nothing is sent to a broker): hidden in Customize on this tab
+PASS customize tradedesk collapsed card reads at 1920px: with the level board collapsed, 0 /api/desk/board request(s) in 35 s (it polls every 30 s while drawn); expanded, it was drawn again (1) and read 1 time(s)
+PASS customize tradedesk at 1920px: default as before (order desk-close, desk-board, desk-playbook, desk-intraday, order-flow, desk-vix, desk-gamma, desk-protocols, desk-level-record, desk-setups, desk-odte-map, desk-chart-levels, desk-events, desk-regime-ahead, desk-edge, desk-sizer; as it opens 0 difference(s) from the base build over 7 parts, largest 0 px, span 0 px; every section open 0 difference(s) from the base build over 23 parts, largest 0 px, span 0 px; the tab's cards 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed desk-board true (cards drawn 0), header with Expand true (98x24); hid desk-sizer true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  chip      before 42.5+147 x 25.75 at 463.56, now 42.5+147 x 25.75 at 463.56
+  close     before 42.5+1835 x 25.75 at 510.56, now 42.5+1835 x 25.75 at 510.56
+  board     before 42.5+1835 x 575.89 at 557.56, now 42.5+1835 x 575.89 at 557.56
+  charts    before 42.5+1835 x 41.5 at 1154.7, now 42.5+1835 x 41.5 at 1154.7
+  rules     before 42.5+1835 x 41.5 at 1217.45, now 42.5+1835 x 41.5 at 1217.45
+  map       before 42.5+1835 x 41.5 at 1280.2, now 42.5+1835 x 41.5 at 1280.2
+  research  before 42.5+1835 x 41.5 at 1342.95, now 42.5+1835 x 41.5 at 1342.95
+  open chip      before 42.5+147 x 25.75 at 463.56, now 42.5+147 x 25.75 at 463.56
+  open close     before 42.5+1835 x 25.75 at 510.56, now 42.5+1835 x 25.75 at 510.56
+  open board     before 42.5+1835 x 575.89 at 557.56, now 42.5+1835 x 575.89 at 557.56
+  open charts    before 34.5+1835 x 3927.97 at 1154.7, now 34.5+1835 x 3927.97 at 1154.7
+  open playbook  before 42.5+1207 x 1110.91 at 1296.45, now 42.5+1207 x 1110.91 at 1296.45
+  open squeeze   before 1266.5+595 x 1110.91 at 1296.45, now 1266.5+595 x 1110.91 at 1296.45
+  open spx       before 42.5+1819 x 486.13 at 2428.61, now 42.5+1819 x 486.13 at 2428.61
+  open spy       before 42.5+1819 x 486.13 at 2935.98, now 42.5+1819 x 486.13 at 2935.98
+  open flow      before 42.5+1819 x 233.13 at 3443.36, now 42.5+1819 x 233.13 at 3443.36
+  open vix       before 42.5+1819 x 466.63 at 3697.73, now 42.5+1819 x 466.63 at 3697.73
+  open gamma     before 42.5+1819 x 863.31 at 4211.36, now 42.5+1819 x 863.31 at 4211.36
+  open rules     before 34.5+1835 x 937 at 5103.92, now 34.5+1835 x 937 at 5103.92
+  open protocols before 42.5+1819 x 469 at 5170.92, now 42.5+1819 x 469 at 5170.92
+  open record    before 42.5+1819 x 70.75 at 5661.17, now 42.5+1819 x 70.75 at 5661.17
+  open setups    before 42.5+1819 x 279.75 at 5753.17, now 42.5+1819 x 279.75 at 5753.17
+  open map       before 34.5+1835 x 969.5 at 6062.17, now 34.5+1835 x 969.5 at 6062.17
+  open odte      before 42.5+896.75 x 894.5 at 6129.17, now 42.5+896.75 x 894.5 at 6129.17
+  open levels    before 964.75+896.75 x 850.88 at 6129.17, now 964.75+896.75 x 850.88 at 6129.17
+  open research  before 34.5+1835 x 1263.88 at 7052.92, now 34.5+1835 x 1263.88 at 7052.92
+  open events    before 42.5+1819 x 574 at 7119.92, now 42.5+1819 x 574 at 7119.92
+  open regime    before 42.5+1819 x 136.63 at 7715.17, now 42.5+1819 x 136.63 at 7715.17
+  open edge      before 42.5+896.75 x 415.5 at 7873.05, now 42.5+896.75 x 415.5 at 7873.05
+  open sizer     before 964.75+896.75 x 435.75 at 7873.05, now 964.75+896.75 x 435.75 at 7873.05
+  ok     6 words [widgets-toolbar-tradedesk] demo: not saved Reset Image Done
+  ok     6 words [widget-controls-desk-close] Into the close from Trade Desk
+  ok     5 words [widget-controls-desk-board] Level board from Trade Desk
+  ok     6 words [widget-controls-desk-playbook] Playbook and squeeze from Trade Desk
+  ok     5 words [widget-controls-desk-intraday] Intraday charts from Trade Desk
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  ok     5 words [widget-controls-desk-vix] VIX chart from Trade Desk
+  ok     5 words [widget-controls-desk-gamma] Gamma map from Trade Desk
+  ok     4 words [widget-controls-desk-protocols] Protocols from Trade Desk
+  ok     5 words [widget-controls-desk-level-record] Level record from Trade Desk
+  ok     5 words [widget-controls-desk-setups] Setup log from Trade Desk
+  ok     5 words [widget-controls-desk-odte-map] 0DTE map from Trade Desk
+  ok     6 words [widget-controls-desk-chart-levels] Your chart levels from Trade Desk
+  ok     5 words [widget-controls-desk-events] Release replay from Trade Desk
+  ok     5 words [widget-controls-desk-regime-ahead] Regime now from Trade Desk
+  ok     5 words [widget-controls-desk-edge] Edge loop from Trade Desk
+  ok     5 words [widget-controls-desk-sizer] Position sizer from Trade Desk
+  list   4 words [widgets-addbox-tradedesk] Add widget from anywhere
+  ok     6 words [widget-controls-desk-board] Level board from Trade Desk , collapsed
+  list 251 words [widgets-addbox-tradedesk] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Regime Engine Regi
+  ok     5 words [widgets-toolbar-tradedesk] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-desk-board] Level board Expand
+PASS customize tradedesk add to a board at 390px: desk-odte-map: "0DTE map is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 10 words), the Workspace opened on bmxyengoh with 1 desk-odte-map panel(s) on no ticker (""), drawn there true with data true (spot 7,446), its line "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker." (16 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize tradedesk add to a board at 1024px: desk-events: "Release replay is on Confluence for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-confluence with 1 desk-events panel(s) on no ticker (""), drawn there true with data true (14), its line "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker." (16 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize tradedesk add to a board at 1920px: desk-setups: "Setup log is on Flow for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-flow with 1 desk-setups panel(s) on no ticker (""), drawn there true with data true (6), its line "The S&P 500 index, as on the Trade Desk tab. It does not follow the board ticker." (16 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize heatseeker path link on a collapsed card at 1024px: with odte-forward collapsed in Customize (true), the Signals link "today-open-map" was clicked (true) and opened the tab: the card was expanded (collapsed now false), drawn true, its section open true, in view true (top 268 px), no notice (0)
+PASS customize heatseeker path link on a hidden card at 1024px: with odte-forward hidden in Customize (true), the Signals link "today-open-map" was clicked (true) and opened the tab: the tab says "Path to the close is hidden on the Heatseeker tab. Turn it on in Customize." (15 words, 14 px), the card still hidden true, overflowX 0
+PASS customize tradedesk ladder link on a collapsed card at 1024px: with desk-odte-map collapsed in Customize (true), the Signals link "today-open-desk" was clicked (true) and opened the tab: the card was expanded (collapsed now false), drawn true, its section open true, in view true (top 7 px), no notice (0)
+PASS customize tradedesk ladder link on a hidden card at 1024px: with desk-odte-map hidden in Customize (true), the Signals link "today-open-desk" was clicked (true) and opened the tab: the tab says "0DTE map is hidden on the Trade Desk tab. Turn it on in Customize." (14 words, 14 px), the card still hidden true, overflowX 0

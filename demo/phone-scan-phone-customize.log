@@ -1,0 +1,105 @@
+phone scan parts: W2
+PASS customize signals at 390px: default as before; swipe off while customizing true; moved true; collapsed whale-flow true (89 px), header with Expand true (89x44); hid pc-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-signals] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-whale-flow] Whale Flow from Signals
+  ok     4 words [widget-controls-tracked-signals] Tracked Signals from Signals
+  ok     4 words [widget-controls-pc-flow] Put/Call Flow from Signals
+  list   4 words [widgets-addbox-signals] Add widget from anywhere
+  ok     5 words [widget-controls-whale-flow] Whale Flow from Signals , collapsed
+  list 306 words [widgets-addbox-signals] Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He
+  ok     5 words [widgets-toolbar-signals] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-whale-flow] Whale Flow Expand
+PASS customize regime at 390px: default as before; swipe off while customizing true; moved true; collapsed regime-panel true (89 px), header with Expand true (89x44); hid order-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-regime] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-regime-panel] Regime Engine from Regime
+  ok     4 words [widget-controls-canary] Canary Strip from Regime
+  ok     5 words [widget-controls-thermal-heatmap] Thermal Gamma Map from Regime
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  list   4 words [widgets-addbox-regime] Add widget from anywhere
+  ok     5 words [widget-controls-regime-panel] Regime Engine from Regime , collapsed
+  list 302 words [widgets-addbox-regime] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac
+  ok     5 words [widgets-toolbar-regime] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-regime-panel] Regime Engine Expand
+PASS customize outlook at 390px: default as before, Outlook cards in sequence, levels and expiries stacked, Copy for AI in the header; swipe off while customizing true; moved true; collapsed outlook-header true (89 px), header with Expand true (89x44); hid outlook-windows true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-outlook] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-outlook-header] Outlook header from Outlook
+  ok     5 words [widget-controls-outlook-chart] Price and time from Outlook
+  ok     5 words [widget-controls-outlook-levels] Every mapped level from Outlook
+  ok     5 words [widget-controls-outlook-expiries] Option expiries ahead from Outlook
+  ok     4 words [widget-controls-outlook-windows] Windows ahead from Outlook
+  list   4 words [widgets-addbox-outlook] Add widget from anywhere
+  ok     5 words [widget-controls-outlook-header] Outlook header from Outlook , collapsed
+  list 297 words [widgets-addbox-outlook] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-outlook] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-outlook-header] Outlook header Expand
+PASS customize signals at 1024px: default as before; swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed whale-flow true (56 px), header with Expand true (92x24); hid pc-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-signals] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-whale-flow] Whale Flow from Signals
+  ok     4 words [widget-controls-tracked-signals] Tracked Signals from Signals
+  ok     4 words [widget-controls-pc-flow] Put/Call Flow from Signals
+  list   4 words [widgets-addbox-signals] Add widget from anywhere
+  ok     5 words [widget-controls-whale-flow] Whale Flow from Signals , collapsed
+  list 306 words [widgets-addbox-signals] Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He
+  ok     5 words [widgets-toolbar-signals] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-whale-flow] Whale Flow Expand
+PASS customize regime at 1024px: default as before; swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed regime-panel true (56 px), header with Expand true (92x24); hid order-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-regime] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-regime-panel] Regime Engine from Regime
+  ok     4 words [widget-controls-canary] Canary Strip from Regime
+  ok     5 words [widget-controls-thermal-heatmap] Thermal Gamma Map from Regime
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  list   4 words [widgets-addbox-regime] Add widget from anywhere
+  ok     5 words [widget-controls-regime-panel] Regime Engine from Regime , collapsed
+  list 302 words [widgets-addbox-regime] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac
+  ok     5 words [widgets-toolbar-regime] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-regime-panel] Regime Engine Expand
+PASS customize outlook at 1024px: default as before, Outlook cards in sequence, levels and expiries side by side, Copy for AI in the header; swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed outlook-header true (56 px), header with Expand true (92x24); hid outlook-windows true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-outlook] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-outlook-header] Outlook header from Outlook
+  ok     5 words [widget-controls-outlook-chart] Price and time from Outlook
+  ok     5 words [widget-controls-outlook-levels] Every mapped level from Outlook
+  ok     5 words [widget-controls-outlook-expiries] Option expiries ahead from Outlook
+  ok     4 words [widget-controls-outlook-windows] Windows ahead from Outlook
+  list   4 words [widgets-addbox-outlook] Add widget from anywhere
+  ok     5 words [widget-controls-outlook-header] Outlook header from Outlook , collapsed
+  list 297 words [widgets-addbox-outlook] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-outlook] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-outlook-header] Outlook header Expand
+PASS customize signals at 1920px: default as before; swipe off while customizing true; moved true; collapsed whale-flow true (64 px), header with Expand true (98x24); hid pc-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-signals] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-whale-flow] Whale Flow from Signals
+  ok     4 words [widget-controls-tracked-signals] Tracked Signals from Signals
+  ok     4 words [widget-controls-pc-flow] Put/Call Flow from Signals
+  list   4 words [widgets-addbox-signals] Add widget from anywhere
+  ok     5 words [widget-controls-whale-flow] Whale Flow from Signals , collapsed
+  list 306 words [widgets-addbox-signals] Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He
+  ok     5 words [widgets-toolbar-signals] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-whale-flow] Whale Flow Expand
+PASS customize regime at 1920px: default as before; swipe off while customizing true; moved true; collapsed regime-panel true (64 px), header with Expand true (98x24); hid order-flow true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-regime] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-regime-panel] Regime Engine from Regime
+  ok     4 words [widget-controls-canary] Canary Strip from Regime
+  ok     5 words [widget-controls-thermal-heatmap] Thermal Gamma Map from Regime
+  ok     4 words [widget-controls-order-flow] Order Flow from Regime
+  list   4 words [widgets-addbox-regime] Add widget from anywhere
+  ok     5 words [widget-controls-regime-panel] Regime Engine from Regime , collapsed
+  list 302 words [widgets-addbox-regime] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac
+  ok     5 words [widgets-toolbar-regime] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-regime-panel] Regime Engine Expand
+PASS customize outlook at 1920px: default as before, Outlook cards in sequence, levels and expiries side by side, Copy for AI in the header; swipe off while customizing true; moved true; collapsed outlook-header true (64 px), header with Expand true (98x24); hid outlook-windows true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  ok     6 words [widgets-toolbar-outlook] demo: not saved Reset Image Done
+  ok     4 words [widget-controls-outlook-header] Outlook header from Outlook
+  ok     5 words [widget-controls-outlook-chart] Price and time from Outlook
+  ok     5 words [widget-controls-outlook-levels] Every mapped level from Outlook
+  ok     5 words [widget-controls-outlook-expiries] Option expiries ahead from Outlook
+  ok     4 words [widget-controls-outlook-windows] Windows ahead from Outlook
+  list   4 words [widgets-addbox-outlook] Add widget from anywhere
+  ok     5 words [widget-controls-outlook-header] Outlook header from Outlook , collapsed
+  list 297 words [widgets-addbox-outlook] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-outlook] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-outlook-header] Outlook header Expand
+PASS customize add to a board outlook at 1024px: "Every mapped level is on GEX Sniper for this visit. Demo: boards are not saved.Open on Workspace" (17 words; menu 11 words), the Workspace opened on preset-gex-sniper with 1 outlook-levels panel(s), controls under 44 px 0, banned false, overflowX 0
+PASS customize add to a board regime at 390px: "Canary Strip is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 10 words), the Workspace opened on bmxyekrh0 with 1 canary panel(s), controls under 44 px 0, banned false, overflowX 0
+PASS customize saving and the board version at 1024px: layout "saving" then "saved", PUT 849 ms after the click with collapsed ["outlook-windows"]; board saves named versions [4,5]: first "GEX Sniper changed on another device. The boards were read again; try once more.", then "Price and time added to GEX Sniper. Saved.Open on Workspace"; the Workspace opened on preset-gex-sniper with 1 outlook-chart panel(s)
+PASS customize workspace change kept on a tab switch at 1024px: left the Workspace 98 ms after a move; 1 save(s) sent after leaving (version 6, answered 200, -8 ms after the switch)
+PASS customize layout not loaded at 390px: "Layout not loaded, retrying.Try again" (5 words), Try again 78x44, Customize off true (a tap opened it: false), defaults shown true, overflowX 0

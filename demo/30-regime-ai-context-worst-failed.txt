@@ -1,0 +1,60 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Regime. Copied at 2:45 AM ET on 2026-12-22. Cards: 5.
+
+## Tab headline
+Read: Trend-or-chop model: weak trend · market closed: whale scan paused since 2:43 AM ET.
+Read at: 2:44 AM ET
+Details (closed on screen):
+- Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.
+- Sector web shows leadership rotation — risk-on (tech/discretionary) vs risk-off (staples/utilities).
+- Canary panel compares cross-asset moves against their own 20-day volatility.
+- WEF themes map narratives to ticker baskets for thematic flow tracking.
+- Macro context — sector rotation, cross-asset canaries, narrative themes.
+
+## This week's read
+Read: Rotation read unavailable: the rotation snapshot failed
+Read at: time not stated
+Data state: unavailable
+Details (closed on screen):
+- Request failed (fixture)
+
+## Canary (cross-asset)
+Read: Canary snapshot unavailable (the request failed)
+Read at: time not stated
+Data state: unavailable
+Details (closed on screen):
+- The canary snapshot request failed, so no canary is shown. This is not a quiet read.
+- Field manual, what it is: An early-warning monitor that compares market internals against price and flags divergences before they resolve.
+- Field manual, how to use it: An alarm means internals and price disagree right now. It is a flag to look closer, not a reversal call.
+- Field manual, what it does and does not show: Divergences between internals and price have sometimes preceded larger moves and often have not. Batcave logs the alarms but has not shown that they improve any outcome.
+
+## Thermal dealer exposure map
+Read: Heatmap unavailable (the request failed)
+Read at: time not stated
+Data state: unavailable
+Rules:
+- Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+Details (closed on screen):
+- Heatmap unavailable: 500: {"error":"internal","message":"request failed (fixture)"}
+- Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+- Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.
+- Field manual, what it is: Estimated dealer gamma at every strike and expiry: for each contract, Black-Scholes gamma from Schwab's implied vol, times open interest, times 100, times spot squared, times 1%. That is the dollar delta hedge dealers would need per 1% move. Calls count as dealer-long (green), puts as dealer-short (red): the SqueezeMetrics convention, an assumption about who holds what, not observed positioning. Open interest is the prior close's (OCC posts it once a day), so positions opened today are not in the map. Volume is never blended in.
+- Field manual, how to use it: Green near spot: dealers who are long gamma hedge against the move (selling as price rises, buying as it falls), which tends to damp moves. Red: short gamma, hedging goes with the move and tends to amplify it. Each date is shaded to its own max by default; the max is printed under the date so a dim far column is not mistaken for a heavy one. Switch to one scale to compare dates. Tap a cell for the exact dollars, open interest and today's volume.
+- Field manual, what it does and does not show: Published evidence is about volatility, not direction: large negative dealer gamma goes with intraday momentum and bigger moves (Barbon and Buraschi, Gamma Fragility; Baltussen, Da, Lammers and Martens, J. Financial Economics 2021), and hedging clusters closes near heavy strikes on expiry days (Ni, Pearson and Poteshman 2005). After controlling for VIX, GEX adds little next-day volatility information. Batcave claims no edge from this map and grades no trades off it.
+- Field manual, what breaks it: The dealer-side assumption can be wrong for a given strike (Cboe's tagged 0DTE data found market-maker flow close to balanced). Open interest lags a day. A headline moves price through any wall.
+- Read at time not stated; chain state not stated.
+
+## Signed tick volume (order flow)
+Read: Signed tick volume · 1m (SPY proxy): request failed; nothing shown in place of flow
+Read at: time not stated
+Data state: request failed
+Details (closed on screen):
+- Signed tick volume: tick rule on 1-minute SPY closes; each bar's whole volume gets the sign of its close-to-close change (zero change keeps the last sign). Not Lee-Ready trade classification and not order-book OFI.
+- Field manual, what it is: Each 1-minute SPY bar's whole volume signed by its close-to-close change (tick rule): green if the bar closed up, red if down, with a cumulative line. It does not see individual trades or the bid/ask, so it is not Lee-Ready and not order-book imbalance.
+- Field manual, how to use it: Read the cumulative slope against price. Rising price + rising cumulative = healthy. Rising price + falling cumulative = the move is running on fumes.
+- Field manual, what it does and does not show: A divergence between the cumulative line and price is a prompt to look closer. Because the sign comes from price itself, this read partly restates price.
+- Field manual, what breaks it: Overnight and lunch hours print thin — don't read conviction into low-volume bars.
+
+## Not read on this screen
+- Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes: closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)

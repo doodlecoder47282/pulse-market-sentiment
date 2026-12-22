@@ -1,0 +1,38 @@
+mode: full (a changed file is shared or unmapped)
+tabs swept: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), Models horizon boards and share cards (Part W10), flow you can read (Part W11), Copy image on every card (Part W9), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels
+tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots
+glass against the base build (Part X, printed): no, head-only checks (the glass files did not change)
+shards: demo-features, demo-glass, demo-bare, demo-api-scan, phone-heatseeker, phone-signals, phone-outlook, phone-chart, phone-regime, phone-models, phone-models-reread, phone-alerts, phone-models-plan, phone-chart-flow, phone-workspace, phone-customize, phone-customize-chart, phone-customize-models, phone-models-week, phone-models-horizons, phone-customize-heatseeker, phone-wide, phone-customize-tradedesk, phone-copy-image, phone-copy-image-workspace, phone-flow-read, phone-panels, phone-heatseeker-perf, phone-glass, phone-overlays, phone-sweep, ux-phones, ux-tablets, ux-desktop
+changed files vs origin/main (31):
+  .github/workflows/quant-fixes.yml: not mapped to a tab -> full
+  client/src/components/CardImageButton.tsx: shell (header, nav, shared UI, styles) -> full
+  client/src/components/ModelsPanel.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/PricedPathsChart.tsx: models
+  client/src/components/StockProjectionCard.tsx: models
+  client/src/components/WidgetStack.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/EngineBlock.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/ModelPathChart.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/PivotProjection.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/lib/shareCardImage.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  server/dailyCardHeader.ts: not mapped to a tab -> full
+  server/discordBatcaveCard.ts: not mapped to a tab -> full
+  server/pricedPaths.ts: not mapped to a tab -> full
+  server/routes.ts: not mapped to a tab -> full
+  server/stockProjection.ts: not mapped to a tab -> full
+  shared/modelChartWords.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  shared/pricedPaths.ts: shared code the server or a scan also uses -> full
+  shared/scenarioRegions.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  shared/shareChart.ts: shared code the server or a scan also uses -> full
+  shared/viewOdds.ts: shared code the server or a scan also uses -> full
+  shared/weekBoard.ts: shared code the server or a scan also uses -> full
+  tests/quant/card-image.test.ts: no tab (docs or unit tests)
+  tests/quant/models-fractal.test.ts: no tab (docs or unit tests)
+  tests/quant/priced-paths.test.ts: no tab (docs or unit tests)
+  tests/quant/scenario-semantics.test.ts: no tab (docs or unit tests)
+  tests/quant/stock-projection.test.ts: no tab (docs or unit tests)
+  tests/quant/view-odds.test.ts: no tab (docs or unit tests)
+  tests/quant/week-board.test.ts: no tab (docs or unit tests)
+  tests/quant/wide-tier.test.ts: no tab (docs or unit tests)
+  tests/quant/widget-stack.test.ts: no tab (docs or unit tests)
+  tests/ux/phone-layout-scan.mjs: not mapped to a tab -> full

@@ -1,0 +1,77 @@
+phone scan parts: C3
+PASS outlook card words at 390px, word budget 40 per card, every Details closed: 6 cards, 129 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    24 words   29 tokens  headroom  16  Details  [outlook-header] Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details
+  ok    26 words   30 tokens  headroom  14  Details  [outlook-chart] Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Details
+  ok    27 words   35 tokens  headroom  13  no Details  [outlook-nearest] Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415
+  ok    18 words   22 tokens  headroom  22  Details  [outlook-levels] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels
+  ok    10 words   14 tokens  headroom  30  Details  [outlook-expiries] Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries
+  ok    22 words   44 tokens  headroom  18  Details  [outlook-windows] Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,
+  outside cards: 2 words: Image Customize
+  group   24 words  [header] Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Detai
+  group   53 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points d
+  group   18 words  [every mapped level] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels
+  group   10 words  [option expiries] Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries
+  group   22 words  [windows] Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs repor
+  group  129 words  [whole tab] Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026
+PASS outlook expiry table at 390px: inside the card and the screen, last column reachable: {"found":true,"vw":390,"cardRight":378,"levelsRight":378,"boxRight":361,"scrollWidth":420,"clientWidth":332,"lastHead":"implied move","lastHeadReachable":true,"overflowX":0,"allOpen":{"vw":390,"open":5,"toggles":5,"cards":[{"id":"outlook-header","right":378},{"id":"outlook-chart","right":378},{"id":"outlook-nearest","right":361},{"id":"outlook-levels","right":378},{"id":"outlook-expiries","right":378},{"id":"outlook-windows","right":378}],"overflowX":0,"past":[],"starved":[]}}
+PASS outlook Copy for AI at 390px: 10841 characters, 5 cards, missing [], buy/sell/take/will [], copied by copy-command (button reads "Copied"), clipboard not readable here
+PASS outlook card words at 1232px, word budget 40 per card, every Details closed: 6 cards, 129 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    24 words   29 tokens  headroom  16  Details  [outlook-header] Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details
+  ok    26 words   30 tokens  headroom  14  Details  [outlook-chart] Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Details
+  ok    27 words   35 tokens  headroom  13  no Details  [outlook-nearest] Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415
+  ok    18 words   22 tokens  headroom  22  Details  [outlook-levels] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels
+  ok    10 words   14 tokens  headroom  30  Details  [outlook-expiries] Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries
+  ok    22 words   44 tokens  headroom  18  Details  [outlook-windows] Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,
+  outside cards: 2 words: Image Customize
+  group   24 words  [header] Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Detai
+  group   53 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points d
+  group   18 words  [every mapped level] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels
+  group   10 words  [option expiries] Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries
+  group   22 words  [windows] Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs repor
+  group  129 words  [whole tab] Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026
+PASS outlook card words at 390px-worst, word budget 40 per card, every Details closed: 6 cards, 138 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 14 words (fixture applied {"audit":true,"board":true,"calendar":true,"collar":true})
+PASS outlook Copy for AI at 390px-worst: 8507 characters, 5 cards, buy/sell/take/will []
+  ok    26 words   31 tokens  headroom  14  Details  [outlook-header] Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details
+  ok    26 words   28 tokens  headroom  14  Details  [outlook-chart] Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. Details
+  ok    20 words   27 tokens  headroom  20  no Details  [outlook-nearest] Nearest levels yesterday's pivot 7,473 prior-month high 7,457 Price now · on prior-day close +4 more 7,446 support from yesterday's pivot (S1) 7,415 month open +1 more 7,304
+  ok    23 words   27 tokens  headroom  17  Details  [outlook-levels] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:42 AM ET Details · 17 levels
+  ok    23 words   30 tokens  headroom  17  Details  [outlook-expiries] Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:38 AM ET on Dec 21, 2026 Details · 13 expiries
+  ok    18 words   32 tokens  headroom  22  Details  [outlook-windows] Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) Jan 11 · 7,276–7,616 (±170) Details
+  outside cards: 2 words: Image Customize
+  group   26 words  [header] Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026 SPX 7,446 quote
+  group   46 words  [price and time] Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (
+  group   23 words  [every mapped level] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:42 AM ET Det
+  group   23 words  [option expiries] Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:38 AM ET on Dec 21, 2026 Detai
+  group   18 words  [windows] Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–
+  group  138 words  [whole tab] Image Customize Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026
+PASS outlook card words at 390px-worst-failed, word budget 40 per card, every Details closed: 5 cards, 82 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 16 words (fixture applied {"audit":true,"calendar":true})
+PASS outlook Copy for AI at 390px-worst-failed: 3312 characters, 5 cards, buy/sell/take/will []
+  ok    11 words   12 tokens  headroom  29  Details  [outlook-header] Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details
+  ok    24 words   24 tokens  headroom  16  no Details  [outlook-chart] Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw.
+  ok    18 words   22 tokens  headroom  22  Details  [outlook-levels] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 18 levels
+  ok    21 words   21 tokens  headroom  19  no Details  [outlook-expiries] Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries.
+  ok     6 words    6 tokens  headroom  34  Details  [outlook-windows] Windows ahead events not read Details
+  outside cards: 2 words: Image Customize
+  group   11 words  [header] Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details
+  group   24 words  [price and time] Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw.
+  group   18 words  [every mapped level] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 18 levels
+  group   21 words  [option expiries] Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries.
+  group    6 words  [windows] Windows ahead events not read Details
+  group   82 words  [whole tab] Image Customize Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details Price and time events not read The option chain could
+INFO outlook card words at 390px-base, word budget 40 per card, every Details closed: 6 cards, 129 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 2 words: Image Customize
+  group   24 words  [header] Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 43m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Detai
+  group   53 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points d
+  group   18 words  [every mapped level] Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:43 AM ET Details · 21 levels
+  group   10 words  [option expiries] Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries
+  group   22 words  [windows] Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs repor
+  group  129 words  [whole tab] Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 43m not a forecast read 4:00 PM ET on Dec 21, 2026
+INFO outlook expiry table at 390px-base (base, origin/main): inside the card and the screen, last column reachable: {"found":true,"vw":390,"cardRight":378,"levelsRight":378,"boxRight":361,"scrollWidth":420,"clientWidth":332,"lastHead":"implied move","lastHeadReachable":true,"overflowX":0,"allOpen":{"vw":390,"open":5,"toggles":5,"cards":[{"id":"outlook-header","right":378},{"id":"outlook-chart","right":378},{"id":"outlook-nearest","right":361},{"id":"outlook-levels","right":378},{"id":"outlook-expiries","right":378},{"id":"outlook-windows","right":378}],"overflowX":0,"past":[],"starved":[]}}
+INFO outlook card words at 390px-base-worst, word budget 40 per card, every Details closed: 6 cards, 138 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 2 words: Image Customize
+  group   26 words  [header] Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:39 AM ET on Dec 21, 2026 SPX 7,446 quote
+  group   46 words  [price and time] Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (
+  group   23 words  [every mapped level] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:43 AM ET Det
+  group   23 words  [option expiries] Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:39 AM ET on Dec 21, 2026 Detai
+  group   18 words  [windows] Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–
+  group  138 words  [whole tab] Image Customize Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:39 AM ET on Dec 21, 2026

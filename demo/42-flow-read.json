@@ -1,0 +1,749 @@
+{
+ "rows": [
+  {
+   "width": 390,
+   "bigOrders": {
+    "rows": 10,
+    "buckets": [
+     "0-7",
+     "8-30",
+     "31-90",
+     "91-365",
+     "365+"
+    ],
+    "sides": [
+     "ask",
+     "bid",
+     "between"
+    ],
+    "premiums": [
+     2040000,
+     1110000,
+     630000,
+     1470000,
+     492000,
+     350000,
+     876000,
+     621000,
+     17040000,
+     11830000
+    ],
+    "structs": [
+     {
+      "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+      "kind": "inferred calendar"
+     }
+    ],
+    "horizons": [
+     {
+      "id": "0-7",
+      "count": 4,
+      "premiums": [
+       2040000,
+       1110000,
+       630000
+      ],
+      "occs": [
+       "SPXW  261222C06050000",
+       "SPY   261222P00600000",
+       "NVDA  261228C00145000"
+      ]
+     },
+     {
+      "id": "8-30",
+      "count": 3,
+      "premiums": [
+       1470000,
+       492000,
+       350000
+      ],
+      "occs": [
+       "TSLA  270112P00400000",
+       "NVDA  270112C00150000",
+       "META  270104C00640000"
+      ]
+     },
+     {
+      "id": "31-90",
+      "count": 2,
+      "premiums": [
+       876000,
+       621000
+      ],
+      "occs": [
+       "NVDA  270205C00150000",
+       "AAPL  270205C00260000"
+      ]
+     },
+     {
+      "id": "91-365",
+      "count": 1,
+      "premiums": [
+       17040000
+      ],
+      "occs": [
+       "QQQ   270521P00500000"
+      ]
+     },
+     {
+      "id": "365+",
+      "count": 1,
+      "premiums": [
+       11830000
+      ],
+      "occs": [
+       "SPY   280126C00700000"
+      ]
+     }
+    ],
+    "coverage": "Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:40 AM ET.",
+    "bucketCounts": {
+     "0-7": 4,
+     "8-30": 3,
+     "31-90": 2,
+     "91-365": 1,
+     "365+": 1
+    },
+    "chips": 10,
+    "search": true,
+    "problems": []
+   },
+   "abnormal": {
+    "rows": [
+     {
+      "hits": 3,
+      "time": "step starting 12:05 PM ET"
+     },
+     {
+      "hits": 2,
+      "time": "step starting 11:20 AM ET"
+     }
+    ],
+    "pressed": "true",
+    "all": true,
+    "rule": "Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike.",
+    "problems": []
+   },
+   "cards": {
+    "options-flow": {
+     "chars": 1668,
+     "text": "OPTIONS FLOW SPY SPY 724.10 · read Dec 22, 2026, 2:42 AM ET 12 flagged calls $1.80B puts $152.21M P/C 0.08 Every expiry (5) Today (0DTE) Within 7 days Within 31",
+     "failed": false
+    },
+    "flow-alerts": {
+     "chars": 565,
+     "text": "FLOW ALERTS SPY FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the option",
+     "failed": false
+    },
+    "net-premium": {
+     "chars": 455,
+     "text": "NET PREMIUM SPY SPY 1D 5D estimate sample data · Dec 21, 2026 Net call +$50.7M Net put -$7.8M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$20.0M $0 $20.0M $40.0M $60.0M 7",
+     "failed": false
+    },
+    "contract-chart": {
+     "chars": 2652,
+     "text": "CONTRACT CHART SPY SPY estimate sample data 665C · Jan 25, 2027 · 34DTE OI 4,992 $19.7M 54% ask 675C · Dec 21, 2026 · expired OI 10.3K $18.8M 63% ask 695P · Dec",
+     "failed": false
+    },
+    "flow-big-orders": {
+     "chars": 1421,
+     "text": "BIG ORDERS every expiry sample Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; la",
+     "failed": false
+    },
+    "flow-structures": {
+     "chars": 937,
+     "text": "STRUCTURES SPY inferred sample SPY · Dec 22, 2026, 2:42 AM ET Within 7 daysDec 22, 2026 – Dec 29, 2026 3 of 5 SPY 740C/740P · Dec 24, 2026 · 1.5K each inferred ",
+     "failed": false
+    },
+    "ticker-flow": {
+     "chars": 3194,
+     "text": "UNUSUAL ACTIVITY ROWS SPY Unusual option activity · SPY Gate: 100+ contracts, 2x open interest, within 90 days. What traded, largest dollars first; not a pick. ",
+     "failed": false
+    },
+    "whale-flow": {
+     "chars": 1151,
+     "text": "WHALE FLOW WHALE FLOW OK · Sample 18s 0 tracking 0 closed or expired (stored) gate: $2.5M • 15x • 1-3DTE • AT_ASK What the words on this panel mean PERFORMANCE ",
+     "failed": false
+    },
+    "flow-tide": {
+     "chars": 469,
+     "text": "FLOW TIDE 1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 11:25 AM 1:10 PM 4:00 PM -$65.0M $65.0M $195M 741 747 753 net call n",
+     "failed": false
+    },
+    "odte-tracker": {
+     "chars": 939,
+     "text": "LIVE 0DTE TRACKER Live 0DTE Tracker · $SPX 0DTE · exp 2026-12-22 tick 2:42 AM ET flag at ≥ $5.0K notional Spot 7330.00 minimize Min size to flag 5 cons ≈ $5.0K ",
+     "failed": false
+    }
+   },
+   "chips": 114,
+   "chipBad": [],
+   "greenRed": [],
+   "times": [
+    "2:39 AM",
+    "2:29 AM",
+    "2:41 AM",
+    "2:37 AM",
+    "2:36 AM",
+    "2:31 AM",
+    "2:28 AM",
+    "2:26 AM",
+    "2:34 AM",
+    "2:24 AM",
+    "2:32 AM",
+    "2:23 AM"
+   ],
+   "structures": [
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B",
+     "tier": "tier B",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+     "tier": "tier B",
+     "kind": "inferred calendar",
+     "face": "1"
+    },
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    }
+   ],
+   "activeFlow": [
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A"
+    }
+   ],
+   "onScreen": {
+    "rows": 8,
+    "cards": true,
+    "panelTop": 56,
+    "panelH": 675
+   },
+   "copyBad": []
+  },
+  {
+   "width": 1024,
+   "bigOrders": {
+    "rows": 10,
+    "buckets": [
+     "0-7",
+     "8-30",
+     "31-90",
+     "91-365",
+     "365+"
+    ],
+    "sides": [
+     "ask",
+     "bid",
+     "between"
+    ],
+    "premiums": [
+     2040000,
+     1110000,
+     630000,
+     1470000,
+     492000,
+     350000,
+     876000,
+     621000,
+     17040000,
+     11830000
+    ],
+    "structs": [
+     {
+      "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+      "kind": "inferred calendar"
+     }
+    ],
+    "horizons": [
+     {
+      "id": "0-7",
+      "count": 4,
+      "premiums": [
+       2040000,
+       1110000,
+       630000
+      ],
+      "occs": [
+       "SPXW  261222C06050000",
+       "SPY   261222P00600000",
+       "NVDA  261228C00145000"
+      ]
+     },
+     {
+      "id": "8-30",
+      "count": 3,
+      "premiums": [
+       1470000,
+       492000,
+       350000
+      ],
+      "occs": [
+       "TSLA  270112P00400000",
+       "NVDA  270112C00150000",
+       "META  270104C00640000"
+      ]
+     },
+     {
+      "id": "31-90",
+      "count": 2,
+      "premiums": [
+       876000,
+       621000
+      ],
+      "occs": [
+       "NVDA  270205C00150000",
+       "AAPL  270205C00260000"
+      ]
+     },
+     {
+      "id": "91-365",
+      "count": 1,
+      "premiums": [
+       17040000
+      ],
+      "occs": [
+       "QQQ   270521P00500000"
+      ]
+     },
+     {
+      "id": "365+",
+      "count": 1,
+      "premiums": [
+       11830000
+      ],
+      "occs": [
+       "SPY   280126C00700000"
+      ]
+     }
+    ],
+    "coverage": "Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:41 AM ET.",
+    "bucketCounts": {
+     "0-7": 4,
+     "8-30": 3,
+     "31-90": 2,
+     "91-365": 1,
+     "365+": 1
+    },
+    "chips": 10,
+    "search": true,
+    "problems": []
+   },
+   "abnormal": {
+    "rows": [
+     {
+      "hits": 3,
+      "time": "step starting 12:05 PM ET"
+     },
+     {
+      "hits": 2,
+      "time": "step starting 11:20 AM ET"
+     }
+    ],
+    "pressed": "true",
+    "all": true,
+    "rule": "Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike.",
+    "problems": []
+   },
+   "cards": {
+    "options-flow": {
+     "chars": 2424,
+     "text": "OPTIONS FLOW SPY SPY 724.10 · read Dec 22, 2026, 2:44 AM ET FLAGGED 12 vol/OI 2+, volume 100+ CALLS / PUTS $ $1.80B / $152M P/C $ ratio 0.08 NET OF SIDES $ +$1.",
+     "failed": false
+    },
+    "flow-alerts": {
+     "chars": 565,
+     "text": "FLOW ALERTS SPY FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the option",
+     "failed": false
+    },
+    "net-premium": {
+     "chars": 447,
+     "text": "NET PREMIUM SPY SPY 1D 5D estimate sample data · Dec 21, 2026 Net call +$50.7M Net put -$7.8M 9:35 AM 11:55 AM 4:00 PM -$20.0M $0 $20.0M $40.0M $60.0M 741 744 7",
+     "failed": false
+    },
+    "contract-chart": {
+     "chars": 2830,
+     "text": "CONTRACT CHART SPY SPY estimate sample data 665C · Jan 25, 2027 · 34DTE OI 4,992 $19.7M 54% ask 675C · Dec 21, 2026 · expired OI 10.3K $18.8M 63% ask 695P · Dec",
+     "failed": false
+    },
+    "flow-big-orders": {
+     "chars": 1481,
+     "text": "BIG ORDERS every expiry sample Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; la",
+     "failed": false
+    },
+    "flow-structures": {
+     "chars": 937,
+     "text": "STRUCTURES SPY inferred sample SPY · Dec 22, 2026, 2:44 AM ET Within 7 daysDec 22, 2026 – Dec 29, 2026 3 of 5 SPY 740C/740P · Dec 24, 2026 · 1.5K each inferred ",
+     "failed": false
+    },
+    "ticker-flow": {
+     "chars": 3194,
+     "text": "UNUSUAL ACTIVITY ROWS SPY Unusual option activity · SPY Gate: 100+ contracts, 2x open interest, within 90 days. What traded, largest dollars first; not a pick. ",
+     "failed": false
+    },
+    "whale-flow": {
+     "chars": 1151,
+     "text": "WHALE FLOW WHALE FLOW OK · Sample 16s 0 tracking 0 closed or expired (stored) gate: $2.5M • 15x • 1-3DTE • AT_ASK What the words on this panel mean PERFORMANCE ",
+     "failed": false
+    },
+    "flow-tide": {
+     "chars": 486,
+     "text": "FLOW TIDE 1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 10:55 AM 12:15 PM 1:30 PM 2:45 PM 4:00 PM -$65.0M $65.0M $195M 741 7",
+     "failed": false
+    },
+    "odte-tracker": {
+     "chars": 939,
+     "text": "LIVE 0DTE TRACKER Live 0DTE Tracker · $SPX 0DTE · exp 2026-12-22 tick 2:44 AM ET flag at ≥ $5.0K notional Spot 7330.00 minimize Min size to flag 5 cons ≈ $5.0K ",
+     "failed": false
+    }
+   },
+   "chips": 114,
+   "chipBad": [],
+   "greenRed": [],
+   "times": [
+    "2:40 AM",
+    "2:31 AM",
+    "2:42 AM",
+    "2:39 AM",
+    "2:37 AM",
+    "2:32 AM",
+    "2:29 AM",
+    "2:27 AM",
+    "2:35 AM",
+    "2:26 AM",
+    "2:34 AM",
+    "2:24 AM"
+   ],
+   "structures": [
+    {
+     "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+     "tier": "tier B",
+     "kind": "inferred calendar",
+     "face": "1"
+    },
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B",
+     "tier": "tier B",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    }
+   ],
+   "activeFlow": [
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A"
+    }
+   ],
+   "onScreen": null,
+   "copyBad": []
+  },
+  {
+   "width": 1920,
+   "bigOrders": {
+    "rows": 10,
+    "buckets": [
+     "0-7",
+     "8-30",
+     "31-90",
+     "91-365",
+     "365+"
+    ],
+    "sides": [
+     "ask",
+     "bid",
+     "between"
+    ],
+    "premiums": [
+     2040000,
+     1110000,
+     630000,
+     1470000,
+     492000,
+     350000,
+     876000,
+     621000,
+     17040000,
+     11830000
+    ],
+    "structs": [
+     {
+      "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+      "kind": "inferred calendar"
+     }
+    ],
+    "horizons": [
+     {
+      "id": "0-7",
+      "count": 4,
+      "premiums": [
+       2040000,
+       1110000,
+       630000
+      ],
+      "occs": [
+       "SPXW  261222C06050000",
+       "SPY   261222P00600000",
+       "NVDA  261228C00145000"
+      ]
+     },
+     {
+      "id": "8-30",
+      "count": 3,
+      "premiums": [
+       1470000,
+       492000,
+       350000
+      ],
+      "occs": [
+       "TSLA  270112P00400000",
+       "NVDA  270112C00150000",
+       "META  270104C00640000"
+      ]
+     },
+     {
+      "id": "31-90",
+      "count": 2,
+      "premiums": [
+       876000,
+       621000
+      ],
+      "occs": [
+       "NVDA  270205C00150000",
+       "AAPL  270205C00260000"
+      ]
+     },
+     {
+      "id": "91-365",
+      "count": 1,
+      "premiums": [
+       17040000
+      ],
+      "occs": [
+       "QQQ   270521P00500000"
+      ]
+     },
+     {
+      "id": "365+",
+      "count": 1,
+      "premiums": [
+       11830000
+      ],
+      "occs": [
+       "SPY   280126C00700000"
+      ]
+     }
+    ],
+    "coverage": "Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; last full pass 2:42 AM ET.",
+    "bucketCounts": {
+     "0-7": 4,
+     "8-30": 3,
+     "31-90": 2,
+     "91-365": 1,
+     "365+": 1
+    },
+    "chips": 10,
+    "search": true,
+    "problems": []
+   },
+   "abnormal": {
+    "rows": [
+     {
+      "hits": 3,
+      "time": "step starting 12:05 PM ET"
+     },
+     {
+      "hits": 2,
+      "time": "step starting 11:20 AM ET"
+     }
+    ],
+    "pressed": "true",
+    "all": true,
+    "rule": "Listed: the same contract hit in 2 or more five-minute steps today (1,000 contracts or more in each) while the price has not reached its strike.",
+    "problems": []
+   },
+   "cards": {
+    "options-flow": {
+     "chars": 2424,
+     "text": "OPTIONS FLOW SPY SPY 724.10 · read Dec 22, 2026, 2:45 AM ET FLAGGED 12 vol/OI 2+, volume 100+ CALLS / PUTS $ $1.80B / $152M P/C $ ratio 0.08 NET OF SIDES $ +$1.",
+     "failed": false
+    },
+    "flow-alerts": {
+     "chars": 565,
+     "text": "FLOW ALERTS SPY FLOW ALERTS 15 CLOSED · LAST SESSION clear all IN PLAIN WORDS15 flow alerts showing from the last session's chain. Each flags size on the option",
+     "failed": false
+    },
+    "net-premium": {
+     "chars": 481,
+     "text": "NET PREMIUM SPY SPY 1D 5D estimate sample data · Dec 21, 2026 Net call +$50.7M Net put -$7.8M 9:35 AM 10:35 AM 11:35 AM 12:35 PM 1:30 PM 2:25 PM 4:00 PM -$20.0M",
+     "failed": false
+    },
+    "contract-chart": {
+     "chars": 3060,
+     "text": "CONTRACT CHART SPY SPY estimate sample data 665C · Jan 25, 2027 · 34DTE OI 4,992 $19.7M 54% ask 675C · Dec 21, 2026 · expired OI 10.3K $18.8M 63% ask 695P · Dec",
+     "failed": false
+    },
+    "flow-big-orders": {
+     "chars": 1481,
+     "text": "BIG ORDERS every expiry sample Sample data. Read on every expiry today: 231 of 231 list tickers; each ticker read every 8 min; on-screen tickers every 1 min; la",
+     "failed": false
+    },
+    "flow-structures": {
+     "chars": 937,
+     "text": "STRUCTURES SPY inferred sample SPY · Dec 22, 2026, 2:45 AM ET Within 7 daysDec 22, 2026 – Dec 29, 2026 3 of 5 SPY 740C/740P · Dec 24, 2026 · 1.5K each inferred ",
+     "failed": false
+    },
+    "ticker-flow": {
+     "chars": 3194,
+     "text": "UNUSUAL ACTIVITY ROWS SPY Unusual option activity · SPY Gate: 100+ contracts, 2x open interest, within 90 days. What traded, largest dollars first; not a pick. ",
+     "failed": false
+    },
+    "whale-flow": {
+     "chars": 1151,
+     "text": "WHALE FLOW WHALE FLOW OK · Sample 16s 0 tracking 0 closed or expired (stored) gate: $2.5M • 15x • 1-3DTE • AT_ASK What the words on this panel mean PERFORMANCE ",
+     "failed": false
+    },
+    "flow-tide": {
+     "chars": 588,
+     "text": "FLOW TIDE 1D 5D estimate sample data · Dec 21, 2026 Net call +$192M Net put -$42.5M 9:35 AM 10:10 AM 10:50 AM 11:25 AM 12:00 PM 12:35 PM 1:10 PM 1:45 PM 2:20 PM",
+     "failed": false
+    },
+    "odte-tracker": {
+     "chars": 939,
+     "text": "LIVE 0DTE TRACKER Live 0DTE Tracker · $SPX 0DTE · exp 2026-12-22 tick 2:45 AM ET flag at ≥ $5.0K notional Spot 7330.00 minimize Min size to flag 5 cons ≈ $5.0K ",
+     "failed": false
+    }
+   },
+   "chips": 114,
+   "chipBad": [],
+   "greenRed": [],
+   "times": [
+    "2:42 AM",
+    "2:32 AM",
+    "2:43 AM",
+    "2:40 AM",
+    "2:38 AM",
+    "2:34 AM",
+    "2:30 AM",
+    "2:29 AM",
+    "2:37 AM",
+    "2:27 AM",
+    "2:35 AM",
+    "2:26 AM"
+   ],
+   "structures": [
+    {
+     "label": "NVDA 150C · Jan 12 / Feb 5, 2027 · 1.2K each · inferred calendar · tier B",
+     "tier": "tier B",
+     "kind": "inferred calendar",
+     "face": "1"
+    },
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "SPY 715/730P · Dec 28, 2026 · 760 each · inferred vertical · tier B",
+     "tier": "tier B",
+     "kind": "inferred vertical",
+     "face": "1"
+    },
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B",
+     "kind": "inferred straddle",
+     "face": "1"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A",
+     "kind": "inferred vertical",
+     "face": "1"
+    }
+   ],
+   "activeFlow": [
+    {
+     "label": "SPY 740C/740P · Dec 24, 2026 · 1.5K each · inferred straddle · tier B",
+     "tier": "tier B"
+    },
+    {
+     "label": "SPY 750/765C · Dec 24, 2026 · 1.2K each · inferred vertical · tier A",
+     "tier": "tier A"
+    }
+   ],
+   "onScreen": null,
+   "copyBad": []
+  }
+ ],
+ "readsStats": {
+  "stats": {
+   "rows": 0,
+   "reads": 0,
+   "bytes": 12288,
+   "asOfMs": 1797925574787
+  }
+ }
+}

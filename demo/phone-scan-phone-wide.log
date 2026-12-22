@@ -1,0 +1,521 @@
+phone scan parts: W4
+PASS wide fit signals at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 45 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 49 texts
+PASS wide fit workspace at 390px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 59 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 152 texts
+PASS wide fit outlook at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 48 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 54 texts
+PASS wide fit chart at 390px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 65 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 388 texts
+PASS wide fit models at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 67 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 336 texts
+PASS wide fit models-week at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 69 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 353 texts
+PASS wide fit heatseeker at 390px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 42 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 70 texts
+PASS wide fit tradedesk at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 70 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 83 texts
+PASS wide fit regime at 390px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8% (at least 85%), empty margin 12 and 12 px, longest line 39 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 3, 120 texts
+PASS wide fit cosmos at 390px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8%, empty margin 12 and 12 px, longest line 73 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 155 texts
+PASS wide fit news at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8%, empty margin 12 and 12 px, longest line 62 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 24 texts
+PASS wide fit takefive at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 89%, empty margin 13 and 30 px, longest line 40 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 62 texts
+PASS wide fit edgelab at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8%, empty margin 12 and 12 px, longest line 67 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 205 texts
+PASS wide fit crypto at 390px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 93.8%, empty margin 12 and 12 px, longest line 73 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 116 texts
+PASS wide fit signals at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 41 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 85 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 50 texts
+PASS wide fit workspace at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (2 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 87 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 60 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 174 texts
+PASS wide fit outlook at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 32 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 94 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 54 texts
+PASS wide fit chart at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 167 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 161 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 466 texts
+PASS wide fit models at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 60 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 142 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 346 texts
+PASS wide fit models-week at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 59 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 142 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 359 texts
+PASS wide fit heatseeker at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 65 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 111 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+PASS wide fit tradedesk at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 163 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 75 texts
+PASS wide fit regime at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 56 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1% (at least 85%), empty margin 30 and 30 px, longest line 85 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 3, 121 texts
+PASS wide fit cosmos at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 8 (not gated), width used 94.1%, empty margin 30 and 30 px, longest line 197 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 161 texts
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+  small control text cosmos-tab-books <button> "BOOKS & SOURCES" 12px
+PASS wide fit news at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 35 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1%, empty margin 30 and 30 px, longest line 150 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 24 texts
+PASS wide fit takefive at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 33 (not gated here), controls with text under 13 px 0 (not gated), width used 92.4%, empty margin 31 and 47 px, longest line 102 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 62 texts
+PASS wide fit edgelab at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1%, empty margin 30 and 30 px, longest line 160 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 205 texts
+PASS wide fit crypto at 1024px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 37 (not gated here), controls with text under 13 px 0 (not gated), width used 94.1%, empty margin 30 and 30 px, longest line 160 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 116 texts
+PASS wide fit signals at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 85 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 50 texts
+PASS wide fit workspace at 834px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 59 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 82 texts
+PASS wide fit outlook at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 94 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 54 texts
+PASS wide fit chart at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 131 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 454 texts
+PASS wide fit models at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 126 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 337 texts
+PASS wide fit models-week at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 125 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 355 texts
+PASS wide fit heatseeker at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 103 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+PASS wide fit tradedesk at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 146 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 75 texts
+PASS wide fit regime at 834px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3% (at least 85%), empty margin 32 and 32 px, longest line 85 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 3, 120 texts
+PASS wide fit cosmos at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3%, empty margin 32 and 32 px, longest line 170 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 161 texts
+PASS wide fit news at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3%, empty margin 32 and 32 px, longest line 133 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 24 texts
+PASS wide fit takefive at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 90%, empty margin 33 and 50 px, longest line 73 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 62 texts
+PASS wide fit edgelab at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3%, empty margin 32 and 32 px, longest line 147 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 205 texts
+PASS wide fit crypto at 834px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 92.3%, empty margin 32 and 32 px, longest line 145 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 116 texts
+PASS wide fit signals at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 85 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 50 texts
+PASS wide fit workspace at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 0 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 30 texts
+PASS wide fit outlook at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 94 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 54 texts
+PASS wide fit chart at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 122 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 454 texts
+PASS wide fit models at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 114 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 337 texts
+PASS wide fit models-week at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 113 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 355 texts
+PASS wide fit heatseeker at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 99 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+PASS wide fit tradedesk at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 136 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 75 texts
+PASS wide fit regime at 768px: error cards 0, sideways scroll none, stray scrollers 0 (1 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7% (at least 85%), empty margin 32 and 32 px, longest line 85 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 3, 120 texts
+PASS wide fit cosmos at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7%, empty margin 32 and 32 px, longest line 153 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 160 texts
+PASS wide fit news at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7%, empty margin 32 and 32 px, longest line 119 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 24 texts
+PASS wide fit takefive at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 89.2%, empty margin 33 and 50 px, longest line 68 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 62 texts
+PASS wide fit edgelab at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7%, empty margin 32 and 32 px, longest line 133 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 205 texts
+PASS wide fit crypto at 768px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 0, controls with text under 13 px n/a (not gated), width used 91.7%, empty margin 32 and 32 px, longest line 136 characters (not gated under 1920 px), tab strip bar scrolls, ellipsis 0, 116 texts
+PASS wide fit signals at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 42 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 50 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit workspace at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (2 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 88 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 76 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 206 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit outlook at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 33 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 94 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 54 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit chart at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 168 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 168 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 466 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 61 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 142 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 349 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models-week at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 60 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 142 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 365 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit heatseeker at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 66 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 111 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit tradedesk at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 41 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 178 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 75 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit regime at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 57 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 3, 121 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit cosmos at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 35 (not gated here), controls with text under 13 px 9 (not gated), width used 94.1%, empty margin 38 and 37 px, longest line 230 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 161 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+PASS wide fit news at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 36 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1%, empty margin 38 and 37 px, longest line 163 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 24 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit takefive at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 1 (not gated), width used 92.7%, empty margin 39 and 54 px, longest line 107 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 62 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit edgelab at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 40 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1%, empty margin 38 and 37 px, longest line 202 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 205 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit crypto at 1280px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 94.1%, empty margin 38 and 37 px, longest line 191 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 116 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit signals at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 40 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 85 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 50 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit workspace at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (2 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 81 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 69 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 178 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit outlook at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 32 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 94 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 54 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit chart at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 165 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 168 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 466 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit models at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 59 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 142 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 346 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit models-week at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 58 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 142 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 362 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit heatseeker at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 51 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 111 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit tradedesk at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 178 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 75 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit regime at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 56 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9% (at least 85%), empty margin 30 and 30 px, longest line 85 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 3, 121 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit cosmos at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 8 (not gated), width used 94.9%, empty margin 30 and 30 px, longest line 218 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 161 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+  small control text cosmos-tab-books <button> "BOOKS & SOURCES" 12px
+PASS wide fit news at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9%, empty margin 30 and 30 px, longest line 163 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 24 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit takefive at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 33 (not gated here), controls with text under 13 px 0 (not gated), width used 93.4%, empty margin 31 and 47 px, longest line 107 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 62 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit edgelab at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 37 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9%, empty margin 30 and 30 px, longest line 185 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 205 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit crypto at 1180px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 38 (not gated here), controls with text under 13 px 0 (not gated), width used 94.9%, empty margin 30 and 30 px, longest line 177 characters (not gated under 1920 px), tab strip row scrolls, ellipsis 0, 143 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 32x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Open Take Five" 33x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+PASS wide fit signals at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 42 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 50 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit workspace at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (2 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 88 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 214 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit outlook at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 33 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 94 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 54 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit chart at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 168 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 168 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 466 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 61 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 154 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 349 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models-week at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 60 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 152 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 365 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit heatseeker at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 66 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 111 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit tradedesk at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 41 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 178 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 75 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit regime at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 57 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 3, 121 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit cosmos at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 35 (not gated here), controls with text under 13 px 9 (not gated), width used 94.8%, empty margin 38 and 37 px, longest line 255 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 161 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+PASS wide fit news at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 36 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8%, empty margin 38 and 37 px, longest line 163 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 24 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit takefive at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 1 (not gated), width used 93.5%, empty margin 39 and 54 px, longest line 107 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 62 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit edgelab at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 40 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8%, empty margin 38 and 37 px, longest line 224 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 205 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit crypto at 1440px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 94.8%, empty margin 38 and 37 px, longest line 191 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 143 texts
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit signals at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 41 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 50 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit workspace at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (2 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 88 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 194 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit outlook at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 33 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 94 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 54 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit chart at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 168 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 168 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 466 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 61 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 154 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 349 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit models-week at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 60 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 152 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 365 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit heatseeker at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 66 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 111 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit tradedesk at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 41 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 178 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 75 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit regime at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 57 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5% (at least 85%), empty margin 38 and 37 px, longest line 85 characters (not gated under 1920 px), tab strip row fits, ellipsis 3, 121 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit cosmos at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 35 (not gated here), controls with text under 13 px 9 (not gated), width used 94.5%, empty margin 38 and 37 px, longest line 249 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 161 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+PASS wide fit news at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 36 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5%, empty margin 38 and 37 px, longest line 163 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 24 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit takefive at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 34 (not gated here), controls with text under 13 px 1 (not gated), width used 93.2%, empty margin 39 and 54 px, longest line 107 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 62 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit edgelab at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 40 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5%, empty margin 38 and 37 px, longest line 216 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 205 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit crypto at 1366px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 94.5%, empty margin 38 and 37 px, longest line 191 characters (not gated under 1920 px), tab strip row fits, ellipsis 0, 143 texts
+  tap demo-strip-method <a> "METHOD & DISCLOSURES" 173x24
+  tap button-refresh <button> "Refresh" 104x24
+  tap schwab-status-pill <button> "SAMPLE DATA" 123x25
+  tap btn-take-five-fab <button> "Take 5" 81x24
+  tap link-method <a> "?" 30x33
+  tap button-alerts <button> "Alerts" 26x26
+  tap button-settings <button> "" 26x26
+  tap button-theme-toggle <button> "Toggle color theme" 26x26
+  small control text btn-take-five-fab <button> "Take 5" 11.25px
+PASS wide fit signals at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 42 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 85 characters (0 over 112), tab strip row fits, ellipsis 0, 50 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit workspace at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 88 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 103 characters (0 over 112), tab strip row fits, ellipsis 0, 229 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit outlook at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 33 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 94 characters (0 over 112), tab strip row fits, ellipsis 0, 54 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit chart at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 167 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 103 characters (0 over 112), tab strip row fits, ellipsis 0, 466 texts
+  shared row chart-flow-alerts beside chart-flow-whales: 577 and 618 px (0.93)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit models at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 61 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 104 characters (0 over 112), tab strip row fits, ellipsis 0, 349 texts
+  shared row models-record beside models-longer: 42 and 42 px (1)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit models-week at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 60 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 102 characters (0 over 112), tab strip row fits, ellipsis 0, 365 texts
+  shared row models-record beside models-longer: 42 and 42 px (1)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit heatseeker at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 65 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 96 characters (0 over 112), tab strip row fits, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit tradedesk at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 38 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 104 characters (0 over 112), tab strip row fits, ellipsis 0, 75 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit regime at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 57 (not gated here), controls with text under 13 px 1 (not gated), width used 95.6% (at least 85%), empty margin 43 and 42 px, longest line 85 characters (0 over 112), tab strip row fits, ellipsis 1, 121 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit cosmos at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 35 (not gated here), controls with text under 13 px 9 (not gated), width used 70.8%, empty margin 280 and 280 px, longest line 255 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 161 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+PASS wide fit news at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 36 (not gated here), controls with text under 13 px 1 (not gated), width used 70.8%, empty margin 280 and 280 px, longest line 163 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 24 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit takefive at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 29 (not gated here), controls with text under 13 px 1 (not gated), width used 69.8%, empty margin 281 and 299 px, longest line 107 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 62 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit edgelab at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 70.8%, empty margin 280 and 280 px, longest line 223 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 205 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit crypto at 1920px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 70.8%, empty margin 280 and 280 px, longest line 191 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 143 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit signals, every section open, at 1920px: 3 sections opened, page 6805 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 104 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit outlook, every section open, at 1920px: 0 sections opened, page 1356 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 94 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit chart, every section open, at 1920px: 7 sections opened, page 8390 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 106 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row chart-flow-alerts beside chart-flow-whales: 577 and 618 px (0.93)
+PASS wide fit models, every section open, at 1920px: 3 sections opened, page 7380 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 110 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row models-record beside models-longer: 1785 and 1423 px (0.8)
+PASS wide fit heatseeker, every section open, at 1920px: 4 sections opened, page 4526 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 96 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row heat-profile beside heat-sticky: 501 and 480 px (0.96)
+PASS wide fit tradedesk, every section open, at 1920px: 4 sections opened, page 8510 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 2 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 107 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row desk-odte-map beside desk-chart-levels: 895 and 851 px (0.95)
+  shared row desk-edge beside desk-sizer: 416 and 436 px (0.95)
+PASS wide fit regime, every section open, at 1920px: 3 sections opened, page 7126 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 110 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit collapsed card at 1920px: on Models the record and the longer views share a row before (true; 921 and 921 px of 1835); with the record collapsed its header is 1835 px wide and the longer views 1851 px, under it (true)
+PASS wide fit signals at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 42 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 85 characters (0 over 112), tab strip row fits, ellipsis 0, 50 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit workspace at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 117 (not gated here), controls with text under 13 px 1 (not gated), width used 96.7% (at least 85%), empty margin 43 and 42 px, longest line 103 characters (0 over 112), tab strip row fits, ellipsis 0, 342 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit outlook at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 33 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 94 characters (0 over 112), tab strip row fits, ellipsis 0, 54 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit chart at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 167 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 103 characters (0 over 112), tab strip row fits, ellipsis 0, 359 texts
+  shared row chart-flow-alerts beside chart-flow-whales: 577 and 618 px (0.93)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit models at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 61 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 104 characters (0 over 112), tab strip row fits, ellipsis 0, 349 texts
+  shared row models-record beside models-longer: 42 and 42 px (1)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit models-week at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), taps under 44 px 60 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 102 characters (0 over 112), tab strip row fits, ellipsis 0, 365 texts
+  shared row models-record beside models-longer: 42 and 42 px (1)
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit heatseeker at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 65 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 96 characters (0 over 112), tab strip row fits, ellipsis 0, 91 texts
+  ok Greek grid: sideways scroll 0 px, OI · Vol column past the box 0 px, Strike column 150 px
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit tradedesk at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 40 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 104 characters (0 over 112), tab strip row fits, ellipsis 0, 75 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit regime at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 57 (not gated here), controls with text under 13 px 1 (not gated), width used 93.6% (at least 85%), empty margin 83 and 82 px, longest line 85 characters (0 over 112), tab strip row fits, ellipsis 1, 121 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit cosmos at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 35 (not gated here), controls with text under 13 px 9 (not gated), width used 53.1%, empty margin 600 and 600 px, longest line 255 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 161 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+  small control text cosmos-tab-live <button> "LIVE SKY" 12px
+  small control text cosmos-tab-taxonomy <button> "SKY TAXONOMY" 12px
+  small control text cosmos-tab-academic <button> "ACADEMIC RESEARCH" 12px
+PASS wide fit news at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 36 (not gated here), controls with text under 13 px 1 (not gated), width used 53.1%, empty margin 600 and 600 px, longest line 163 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 24 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit takefive at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 29 (not gated here), controls with text under 13 px 1 (not gated), width used 52.3%, empty margin 601 and 619 px, longest line 107 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 62 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit edgelab at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 53.1%, empty margin 600 and 600 px, longest line 223 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 205 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit crypto at 2560px: error cards 0, sideways scroll none, stray scrollers 0 (0 meant), clipped 0, outside its card 0, starved 0, overlaps 0, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), taps under 44 px 39 (not gated here), controls with text under 13 px 1 (not gated), width used 53.1%, empty margin 600 and 600 px, longest line 191 characters (not gated: a reading tab, its page as wide as before), tab strip row fits, ellipsis 0, 143 texts
+  small control text btn-take-five-fab <button> "Take 5" 12.75px
+PASS wide fit signals, every section open, at 2560px: 3 sections opened, page 6786 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 104 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit outlook, every section open, at 2560px: 0 sections opened, page 1440 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 94 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit chart, every section open, at 2560px: 7 sections opened, page 8357 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 1 (0 taller than the window below their top), table rows out of line with their header 0, longest line 106 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row chart-flow-alerts beside chart-flow-whales: 577 and 618 px (0.93)
+  pinned block ticker-desk: 1304 px tall, top 119 px, 1440 px window (fits)
+PASS wide fit models, every section open, at 2560px: 3 sections opened, page 7232 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 110 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row models-record beside models-longer: 1706 and 1401 px (0.82)
+PASS wide fit heatseeker, every section open, at 2560px: 4 sections opened, page 4483 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 1 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 96 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row heat-profile beside heat-sticky: 501 and 480 px (0.96)
+PASS wide fit tradedesk, every section open, at 2560px: 4 sections opened, page 8375 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 2 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 107 characters (0 over 112); printed: clipped 0, outside its card 0
+  shared row desk-odte-map beside desk-chart-levels: 832 and 851 px (0.98)
+  shared row desk-edge beside desk-sizer: 396 and 412 px (0.96)
+PASS wide fit regime, every section open, at 2560px: 3 sections opened, page 7363 px tall, error cards 0, sideways scroll none, chart labels over 20 px 0, shared rows 0 (0 with the shorter card under 60% of the taller), pinned blocks 0 (0 taller than the window below their top), table rows out of line with their header 0, longest line 110 characters (0 over 112); printed: clipped 0, outside its card 0
+PASS wide fit safe area iPhone portrait (390 x 844, insets top 59 left 0 right 0 bottom 34): 23 env(safe-area-inset-*) values in the served styles and scripts given their px, 5 inside class names left alone (this browser has no override); signals: 84 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 704 px with the bar's top at 741 px, sideways scroll none; chart: 215 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 688 px with the bar's top at 741 px, sideways scroll none; heatseeker: 106 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 701 px with the bar's top at 741 px, sideways scroll none; takefive: 61 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 642 px with the bar's top at 741 px, sideways scroll none
+PASS wide fit safe area iPhone landscape (844 x 390, insets top 0 left 59 right 59 bottom 21): 23 env(safe-area-inset-*) values in the served styles and scripts given their px, 5 inside class names left alone (this browser has no override); signals: 94 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 260 px with the bar's top at 300 px, sideways scroll none; chart: 158 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 247 px with the bar's top at 300 px, sideways scroll none; heatseeker: 94 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 260 px with the bar's top at 300 px, sideways scroll none; takefive: 80 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 201 px with the bar's top at 300 px, sideways scroll none
+PASS wide fit safe area iPad portrait (834 x 1194, insets top 24 left 0 right 0 bottom 20): 23 env(safe-area-inset-*) values in the served styles and scripts given their px, 5 inside class names left alone (this browser has no override); signals: 183 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 1065 px with the bar's top at 1105 px, sideways scroll none; chart: 366 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 1052 px with the bar's top at 1105 px, sideways scroll none; heatseeker: 230 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 1065 px with the bar's top at 1105 px, sideways scroll none; takefive: 153 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 1006 px with the bar's top at 1105 px, sideways scroll none
+PASS wide fit safe area iPad landscape (1194 x 834, insets top 24 left 0 right 0 bottom 20): 23 env(safe-area-inset-*) values in the served styles and scripts given their px, 5 inside class names left alone (this browser has no override); signals: 171 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 801 px with the bar's top at 814 px, sideways scroll none; chart: 425 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 796 px with the bar's top at 814 px, sideways scroll none; heatseeker: 220 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 802 px with the bar's top at 814 px, sideways scroll none; takefive: 153 drawn, 0 outside the side insets, 0 pinned outside the top or bottom inset, last line ends at 744 px with the bar's top at 814 px, sideways scroll none
+wide fit table (findings / width used / smaller empty margin in px):
+| tab | 390 | 768 | 834 | 1024 | 1180 | 1280 | 1366 | 1440 | 1920 | 2560 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| signals | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| workspace | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 97% / 42 |
+| outlook | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| chart | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| models | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| models-week | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| heatseeker | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| tradedesk | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| regime | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 96% / 42 | ok / 94% / 82 |
+| cosmos | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 71% / 280 | ok / 53% / 600 |
+| news | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 71% / 280 | ok / 53% / 600 |
+| takefive | ok / 89% / 13 | ok / 89% / 33 | ok / 90% / 33 | ok / 92% / 31 | ok / 93% / 31 | ok / 93% / 39 | ok / 93% / 39 | ok / 94% / 39 | ok / 70% / 281 | ok / 52% / 601 |
+| edgelab | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 71% / 280 | ok / 53% / 600 |
+| crypto | ok / 94% / 12 | ok / 92% / 32 | ok / 92% / 32 | ok / 94% / 30 | ok / 95% / 30 | ok / 94% / 37 | ok / 95% / 37 | ok / 95% / 37 | ok / 71% / 280 | ok / 53% / 600 |
+wide fit, all tabs and widths: 140 of 140 tab-and-width rows measured, 0 with findings, 0 safe-area runs in error

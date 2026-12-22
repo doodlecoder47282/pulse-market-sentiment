@@ -1,0 +1,400 @@
+7:38:47 AM [express] GET /api/schwab/status 304 in 1ms
+7:38:47 AM [express] GET /api/health 200 in 0ms
+7:38:47 AM [express] GET /api/level-alerts 200 in 2ms
+7:38:47 AM [express] GET /api/quotes 304 in 1ms
+7:38:47 AM [express] GET /api/alerts 200 in 1ms
+7:38:48 AM [express] GET /api/regime/headline 200 in 225ms
+7:38:48 AM [express] GET /api/macro 304 in 1ms
+7:38:48 AM [express] GET /api/odte/into-close 304 in 1ms
+7:38:56 AM [express] GET /api/headline 200 in 3ms
+7:38:56 AM [express] GET /api/health 200 in 0ms
+7:38:56 AM [express] GET /api/layout/models 200 in 0ms
+7:38:56 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:38:56 AM [express] GET /api/models/engine 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:38:56 AM [express] GET /api/models/opening-read 200 in 1ms
+7:38:58 AM [express] GET /api/chain-audit 200 in 1803ms
+7:38:58 AM [express] GET /api/models 200 in 1828ms
+7:38:58 AM [express] GET /api/priced-paths 200 in 1ms
+7:38:58 AM [express] GET /api/stock-projection 200 in 1ms
+7:38:58 AM [express] GET /api/ohlc 200 in 3ms
+7:38:58 AM [express] GET /api/models/game-plan 200 in 0ms
+7:38:58 AM [express] GET /api/models/plan-scorecard 200 in 1ms
+7:38:58 AM [express] GET /api/backtest/levels 200 in 2ms
+7:38:58 AM [express] GET /api/models/fractal 200 in 1ms
+7:38:58 AM [express] GET /api/desk/level-record 200 in 1ms
+7:38:59 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:38:59 AM [express] GET /api/models/game-plan 200 in 0ms
+7:38:59 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:39:03 AM [express] GET /api/health 200 in 0ms
+7:39:03 AM [express] GET /api/regime/headline 200 in 291ms
+7:39:03 AM [express] GET /api/health 200 in 1ms
+7:39:03 AM [express] GET /api/quotes 200 in 1ms
+7:39:03 AM [express] GET /api/schwab/status 200 in 0ms
+7:39:03 AM [express] GET /api/level-alerts 200 in 1ms
+7:39:03 AM [express] GET /api/alerts 200 in 1ms
+7:39:03 AM [express] GET /api/macro 200 in 1ms
+7:39:03 AM [express] GET /api/odte/into-close 200 in 0ms
+7:39:03 AM [express] GET /api/odte/level-record 200 in 1ms
+7:39:03 AM [express] GET /api/trade-environment 200 in 0ms
+7:39:04 AM [express] GET /api/odte/map 200 in 90ms
+7:39:04 AM [express] GET /api/scoreboard 200 in 1ms
+7:39:04 AM [express] GET /api/regime 200 in 1ms
+7:39:04 AM [express] GET /api/snapshot 200 in 1ms
+7:39:04 AM [express] GET /api/watchlist 200 in 0ms
+7:39:04 AM [express] GET /api/econ-week 200 in 0ms
+7:39:04 AM [express] GET /api/headline 200 in 0ms
+7:39:04 AM [express] GET /api/health 200 in 0ms
+7:39:04 AM [express] GET /api/schwab/status 304 in 0ms
+7:39:04 AM [express] GET /api/regime/headline 200 in 252ms
+7:39:04 AM [express] GET /api/macro 304 in 0ms
+7:39:04 AM [express] GET /api/odte/into-close 304 in 0ms
+7:39:04 AM [express] GET /api/level-alerts 200 in 2ms
+7:39:04 AM [express] GET /api/quotes 304 in 0ms
+7:39:04 AM [express] GET /api/alerts 200 in 0ms
+7:39:12 AM [express] GET /api/headline 200 in 0ms
+7:39:12 AM [express] GET /api/priced-paths 200 in 10ms
+7:39:12 AM [express] GET /api/ohlc 200 in 1ms
+7:39:13 AM [express] GET /api/stock-projection 200 in 578ms
+7:39:13 AM [express] GET /api/health 200 in 0ms
+7:39:13 AM [express] GET /api/layout/models 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[signedTickVolume] computeOfiTrend: bars=389 cum=-6355731 slope15m=431819 slope5m=337959 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=390 last3=MIXED strongCount15m=14 strongDir=BALANCED
+7:39:13 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:39:13 AM [express] GET /api/models/opening-read 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:39:13 AM [express] GET /api/models 200 in 66ms
+7:39:13 AM [express] GET /api/chain-audit 200 in 1ms
+7:39:13 AM [express] GET /api/models/engine 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:39:14 AM [express] GET /api/models/game-plan 200 in 255ms
+7:39:14 AM [express] GET /api/models/horizon-board 200 in 778ms
+7:39:14 AM [express] GET /api/backtest/levels 200 in 2ms
+7:39:14 AM [express] GET /api/models/fractal 200 in 1ms
+7:39:14 AM [express] GET /api/desk/level-record 200 in 0ms
+7:39:14 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:39:14 AM [express] GET /api/models/game-plan 200 in 0ms
+7:39:14 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:39:18 AM [express] GET /api/health 200 in 0ms
+7:39:19 AM [express] GET /api/regime/headline 200 in 293ms
+7:39:19 AM [express] GET /api/health 200 in 0ms
+7:39:19 AM [express] GET /api/quotes 200 in 1ms
+7:39:19 AM [express] GET /api/schwab/status 200 in 0ms
+7:39:19 AM [express] GET /api/level-alerts 200 in 1ms
+7:39:19 AM [express] GET /api/alerts 200 in 0ms
+7:39:19 AM [express] GET /api/macro 200 in 0ms
+7:39:19 AM [express] GET /api/odte/into-close 200 in 1ms
+7:39:19 AM [express] GET /api/odte/level-record 200 in 0ms
+7:39:19 AM [express] GET /api/econ-week 200 in 0ms
+7:39:19 AM [express] GET /api/trade-environment 200 in 0ms
+7:39:19 AM [express] GET /api/odte/map 200 in 95ms
+7:39:19 AM [express] GET /api/scoreboard 200 in 1ms
+7:39:19 AM [express] GET /api/regime 200 in 1ms
+7:39:19 AM [express] GET /api/headline 200 in 3ms
+7:39:19 AM [express] GET /api/watchlist 200 in 1ms
+7:39:20 AM [express] GET /api/snapshot 200 in 736ms
+7:39:20 AM [express] GET /api/health 200 in 0ms
+7:39:20 AM [express] GET /api/quotes 304 in 1ms
+7:39:20 AM [express] GET /api/schwab/status 304 in 0ms
+7:39:20 AM [express] GET /api/regime/headline 200 in 241ms
+7:39:28 AM [express] GET /api/headline 200 in 4ms
+7:39:29 AM [express] GET /api/health 200 in 0ms
+7:39:29 AM [express] GET /api/layout/models 200 in 0ms
+7:39:29 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:39:29 AM [express] GET /api/models/engine 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:39:30 AM [express] GET /api/chain-audit 200 in 1905ms
+7:39:31 AM [express] GET /api/models 200 in 1859ms
+7:39:31 AM [express] GET /api/models/plan-scorecard 200 in 1ms
+7:39:31 AM [express] GET /api/ohlc 200 in 4ms
+7:39:31 AM [express] GET /api/models/opening-read 200 in 0ms
+7:39:31 AM [express] GET /api/models/game-plan 200 in 0ms
+7:39:31 AM [express] GET /api/priced-paths 200 in 1ms
+7:39:31 AM [express] GET /api/stock-projection 200 in 0ms
+7:39:31 AM [express] GET /api/backtest/levels 200 in 2ms
+7:39:31 AM [express] GET /api/models/fractal 200 in 1ms
+7:39:31 AM [express] GET /api/desk/level-record 200 in 1ms
+7:39:31 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:39:31 AM [express] GET /api/models/game-plan 200 in 1ms
+7:39:31 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:39:35 AM [express] GET /api/health 200 in 0ms
+7:39:36 AM [express] GET /api/regime/headline 200 in 298ms
+7:39:36 AM [express] GET /api/health 200 in 0ms
+7:39:36 AM [express] GET /api/quotes 200 in 1ms
+7:39:36 AM [express] GET /api/schwab/status 200 in 0ms
+7:39:36 AM [express] GET /api/level-alerts 200 in 1ms
+7:39:36 AM [express] GET /api/alerts 200 in 1ms
+7:39:36 AM [express] GET /api/macro 200 in 1ms
+7:39:36 AM [express] GET /api/scoreboard 200 in 0ms
+7:39:36 AM [express] GET /api/odte/into-close 200 in 0ms
+7:39:36 AM [express] GET /api/odte/level-record 200 in 1ms
+7:39:36 AM [express] GET /api/econ-week 200 in 0ms
+7:39:36 AM [express] GET /api/trade-environment 200 in 172ms
+7:39:36 AM [express] GET /api/regime 200 in 0ms
+7:39:36 AM [express] GET /api/snapshot 200 in 0ms
+7:39:36 AM [express] GET /api/watchlist 200 in 0ms
+7:39:36 AM [express] GET /api/headline 200 in 0ms
+7:39:36 AM [express] GET /api/odte/map 200 in 224ms
+7:39:36 AM [express] GET /api/regime/headline 200 in 280ms
+7:39:36 AM [express] GET /api/health 200 in 1ms
+7:39:36 AM [express] GET /api/schwab/status 304 in 0ms
+7:39:36 AM [express] GET /api/level-alerts 200 in 1ms
+7:39:36 AM [express] GET /api/quotes 304 in 1ms
+7:39:36 AM [express] GET /api/alerts 200 in 1ms
+7:39:36 AM [express] GET /api/macro 304 in 0ms
+7:39:45 AM [express] GET /api/headline 200 in 1ms
+7:39:45 AM [express] GET /api/health 200 in 0ms
+7:39:45 AM [express] GET /api/layout/models 200 in 1ms
+7:39:45 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:39:45 AM [express] GET /api/models/engine 200 in 1ms
+7:39:45 AM [express] GET /api/chain-audit 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[sdZones] detectSDZones: 4 live zones (390 candles)
+[signedTickVolume] computeOfiTrend: bars=389 cum=-6355731 slope15m=431819 slope5m=337959 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=390 last3=MIXED strongCount15m=14 strongDir=BALANCED
+7:39:45 AM [express] GET /api/models 200 in 34ms
+7:39:45 AM [express] GET /api/priced-paths 200 in 0ms
+7:39:45 AM [express] GET /api/models/game-plan 200 in 0ms
+7:39:45 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:39:45 AM [express] GET /api/ohlc 200 in 1ms
+7:39:45 AM [express] GET /api/models/opening-read 200 in 83ms
+7:39:45 AM [express] GET /api/stock-projection 200 in 1ms
+7:39:45 AM [express] GET /api/backtest/levels 200 in 1ms
+7:39:45 AM [express] GET /api/models/fractal 200 in 1ms
+7:39:45 AM [express] GET /api/desk/level-record 200 in 0ms
+7:39:46 AM [express] GET /api/models/history 200 in 1ms
+7:39:50 AM [express] GET /api/health 200 in 0ms
+7:39:50 AM [express] GET /api/regime/headline 200 in 235ms
+7:39:50 AM [express] GET /api/health 200 in 0ms
+7:39:50 AM [express] GET /api/quotes 200 in 0ms
+7:39:50 AM [express] GET /api/schwab/status 200 in 0ms
+7:39:50 AM [express] GET /api/level-alerts 200 in 2ms
+7:39:50 AM [express] GET /api/alerts 200 in 1ms
+7:39:50 AM [express] GET /api/macro 200 in 1ms
+7:39:50 AM [express] GET /api/odte/into-close 200 in 1ms
+7:39:50 AM [express] GET /api/trade-environment 200 in 1ms
+7:39:50 AM [express] GET /api/odte/level-record 200 in 1ms
+7:39:50 AM [express] GET /api/econ-week 200 in 0ms
+7:39:50 AM [express] GET /api/scoreboard 200 in 0ms
+7:39:50 AM [express] GET /api/regime 200 in 1ms
+7:39:50 AM [express] GET /api/snapshot 200 in 1ms
+7:39:50 AM [express] GET /api/odte/map 200 in 83ms
+7:39:50 AM [express] GET /api/watchlist 200 in 1ms
+7:39:50 AM [express] GET /api/schwab/status 304 in 1ms
+7:39:50 AM [express] GET /api/headline 200 in 3ms
+7:39:50 AM [express] GET /api/health 200 in 0ms
+7:39:50 AM [express] GET /api/regime/headline 200 in 283ms
+7:39:50 AM [express] GET /api/quotes 304 in 1ms
+7:39:50 AM [express] GET /api/alerts 200 in 1ms
+7:39:50 AM [express] GET /api/level-alerts 200 in 2ms
+7:39:59 AM [express] GET /api/headline 200 in 3ms
+7:39:59 AM [express] GET /api/health 200 in 0ms
+7:39:59 AM [express] GET /api/layout/models 200 in 2ms
+7:39:59 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:39:59 AM [express] GET /api/models/engine 200 in 0ms
+7:39:59 AM [express] GET /api/chain-audit 200 in 2ms
+7:39:59 AM [express] GET /api/models/plan-scorecard 200 in 1ms
+7:39:59 AM [express] GET /api/models/game-plan 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:39:59 AM [express] GET /api/models/opening-read 200 in 1ms
+7:39:59 AM [express] GET /api/models 200 in 25ms
+7:39:59 AM [express] GET /api/ohlc 200 in 4ms
+7:39:59 AM [express] GET /api/stock-projection 200 in 0ms
+7:39:59 AM [express] GET /api/priced-paths 200 in 1ms
+7:39:59 AM [express] GET /api/backtest/levels 200 in 1ms
+7:39:59 AM [express] GET /api/models/fractal 200 in 1ms
+7:39:59 AM [express] GET /api/desk/level-record 200 in 0ms
+7:40:00 AM [express] GET /api/models/history 200 in 0ms
+7:40:02 AM [express] GET /api/health 200 in 0ms
+7:40:03 AM [express] GET /api/regime/headline 200 in 282ms
+7:40:03 AM [express] GET /api/health 200 in 0ms
+7:40:03 AM [express] GET /api/quotes 200 in 1ms
+7:40:03 AM [express] GET /api/schwab/status 200 in 0ms
+7:40:03 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:03 AM [express] GET /api/alerts 200 in 1ms
+7:40:03 AM [express] GET /api/macro 200 in 1ms
+7:40:03 AM [express] GET /api/odte/into-close 200 in 1ms
+7:40:03 AM [express] GET /api/trade-environment 200 in 1ms
+7:40:03 AM [express] GET /api/odte/map 200 in 102ms
+7:40:03 AM [express] GET /api/regime 200 in 1ms
+7:40:03 AM [express] GET /api/scoreboard 200 in 1ms
+7:40:03 AM [express] GET /api/snapshot 200 in 1ms
+7:40:03 AM [express] GET /api/odte/level-record 200 in 0ms
+7:40:03 AM [express] GET /api/econ-week 200 in 0ms
+7:40:03 AM [express] GET /api/headline 200 in 0ms
+7:40:03 AM [express] GET /api/watchlist 200 in 1ms
+7:40:03 AM [express] GET /api/regime/headline 200 in 234ms
+7:40:03 AM [express] GET /api/quotes 200 in 1ms
+7:40:03 AM [express] GET /api/alerts 200 in 1ms
+7:40:03 AM [express] GET /api/schwab/status 200 in 1ms
+7:40:03 AM [express] GET /api/health 200 in 0ms
+7:40:03 AM [express] GET /api/level-alerts 200 in 2ms
+7:40:12 AM [express] GET /api/headline 200 in 0ms
+7:40:12 AM [express] GET /api/health 200 in 1ms
+7:40:12 AM [express] GET /api/layout/models 200 in 1ms
+7:40:12 AM [express] GET /api/models/horizon-board 200 in 1ms
+7:40:12 AM [express] GET /api/models/engine 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:40:13 AM [express] GET /api/chain-audit 200 in 1864ms
+7:40:14 AM [express] GET /api/models 200 in 1831ms
+7:40:14 AM [express] GET /api/priced-paths 200 in 1ms
+7:40:14 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:40:14 AM [express] GET /api/ohlc 200 in 0ms
+7:40:14 AM [express] GET /api/models/opening-read 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:40:14 AM [express] GET /api/backtest/levels 200 in 1ms
+7:40:14 AM [express] GET /api/models/fractal 200 in 1ms
+7:40:14 AM [express] GET /api/models/game-plan 200 in 584ms
+7:40:15 AM [express] GET /api/stock-projection 200 in 749ms
+7:40:18 AM [express] GET /api/health 200 in 1ms
+7:40:18 AM [express] GET /api/health 200 in 0ms
+7:40:18 AM [express] GET /api/regime/headline 200 in 284ms
+7:40:18 AM [express] GET /api/alerts 200 in 0ms
+7:40:18 AM [express] GET /api/quotes 200 in 1ms
+7:40:18 AM [express] GET /api/schwab/status 200 in 1ms
+7:40:18 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:18 AM [express] GET /api/macro 200 in 1ms
+7:40:18 AM [express] GET /api/odte/into-close 200 in 1ms
+7:40:18 AM [express] GET /api/trade-environment 200 in 0ms
+7:40:18 AM [express] GET /api/odte/map 200 in 88ms
+7:40:18 AM [express] GET /api/scoreboard 200 in 1ms
+7:40:18 AM [express] GET /api/regime 200 in 1ms
+7:40:18 AM [express] GET /api/snapshot 200 in 1ms
+7:40:18 AM [express] GET /api/odte/level-record 200 in 0ms
+7:40:18 AM [express] GET /api/econ-week 200 in 1ms
+7:40:18 AM [express] GET /api/schwab/status 200 in 0ms
+7:40:18 AM [express] GET /api/health 200 in 0ms
+7:40:18 AM [express] GET /api/watchlist 200 in 0ms
+7:40:19 AM [express] GET /api/regime/headline 200 in 236ms
+7:40:19 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:19 AM [express] GET /api/macro 200 in 0ms
+7:40:19 AM [express] GET /api/headline 200 in 2ms
+7:40:19 AM [express] GET /api/quotes 200 in 0ms
+7:40:19 AM [express] GET /api/alerts 200 in 0ms
+7:40:27 AM [express] GET /api/headline 200 in 2ms
+7:40:27 AM [express] GET /api/health 200 in 1ms
+7:40:27 AM [express] GET /api/layout/models 200 in 0ms
+7:40:27 AM [express] GET /api/models/horizon-board 200 in 0ms
+7:40:27 AM [express] GET /api/models/engine 200 in 0ms
+7:40:27 AM [express] GET /api/chain-audit 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[signedTickVolume] computeOfiTrend: bars=389 cum=-6355731 slope15m=431819 slope5m=337959 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=390 last3=MIXED strongCount15m=14 strongDir=BALANCED
+7:40:27 AM [express] GET /api/models/opening-read 200 in 1ms
+7:40:28 AM [express] GET /api/priced-paths 200 in 1ms
+7:40:28 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:40:28 AM [express] GET /api/ohlc 200 in 4ms
+7:40:28 AM [express] GET /api/stock-projection 200 in 0ms
+7:40:28 AM [express] GET /api/models/game-plan 200 in 0ms
+7:40:28 AM [express] GET /api/models 200 in 878ms
+7:40:28 AM [express] GET /api/backtest/levels 200 in 1ms
+7:40:28 AM [express] GET /api/models/fractal 200 in 3ms
+7:40:32 AM [express] GET /api/health 200 in 1ms
+7:40:32 AM [express] GET /api/regime/headline 200 in 230ms
+7:40:32 AM [express] GET /api/health 200 in 0ms
+7:40:32 AM [express] GET /api/quotes 200 in 1ms
+7:40:32 AM [express] GET /api/schwab/status 200 in 0ms
+7:40:32 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:32 AM [express] GET /api/macro 200 in 1ms
+7:40:32 AM [express] GET /api/odte/into-close 200 in 1ms
+7:40:32 AM [express] GET /api/alerts 200 in 1ms
+7:40:32 AM [express] GET /api/trade-environment 200 in 0ms
+7:40:33 AM [express] GET /api/odte/map 200 in 98ms
+7:40:33 AM [express] GET /api/scoreboard 200 in 1ms
+7:40:33 AM [express] GET /api/econ-week 200 in 0ms
+7:40:33 AM [express] GET /api/watchlist 200 in 1ms
+7:40:33 AM [express] GET /api/regime 200 in 0ms
+7:40:33 AM [express] GET /api/snapshot 200 in 0ms
+7:40:33 AM [express] GET /api/odte/level-record 200 in 1ms
+7:40:33 AM [express] GET /api/headline 200 in 0ms
+7:40:33 AM [express] GET /api/schwab/status 200 in 1ms
+7:40:33 AM [express] GET /api/regime/headline 200 in 245ms
+7:40:33 AM [express] GET /api/quotes 200 in 0ms
+7:40:33 AM [express] GET /api/alerts 200 in 0ms
+7:40:33 AM [express] GET /api/health 200 in 0ms
+7:40:33 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:33 AM [express] GET /api/macro 200 in 1ms
+7:40:33 AM [express] GET /api/odte/into-close 200 in 0ms
+7:40:41 AM [express] GET /api/headline 200 in 1ms
+7:40:42 AM [express] GET /api/health 200 in 0ms
+7:40:42 AM [express] GET /api/layout/models 200 in 0ms
+7:40:42 AM [express] GET /api/models/horizon-board 200 in 0ms
+7:40:42 AM [express] GET /api/models/engine 200 in 1ms
+7:40:42 AM [express] GET /api/chain-audit 200 in 2ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+7:40:42 AM [express] GET /api/models 200 in 20ms
+7:40:42 AM [express] GET /api/ohlc 200 in 1ms
+7:40:42 AM [express] GET /api/models/opening-read 200 in 1ms
+7:40:42 AM [express] GET /api/models/game-plan 200 in 3ms
+7:40:42 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+7:40:42 AM [express] GET /api/priced-paths 200 in 1ms
+7:40:42 AM [express] GET /api/stock-projection 200 in 1ms
+7:40:42 AM [express] GET /api/backtest/levels 200 in 1ms
+7:40:42 AM [express] GET /api/models/fractal 200 in 1ms
+7:40:42 AM [express] GET /api/desk/level-record 200 in 1ms
+7:40:46 AM [express] GET /api/health 200 in 0ms
+7:40:46 AM [express] GET /api/regime/headline 200 in 223ms
+7:40:46 AM [express] GET /api/health 200 in 1ms
+7:40:46 AM [express] GET /api/quotes 200 in 1ms
+7:40:46 AM [express] GET /api/schwab/status 200 in 0ms
+7:40:46 AM [express] GET /api/level-alerts 200 in 2ms
+7:40:46 AM [express] GET /api/alerts 200 in 1ms
+7:40:46 AM [express] GET /api/macro 200 in 1ms
+7:40:46 AM [express] GET /api/odte/into-close 200 in 0ms
+7:40:46 AM [express] GET /api/odte/level-record 200 in 1ms
+7:40:46 AM [express] GET /api/econ-week 200 in 0ms
+7:40:47 AM [express] GET /api/odte/map 200 in 100ms
+7:40:47 AM [express] GET /api/scoreboard 200 in 1ms
+7:40:47 AM [express] GET /api/regime 200 in 1ms
+7:40:47 AM [express] GET /api/headline 200 in 3ms
+7:40:47 AM [express] GET /api/snapshot 200 in 1ms
+7:40:47 AM [express] GET /api/watchlist 200 in 0ms
+7:40:47 AM [express] GET /api/trade-environment 200 in 290ms
+7:40:47 AM [express] GET /api/schwab/status 200 in 1ms
+7:40:47 AM [express] GET /api/health 200 in 1ms
+7:40:47 AM [express] GET /api/alerts 200 in 1ms
+7:40:47 AM [express] GET /api/quotes 200 in 1ms
+7:40:47 AM [express] GET /api/regime/headline 200 in 272ms
+7:40:47 AM [express] GET /api/macro 200 in 1ms
+7:40:47 AM [express] GET /api/odte/into-close 200 in 1ms
+7:40:47 AM [express] GET /api/odte/level-record 200 in 1ms
+7:40:47 AM [express] GET /api/econ-week 200 in 0ms
+7:40:47 AM [express] GET /api/level-alerts 200 in 1ms
+7:40:56 AM [express] GET /api/headline 200 in 2ms
+7:40:56 AM [express] GET /api/health 200 in 1ms
+7:40:56 AM [express] GET /api/layout/models 200 in 0ms
+7:40:56 AM [express] GET /api/models/horizon-board 200 in 3ms
+7:40:56 AM [express] GET /api/models/engine 200 in 0ms
+7:40:58 AM [express] GET /api/chain-audit 200 in 2106ms
+7:40:58 AM [express] GET /api/models/game-plan 200 in 1ms
+7:40:58 AM [express] GET /api/priced-paths 200 in 1ms
+7:40:58 AM [express] GET /api/models/plan-scorecard 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7446.1 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[sdZones] detectSDZones: 4 live zones (390 candles)
+[signedTickVolume] computeOfiTrend: bars=389 cum=-6355731 slope15m=431819 slope5m=337959 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=390 last3=MIXED strongCount15m=14 strongDir=BALANCED
+7:40:58 AM [express] GET /api/models 200 in 68ms
+7:40:58 AM [express] GET /api/models/opening-read 200 in 126ms
+7:40:58 AM [express] GET /api/stock-projection 200 in 0ms
+7:40:58 AM [express] GET /api/ohlc 200 in 6ms
+7:40:58 AM [express] GET /api/backtest/levels 200 in 1ms
+7:40:58 AM [express] GET /api/models/fractal 200 in 1ms

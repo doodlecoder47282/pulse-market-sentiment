@@ -1,0 +1,97 @@
+phone scan parts: W3
+PASS base against head: digits of one width on both builds while measured
+PASS customize chart copy for AI at 390px: 728 words copied from the cards drawn; button in the toolbar while Active Flow is collapsed true; the collapsed and the hidden card named, no read of either copied
+  not read: - Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab
+  not read: - Contract chart: hidden in Customize on this tab
+PASS customize chart at 390px: default as before (order watchlist, chart-price, chart-active-flow, chart-insiders, chart-market, chart-ticker, net-premium, contract-chart; 0 difference(s) from the base build; rail above it, Net premium and the Contract chart stacked true; Copy for AI above Active Flow true); swipe off while customizing true; moved true; collapsed chart-active-flow true (89 px), header with Expand true (89x44); hid contract-chart true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  rail     before 12+366 x 447, now 12+366 x 447
+  symbol   before 25+42 x 32, now 25+42 x 32
+  chart    before 25+340 x 499, now 25+340 x 499
+  copy     before 256+109 x 44, now 256+109 x 44
+  flow     before 25+340 x 3161, now 25+340 x 3161
+  insiders before 25+340 x 185, now 25+340 x 185
+  market   before 12+366 x 58, now 12+366 x 58
+  desk     before 12+366 x 4135, now 12+366 x 4135
+  premium  before 12+366 x 611, now 12+366 x 611
+  contract before 12+366 x 1129, now 12+366 x 1129
+  ok     6 words [widgets-toolbar-chart] demo: not saved Reset Image Done
+  ok     3 words [widget-controls-watchlist] Watchlist from Chart
+  ok     5 words [widget-controls-chart-price] Chart with overlays from Chart
+  ok     4 words [widget-controls-chart-active-flow] Active flow from Chart
+  ok     4 words [widget-controls-chart-insiders] Insider filings from Chart
+  ok     5 words [widget-controls-chart-market] The wider market from Chart
+  ok     4 words [widget-controls-chart-ticker] One ticker from Chart
+  ok     4 words [widget-controls-net-premium] Net premium from Chart
+  ok     4 words [widget-controls-contract-chart] Contract chart from Chart
+  list   4 words [widgets-addbox-chart] Add widget from anywhere
+  ok     5 words [widget-controls-chart-active-flow] Active flow from Chart , collapsed
+  list 290 words [widgets-addbox-chart] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-chart] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-chart-active-flow] Active flow Expand
+PASS customize chart copy for AI at 1024px: 728 words copied from the cards drawn; button in the toolbar while Active Flow is collapsed true; the collapsed and the hidden card named, no read of either copied
+  not read: - Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab
+  not read: - Contract chart: hidden in Customize on this tab
+PASS customize chart at 1024px: default as before (order watchlist, chart-price, chart-active-flow, chart-insiders, chart-market, chart-ticker, net-premium, contract-chart; 0 difference(s) from the base build; rail beside the column, Net premium and the Contract chart stacked true; Copy for AI above Active Flow true); swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed chart-active-flow true (56 px), header with Expand true (92x24); hid contract-chart true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  rail     before 30+220 x 3678, now 30+220 x 3678
+  symbol   before 281+40 x 30, now 281+40 x 30
+  chart    before 281+697 x 500, now 281+697 x 500
+  copy     before 868+110 x 24, now 868+110 x 24
+  flow     before 281+697 x 2342, now 281+697 x 2342
+  insiders before 281+697 x 145, now 281+697 x 145
+  market   before 30+964 x 39, now 30+964 x 39
+  desk     before 30+964 x 2769, now 30+964 x 2769
+  premium  before 30+964 x 544, now 30+964 x 544
+  contract before 30+964 x 893, now 30+964 x 893
+  ok     6 words [widgets-toolbar-chart] demo: not saved Reset Image Done
+  ok     3 words [widget-controls-watchlist] Watchlist from Chart
+  ok     5 words [widget-controls-chart-price] Chart with overlays from Chart
+  ok     4 words [widget-controls-chart-active-flow] Active flow from Chart
+  ok     4 words [widget-controls-chart-insiders] Insider filings from Chart
+  ok     5 words [widget-controls-chart-market] The wider market from Chart
+  ok     4 words [widget-controls-chart-ticker] One ticker from Chart
+  ok     4 words [widget-controls-net-premium] Net premium from Chart
+  ok     4 words [widget-controls-contract-chart] Contract chart from Chart
+  list   4 words [widgets-addbox-chart] Add widget from anywhere
+  ok     5 words [widget-controls-chart-active-flow] Active flow from Chart , collapsed
+  list 290 words [widgets-addbox-chart] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-chart] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-chart-active-flow] Active flow Expand
+PASS customize chart copy for AI at 1920px: 728 words copied from the cards drawn; button in the toolbar while Active Flow is collapsed true; the collapsed and the hidden card named, no read of either copied
+  not read: - Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels): collapsed to its header in Customize on this tab
+  not read: - Contract chart: hidden in Customize on this tab
+PASS customize chart at 1920px: default as before (order watchlist, chart-price, chart-active-flow, chart-insiders, chart-market, chart-ticker, net-premium, contract-chart; 0 difference(s) from the base build; rail beside the column, Net premium and the Contract chart side by side true; Copy for AI above Active Flow true); swipe off while customizing true; moved true; collapsed chart-active-flow true (64 px), header with Expand true (98x24); hid contract-chart true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  rail     before 43+220 x 2710, now 43+220 x 2710
+  symbol   before 298+45 x 34, now 298+45 x 34
+  chart    before 298+1562 x 503, now 298+1562 x 503
+  copy     before 1744+116 x 24, now 1744+116 x 24
+  flow     before 298+1562 x 1497, now 298+1562 x 1497
+  insiders before 298+1562 x 152, now 298+1562 x 152
+  market   before 43+1835 x 42, now 43+1835 x 42
+  desk     before 43+1835 x 1541, now 43+1835 x 1541
+  premium  before 1154+724 x 557, now 1154+724 x 557
+  contract before 1154+724 x 967, now 1154+724 x 967
+  ok     6 words [widgets-toolbar-chart] demo: not saved Reset Image Done
+  ok     3 words [widget-controls-watchlist] Watchlist from Chart
+  ok     5 words [widget-controls-chart-price] Chart with overlays from Chart
+  ok     4 words [widget-controls-chart-active-flow] Active flow from Chart
+  ok     4 words [widget-controls-chart-insiders] Insider filings from Chart
+  ok     5 words [widget-controls-chart-market] The wider market from Chart
+  ok     4 words [widget-controls-chart-ticker] One ticker from Chart
+  ok     4 words [widget-controls-net-premium] Net premium from Chart
+  ok     4 words [widget-controls-contract-chart] Contract chart from Chart
+  list   4 words [widgets-addbox-chart] Add widget from anywhere
+  ok     5 words [widget-controls-chart-active-flow] Active flow from Chart , collapsed
+  list 290 words [widgets-addbox-chart] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     5 words [widgets-toolbar-chart] demo: not saved Image Customize
+  ok     3 words [widget-collapsed-chart-active-flow] Active flow Expand
+PASS customize chart add to a board at 390px: chart-active-flow: "Active flow is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 11 words), the Workspace opened on bmxyecwtb with 1 chart-active-flow panel(s), drawn there true, controls under 44 px 0, banned false, overflowX 0
+PASS customize chart add to a board at 1024px: chart-price: "Chart with overlays is on GEX Sniper for this visit. Demo: boards are not saved.Open on Workspace" (17 words; menu 11 words), the Workspace opened on preset-gex-sniper with 1 chart-price panel(s), drawn there true, controls under 44 px 0, banned false, overflowX 0
+PASS customize chart add to a board at 1920px: chart-insiders: "Insider filings is on Flow for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-flow with 1 chart-insiders panel(s), drawn there true, controls under 44 px 0, banned false, overflowX 0
+PASS customize chart overlays after collapse at 390px: before 6 markers and 4 level labels; collapsed: chart not mounted true, header true, candle reads while collapsed 0 over 11 s with a focus event (drawn: 1 on the focus refetch); expanded: 6 markers and 4 level labels inside the plot; fixtures applied
+PASS customize chart overlays after collapse at 1024px: before 6 markers and 6 level labels; collapsed: chart not mounted true, header true, candle reads while collapsed 0 over 11 s with a focus event (drawn: 1 on the focus refetch); expanded: 6 markers and 6 level labels inside the plot; fixtures applied
+PASS customize chart overlays after collapse at 1920px: before 6 markers and 6 level labels; collapsed: chart not mounted true, header true, candle reads while collapsed 0 over 11 s with a focus event (drawn: 1 on the focus refetch); expanded: 6 markers and 6 level labels inside the plot; fixtures applied
+PASS customize chart keeps card state at 1024px: after Customize on and Done, the same 7 of 7 card elements; Greeks view true, 5D true, 15m true, contract kept, typed ticker "QQQ"
+PASS customize outlook keeps card state at 1024px: 6 of 6 Outlook card elements the same after Customize on and Done
+PASS customize chart panels off the tab at 1024px: Net premium on Outlook's stack drawn as its own panel true (the Chart tab's desk-premium card 0), its Copy for AI says "Tab: Outlook · Net premium SPY."
+PASS customize chart flow row on a collapsed card at 1024px: collapsed before true, expanded by the row's action true, the row's contract shown true (SPY261223C00743000), on screen true, save "demo: not saved"
+PASS customize chart flow row on a hidden card at 1024px: "Net premium is hidden on the Chart tab. Turn it on in Customize." (13 words), Net premium still hidden true, overflowX 0

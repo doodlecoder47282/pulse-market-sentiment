@@ -1,0 +1,404 @@
+[
+ {
+  "label": "chart overlays at 390px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 52.7,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 52.7,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 135.7,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 187.7,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 215.3,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 239.6,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 64,
+     "y": 110,
+     "w": 128,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 64,
+     "y": 55,
+     "w": 129,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23"
+    }
+   ],
+   "flowDropped": 4,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 80,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 257,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 218,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 2,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 270,
+    "h": 432
+   },
+   "contW": 322,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 44,
+    "w": 120,
+    "right": 145,
+    "vw": 390
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange volume",
+    "h": 44,
+    "w": 208,
+    "right": 359,
+    "vw": 390
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab off-exchange trades",
+    "h": 44,
+    "w": 214,
+    "right": 239,
+    "vw": 390
+   }
+  ],
+  "bad": []
+ },
+ {
+  "label": "chart overlays at 1232px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 165.1,
+     "y": 139.1,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 165.1,
+     "y": 124.1,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 422.4,
+     "y": 183.5,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 583.1,
+     "y": 199.6,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 668.9,
+     "y": 202.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 743.9,
+     "y": 239.2,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797867961000",
+     "x": 176,
+     "y": 110,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 740P Dec 23, whale alert"
+    },
+    {
+     "key": "flow:902:1797867962000",
+     "x": 176,
+     "y": 75,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 745C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:904:1797875164000",
+     "x": 433,
+     "y": 154,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 747C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:906:1797879666000",
+     "x": 594,
+     "y": 131,
+     "w": 203,
+     "h": 18,
+     "text": "$4.4M 749C Dec 23, whale alert"
+    },
+    {
+     "key": "flow:908:1797884168000",
+     "x": 530,
+     "y": 230,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 751C Dec 23, whale alert"
+    }
+   ],
+   "flowDropped": 1,
+   "levelLabels": [
+    {
+     "key": "schwab:2:749.29",
+     "x": 4,
+     "y": 149,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 749.29",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:748.83",
+     "x": 4,
+     "y": 180,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 748.83",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:746.57",
+     "x": 4,
+     "y": 217,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 746.57",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:746.52",
+     "x": 4,
+     "y": 238,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 746.52",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:744.68",
+     "x": 4,
+     "y": 264,
+     "w": 227,
+     "h": 18,
+     "text": "Schwab off-exchange trades 744.68",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:744.21",
+     "x": 4,
+     "y": 296,
+     "w": 222,
+     "h": 18,
+     "text": "FINRA off-exchange volume 744.21",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:744.21",
+     "source": "finra",
+     "y": 265.3
+    },
+    {
+     "key": "finra:1:746.52",
+     "source": "finra",
+     "y": 207.3
+    },
+    {
+     "key": "finra:2:748.83",
+     "source": "finra",
+     "y": 149.3
+    },
+    {
+     "key": "finra:3:976.47",
+     "source": "finra",
+     "y": -5564.9
+    },
+    {
+     "key": "schwab:0:744.68",
+     "source": "schwab",
+     "y": 253.5
+    },
+    {
+     "key": "schwab:1:746.57",
+     "source": "schwab",
+     "y": 206
+    },
+    {
+     "key": "schwab:2:749.29",
+     "source": "schwab",
+     "y": 137.7
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 836,
+    "h": 432
+   },
+   "contW": 888,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 24,
+    "w": 124,
+    "right": 405,
+    "vw": 1232
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange volume",
+    "h": 24,
+    "w": 221,
+    "right": 632,
+    "vw": 1232
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab off-exchange trades",
+    "h": 24,
+    "w": 232,
+    "right": 870,
+    "vw": 1232
+   }
+  ],
+  "bad": []
+ }
+]

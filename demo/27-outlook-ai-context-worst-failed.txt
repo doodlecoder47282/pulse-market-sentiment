@@ -1,0 +1,56 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.
+
+## Outlook header
+Read: SPX 7,446
+Read at: time not stated
+Data state: unavailable; not a forecast
+Figures:
+- SPX: 7,446 [the level board's quote]
+Details (closed on screen):
+- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.
+- SPX 7,446 from the level board's quote.
+
+## Price and time
+Read: The option chain could not be read (the request failed), so there is no time axis to draw.
+Read at: time not stated
+Data state: events not read
+
+## Every mapped level, highest first
+Read: 18 mapped levels, 8 above the price, 3 at it, 7 below
+Read at: 2:42 AM ET (when the level board was composed)
+Data state: collar not on file; for the Dec 22, 2026 session
+Details (closed on screen):
+- The board's levels are for the Dec 22, 2026 session.
+- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.
+- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)
+- 7,552 prior-week close · level board · +106 (1.4%)
+- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)
+- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)
+- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)
+- 7,468 top of the priced move · option map · +22 (0.3%)
+- 7,457 prior-month high · level board · +11 (0.1%)
+- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)
+- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price
+- 7,446 prior-day close · level board · at the price
+- 7,442 prior-day low · level board · at the price
+- 7,424 bottom of the priced move · option map · -22 (-0.3%)
+- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)
+- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)
+- 7,279 prior-month close · level board · -167 (-2.2%)
+- 7,114 20-session low · level board · -332 (-4.5%)
+- 7,101 prior-month low · level board · -345 (-4.6%)
+- 6,749 63-session low · level board · -697 (-9.4%)
+- Distances are from SPX 7,446. A level is a mapped price, not a target.
+
+## Option expiries ahead
+Read: The option chain could not be read (the request failed). This is not a list of no expiries.
+Read at: time not stated
+
+## Windows ahead
+Read: No window with an event or an expiry in this read.
+Read at: time not stated
+Data state: events not read
+Details (closed on screen):
+- The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it.

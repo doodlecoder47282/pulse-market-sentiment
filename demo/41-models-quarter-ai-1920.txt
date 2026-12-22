@@ -1,0 +1,106 @@
+## Years context (3 Months board)
+Read: Years context · Daily closes, Jan 2, 2024 to Dec 21, 2026 · Leg from Jan 2, 2024 · +9% / 3 years · Below the closing high · -1.4% · 0 sideways stretches, 0 falls of 20% or more
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Schwab's daily $SPX closes from January 2, 2024 to December 21, 2026 on the years zoom's rules (shared/priceRegimes.ts): a sideways stretch is 3 years or more inside a range; a leg runs between them; a fall is 20% or more from a closing high. Counts of what happened, not a forecast for the current stretch.
+- Leg January 2, 2024 to December 18, 2026: +9% / 3 years.
+- Not built: quarter pivots, because floor pivots are built for the day, the week and the month only; the 3-month view uses the month's.
+
+## Trend by timeframe (3 Months board)
+Read: Trend by timeframe · SPX 7,446, read Dec 21, 2026, 4:00 PM ET · closed · sample data · Month · Above · Pivot 7,279 · Week · Below · Pivot 7,471 · Day · Below · Pivot 7,473
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Figures:
+- Month pivot: 7,279 [above]
+- Week pivot: 7,471 [below]
+- Day pivot: 7,473 [below]
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Month: the price is above the month's floor pivot 7,279 (the prior month's high, low and close averaged, from Schwab's daily bars).
+- Week: the price is below the week's floor pivot 7,471 (the prior week's high, low and close averaged, from Schwab's daily bars).
+- Day: the price is below the day's floor pivot 7,473 (the prior day's high, low and close averaged, from Schwab's daily bars).
+- Each row names its own measure (a pivot or a moving-average stack); they are not blended into one score and can disagree. A description of where the price sits now, not a forecast.
+
+## 3-month levels and odds (3 Months board)
+Read: 3-month levels and odds · Chance of the close, option-priced, Mar 19, 2027 · closed · sample data · Month R2 · 7,635 · 32% above · Ceiling · 7,622 · 33% above · Month R1 · 7,457 · 46% above · Hold line · 7,452 · 46% above · Floor · 7,421 · 52% below · Month S1 · 7,101 · 36% below
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Figures:
+- Month R2 7,635, close at or above: 32% [option-priced, expiry Mar 19, 2027]
+- Ceiling 7,622, close at or above: 33% [option-priced, expiry Mar 19, 2027]
+- Month R1 7,457, close at or above: 46% [option-priced, expiry Mar 19, 2027]
+- Hold line 7,452, close at or above: 46% [option-priced, expiry Mar 19, 2027]
+- Floor 7,421, close at or below: 52% [option-priced, expiry Mar 19, 2027]
+- Month S1 7,101, close at or below: 36% [option-priced, expiry Mar 19, 2027]
+- Month S2 6,923, close at or below: 31% [option-priced, expiry Mar 19, 2027]
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close on Mar 19, 2027 at or beyond each level, on its far side from the price, read off the same 81-point grid the 3 Months view's odds come from. They carry an expiry, not an n.
+- Month R2 7,635: 32% of the distribution closes at or above it.
+- Ceiling 7,622: 33% of the distribution closes at or above it.
+- Month R1 7,457: 46% of the distribution closes at or above it.
+- Hold line 7,452: 46% of the distribution closes at or above it.
+- Floor 7,421: 52% of the distribution closes at or below it.
+- Month S1 7,101: 36% of the distribution closes at or below it.
+- Month S2 6,923: 31% of the distribution closes at or below it.
+- Ceiling, floor and hold line come from the model's own count over the view's expiries. Month R1 and S1 (and R2 and S2 on 3 Months) are the month's floor pivots from the prior month's high, low and close.
+- Not built: odds that a level is touched in the window, because the grid prices the window's close only.
+
+## 3-month range (3 Months board)
+Read: 3-month range · Share of closes inside, option-priced, Mar 19, 2027 · closed · sample data · 50% · 6,379–7,731 · Priced move · 7,008–7,884
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Figures:
+- Central 50% of the close: 6,379 to 7,731 [option-priced]
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close on Mar 19, 2027. 50% between 6,379 and 7,731.
+- Priced move 7,008 to 7,884: the price now plus and minus one standard deviation of the view's close (option-priced).
+- These are ranges for the close, not for the high or the low.
+
+## Monthly expiries (3 Months board)
+Read: Monthly expiries · To Mar 19, 2027; M marks a monthly · closed · sample data · Expiry · Put wall · Call wall · Max pain · Gamma · Fri Jan 15 M · 7,300 · 7,550 · 7,450 · short · Fri Feb 19 M · 7,400 · 7,600 · 7,450 · long · Fri Mar 19 M · 7,400 · 7,800 · 7,450 · long
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Figures:
+- Call wall Jan 15, 2027: 7,550 [Heatseeker]
+- Put wall Jan 15, 2027: 7,300 [Heatseeker]
+- Max pain Jan 15, 2027: 7,450 [Outlook]
+- Call wall Feb 19, 2027: 7,600 [Heatseeker]
+- Put wall Feb 19, 2027: 7,400 [Heatseeker]
+- Max pain Feb 19, 2027: 7,450 [Outlook]
+- Call wall Mar 19, 2027: 7,800 [Heatseeker]
+- Put wall Mar 19, 2027: 7,400 [Heatseeker]
+- Max pain Mar 19, 2027: 7,450 [Outlook]
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Call wall, put wall and the dealer gamma sign are Heatseeker's, for that one expiry. Max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The Ceiling and Floor are the model's levels over the view's expiries, a third measure.
+- Fri Jan 15, 2027 (monthly expiry): put wall 7,300, call wall 7,550 (read Dec 21, 2026, 4:00 PM ET); max pain 7,450; short gamma: moves tend to speed up.
+- Fri Feb 19, 2027 (monthly expiry): put wall 7,400, call wall 7,600 (read Dec 21, 2026, 4:00 PM ET); max pain 7,450; long gamma: moves tend to slow.
+- Fri Mar 19, 2027 (quarterly expiry): put wall 7,400, call wall 7,800 (read Dec 21, 2026, 4:00 PM ET); max pain 7,450; long gamma: moves tend to slow.
+- Listed: each monthly (third Friday) expiry to the end of the 3 months.
+- Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+
+## Major events (3 Months board)
+Read: Major events · To Mar 19, 2027 · closed · sample data · Fri Jan 8 8:30 AM ET Jobs report · Wed Jan 13 8:30 AM ET CPI · Fri Jan 15 Monthly expiry · Wed Jan 27 2:00 PM ET Fed decision · Fri Feb 5 8:30 AM ET Jobs report · +6 more in Details
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Events: Fri Jan 8, 2027 Jan Jobs Report (NFP) 8:30 AM ET; Wed Jan 13, 2027 CPI Release 8:30 AM ET; Fri Jan 15, 2027 Jan OPEX; Wed Jan 27, 2027 FOMC Decision 2:00 PM ET; Fri Feb 5, 2027 Feb Jobs Report (NFP) 8:30 AM ET; Thu Feb 11, 2027 CPI Release 8:30 AM ET; Fri Feb 19, 2027 Feb OPEX; Fri Mar 5, 2027 Mar Jobs Report (NFP) 8:30 AM ET; Wed Mar 10, 2027 CPI Release 8:30 AM ET; Wed Mar 17, 2027 FOMC Decision 2:00 PM ET; Fri Mar 19, 2027 Mar Quad Witching.
+- Events come from the desk's copies of the Federal Reserve's meeting calendar and the BLS release schedules, and the monthly expiry rule (third Friday); an estimated date says so.
+- Not built: earnings in the window, because the earnings feed is read a week at a time, and thirteen weekly reads on every refresh is not built.
+
+## Month by month (3 Months board)
+Read: To Fri Jan 15, 2027 · Upside 7,522 → 7,557 → 7,622 (range top 7,629) · Chop zone 7,421–7,522 (Floor to Second pin) · Downside 7,421 → 7,321 → 7,300 (range bottom 7,263) · Fri Jan 8 8:30 AM ET, Jobs report (+2 more) | To Fri Feb 19, 2027 · Upside 7,522 → 7,557 → 7,622 (range top 7,779) · Chop zone 7,400–7,522 (Put wall to Second pin) · Downside 7,400 → 7,321 → 7,279 (range bottom 7,113) · Wed Jan 27 2:00 PM ET, Fed decision (+3 more) | To Fri Mar 19, 2027 · Upside 7,522 → 7,622 → 7,683 (range top 7,882) · Chop zone 7,400–7,522 (Put wall to Second pin), 8% chance of a close inside · Downside 7,400 → 7,321 → 7,232 (range bottom 7,010) · Fri Mar 5 8:30 AM ET, Jobs report (+3 more)
+Read at: 4:00 PM ET on Dec 21, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 3 months to Friday, March 19, 2027. Read 4:00 PM Eastern, Monday, December 21, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Each card is one month, to its monthly expiry: "By its close" is the price now plus and minus one standard deviation of that expiry's close from its own at-the-money straddle; "Middle half" is 0.6745 of it. A range for the close, not the high or the low; nothing is scaled from another expiry.
+- To Fri Jan 15, 2027: 7,263 to 7,629 (one standard deviation, 183 points); put wall 7,300, call wall 7,550, max pain 7,450; events Fri Jan 8 Jan Jobs Report (NFP) 8:30 AM ET; Wed Jan 13 CPI Release 8:30 AM ET; Fri Jan 15 Jan OPEX.
+- To Fri Feb 19, 2027: 7,113 to 7,779 (one standard deviation, 333 points); put wall 7,400, call wall 7,600, max pain 7,450; events Wed Jan 27 FOMC Decision 2:00 PM ET; Fri Feb 5 Feb Jobs Report (NFP) 8:30 AM ET; Thu Feb 11 CPI Release 8:30 AM ET; Fri Feb 19 Feb OPEX.
+- To Fri Mar 19, 2027: 7,010 to 7,882 (one standard deviation, 436 points); put wall 7,400, call wall 7,800, max pain 7,450; events Fri Mar 5 Mar Jobs Report (NFP) 8:30 AM ET; Wed Mar 10 CPI Release 8:30 AM ET; Wed Mar 17 FOMC Decision 2:00 PM ET; Fri Mar 19 Mar Quad Witching.
+- Not built: earnings in the window, because the earnings feed is read a week at a time, and thirteen weekly reads on every refresh is not built.

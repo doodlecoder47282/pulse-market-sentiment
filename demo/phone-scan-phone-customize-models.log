@@ -1,0 +1,342 @@
+phone scan parts: W5
+PASS base against head: digits of one width on both builds while measured
+  diag W5 models at 390px: base page clock 2026-12-22T07:48:15.249Z, server clock {"shifted":false,"offsetMs":0,"wall":null,"date":null,"now":1797925695245}, fonts loaded; head page clock 2026-12-22T07:48:38.100Z, server clock {"shifted":false,"offsetMs":0,"wall":null,"date":null,"now":1797925718098}, fonts loaded
+  diag W5 models at 390px view: height 7820.89 on the base build, 3035 on head
+    text - |
+    text - TUE DEC 22, 2026
+    text - SPOT 7,446
+    text - slope of dealer delta at the price: negative
+    text - more
+    text - IN PLAIN WORDSVIX 9.5: small daily swings are priced; near-term volatility is priced below later volatility, the usual shape.
+    text - VIX 9.50 +0.00%
+    text - ·
+    text - TERM VIX3M/VIX 1.272 (contango (calm front-end))
+    text - dealer gamma at this price: medium
+    text - LOWER 14% / BASE 71% / UPPER 15% (priced by options) · one expected move either way
+    text - LAST RECAL
+    text - 2:47 AM ET
+    text - 1D σ (from VIX)
+    text - 0.52%
+    text - dealer delta change from a day passing
+    text - -1.84B
+    text - Flat
+    text - SPX 5-minute tape (the model chart below is this view's chart)
+    text - TUE 12/22
+  diag W5 models at 390px periods: height 1318 on the base build, 1351 on head
+    text - Upside 7,448 → 7,455 (range top 7,456)
+    text - Chop zone 7,445–7,448 (Max pain to Hold line)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,464)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,469)
+    text - Chop zone 7,442–7,448 (Prior-day low to Hold line)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,473)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,476)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,480)
+    text - Upside 7,448 → 7,455 → 7,461 (range top 7,483)
+    text - Chop zone 7,442–7,448 (Prior-day low to Hold line), 9% chance of a close inside
+    text + Upside 7,447 → 7,451 → 7,455 (range top 7,456)
+    text + Price at a level cluster 7,445–7,447 (Max pain and Hold line)
+    text + Upside 7,447 → 7,451 → 7,455 (range top 7,464)
+    text + Upside 7,451 → 7,455 → 7,461 (range top 7,469)
+    text + Chop zone 7,442–7,451 (Prior-day low to Magnet)
+    text + Upside 7,451 → 7,455 → 7,461 (range top 7,473)
+    text + Upside 7,451 → 7,455 → 7,461 (range top 7,476)
+    text + Upside 7,451 → 7,455 → 7,461 (range top 7,480)
+    text + Upside 7,451 → 7,455 → 7,461 (range top 7,483)
+    text + Chop zone 7,442–7,451 (Prior-day low to Magnet), 14% chance of a close inside
+  diag W5 models at 390px after: height 1160.03 on the base build, 873 on head
+    text - Projection · NVDA
+    text - any ticker, next 10 sessions: the range its own options price, and where its link to the market would take it
+    text - NVDA
+    text - TSLA
+    text - AAPL
+    text - SNDK
+    text - show
+    text - Over 5 sessions NVDA's own options price it between 219.60 and 238.26. Over the last 60 sessions NVDA moved about 1.71% for each 1% in SPY, and the market accounted for about 45% of its day-to-day m
+    text - By Dec 31, 2026, options price a 1 in 10 move of 5.0% down against 4.5% up: the down side is priced wider.
+    text - Option positioning (a model): leans to the put side, small against a day's trading.
+    text - Moved about 0.62% for each 1% in SMH (semiconductors) over the last 60 sessions.
+    text - 215.38
+    text - 229.15
+    text - 242.93
+    text - 228.74
+    text - turning point 234.51
+    text - if SPY strong: 233.66
+    text - ceiling 230.00
+    text - floor 225.00
+    text - if SPY weak: 223.92
+  diag W5 models at 390px span: 306 text line(s) differ over the whole span:
+    span - ·
+    span - UPDATED 23s ago · NEXT 30M
+    span - 1.9 points under
+    span - · 0.03% away
+    span - TURNING POINT
+    span - 7,448
+    span - 7,441
+    span - CEILING
+    span - 7,455
+    span - Levels: live map 2:47 AM ET
+    span - 7,421
+    span - Up 7,448 → 7,455 → 7,461 → 7,473 → 7,492 → 7,505 → 7,515
+    span - |
+    span - TUE DEC 22, 2026
+    span - SPOT 7,446
+    span - slope of dealer delta at the price: negative
+    span - more
+    span - IN PLAIN WORDSVIX 9.5: small daily swings are priced; near-term volatility is priced below later volatility, the usual shape.
+    span - VIX 9.50 +0.00%
+    span - TERM VIX3M/VIX 1.272 (contango (calm front-end))
+PASS customize models keeps card state at 390px: after Customize on and Done, the same 7 of 7 card elements; Week view true, record open true, chain audit tables open true
+PASS customize models copy for AI at 390px: 2994 words copied from the cards drawn; the collapsed Game plan and the hidden chain audit named, no read of either copied
+  not read: - Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab
+  not read: - Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab
+FAIL customize models at 390px: default differs (order models-lead, models-opening, models-game-plan, models-view, models-today-trend, models-today-levels, models-today-range, models-today-expiries, models-today-events, models-today-strip, models-week-trend, models-week-levels, models-week-range, models-week-expiries, models-week-dayodds, models-week-vix, models-month-trend, models-month-levels, models-month-range, models-month-expiries, models-month-events, models-month-strip, models-quarter-trend, models-quarter-levels, models-quarter-range, models-quarter-expiries, models-quarter-events, models-quarter-strip, models-week-days, models-today-periods, models-month-periods, models-quarter-periods, models-scorecard, models-engine, models-record, models-longer, models-chain-audit; 2 difference(s) from the base build (under 0.5 px each allowed), largest 0 px, whole span -4752.89 px (with 0 px of this branch's own changes taken out: model view, its repeats folded (the base drew 4425.89 px of them) -4785.89 (past its bound)), the tab 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed models-game-plan true (cards drawn 0, plan reads on a view change 0, scorecard reads 1), header with Expand true (89x44); hid models-chain-audit true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 7 (budget 40), banned 0; overflowX 0
+  differs: model view, its repeats folded (the base drew 4425.89 px of them) changed -4785.89 px, past its bound
+  differs: span copy to after: 11231.7 before, 6478.81 now
+  copy     before 269+109 x 44, now 269+109 x 44
+  bar      before 12+366 x 207, now 12+366 x 207
+  lead     before 12+366 x 406.55, now 12+366 x 406.55
+  opening  before 12+366 x 331.13, now 12+366 x 331.13
+  plan     before 12+366 x 453.13, now 12+366 x 453.13
+  view     before 12+366 x 7820.89, now 12+366 x 3035
+  periods  before 12+366 x 1318, now 12+366 x 1351
+  score    before 12+366 x 195.13, now 12+366 x 195.13
+  engine   before 12+366 x 59.89, now 12+366 x 59.89
+  record   before 12+366 x 58, now 12+366 x 58
+  longer   before 12+366 x 58, now 12+366 x 58
+  audit    before 12+366 x 124, now 12+366 x 124
+  after    before 12+366 x 1160.03, now 12+366 x 873
+  ok     7 words [widgets-toolbar-models] demo: not saved Reset One card Done
+  ok     4 words [widget-controls-models-lead] Nearest level from Models
+  ok     4 words [widget-controls-models-opening] Opening re-read from Models
+  ok     4 words [widget-controls-models-game-plan] Game plan from Models
+  ok     4 words [widget-controls-models-view] Batcave model from Models
+  ok     5 words [widget-controls-models-today-trend] 0DTE intraday trend from Models
+  ok     6 words [widget-controls-models-today-levels] 0DTE levels and odds from Models
+  ok     5 words [widget-controls-models-today-range] 0DTE priced range from Models
+  ok     5 words [widget-controls-models-today-expiries] 0DTE expiry walls from Models
+  ok     4 words [widget-controls-models-today-events] 0DTE events from Models
+  ok     6 words [widget-controls-models-today-strip] 0DTE VIX and VIX1D from Models
+  ok     5 words [widget-controls-models-week-trend] Trend by timeframe from Models
+  ok     6 words [widget-controls-models-week-levels] Week levels and odds from Models
+  ok     4 words [widget-controls-models-week-range] Week range from Models
+  ok     5 words [widget-controls-models-week-expiries] This week's expiries from Models
+  ok     7 words [widget-controls-models-week-dayodds] Low and high day odds from Models
+  ok     4 words [widget-controls-models-week-vix] VIX strip from Models
+  ok     4 words [widget-controls-models-month-trend] Month trend from Models
+  ok     6 words [widget-controls-models-month-levels] Month levels and odds from Models
+  ok     4 words [widget-controls-models-month-range] Month range from Models
+  ok     4 words [widget-controls-models-month-expiries] Month expiries from Models
+  ok     4 words [widget-controls-models-month-events] Month events from Models
+  ok     5 words [widget-controls-models-month-strip] Month VIX strip from Models
+  ok     4 words [widget-controls-models-quarter-trend] 3-month trend from Models
+  ok     6 words [widget-controls-models-quarter-levels] 3-month levels and odds from Models
+  ok     4 words [widget-controls-models-quarter-range] 3-month range from Models
+  ok     4 words [widget-controls-models-quarter-expiries] 3-month expiries from Models
+  ok     4 words [widget-controls-models-quarter-events] 3-month events from Models
+  ok     5 words [widget-controls-models-quarter-strip] Years context strip from Models
+  ok     5 words [widget-controls-models-week-days] Day by day from Models
+  ok     7 words [widget-controls-models-today-periods] 0DTE path to the close from Models
+  ok     6 words [widget-controls-models-month-periods] Month week by week from Models
+  ok     6 words [widget-controls-models-quarter-periods] 3-month month by month from Models
+  ok     5 words [widget-controls-models-scorecard] Plans vs outcome from Models
+  ok     4 words [widget-controls-models-engine] Physics engine from Models
+  ok     4 words [widget-controls-models-record] Model record from Models
+  ok     4 words [widget-controls-models-longer] Longer range from Models
+  ok     5 words [widget-controls-models-chain-audit] Full chain audit from Models
+  list   4 words [widgets-addbox-models] Add widget from anywhere
+  ok     5 words [widget-controls-models-game-plan] Game plan from Models , collapsed
+  list 175 words [widgets-addbox-models] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     6 words [widgets-toolbar-models] demo: not saved One card Customize
+  ok     3 words [widget-collapsed-models-game-plan] Game plan Expand
+  diag W5 models at 1024px: base page clock 2026-12-22T07:49:21.179Z, server clock {"shifted":false,"offsetMs":0,"wall":null,"date":null,"now":1797925761177}, fonts loaded; head page clock 2026-12-22T07:49:41.753Z, server clock {"shifted":false,"offsetMs":0,"wall":null,"date":null,"now":1797925781751}, fonts loaded
+  diag W5 models at 1024px view: height 4406.39 on the base build, 1895.97 on head
+    text - |
+    text - TUE DEC 22, 2026
+    text - SPOT 7,446
+    text - slope of dealer delta at the price: negative
+    text - more
+    text - IN PLAIN WORDSVIX 9.5: small daily swings are priced; near-term volatility is priced below later volatility, the usual shape.
+    text - VIX 9.50 +0.00%
+    text - ·
+    text - TERM VIX3M/VIX 1.272 (contango (calm front-end))
+    text - dealer gamma at this price: medium
+    text - LOWER 14% / BASE 71% / UPPER 15% (priced by options) · one expected move either way
+    text - LAST RECAL
+    text - 2:47 AM ET
+    text - 1D σ (from VIX)
+    text - 0.52%
+    text - dealer delta change from a day passing
+    text - -1.84B
+    text - Flat
+    text - SPX 5-minute tape (the model chart below is this view's chart)
+    text - TUE 12/22
+  diag W5 models at 1024px after: height 912.83 on the base build, 650.39 on head
+    text - Projection · NVDA
+    text - any ticker, next 10 sessions: the range its own options price, and where its link to the market would take it
+    text - NVDA
+    text - TSLA
+    text - AAPL
+    text - SNDK
+    text - show
+    text - Over 5 sessions NVDA's own options price it between 219.60 and 238.26. Over the last 60 sessions NVDA moved about 1.71% for each 1% in SPY, and the market accounted for about 45% of its day-to-day m
+    text - By Dec 31, 2026, options price a 1 in 10 move of 5.0% down against 4.5% up: the down side is priced wider.
+    text - Option positioning (a model): leans to the put side, small against a day's trading.
+    text - Moved about 0.62% for each 1% in SMH (semiconductors) over the last 60 sessions.
+    text - 215.38
+    text - 229.15
+    text - 242.93
+    text - 228.74
+    text - turning point 234.51
+    text - if SPY strong: 233.66
+    text - ceiling 230.00
+    text - floor 225.00
+    text - if SPY weak: 223.92
+  diag W5 models at 1024px span: 315 text line(s) differ over the whole span:
+    span - ·
+    span - UPDATED 1m ago · NEXT 30M
+    span - 1.9 points under
+    span - · 0.03% away
+    span - TURNING POINT 7,448
+    span - 7,441
+    span - MAX PAIN
+    span - CEILING
+    span - 7,455
+    span - TURNING POINT
+    span - 7,448
+    span - 7,421
+    span - Up 7,448 → 7,455 → 7,461 → 7,473 → 7,492 → 7,505 → 7,515
+    span - |
+    span - TUE DEC 22, 2026
+    span - SPOT 7,446
+    span - slope of dealer delta at the price: negative
+    span - more
+    span - IN PLAIN WORDSVIX 9.5: small daily swings are priced; near-term volatility is priced below later volatility, the usual shape.
+    span - VIX 9.50 +0.00%
+PASS customize models keeps card state at 1024px: after Customize on and Done, the same 7 of 7 card elements; Week view true, record open true, chain audit tables open true
+PASS customize models copy for AI at 1024px: 2994 words copied from the cards drawn; the collapsed Game plan and the hidden chain audit named, no read of either copied
+  not read: - Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab
+  not read: - Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab
+FAIL customize models at 1024px: default differs (order models-lead, models-opening, models-game-plan, models-view, models-today-trend, models-today-levels, models-today-range, models-today-expiries, models-today-events, models-today-strip, models-week-trend, models-week-levels, models-week-range, models-week-expiries, models-week-dayodds, models-week-vix, models-month-trend, models-month-levels, models-month-range, models-month-expiries, models-month-events, models-month-strip, models-quarter-trend, models-quarter-levels, models-quarter-range, models-quarter-expiries, models-quarter-events, models-quarter-strip, models-week-days, models-today-periods, models-month-periods, models-quarter-periods, models-scorecard, models-engine, models-record, models-longer, models-chain-audit; 2 difference(s) from the base build (under 0.5 px each allowed), largest 0 px, whole span -2510.43 px (with 0 px of this branch's own changes taken out: model view, its repeats folded (the base drew 2461.75 px of them) -2510.42 (past its bound)), the tab 0 px lower under the Customize row); swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed models-game-plan true (cards drawn 0, plan reads on a view change 0, scorecard reads 1), header with Expand true (92x24); hid models-chain-audit true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 7 (budget 40), banned 0; overflowX 0
+  differs: model view, its repeats folded (the base drew 2461.75 px of them) changed -2510.42 px, past its bound
+  differs: span copy to after: 6414.78 before, 3904.35 now
+  copy     before 883.75+110.25 x 24, now 883.75+110.25 x 24
+  bar      before 30+964 x 79.5, now 30+964 x 79.5
+  lead     before 30+964 x 287.56, now 30+964 x 287.56
+  opening  before 30+964 x 226.03, now 30+964 x 226.03
+  plan     before 30+964 x 383.34, now 30+964 x 383.34
+  view     before 30+964 x 4406.39, now 30+964 x 1895.97
+  periods  before 30+964 x 480.47, now 30+964 x 480.47
+  score    before 30+964 x 159.42, now 30+964 x 159.42
+  engine   before 30+964 x 64.84, now 30+964 x 64.84
+  record   before 30+964 x 38.75, now 30+964 x 38.75
+  longer   before 30+964 x 38.75, now 30+964 x 38.75
+  audit    before 30+964 x 78.84, now 30+964 x 78.84
+  after    before 30+964 x 912.83, now 30+964 x 650.39
+  ok     7 words [widgets-toolbar-models] demo: not saved Reset One card Done
+  ok     4 words [widget-controls-models-lead] Nearest level from Models
+  ok     4 words [widget-controls-models-opening] Opening re-read from Models
+  ok     4 words [widget-controls-models-game-plan] Game plan from Models
+  ok     4 words [widget-controls-models-view] Batcave model from Models
+  ok     5 words [widget-controls-models-today-trend] 0DTE intraday trend from Models
+  ok     6 words [widget-controls-models-today-levels] 0DTE levels and odds from Models
+  ok     5 words [widget-controls-models-today-range] 0DTE priced range from Models
+  ok     5 words [widget-controls-models-today-expiries] 0DTE expiry walls from Models
+  ok     4 words [widget-controls-models-today-events] 0DTE events from Models
+  ok     6 words [widget-controls-models-today-strip] 0DTE VIX and VIX1D from Models
+  ok     5 words [widget-controls-models-week-trend] Trend by timeframe from Models
+  ok     6 words [widget-controls-models-week-levels] Week levels and odds from Models
+  ok     4 words [widget-controls-models-week-range] Week range from Models
+  ok     5 words [widget-controls-models-week-expiries] This week's expiries from Models
+  ok     7 words [widget-controls-models-week-dayodds] Low and high day odds from Models
+  ok     4 words [widget-controls-models-week-vix] VIX strip from Models
+  ok     4 words [widget-controls-models-month-trend] Month trend from Models
+  ok     6 words [widget-controls-models-month-levels] Month levels and odds from Models
+  ok     4 words [widget-controls-models-month-range] Month range from Models
+  ok     4 words [widget-controls-models-month-expiries] Month expiries from Models
+  ok     4 words [widget-controls-models-month-events] Month events from Models
+  ok     5 words [widget-controls-models-month-strip] Month VIX strip from Models
+  ok     4 words [widget-controls-models-quarter-trend] 3-month trend from Models
+  ok     6 words [widget-controls-models-quarter-levels] 3-month levels and odds from Models
+  ok     4 words [widget-controls-models-quarter-range] 3-month range from Models
+  ok     4 words [widget-controls-models-quarter-expiries] 3-month expiries from Models
+  ok     4 words [widget-controls-models-quarter-events] 3-month events from Models
+  ok     5 words [widget-controls-models-quarter-strip] Years context strip from Models
+  ok     5 words [widget-controls-models-week-days] Day by day from Models
+  ok     7 words [widget-controls-models-today-periods] 0DTE path to the close from Models
+  ok     6 words [widget-controls-models-month-periods] Month week by week from Models
+  ok     6 words [widget-controls-models-quarter-periods] 3-month month by month from Models
+  ok     5 words [widget-controls-models-scorecard] Plans vs outcome from Models
+  ok     4 words [widget-controls-models-engine] Physics engine from Models
+  ok     4 words [widget-controls-models-record] Model record from Models
+  ok     4 words [widget-controls-models-longer] Longer range from Models
+  ok     5 words [widget-controls-models-chain-audit] Full chain audit from Models
+  list   4 words [widgets-addbox-models] Add widget from anywhere
+  ok     5 words [widget-controls-models-game-plan] Game plan from Models , collapsed
+  list 175 words [widgets-addbox-models] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     6 words [widgets-toolbar-models] demo: not saved One card Customize
+  ok     3 words [widget-collapsed-models-game-plan] Game plan Expand
+PASS customize models keeps card state at 1920px: after Customize on and Done, the same 7 of 7 card elements; Week view true, record open true, chain audit tables open true
+PASS customize models copy for AI at 1920px: 2994 words copied from the cards drawn; the collapsed Game plan and the hidden chain audit named, no read of either copied
+  not read: - Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab
+  not read: - Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab
+PASS customize models at 1920px: default as before (order models-lead, models-opening, models-game-plan, models-view, models-today-trend, models-today-levels, models-today-range, models-today-expiries, models-today-events, models-today-strip, models-week-trend, models-week-levels, models-week-range, models-week-expiries, models-week-dayodds, models-week-vix, models-month-trend, models-month-levels, models-month-range, models-month-expiries, models-month-events, models-month-strip, models-quarter-trend, models-quarter-levels, models-quarter-range, models-quarter-expiries, models-quarter-events, models-quarter-strip, models-week-days, models-today-periods, models-month-periods, models-quarter-periods, models-scorecard, models-engine, models-record, models-longer, models-chain-audit; 0 difference(s) from the base build (under 0.5 px each allowed), largest 0 px, whole span 0 px (with -1966.05 px of this branch's own changes taken out: model view, its repeats folded (the base drew 2221.3 px of them) -1966.05), the tab 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed models-game-plan true (cards drawn 0, plan reads on a view change 0, scorecard reads 1), header with Expand true (98x24); hid models-chain-audit true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 7 (budget 40), banned 0; overflowX 0
+  copy     before 1761.75+115.75 x 24, now 1761.75+115.75 x 24
+  bar      before 42.5+1835 x 50.75, now 42.5+1835 x 50.75
+  lead     before 42.5+1835 x 304.36, now 42.5+1835 x 304.36
+  opening  before 42.5+1835 x 242.56, now 42.5+1835 x 242.56
+  plan     before 42.5+1835 x 266.59, now 42.5+1835 x 266.59
+  view     before 42.5+1835 x 3986.02, now 42.5+1835 x 2019.97
+  periods  before 42.5+1835 x 367.88, now 42.5+1835 x 367.88
+  score    before 42.5+1835 x 168.42, now 42.5+1835 x 168.42
+  engine   before 42.5+1835 x 68.5, now 42.5+1835 x 68.5
+  record   before 42.5+904.75 x 41.5, now 42.5+904.75 x 41.5
+  longer   before 972.75+904.75 x 41.5, now 972.75+904.75 x 41.5
+  audit    before 42.5+1835 x 104, now 42.5+1835 x 104
+  after    before 42.5+1835 x 843.52, now 42.5+1835 x 693.67
+  ok     7 words [widgets-toolbar-models] demo: not saved Reset One card Done
+  ok     4 words [widget-controls-models-lead] Nearest level from Models
+  ok     4 words [widget-controls-models-opening] Opening re-read from Models
+  ok     4 words [widget-controls-models-game-plan] Game plan from Models
+  ok     4 words [widget-controls-models-view] Batcave model from Models
+  ok     5 words [widget-controls-models-today-trend] 0DTE intraday trend from Models
+  ok     6 words [widget-controls-models-today-levels] 0DTE levels and odds from Models
+  ok     5 words [widget-controls-models-today-range] 0DTE priced range from Models
+  ok     5 words [widget-controls-models-today-expiries] 0DTE expiry walls from Models
+  ok     4 words [widget-controls-models-today-events] 0DTE events from Models
+  ok     6 words [widget-controls-models-today-strip] 0DTE VIX and VIX1D from Models
+  ok     5 words [widget-controls-models-week-trend] Trend by timeframe from Models
+  ok     6 words [widget-controls-models-week-levels] Week levels and odds from Models
+  ok     4 words [widget-controls-models-week-range] Week range from Models
+  ok     5 words [widget-controls-models-week-expiries] This week's expiries from Models
+  ok     7 words [widget-controls-models-week-dayodds] Low and high day odds from Models
+  ok     4 words [widget-controls-models-week-vix] VIX strip from Models
+  ok     4 words [widget-controls-models-month-trend] Month trend from Models
+  ok     6 words [widget-controls-models-month-levels] Month levels and odds from Models
+  ok     4 words [widget-controls-models-month-range] Month range from Models
+  ok     4 words [widget-controls-models-month-expiries] Month expiries from Models
+  ok     4 words [widget-controls-models-month-events] Month events from Models
+  ok     5 words [widget-controls-models-month-strip] Month VIX strip from Models
+  ok     4 words [widget-controls-models-quarter-trend] 3-month trend from Models
+  ok     6 words [widget-controls-models-quarter-levels] 3-month levels and odds from Models
+  ok     4 words [widget-controls-models-quarter-range] 3-month range from Models
+  ok     4 words [widget-controls-models-quarter-expiries] 3-month expiries from Models
+  ok     4 words [widget-controls-models-quarter-events] 3-month events from Models
+  ok     5 words [widget-controls-models-quarter-strip] Years context strip from Models
+  ok     5 words [widget-controls-models-week-days] Day by day from Models
+  ok     7 words [widget-controls-models-today-periods] 0DTE path to the close from Models
+  ok     6 words [widget-controls-models-month-periods] Month week by week from Models
+  ok     6 words [widget-controls-models-quarter-periods] 3-month month by month from Models
+  ok     5 words [widget-controls-models-scorecard] Plans vs outcome from Models
+  ok     4 words [widget-controls-models-engine] Physics engine from Models
+  ok     4 words [widget-controls-models-record] Model record from Models
+  ok     4 words [widget-controls-models-longer] Longer range from Models
+  ok     5 words [widget-controls-models-chain-audit] Full chain audit from Models
+  list   4 words [widgets-addbox-models] Add widget from anywhere
+  ok     5 words [widget-controls-models-game-plan] Game plan from Models , collapsed
+  list 175 words [widgets-addbox-models] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     6 words [widgets-toolbar-models] demo: not saved One card Customize
+  ok     3 words [widget-collapsed-models-game-plan] Game plan Expand
+PASS customize models add to a board at 390px: models-game-plan: "Game plan is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 10 words), the Workspace opened on bmxyenp0b with 1 models-game-plan panel(s), drawn there true, its line "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker." (18 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize models add to a board at 1024px: models-view: "Batcave model is on Confluence for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-confluence with 1 models-view panel(s), drawn there true, its line "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below). It does not follow the board ticker." (22 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize models add to a board at 1920px: models-scorecard: "Plans vs outcome is on Flow for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 11 words), the Workspace opened on preset-flow with 1 models-scorecard panel(s), drawn there true, its line "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker." (18 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize models own-cover card on a board at 1024px: models-record: "Model record is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 10 words), the Workspace opened on bmxyep67x with 1 models-record panel(s), drawn there true, its line "The Models tab covers the S&P 500 only (SPX). It does not follow the board ticker." (15 words), controls under 44 px 0, banned false, overflowX 0

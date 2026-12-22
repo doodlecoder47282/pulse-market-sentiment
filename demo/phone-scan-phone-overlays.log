@@ -1,0 +1,17 @@
+phone scan parts: I
+PASS chart overlays at 390px: 6 whale alert markers drawn (cap 6 of 9), 2 labels placed, 4 dropped; 4 level labels (finra, schwab), 2 dropped, 1 line(s) off the plot; plot 270x432 in a 322 px chart; switches flow 44px "Whale alerts"; finra 44px "FINRA off-exchange volume"; schwab 44px "Schwab off-exchange trades"
+  flow labels: $5.5M 740P Dec 23 | $3.1M 745C Dec 23
+  level labels: Schwab off-exchange trades 749.29 | FINRA off-exchange volume 748.83 | Schwab off-exchange trades 746.57 | FINRA off-exchange volume 746.52
+PASS chart overlays Details at 390px: 679 words
+PASS chart overlays toggle at 390px: whale alerts off (stored {"flow":false,"finra":true,"schwab":true}), kept over a reload, on again; FINRA off and on
+PASS flow row menu on the Chart tab at 390px: button 44x44, 6 items (Isolate SPY flow (Chart tab) 44px; Show only 743C Dec 23, 2026 44px; Open SPY on the Chart tab 44px; Net premium for SPY 44px; Contract chart: 743C Dec 23, 2026 44px; Copy for AI (this row) 44px), isolate 1 of 5 rows, copied 858 characters, contract chart on SPY261223C00743000
+PASS chart overlays at 1232px: 6 whale alert markers drawn (cap 6 of 9), 5 labels placed, 1 dropped; 6 level labels (finra, schwab), 0 dropped, 1 line(s) off the plot; plot 836x432 in a 888 px chart; switches flow 24px "Whale alerts"; finra 24px "FINRA off-exchange volume"; schwab 24px "Schwab off-exchange trades"
+  flow labels: $5.5M 740P Dec 23, whale alert | $3.1M 745C Dec 23, whale alert | $7.2M 747C Dec 23, whale alert | $4.4M 749C Dec 23, whale alert | $9.9M 751C Dec 23, whale alert
+  level labels: Schwab off-exchange trades 749.29 | FINRA off-exchange volume 748.83 | Schwab off-exchange trades 746.57 | FINRA off-exchange volume 746.52 | Schwab off-exchange trades 744.68 | FINRA off-exchange volume 744.21
+PASS chart overlays Details at 1232px: 619 words
+PASS chart overlays toggle at 1232px: whale alerts off (stored {"flow":false,"finra":true,"schwab":true}), kept over a reload, on again; FINRA off and on
+PASS flow row menu on the Chart tab at 1232px: button 30x30, 6 items (Isolate SPY flow (Chart tab) 24px; Show only 743C Dec 23, 2026 24px; Open SPY on the Chart tab 24px; Net premium for SPY 24px; Contract chart: 743C Dec 23, 2026 24px; Copy for AI (this row) 24px), isolate 1 of 5 rows, copied 858 characters, contract chart on SPY261223C00743000
+PASS workspace price chart overlays at 390px: 6 whale alert markers, 3 labels ($5.5M 740P Dec 23 | $3.1M 745C Dec 23 | $7.2M 747C Dec 23), 2 level labels, plot 278x242 in 330 px; face 13 words (budget 40); switches flow 44px, finra 44px, schwab 44px
+PASS workspace overlays and row menu at 390px: menu "Set board ticker to IWM", 6 items at 44 px or more; isolate 1 of 6; Net premium IWM panels 0 then 1; Contract chart added cc1 IWM (pinned) on IWM270201C00760000; board ticker IWM; then f-5 used (10 panels before, 10 after) on IWM270201C00760000
+PASS workspace price chart overlays at 1232px: 6 whale alert markers, 3 labels ($5.5M 740P Dec 23, whale alert | $3.1M 745C Dec 23, whale alert | $7.2M 747C Dec 23, whale alert), 3 level labels, plot 592x232 in 645 px; face 18 words (budget 40); switches flow 24px, finra 24px, schwab 24px
+PASS workspace overlays and row menu at 1232px: menu "Set board ticker to IWM", 6 items at 24 px or more; isolate 1 of 6; Net premium IWM panels 0 then 1; Contract chart added cc1 IWM (pinned) on IWM270201C00760000; board ticker IWM; then f-5 used (10 panels before, 10 after) on IWM270201C00760000

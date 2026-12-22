@@ -1,0 +1,39 @@
+PASS health edition demo
+PASS open without a key
+PASS status demo
+PASS sign-in link refused (403)
+PASS visitor write refused (403)
+PASS token paste refused (403)
+PASS config change refused (403)
+PASS oauth callback refused
+PASS crypto replay: 0 first signals, would enter 0
+PASS live verify blocked on sample data
+--- data endpoints on sample data (status, first 300 bytes) ---
+/api/schwab/selftest -> 200 {"version":1,"connected":false,"realDataChecked":false,"marketInputsValid":false,"checkedAt":1797925482202,"expiresAt":1797925512202,"cached":false,"scope":"Sampled Schwab input checks only. Not a calibration, execution, full-chain or prediction-accuracy certificate.","items":[{"name":"Real-data val
+/api/snapshot -> 200 {"capturedAt":1797925422,"spy":{"price":742.47,"prevClose":742.47,"changePct":0,"stale":false,"ageMs":38620018,"prevCloseSource":"schwab_quote_net_change"},"vol":{"vix":{"symbol":"^VIX","name":"VIX (30-day implied vol)","value":9.5,"prev":9.5,"changePct":0,"stale":false},"vvix":{"symbol":"^VVIX","na
+/api/trade-environment -> 200 {"state":"NORMAL","score":36,"headline":"no unusual combination of drivers (heuristic composite).","instructions":["context only: hand-set points, not a forecast; no entry or size comes from this index"],"drivers":[{"key":"gamma","label":"dealer gamma","points":28,"max":28,"note":"dealers are SHORT 
+/api/regime -> 200 {"capturedAt":1797925483,"window":"w4","headline":"No dominant rotation","narrative":"No axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar.","axes":[{"axis":"risk","label":"Risk-on / Risk-off","compositeZ":0.2693536024
+/api/gamma-levels -> 200 {"symbol":"SPY","supported":true,"spot":742.47,"levels":{"callWall":760,"callWallGex":11768027030.11322,"putWall":740,"putWallGex":-13552864205.450066,"zeroGamma":743.2980569054434,"flip":743.2980569054434,"maxPain":742,"totalGex":-5039628651.366258,"regime":"negative","profile":[{"strike":683,"gex"
+/api/models -> 200 {"asOf":1797925484,"session":"last-close","horizons":{"daily":{"horizon":"daily","levelSource":{"view":"today","expiry":"2026-12-22","shared":["ceiling","turning point"],"own":["floor"],"readAtMs":1797886800000},"own":{"levels":[{"label":"UPSIDE PIVOT 7,511","name":"UPSIDE PIVOT","price":7511.046772
+/api/heatseeker -> 200 {"symbol":"$SPX","spot":7446.12,"expiry":"2026-12-22","dte":0,"asOf":1797925488259,"strikes":[{"strike":7075,"distancePct":-4.984072241650684,"netGex":119805.75922938737,"callGex":225822.48845562054,"putGex":106016.72922623316,"netDex":31909457.84830416,"dexMissingContracts":0,"netVanna":-12178.8420
+/api/iv-rv -> 200 {"symbol":"SPY","asOf":"2026-12-22","rv":{"rv5":0.17691956572548445,"rv10":0.14205914852503077,"rv20":0.16543485622889692,"rv30":0.1424931714392032,"rv60":0.1388612096004559},"iv":{"iv30":null,"iv60":null,"iv90":null},"ratio":{"iv30_rv20":null,"iv30_rv30":null,"iv60_rv60":null},"verdict":"insufficie
+/api/chain-audit -> 200 {"symbol":"$SPX","requestedSymbol":"$SPX","spot":7446.12,"asOf":1797886800000,"chainAsOfMs":1797886800000,"chainStale":false,"chainLastSession":true,"chainMaxAgeMs":1800000,"chainSource":"schwab","audit":{"dex":{"profile":[{"strike":6695,"callDex":6002349350.315999,"putDex":-650750678.952,"netDex":5
+/api/edgelab/briefing -> 200 {"asOf":1797925493512,"symbol":"SPY","spot":742.47,"verdict":"lean bull","verdictColor":"emerald","confidence":60,"oneLiner":"Rule tally: 0 of 5 inputs lean down, 2 lean up (3 of 5 inputs counted) · no dominant rotation · vix 9.5 · spy 5 sessions to Dec 21 +1.89%","regime":{"headline":"No dominan
+/api/heatmap/thermal?symbol=%24SPX&greek=gex -> 200 {"symbol":"$SPX","asOf":1797886800000,"spot":7446.12,"greek":"gex","weightMode":"oi","strikes":[6695,6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,6775,6780,6785,6790,6795,6800,6805,6810,6815,6820,6825,6830,6835,6840,6845,6850,6855,6860,6865,6870,6875,6880,6885,6890,6895
+/api/heatmap/thermal?symbol=%24SPX&greek=charm -> 200 {"symbol":"$SPX","asOf":1797886800000,"spot":7446.12,"greek":"charm","weightMode":"oi","strikes":[6695,6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,6775,6780,6785,6790,6795,6800,6805,6810,6815,6820,6825,6830,6835,6840,6845,6850,6855,6860,6865,6870,6875,6880,6885,6890,68
+PASS thermal heatmap: state ok, 3600 cells, 19800 priced, 0 no IV, put wall 7300 < spot 7446.12 < call wall 7550, flip 7454.544064834998
+PASS community watch: 3 sample rows, reclaimed dips 1/1/0, $1k trips 2.69/3.12/5.21%, top-10 18.4/31.2/, mint active false/false/true
+PASS crypto expectancy: graded n=0 INSUFFICIENT DATA, hold n=0, peak n=0, desk risk on (BTC -0.48% vs its Kraken 24 h VWAP (Kraken mid)), 0 rows
+PASS 0DTE map: state ok, spot 7446.12, 21 strikes, labels shelf/pin/pocket/pocket/pocket below/pocket, straddle 22.1, band [null,7447.43], zones null, ledger demo edition keeps no ledger
+PASS decision support: 200, 5 lines, spot 7446.12
+PASS whale flow preview: state ok, 15 tickers, 0 contracts, 0 whales (pre-open: none expected)
+PASS ticker scan: SPY states unavailable/ok/ok/ok/no_data last 742.47 rel 0 contracts 0; ZZZZQ states unavailable/ok/ok/ok/no_data last 509.4; bad symbol 400
+PASS research events rejects a bad symbol (400)
+PASS research: events state partial, 252 bars, 23/24 past sessions priced, NFP n=11 FOMC n=8 CPI n=2 PCE n=2; snapshots no_data
+PASS setup log: edition demo, state no_data, 28 rules v2026.10.21-1, calendar known, next PCE 2026-12-23 08:30 ET
+PASS opening re-read: state now before (no reason), kept in memory; example rereading mark 3 of 6, ceiling 7455, flags contested-ceiling/flow-level/vix-up/yield-up; unknown example answered 404
+PASS game plan: weekly now closed (week of Dec 21–25, 2026, hold 7462, missing ); example ok hold 7023; unknown example answered 404; sample scorecard Ours|SPECTR over 5 windows; paste preview true (18 lines); save answered 403
+PASS security headers
+PASS rate limit: 7 x 400 then 7 x 429 in a 14-call scan burst (Retry-After: 5)
+PASS community write refused (403)
+schwab network lines in log: 1

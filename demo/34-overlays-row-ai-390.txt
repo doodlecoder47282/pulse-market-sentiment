@@ -1,0 +1,9 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Chart · one flow row. Copied at 2:47 AM ET on Dec 22, 2026. Cards: 1.
+
+## Active flow · whale alert · SPY 743C Dec 23, 2026
+Read: Dec 21, 2026, 10:11 AM ET (17h ago): 743C expiring Dec 23, 2026, at ask 91% of 6,020 contracts, OI pend, $2.6M
+Read at: Dec 22, 2026, 2:47 AM ET (when the flow record was read)
+Details (closed on screen):
+- Contract: SPY 743 call expiring Dec 23, 2026 (SPY 261223C00743000).

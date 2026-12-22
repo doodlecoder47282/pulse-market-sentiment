@@ -1,0 +1,62 @@
+phone scan parts: H
+heatseeker in-session check: sample server clock moved to 2026-12-22 10:30 ET (offset 27740 s); in the session true; CPU 4x slower; 390x844
+heatseeker tab click from Signals: click 326 ms, drawn 506 ms
+heatseeker in session at 390px, every section closed, 30 s: long tasks 2140 ms in 12 (longest 584 ms); main thread 3355 ms (script 613, layout 365 in 8, style 1188 in 157); polls heatseeker 6, tracker 0, all /api 15; rows grid 147, tracker 0; 2817 elements
+heatseeker tab click to Trade Desk, sections closed: click 476 ms, drawn 568 ms; back to Heatseeker: click 2351 ms, drawn 2702 ms
+PASS heatseeker in session at 390px, every section open (4 opened), long-task budget 6000 ms per 30 s: long tasks 2332 ms in 11 (longest 550 ms); main thread 4196 ms (script 679, layout 425 in 10, style 1307 in 238); polls heatseeker 5, tracker 10, all /api 24; rows grid 148, tracker 0; 3275 elements; tracker answered by the server (14)
+PASS heatseeker in session at 390px, scrolled to the live section (Depth, Skew, Flow and the tracker on screen), long-task budget 10000 ms per 30 s: long tasks 4493 ms in 21 (longest 773 ms); main thread 6685 ms (script 1217, layout 692 in 15, style 2112 in 212); polls heatseeker 6, tracker 9, all /api 31; rows grid 148, tracker 80; 5851 elements
+heatseeker CPU profile, scrolled to the live section, 10 s: ((idle)) 8303 ms, ((program)) 1342 ms, vendor-DEQGm0ZY.js 168 ms, index-6WzEOycU.js 68 ms, ((garbage collector)) 46 ms, Heatseeker-CN4Sys-3.js 35 ms, (fetch) 19 ms, vendor-icons-taIaLqwo.js 5 ms, HeatLiveCards-C8Lwz1lm.js 4 ms, (setAttribute) 4 ms, (postMessage) 2 ms, (setTimeout) 2 ms
+   8303 ms  (idle) ((idle)):0:0  | 
+   1342 ms  (program) ((program)):0:0  | 
+     46 ms  (garbage collector) ((garbage collector)):0:0  | 
+     23 ms  qr index-6WzEOycU.js:7:120898  | unavailable:"unavailable"},qr=e=>new Date(e).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",
+     19 ms  fetch (fetch):0:0  | 
+     16 ms  Gw vendor-DEQGm0ZY.js:8:44112  | (a),Kw(s,c)}var Gw;Gw=function(s,a,c){if(s!==null)if(s.memoizedProps!==a.pendingProps||Ce.current)Pe=!0;else{if((s.lanes&c)===0&&(a.flags&12
+     15 ms  IR vendor-DEQGm0ZY.js:8:14742  | d,s.childLanes=c,a}function IR(s,a,c){var d=a.pendingProps;switch($c(a),a.tag){case 2:case 16:case 15:case 0:case 11:case 7:case 8:case 12:c
+     14 ms  fe index-6WzEOycU.js:7:253  | digit",hour12:!0});function fe(e,s){const a=typeof e=="string"?Date.parse(e):e;return a==null||!Number.isFinite(a)?"":(s?.seconds?Lp:Pp).for
+     14 ms  wE vendor-DEQGm0ZY.js:8:66490  | ype.hasOwnProperty;function wE(e,t,n=0){if(e===t)return e;if(n>500)return t;const r=b1(e)&&b1(t);if(!r&&!(vg(e)&&vg(t)))return t;const o=(r?
+     13 ms  Pw vendor-DEQGm0ZY.js:8:12590  | }},_h=function(){},Pw=function(s,a,c,d){var v=s.memoizedProps;if(v!==d){s=a.stateNode,zr(vn.current);var w=null;switch(c){case"input":v=Pt(s
+     10 ms  vy vendor-DEQGm0ZY.js:5:7500  | "+a).trim():a+"px"}function vy(s,a){s=s.style;for(var c in a)if(a.hasOwnProperty(c)){var d=c.indexOf("--")===0,v=gy(c,a[c],d);c==="float"&&(
+      7 ms  xe index-6WzEOycU.js:2:16615  | Thu:4,Fri:5,Sat:6};function xe(e=Date.now()){const s=$p.formatToParts(new Date(e)),a=i=>s.find(l=>l.type===i)?.value??"",n=parseInt(a("hour"
+      6 ms  Iw vendor-DEQGm0ZY.js:8:27695  | w(a,s),a=a.sibling}function Iw(s,a){var c=s.alternate,d=s.flags;switch(s.tag){case 0:case 11:case 14:case 15:if(an(a,s),wn(s),d&4){try{io(3,
+      6 ms  ph vendor-DEQGm0ZY.js:8:3093  | ,a.flags|=2097152)}function ph(s,a,c,d,v){var w=Ee(c)?Lr:pe.current;return w=Ti(a,w),Li(a,v),c=ih(s,a,c,d,w,v),d=sh(),s!==null&&!Pe?(a.updat
+      6 ms  u vendor-DEQGm0ZY.js:1:7701  | elf:!0,__source:!0};function u(l,h,f){var p,m={},g=null,b=null;f!==void 0&&(g=""+f),h.key!==void 0&&(g=""+h.key),h.ref!==void 0&&(b=h.ref);f
+      6 ms  Ds Heatseeker-CN4Sys-3.js:1:61938  | eturn Q.set(d,c),c}function Ds({callGex:a,putGex:t,max:s,symbol:r,strike:o,expiry:n,dayKey:d}){const i=a-t,c=s>0?Math.min(a/s*100,100):0,l=s
+      5 ms  fs Heatseeker-CN4Sys-3.js:1:38831  | .jsx(a,{m:t}):null}function fs({m:a}){const{strikes:t,spot:s,expiry:r,dte:o,symbol:n,tickTime:d,isNearestExpiry:i,effectiveLevels:c,visibleL
+      5 ms  (anon) Heatseeker-CN4Sys-3.js:1:48628  | a,charm:f.netCharm})),[t]),p=(()=>{const f=c-i,y=Math.max(240,Math.min(typeof window<"u"?window.innerWidth:1200,1500)-150),k=Wt([s,...l.map(
+      4 ms  ps index-6WzEOycU.js:7:51911  | s:n,notLoaded:[]})}function ps(e){const s=f.useContext(ea),a=f.useContext(Nc),n=f.useContext($c),r=e&&a?{...e,id:`${a.prefix}:${e.id}`,title
+      4 ms  Fs Heatseeker-CN4Sys-3.js:1:61744  | merica/New_York"})}function Fs(a,t,s,r,o=Date.now(),n=Ce()){const d=`${n}|${a}|${r??"nearest"}|${t}`,i=Q.get(d);if(i)return i;Q.size>=Es&&Q.
+      4 ms  Ww vendor-DEQGm0ZY.js:8:40043  | ull&&!pk();)Ww(Qt)}function Ww(s){var a=Gw(s.alternate,s,Fe);s.memoizedProps=s.pendingProps,a===null?Hw(s):Qt=a,Ch.current=null}function Hw(
+      4 ms  at vendor-DEQGm0ZY.js:6:8997  | (O,et)}return null}function at(L,O,j,et){for(var ct=null,ft=null,dt=O,mt=O=0,ie=null;dt!==null&&mt<j.length;mt++){dt.index>mt?(ie=dt,dt=null
+      4 ms  setAttribute (setAttribute):0:0  | 
+      3 ms  (anon) index-6WzEOycU.js:2:24543  | er(s=>typeof s=="string").map(s=>s.replace(/\s+/g," ").trim()).filter(s=>s.length>0)}const Op=["Context copied from the Batcave market termi
+      3 ms  $R vendor-DEQGm0ZY.js:8:39962  | rn re=null,ue=0,Zt}function $R(){for(;Qt!==null;)Ww(Qt)}function BR(){for(;Qt!==null&&!pk();)Ww(Qt)}function Ww(s){var a=Gw(s.alternate,s,Fe
+heatseeker forced style and layout, by caller:
+PASS heatseeker tab click to Trade Desk at 390px in session, every section open, under 2000 ms: #1 click 535 ms, drawn 642 ms (back: click 1136 ms, drawn 1193 ms); #2 click 399 ms, drawn 439 ms (back: click 1045 ms, drawn 2682 ms); #3 click 455 ms, drawn 523 ms (back: click 1422 ms, drawn 1497 ms)
+PASS heatseeker tab click back from Trade Desk at 390px in session, every section open, under 6000 ms: #1 click 1136 ms, drawn 1193 ms; #2 click 1045 ms, drawn 2682 ms; #3 click 1422 ms, drawn 1497 ms
+heatseeker renders per poll (every section open, 20 s, 4 heatseeker polls, 7 tracker polls, 46 commits, hook walk 68 ms): 1082 components and 3473 elements per heatseeker poll
+  by card: heat-grid 760, heat-header 61, heat-bands 58, shell 56, heat-sticky 43, tab:heatseeker 31, heat-depth-skew-flow 22, heat-profile 18, quick-details-heat-profiles 10, heatseeker-ticker-picker 7, quick-details-heat-live 6, heatseeker-expiry-picker 5, quick-details-heat-levels 4, odte-forward 1
+  by component: be 447, ? 187, Ds 149, Presence 28, ve 15, Dialog 14, DialogProvider 14, DialogContent 14, DialogPortal 14, DialogPortalProvider 14, Button 12, rg 12, ChevronDown 10, Wa 8, Wl 8, TrendingDown 8, Cs 7, Ge 6
+  long-task ms by card: (no React commit) 2349, heat-grid 375, heat-header 30, heat-bands 29, heat-sticky 21, tab:heatseeker 15, heat-depth-skew-flow 11, heat-profile 9, quick-details-heat-profiles 5, heatseeker-ticker-picker 3, quick-details-heat-live 3, heatseeker-expiry-picker 2, quick-details-heat-levels 2 (of 2855 ms)
+  DOM changes per heatseeker poll by card (added/removed/attributes/text): heat-grid 23/0/412/127, other 0/0/9/18, heat-sticky 1/0/8/5, heat-header 0/0/2/2, heat-bands 1/1/1/1, heat-depth-skew-flow 0/0/0/1, odte-forward 0/0/0/0, today-hero 0/0/0/0
+  hook page: long tasks 2855 ms in 8 (longest 1488 ms); main thread 4319 ms (script 711, layout 344 in 6, style 1801 in 146); polls heatseeker 4, tracker 7, all /api 17; rows grid 149, tracker 0; 3295 elements
+heatseeker renders per poll, scrolled to the live section (20 s, 4 heatseeker polls, 7 tracker polls, 53 commits): 1430 components and 4559 elements per heatseeker poll
+  by card: heat-grid 775, shell 209, heat-tracker 80, heat-header 77, heat-bands 75, heat-sticky 54, tab:heatseeker 49, heat-depth-skew-flow 33, heat-profile 23, quick-details-heat-profiles 15, quick-details-heat-live 10, heatseeker-ticker-picker 9, today-levels 7, heatseeker-expiry-picker 6
+  long-task ms by card: (no React commit) 3131, heat-grid 308, shell 103, heat-tracker 83, heat-header 38, heat-bands 37, tab:heatseeker 29, heat-sticky 27, heat-depth-skew-flow 20, heat-profile 11, quick-details-heat-profiles 8, quick-details-heat-live 6, today-levels 6, heatseeker-ticker-picker 4, heatseeker-expiry-picker 3, quick-details-heat-levels 3, quick-details-heat-forward 1, odte-forward 1, today-vix 1, today-card 1, today-calendar 1, into-close-line 1, today-hero 0 (of 3824 ms)
+  DOM changes per heatseeker poll by card (added/removed/attributes/text): heat-grid 1/0/552/253, heat-tracker 11/11/37/96, other 1/1/20/18, heat-sticky 0/1/8/5, heat-bands 1/1/3/1, heat-header 0/0/2/4, heat-depth-skew-flow 0/0/0/2, odte-forward 0/0/0/0, today-hero 0/0/0/0, today-vix 0/0/0/0
+  added per heatseeker poll: 10.0  heat-tracker: <tr cursor-pointer border-b border-muted/20 >
+  added per heatseeker poll: 1.3  heat-grid: <span absolute right-1 top-1/2 z-10 -translate>
+  added per heatseeker poll: 0.8  heat-bands: <div rounded-md border border-border/50 bg-ca>
+  added per heatseeker poll: 0.5  heat-bands: <div flex items-center gap-2 py-0.5 wide:col->
+  added per heatseeker poll: 0.5  heat-tracker: text in <button inline-flex items-center justify-center >
+  added per heatseeker poll: 0.5  heat-tracker: <span bc-chip__atm>
+  added per heatseeker poll: 0.3  heat-sticky: <div rounded-lg border p-4 border-border/50 b>
+  added per heatseeker poll: 0.3  heat-tracker: <svg lucide lucide-flame mr-1 h-3 w-3>
+  added per heatseeker poll: 0.3  other: <span whitespace-nowrap>
+  added per heatseeker poll: 0.3  other: <span whitespace-nowrap rounded border px-1.5 >
+  hook page scrolled: long tasks 3824 ms in 15 (longest 854 ms); main thread 5276 ms (script 961, layout 544 in 10, style 1755 in 155); polls heatseeker 4, tracker 7, all /api 23; rows grid 149, tracker 80; 5874 elements
+heatseeker click back from Trade Desk, taken apart (hook page): click 1430 ms, drawn 1498 ms; 23 commits, 3058 components; long tasks 3343 ms in 7 (longest 1277 ms)
+  components by card: heat-grid 1536, shell 457, heat-header 183, heat-bands 174, tab:heatseeker 138, heat-sticky 129, tab:tradedesk 76, heat-tracker 72, heat-depth-skew-flow 66, heat-profile 54, quick-details-heat-profiles 38, quick-details-heat-live 27, today-levels 26, heatseeker-ticker-picker 21
+  long-task ms by card: heat-grid 1214, (no React commit) 989, shell 402, heat-header 117, heat-bands 111, tab:heatseeker 98, heat-sticky 82, tab:tradedesk 70, heat-tracker 62, heat-depth-skew-flow 42, heat-profile 34, quick-details-heat-profiles 26, today-levels 24, quick-details-heat-live 20, heatseeker-ticker-picker 13, heatseeker-expiry-picker 10, quick-details-heat-levels 8, today-vix 4, today-card 4, quick-details-heat-forward 4, odte-forward 4, today-calendar 3, into-close-line 3, today-hero 1
+PASS heatseeker page style sheets hold no :has() rule: 0 found
+PASS heatseeker embedded twice on a Workspace board at 1024px in session, one poller per map: panels gm1 $SPX (pinned), gs-5 SPY; maps drawn 2, Depth cards 2; map requests in 30 s {"$SPX|nearest":6,"SPY|nearest":5} (at most 8 each); long tasks 4356 ms in 30 (reported); tracker by the server

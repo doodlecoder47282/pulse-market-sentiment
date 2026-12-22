@@ -1,0 +1,649 @@
+{
+ "390": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 24,
+    "tokens": 29,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 26,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Details"
+   },
+   {
+    "id": "outlook-nearest",
+    "words": 27,
+    "tokens": 35,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415"
+   },
+   {
+    "id": "outlook-levels",
+    "words": 18,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 10,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   {
+    "id": "outlook-windows",
+    "words": 22,
+    "tokens": 44,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 129,
+  "groups": {
+   "header": {
+    "words": 24,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   "price and time": {
+    "words": 53,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 sup"
+   },
+   "every mapped level": {
+    "words": 18,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels"
+   },
+   "option expiries": {
+    "words": 10,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   "windows": {
+    "words": 22,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   },
+   "whole tab": {
+    "words": 129,
+    "text": "Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points do"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:42 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Feb 19, 2027, the last expiry read\nRead at: 4:00 PM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 10h 42m; not a forecast\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote.\n\n## Price and time\nRead: The price is between pin level (11 points up) and bottom of the priced move (22 points down). It is sitting on a mapped level now.\nRead at: 4:00 PM ET on Dec 21, 2026\nFigures:\n- top of the priced move (and 1 more within a few points): 7,468 (+22 points) [option map]\n- prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 (and 3 more within a few points): 7,457 (+11 points) [option map, joined with board levels within a few points]\n- turning point 7,447 + prior-day close 7,446 (and 6 more within a few points): 7,447, at the price [option map, joined with board levels within a few points]\n- bottom of the priced move: 7,424 (-22 points) [option map]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- Price now: 7,446\n- Implied range to Feb 19, 2027 (one standard deviation, from option prices): 7,106 to 7,787 (±340) [priced, not a forecast]\n- Next scheduled events: Jan Jobs Report (NFP) Jan 8, 2027; CPI Release Jan 13, 2027\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Feb 19 · price axis: 7,055 to 7,838\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 21 are in the list below.\n- Events: Jan Jobs Report (NFP) Jan 8 · CPI Release Jan 13 · Jan OPEX Jan 15 · VIX Jan Exp Jan 20 · FOMC Decision Jan 27 · Feb Jobs Report (NFP) Feb 5 · CPI Release Feb 11 · VIX Feb Exp Feb 17 · Feb OPEX Feb 19\n\n## Every mapped level, highest first\nRead: 21 mapped levels, 8 above the price, 6 at it, 7 below\nRead at: 2:42 AM ET (when the level board was composed)\nData state: collar not on file; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board's levels are for the Dec 22, 2026 session.\n- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,468 top of the priced move · option map · +22 (0.3%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)\n- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,424 bottom of the priced move · option map · -22 (-0.3%)\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 33 expiries read, Dec 22, 2026 to Feb 19, 2027; the largest by open interest is Feb 19, 2027 (11% of the 45,267,568 open contracts read)\nRead at: 4:00 PM ET on Dec 21, 2026\nDetails (closed on screen):\n- Dec 22, 2026 (1 days): share of open interest under 1% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 1% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 1% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 1% (603,161 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 1% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 2% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 2% (713,245 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 2% (836,038 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 2% (892,676 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 2% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 2% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 4% (1,711,854 contracts); max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 2% (1,033,705 contracts); max pain 7,450; implied move ±170\n- Jan 12, 2027 (22 days): share of open interest 2% (1,041,440 contracts); max pain 7,450; implied move ±174\n- Jan 13, 2027 (23 days): share of open interest 2% (1,074,223 contracts); max pain 7,455; implied move ±178\n- Jan 14, 2027 (24 days): share of open interest 2% (1,117,832 contracts); max pain 7,455; implied move ±182\n- Jan 15, 2027 (25 days): share of open interest 7% (3,362,282 contracts); max pain 7,450; implied move ±186\n- Jan 19, 2027 (29 days): share of open interest 3% (1,185,592 contracts); max pain 7,445; implied move ±201\n- Jan 20, 2027 (30 days): share of open interest 3% (1,217,481 contracts); max pain 7,460; implied move ±205\n- Jan 21, 2027 (31 days): share of open interest 3% (1,208,098 contracts); max pain 7,450; implied move ±209\n- Jan 22, 2027 (32 days): share of open interest 5% (2,055,386 contracts); max pain 7,440; implied move ±214\n- Jan 25, 2027 (35 days): share of open interest 3% (1,251,759 contracts); max pain 7,450; implied move ±229\n- Jan 26, 2027 (36 days): share of open interest 3% (1,317,626 contracts); max pain 7,450; implied move ±234\n- Jan 27, 2027 (37 days): share of open interest 3% (1,295,743 contracts); max pain 7,440; implied move ±239\n- Jan 28, 2027 (38 days): share of open interest 3% (1,332,147 contracts); max pain 7,455; implied move ±244\n- Jan 29, 2027 (39 days): share of open interest 5% (2,292,362 contracts); max pain 7,460; implied move ±249\n- Feb 1, 2027 (42 days): share of open interest 3% (1,390,099 contracts); max pain 7,450; implied move ±263\n- Feb 2, 2027 (43 days): share of open interest 3% (1,392,189 contracts); max pain 7,440; implied move ±267\n- Feb 3, 2027 (44 days): share of open interest 3% (1,447,889 contracts); max pain 7,460; implied move ±272\n- Feb 4, 2027 (45 days): share of open interest 3% (1,454,325 contracts); max pain 7,450; implied move ±276\n- Feb 5, 2027 (46 days): share of open interest 6% (2,542,887 contracts); max pain 7,455; implied move ±281\n- Feb 12, 2027 (53 days): share of open interest 6% (2,676,426 contracts); max pain 7,445; implied move ±311\n- Feb 19, 2027 (60 days): share of open interest 11% (4,778,413 contracts), largest; max pain 7,450; implied move ±340\n- Share: of the 45,267,568 open contracts in the 33 expiries read (next 60 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8; Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more; Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more\nRead at: 4:00 PM ET on Dec 21, 2026 (the option chain the ranges come from)\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [Jan Jobs Report (NFP) Jan 8, 2027]\n- Jan 11, 2027 to Jan 31, 2027: 7,198 to 7,695 (±249) by Jan 29, 2027 [CPI Release Jan 13, 2027; Jan OPEX Jan 15, 2027; VIX Jan Exp Jan 20, 2027; FOMC Decision Jan 27, 2027]\n- Feb 1, 2027 to Feb 19, 2027: 7,106 to 7,787 (±340) by Feb 19, 2027 [Feb Jobs Report (NFP) Feb 5, 2027; CPI Release Feb 11, 2027; VIX Feb Exp Feb 17, 2027; Feb OPEX Feb 19, 2027]\nDetails (closed on screen):\n- Now to Dec 27: Largest expiry: Dec 24, 1% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 2% of open interest read (713,245 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Events: Jan Jobs Report (NFP) Jan 8; Largest expiry: Jan 8, 4% of open interest read (1,711,854 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 31: Events: CPI Release Jan 13, Jan OPEX Jan 15, VIX Jan Exp Jan 20, FOMC Decision Jan 27; Largest expiry: Jan 15, 7% of open interest read (3,362,282 contracts), max pain 7,450; Implied range by Jan 29: 7,198 to 7,695 (±249)\n- Feb 1 to Feb 19: Events: Feb Jobs Report (NFP) Feb 5, CPI Release Feb 11, VIX Feb Exp Feb 17, Feb OPEX Feb 19; Largest expiry: Feb 19, 11% of open interest read (4,778,413 contracts), max pain 7,450; Implied range by Feb 19: 7,106 to 7,787 (±340)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n",
+   "path": "copy-command",
+   "label": "Copied",
+   "clip": null
+  },
+  "table": {
+   "found": true,
+   "vw": 390,
+   "cardRight": 378,
+   "levelsRight": 378,
+   "boxRight": 361,
+   "scrollWidth": 420,
+   "clientWidth": 332,
+   "lastHead": "implied move",
+   "lastHeadReachable": true,
+   "overflowX": 0,
+   "allOpen": {
+    "vw": 390,
+    "open": 5,
+    "toggles": 5,
+    "cards": [
+     {
+      "id": "outlook-header",
+      "right": 378
+     },
+     {
+      "id": "outlook-chart",
+      "right": 378
+     },
+     {
+      "id": "outlook-nearest",
+      "right": 361
+     },
+     {
+      "id": "outlook-levels",
+      "right": 378
+     },
+     {
+      "id": "outlook-expiries",
+      "right": 378
+     },
+     {
+      "id": "outlook-windows",
+      "right": 378
+     }
+    ],
+    "overflowX": 0,
+    "past": [],
+    "starved": []
+   }
+  },
+  "applied": null
+ },
+ "1232": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 24,
+    "tokens": 29,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 26,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Details"
+   },
+   {
+    "id": "outlook-nearest",
+    "words": 27,
+    "tokens": 35,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415"
+   },
+   {
+    "id": "outlook-levels",
+    "words": 18,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 10,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   {
+    "id": "outlook-windows",
+    "words": 22,
+    "tokens": 44,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 129,
+  "groups": {
+   "header": {
+    "words": 24,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   "price and time": {
+    "words": 53,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 sup"
+   },
+   "every mapped level": {
+    "words": 18,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 21 levels"
+   },
+   "option expiries": {
+    "words": 10,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   "windows": {
+    "words": 22,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   },
+   "whole tab": {
+    "words": 129,
+    "text": "Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 42m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points do"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:42 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Feb 19, 2027, the last expiry read\nRead at: 4:00 PM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 10h 42m; not a forecast\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote.\n\n## Price and time\nRead: The price is between pin level (11 points up) and bottom of the priced move (22 points down). It is sitting on a mapped level now.\nRead at: 4:00 PM ET on Dec 21, 2026\nFigures:\n- top of the priced move (and 1 more within a few points): 7,468 (+22 points) [option map]\n- prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 (and 3 more within a few points): 7,457 (+11 points) [option map, joined with board levels within a few points]\n- turning point 7,447 + prior-day close 7,446 (and 6 more within a few points): 7,447, at the price [option map, joined with board levels within a few points]\n- bottom of the priced move: 7,424 (-22 points) [option map]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- Price now: 7,446\n- Implied range to Feb 19, 2027 (one standard deviation, from option prices): 7,106 to 7,787 (±340) [priced, not a forecast]\n- Next scheduled events: Jan Jobs Report (NFP) Jan 8, 2027; CPI Release Jan 13, 2027\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Feb 19 · price axis: 7,055 to 7,838\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 21 are in the list below.\n- Events: Jan Jobs Report (NFP) Jan 8 · CPI Release Jan 13 · Jan OPEX Jan 15 · VIX Jan Exp Jan 20 · FOMC Decision Jan 27 · Feb Jobs Report (NFP) Feb 5 · CPI Release Feb 11 · VIX Feb Exp Feb 17 · Feb OPEX Feb 19\n\n## Every mapped level, highest first\nRead: 21 mapped levels, 8 above the price, 6 at it, 7 below\nRead at: 2:42 AM ET (when the level board was composed)\nData state: collar not on file; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board's levels are for the Dec 22, 2026 session.\n- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,468 top of the priced move · option map · +22 (0.3%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)\n- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,424 bottom of the priced move · option map · -22 (-0.3%)\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 33 expiries read, Dec 22, 2026 to Feb 19, 2027; the largest by open interest is Feb 19, 2027 (11% of the 45,267,568 open contracts read)\nRead at: 4:00 PM ET on Dec 21, 2026\nDetails (closed on screen):\n- Dec 22, 2026 (1 days): share of open interest under 1% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 1% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 1% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 1% (603,161 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 1% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 2% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 2% (713,245 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 2% (836,038 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 2% (892,676 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 2% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 2% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 4% (1,711,854 contracts); max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 2% (1,033,705 contracts); max pain 7,450; implied move ±170\n- Jan 12, 2027 (22 days): share of open interest 2% (1,041,440 contracts); max pain 7,450; implied move ±174\n- Jan 13, 2027 (23 days): share of open interest 2% (1,074,223 contracts); max pain 7,455; implied move ±178\n- Jan 14, 2027 (24 days): share of open interest 2% (1,117,832 contracts); max pain 7,455; implied move ±182\n- Jan 15, 2027 (25 days): share of open interest 7% (3,362,282 contracts); max pain 7,450; implied move ±186\n- Jan 19, 2027 (29 days): share of open interest 3% (1,185,592 contracts); max pain 7,445; implied move ±201\n- Jan 20, 2027 (30 days): share of open interest 3% (1,217,481 contracts); max pain 7,460; implied move ±205\n- Jan 21, 2027 (31 days): share of open interest 3% (1,208,098 contracts); max pain 7,450; implied move ±209\n- Jan 22, 2027 (32 days): share of open interest 5% (2,055,386 contracts); max pain 7,440; implied move ±214\n- Jan 25, 2027 (35 days): share of open interest 3% (1,251,759 contracts); max pain 7,450; implied move ±229\n- Jan 26, 2027 (36 days): share of open interest 3% (1,317,626 contracts); max pain 7,450; implied move ±234\n- Jan 27, 2027 (37 days): share of open interest 3% (1,295,743 contracts); max pain 7,440; implied move ±239\n- Jan 28, 2027 (38 days): share of open interest 3% (1,332,147 contracts); max pain 7,455; implied move ±244\n- Jan 29, 2027 (39 days): share of open interest 5% (2,292,362 contracts); max pain 7,460; implied move ±249\n- Feb 1, 2027 (42 days): share of open interest 3% (1,390,099 contracts); max pain 7,450; implied move ±263\n- Feb 2, 2027 (43 days): share of open interest 3% (1,392,189 contracts); max pain 7,440; implied move ±267\n- Feb 3, 2027 (44 days): share of open interest 3% (1,447,889 contracts); max pain 7,460; implied move ±272\n- Feb 4, 2027 (45 days): share of open interest 3% (1,454,325 contracts); max pain 7,450; implied move ±276\n- Feb 5, 2027 (46 days): share of open interest 6% (2,542,887 contracts); max pain 7,455; implied move ±281\n- Feb 12, 2027 (53 days): share of open interest 6% (2,676,426 contracts); max pain 7,445; implied move ±311\n- Feb 19, 2027 (60 days): share of open interest 11% (4,778,413 contracts), largest; max pain 7,450; implied move ±340\n- Share: of the 45,267,568 open contracts in the 33 expiries read (next 60 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8; Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more; Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more\nRead at: 4:00 PM ET on Dec 21, 2026 (the option chain the ranges come from)\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [Jan Jobs Report (NFP) Jan 8, 2027]\n- Jan 11, 2027 to Jan 31, 2027: 7,198 to 7,695 (±249) by Jan 29, 2027 [CPI Release Jan 13, 2027; Jan OPEX Jan 15, 2027; VIX Jan Exp Jan 20, 2027; FOMC Decision Jan 27, 2027]\n- Feb 1, 2027 to Feb 19, 2027: 7,106 to 7,787 (±340) by Feb 19, 2027 [Feb Jobs Report (NFP) Feb 5, 2027; CPI Release Feb 11, 2027; VIX Feb Exp Feb 17, 2027; Feb OPEX Feb 19, 2027]\nDetails (closed on screen):\n- Now to Dec 27: Largest expiry: Dec 24, 1% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 2% of open interest read (713,245 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Events: Jan Jobs Report (NFP) Jan 8; Largest expiry: Jan 8, 4% of open interest read (1,711,854 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 31: Events: CPI Release Jan 13, Jan OPEX Jan 15, VIX Jan Exp Jan 20, FOMC Decision Jan 27; Largest expiry: Jan 15, 7% of open interest read (3,362,282 contracts), max pain 7,450; Implied range by Jan 29: 7,198 to 7,695 (±249)\n- Feb 1 to Feb 19: Events: Feb Jobs Report (NFP) Feb 5, CPI Release Feb 11, VIX Feb Exp Feb 17, Feb OPEX Feb 19; Largest expiry: Feb 19, 11% of open interest read (4,778,413 contracts), max pain 7,450; Implied range by Feb 19: 7,106 to 7,787 (±340)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n",
+   "path": "copy-command",
+   "label": "Copied",
+   "clip": null
+  },
+  "table": null,
+  "applied": null
+ },
+ "390-worst": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 26,
+    "tokens": 31,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 26,
+    "tokens": 28,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. Details"
+   },
+   {
+    "id": "outlook-nearest",
+    "words": 20,
+    "tokens": 27,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Nearest levels yesterday's pivot 7,473 prior-month high 7,457 Price now · on prior-day close +4 more 7,446 support from yesterday's pivot (S1) 7,415 month open +1 more 7,304"
+   },
+   {
+    "id": "outlook-levels",
+    "words": 23,
+    "tokens": 27,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:42 AM ET Details · 17 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 23,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:38 AM ET on Dec 21, 2026 Details · 13 expiries"
+   },
+   {
+    "id": "outlook-windows",
+    "words": 18,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) Jan 11 · 7,276–7,616 (±170) Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 138,
+  "groups": {
+   "header": {
+    "words": 26,
+    "text": "Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details"
+   },
+   "price and time": {
+    "words": 46,
+    "text": "Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. Nearest levels yesterday's pivot 7,473 prior-month high 7,457 Price now · on prior-day close +4 more 7,446 support from yesterday's pivot ("
+   },
+   "every mapped level": {
+    "words": 23,
+    "text": "Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:42 AM ET Details · 17 levels"
+   },
+   "option expiries": {
+    "words": 23,
+    "text": "Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:38 AM ET on Dec 21, 2026 Details · 13 expiries"
+   },
+   "windows": {
+    "words": 18,
+    "text": "Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) Jan 11 · 7,276–7,616 (±170) Details"
+   },
+   "whole tab": {
+    "words": 138,
+    "text": "Image Customize Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:38 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterda"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:42 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Jan 11, 2027, the last expiry read\nRead at: 9:38 AM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 17h 04m; not a forecast; quote stale: the quote is older than two minutes in session, or was re-served after a failed refresh\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote; the quote is older than two minutes in session, or was re-served after a failed refresh.\n\n## Price and time\nRead: The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. It is sitting on a mapped level now.\nRead at: 9:38 AM ET on Dec 21, 2026\nData state: no events listed · calendar in part\nFigures:\n- yesterday's pivot (average of high, low and close): 7,473 (+27 points) [level board]\n- prior-month high: 7,457 (+11 points) [level board]\n- prior-day close (and 4 more within a few points): 7,446, at the price [level board]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- month open 7,304 + prior-week low 7,304 (and 1 more within a few points): 7,304 (-142 points) [level board]\n- Price now: 7,446\n- Implied range to Jan 11, 2027 (one standard deviation, from option prices): 7,276 to 7,616 (±170) [priced, not a forecast]\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Jan 11 · price axis: 7,251 to 7,641\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 17 are in the list below.\n- Names: yesterday's pivot (average of high, low and close).\n- Definition, prior-month high: A price the index actually traded at: the highest high of the prior calendar month. Where the number comes from: The highest high of the prior calendar month, from Schwab's completed daily bars. What it is not: A reference mark, not a forecast that price turns there.\n\n## Every mapped level, highest first\nRead: 17 mapped levels, 6 above the price, 5 at it, 6 below\nRead at: 2:42 AM ET (when the level board was composed)\nData state: levels partial; option-map levels left out; collar not read; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board marks its levels partial: the quote is not current, so its high and low may be behind\n- The board's levels are for the Dec 22, 2026 session.\n- Option-map levels (walls, pin, flip, straddle range) are left out: the board's option map is stale (the option map is from the last session (fixture)).\n- The collar could not be read (the request failed).\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 13 expiries read, Dec 22, 2026 to Jan 11, 2027; the largest by open interest is Jan 8, 2027 (17% of the 9,833,366 open contracts read)\nRead at: 9:38 AM ET on Dec 21, 2026\nData state: open interest held from Dec 21, 2026; next 21 days only; strike range read in part\nDetails (closed on screen):\n- Open interest: No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on Dec 21, 2026 (last session), held until new figures post.\n- Only the next 21 days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.\n- Dec 22, 2026 (1 days): share of open interest 2% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 3% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 4% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 6% (603,161 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 7% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 7% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 7% (713,244 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 9% (836,037 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 9% (892,676 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 9% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 9% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 17% (1,711,853 contracts), largest; max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 11% (1,033,705 contracts); max pain 7,450; implied move ±170\n- Share: of the 9,833,366 open contracts in the 13 expiries read (next 21 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read (the strike range read is not complete, so it can sit at the edge of what was read); not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156); Jan 11 · 7,276–7,616 (±170)\nRead at: 9:38 AM ET on Dec 21, 2026 (the option chain the ranges come from)\nData state: no events listed · calendar in part\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [no event listed]\n- Jan 11, 2027 to Jan 11, 2027: 7,276 to 7,616 (±170) by Jan 11, 2027 [no event listed]\nDetails (closed on screen):\n- FOMC schedule ends Jan 27, 2027: meetings after that date inside the next 90 days are not listed. (fixture)\n- Now to Dec 27: Largest expiry: Dec 24, 4% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 7% of open interest read (713,244 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Largest expiry: Jan 8, 17% of open interest read (1,711,853 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 11: Largest expiry: Jan 11, 11% of open interest read (1,033,705 contracts), max pain 7,450; Implied range by Jan 11: 7,276 to 7,616 (±170)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n",
+   "path": "copy-command",
+   "label": "Copied",
+   "clip": null
+  },
+  "table": null,
+  "applied": {
+   "audit": true,
+   "board": true,
+   "calendar": true,
+   "collar": true
+  }
+ },
+ "390-worst-failed": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 11,
+    "tokens": 12,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 24,
+    "tokens": 24,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw."
+   },
+   {
+    "id": "outlook-levels",
+    "words": 18,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 18 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 21,
+    "tokens": 21,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries."
+   },
+   {
+    "id": "outlook-windows",
+    "words": 6,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead events not read Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 82,
+  "groups": {
+   "header": {
+    "words": 11,
+    "text": "Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details"
+   },
+   "price and time": {
+    "words": 24,
+    "text": "Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw."
+   },
+   "every mapped level": {
+    "words": 18,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42 AM ET Details · 18 levels"
+   },
+   "option expiries": {
+    "words": 21,
+    "text": "Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries."
+   },
+   "windows": {
+    "words": 6,
+    "text": "Windows ahead events not read Details"
+   },
+   "whole tab": {
+    "words": 82,
+    "text": "Image Customize Outlook · SPX Copy for AI unavailable not a forecast SPX 7,446 Details Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw. Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:42"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446\nRead at: time not stated\nData state: unavailable; not a forecast\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote.\n\n## Price and time\nRead: The option chain could not be read (the request failed), so there is no time axis to draw.\nRead at: time not stated\nData state: events not read\n\n## Every mapped level, highest first\nRead: 18 mapped levels, 8 above the price, 3 at it, 7 below\nRead at: 2:42 AM ET (when the level board was composed)\nData state: collar not on file; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board's levels are for the Dec 22, 2026 session.\n- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,468 top of the priced move · option map · +22 (0.3%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)\n- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price\n- 7,446 prior-day close · level board · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,424 bottom of the priced move · option map · -22 (-0.3%)\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: The option chain could not be read (the request failed). This is not a list of no expiries.\nRead at: time not stated\n\n## Windows ahead\nRead: No window with an event or an expiry in this read.\nRead at: time not stated\nData state: events not read\nDetails (closed on screen):\n- The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it.\n",
+   "path": "copy-command",
+   "label": "Copied",
+   "clip": null
+  },
+  "table": null,
+  "applied": {
+   "audit": true,
+   "calendar": true
+  }
+ },
+ "390-base": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 24,
+    "tokens": 29,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 43m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 26,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Details"
+   },
+   {
+    "id": "outlook-nearest",
+    "words": 27,
+    "tokens": 35,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 support from yesterday's pivot (S1) 7,415"
+   },
+   {
+    "id": "outlook-levels",
+    "words": 18,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:43 AM ET Details · 21 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 10,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   {
+    "id": "outlook-windows",
+    "words": 22,
+    "tokens": 44,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 129,
+  "groups": {
+   "header": {
+    "words": 24,
+    "text": "Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 43m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details"
+   },
+   "price and time": {
+    "words": 53,
+    "text": "Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points down). Nearest levels top of the priced move +1 more 7,468 pin level +3 more 7,457 Price now · on turning point +6 more 7,446 bottom of the priced move 7,424 sup"
+   },
+   "every mapped level": {
+    "words": 18,
+    "text": "Every mapped level, highest first collar not on file for the Dec 22, 2026 session read 2:43 AM ET Details · 21 levels"
+   },
+   "option expiries": {
+    "words": 10,
+    "text": "Option expiries ahead read 4:00 PM ET on Dec 21, 2026 Details · 33 expiries"
+   },
+   "windows": {
+    "words": 22,
+    "text": "Windows ahead Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8 Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more Details"
+   },
+   "whole tab": {
+    "words": 129,
+    "text": "Image Customize Outlook · SPX · now to Feb 19 Copy for AI last session · option chain 10h 43m not a forecast read 4:00 PM ET on Dec 21, 2026 SPX 7,446 Details Price and time Next: Jobs report Jan 8 · CPI Jan 13 The price is between pin level (11 points up) and bottom of the priced move (22 points do"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Feb 19, 2027, the last expiry read\nRead at: 4:00 PM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 10h 43m; not a forecast\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote.\n\n## Price and time\nRead: The price is between pin level (11 points up) and bottom of the priced move (22 points down). It is sitting on a mapped level now.\nRead at: 4:00 PM ET on Dec 21, 2026\nFigures:\n- top of the priced move (and 1 more within a few points): 7,468 (+22 points) [option map]\n- prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 (and 3 more within a few points): 7,457 (+11 points) [option map, joined with board levels within a few points]\n- turning point 7,447 + prior-day close 7,446 (and 6 more within a few points): 7,447, at the price [option map, joined with board levels within a few points]\n- bottom of the priced move: 7,424 (-22 points) [option map]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- Price now: 7,446\n- Implied range to Feb 19, 2027 (one standard deviation, from option prices): 7,106 to 7,787 (±340) [priced, not a forecast]\n- Next scheduled events: Jan Jobs Report (NFP) Jan 8, 2027; CPI Release Jan 13, 2027\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Feb 19 · price axis: 7,055 to 7,838\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 21 are in the list below.\n- Events: Jan Jobs Report (NFP) Jan 8 · CPI Release Jan 13 · Jan OPEX Jan 15 · VIX Jan Exp Jan 20 · FOMC Decision Jan 27 · Feb Jobs Report (NFP) Feb 5 · CPI Release Feb 11 · VIX Feb Exp Feb 17 · Feb OPEX Feb 19\n\n## Every mapped level, highest first\nRead: 21 mapped levels, 8 above the price, 6 at it, 7 below\nRead at: 2:43 AM ET (when the level board was composed)\nData state: collar not on file; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board's levels are for the Dec 22, 2026 session.\n- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,468 top of the priced move · option map · +22 (0.3%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)\n- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,424 bottom of the priced move · option map · -22 (-0.3%)\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 33 expiries read, Dec 22, 2026 to Feb 19, 2027; the largest by open interest is Feb 19, 2027 (11% of the 45,267,477 open contracts read)\nRead at: 4:00 PM ET on Dec 21, 2026\nDetails (closed on screen):\n- Dec 22, 2026 (1 days): share of open interest under 1% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 1% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 1% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 1% (603,162 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 1% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 2% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 2% (713,243 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 2% (836,037 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 2% (892,675 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 2% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 2% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 4% (1,711,852 contracts); max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 2% (1,033,704 contracts); max pain 7,450; implied move ±170\n- Jan 12, 2027 (22 days): share of open interest 2% (1,041,440 contracts); max pain 7,450; implied move ±174\n- Jan 13, 2027 (23 days): share of open interest 2% (1,074,223 contracts); max pain 7,455; implied move ±178\n- Jan 14, 2027 (24 days): share of open interest 2% (1,117,831 contracts); max pain 7,455; implied move ±182\n- Jan 15, 2027 (25 days): share of open interest 7% (3,362,281 contracts); max pain 7,450; implied move ±186\n- Jan 19, 2027 (29 days): share of open interest 3% (1,185,592 contracts); max pain 7,445; implied move ±201\n- Jan 20, 2027 (30 days): share of open interest 3% (1,217,481 contracts); max pain 7,460; implied move ±205\n- Jan 21, 2027 (31 days): share of open interest 3% (1,208,093 contracts); max pain 7,450; implied move ±209\n- Jan 22, 2027 (32 days): share of open interest 5% (2,055,377 contracts); max pain 7,440; implied move ±214\n- Jan 25, 2027 (35 days): share of open interest 3% (1,251,751 contracts); max pain 7,450; implied move ±229\n- Jan 26, 2027 (36 days): share of open interest 3% (1,317,621 contracts); max pain 7,450; implied move ±234\n- Jan 27, 2027 (37 days): share of open interest 3% (1,295,735 contracts); max pain 7,440; implied move ±239\n- Jan 28, 2027 (38 days): share of open interest 3% (1,332,144 contracts); max pain 7,455; implied move ±244\n- Jan 29, 2027 (39 days): share of open interest 5% (2,292,349 contracts); max pain 7,460; implied move ±249\n- Feb 1, 2027 (42 days): share of open interest 3% (1,390,095 contracts); max pain 7,450; implied move ±263\n- Feb 2, 2027 (43 days): share of open interest 3% (1,392,184 contracts); max pain 7,440; implied move ±267\n- Feb 3, 2027 (44 days): share of open interest 3% (1,447,885 contracts); max pain 7,460; implied move ±272\n- Feb 4, 2027 (45 days): share of open interest 3% (1,454,322 contracts); max pain 7,450; implied move ±276\n- Feb 5, 2027 (46 days): share of open interest 6% (2,542,881 contracts); max pain 7,455; implied move ±281\n- Feb 12, 2027 (53 days): share of open interest 6% (2,676,424 contracts); max pain 7,445; implied move ±311\n- Feb 19, 2027 (60 days): share of open interest 11% (4,778,405 contracts), largest; max pain 7,450; implied move ±340\n- Share: of the 45,267,477 open contracts in the 33 expiries read (next 60 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8; Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more; Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more\nRead at: 4:00 PM ET on Dec 21, 2026 (the option chain the ranges come from)\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [Jan Jobs Report (NFP) Jan 8, 2027]\n- Jan 11, 2027 to Jan 31, 2027: 7,198 to 7,695 (±249) by Jan 29, 2027 [CPI Release Jan 13, 2027; Jan OPEX Jan 15, 2027; VIX Jan Exp Jan 20, 2027; FOMC Decision Jan 27, 2027]\n- Feb 1, 2027 to Feb 19, 2027: 7,106 to 7,787 (±340) by Feb 19, 2027 [Feb Jobs Report (NFP) Feb 5, 2027; CPI Release Feb 11, 2027; VIX Feb Exp Feb 17, 2027; Feb OPEX Feb 19, 2027]\nDetails (closed on screen):\n- Now to Dec 27: Largest expiry: Dec 24, 1% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 2% of open interest read (713,243 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Events: Jan Jobs Report (NFP) Jan 8; Largest expiry: Jan 8, 4% of open interest read (1,711,852 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 31: Events: CPI Release Jan 13, Jan OPEX Jan 15, VIX Jan Exp Jan 20, FOMC Decision Jan 27; Largest expiry: Jan 15, 7% of open interest read (3,362,281 contracts), max pain 7,450; Implied range by Jan 29: 7,198 to 7,695 (±249)\n- Feb 1 to Feb 19: Events: Feb Jobs Report (NFP) Feb 5, CPI Release Feb 11, VIX Feb Exp Feb 17, Feb OPEX Feb 19; Largest expiry: Feb 19, 11% of open interest read (4,778,405 contracts), max pain 7,450; Implied range by Feb 19: 7,106 to 7,787 (±340)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n",
+   "path": "clipboard",
+   "label": "Copied",
+   "clip": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Feb 19, 2027, the last expiry read\nRead at: 4:00 PM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 10h 43m; not a forecast\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote.\n\n## Price and time\nRead: The price is between pin level (11 points up) and bottom of the priced move (22 points down). It is sitting on a mapped level now.\nRead at: 4:00 PM ET on Dec 21, 2026\nFigures:\n- top of the priced move (and 1 more within a few points): 7,468 (+22 points) [option map]\n- prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 (and 3 more within a few points): 7,457 (+11 points) [option map, joined with board levels within a few points]\n- turning point 7,447 + prior-day close 7,446 (and 6 more within a few points): 7,447, at the price [option map, joined with board levels within a few points]\n- bottom of the priced move: 7,424 (-22 points) [option map]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- Price now: 7,446\n- Implied range to Feb 19, 2027 (one standard deviation, from option prices): 7,106 to 7,787 (±340) [priced, not a forecast]\n- Next scheduled events: Jan Jobs Report (NFP) Jan 8, 2027; CPI Release Jan 13, 2027\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Feb 19 · price axis: 7,055 to 7,838\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 21 are in the list below.\n- Events: Jan Jobs Report (NFP) Jan 8 · CPI Release Jan 13 · Jan OPEX Jan 15 · VIX Jan Exp Jan 20 · FOMC Decision Jan 27 · Feb Jobs Report (NFP) Feb 5 · CPI Release Feb 11 · VIX Feb Exp Feb 17 · Feb OPEX Feb 19\n\n## Every mapped level, highest first\nRead: 21 mapped levels, 8 above the price, 6 at it, 7 below\nRead at: 2:43 AM ET (when the level board was composed)\nData state: collar not on file; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board's levels are for the Dec 22, 2026 session.\n- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,468 top of the priced move · option map · +22 (0.3%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,457 prior-month high 7,457 + pin level 7,455 + ceiling above 7,455 · option map, joined with board levels within a few points · +11 (0.1%)\n- 7,447 turning point 7,447 + prior-day close 7,446 · option map, joined with board levels within a few points · at the price\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,424 bottom of the priced move · option map · -22 (-0.3%)\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 33 expiries read, Dec 22, 2026 to Feb 19, 2027; the largest by open interest is Feb 19, 2027 (11% of the 45,267,477 open contracts read)\nRead at: 4:00 PM ET on Dec 21, 2026\nDetails (closed on screen):\n- Dec 22, 2026 (1 days): share of open interest under 1% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 1% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 1% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 1% (603,162 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 1% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 2% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 2% (713,243 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 2% (836,037 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 2% (892,675 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 2% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 2% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 4% (1,711,852 contracts); max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 2% (1,033,704 contracts); max pain 7,450; implied move ±170\n- Jan 12, 2027 (22 days): share of open interest 2% (1,041,440 contracts); max pain 7,450; implied move ±174\n- Jan 13, 2027 (23 days): share of open interest 2% (1,074,223 contracts); max pain 7,455; implied move ±178\n- Jan 14, 2027 (24 days): share of open interest 2% (1,117,831 contracts); max pain 7,455; implied move ±182\n- Jan 15, 2027 (25 days): share of open interest 7% (3,362,281 contracts); max pain 7,450; implied move ±186\n- Jan 19, 2027 (29 days): share of open interest 3% (1,185,592 contracts); max pain 7,445; implied move ±201\n- Jan 20, 2027 (30 days): share of open interest 3% (1,217,481 contracts); max pain 7,460; implied move ±205\n- Jan 21, 2027 (31 days): share of open interest 3% (1,208,093 contracts); max pain 7,450; implied move ±209\n- Jan 22, 2027 (32 days): share of open interest 5% (2,055,377 contracts); max pain 7,440; implied move ±214\n- Jan 25, 2027 (35 days): share of open interest 3% (1,251,751 contracts); max pain 7,450; implied move ±229\n- Jan 26, 2027 (36 days): share of open interest 3% (1,317,621 contracts); max pain 7,450; implied move ±234\n- Jan 27, 2027 (37 days): share of open interest 3% (1,295,735 contracts); max pain 7,440; implied move ±239\n- Jan 28, 2027 (38 days): share of open interest 3% (1,332,144 contracts); max pain 7,455; implied move ±244\n- Jan 29, 2027 (39 days): share of open interest 5% (2,292,349 contracts); max pain 7,460; implied move ±249\n- Feb 1, 2027 (42 days): share of open interest 3% (1,390,095 contracts); max pain 7,450; implied move ±263\n- Feb 2, 2027 (43 days): share of open interest 3% (1,392,184 contracts); max pain 7,440; implied move ±267\n- Feb 3, 2027 (44 days): share of open interest 3% (1,447,885 contracts); max pain 7,460; implied move ±272\n- Feb 4, 2027 (45 days): share of open interest 3% (1,454,322 contracts); max pain 7,450; implied move ±276\n- Feb 5, 2027 (46 days): share of open interest 6% (2,542,881 contracts); max pain 7,455; implied move ±281\n- Feb 12, 2027 (53 days): share of open interest 6% (2,676,424 contracts); max pain 7,445; implied move ±311\n- Feb 19, 2027 (60 days): share of open interest 11% (4,778,405 contracts), largest; max pain 7,450; implied move ±340\n- Share: of the 45,267,477 open contracts in the 33 expiries read (next 60 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156) · Jobs report Jan 8; Jan 11–31 · 7,198–7,695 (±249) · FOMC Jan 27 +3 more; Feb 1–19 · 7,106–7,787 (±340) · CPI Feb 11 +3 more\nRead at: 4:00 PM ET on Dec 21, 2026 (the option chain the ranges come from)\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [Jan Jobs Report (NFP) Jan 8, 2027]\n- Jan 11, 2027 to Jan 31, 2027: 7,198 to 7,695 (±249) by Jan 29, 2027 [CPI Release Jan 13, 2027; Jan OPEX Jan 15, 2027; VIX Jan Exp Jan 20, 2027; FOMC Decision Jan 27, 2027]\n- Feb 1, 2027 to Feb 19, 2027: 7,106 to 7,787 (±340) by Feb 19, 2027 [Feb Jobs Report (NFP) Feb 5, 2027; CPI Release Feb 11, 2027; VIX Feb Exp Feb 17, 2027; Feb OPEX Feb 19, 2027]\nDetails (closed on screen):\n- Now to Dec 27: Largest expiry: Dec 24, 1% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 2% of open interest read (713,243 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Events: Jan Jobs Report (NFP) Jan 8; Largest expiry: Jan 8, 4% of open interest read (1,711,852 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 31: Events: CPI Release Jan 13, Jan OPEX Jan 15, VIX Jan Exp Jan 20, FOMC Decision Jan 27; Largest expiry: Jan 15, 7% of open interest read (3,362,281 contracts), max pain 7,450; Implied range by Jan 29: 7,198 to 7,695 (±249)\n- Feb 1 to Feb 19: Events: Feb Jobs Report (NFP) Feb 5, CPI Release Feb 11, VIX Feb Exp Feb 17, Feb OPEX Feb 19; Largest expiry: Feb 19, 11% of open interest read (4,778,405 contracts), max pain 7,450; Implied range by Feb 19: 7,106 to 7,787 (±340)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n"
+  },
+  "table": {
+   "found": true,
+   "vw": 390,
+   "cardRight": 378,
+   "levelsRight": 378,
+   "boxRight": 361,
+   "scrollWidth": 420,
+   "clientWidth": 332,
+   "lastHead": "implied move",
+   "lastHeadReachable": true,
+   "overflowX": 0,
+   "allOpen": {
+    "vw": 390,
+    "open": 5,
+    "toggles": 5,
+    "cards": [
+     {
+      "id": "outlook-header",
+      "right": 378
+     },
+     {
+      "id": "outlook-chart",
+      "right": 378
+     },
+     {
+      "id": "outlook-nearest",
+      "right": 361
+     },
+     {
+      "id": "outlook-levels",
+      "right": 378
+     },
+     {
+      "id": "outlook-expiries",
+      "right": 378
+     },
+     {
+      "id": "outlook-windows",
+      "right": 378
+     }
+    ],
+    "overflowX": 0,
+    "past": [],
+    "starved": []
+   }
+  },
+  "applied": null
+ },
+ "390-base-worst": {
+  "rows": [
+   {
+    "id": "outlook-header",
+    "words": 26,
+    "tokens": 31,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:39 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details"
+   },
+   {
+    "id": "outlook-chart",
+    "words": 26,
+    "tokens": 28,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. Details"
+   },
+   {
+    "id": "outlook-nearest",
+    "words": 20,
+    "tokens": 27,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Nearest levels yesterday's pivot 7,473 prior-month high 7,457 Price now · on prior-day close +4 more 7,446 support from yesterday's pivot (S1) 7,415 month open +1 more 7,304"
+   },
+   {
+    "id": "outlook-levels",
+    "words": 23,
+    "tokens": 27,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:43 AM ET Details · 17 levels"
+   },
+   {
+    "id": "outlook-expiries",
+    "words": 23,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:39 AM ET on Dec 21, 2026 Details · 13 expiries"
+   },
+   {
+    "id": "outlook-windows",
+    "words": 18,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) Jan 11 · 7,276–7,616 (±170) Details"
+   }
+  ],
+  "outside": {
+   "words": 2,
+   "text": "Image Customize"
+  },
+  "tabWords": 138,
+  "groups": {
+   "header": {
+    "words": 26,
+    "text": "Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:39 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details"
+   },
+   "price and time": {
+    "words": 46,
+    "text": "Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. Nearest levels yesterday's pivot 7,473 prior-month high 7,457 Price now · on prior-day close +4 more 7,446 support from yesterday's pivot ("
+   },
+   "every mapped level": {
+    "words": 23,
+    "text": "Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 22, 2026 session read 2:43 AM ET Details · 17 levels"
+   },
+   "option expiries": {
+    "words": 23,
+    "text": "Option expiries ahead open interest held from Dec 21, 2026 next 21 days only strike range read in part read 9:39 AM ET on Dec 21, 2026 Details · 13 expiries"
+   },
+   "windows": {
+    "words": 18,
+    "text": "Windows ahead no events listed · calendar in part Dec 22–27 · 7,388–7,504 (±58) by Dec 24 Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31 Jan 4–10 · 7,290–7,603 (±156) Jan 11 · 7,276–7,616 (±170) Details"
+   },
+   "whole tab": {
+    "words": 138,
+    "text": "Image Customize Outlook · SPX · now to Jan 11 Copy for AI last session · option chain 17h 03m not a forecast read 9:39 AM ET on Dec 21, 2026 SPX 7,446 quote stale Details Price and time no events listed · calendar in part The price is between prior-month high (11 points up) and support from yesterda"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Jan 11, 2027, the last expiry read\nRead at: 9:39 AM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 17h 04m; not a forecast; quote stale: the quote is older than two minutes in session, or was re-served after a failed refresh\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote; the quote is older than two minutes in session, or was re-served after a failed refresh.\n\n## Price and time\nRead: The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. It is sitting on a mapped level now.\nRead at: 9:39 AM ET on Dec 21, 2026\nData state: no events listed · calendar in part\nFigures:\n- yesterday's pivot (average of high, low and close): 7,473 (+27 points) [level board]\n- prior-month high: 7,457 (+11 points) [level board]\n- prior-day close (and 4 more within a few points): 7,446, at the price [level board]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- month open 7,304 + prior-week low 7,304 (and 1 more within a few points): 7,304 (-142 points) [level board]\n- Price now: 7,446\n- Implied range to Jan 11, 2027 (one standard deviation, from option prices): 7,276 to 7,616 (±170) [priced, not a forecast]\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Jan 11 · price axis: 7,251 to 7,641\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 17 are in the list below.\n- Names: yesterday's pivot (average of high, low and close).\n- Definition, prior-month high: A price the index actually traded at: the highest high of the prior calendar month. Where the number comes from: The highest high of the prior calendar month, from Schwab's completed daily bars. What it is not: A reference mark, not a forecast that price turns there.\n\n## Every mapped level, highest first\nRead: 17 mapped levels, 6 above the price, 5 at it, 6 below\nRead at: 2:43 AM ET (when the level board was composed)\nData state: levels partial; option-map levels left out; collar not read; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board marks its levels partial: the quote is not current, so its high and low may be behind\n- The board's levels are for the Dec 22, 2026 session.\n- Option-map levels (walls, pin, flip, straddle range) are left out: the board's option map is stale (the option map is from the last session (fixture)).\n- The collar could not be read (the request failed).\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 13 expiries read, Dec 22, 2026 to Jan 11, 2027; the largest by open interest is Jan 8, 2027 (17% of the 9,833,363 open contracts read)\nRead at: 9:39 AM ET on Dec 21, 2026\nData state: open interest held from Dec 21, 2026; next 21 days only; strike range read in part\nDetails (closed on screen):\n- Open interest: No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on Dec 21, 2026 (last session), held until new figures post.\n- Only the next 21 days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.\n- Dec 22, 2026 (1 days): share of open interest 2% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 3% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 4% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 6% (603,162 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 7% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 7% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 7% (713,243 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 9% (836,037 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 9% (892,675 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 9% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 9% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 17% (1,711,852 contracts), largest; max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 11% (1,033,704 contracts); max pain 7,450; implied move ±170\n- Share: of the 9,833,363 open contracts in the 13 expiries read (next 21 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read (the strike range read is not complete, so it can sit at the edge of what was read); not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156); Jan 11 · 7,276–7,616 (±170)\nRead at: 9:39 AM ET on Dec 21, 2026 (the option chain the ranges come from)\nData state: no events listed · calendar in part\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [no event listed]\n- Jan 11, 2027 to Jan 11, 2027: 7,276 to 7,616 (±170) by Jan 11, 2027 [no event listed]\nDetails (closed on screen):\n- FOMC schedule ends Jan 27, 2027: meetings after that date inside the next 90 days are not listed. (fixture)\n- Now to Dec 27: Largest expiry: Dec 24, 4% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 7% of open interest read (713,243 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Largest expiry: Jan 8, 17% of open interest read (1,711,852 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 11: Largest expiry: Jan 11, 11% of open interest read (1,033,704 contracts), max pain 7,450; Implied range by Jan 11: 7,276 to 7,616 (±170)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n",
+   "path": "clipboard",
+   "label": "Copied",
+   "clip": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Outlook. Copied at 2:43 AM ET on 2026-12-22. Cards: 5.\n\n## Outlook header\nRead: SPX 7,446; the page runs from now to Jan 11, 2027, the last expiry read\nRead at: 9:39 AM ET on Dec 21, 2026 (when the option chain was read)\nData state: last session · option chain 17h 04m; not a forecast; quote stale: the quote is older than two minutes in session, or was re-served after a failed refresh\nFigures:\n- SPX: 7,446 [the level board's quote]\nDetails (closed on screen):\n- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.\n- SPX 7,446 from the level board's quote; the quote is older than two minutes in session, or was re-served after a failed refresh.\n\n## Price and time\nRead: The price is between prior-month high (11 points up) and support from yesterday's pivot (S1), 31 points down. It is sitting on a mapped level now.\nRead at: 9:39 AM ET on Dec 21, 2026\nData state: no events listed · calendar in part\nFigures:\n- yesterday's pivot (average of high, low and close): 7,473 (+27 points) [level board]\n- prior-month high: 7,457 (+11 points) [level board]\n- prior-day close (and 4 more within a few points): 7,446, at the price [level board]\n- support from yesterday's pivot (S1): 7,415 (-31 points) [level board]\n- month open 7,304 + prior-week low 7,304 (and 1 more within a few points): 7,304 (-142 points) [level board]\n- Price now: 7,446\n- Implied range to Jan 11, 2027 (one standard deviation, from option prices): 7,276 to 7,616 (±170) [priced, not a forecast]\nDetails (closed on screen):\n- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.\n- time: today to Jan 11 · price axis: 7,251 to 7,641\n- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 17 are in the list below.\n- Names: yesterday's pivot (average of high, low and close).\n- Definition, prior-month high: A price the index actually traded at: the highest high of the prior calendar month. Where the number comes from: The highest high of the prior calendar month, from Schwab's completed daily bars. What it is not: A reference mark, not a forecast that price turns there.\n\n## Every mapped level, highest first\nRead: 17 mapped levels, 6 above the price, 5 at it, 6 below\nRead at: 2:43 AM ET (when the level board was composed)\nData state: levels partial; option-map levels left out; collar not read; for the Dec 22, 2026 session\nDetails (closed on screen):\n- The board marks its levels partial: the quote is not current, so its high and low may be behind\n- The board's levels are for the Dec 22, 2026 session.\n- Option-map levels (walls, pin, flip, straddle range) are left out: the board's option map is stale (the option map is from the last session (fixture)).\n- The collar could not be read (the request failed).\n- 7,557 prior-week high + 20-session high + 63-session high · level board · +111 (1.5%)\n- 7,552 prior-week close · level board · +106 (1.4%)\n- 7,532 prior-day high 7,532 + week open 7,529 · level board · +86 (1.1%)\n- 7,505 resistance from yesterday's pivot (R1) · level board · +58 (0.8%)\n- 7,473 yesterday's pivot (average of high, low and close) · level board · +27 (0.4%)\n- 7,457 prior-month high · level board · +11 (0.1%)\n- 7,446 prior-day close · level board · at the price\n- 7,445 max pain, Dec 22 expiry · open interest · at the price\n- 7,445 max pain, Dec 23 expiry · open interest · at the price\n- 7,445 max pain, Dec 24 expiry · open interest · at the price\n- 7,442 prior-day low · level board · at the price\n- 7,415 support from yesterday's pivot (S1) · level board · -31 (-0.4%)\n- 7,304 month open 7,304 + prior-week low 7,304 · level board · -142 (-1.9%)\n- 7,279 prior-month close · level board · -167 (-2.2%)\n- 7,114 20-session low · level board · -332 (-4.5%)\n- 7,101 prior-month low · level board · -345 (-4.6%)\n- 6,749 63-session low · level board · -697 (-9.4%)\n- Distances are from SPX 7,446. A level is a mapped price, not a target.\n\n## Option expiries ahead\nRead: 13 expiries read, Dec 22, 2026 to Jan 11, 2027; the largest by open interest is Jan 8, 2027 (17% of the 9,833,363 open contracts read)\nRead at: 9:39 AM ET on Dec 21, 2026\nData state: open interest held from Dec 21, 2026; next 21 days only; strike range read in part\nDetails (closed on screen):\n- Open interest: No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on Dec 21, 2026 (last session), held until new figures post.\n- Only the next 21 days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.\n- Dec 22, 2026 (1 days): share of open interest 2% (159,505 contracts); max pain 7,445; implied move ±28\n- Dec 23, 2026 (2 days): share of open interest 3% (305,228 contracts); max pain 7,445; implied move ±46\n- Dec 24, 2026 (3 days): share of open interest 4% (411,470 contracts); max pain 7,445; implied move ±58\n- Dec 28, 2026 (7 days): share of open interest 6% (603,162 contracts); max pain 7,445; implied move ±95\n- Dec 29, 2026 (8 days): share of open interest 7% (663,548 contracts); max pain 7,445; implied move ±102\n- Dec 30, 2026 (9 days): share of open interest 7% (706,311 contracts); max pain 7,450; implied move ±108\n- Dec 31, 2026 (10 days): share of open interest 7% (713,243 contracts); max pain 7,450; implied move ±114\n- Jan 4, 2027 (14 days): share of open interest 9% (836,037 contracts); max pain 7,450; implied move ±137\n- Jan 5, 2027 (15 days): share of open interest 9% (892,675 contracts); max pain 7,445; implied move ±142\n- Jan 6, 2027 (16 days): share of open interest 9% (897,480 contracts); max pain 7,445; implied move ±147\n- Jan 7, 2027 (17 days): share of open interest 9% (899,148 contracts); max pain 7,450; implied move ±152\n- Jan 8, 2027 (18 days): share of open interest 17% (1,711,852 contracts), largest; max pain 7,450; implied move ±156\n- Jan 11, 2027 (21 days): share of open interest 11% (1,033,704 contracts); max pain 7,450; implied move ±170\n- Share: of the 9,833,363 open contracts in the 13 expiries read (next 21 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read (the strike range read is not complete, so it can sit at the edge of what was read); not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.\n\n## Windows ahead\nRead: Dec 22–27 · 7,388–7,504 (±58) by Dec 24; Dec 28–Jan 3 · 7,332–7,561 (±114) by Dec 31; Jan 4–10 · 7,290–7,603 (±156); Jan 11 · 7,276–7,616 (±170)\nRead at: 9:39 AM ET on Dec 21, 2026 (the option chain the ranges come from)\nData state: no events listed · calendar in part\nFigures:\n- Dec 22, 2026 to Dec 27, 2026: 7,388 to 7,504 (±58) by Dec 24, 2026 [no event listed]\n- Dec 28, 2026 to Jan 3, 2027: 7,332 to 7,561 (±114) by Dec 31, 2026 [no event listed]\n- Jan 4, 2027 to Jan 10, 2027: 7,290 to 7,603 (±156) by Jan 8, 2027 [no event listed]\n- Jan 11, 2027 to Jan 11, 2027: 7,276 to 7,616 (±170) by Jan 11, 2027 [no event listed]\nDetails (closed on screen):\n- FOMC schedule ends Jan 27, 2027: meetings after that date inside the next 90 days are not listed. (fixture)\n- Now to Dec 27: Largest expiry: Dec 24, 4% of open interest read (411,470 contracts), max pain 7,445; Implied range by Dec 24: 7,388 to 7,504 (±58)\n- Dec 28 to Jan 3: Largest expiry: Dec 31, 7% of open interest read (713,243 contracts), max pain 7,450; Implied range by Dec 31: 7,332 to 7,561 (±114)\n- Jan 4 to Jan 10: Largest expiry: Jan 8, 17% of open interest read (1,711,852 contracts), max pain 7,450; Implied range by Jan 8: 7,290 to 7,603 (±156)\n- Jan 11 to Jan 11: Largest expiry: Jan 11, 11% of open interest read (1,033,704 contracts), max pain 7,450; Implied range by Jan 11: 7,276 to 7,616 (±170)\n- Implied range: one standard deviation from option prices. Priced in, not a forecast.\n"
+  },
+  "table": null,
+  "applied": {
+   "audit": true,
+   "board": true,
+   "calendar": true,
+   "collar": true
+  }
+ }
+}
