@@ -196,7 +196,7 @@ export function flowSummary(input: FlowSummaryInput): FlowSummary {
     const earlier = np.freshness === "earlier_session";
     rows.push(np.state === "none"
       ? row("net", "none", "none", [when], `Net premium: ${np.reason ?? "no volume was added after the first read"}.`)
-      : row("net", "ok", usd(r.netCall), earlier ? ["net call", "last session", when] : ["net call", `put ${usd(r.netPut)}`, when],
+      : row("net", "ok", usd(r.netCall), earlier ? ["calls", "last session", when] : ["calls", `puts ${usd(r.netPut)}`, when],
         `Net premium: net call ${usd(r.netCall)}, net put ${usd(r.netPut)} on ${symbol} in ${earlier ? "the last session the record holds" : "the session of"}${when ? `${earlier ? "," : ""} ${when}` : ""} (premium at the ask less premium at the bid, from ${r.steps.toLocaleString("en-US")} five-minute steps; an estimate).`, { n: r.steps, calls: r.netCall, puts: r.netPut, signed: true }));
   }
 
@@ -208,7 +208,7 @@ export function flowSummary(input: FlowSummaryInput): FlowSummary {
     const lv = a.darkPool.levels, top = lv.length ? lv.reduce((m, x) => (x.dollars > m.dollars ? x : m), lv[0]) : null;
     const through = a.darkPool.through ? tileDate(a.darkPool.through) : "";
     rows.push(top
-      ? row("dark", "ok", String(lv.length), [`near ${top.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, through ? `to ${through}` : `${a.darkPool.daysUsed} days`], `Off-exchange levels: ${plural(lv.length, "level")} on ${symbol} from ${a.darkPool.daysUsed} trade days${through ? ` through ${through}` : ""}, the largest near ${top.price.toFixed(2)} (${usd(top.dollars)}); inferred from FINRA daily volume, not prints.${a.darkPool.state === "lagged" ? " FINRA's newest file is late." : ""}`, { n: lv.length })
+      ? row("dark", "ok", String(lv.length), [`near ${top.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, through || `${a.darkPool.daysUsed} days`], `Off-exchange levels: ${plural(lv.length, "level")} on ${symbol} from ${a.darkPool.daysUsed} trade days${through ? ` through ${through}` : ""}, the largest near ${top.price.toFixed(2)} (${usd(top.dollars)}); inferred from FINRA daily volume, not prints.${a.darkPool.state === "lagged" ? " FINRA's newest file is late." : ""}`, { n: lv.length })
       : row("dark", "none", "none", [], `Off-exchange levels: none for ${symbol} (${a.darkPool.reason ?? "no trade day in the window"}).`));
   }
 
@@ -218,20 +218,21 @@ export function flowSummary(input: FlowSummaryInput): FlowSummary {
   const waiting = rows.some((r) => r.state === "loading");
   let closing: string;
   if (sided === 0) closing = waiting ? "Reading the flow record." : "No kind with sides was read.";
-  else if (callKinds > putKinds && callKinds > sided / 2) closing = `Calls larger in ${callKinds} of ${sided} kinds.`;
-  else if (putKinds > callKinds && putKinds > sided / 2) closing = `Puts larger in ${putKinds} of ${sided} kinds.`;
-  else closing = `Mixed: calls larger in ${callKinds}, puts in ${putKinds}.`;
+  else if (callKinds > putKinds && callKinds > sided / 2) closing = `Calls larger: ${callKinds} of ${sided} kinds.`;
+  else if (putKinds > callKinds && putKinds > sided / 2) closing = `Puts larger: ${putKinds} of ${sided} kinds.`;
+  else closing = `Mixed: calls larger ${callKinds}, puts ${putKinds}.`;
   return { symbol, rows, closing, sided, callKinds, putKinds };
 }
 
 /** What the card shows when a tile's panel is not on the board, in place of the closing line. */
 export function missingLine(r: Pick<FlowSummaryRow, "panelTitle">): string {
-  return `Add the ${r.panelTitle} panel.`;
+  return `Add panel: ${r.panelTitle}.`;
 }
 
 /**
  * Every word the face draws, in reading order: each tile's name, figure and note lines, then the closing line (or
- * the line that stands in its place) and the Details toggle. The word budget is counted on all of it (review of #392).
+ * the line that stands in its place) and the Details toggle. The word budget is counted on all of it (review of #392),
+ * with the panel header's title and ticker and the two chips, which the board's scan counts too.
  */
 export function flowSummaryFace(s: FlowSummary, missing?: Pick<FlowSummaryRow, "panelTitle"> | null): string[] {
   return [...s.rows.flatMap((r) => [r.name, r.figure, ...r.noteLines]), missing ? missingLine(missing) : s.closing, "Details"];

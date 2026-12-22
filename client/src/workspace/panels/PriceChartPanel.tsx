@@ -20,8 +20,9 @@ const NO_CANDLES: Array<{ t: number }> = [];
 /** The windows and candle sizes in plain words, for labels, Details and Copy for AI. */
 const WINDOW_WORDS: Record<string, string> = { "1D": "today", "5D": "the last 5 sessions", "1M": "the last month" };
 const CANDLE_WORDS: Record<string, string> = { "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "60m": "60-minute", "1d": "daily" };
-/** Around the chart inside the card: 16 px of padding, two 4 px gaps, and the chart's own frame and footer line (36 px), with 2 px to spare. */
-const CHROME_PX = 62;
+/** Around the chart inside the card: the card's border (2 px), 16 px of padding, two 4 px gaps and the chart's own frame
+ *  and footer line (43 px, measured at 1920 px), 69 px in all, with 1 px to spare. */
+const CHROME_PX = 70;
 /** The Details row closed: 44 px under 1024 px, about 32 px above, with its rule and padding. */
 const DETAILS_ROW_MAX = 52;
 const SEG = "min-h-[44px] min-w-[44px] px-2 font-mono text-[13px] font-semibold tabular-nums lg:min-h-[28px] lg:min-w-[34px]";

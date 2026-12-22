@@ -44,7 +44,7 @@ test("R-W9 flow summary: six kinds in one order, each with its count, its dollar
   assert.deepEqual(s.rows.map((r) => r.figure), ["3", "2", "2", "3", "$50.7M", "2"]);
   assert.deepEqual(s.rows.map((r) => r.noteLines), [
     ["$9.6M", "calls 73%", "7 days"], ["$6.0M", "puts 83%", "7 days"], ["$18.5M", "even", "Dec 21, 2026"],
-    ["inferred", "7 days"], ["net call", "put -$7.8M", "Dec 21, 2026"], ["near 738.00", "30 days"],
+    ["inferred", "7 days"], ["calls", "puts -$7.8M", "Dec 21, 2026"], ["near 738.00", "30 days"],
   ], "dollars, the larger side's share, and the window or the session's date: every tile says what time it covers");
   assert.deepEqual(s.rows.map((r) => r.side), ["calls", "puts", "even", null, "calls", null], "big orders within 10% are even; structures and off-exchange have no side");
   assert.deepEqual(s.rows.map((r) => r.n), [3, 2, 2, 3, 2274, 2], "every figure carries its n");
@@ -57,7 +57,7 @@ test("R-W9 flow summary: six kinds in one order, each with its count, its dollar
     if (p.alt) assert.ok(panelMeta(p.alt));
     if (p.section) assert.ok(src("client/src/components/ActiveFlowSection.tsx").includes(`data-testid="${p.section}"`), `${p.section} is a section of Active flow`);
   }
-  assert.equal(s.closing, "Mixed: calls larger in 2, puts in 1.", "two of four is not most");
+  assert.equal(s.closing, "Mixed: calls larger 2, puts 1.", "two of four is not most");
   assert.equal([s.sided, s.callKinds, s.putKinds].join(","), "4,2,1");
   assert.equal(tileDate("2026-01-05"), "Jan 5, 2026");
   assert.equal(tileDate("not a date"), "not a date");
@@ -75,11 +75,11 @@ test("R-W9 flow summary: an earlier session is never shown as current (review of
   assert.deepEqual(flowSummary(input({ big: big([]) })).rows[2].noteLines, ["Dec 21, 2026"]);
   // Net premium from an earlier session than the current one.
   const old = flowSummary(input({ net: net(4e6, 1e6, { freshness: "earlier_session", rollup: { netCall: 4e6, netPut: 1e6, steps: 90, sessions: [{ day: "2026-12-17" }, { day: "2026-12-18" }] } }) }));
-  assert.deepEqual(old.rows[4].noteLines, ["net call", "last session", "Dec 18, 2026"]);
+  assert.deepEqual(old.rows[4].noteLines, ["calls", "last session", "Dec 18, 2026"]);
   assert.match(old.rows[4].detail, /net call \$4\.0M, net put \$1\.0M on SPY in the last session the record holds, Dec 18, 2026/);
   // The window tiles say their window; off-exchange says the last FINRA day it reaches when known.
   const thr = flowSummary(input({ active: active({ darkPool: { state: "ok", reason: null, levels: [{ price: 741.2, dollars: 3e9, shares: 1, days: [] }], through: "2026-12-18", daysUsed: 30, windowDays: 30 } }) }));
-  assert.deepEqual(thr.rows[5].noteLines, ["near 741.20", "to Dec 18, 2026"]);
+  assert.deepEqual(thr.rows[5].noteLines, ["near 741.20", "Dec 18, 2026"]);
 });
 
 test("R-W9 flow summary: the closing line counts kinds, and says a side is larger only when it is", () => {
@@ -94,12 +94,12 @@ test("R-W9 flow summary: the closing line counts kinds, and says a side is large
   assert.equal(bothNeg.rows[4].side, null);
   assert.equal(bothNeg.sided, 3);
   const allCalls = flowSummary(input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("C", 5e6)], rows: [alert("C", 5e6)] } }), big: big([alert("C", 3e6)]) }));
-  assert.equal(allCalls.closing, "Calls larger in 4 of 4 kinds.");
+  assert.equal(allCalls.closing, "Calls larger: 4 of 4 kinds.");
   assert.deepEqual(allCalls.rows[0].noteLines, ["$5.0M", "calls 100%", "7 days"]);
   const puts = flowSummary(input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("P", 5e6)], rows: [alert("P", 5e6)] } }), big: big([alert("P", 3e6)]), net: net(-1e6, 9e6) }));
-  assert.equal(puts.closing, "Puts larger in 4 of 4 kinds.");
+  assert.equal(puts.closing, "Puts larger: 4 of 4 kinds.");
   const half = flowSummary(input({ big: big([alert("P", 30e6)]) }));
-  assert.equal(half.closing, "Mixed: calls larger in 2, puts in 2.");
+  assert.equal(half.closing, "Mixed: calls larger 2, puts 2.");
 });
 
 test("R-W9 flow summary: not read is never 0, and the whole face (tile notes included) is at most 40 words in every state", () => {
@@ -118,9 +118,10 @@ test("R-W9 flow summary: not read is never 0, and the whole face (tile notes inc
     const s = flowSummary(inp);
     assert.equal(s.rows.length, 6, name);
     // The face as drawn: every tile's name, figure and note lines, the closing line or the line that stands in its
-    // place, the Details toggle, and the two chips beside the closing line ("sample" and the read time).
+    // place, the Details toggle, the two chips beside the closing line ("sample" and the read time), and the panel
+    // header's title and ticker, which the board's scan counts (CI run 50955820179: 42 words with them).
     for (const missing of [null, s.rows[5], s.rows[0]]) {
-      const face = [...flowSummaryFace(s, missing), "sample", "7:43 PM ET"].join(" ");
+      const face = ["Flow summary", s.symbol, ...flowSummaryFace(s, missing), "sample", "7:43 PM ET"].join(" ");
       const w = wordCount(face);
       if (w > worst) { worst = w; worstName = name; }
       assert.ok(w <= 40, `${name}: the face is ${w} words: ${face}`);
@@ -144,7 +145,7 @@ test("R-W9 flow summary: not read is never 0, and the whole face (tile notes inc
   const idx = flowSummary(input({ symbol: "$RUT", active: active({ whales: { state: "not_scanned", reason: "not on the whale scan list", alerts: [], rows: [] }, darkPool: { state: "not_applicable", reason: "an index does not trade", levels: [] } }) }));
   assert.deepEqual([idx.rows[0].figure, idx.rows[1].figure, idx.rows[5].figure], ["not scanned", "not scanned", "not kept"]);
   // The line shown when a tile's panel is not on the board names the panel as a panel.
-  assert.equal(missingLine({ panelTitle: "Off-exchange levels" }), "Add the Off-exchange levels panel.");
+  assert.equal(missingLine({ panelTitle: "Off-exchange levels" }), "Add panel: Off-exchange levels.");
   const panel = src("client/src/components/panels/FlowSummaryPanel.tsx");
   assert.match(panel, /\{missing\s*\? <p [^>]*>\{missingLine\(missing\)\}<\/p>\s*: <p [^>]*>\{s\.closing\}<\/p>\}/, "in the closing line's place, so the card keeps its height");
   assert.ok(!/data-word-budget="data"[^>]*>\{r\.(figure|noteLines)/.test(panel) && !/data-word-budget="data" className=\{`whitespace-nowrap font-mono/.test(panel), "the tiles' figures and notes are counted words, not marked as data");
