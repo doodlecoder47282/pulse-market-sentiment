@@ -449,6 +449,8 @@ export interface StoredChartResponse {
   state: "ok" | "none" | "not_read"; sample: boolean; source: "stored";
   baseline: number; premium: number; atAsk: number; atBid: number; between: number; noQuote: number; steps: number;
   last: number | null; bid: number | null; ask: number | null; oi: number | null; reason: string | null;
+  /** The day's volume as the record's running total last had it (null when the rows carry none): caps the untimed part. */
+  dayVolume?: number | null;
 }
 
 // ── Words (shared by the cards, their Details and Copy for AI) ─────────────

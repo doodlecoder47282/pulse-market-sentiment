@@ -3249,7 +3249,7 @@ const WS_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|
 // The Workspace's own faces (gated on the word budget and the 13 px floor); every other panel hosts a card from a
 // fixed tab, whose own budget comes with that tab's Customize split (HMDI-3): printed for information here. The Game
 // plan is hosted: its face and ladders budgets are Part F's.
-const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist"]);
+const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "flow-summary"]);
 const wsRows = {};
 async function wsOpen(vp, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -3449,6 +3449,14 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         if (width < 600) await wsPhoneCap(p, false);
         await p.waitForTimeout(500);
         const headWords = wordCount(m.header);
+        // Review of #392: a Flow summary tile is one fixed height; no line of it may be cut at the tile's foot.
+        const cutTiles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid*="-flow-summary-tile-"]')).map((t) => ({ id: t.getAttribute("data-testid"), h: [t.scrollHeight, t.clientHeight], w: [t.scrollWidth, t.clientWidth] })));
+        if (key === "flow" || cutTiles.length) {
+          const cut = cutTiles.filter((t) => t.h[0] > t.h[1] + 1 || t.w[0] > t.w[1] + 1);
+          const okTiles = cut.length === 0 && (key !== "flow" || cutTiles.length === 6);
+          console.log(`${okTiles ? "PASS" : "FAIL"} ${label}: Flow summary tiles ${cutTiles.length} (6 on the Flow preset), cut ${cut.map((t) => `${t.id} ${t.w[0]}x${t.h[0]} px in ${t.w[1]}x${t.h[1]}`).join("; ") || "none"}`);
+          if (!okTiles) failed = true;
+        }
         const rows = m.panels.map((x) => {
           const ownFace = WS_OWN.has(x.key);
           const words = wordCount(`${x.head} ${x.body}`), headW = wordCount(x.head);
@@ -4020,6 +4028,40 @@ if (PARTS.has("W")) for (const [width, height] of [[1440, 900], [1920, 1080]]) {
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL workspace Flow preset with no empty band at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Review of #392: the price chart panel's Details row was cut in half at the card's foot at 1440 px (the chart's height
+// came from a fixed allowance). On GEX Sniper and Confluence at 1024, 1440 and 1920 px every price chart's Details
+// toggle sits wholly inside its card, and the card's body does not scroll to reach it.
+if (PARTS.has("W")) for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]]) {
+  let ctx = null;
+  try {
+    const o = await wsOpen({ width, height });
+    ctx = o.ctx;
+    const rows = [];
+    for (const preset of ["preset-gex-sniper", "preset-confluence"]) {
+      await wsPick(o.p, preset);
+      const ids = await o.p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"][data-panel-key="price-chart"]')).map((el) => el.getAttribute("data-panel-id")));
+      for (const id of ids) {
+        const card = `[data-testid="ws-panel"][data-panel-id="${id}"]`;
+        await o.p.locator(card).scrollIntoViewIfNeeded().catch(() => {});
+        await o.p.locator(`${card} [data-testid="card-details-toggle-${id}-chart"]`).waitFor({ timeout: 45000 }).catch(() => {});
+        await o.p.locator(`${card} [data-testid^="lightweight-"]`).first().waitFor({ timeout: 45000 }).catch(() => {});
+        await o.p.waitForTimeout(1200);
+        rows.push(await o.p.evaluate(([card, id, preset]) => {
+          const c = document.querySelector(card), t = c?.querySelector(`[data-testid="card-details-toggle-${id}-chart"]`), body = c?.querySelector(`[data-testid="ws-panel-body-${id}"]`);
+          if (!c || !t || !body) return { preset, id, missing: true };
+          const cr = c.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = body.getBoundingClientRect();
+          return { preset, id, missing: false, below: Math.round((tr.bottom - Math.min(cr.bottom, br.bottom)) * 10) / 10, above: Math.round((br.top - tr.top) * 10) / 10, rowH: Math.round(tr.height), scrolls: body.scrollHeight - body.clientHeight, chartH: Math.round(c.querySelector('[data-testid^="lightweight-"]')?.getBoundingClientRect().height ?? 0) };
+        }, [card, id, preset]));
+      }
+    }
+    const bad = rows.filter((x) => x.missing || x.below > 0.5 || x.above > 0.5 || x.scrolls > 1 || x.rowH < 20);
+    const ok = rows.length >= 3 && bad.length === 0;
+    console.log(`${ok ? "PASS" : "FAIL"} workspace price chart Details row inside its card at ${width}px: ${rows.length} charts; ${rows.map((x) => (x.missing ? `${x.id} not drawn` : `${x.id} row ${x.rowH} px, past the card's foot ${x.below} px, body scrolls ${x.scrolls} px, chart ${x.chartH} px`)).join("; ")}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL workspace price chart Details row inside its card at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 
 if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsRows, null, 1));

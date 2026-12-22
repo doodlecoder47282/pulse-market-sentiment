@@ -192,7 +192,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   useEffect(() => { const id = setInterval(() => setStock(stockSessionAt()), 30_000); return () => clearInterval(id); }, []);
   if (status === "CLOSED" && (stock.state === "overnight" || stock.state === "pause")) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
+      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
         <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
         <span className="font-mono text-[11px] font-semibold tracking-wider">{stock.chip}</span>
       </div>
@@ -206,7 +206,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   }[status];
 
   return (
-    <div className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 ${cfg.cls}`}>
+    <div className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 ${cfg.cls}`}>
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           cfg.pulse ? "animate-pulse bg-emerald-400" : "bg-current"
@@ -519,10 +519,13 @@ export default function Dashboard() {
           </div>
 
           {/* Right: Clock + market status + last-update + refresh */}
-          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3">
+          {/* 1024 to 1279 px (review of #380: the time, the session pill and SAMPLE DATA each wrapped to two lines and
+              the last control was cut off): the clock, the pill and the data pill never wrap or shrink, the gaps are
+              8 px, Refresh is its icon and the shortcuts hint waits for 1280 px (the ? key and the help page still open it). */}
+          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3 lg:gap-2 xl:gap-3">
             {/* Clock + market status: stacked, visible on md+ */}
             <div className="hidden items-end gap-2 lg:flex">
-              <div className="flex flex-col items-end gap-0.5">
+              <div className="flex flex-col items-end gap-0.5 whitespace-nowrap">
                 <LiveClock />
                 <MarketStatusPill status={marketStatus} />
               </div>
@@ -556,13 +559,14 @@ export default function Dashboard() {
               onClick={() => refreshMut.mutate()}
               disabled={refreshMut.isPending}
               data-testid="button-refresh"
-              className="h-11 w-11 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8"
+              aria-label="Refresh"
+              className="h-11 w-11 shrink-0 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8 lg:px-2 xl:px-3"
             >
-              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 lg:mr-0 xl:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline lg:hidden xl:inline">Refresh</span>
             </Button>
             {/* Schwab status pill — desktop only; mobile uses the gear icon (same dialog) */}
-            <div className="hidden md:flex">
+            <div className="hidden shrink-0 whitespace-nowrap md:flex">
               <SchwabStatusPill onClick={() => setSettingsOpen(true)} />
             </div>
 
@@ -626,7 +630,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => setHelpOpen(true)}
               title="Keyboard shortcuts (?)"
-              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground lg:flex"
+              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground xl:flex"
               data-testid="button-shortcuts-hint"
             >
               <Keyboard className="h-3.5 w-3.5" />
