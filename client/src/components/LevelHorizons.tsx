@@ -54,7 +54,7 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
           <div className="mt-2 grid grid-cols-3 gap-2" data-word-budget="data" data-testid="level-horizons-tiles">
             {tiles.map((t) => (
               <div key={t.name} className={`min-w-0 rounded-lg border bg-background/40 px-2 py-2 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ${t.ring}`}>
-                <div className="truncate text-[11px] uppercase tracking-wider text-muted-foreground">{t.name}</div>
+                <div className="whitespace-nowrap text-[11px] tracking-tight text-muted-foreground sm:uppercase sm:tracking-wider">{t.name}</div>
                 <div className={`bc-poster mt-0.5 truncate text-[1.15rem] leading-tight tabular-nums sm:text-[1.4rem] ${t.ink}`}>{t.v != null ? px(t.v) : "none found"}</div>
                 <div className="font-mono text-[11px] tabular-nums text-muted-foreground">{away(t.v) ?? "—"}</div>
               </div>
