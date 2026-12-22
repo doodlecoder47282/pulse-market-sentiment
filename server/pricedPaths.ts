@@ -11,7 +11,7 @@ import {
   NO_OPTIONS_WHY, PATHS_COST, PATH_HOLD_CLOSED_MS, PATH_HOLD_MS, PATH_SESSIONS, PATH_SYMBOLS, PATH_YIELD_AT,
   marksFromBands, marksFromExpiries, notReadPath, type PricedPath, type PricedPathsReply,
 } from "../shared/pricedPaths";
-import type { StrikeQuote } from "../shared/impliedRange";
+import type { StrikeQuote } from "../shared/impliedClose";
 
 /** VIX expiries read: the weeklies and the monthly inside about two months. */
 const VIX_DTE = 45;

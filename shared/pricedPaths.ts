@@ -11,7 +11,8 @@
 //     price. Each expiry's own prices are read instead (shared/impliedRange.ts), one mark per expiry; Base then bends to
 //     where the middle of each expiry is. They settle at the open of their last day.
 import { fullDate } from "./fullDate";
-import { impliedForChain, rangeOf, sessionsUntil, type StrikeQuote } from "./impliedRange";
+import { impliedForChain, rangeOf, sessionsUntil } from "./impliedRange";
+import type { StrikeQuote } from "./impliedClose";
 
 export const PATH_SYMBOLS = [
   { key: "$SPX", name: "SPX", candles: "^GSPC" }, { key: "SPY", name: "SPY", candles: "SPY" }, { key: "QQQ", name: "QQQ", candles: "QQQ" },

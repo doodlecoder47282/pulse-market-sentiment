@@ -561,7 +561,8 @@ if (PARTS.has("A2")) try {
       legendGap: (document.querySelector('[data-testid="batcave-chart-legend"]')?.textContent || "").replace(/\s+/g, " ").match(/It is priced to the [^.]*expiry, \d+ days? (before|after) the chart's last date \([^)]*\)\./)?.[0] ?? "",
       overflowX: document.documentElement.scrollWidth > innerWidth };
   });
-  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  // textContent, not innerText: the footnote sits inside the closed "Every level, the odds" block, which innerText skips.
+  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().textContent().catch(() => "")).replace(/\s+/g, " ");
   const noteGap = (note.match(/The chart runs to [^.]+\. The move is priced to [^:]+: \d+ days? (before|after) the chart's last date\. It is the move to that expiry, not to the end of the chart\./) || [""])[0];
   // The picture, then a check that the chart area in it is drawn: the plot, the lines and the names light up
   // pixels; the black picture of 2026-12-07 had none. The chart is the first 460 px of the block on a phone.
