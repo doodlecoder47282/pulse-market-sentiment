@@ -98,6 +98,9 @@ test("R-W9 flow summary: the closing line counts kinds, and says a side is large
   assert.deepEqual(allCalls.rows[0].noteLines, ["$5.0M", "calls 100%", "7 days"]);
   const puts = flowSummary(input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("P", 5e6)], rows: [alert("P", 5e6)] } }), big: big([alert("P", 3e6)]), net: net(-1e6, 9e6) }));
   assert.equal(puts.closing, "Puts larger: 4 of 4 kinds.");
+  // A share that is not all never reads 100%.
+  const nearly = flowSummary(input({ big: big([alert("C", 996e4), alert("P", 4e4)]) }));
+  assert.equal(nearly.rows[2].noteLines[1], "calls 99%");
   const half = flowSummary(input({ big: big([alert("P", 30e6)]) }));
   assert.equal(half.closing, "Mixed: calls larger 2, puts 2.");
 });
@@ -111,6 +114,10 @@ test("R-W9 flow summary: not read is never 0, and the whole face (tile notes inc
     ["not scanned, index", input({ symbol: "$RUT", active: active({ whales: { state: "not_scanned", reason: "not on the whale scan list", gate: null, scanner: null, alerts: [], rows: [] }, darkPool: { state: "not_applicable", reason: "an index does not trade", levels: [], daysUsed: 0 } }) })],
     ["db failed", input({ active: active({ whales: { state: "not_read", reason: "database read failed", gate: null, scanner: null, alerts: [], rows: [] }, structures: { state: "not_read", reason: "read failed", rows: [], windowDays: 7 }, darkPool: { state: "not_read", reason: "FINRA files not read yet", levels: [], daysUsed: 0 } }), net: net(0, 0, { state: "not_read", rollup: null, reason: "no contract record for SPY in the last ten sessions" }) })],
     ["every tile on an earlier session", input({ big: big([], { state: "ok", last: { day: "2026-12-18", rows: [alert("C", 2e6)] } }), net: net(4e6, 1e6, { freshness: "earlier_session", rollup: { netCall: 4e6, netPut: 1e6, steps: 90, sessions: [{ day: "2026-12-18" }] } }), active: active({ darkPool: { state: "lagged", reason: null, levels: [{ price: 12345.67, dollars: 1e9, shares: 1, days: [] }], through: "2026-12-17", daysUsed: 28 } }) })],
+    // $SPX: scanned for whales, but an index has no off-exchange volume (review of 2a4e530bd: 41 to 43 words).
+    ...(["live", "earlier_session"] as const).flatMap((freshness) => [false, true].map((lastBig): [string, FlowSummaryInput] => [`scanned index, net premium ${freshness}, big orders ${lastBig ? "last" : "this"} session`,
+      { symbol: "$SPX", active: active({ darkPool: { state: "not_applicable", reason: "an index does not trade", levels: [], daysUsed: 0 } }), net: net(50.7e6, -7.8e6, { freshness }),
+        big: lastBig ? big([], { state: "ok", last: { day: "2026-12-18", rows: [alert("C", 2e6)] } }) : big() }])),
     ["even splits", input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("C", 5e6), alert("P", 5e6)], rows: [alert("C", 5e6), alert("P", 5e6)] } }) })],
   ];
   let worst = 0, worstName = "";
@@ -120,8 +127,9 @@ test("R-W9 flow summary: not read is never 0, and the whole face (tile notes inc
     // The face as drawn: every tile's name, figure and note lines, the closing line or the line that stands in its
     // place, the Details toggle, the two chips beside the closing line ("sample" and the read time), and the panel
     // header's title and ticker, which the board's scan counts (CI run 50955820179: 42 words with them).
-    for (const missing of [null, s.rows[5], s.rows[0]]) {
-      const face = ["Flow summary", s.symbol, ...flowSummaryFace(s, missing), "sample", "7:43 PM ET"].join(" ");
+    // With the sample chip and without it (the live edition), and with a tile's panel missing from the board.
+    for (const missing of [null, ...s.rows]) for (const chip of [["sample"], []]) {
+      const face = ["Flow summary", s.symbol, ...flowSummaryFace(s, missing), ...chip, "7:43 PM ET"].join(" ");
       const w = wordCount(face);
       if (w > worst) { worst = w; worstName = name; }
       assert.ok(w <= 40, `${name}: the face is ${w} words: ${face}`);
@@ -203,6 +211,11 @@ test("R-W8 volume account: the parts add up to the day's volume and the line say
   assert.match(src("server/netPremium.ts"), /dayVolume: dayVolumeOf\(rows/);
   assert.match(a.details.join(" "), /crossed 250/, "a contract kept from mid-day is not said to be 'before the first read'");
   assert.match(volumeAccount({ baseline: 5, atAsk: 0, atBid: 0, between: 0, noQuote: 9 }, null).details.join(" "), /drawn in faint grey/);
+  const ccp = src("client/src/components/panels/ContractChartPanel.tsx");
+  assert.match(ccp, /Before recording: \$\{account\.baseline\.toLocaleString/, "Details print the capped figure");
+  assert.ok(!/Before first read/.test(ccp));
+  // A phone's short switches still say when a read failed.
+  assert.match(src("client/src/components/chartOverlays.tsx"), /compact !== "phone" \|\| st\.kind === "not_read"/);
   // Bad input (a missing field, a negative) is 0, never NaN on the face.
   const odd = volumeAccount({ baseline: NaN, atAsk: -4, atBid: 7.4, between: 0, noQuote: 0 } as any, null);
   assert.equal(odd.total, 7);

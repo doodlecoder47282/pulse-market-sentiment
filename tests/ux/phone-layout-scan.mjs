@@ -3450,8 +3450,13 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         await p.waitForTimeout(500);
         const headWords = wordCount(m.header);
         // Review of #392: a Flow summary tile is one fixed height; no line of it may be cut at the tile's foot.
-        const cutTiles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid*="-flow-summary-tile-"]')).filter((t) => t.scrollHeight > t.clientHeight + 1).map((t) => `${t.getAttribute("data-testid")} ${t.scrollHeight} px in ${t.clientHeight}`));
-        if (cutTiles.length) { failed = true; console.log(`FAIL ${label}: Flow summary tiles cut: ${cutTiles.join("; ")}`); }
+        const cutTiles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid*="-flow-summary-tile-"]')).map((t) => ({ id: t.getAttribute("data-testid"), h: [t.scrollHeight, t.clientHeight], w: [t.scrollWidth, t.clientWidth] })));
+        if (key === "flow" || cutTiles.length) {
+          const cut = cutTiles.filter((t) => t.h[0] > t.h[1] + 1 || t.w[0] > t.w[1] + 1);
+          const okTiles = cut.length === 0 && (key !== "flow" || cutTiles.length === 6);
+          console.log(`${okTiles ? "PASS" : "FAIL"} ${label}: Flow summary tiles ${cutTiles.length} (6 on the Flow preset), cut ${cut.map((t) => `${t.id} ${t.w[0]}x${t.h[0]} px in ${t.w[1]}x${t.h[1]}`).join("; ") || "none"}`);
+          if (!okTiles) failed = true;
+        }
         const rows = m.panels.map((x) => {
           const ownFace = WS_OWN.has(x.key);
           const words = wordCount(`${x.head} ${x.body}`), headW = wordCount(x.head);

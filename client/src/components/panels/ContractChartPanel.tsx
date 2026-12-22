@@ -117,8 +117,10 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c && c.state !== "ok" ? ` (${c.reason ?? "nothing recorded"}; the record keeps a contract once it trades 250 contracts in a day while its chain is read)` : ""}.`);
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
-    lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
-    lines.push(...volumeAccount({ baseline: c.baseline, atAsk: c.atAsk, atBid: c.atBid, between: c.between, noQuote: c.noQuote, dayVolume: c.dayVolume ?? null }, c.firstTs != null ? etTimeLabel(c.firstTs) : null).details);
+    // The day's account (shared/volumeAccount.ts): its untimed part is capped by the day's running total.
+    const account = volumeAccount({ baseline: c.baseline, atAsk: c.atAsk, atBid: c.atBid, between: c.between, noQuote: c.noQuote, dayVolume: c.dayVolume ?? null }, c.firstTs != null ? etTimeLabel(c.firstTs) : null);
+    lines.push(`Premium added: ${usdShort(c.premium)}. Before recording: ${account.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
+    lines.push(...account.details);
     lines.push(`Open interest at the last read that carried it: ${c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}. Last price ${c.last != null ? `$${c.last.toFixed(2)}` : "not read"}, quote ${c.bid != null && c.ask != null ? `$${c.bid.toFixed(2)} by $${c.ask.toFixed(2)}` : "not read"}${c.lastTs != null ? `, last step ${etTimeLabel(c.lastTs)}` : ""}.`);
   }
   lines.push("Price line: the last price at each step's last read (one price per five minutes, so the high and low of a step are not known).");

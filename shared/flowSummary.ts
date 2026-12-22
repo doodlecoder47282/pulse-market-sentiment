@@ -7,6 +7,7 @@
 import type { ActiveFlowResponse } from "./activeFlow";
 import type { BigOrdersResponse } from "./bigOrders";
 import type { NetPremiumResponse } from "./netPremium";
+import { sharePct } from "./volumeAccount";
 
 export type FlowKind = "alerts" | "whales" | "big" | "structures" | "net" | "dark";
 export type FlowRowState = "ok" | "none" | "not_read" | "loading" | "not_applicable";
@@ -118,7 +119,7 @@ function shareLine(calls: number, puts: number): string {
   const side = largerSide(calls, puts), sum = Math.abs(calls) + Math.abs(puts);
   if (!side || !(sum > 0)) return "";
   if (side === "even") return "even";
-  return `${side} ${Math.round((Math.max(Math.abs(calls), Math.abs(puts)) / sum) * 100)}%`;
+  return `${side} ${sharePct(Math.max(Math.abs(calls), Math.abs(puts)), sum)}%`;
 }
 
 interface RowExtra { n?: number; calls?: number | null; puts?: number | null; signed?: boolean }
@@ -203,7 +204,7 @@ export function flowSummary(input: FlowSummaryInput): FlowSummary {
   // Off-exchange levels: FINRA's daily off-exchange volume placed at Schwab's daily typical price. No side.
   if (a === undefined) rows.push(loading("dark"));
   else if (a === null || a.darkPool.state === "not_read") rows.push(notRead("dark", a?.darkPool.reason ?? "request failed"));
-  else if (a.darkPool.state === "not_applicable") rows.push(row("dark", "not_applicable", "not kept", ["for an index"], `Off-exchange levels: not kept for an index (${a.darkPool.reason ?? "an index does not trade"}).`));
+  else if (a.darkPool.state === "not_applicable") rows.push(row("dark", "not_applicable", "not kept", [], `Off-exchange levels: not kept for an index (${a.darkPool.reason ?? "an index does not trade"}).`));
   else {
     const lv = a.darkPool.levels, top = lv.length ? lv.reduce((m, x) => (x.dollars > m.dollars ? x : m), lv[0]) : null;
     const through = a.darkPool.through ? tileDate(a.darkPool.through) : "";
