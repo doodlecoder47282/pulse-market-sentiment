@@ -64,8 +64,10 @@ export interface RangeChartIn {
 }
 /** The narrow picture's numbers (a phone: the plot is about 180 px wide). */
 export const RANGE_NARROW = { candles: 16, pastShare: 0.34, marks: 2 } as const;
-/** A tag is 32 px tall (44 px on the narrow picture, whose names take two lines): the gap between two tag centres for a box `boxPx` tall (the plot is the box less 32 px). */
-export const pillGap = (boxPx: number, narrow = false) => (narrow ? 47 : 35) / Math.max(120, boxPx - 32);
+/** Characters a wide tag holds whole at 13 px (its inside is about 186 px): a longer name takes its short form there too. */
+export const WIDE_NAME_MAX = 26;
+/** A tag is 40 px tall (44 px on the narrow picture, whose names take two lines): the gap between two tag centres for a box `boxPx` tall (the plot is the box less 32 px). */
+export const pillGap = (boxPx: number, narrow = false) => (narrow ? 47 : 43) / Math.max(120, boxPx - 32);
 /** A mark's date is printed on the time axis only this far right of "now" (a share of the plot's width), so it never prints on the word "now". */
 export const AXIS_DATE_MIN = 0.105;
 /** "Feb 19, 2027": the last date on the axis carries its year. */
@@ -197,7 +199,7 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
   const edge = levelsOk.filter((l) => l.price < yMin || l.price > yMax).map((l) => ({ ...l, side: (l.price > yMax ? "above" : "below") as "above" | "below" }));
   const labelYs = spreadApart(drawn.map((l) => y(l.price)), i.labelGap ?? 0.1);
   const levels = drawn.map((l, k) => ({
-    ...l, name: i.narrow && l.shortName ? l.shortName : l.name, y: y(l.price), labelY: labelYs[k],
+    ...l, name: l.shortName && (i.narrow || l.name.length > WIDE_NAME_MAX) ? l.shortName : l.name, y: y(l.price), labelY: labelYs[k],
     x1: l.acrossPast ? 0 : pastShare,
     x2: l.untilIso && l.untilIso >= i.today && l.untilIso < to ? Math.max(xAhead(l.untilIso), pastShare + (1 - pastShare) * 0.06) : 1,
   }));

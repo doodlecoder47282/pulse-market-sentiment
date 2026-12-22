@@ -158,12 +158,13 @@ test("the narrow picture prints no candle date on its axis (it would sit on the 
   assert.match(readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8"), /\{px\(t\.price\)\.replace\(\/\\\.00\$\/, ""\)\}/);
 });
 
-test("expiries ahead are ticks on the time axis with their weight; a narrow tag takes the short name; tags are 44 px apart there", () => {
+test("expiries ahead are ticks on the time axis with their weight; a tag takes the short name on a phone or when the long one does not fit", () => {
   const g = buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [{ name: "resistance from yesterday's pivot (R1)", shortName: "pivot R1", price: 7350, tone: "above" }], expiries: [{ iso: "2026-12-24", weight: 0.2 }, { iso: "2027-02-19", weight: 1 }, { iso: "2027-01-15", weight: null }, { iso: "2026-12-01", weight: 1 }, { iso: "2027-09-01", weight: 1 }] })!;
   assert.deepEqual(g.expiries.map((e) => [e.iso, e.weight]), [["2026-12-24", 0.2], ["2027-02-19", 1], ["2027-01-15", null]], "only the expiries on the axis");
-  assert.equal(g.levels[0].name, "resistance from yesterday's pivot (R1)");
+  assert.equal(g.levels[0].name, "pivot R1", "a name too long for a wide tag takes its short form");
+  assert.equal(buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [{ name: "yesterday's pivot", shortName: "pivot", price: 7350, tone: "above" }] })!.levels[0].name, "yesterday's pivot", "a name that fits stays whole");
   assert.equal(buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [{ name: "resistance from yesterday's pivot (R1)", shortName: "pivot R1", price: 7350, tone: "above" }], narrow: true })!.levels[0].name, "pivot R1");
-  assert.ok(Math.abs(pillGap(340, true) * (340 - 32) - 47) < 1e-9 && Math.abs(pillGap(380) * (380 - 32) - 35) < 1e-9);
+  assert.ok(Math.abs(pillGap(340, true) * (340 - 32) - 47) < 1e-9 && Math.abs(pillGap(380) * (380 - 32) - 43) < 1e-9);
   assert.equal(axisDate("2027-02-19", true), "Feb 19, 2027");
   assert.equal(axisDate("2027-02-19", false), "Feb 19");
 });

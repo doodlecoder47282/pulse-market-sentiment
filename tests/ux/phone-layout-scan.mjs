@@ -9056,7 +9056,7 @@ function rangeBad(m, width, wantBands) {
     if (!m.axis.texts.includes("now") || !/, \d{4}$/.test(m.axis.texts[m.axis.texts.length - 1] || "")) bad.push(`the axis reads "${m.axis.texts.join(" | ")}" (now, and a last date with its year, expected)`);
     if (m.kind === "narrow" && m.axis.texts.length !== 2) bad.push(`${m.axis.texts.length} texts on the narrow axis (now and one date expected)`);
     if (m.marksDated !== m.marks) bad.push(`${m.marksDated} of ${m.marks} marks carry a date`);
-    if ((m.kind === "narrow" || width >= 1280) && m.namesCut.length) bad.push(`tag names cut: ${m.namesCut.join(", ")}`);
+    if (m.namesCut.length) bad.push(`tag names cut: ${m.namesCut.join(", ")}`);
     if (m.textCut.length) bad.push(`text cut at the picture's edge: ${m.textCut.join(", ")}`);
     if (!m.inCard || !m.onScreen || m.overflowX > 0) bad.push(`inside its card ${m.inCard}, on the screen ${m.onScreen}, overflowX ${m.overflowX}`);
     if (R_BANNED.test(m.text)) bad.push(`banned word in the picture: ${m.text.match(R_BANNED)[0]}`);
