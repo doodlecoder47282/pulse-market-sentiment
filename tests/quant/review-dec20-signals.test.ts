@@ -100,7 +100,11 @@ test("R-S4: the ticker box is the Chart stack's first card (not on Signals), fol
   // Every control 44 px at every width; the title beside the box (no justify-between).
   const head = box.slice(box.indexOf("<CardHeader"), box.indexOf("</CardHeader>"));
   assert.doesNotMatch(head, /justify-between|sm:min-h-\[36px\]/);
-  assert.equal(box.split('min-h-[44px]').length - 1 >= 6, true);
+  // A set height on every button: from 1024 px the site's own `button { min-height: 24px !important }` beats min-h-[44px].
+  const buttons = box.match(/<button[^\n]*/g) ?? [];
+  assert.equal(buttons.length, 5);
+  for (const b of buttons) assert.match(b, /className="h-11 /, b.slice(0, 80));
+  assert.match(head, /className="min-h-\[44px\] w-full min-w-0 flex-1/, "the input");
   assert.equal(quoteAge(15_453_000), "4 h old"); assert.equal(quoteAge(12_000), "12 s old"); assert.equal(quoteAge(300_000), "5 min old"); assert.equal(quoteAge(null), "");
   const plan = read(".github/ci/tab-plan.mjs");
   assert.match(plan, /chart: \[C \+ "ChartPanel", C \+ "TickerDesk", C \+ "TickerScanCard"\]/);

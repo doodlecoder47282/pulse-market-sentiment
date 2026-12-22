@@ -105,7 +105,8 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
         <p className={`bc-close-read ${r.state === "closed" ? "min-h-[118px]" : "min-h-[228px]"}`} data-testid={`${testId}-read`}>{r.state === "closed" ? "Reading today's saved row." : "Reading today's option map."}</p>
       ) : (
         <>
-          <div className={`bc-close-main${r.number ? "" : " bc-close-main--bare"}`}>
+          {/* No number beside the headline (after the close with no saved close): the row is as tall as its words. */}
+          <div className={`bc-close-main${r.number ? "" : " !min-h-0"}`}>
             <div className="bc-close-name">
               {r.numberIsMagnet ? (
                 // The name and its note are one tap target: what the magnet is, where the number comes from, what it is not.
@@ -139,7 +140,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
           {/* What a magnet is, on the face in every state (owner review, December 20, 2026, R-S1). The word is the tap for
               the whole definition: where the number comes from and what it is not. */}
           {r.what && (
-            <p className="bc-close-what" data-testid={`${testId}-what`}>
+            <p className="m-0 text-[13px] font-medium leading-[1.4] text-[#D8CFC0]" data-testid={`${testId}-what`}>
               <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>Magnet</DefineLevel>{r.what.replace(/^Magnet/, "")}
             </p>
           )}

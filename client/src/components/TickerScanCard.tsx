@@ -128,7 +128,8 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
     <Card data-testid="ticker-scan-card" data-card="ticker-scan">
       <CardHeader className="pb-2">
         {/* The title and the box stay together at every width (review of #388: at 2560 px the title sat 2,300 px from the
-            input). Controls are 44 px tall at every width: tablets and touch laptops are wider than a phone. */}
+            input). Controls are 44 px tall at every width (h-11, a set
+            height: the site's 24 px floor for buttons from 1024 px, index.css, wins over a min-height class). */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-amber-400" />
@@ -138,8 +139,8 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={symbol || "NVDA"} aria-label="ticker" autoCapitalize="characters"
               className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:w-32 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
             {/* Enter shows the ticker on the chart and brings the chart into view; Scan is the second action. */}
-            <button type="submit" disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-4 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50" data-testid="ticker-lookup-go" title="Show it on the chart">Chart</button>
-            <button type="button" onClick={submit} className="min-h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
+            <button type="submit" disabled={!chartSym} className="h-11 rounded-md border border-border/60 px-4 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50" data-testid="ticker-lookup-go" title="Show it on the chart">Chart</button>
+            <button type="button" onClick={submit} className="h-11 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
           </form>
         </div>
       </CardHeader>
@@ -147,7 +148,7 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
         {symbol && q.isLoading && <p className="text-[11px] text-muted-foreground">scanning {symbol}…</p>}
         {symbol && q.isError && (
           <p className="flex flex-wrap items-center gap-2 text-[12px] text-rose-300" data-testid="ticker-scan-error">scan unavailable for {symbol}
-            <button type="button" onClick={clear} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground" data-testid="ticker-scan-clear">Clear</button>
+            <button type="button" onClick={clear} className="h-11 rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground" data-testid="ticker-scan-clear">Clear</button>
           </p>
         )}
         {/* The scan in one line: the ticker, its last price and change, and when it was read; the reads open on a tap. */}
@@ -158,8 +159,8 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
               <span className="text-[11px] text-muted-foreground" data-testid="ticker-scan-read-at"> · {d.session} · {readAtChip(d.asOf)}</span>
             </span>
             <span className="ml-auto flex items-center gap-2">
-              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ticker-scan-reads" className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card" data-testid="ticker-scan-toggle">{open ? "Hide scan" : "Show scan"}</button>
-              <button type="button" onClick={clear} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="ticker-scan-clear">Clear</button>
+              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ticker-scan-reads" className="h-11 rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card" data-testid="ticker-scan-toggle">{open ? "Hide scan" : "Show scan"}</button>
+              <button type="button" onClick={clear} className="h-11 rounded-md border border-border/60 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="ticker-scan-clear">Clear</button>
             </span>
           </div>
         )}
