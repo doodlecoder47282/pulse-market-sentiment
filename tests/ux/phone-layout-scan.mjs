@@ -3449,6 +3449,9 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         if (width < 600) await wsPhoneCap(p, false);
         await p.waitForTimeout(500);
         const headWords = wordCount(m.header);
+        // Review of #392: a Flow summary tile is one fixed height; no line of it may be cut at the tile's foot.
+        const cutTiles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid*="-flow-summary-tile-"]')).filter((t) => t.scrollHeight > t.clientHeight + 1).map((t) => `${t.getAttribute("data-testid")} ${t.scrollHeight} px in ${t.clientHeight}`));
+        if (cutTiles.length) { failed = true; console.log(`FAIL ${label}: Flow summary tiles cut: ${cutTiles.join("; ")}`); }
         const rows = m.panels.map((x) => {
           const ownFace = WS_OWN.has(x.key);
           const words = wordCount(`${x.head} ${x.body}`), headW = wordCount(x.head);

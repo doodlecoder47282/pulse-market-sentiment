@@ -365,7 +365,7 @@ export default function OdteContractChart({
             {stored ? "No steps recorded for this contract yet" : <>Waiting for tick history on {strikeText(meta.strike)}{meta.side === "call" ? "C" : "P"}…</>}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             {/* Session mini-stats row above chart */}
             {stats && (
               <div className="grid grid-cols-2 gap-2 rounded-md border border-border/40 bg-muted/20 px-3 py-2 text-[11px] sm:grid-cols-4">
@@ -560,9 +560,10 @@ export default function OdteContractChart({
               </ResponsiveContainer>
             </div>
 
-            {/* The day's whole volume (R-W8): what the bars above cover, and what traded before the first read. */}
+            {/* The day's whole volume (R-W8): what the bars cover, and what traded before recording began. Under 1024 px it
+                leads, so it shows without scrolling the card (a phone card stops at 80% of the screen). */}
             {account && account.total > 0 && (
-              <div className="space-y-1 px-1" data-word-budget="data" data-testid={tid("volume-account")} data-total={account.total} data-timed={account.timed} data-baseline={account.baseline}>
+              <div className="order-first space-y-1 px-1 lg:order-none" data-word-budget="data" data-testid={tid("volume-account")} data-total={account.total} data-timed={account.timed} data-baseline={account.baseline}>
                 <div className="flex items-baseline justify-between gap-2 text-[13px]">
                   <span className="text-muted-foreground">Day volume</span>
                   <span className="font-mono tabular-nums text-foreground" data-word-budget="data">{account.total.toLocaleString("en-US")} contracts</span>
