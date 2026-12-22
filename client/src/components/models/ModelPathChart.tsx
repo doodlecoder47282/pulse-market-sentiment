@@ -808,11 +808,13 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           The caveats that qualify the chart (data-bc-image-caveat below) are drawn under the picture instead. */}
       <div hidden data-bc-image-key-end="" />
       {!empty && (
-        <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="batcave-chart-legend">
+        // From 1920 px the notes go in two columns (three from 2560 px), each line short, where one thin column left the
+        // rest of the card empty.
+        <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground wide:columns-2 wide:gap-x-8 ultra:columns-3 wide:[&>*]:break-inside-avoid" data-testid="batcave-chart-legend">
           {ends.map((e) => (
             <div key={`lg-${e.path.kind}`} className="flex gap-2">
               <Swatch kind={e.path.kind} />
-              <span><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
+              <span className="3xl:max-w-[66ch]"><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
             </div>
           ))}
           {fractal ? (

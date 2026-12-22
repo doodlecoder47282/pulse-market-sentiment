@@ -260,7 +260,7 @@ export default function PivotProjection({
                   <Badge
                     key={i}
                     variant="outline"
-                    className={`max-w-full flex-wrap whitespace-normal break-words px-2 py-1 text-left text-[11px] ${patternColor(p.setup)}`}
+                    className={`max-w-full flex-wrap whitespace-normal break-words px-2 py-1 text-left text-[11px] 3xl:max-w-[66ch] ${patternColor(p.setup)}`}
                     data-testid={`badge-pattern-${p.setup}`}
                   >
                     <span className="font-bold uppercase tracking-wider">{patternLabel(p.setup)}</span>
@@ -273,12 +273,12 @@ export default function PivotProjection({
               </div>
             )}
 
-            {/* Chart */}
-            <div className="hscroll-contain rounded border border-border/40 bg-black/40">
+            {/* Chart. From 1920 px the frame stops with the chart (896 px, its labels at their size) and sits centred. */}
+            <div className="hscroll-contain rounded border border-border/40 bg-black/40 3xl:mx-auto 3xl:max-w-4xl">
               <svg
                 viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-                className="block w-full"
-                style={{ maxWidth: "100%", height: "auto", minHeight: 360 }}
+                className="block w-full max-w-full 3xl:max-w-4xl"
+                style={{ height: "auto", minHeight: 360 }}
               >
                 {/* Plot background */}
                 <rect
@@ -523,7 +523,7 @@ export default function PivotProjection({
             {/* What the level names mean (shared/pivotNames.ts). */}
             <details open className="mt-3 rounded border border-border/30 bg-muted/10 px-2 py-1.5 text-[12px]" data-testid="pivot-names-legend">
               <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the level names mean</summary>
-              <dl className="mt-1.5 space-y-1">
+              <dl className="mt-1.5 space-y-1 3xl:[&>div]:max-w-[66ch]">
                 {PIVOT_FAMILIES.map((f) => (
                   <div key={f.name}><dt className="inline font-semibold text-foreground">{f.name}:</dt>{" "}<dd className="inline text-muted-foreground">{f.means}</dd></div>
                 ))}

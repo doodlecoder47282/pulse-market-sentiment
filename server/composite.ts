@@ -353,7 +353,7 @@ export function computeComposite(
     weight: 0.55,
     interpretation:
       snap.gamma.regime === "positive"
-        ? `Positive gamma — dealers buy dips / sell rips. Mean-reversion regime. Call wall at ${snap.gamma.callWall}.`
+        ? `Positive gamma — dealer hedging tends to push against rallies and support dips. Mean-reversion regime. Call wall at ${snap.gamma.callWall}.`
         : snap.gamma.regime === "negative"
         ? `Negative gamma — dealers amplify moves. Trend / breakout regime. Put wall at ${snap.gamma.putWall}.`
         : "Near gamma flip — unstable regime",

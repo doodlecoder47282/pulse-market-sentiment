@@ -45,7 +45,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
     if (compact) {
       return (
-        <div className="flex items-center gap-2 rounded-md border border-border/60 bg-card/50 px-3 py-2 text-xs text-muted-foreground">
+        <div data-error-boundary={label} data-error-message={msg} className="flex items-center gap-2 rounded-md border border-border/60 bg-card/50 px-3 py-2 text-xs text-muted-foreground">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
           <span className="truncate">{msg}</span>
           <Button
@@ -62,7 +62,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+      <div data-error-boundary={label} data-error-message={msg} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
           <div className="flex-1 min-w-0">

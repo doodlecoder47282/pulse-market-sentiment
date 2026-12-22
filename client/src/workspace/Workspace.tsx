@@ -41,10 +41,10 @@ async function panelOnScreen(id: string): Promise<void> {
 }
 import {
   CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
-  nextGridBox, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
+  nextGridBox, placeNew, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
-  MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
+  MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, usableSize, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
   panelMeta, panelTicker, presetBoard, type Board, type BoardPanel,
 } from "@shared/workspacePanels";
 import { REGISTRY } from "./registry";
@@ -190,15 +190,23 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   };
 
   // ── Pointer: drag the header to move, the corner to resize ──
-  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean } | null>(null);
-  const onDown = (e: RPointerEvent, id: string, mode: "move" | "resize") => {
+  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean; cell?: string; want?: [number, number]; done?: [number, number]; raf?: number; result?: Item[] } | null>(null);
+  const onDown = (e: RPointerEvent, id: string, mode: "move" | "resize", drawnRows?: number) => {
     if (cls === "phone" || readOnly || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button,input,a,select")) return;
-    const orig = layout.find((i) => i.id === id);
+    let orig = layout.find((i) => i.id === id);
     if (!orig) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    drag.current = { id, mode, sx: e.clientX, sy: e.clientY, base: layout, orig, moved: false };
+    // R-W1: a card drawn to its content is resized from the rows it is drawn at (the handle sits there), not from its
+    // place, so it does not jump on the first move and dragging up works at once. That height becomes its place.
+    let base = layout;
+    if (mode === "resize" && drawnRows != null && drawnRows < orig.h) {
+      const h = Math.max(minOf(id).h, drawnRows);
+      orig = { ...orig, h };
+      base = layout.map((i) => (i.id === id ? { ...i, h } : i));
+    }
+    drag.current = { id, mode, sx: e.clientX, sy: e.clientY, base, orig, moved: false };
   };
   const onMove = (e: RPointerEvent) => {
     const d = drag.current;
@@ -207,13 +215,32 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const dy = snapCells(e.clientY - d.sy, rowPx + gap);
     if (!d.moved && dx === 0 && dy === 0) return;
     d.moved = true;
+    // The layout is worked out once per animation frame, for the latest cell the pointer reached (not on every pointer
+    // event, nor for cells it passed over within a frame).
+    const cell = `${dx},${dy}`;
+    if (d.cell === cell) return;
+    d.cell = cell;
+    d.want = [dx, dy];
+    if (!d.raf) d.raf = requestAnimationFrame(() => { if (drag.current === d) settleDrag(d); });
+  };
+  const settleDrag = (d: NonNullable<typeof drag.current>): Item[] | null => {
+    d.raf = 0;
+    if (!d.want) return null;
+    const [dx, dy] = d.want;
     const min = minOf(d.id);
-    setPreview(d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols));
+    const next = d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols, minOf) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols, minOf);
+    d.done = d.want;
+    d.result = next;
+    setPreview(next);
+    return next;
   };
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved && preview) commit(preview);
+    if (d?.raf) cancelAnimationFrame(d.raf);
+    // A cell reached in the last frame is worked out now, so the drop is where the pointer was let go.
+    const last = d?.moved ? (d.want && d.want !== d.done ? settleDrag(d) : d.result ?? null) : null;
+    if (last) commit(last);
     setPreview(null);
   };
 
@@ -240,17 +267,17 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
       e.preventDefault(); e.stopPropagation();
       const base = preview ?? layout;
       if (cls === "phone") { if (a[1] !== 0) setPreview(phoneMove(base, id, a[1] as -1 | 1)); return; }
-      setPreview(nudge(base, id, a[0], a[1], e.shiftKey, minOf(id), cols));
+      setPreview(nudge(base, id, a[0], a[1], e.shiftKey, minOf(id), cols, minOf));
     }
   };
 
   // ── Board edits ──
-  const tryUpdate = (fn: (b: Board) => Board): boolean => {
+  const tryUpdate = (fn: (b: Board) => Board, again?: (b: Board) => Board | null): boolean => {
     if (!board || readOnly) return false;
     const next = fn(board);
     const problem = chainBudgetProblem(next);
     if (problem) { setNotice(problem); return false; }
-    update(board.id, () => next);
+    update(board.id, () => next, again);
     return true;
   };
   const setTicker = (raw: string) => {
@@ -258,15 +285,47 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     if (!t) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return false; }
     return tryUpdate((b) => ({ ...b, ticker: t }));
   };
+  // A new panel's place (R-W7, owner review 2026-12-20: "a new panel does not land where wanted"): the first free spot
+  // within the first screen of rows, at its default size or the largest size down to its minimum that fits there; else
+  // on top, with the board moved down under it whole (shared/workspaceLayout.ts placeNew). On a phone, on top of the
+  // stack. Either way the page scrolls to it.
+  // A panel opened from a flow row (openPanel) keeps the earlier rule, the first free spot on the board or else its end
+  // (on a phone, the end of the stack): the reader is working in the row's panel, and the row's own panel stays where
+  // it is while the new one is scrolled to.
+  const placeNewPanel = (b: Board, key: string, pin: string | null, near: "top" | "first-free" = "top"): { board: Board; id: string } | null => {
+    const m = panelMeta(key);
+    if (!m) return null;
+    const id = newPanelId(b, key);
+    // The board given (on a refused save, the copy adopted from the server), not the one on screen.
+    const layout = boardLayout(b, cls);
+    if (near === "first-free") {
+      const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
+      const p: BoardPanel = { id, key, pin, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
+      return { board: { ...b, panels: [...b.panels, p] }, id };
+    }
+    const nearRows = cls === "phone" ? 1 : Math.max(6, Math.ceil(vp.h / (rowPx + gap)));
+    const placed = placeNew(layout, m.def[cls], m.min[cls], cols, nearRows, usableSize(key, cls));
+    const moved = new Map(placed.items.filter((it, i) => it.y !== layout[i]?.y).map((it) => [it.id, it]));
+    const panels = b.panels.map((x) => {
+      const it = moved.get(x.id);
+      return it ? { ...x, pos: { ...x.pos, [cls]: { x: it.x, y: it.y, w: it.w, h: it.h } } } : x;
+    });
+    const p: BoardPanel = { id, key, pin, pos: { [cls]: placed.at } };
+    return { board: { ...b, panels: [...panels, p] }, id };
+  };
   const addPanel = (key: string) => {
     if (!board) return;
     if (board.panels.length >= MAX_PANELS) { setNotice(`A board holds at most ${MAX_PANELS} panels.`); return; }
     const m = panelMeta(key);
-    if (!m) return;
-    const id = newPanelId(board, key);
-    const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
-    const p: BoardPanel = { id, key, pin: null, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
-    if (tryUpdate((b) => ({ ...b, panels: [...b.panels, p] }))) { setMenu(null); setNotice(`${m.title} added.`); }
+    const next = placeNewPanel(board, key, null);
+    if (!m || !next) return;
+    // Refused because the board changed on another device (409): the add is made again, once, on the adopted copy.
+    const again = (b: Board): Board | null => {
+      if (b.panels.length >= MAX_PANELS || b.panels.some((p) => p.id === next.id)) return null;
+      const r = placeNewPanel(b, key, null);
+      return r && !chainBudgetProblem(r.board) ? r.board : null;
+    };
+    if (tryUpdate(() => next.board, again)) { setMenu(null); setNotice(`${m.title} added.`); scrollWhenReady(`[data-panel-id="${next.id}"]`); }
   };
   const closePanel = (id: string) => tryUpdate((b) => ({ ...b, panels: b.panels.filter((p) => p.id !== id) }));
 
@@ -286,10 +345,10 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     const have = board.panels.find((p) => p.key === key && sameTicker(panelTicker(board, p), t));
     if (have) { scrollWhenReady(`[data-panel-id="${have.id}"]`); return have.id; }
     if (board.panels.length >= MAX_PANELS) { setNotice(`A board holds at most ${MAX_PANELS} panels.`); return null; }
-    const id = newPanelId(board, key);
-    const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
-    const p: BoardPanel = { id, key, pin: sameTicker(t, board.ticker) ? null : t, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
-    if (!tryUpdate((b) => ({ ...b, panels: [...b.panels, p] }))) return null;
+    const next = placeNewPanel(board, key, sameTicker(t, board.ticker) ? null : t, "first-free");
+    if (!next) return null;
+    const id = next.id;
+    if (!tryUpdate(() => next.board)) return null;
     setNotice(`${m.title} added for ${t}.`);
     scrollWhenReady(`[data-panel-id="${id}"]`);
     return id;
@@ -517,13 +576,31 @@ function BoardMenu(props: { boards: Board[]; board: Board; readOnly: boolean; ca
   );
 }
 
+/** The Add panel list's groups (R-W7, owner review 2026-12-20: "the list needs colour"): one per home tab, in the tab
+ *  row's order, each with its own colour on the group's name and on each entry's left edge. */
+const HOME_GROUPS: readonly { home: string; dot: string; edge: string; text: string }[] = [
+  { home: "Signals", dot: "bg-emerald-400", edge: "border-l-emerald-400/70", text: "text-emerald-300" },
+  { home: "Outlook", dot: "bg-amber-400", edge: "border-l-amber-400/70", text: "text-amber-300" },
+  { home: "Chart", dot: "bg-sky-400", edge: "border-l-sky-400/70", text: "text-sky-300" },
+  { home: "Models", dot: "bg-violet-400", edge: "border-l-violet-400/70", text: "text-violet-300" },
+  { home: "Heatseeker", dot: "bg-orange-400", edge: "border-l-orange-400/70", text: "text-orange-300" },
+  { home: "Trade Desk", dot: "bg-cyan-400", edge: "border-l-cyan-400/70", text: "text-cyan-300" },
+  { home: "Regime", dot: "bg-fuchsia-400", edge: "border-l-fuchsia-400/70", text: "text-fuchsia-300" },
+];
+const OTHER_GROUP = { home: "Other", dot: "bg-slate-400", edge: "border-l-slate-400/70", text: "text-slate-300" };
+
 function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const list = useMemo(() => {
+  const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return [...PANELS].sort((a, b) => b.priority - a.priority || a.title.localeCompare(b.title))
+    const list = [...PANELS].sort((a, b) => b.priority - a.priority || a.title.localeCompare(b.title))
       .filter((p) => !s || `${p.title} ${p.blurb} ${p.home}`.toLowerCase().includes(s));
+    const known = new Set(HOME_GROUPS.map((g) => g.home));
+    return [...HOME_GROUPS, OTHER_GROUP]
+      .map((g) => ({ ...g, panels: list.filter((p) => (g === OTHER_GROUP ? !known.has(p.home) : p.home === g.home)) }))
+      .filter((g) => g.panels.length > 0);
   }, [q]);
+  const onBoard = new Set(board.panels.map((p) => p.key));
   return (
     <div className="space-y-2 rounded-md border border-border/50 p-2" data-testid="ws-add-list">
       <div className="flex items-center gap-2">
@@ -532,27 +609,59 @@ function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string
           className="h-11 min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 text-[16px] text-foreground lg:h-[34px] lg:text-[14px]" />
         <button type="button" className={ICON_BTN} aria-label="Close the panel list" onClick={onClose} data-testid="ws-add-close"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>
-      <ul className="grid max-h-[50vh] grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-        {list.map((p) => (
-          <li key={p.key}>
-            <button type="button" onClick={() => onAdd(p.key)} data-testid={`ws-add-${p.key}`}
-              className="flex min-h-[44px] w-full flex-col items-start rounded-md border border-border/40 px-2 py-1.5 text-left transition hover:border-emerald-500/50 lg:min-h-[40px]">
-              <span className="text-[14px] font-medium text-foreground">{p.title}{p.slot ? <span className="ml-2 text-[13px] font-normal text-muted-foreground">next update</span> : null}</span>
-              <span className="text-[13px] text-muted-foreground">{p.blurb}</span>
-            </button>
-          </li>
+      <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1" data-testid="ws-addlist-groups">
+        {groups.map((g) => (
+          <section key={g.home} aria-label={`Panels from ${g.home}`} data-testid="ws-addlist-group" data-home={g.home}>
+            <h4 className={`mb-1 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider ${g.text}`}>
+              <span className={`h-2 w-2 rounded-full ${g.dot}`} aria-hidden="true" />
+              {g.home}
+              <span className="font-normal normal-case tracking-normal text-muted-foreground">{g.panels.length} panel{g.panels.length === 1 ? "" : "s"}</span>
+            </h4>
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-3">
+              {g.panels.map((p) => (
+                <li key={p.key}>
+                  <button type="button" onClick={() => onAdd(p.key)} data-testid={`ws-add-${p.key}`} data-home={g.home}
+                    className={`flex min-h-[44px] w-full flex-col items-start rounded-md border border-l-[3px] border-border/40 ${g.edge} bg-background/30 px-2 py-1.5 text-left transition hover:border-border hover:bg-muted/20 lg:min-h-[40px]`}>
+                    <span className="text-[14px] font-medium text-foreground">
+                      {p.title}
+                      {p.slot ? <span className="ml-2 text-[13px] font-normal text-muted-foreground">next update</span> : null}
+                      {onBoard.has(p.key) ? <span className="ml-2 text-[12px] font-normal text-muted-foreground">on this board</span> : null}
+                    </span>
+                    <span className="text-[13px] text-muted-foreground">{p.blurb}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-        {list.length === 0 && <li className="text-[13px] text-muted-foreground">No panel matches.</li>}
-      </ul>
-      <p className="text-[13px] text-muted-foreground">{board.panels.length} of {MAX_PANELS} panels on this board.</p>
+        {groups.length === 0 && <p className="text-[13px] text-muted-foreground">No panel matches.</p>}
+      </div>
+      <p className="text-[13px] text-muted-foreground">{board.panels.length} of {MAX_PANELS} panels on this board. A new panel goes in the first free spot near the top.</p>
     </div>
   );
+}
+
+// A panel still waiting for its data keeps its whole place (no pop when the data lands or the ticker changes): a
+// marked placeholder (data-ws-placeholder: the board's own, the shared skeletons), a busy region, a skeleton block
+// (a pulsing box larger than a live dot), or a short body whose line says it is loading or reading.
+const LOADING_LINE = /^(loading|reading|building|working out|waiting for|replaying|fetching)\b.{0,90}(\u2026|\.\.\.)$/i;
+function isLoadingBody(body: HTMLElement): boolean {
+  if (body.querySelector('[data-ws-placeholder], [aria-busy="true"]')) return true;
+  // A skeleton block: an HTML box that pulses, holds no text and is larger than a live dot (a pulsing chart line or a
+  // banner with words is not one).
+  for (const el of Array.from(body.querySelectorAll("div.animate-pulse, span.animate-pulse")) as HTMLElement[]) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 24 && r.height > 12 && !(el.textContent || "").trim()) return true;
+  }
+  const text = (body.innerText || "").trim();
+  if (text.length > 400) return false;
+  return text.split("\n").some((l) => LOADING_LINE.test(l.trim()));
 }
 
 function PanelCard(props: {
   board: Board; panel: BoardPanel; item: Item; cls: ScreenClass; rowPx: number; gap: number; grabbed: boolean; dragging: boolean; arranging: boolean; readOnly: boolean;
   first: boolean; last: boolean;
-  onDown: (e: RPointerEvent, id: string, mode: "move" | "resize") => void; onKey: (e: RKeyboardEvent, id: string, title: string) => void;
+  onDown: (e: RPointerEvent, id: string, mode: "move" | "resize", drawnRows?: number) => void; onKey: (e: RKeyboardEvent, id: string, title: string) => void;
   onClose: () => void; onPin: (pin: string | null) => void; onPhoneMove: (dir: -1 | 1) => void;
 }) {
   const { board, panel, item, cls, rowPx, readOnly } = props;
@@ -586,16 +695,79 @@ function PanelCard(props: {
     ro.observe(el);
     return () => ro.disconnect();
   }, [phone, onScreen]);
+  // Tablet and up (R-W1, owner review 2026-12-20: "some panels do not minimise cleanly and leave an empty backdrop"): a
+  // panel whose content is shorter than its place by more than 48 px (a section minimised inside it, the 0DTE tracker
+  // or Flow alerts folded, a short list) draws its card only as tall as the content; the place on the grid is kept, so
+  // no other panel moves, and the space under it is the board's own. Not while it is picked up, dragged or resized
+  // (the card shows the whole place then), and not while it shows a placeholder (loading, paused off screen).
+  const [fitPx, setFitPx] = useState<number | null>(null);
+  // The rows a card `px` tall takes on the grid.
+  const rowsFor = (px: number) => Math.max(1, Math.ceil((px + props.gap) / (rowPx + props.gap)));
+  const canFit = !phone && onScreen === true && !props.grabbed && !props.dragging;
+  const bodyMax = heightPx - HEADER_PX[cls];
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!canFit || !body || typeof ResizeObserver === "undefined") { setFitPx(null); return; }
+    let raf = 0;
+    let watched: Element[] = [];
+    const ro = new ResizeObserver(() => schedule());
+    // The content's foot: the lowest bottom of the body's children, looking through a wrapper that fills the body (a
+    // card or a boundary drawn at full height holds the real content one level down, or more).
+    const measure = () => {
+      raf = 0;
+      if (isLoadingBody(body)) { setFitPx(null); return; }
+      const top = body.getBoundingClientRect().top - body.scrollTop;
+      let host: HTMLElement = body;
+      for (let k = 0; k < 6; k++) {
+        const kids = Array.from(host.children).filter((c) => (c as HTMLElement).getBoundingClientRect().height > 0) as HTMLElement[];
+        if (kids.length !== 1 || kids[0].getBoundingClientRect().bottom < body.getBoundingClientRect().bottom - 1) break;
+        host = kids[0];
+      }
+      let bottom = 0;
+      const seen: Element[] = [body];
+      for (const c of Array.from(host.children) as HTMLElement[]) {
+        const r = c.getBoundingClientRect();
+        if (r.height <= 0 && r.width <= 0) continue;
+        seen.push(c);
+        bottom = Math.max(bottom, r.bottom - top + (parseFloat(getComputedStyle(c).marginBottom) || 0));
+      }
+      // Observed again only when the set changes: observing an element calls back at once, so doing it on every
+      // measure would measure every frame.
+      if (seen.length !== watched.length || seen.some((e, i) => e !== watched[i])) {
+        ro.disconnect();
+        for (const e of seen) ro.observe(e);
+        watched = seen;
+      }
+      if (host !== body) {
+        // The wrapper's own padding and border under its last child.
+        const cs = getComputedStyle(host);
+        bottom += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      }
+      const content = Math.ceil(bottom);
+      const next = content > 0 && content < bodyMax - 48 ? content : null;
+      // 2 px either way is the same: the measure through a wrapper and around it can differ by a margin.
+      setFitPx((cur) => (cur != null && next != null && Math.abs(cur - next) <= 2 ? cur : next));
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    measure();
+    const mo = new MutationObserver(schedule);
+    mo.observe(body, { childList: true, subtree: true });
+    return () => { ro.disconnect(); mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, [canFit, bodyMax]);
   const style = phone
     ? { maxHeight: "80vh", ...(onScreen ? {} : { height: lastH ?? Math.min(heightPx, 480) }) }
-    : { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` };
+    : {
+        gridColumn: `${item.x + 1} / span ${item.w}`,
+        gridRow: `${item.y + 1} / span ${item.h}`,
+        ...(fitPx != null && canFit ? { alignSelf: "start" as const, height: fitPx + HEADER_PX[cls] + 2 } : {}),
+      };
   const min = meta.min[cls];
   return (
     <section
       ref={sectionRef}
       data-testid="ws-panel" data-panel-id={panel.id} data-panel-key={panel.key} data-ticker={ticker ?? ""} data-pinned={panel.pin ? "1" : "0"}
       data-x={item.x} data-y={item.y} data-w={item.w} data-h={item.h} data-min-w={min.w} data-min-h={min.h} data-min-px={meta.minPx} data-row-px={rowPx} data-gap={props.gap}
-      data-on-screen={onScreen ? "1" : "0"} data-grabbed={props.grabbed ? "1" : "0"}
+      data-on-screen={onScreen ? "1" : "0"} data-grabbed={props.grabbed ? "1" : "0"} data-fit-content={fitPx != null && canFit ? "1" : "0"}
       aria-label={`${meta.title}${ticker ? `, ${ticker}` : ""}`}
       className={`bc-glass-card relative flex min-w-0 flex-col overflow-hidden rounded-xl border ${props.grabbed || props.dragging ? "border-emerald-400/70 ring-2 ring-emerald-400/40" : "border-border/60"}`}
       style={style}
@@ -649,10 +821,10 @@ function PanelCard(props: {
       </header>
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>
         {onScreen === false ? (
-          <p className="p-3 text-[13px] text-muted-foreground" data-testid="ws-panel-paused">Paused off screen</p>
+          <p className="p-3 text-[13px] text-muted-foreground" data-testid="ws-panel-paused" data-ws-placeholder="">Paused off screen</p>
         ) : onScreen ? (
           <ErrorBoundary compact label={meta.title}>
-            <Suspense fallback={<p className="p-3 text-[13px] text-muted-foreground">Loading {meta.title}…</p>}>
+            <Suspense fallback={<p className="p-3 text-[13px] text-muted-foreground" data-ws-placeholder="">Loading {meta.title}…</p>}>
               <AiCardScope prefix={panel.id} label={`${meta.title}${ticker ? ` (${ticker})` : ""}`}>
                 <AiCardTrack track={aiTrack.current}><Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} /></AiCardTrack>
               </AiCardScope>
@@ -664,7 +836,7 @@ function PanelCard(props: {
         <div
           role="presentation" aria-hidden="true" data-testid={`ws-panel-resize-${panel.id}`}
           className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-se-resize touch-none items-end justify-end p-1 lg:h-6 lg:w-6 lg:p-0.5"
-          onPointerDown={(e) => props.onDown(e, panel.id, "resize")}
+          onPointerDown={(e) => props.onDown(e, panel.id, "resize", fitPx != null && canFit ? rowsFor(fitPx + HEADER_PX[cls] + 2) : undefined)}
         >
           <svg viewBox="0 0 10 10" className="h-3 w-3 text-muted-foreground" aria-hidden="true"><path d="M9 1 L1 9 M9 5 L5 9" stroke="currentColor" strokeWidth="1.5" fill="none" /></svg>
         </div>

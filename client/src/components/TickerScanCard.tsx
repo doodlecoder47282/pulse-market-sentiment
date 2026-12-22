@@ -17,9 +17,9 @@ import { useTickers } from "@/components/TickerContext";
 import { tickerSpelling } from "@shared/tickerFlow";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
-import { levelPair } from "@shared/levelTerms";
+import { levelPair } from "@shared/levelPlainName";
 
-// The desk's level names with the trade's term beside each (shared/levelTerms.ts): one table for every tab.
+// The desk's level names with the trade's term beside each (shared/levelPlainName.ts): one table for every tab.
 const CEILING = levelPair("ceiling"), TURNING = levelPair("turning point"), FLOOR = levelPair("floor");
 
 interface Section { dataState: string; reason: string | null }

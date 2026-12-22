@@ -124,7 +124,7 @@ function SourceStrip({ sources, title }: { sources: SourceStatus[]; title: strin
   if (!sources.length) return null;
   return (
     <details className="rounded border border-border/40 bg-muted/10 px-2 py-1 text-[11px]" data-testid={`source-strip-${title}`}>
-      <summary className="cursor-pointer select-none text-muted-foreground">
+      <summary className="cursor-pointer select-none text-muted-foreground max-lg:-my-[14px] max-lg:py-[14px]">
         {title}: {sources.filter((x) => x.state === "ok").length}/{sources.length} ok
         {sources.some((x) => x.state === "failed") && <span className="ml-1 text-rose-300">· {sources.filter((x) => x.state === "failed").length} failed</span>}
         {sources.some((x) => x.state === "stale") && <span className="ml-1 text-amber-300">· stale</span>}
@@ -808,7 +808,7 @@ export default function NewsPanel() {
               groupHeadlines(filtered, data.topics.map((t) => t.topic)).map((g) => {
                 const open = !!openTopics[g.topic];
                 return (
-                  <section key={g.topic} className="space-y-2" data-testid={`news-group-${g.topic}`}>
+                  <section key={g.topic} className="space-y-2 3xl:grid 3xl:grid-cols-2 3xl:gap-2 3xl:space-y-0 3xl:[&>*]:min-w-0 3xl:[&>a:nth-of-type(odd):last-of-type]:col-span-2 3xl:[&>button]:col-span-2 3xl:[&>button]:justify-self-start 3xl:[&>h3]:col-span-2" data-testid={`news-group-${g.topic}`}>
                     <h3 className="flex items-baseline gap-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <span className="text-foreground">{g.topic === "OTHER" ? "Uncategorised" : g.topic}</span>
                       <span>{g.total} {g.total === 1 ? "story" : "stories"}</span>

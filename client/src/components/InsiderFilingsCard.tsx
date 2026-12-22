@@ -128,7 +128,7 @@ export default function InsiderFilingsCard({ symbol, months, onMonths, droppedLa
             <button
               type="button"
               onClick={() => setSummaryOpen((o) => !o)}
-              aria-expanded={summaryOpen}
+              data-ws-fold="" aria-expanded={summaryOpen}
               aria-controls="insider-summary-text"
               data-testid="insider-summary-toggle"
               className="inline-flex min-h-[44px] items-center gap-1 px-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"

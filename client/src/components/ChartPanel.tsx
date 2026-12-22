@@ -75,14 +75,15 @@ const FRAMES: ReadonlyArray<StackFrameView> = [
   },
   {
     id: "chart-desk", ids: ["chart-ticker", "net-premium", "contract-chart"],
-    render: ({ rows }) => <DeskColumn>{rows.map((r) => r.node)}</DeskColumn>,
+    render: ({ rows }) => <DeskColumn split={rows.some((r) => r.ids.length === 2)}>{rows.map((r) => r.node)}</DeskColumn>,
   },
 ];
 
 /** One ticker for the cards under the chart, in a reading column (owner, 2026-12-06), as far from the chart as before. */
-function DeskColumn({ children }: { children: ReactNode }) {
+function DeskColumn({ children, split }: { children: ReactNode; /** Net premium and the Contract chart sit together: from 1920 px they go beside the column. */ split: boolean }) {
   const symbol = useChartTab()?.desk.symbol ?? "";
-  return <section className="mx-auto w-full max-w-[1120px] space-y-4 !mt-6" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
+  // From 1920 px (screens.css "bc-wide-split"): the reading column with Net premium and the Contract chart beside it.
+  return <section className={`${split ? "bc-wide-split " : ""}mx-auto w-full max-w-[1120px] space-y-4 !mt-6`} data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
 }
 
 export default function ChartPanel({ onCustomizingChange, top }: {

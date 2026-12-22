@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
-import { levelOtherName } from "@shared/levelTerms";
+import { levelOtherName } from "@shared/levelPlainName";
 
 // Board E's look for the sheet (owner, 2026-12-12; the board's "Define" artboard): the name in poster capitals, the
 // price large in the level's role colour (the SNIPR rows' own colours, index.css "bc-define"), and a full-width
@@ -28,7 +28,7 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
   const d = defineLevel(label);
   if (!d) return <>{children ?? label}</>;
   const role = roleOf(d.name);
-  // The level's other name, one tap from the face (owner review, December 20, 2026, R-S3; shared/levelTerms.ts).
+  // The level's other name, one tap from the face (owner review, December 20, 2026, R-S3; shared/levelPlainName.ts).
   const other = levelOtherName(d.name);
   return (
     <>

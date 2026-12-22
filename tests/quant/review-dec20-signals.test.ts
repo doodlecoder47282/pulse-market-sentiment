@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelLabel, levelOtherName, levelPair, levelTerm } from "../../shared/levelTerms";
+import { LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelLabel, levelOtherName, levelPair, levelTerm } from "../../shared/levelPlainName";
 import { defineLevel } from "../../shared/levelGlossary";
 import { plainLevelName } from "../../shared/plainLevelName";
 import { RECORD_TERMS, notScoredChip } from "../../shared/whaleWords";
@@ -49,15 +49,16 @@ test("R-S3 / R-D1: one naming table, plain on the face and the trade's term one 
   assert.equal(levelOtherName("KEY LEVEL"), null);
   // Every tab's tap is the one sheet, and the sheet reads the one table.
   const sheet = read("client/src/components/DefineLevel.tsx");
-  assert.match(sheet, /import \{ levelOtherName \} from "@shared\/levelTerms";/);
+  assert.match(sheet, /import \{ levelOtherName \} from "@shared\/levelPlainName";/);
   assert.match(sheet, /const other = levelOtherName\(d\.name\);/);
   assert.match(sheet, /data-testid="define-level-term"/);
   // The ticker box used the trade's words alone ("call wall", "gamma flip", "put wall"): it now shows the pair.
   const box = read("client/src/components/TickerScanCard.tsx");
   assert.match(box, /const CEILING = levelPair\("ceiling"\), TURNING = levelPair\("turning point"\), FLOOR = levelPair\("floor"\);/);
   assert.doesNotMatch(box, /label="(call wall|gamma flip|put wall)"/);
-  // It does not import the unmerged Greek-map table, and does not take its file name.
-  assert.doesNotMatch(read("shared/levelTerms.ts"), /from ".\/levelPlainName"/);
+  // One table: the terms live in main's naming file beside the Greek map's plain names, not in a second file.
+  assert.match(read("shared/levelPlainName.ts"), /export function plainLevelNames[\s\S]+export const LEVEL_TERMS: readonly LevelTerm\[\] = \[/);
+  assert.throws(() => read("shared/levelTerms.ts"));
 });
 
 test("R-S4: the ticker box is at the top of the Chart tab, inside its Copy for AI, and not on Signals", () => {
@@ -132,7 +133,7 @@ test("Trade Desk wording: no bullish, bearish, bias or target on the playbook ca
   assert.deepEqual(PLAYBOOK_LEAN_WORD, { bullish: "leans up", bearish: "leans down", volatile: "unstable", neutral: "no lean" });
   const desk = read("client/src/components/TradeDesk.tsx");
   assert.match(desk, /\{PLAYBOOK_LEAN_WORD\[playbook\.bias\] \?\? playbook\.bias\}/);
-  assert.match(desk, /<Row k="next" v=\{s\.target\} \/>/);
+  assert.match(desk, /<Row k="level" v=\{s\.target\} \/>/);
   assert.match(desk, /\{releaseLineWithYear\(np\.event, etDate\(Date\.now\(\)\)\)\}/);
   // What the reader sees: the strings in JSX text and string literals, without code identifiers.
   const shown = desk.split("\n").filter((l) => !/^\s*(\/\/|\*|\{\/\*|import )/.test(l)).join("\n")

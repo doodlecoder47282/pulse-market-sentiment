@@ -241,7 +241,7 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
         </div>
         {alert.split ? <HeavySplitBar split={alert.split} /> : null}
         {/* Message */}
-        <div className="text-[12px] leading-snug text-muted-foreground">{alert.message}</div>
+        <div className="text-[12px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{alert.message}</div>
       </div>
       {/* Track + Dismiss */}
       <div className="flex flex-shrink-0 items-center gap-1">
@@ -433,14 +433,14 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div className="rounded-lg border border-border/50 bg-card/30">
+      <div className="flow-alerts-host rounded-lg border border-border/50 bg-card/30">
         {/* Header */}
         <div className="batcave-flow-alerts-header flex items-center gap-2 px-4 py-3"
           data-testid="flow-alerts-header">
           <CollapsibleTrigger asChild>
             <button type="button"
               className="flex min-h-[44px] min-w-[44px] flex-1 basis-48 items-center justify-between gap-2 text-left"
-              data-testid="flow-alerts-toggle"
+              data-testid="flow-alerts-toggle" data-ws-fold=""
               aria-label={`${isOpen ? "Collapse" : "Expand"} flow alerts; ${totalCount} alerts, ${highCount} high severity; ${!isConnected ? "offline" : chainLabel === "closed" ? "market closed, last-session chain" : chainLabel === "stale" ? "Schwab chain stale" : "Schwab live"}`}
             >
               <span className="batcave-flow-alerts-summary flex items-center gap-2">
@@ -556,8 +556,10 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
                 </div>
               </div>
             ) : (
-              /* Alert rows */
-              <div className="space-y-1.5 max-h-60 overflow-y-auto">
+              /* Alert rows: two across when the panel is at least 1,100 px wide, three from 1,700 px (screens.css,
+                 a container query on the panel's own width, so a narrow board panel keeps one column), so a row's
+                 time and its message stay close (review of #380: at 2560 px each message sat in the left 40%). */
+              <div className="flow-alerts-rows flex max-h-60 flex-col gap-1.5 overflow-y-auto" data-testid="flow-alerts-rows">
                 {alerts.map((alert) => (
                   <AlertRow key={alert.id} alert={alert} onDismiss={dismissAlert} trackedIds={trackedIds} />
                 ))}
@@ -576,7 +578,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
             )}
             {isConnected && view === "all" && <ContractBuildList symbol={symbol} enabled={isOpen} />}
             {isConnected && view === "all" && (
-              <div className="text-[10px] leading-snug text-muted-foreground/80" data-testid="flow-alerts-thresholds">
+              <div className="text-[10px] leading-snug text-muted-foreground/80 3xl:max-w-[66ch]" data-testid="flow-alerts-thresholds">
                 fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike with every expiry added (5,000+ is high); put/call shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ open interest on one strike. Severity is shown by weight and a warning mark on high.
               </div>
             )}

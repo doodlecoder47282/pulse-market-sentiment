@@ -451,7 +451,9 @@ function RailRow({
 }) {
   return (
     <div
-      className={`flex items-baseline justify-between gap-2 border-b border-border/20 py-1 text-[11px] font-mono [break-inside:avoid] xl:py-0.5 ${
+      // In the 224 px rail (from 1280 px) a long name and a long value do not share a line: the value goes under the
+      // name, at the right, where the name used to be squeezed to four lines of one word (Part W4).
+      className={`flex items-baseline justify-between gap-2 border-b border-border/20 py-1 text-[11px] font-mono [break-inside:avoid] xl:flex-wrap xl:gap-y-0 xl:py-0.5 ${
         highlight ? "bg-yellow-400/10" : ""
       }`}
     >
@@ -459,7 +461,7 @@ function RailRow({
         <DefineLevel label={label} value={value} sub={sub} color={color} />
         {backtestKind && backtestHorizon && <BacktestBadge horizon={backtestHorizon} kind={backtestKind} />}
       </span>
-      <div className="text-right">
+      <div className="text-right xl:ml-auto">
         <span className="font-semibold" style={{ color }}>{value}</span>
         {sub && <span className="ml-1 text-[11px] text-muted-foreground">({sub})</span>}
       </div>
@@ -830,9 +832,12 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
         Scenario projections · {scenarioSourceLabel(a.scenarioProbSource)}
       </div>
       {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
-      {bull && <div className="text-green-400" data-testid="models-scenario-bull">{bull}</div>}
-      {base && <div className="text-cyan-400" data-testid="models-scenario-base">{base}</div>}
-      {bear && <div className="text-red-400" data-testid="models-scenario-bear">{bear}</div>}
+      {/* From 1920 px the three paths sit side by side, one column each (they ran as one thin column at the card's left). */}
+      <div className="space-y-0.5 wide:grid wide:grid-cols-3 wide:items-start wide:gap-x-6 wide:space-y-0" data-testid="models-scenarios">
+        {bull && <div className="text-green-400 3xl:max-w-[66ch]" data-testid="models-scenario-bull">{bull}</div>}
+        {base && <div className="text-cyan-400 3xl:max-w-[66ch]" data-testid="models-scenario-base">{base}</div>}
+        {bear && <div className="text-red-400 3xl:max-w-[66ch]" data-testid="models-scenario-bear">{bear}</div>}
+      </div>
       <details className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground">
         <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What each of the three odds is for</summary>
         <div data-testid="models-one-odds-note">{ONE_ODDS_NOTE}</div>
@@ -1218,11 +1223,11 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
 
   return (
     <div className="mb-2 rounded border border-border/40 bg-black/30">
-      <div className="flex items-center justify-between border-b border-border/30 px-2 py-1">
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-border/30 px-2 py-1">
+        <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
           <span className="inline-block h-1 w-1 rounded-full bg-amber-400" />
           <span>Catalysts · Week</span>
-          {data && <span className="text-muted-foreground">{data.weekLabel}</span>}
+          {data && <span className="whitespace-nowrap text-muted-foreground">{data.weekLabel}</span>}
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
           {isLoading ? "loading…" : isError ? "feed error" : data ? data.source : ""}
@@ -1362,7 +1367,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
       {/* What each line means, for the lines this chart actually draws (owner: "TURN PT?"). */}
       {/* Starts closed (seen live 2026-12-01: 268 of the model view's 1,534 words). */}
       <details className="rounded border border-border/30 bg-muted/10 px-2 py-1.5" data-testid="models-level-legend">
-        <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the lines mean</summary>
+        <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono max-lg:-my-[14px] max-lg:py-[14px]">What the lines mean</summary>
         <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2">
           {rows.slice().sort((a, b) => b.price - a.price).map((r) => (
             <div key={`${r.kind}-${r.price}`} className="flex gap-1.5 leading-snug">
@@ -2450,6 +2455,10 @@ function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }
     </div>
   );
 }
+// From 1920 px (WidgetStack `wide`, twelve columns): the model record beside the longer views, two sections of one
+// height. A card with no neighbour drawn takes its whole row. The pre-market map and the game plan keep a row each
+// (one is half the other's height); the game plan lays its own face and routes side by side (GamePlanCard.tsx).
+const WIDE = { "models-record": 6, "models-longer": 6 } as const;
 const FRAMES: StackFrameView[] = [
   { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
 ];
@@ -2491,7 +2500,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>
