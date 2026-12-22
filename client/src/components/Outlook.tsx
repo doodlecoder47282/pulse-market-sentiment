@@ -29,7 +29,9 @@ const OUTLOOK_AI_EXPECTED = [
   { id: "outlook-windows", title: "Windows ahead", why: "not drawn on this screen yet (no window with an event or an expiry, and the event calendar not settled)" },
 ];
 const DEFAULTS: string[] = [...OUTLOOK_CARDS];
-const PAIRS = [["outlook-levels", "outlook-expiries"]] as const;
+// The levels and the expiries share a row from 768 px (an iPad in portrait), as they always have from 1024 px.
+const PAIRS = [["outlook-levels", "outlook-expiries", "grid gap-4 md:grid-cols-2"]] as const;
+
 
 export default function Outlook({ active = true, onCustomizingChange }: { active?: boolean; /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
   const { layout } = useWidgetLayout("outlook", DEFAULTS);

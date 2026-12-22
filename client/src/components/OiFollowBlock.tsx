@@ -22,18 +22,18 @@ export default function OiFollowBlock({ symbol, enabled }: { symbol: string; ena
       <div className="text-sm font-semibold">Did last session's heavy volume open positions or close them?</div>
       {q.isLoading && <div className="mt-1 text-sm text-muted-foreground">Reading…</div>}
       {q.isError && <div className="mt-1 text-sm text-rose-400">Not read: the request failed.</div>}
-      {d && <div className="mt-1 text-sm text-foreground" data-testid="oi-follow-summary">{d.summary}</div>}
+      {d && <div className="mt-1 text-sm text-foreground 3xl:max-w-[66ch]" data-testid="oi-follow-summary">{d.summary}</div>}
       {d && d.lines.length > 0 && (
         <QuickDetails id="oi-follow-lines" startClosed label={`the ${d.lines.length} busiest, contract by contract`}>
-          <ul className="space-y-1.5 text-[13px] leading-snug">
+          <ul className="space-y-1.5 text-[13px] leading-snug wide:[&>li]:max-w-[66ch]">
             {d.lines.map((l) => (
               <li key={`${l.expiry}-${l.strike}-${l.side}`} className={TONE[l.kind] ?? "text-muted-foreground"} data-testid={`oi-follow-line-${l.kind}`}>{l.text}</li>
             ))}
           </ul>
-          {d.n > d.lines.length && <div className="mt-1 text-xs text-muted-foreground">{d.n - d.lines.length} more contracts are counted in the sentence above and not listed.</div>}
+          {d.n > d.lines.length && <div className="mt-1 text-xs text-muted-foreground 3xl:max-w-[66ch]">{d.n - d.lines.length} more contracts are counted in the sentence above and not listed.</div>}
         </QuickDetails>
       )}
-      {d && <div className="mt-1 text-xs text-muted-foreground">{d.note}</div>}
+      {d && <div className="mt-1 text-xs text-muted-foreground 3xl:max-w-[66ch]">{d.note}</div>}
     </div>
   );
 }

@@ -175,8 +175,8 @@ const TrackerRow = memo(function TrackerRow({
     <tr
       onClick={() => onSelect(isSelected ? null : r.key)}
       className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
-        isSelected ? "bg-foreground/[0.06] ring-1 ring-foreground/20" :
-        isBuy ? "bg-[rgb(var(--bc-ask)/0.05)]" : r.classification === "sell" && r.deltaVol > 0 ? "bg-[rgb(var(--bc-bid)/0.05)]" : ""
+        isSelected ? "[&>*]:bg-foreground/[0.06] ring-1 ring-foreground/20" :
+        isBuy ? "[&>*]:bg-[rgb(var(--bc-ask)/0.05)]" : r.classification === "sell" && r.deltaVol > 0 ? "[&>*]:bg-[rgb(var(--bc-bid)/0.05)]" : ""
       }`}
       data-testid={`row-odte-${r.key}`}
     >
@@ -389,7 +389,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
             variant="ghost"
             className="h-7 gap-1 text-[11px]"
             onClick={(e) => { e.stopPropagation(); onExpand(); }}
-            data-testid="button-expand-odte"
+            data-testid="button-expand-odte" data-ws-fold="" aria-expanded={false}
           >
             <Maximize2 className="h-3 w-3" /> expand
           </Button>
@@ -471,7 +471,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
               variant="ghost"
               className="h-7 gap-1 text-[11px]"
               onClick={onCollapse}
-              data-testid="button-collapse-odte"
+              data-testid="button-collapse-odte" data-ws-fold="" aria-expanded={true}
             >
               <Minimize2 className="h-3 w-3" /> minimize
             </Button>

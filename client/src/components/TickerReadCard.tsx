@@ -54,7 +54,7 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
       <dl className="space-y-1.5">
         <Row label="Trigger">1-hour close {k.word} <span className="font-mono font-semibold tabular-nums">{fx(s.trigger.price)}</span> <span className="text-[12px] text-muted-foreground">({s.trigger.what}{s.trigger.agrees ? "; two sources agree" : ""})</span></Row>
         <Row label="Stop">{s.stop != null ? <>back {k.back} <span className="font-mono tabular-nums">{fx(s.stop)}</span></> : <span className="text-muted-foreground">{pending ? "still reading the daily bars…" : "not set: too few daily bars for an average range"}</span>}</Row>
-        <Row label="Targets">{s.targets.length ? s.targets.map((t, j) => (
+        <Row label="Levels">{s.targets.length ? s.targets.map((t, j) => (
           <span key={j} className="mr-3 inline-block"><span className="font-mono tabular-nums">{fx(t.price)}</span> <span className="text-[12px] text-muted-foreground">({t.what}{t.chance != null ? `; priced ${Math.round(t.chance * 100)}% to finish ${k.word} it this week` : ""})</span></span>
         )) : <span className="text-muted-foreground">no level mapped beyond the trigger</span>}</Row>
       </dl>

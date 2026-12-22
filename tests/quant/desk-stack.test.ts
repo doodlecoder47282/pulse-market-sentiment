@@ -263,7 +263,7 @@ test("wiring: shared reads are in the data module under the keys they had, one p
   const d = src("client/src/components/TradeDesk.tsx");
   assert.doesNotMatch(d, /useQuery<TradeDeskPayload>/);
   assert.match(d, /const drawn = useMemo\(\(\) => layout\.order\.filter\(\(id\) => !layout\.collapsed\.includes\(id\)\), \[layout\]\);/);
-  assert.match(d, /<DeskTabProvider whole order=\{layout\.order\} drawn=\{drawn\} editing=\{editing\}>\s*<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-4"\s*lead=\{<AiContextButton testId="ai-context-copy-tradedesk" [^>]*\/>\}\s*head=\{<DeskHead \/>\} local=\{DESK_LOCAL\} onEditingChange=\{onEditing\} \/>/);
+  assert.match(d, /<DeskTabProvider whole order=\{layout\.order\} drawn=\{drawn\} editing=\{editing\}>\s*<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-4"\s*lead=\{<AiContextButton testId="ai-context-copy-tradedesk" [^>]*\/>\}\s*head=\{<DeskHead \/>\} local=\{DESK_LOCAL\} onEditingChange=\{onEditing\} \/>/);
   assert.match(d, /const feed = drawnHere\.some\(isDeskFeedCard\);/);
   assert.match(d, /\{s\.open && feed && <DeskFeedHead \/>\}/, "the feed's bar is drawn (and the feed observed) only in an open section that draws a feed card");
   assert.match(d, /if \(!data\) \{\s*if \(tab\.whole\) return null;/, "on the tab a feed card draws nothing until the feed has answered");

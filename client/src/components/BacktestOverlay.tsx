@@ -285,7 +285,7 @@ export function BacktestPanel({ defaultHorizon = "daily" as BacktestHorizon }: {
               {rebuild.isPending ? "Rebuilding…" : "Rebuild"}
             </Button>
 
-            <span className="font-mono text-[11px] text-muted-foreground" data-testid="text-backtest-datastate">
+            <span className="font-mono text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-backtest-datastate">
               {data?.dealerLevelsTested
                 ? "Dealer levels from historical chains."
                 : `Volatility bands, not option chains: no dealer level is tested. Blocked on ${data?.blockedOn ?? "historical option chains"}.`}
@@ -336,7 +336,7 @@ export function BacktestPanel({ defaultHorizon = "daily" as BacktestHorizon }: {
                 </table>
               </div>
 
-              <div className="space-y-0.5 pt-1 font-mono text-[11px] leading-tight text-muted-foreground">
+              <div className="space-y-0.5 pt-1 font-mono text-[11px] leading-tight text-muted-foreground 3xl:[&>div]:max-w-[66ch]">
                 <div>
                   <span className="text-amber-400">Touch %:</span> {data?.touchRule ?? "price came within tolerance of level during horizon window."} Rates and n use non-overlapping windows (every Nth day, N = horizon); [ ] = Wilson 95% interval; the pooled count overlaps and overstates the evidence.
                 </div>

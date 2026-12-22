@@ -199,7 +199,7 @@ function ChainAuditBody() {
         </div>
         {/* Closed by default: delta, vanna, charm, skew and volatility-premium tables are for a reader who knows the Greeks. */}
         <details className="p-3" data-testid="chain-audit-details">
-          <summary className="cursor-pointer text-xs text-muted-foreground">Open the detailed option tables (exposure by strike, skew, term structure, volatility premium). Nothing above depends on reading these.</summary>
+          <summary className="cursor-pointer text-xs text-muted-foreground max-lg:-my-[7px] max-lg:py-[7px] 3xl:max-w-[66ch]">Open the detailed option tables (exposure by strike, skew, term structure, volatility premium). Nothing above depends on reading these.</summary>
           <div className="pt-3">
             <ErrorBoundary label="Chain Audit">
               <ChainAudit />

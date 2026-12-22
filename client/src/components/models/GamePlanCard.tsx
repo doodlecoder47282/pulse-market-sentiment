@@ -52,7 +52,8 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
   const ladderOn = !!(ladders.up || ladders.down);
   return (
     <Card data-card="models-game-plan" data-testid="models-game-plan" data-state={plan.state} data-view={plan.view} data-window={plan.window.key} data-fixture={(plan as any).fixture ?? undefined}>
-      <CardContent className="space-y-3 p-3 sm:p-4">
+      {/* From 1920 px the face and the routes sit side by side, so the card's width is used and its lines stay short. */}
+      <CardContent className="space-y-3 p-3 sm:p-4 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-6 wide:gap-y-3 wide:space-y-0 wide:[&>*]:min-w-0">
         <div className="space-y-1" data-word-budget="face">
           <h3 className="text-[15px] font-semibold leading-snug text-foreground" data-testid="game-plan-title">{face.title}</h3>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -96,7 +97,7 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
           </div>
         )}
 
-        <CardDetails id={`models-game-plan-${plan.view}`} lines={details} ai={ai ?? undefined} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[24px]" />
+        <CardDetails id={`models-game-plan-${plan.view}`} lines={details} ai={ai ?? undefined} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[24px] wide:col-span-2" />
       </CardContent>
     </Card>
   );
