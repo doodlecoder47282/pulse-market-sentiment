@@ -12,7 +12,7 @@ import { etDate } from "../shared/exchangeCalendar";
 import { dailyBarEtDate } from "../shared/macroCalendar";
 import { collarLevels, type OutlookLevelIn } from "../shared/outlook";
 import {
-  boardReadyToSave, gradeLevel, gradeWindow, outlookRecordView, saveDue, settledBars, weekOf, weekRowsFrom,
+  boardReadyToSave, gradeLevel, gradeWindow, nextLookMs, outlookRecordView, saveDue, settledBars, standsAside, weekOf, weekRowsFrom,
   type AuditJson, type BoardJson, type DayBar, type LevelOutcome, type OutlookRecordView, type WeekRecord,
 } from "../shared/outlookWindowRecord";
 
@@ -58,7 +58,7 @@ export type SaveTry = "saved" | "not due" | "off" | "engines busy" | "waiting fo
 let saving: Promise<SaveTry> | null = null;
 /**
  * Saves this week's read when it is due, and says what happened. It stands aside while a flow engine is in a pass
- * (server/enginePasses.ts), and waits for the board's option map before it asks for the chain, so neither costs a
+ * (server/enginePasses.ts) until 11:00 AM ET, and waits for the board's option map before it asks for the chain, so neither costs a
  * chain read.
  */
 export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<SaveTry> {
@@ -68,7 +68,7 @@ export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<Sav
     if (saving) return saving;
     saving = (async (): Promise<SaveTry> => {
       const { enginesInPass } = await import("./enginePasses");
-      if (enginesInPass(nowMs).length > 0) return "engines busy";
+      if (standsAside(enginesInPass(nowMs).length > 0, nowMs)) return "engines busy";
       const { buildDeskBoard } = await import("./deskBoard");
       const board = await buildDeskBoard(nowMs) as unknown as BoardJson;
       if (!board) return "failed";
@@ -162,24 +162,28 @@ export async function getOutlookRecord(nowMs: number = Date.now()): Promise<Outl
 
 // One look every 5 minutes while a save is due, so a week is saved even when nobody opens the tab. A look that stands
 // aside (a flow engine in a pass, the option map not ready) costs no chain read and is not counted; at most three chain
-// reads a session are spent this way (the chain audit is held 30 seconds, the board for its own hold).
-const TRY_EVERY_MS = 5 * 60_000;
+// reads a session are spent this way (the chain audit is held 30 seconds, the board for its own hold). After a look that
+// met a pass the next one comes 37 seconds later, and from 11:00 AM ET the save no longer stands aside.
 const TRIES_A_SESSION = 3;
-let timer: ReturnType<typeof setInterval> | null = null;
-const tries = new Map<string, number>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+let tries: { day: string; n: number } = { day: "", n: 0 };
+let logged = "";
+/** One look: the outcome, with the reason logged once a day for each kind of wait or failure. */
+async function look(now: number): Promise<SaveTry> {
+  if (!saveDue(now, savedWeeks())) return "not due";
+  const day = etDate(now);
+  if (tries.day !== day) tries = { day, n: 0 };
+  if (tries.n >= TRIES_A_SESSION) return "not due";
+  const r = await recordOutlookWeek(now);
+  if (r === "reads not current" || r === "failed") tries.n++;
+  if (r !== "not due" && logged !== `${day}|${r}`) { logged = `${day}|${r}`; console.log(`[outlookWeekRecord] week of ${weekOf(day)}: ${r}`); }
+  return r;
+}
 export function startOutlookWeekRecorder(): void {
   if (timer || isDemo()) return;
-  timer = setInterval(() => {
-    const now = Date.now();
-    try {
-      if (!saveDue(now, savedWeeks())) return;
-      const day = etDate(now);
-      const n = tries.get(day) ?? 0;
-      if (n >= TRIES_A_SESSION) return;
-      void recordOutlookWeek(now).then((r) => {
-        if (r === "reads not current" || r === "failed") { tries.clear(); tries.set(day, n + 1); }
-      });
-    } catch { /* looked at again at the next tick */ }
-  }, TRY_EVERY_MS);
-  timer.unref?.();
+  const next = (ms: number) => {
+    timer = setTimeout(() => { look(Date.now()).catch((): SaveTry => "failed").then((r) => next(nextLookMs(r))); }, ms);
+    timer.unref?.();
+  };
+  next(nextLookMs("not due"));
 }

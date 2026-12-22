@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  MAP_WAIT_UNTIL_MIN, NO_WEEKS, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, saveDue, settledBars, weekLine, weekOf, weekRowsFrom,
+  ASIDE_UNTIL_MIN, LOOK_AFTER_BUSY_MS, LOOK_EVERY_MS, MAP_WAIT_UNTIL_MIN, NO_WEEKS, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, nextLookMs, saveDue, settledBars, standsAside, weekLine, weekOf, weekRowsFrom,
   type DayBar, type WeekRecord,
 } from "../../shared/outlookWindowRecord";
 import { expirySummary } from "../../shared/outlook";
@@ -143,9 +143,11 @@ test("the store: three SQLite tables, off in the sample edition, one save a week
   assert.match(s, /if \(isDemo\(\)\) return "off";/);
   assert.match(s, /if \(!saveDue\(nowMs, savedWeeks\(\)\)\) return "not due";/);
   // It stands aside while a flow engine is in a pass and waits for the option map, both before the chain is asked for.
-  assert.ok(s.indexOf('if (enginesInPass(nowMs).length > 0) return "engines busy";') > 0 && s.indexOf("enginesInPass(nowMs)") < s.indexOf("internalJson<AuditJson>"));
+  assert.ok(s.indexOf('if (standsAside(enginesInPass(nowMs).length > 0, nowMs)) return "engines busy";') > 0 && s.indexOf("enginesInPass(nowMs)") < s.indexOf("internalJson<AuditJson>"));
   assert.ok(s.indexOf('if (!boardReadyToSave(board, nowMs)) return "waiting for the option map";') < s.indexOf("internalJson<AuditJson>"));
-  assert.match(s, /if \(r === "reads not current" \|\| r === "failed"\) \{ tries\.clear\(\); tries\.set\(day, n \+ 1\); \}/, "only a look that read the chain is counted");
+  assert.match(s, /then\(\(r\) => next\(nextLookMs\(r\)\)\)/);
+  assert.match(s, /console\.log\(`\[outlookWeekRecord\] week of \$\{weekOf\(day\)\}: \$\{r\}`\)/, "the reason is logged");
+  assert.match(s, /if \(r === "reads not current" \|\| r === "failed"\) tries\.n\+\+;/, "only a look that read the chain is counted");
   assert.match(s, /const rows = weekRowsFrom\(audit, board, nowMs, collar\);/, "the collar's live strikes are saved as the face lists them");
   assert.match(s, /internalJson<AuditJson>\(`\/api\/chain-audit\?symbol=\$\{encodeURIComponent\(SYMBOL\)\}&dte=60`\)/, "the tab's own read, not a second kind of request");
   assert.match(s, /const settled = settledBars\(bars, readAtMs\);/);
@@ -154,4 +156,30 @@ test("the store: three SQLite tables, off in the sample edition, one save a week
   assert.match(s, /const TRIES_A_SESSION = 3;/);
   assert.match(s, /timer\.unref\?\.\(\);/);
   assert.doesNotMatch(s, /placeOrder|sendMail|webhook/i);
+});
+
+test("a busy flow engine cannot lose the week: an uneven second look, and no standing aside from 11:00 AM ET, half days too", () => {
+  assert.equal(ASIDE_UNTIL_MIN, 11 * 60);
+  // A normal Monday and the half day before Christmas (close 1:00 PM ET).
+  for (const day of ["2026-12-14", "2026-12-24"]) {
+    assert.equal(standsAside(true, et(day, 9, 36)), true);
+    assert.equal(standsAside(true, et(day, 10, 59)), true);
+    assert.equal(standsAside(true, et(day, 11, 0)), false);
+    assert.equal(standsAside(false, et(day, 9, 36)), false);
+    assert.equal(saveDue(et(day, 11, 0), []), true, "the session is still open at the deadline");
+  }
+  assert.equal(saveDue(et("2026-12-24", 13, 0), []), false, "the half day has closed");
+  assert.equal(nextLookMs("engines busy"), LOOK_AFTER_BUSY_MS);
+  for (const r of ["not due", "failed", "waiting for the option map", "reads not current", "saved"]) assert.equal(nextLookMs(r), LOOK_EVERY_MS);
+  assert.equal(LOOK_EVERY_MS % 30_000, 0, "the old fault: every look at the same point of a 30-second scan");
+  assert.notEqual(LOOK_AFTER_BUSY_MS % 30_000, 0);
+  // A scan every 30 seconds that runs for 20 of them, first met inside a pass: free within four more looks.
+  const busy = (ms: number) => ms % 30_000 < 20_000;
+  let now = et("2026-12-14", 9, 36), looks = 0;
+  while (standsAside(busy(now), now)) { now += nextLookMs("engines busy"); looks++; }
+  assert.ok(looks >= 1 && looks <= 4, `${looks} looks`);
+  // An engine that never stops: the save goes ahead at the first look from 11:00 AM ET.
+  now = et("2026-12-24", 9, 36);
+  while (standsAside(true, now)) now += nextLookMs("engines busy");
+  assert.ok(now >= et("2026-12-24", 11, 0) && now < et("2026-12-24", 11, 1) && saveDue(now, []));
 });

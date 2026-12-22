@@ -80,6 +80,16 @@ export function boardReadyToSave(board: BoardJson, nowMs: number): boolean {
   return cases?.optionsState === "ok" || etClock(nowMs).minutes >= MAP_WAIT_UNTIL_MIN;
 }
 
+/** Minutes after midnight ET until which a due save stands aside for a flow engine's pass (11:00 AM): after it the save goes ahead, so a busy morning cannot lose the week. On a half day the session still has two hours left then. */
+export const ASIDE_UNTIL_MIN = 11 * 60;
+/** Whether a due save should wait because a flow engine is in a pass. */
+export const standsAside = (enginesBusy: boolean, nowMs: number): boolean => enginesBusy && etClock(nowMs).minutes < ASIDE_UNTIL_MIN;
+/** The time between two looks while a save is due. */
+export const LOOK_EVERY_MS = 5 * 60_000;
+/** After a look that met a pass: an uneven delay. Five minutes is a whole number of the whale scan's 30 seconds, so every look could land inside a pass. */
+export const LOOK_AFTER_BUSY_MS = 37_000;
+export const nextLookMs = (outcome: string): number => (outcome === "engines busy" ? LOOK_AFTER_BUSY_MS : LOOK_EVERY_MS);
+
 /** The Monday of a date's week (ISO date in, ISO date out). */
 export function weekOf(day: string): string {
   const dow = dayOfWeek(day); // 0 Sunday

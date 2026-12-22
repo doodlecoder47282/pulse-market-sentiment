@@ -113,7 +113,7 @@ function ChartCard() {
         </>
       )}
       <CardDetails id="outlook-chart" lines={detailLines} className="mt-2" aiExtra={[
-        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow ticks on the time axis, expiry: taller, more open interest; violet lines, scheduled event.", axisLine!] : []),
+        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow ticks on the time axis, option expiry: taller, more open interest (grey: open interest not read); violet lines, scheduled event.", axisLine!] : []),
         ...(notDrawn ? [notDrawn] : []), ...(eventsLine ? [eventsLine] : []), ...(pivotLine ? [pivotLine] : []),
         ...(chart ? definitionLines(chart.levels.map((l) => l.short)) : []),
       ]} ai={{
@@ -132,7 +132,7 @@ function ChartCard() {
           <>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-sky-400/40 align-middle" />range option prices imply (one standard deviation; not a forecast)</span>
-              <span><span className="mr-1 inline-block h-2 w-1 bg-yellow-400/80 align-middle" />expiry: taller, more open interest</span>
+              <span><span className="mr-1 inline-block h-2 w-1 bg-yellow-400/80 align-middle" />option expiry: taller, more open interest; grey, open interest not read</span>
               <span><span className="mr-1 inline-block h-3 w-px bg-violet-400/70 align-middle" />scheduled event</span>
               <span>{axisLine}</span>
             </div>

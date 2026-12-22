@@ -137,6 +137,7 @@ test("R-O2: the picture's input: daily candles, the priced range to each expiry,
   assert.equal(shortTagName("pivot"), "yesterday's pivot");
   assert.equal(shortTagName("max pain, Dec 24 expiry"), "max pain Dec 24");
   assert.equal(shortTagName("wall above"), "ceiling above");
+  assert.deepEqual([shortTagName("straddle high"), shortTagName("straddle low")], ["priced move top", "priced move bottom"], "the list's name, not a second one");
   assert.equal(by("max pain, Dec 24 expiry").shortName, "max pain Dec 24");
 });
 

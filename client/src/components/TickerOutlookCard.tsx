@@ -28,7 +28,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import RangeChart, { RANGE_BOX } from "@/components/RangeChart";
 import { buildRangeChart, pillGap } from "@shared/rangeChart";
-import { RANGE_WORDS, rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle } from "@shared/rangeByDate";
+import { rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle, rangeWords } from "@shared/rangeByDate";
 import { etDate } from "@shared/exchangeCalendar";
 
 import AsOfNote from "@/components/AsOfNote";
@@ -348,7 +348,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
     const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
     return wide && narrow ? { wide, narrow } : null;
   }, [proj.data, q.data, sortedPivots]);
-  const rangeEnd = proj.data?.bands?.length ? rangeEndLine(proj.data.bands, (n) => fmtMoney(n)) : null;
+  const rangeEnd = proj.data?.bands?.length ? rangeEndLine(proj.data.bands, (n) => fmtMoney(n), proj.data.sigmaSource) : null;
+  const words = rangeWords(proj.data?.sigmaSource);
 
   if (!enabled) return null;
 
@@ -538,19 +539,19 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/50" />
-                      {RANGE_WORDS.inner}
+                      {words.inner}
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/20" />
-                      {RANGE_WORDS.outer}
+                      {words.outer}
                     </span>
-                    <span>{RANGE_WORDS.middle}</span>
-                    <span className="rounded border border-border/50 px-1.5 py-0.5 leading-tight" data-testid="chart-range-ungraded">{RANGE_WORDS.ungraded}</span>
+                    <span>{words.middle}</span>
+                    <span className="rounded border border-border/50 px-1.5 py-0.5 leading-tight" data-testid="chart-range-ungraded">{words.ungraded}</span>
                   </div>
                 )}
                 {proj.data && (
                   <details className="mt-1 text-[11px] text-muted-foreground" data-testid="chart-range-method">
-                    <summary className="flex min-h-[32px] cursor-pointer items-center">{RANGE_WORDS.method}</summary>
+                    <summary className="flex min-h-[32px] cursor-pointer items-center">{words.method}</summary>
                     <ul className="space-y-1 pb-1">
                       {rangeMethodLines(proj.data).map((ln) => <li key={ln}>{ln}</li>)}
                       {proj.data.pastReason && <li>Daily candles not read: {proj.data.pastReason}.</li>}

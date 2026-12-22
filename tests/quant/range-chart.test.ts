@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AXIS_DATE_MIN, axisDate, buildRangeChart, clipMark, pillGap, spreadApart, RANGE_MAX_CANDLES, RANGE_NARROW, RANGE_PAST_SHARE, type RangeCandle, type RangeLevelIn } from "../../shared/rangeChart";
-import { RANGE_WORDS, nearestNamed, rangeByDateInput, rangeEndLine, rangeFaceText, rangeMethodLines, rangeTitle } from "../../shared/rangeByDate";
+import { RANGE_WORDS, nearestNamed, rangeByDateInput, rangeEndLine, rangeFaceText, rangeMethodLines, rangeTitle, rangeWords } from "../../shared/rangeByDate";
 import { wordCount } from "../../shared/aiContext";
 
 const today = "2026-12-21";
@@ -110,7 +110,7 @@ test("range by date: the letter codes are gone and each band is said in plain wo
   assert.match(rangeEndLine(bands, (n) => n.toFixed(2))!, /^By [A-Z][a-z]{2} \d{1,2}, 2027: \d+\.\d\d to \d+\.\d\d \(priced for 8 closes in 10\)\.$/, "a full date with the year");
   assert.equal(rangeEndLine([], String), null);
   // The face, method closed, in both titles: at most 40 words; and no share is stated as a fact.
-  for (const src of ["atm_iv_term", "realized_30d"]) { const t = rangeFaceText(src, rangeEndLine(bands, (n) => n.toFixed(2))); assert.ok(wordCount(t) <= 40, `${wordCount(t)} words: ${t}`); }
+  for (const src of ["atm_iv_term", "realized_30d"]) { const t = rangeFaceText(src, rangeEndLine(bands, (n) => n.toFixed(2), src)); assert.ok(wordCount(t) <= 40, `${wordCount(t)} words: ${t}`); }
   assert.equal(RANGE_WORDS.inner, "inner band: priced to hold half of closes");
   assert.equal(RANGE_WORDS.outer, "outer band: priced to hold 8 in 10");
   assert.equal(RANGE_WORDS.ungraded, "priced, not graded");
@@ -192,4 +192,27 @@ test("the picture picks its layout by its own width, and the levels list wraps u
   assert.match(css, /@container \(min-width: 600px\) \{\s*\.range-host > \.range-narrow \{ display: none; \}\s*\.range-host > \.range-wide \{ display: block; \}/);
   assert.doesNotMatch(readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8"), /\bsm:/, "nothing in the picture follows the screen's width");
   assert.match(readFileSync(new URL("../../client/src/components/outlook/OutlookCards.tsx", import.meta.url), "utf8"), /flex-\[999_1_600px\]/);
+});
+
+test("range by date from past swings: nothing says priced, and the two option-price lines are left out; from option prices both are there", () => {
+  const end = (src: string) => rangeEndLine(bands, (n) => n.toFixed(2), src)!;
+  const method = (sigmaSource: string) => rangeMethodLines({ sigmaAnnualizedPct: 41.2, sigmaSource, sessionsForward: 60 });
+  const past = rangeFaceText("realized_30d", end("realized_30d"));
+  assert.match(past, /inner band: built to hold half of closes outer band: built to hold 8 in 10 middle: today's price not graded/);
+  assert.match(past, /\(built for 8 closes in 10\)/);
+  assert.doesNotMatch(past + method("realized_30d").join(" "), /priced|option prices/i);
+  assert.equal(method("realized_30d").length, 3);
+  const priced = rangeFaceText("atm_iv_term", end("atm_iv_term"));
+  assert.match(priced, /priced to hold half of closes .*priced to hold 8 in 10 .*priced, not graded/);
+  assert.equal(method("atm_iv_term").length, 5);
+  assert.deepEqual(method("atm_iv_term").filter((l) => /option prices/i.test(l)).length, 2);
+  assert.equal(rangeWords("atm_iv_term"), RANGE_WORDS);
+});
+
+test("with expiry ticks the lowest mark's tag sits above them", () => {
+  for (const [narrow, plot] of [[false, 348], [true, 308]] as const) {
+    const g = buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [], narrow, expiries: [{ iso: "2027-02-19", weight: 1 }] })!;
+    // The tag hangs 0.3 of its height under the mark's price and is about 14 px tall; the tallest tick is 8% of the plot.
+    assert.ok(Math.max(...g.marks.map((m) => m.yLo)) * plot + 18 <= plot * 0.92 + 0.5);
+  }
 });

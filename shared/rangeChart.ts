@@ -155,7 +155,8 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
     if (c.l < limitLo) { if (!clipped.low || c.l < clipped.low.price) clipped.low = { price: c.l, iso: c.iso }; lo = Math.min(lo, limitLo); } else lo = Math.min(lo, c.l);
   }
   const pad = Math.max((hi - lo) * 0.07, spot * 0.002);
-  const yMin = lo - pad, yMax = hi + pad;
+  // With expiry ticks along the bottom, the lowest price tag sits above them.
+  const yMin = lo - ((i.expiries ?? []).length ? Math.max((hi - lo) * 0.17, pad) : pad), yMax = hi + pad;
   const y = (p: number) => Math.min(1, Math.max(0, (yMax - p) / (yMax - yMin)));
 
   const span = Math.max(1, dayNumber(to) - dayNumber(i.today));

@@ -29,16 +29,26 @@ export const RANGE_WORDS = {
   upperQuarter: "upper quarter",
   middleOfRange: "middle of the priced range",
 } as const;
+/** Where the width is past price swings, nothing on the face says "priced": the bands are built, not priced. */
+export function rangeWords(source: string | null | undefined): Record<keyof typeof RANGE_WORDS, string> {
+  return source === "realized_30d"
+    ? { ...RANGE_WORDS, outer: "outer band: built to hold 8 in 10", inner: "inner band: built to hold half of closes", ungraded: "not graded", middleOfRange: "middle of the range" }
+    : RANGE_WORDS;
+}
 /** The card's title, by where the width comes from. */
 export const rangeTitle = (source: string | null | undefined) => (source === "realized_30d" ? "Range by date, from past price swings" : "Range by date, from option prices");
 /** The method, behind the tap: what the title and the legend leave out. */
 export function rangeMethodLines(p: { sigmaAnnualizedPct: number; sigmaSource?: string | null; sessionsForward: number }): string[] {
+  const past = p.sigmaSource === "realized_30d";
   return [
     `Width: ${p.sigmaSource === "realized_30d" ? "30-day realized volatility from Schwab daily bars (no usable option chain)" : "the stock's own at-the-money implied volatility at each expiry (Schwab chain)"}, ${p.sigmaAnnualizedPct.toFixed(1)}% a year at the end of the ${p.sessionsForward} sessions.`,
     "No direction is assumed: the middle of the range is today's price on every date. Large days are given more room than a bell curve gives.",
-    "Against option prices themselves: in the first week these bands are narrower than option prices imply (the inner band holds about 4 in 10 of the option-priced outcomes one session out, not half; the outer about 7 in 10, not 8). From about a month out the two agree.",
-    "Option prices centre a little under today's price, by about half the priced variance (about 2.4% at 60 sessions and 45% volatility); this range centres on today's price.",
-    "A volatility range, not a trained model. \"Priced to hold\" is what the range is built to hold; how often prices have stayed inside it has not been measured.",
+    // Only where option prices set the width: with past swings there is no option price to compare with.
+    ...(past ? [] : [
+      "Against option prices themselves: in the first week these bands are narrower than option prices imply (the inner band holds about 4 in 10 of the option-priced outcomes one session out, not half; the outer about 7 in 10, not 8). From about a month out the two agree.",
+      "Option prices centre a little under today's price, by about half the priced variance (about 2.4% at 60 sessions and 45% volatility); this range centres on today's price.",
+    ]),
+    `A volatility range, not a trained model. "${past ? "Built" : "Priced"} to hold" is what the range is built to hold; how often prices have stayed inside it has not been measured.`,
   ];
 }
 
@@ -69,12 +79,13 @@ export function rangeByDateInput(i: RangeByDateIn): Omit<RangeChartIn, "narrow" 
 }
 
 /** The outer band at its last date, as one line: "By Mar 15, 2027: 90.92 to 159.50 (priced for 8 closes in 10)." Null without bands. */
-export function rangeEndLine(bands: readonly ProjectionBandRow[], money: (n: number) => string): string | null {
+export function rangeEndLine(bands: readonly ProjectionBandRow[], money: (n: number) => string, source?: string | null): string | null {
   const b = bands[bands.length - 1];
-  return b ? `By ${fullDate(b.date)}: ${money(b.q10)} to ${money(b.q90)} (priced for 8 closes in 10).` : null;
+  return b ? `By ${fullDate(b.date)}: ${money(b.q10)} to ${money(b.q90)} (${source === "realized_30d" ? "built" : "priced"} for 8 closes in 10).` : null;
 }
 
 /** Every word on the range's face with its method closed, as the card draws them: at most 40 (tests/quant/range-chart.test.ts). */
 export function rangeFaceText(source: string | null | undefined, endLine: string | null): string {
-  return [rangeTitle(source), endLine, RANGE_WORDS.inner, RANGE_WORDS.outer, RANGE_WORDS.middle, RANGE_WORDS.ungraded, RANGE_WORDS.method].filter(Boolean).join(" ");
+  const w = rangeWords(source);
+  return [rangeTitle(source), endLine, w.inner, w.outer, w.middle, w.ungraded, w.method].filter(Boolean).join(" ");
 }
