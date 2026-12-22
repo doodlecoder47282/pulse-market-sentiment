@@ -73,7 +73,6 @@ import TodayCard from "@/components/TodayCard";
 import IntoCloseCard from "@/components/IntoCloseCard";
 import ScoreboardCard from "@/components/ScoreboardCard";
 
-import TickerScanCard from "@/components/TickerScanCard";
 import TrackedSignalsPanel from "@/components/signals/TrackedSignalsPanel";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
@@ -780,6 +779,8 @@ export default function Dashboard() {
                 (one ticker, three views: gamma map, unusual option activity, off-exchange levels; owner, 2026-12-01). */}
             <ErrorBoundary label="Chart Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
+                {/* The ticker box ("Look up a ticker") is the tab's first card, registered in its stack (owner review,
+                    December 20, 2026, R-S4: it jumped straight to Chart, so it was moved here from Signals). */}
                 <ChartPanelEager onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
@@ -917,12 +918,6 @@ export default function Dashboard() {
             <Suspense fallback={null}><TabHeadline tab="signals" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="option flow data" />
 
-
-            {/* One ticker box, two actions (straight alpha, owner 2026-12-08; it was two boxes, "Look up a ticker" and
-                "Scan any ticker"): Chart opens the ticker on the Chart tab; Scan reads it here (server/tickerScan.ts). */}
-            <div data-testid="stock-research-workspace">
-              <TickerScanCard />
-            </div>
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
             <div className="flex items-center gap-2" data-card="signals-rotation">

@@ -70,7 +70,7 @@ const MIN_PX: Record<string, number> = {
   "outlook-header": 150, "outlook-chart": 440, "outlook-levels": 200, "outlook-expiries": 200, "outlook-windows": 160,
   // The Chart tab's cards: the chart's header and switches over a chart; Active Flow's first two cards; the insider
   // card's headline and rows; the wider market's closed row; the One ticker bar and read.
-  "chart-price": 440, "chart-active-flow": 420, "chart-insiders": 300, "chart-market": 120, "chart-ticker": 420,
+  "chart-price": 440, "chart-active-flow": 420, "chart-insiders": 300, "chart-market": 120, "chart-ticker": 420, "ticker-scan": 120,
   // The Models tab's cards: the lead banner's headline and read line; the opening re-read's tiles; the Game plan's
   // tiles, lines and ladders; the model view's header, reads and chart (with its own control bar off the tab); the
   // scorecard's rows; the engine's ranges; a closed section's toggle and its first panel.
@@ -132,6 +132,9 @@ export const PANELS: readonly PanelMeta[] = [
   P("chart-active-flow", "Active flow", "board", false, [6, 10], [8, 16], 18, 72, ["chart"], "Chart", "latest whale alerts, whales and spreads open, dark pool levels"),
   P("chart-insiders", "Insider filings", "board", false, [4, 8], [6, 12], 14, 40, ["chart"], "Chart", "SEC Form 4 trades for one ticker"),
   P("chart-market", "The wider market", "market", false, [6, 4], [12, 6], 6, 30, ["chart"], "Chart", "the seven largest names, put/call flow, signed volume"),
+  // The ticker box (owner review, December 20, 2026, R-S4): it shows a ticker on the chart, so it is a Chart card, first
+  // in the tab's stack. It reads the symbol typed into it, not the board's ticker.
+  P("ticker-scan", "Look up a ticker", "market", false, [4, 3], [6, 5], 6, 86, ["chart"], "Chart", "show a ticker on the chart, or scan it"),
   P("chart-ticker", "One ticker", "board", true, [6, 10], [8, 16], 18, 55, ["chart"], "Chart", "the read, volume areas and five full workups"),
   // The Models tab's cards (HMDI-3 part 3): split from the one ModelsPanel, in the tab's order. The model covers the
   // S&P 500 only (SPX, and SPY on the model view), so none follows a board ticker ("market"), and none reads an option

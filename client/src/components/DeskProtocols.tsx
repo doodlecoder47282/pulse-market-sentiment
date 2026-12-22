@@ -47,7 +47,7 @@ const STATUS: Record<string, string> = { expected: "reached the rule's outcome p
 
 function answer(l: Log): string {
   const armed = l.protocols.filter((p) => p.armedNow).map((p) => p.name);
-  if (!l.sessionOpen) return "The market is closed, so no protocol can arm. The rules and their record are below.";
+  if (!l.sessionOpen) return "The market is closed, so no protocol can arm. The rules are below; each rule opens to its record.";
   if (armed.length) return `Armed now: ${armed.join("; ")}. That is a rule's conditions being met, not a forecast.`;
   return "No protocol is armed right now. Each one lists which of its conditions are met.";
 }
@@ -104,7 +104,6 @@ export default function DeskProtocols() {
                   <span className="min-w-0">
                     <span className="text-[13px] font-semibold text-foreground">{plainLevelName(p.name)}</span>{" "}
                     <span className={`text-[11px] ${p.armedNow ? "text-amber-300" : "text-muted-foreground"}`} data-testid={`protocol-state-${p.id}`}>{p.armedNow ? "armed" : `${met} of ${p.conditions.length} conditions met`}</span>
-                    <span className="block break-words text-[11px] text-muted-foreground" data-testid={`protocol-record-${p.id}`}>Record: {plainLevelName(p.record.text)}</span>
                   </span>
                   <span className="shrink-0 text-[11px] text-muted-foreground">{open === p.id ? "less" : "rule"}</span>
                 </button>
@@ -113,6 +112,8 @@ export default function DeskProtocols() {
                 )}
                 {open === p.id && (
                   <div className="mt-2 space-y-1.5 border-t border-border/40 pt-2 text-[12px] leading-snug">
+                    {/* Straight alpha (owner review, December 20, 2026, R-X3): the rule's record is here, one tap away, word for word. */}
+                    <p className="break-words" data-testid={`protocol-record-${p.id}`}><span className="text-muted-foreground">Record:</span> {plainLevelName(p.record.text)}</p>
                     <p className="break-words"><span className="text-muted-foreground">If:</span> {plainLevelName(p.trigger)}</p>
                     <p className="break-words"><span className="text-muted-foreground">Rule author's stated outcome (untested):</span> {p.expected}</p>
                     <p className="break-words"><span className="text-muted-foreground">Cancelled when:</span> {p.cancel}</p>
@@ -139,13 +140,13 @@ export default function DeskProtocols() {
             : (
               <>
                 <p className="break-words text-[12px] leading-snug text-foreground" data-testid="desk-protocols-replay-answer">{plainLevelName(rq.data.answer)}</p>
-                <p className="break-words text-[11px] text-muted-foreground">Sweep under a level and reclaim, replay record: {plainLevelName(rq.data.replay.record.text)} Computed {day(rq.data.asOfMs)} {hhmm(rq.data.asOfMs)} ET.</p>
                 {rq.data.refreshNote && <p className="break-words text-[11px] text-amber-400">{rq.data.refreshNote}</p>}
                 <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" data-ws-fold="" aria-expanded={showReplay} onClick={() => setShowReplay(!showReplay)}>
-                  {showReplay ? "hide detail" : "each replayed arm, skipped sessions and limits"}
+                  {showReplay ? "hide detail" : "the replay record, each replayed arm, skipped sessions and limits"}
                 </button>
                 {showReplay && (
                   <div className="mt-1 space-y-1.5 text-[12px]">
+                    <p className="break-words text-muted-foreground" data-testid="desk-protocols-replay-record">Sweep under a level and reclaim, replay record: {plainLevelName(rq.data.replay.record.text)} Computed {day(rq.data.asOfMs)} {hhmm(rq.data.asOfMs)} ET.</p>
                     <ul className="space-y-0.5">
                       {rq.data.replay.events.map((e) => (
                         <li key={e.armedAt} className="break-words">

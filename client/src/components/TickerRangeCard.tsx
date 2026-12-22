@@ -129,13 +129,15 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             </ul>
             {d.implied.state === "ok" && roughLine(d.implied.rough) && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-rough">{roughLine(d.implied.rough)}</p>}
             {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
-            <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-saved">
-              {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
-            </p>
-            {d.record && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
-            {d.record && d.record.all.logged > d.record.ticker.logged && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not</summary>
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, what it is not, and the record</summary>
+              {/* Straight alpha (owner review, December 20, 2026, R-X3): what was saved for the record and the record's own
+                  sentences sit here, one tap away, word for word. */}
+              <p className="mt-1" data-testid="ticker-range-saved">
+                {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
+              </p>
+              {d.record && <p className="mt-1" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
+              {d.record && d.record.all.logged > d.record.ticker.logged && <p className="mt-1" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
               <p className="mt-1">{d.basis}</p>
               {d.strikesSeen && <p className="mt-1" data-testid="ticker-range-strikes">Strikes the chain returned for this expiry: {d.strikesSeen.all}{d.strikesSeen.lo != null ? `, from ${d.strikesSeen.lo} to ${d.strikesSeen.hi}` : ""}. With a two-sided quote: {d.strikesSeen.quoted}{d.strikesSeen.quotedLo != null ? `, from ${d.strikesSeen.quotedLo} to ${d.strikesSeen.quotedHi}` : ""}.{d.strikesSeen.sent != null ? ` Strikes asked for: ${d.strikesSeen.sent}.` : ""}{d.strikesSeen.plan ? ` How the request was sized: ${d.strikesSeen.plan}.` : ""}</p>}
               <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" ? (d.implied.series ? `This one was ${d.implied.series}.` : `Read from ${d.implied.strikes} strikes.`) : ""}</p>

@@ -348,7 +348,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold tracking-tight text-foreground">How to play {name}</h3>
-                  <span className="text-[11px] text-muted-foreground">both sides, by rule · record below{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
+                  <span className="text-[11px] text-muted-foreground">both sides, by rule · record in the notes{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {view.play.up && <Side s={view.play.up} fx={fx} pending={ctx.isLoading} />}
@@ -378,15 +378,16 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                 ) : range.data.movePrice.reason ? <p className="mt-3 text-[12px] text-muted-foreground" data-testid="ticker-read-moveprice-off">What options cost here: not read ({range.data.movePrice.reason}).</p> : null)}
                 {flowLine && <p className="mt-3 text-[12px] leading-relaxed text-foreground" data-testid="ticker-read-flow">{flowLine}</p>}
                 {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
-                {rec.data?.record && (
-                  <div className="mt-3 space-y-1 text-[12px] text-muted-foreground" data-testid="ticker-read-record">
-                    {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, stop ${fx(p.stop)}, first target ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
-                    <p>{rec.data.record.ticker.sentence}</p>
-                    {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
-                  </div>
-                )}
                 <details className="mt-2 text-[12px] text-muted-foreground">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set</summary>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set, and the record</summary>
+                  {/* Straight alpha (owner review, December 20, 2026, R-X3): the record sits here, one tap away, word for word. */}
+                  {rec.data?.record && (
+                    <div className="mt-1 space-y-1" data-testid="ticker-read-record">
+                      {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, invalidation ${fx(p.stop)}, first level ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
+                      <p>{rec.data.record.ticker.sentence}</p>
+                      {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
+                    </div>
+                  )}
                   {view.play.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}
                   <p className="mt-1">Gamma map words: a node is a strike holding at least a quarter of the largest strike's hedging dollars; positive gamma means calls outweigh puts there in the model, negative the reverse; stacked means the largest strike of more than one expiry.</p>
                 </details>

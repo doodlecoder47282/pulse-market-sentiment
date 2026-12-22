@@ -110,7 +110,7 @@ test("wiring: every Signals card is marked and has one Details; Copy for AI cove
   const d = read("client/src/pages/dashboard.tsx");
   assert.match(d, /<AiContextProvider tab="Signals" expected=\{SIGNALS_AI_EXPECTED\}>/);
   assert.match(d, /<AiContextButton testId="ai-context-copy-signals" \/>/);
-  assert.equal(d.split("<TickerScanCard").length - 1, 1, "one ticker box");
+  assert.equal(d.split("<TickerScanCard").length - 1, 0, "the one ticker box is the Chart stack's registered card (R-S4), not mounted by the page");
   assert.doesNotMatch(d, /TickerLookup/, "the second ticker box is gone");
   assert.match(d, /data-card="today-vix"/);
   assert.match(d, /data-card="signals-rotation"/);

@@ -36,3 +36,93 @@ export function plainLevelNames<T extends PlainLevelInput>(levels: readonly T[],
     return { ...l, side: sides[i], plain: n > 0 ? `${BASE[sides[i]]} ${n}` : BASE[sides[i]] };
   });
 }
+
+// ── The other name for each level (owner review, December 20, 2026, R-S3 and owner decision R-D1) ─────────────────
+// The same table, its second half: the desk's plain name beside what the trade calls the level, for every tab. "Use
+// more professional terminology" is still the owner's to settle (plain names, or the trade's terms with the plain words
+// one tap away). What ships until then (LEVEL_NAME_DEFAULT): the plain name stays on the face, and the other name is one
+// tap away in the definition sheet every tab opens (client/src/components/DefineLevel.tsx).
+//
+// A term belongs to a CALCULATION, not to a plain name (review of #388). "Ceiling" and "floor" are drawn from two
+// calculations: the call-side and put-side strikes ("side": the ticker scan, the Chart banner, the regime and gamma
+// maps), which the trade calls the call wall and the put wall; and the largest net-positive strike above or below the
+// price ("net": the Signals card and the Models views that take its levels), which is not a put wall and is said as
+// what it is. A caller that does not say which calculation it draws gets no term for those two names.
+// `kind` says whose word it is: "trade" is a market term, "model" is this model's own name for one of its levels.
+// Keys are the glossary's names (shared/levelGlossary.ts). The plain names themselves stay where records and tests are
+// keyed on them (shared/plainLevelName.ts, shared/levelSheet.ts, shared/modelLevelWords.ts).
+
+export type LevelNameStyle = "plain" | "trade";
+/** Owner decision R-D1. "plain": plain name on the face, the other name on tap. "trade": the reverse. */
+export const LEVEL_NAME_DEFAULT: LevelNameStyle = "plain";
+
+export type LevelTermKind = "trade" | "model";
+/** Which calculation a ceiling or floor is drawn from. */
+export type LevelCalc = "side" | "net";
+
+export interface LevelTerm {
+  /** The glossary name the term belongs to, as the desk writes it. */
+  name: string;
+  /** The other name. */
+  trade: string;
+  kind: LevelTermKind;
+}
+
+const T = (name: string, trade: string, kind: LevelTermKind = "trade"): LevelTerm => ({ name, trade, kind });
+
+export const LEVEL_TERMS: readonly LevelTerm[] = [
+  T("TURNING POINT", "gamma flip (zero gamma)"),
+  T("STRONGEST PIN", "largest positive-gamma strike"),
+  T("SECOND PIN", "second-largest positive-gamma strike"),
+  T("CLOSE MAGNET", "0DTE pin strike"),
+  T("FAST-MOVE ZONE", "largest negative-gamma strike"),
+  T("TOP OF THE PRICED MOVE", "straddle high (expected move)"),
+  T("BOTTOM OF THE PRICED MOVE", "straddle low (expected move)"),
+  T("LARGEST CALMING LEVEL ABOVE", "largest positive net-gamma strike above"),
+  T("LARGEST BIGGER-SWING LEVEL BELOW", "largest negative net-gamma strike below"),
+  // This model's own names for its levels: not market terms, and never shown as "the trade's term".
+  T("FASTER ABOVE", "negative-gamma entry", "model"),
+  T("VOLATILITY FLIP", "vanna flip", "model"),
+  T("TOP LEVEL ABOVE", "charm level", "model"),
+  T("FAR LEVEL ABOVE", "upper vomma level", "model"),
+  T("FAR LEVEL BELOW", "lower vomma level", "model"),
+  T("SHELF BELOW", "zomma level", "model"),
+  T("TIME-DECAY FLIP", "charm flip", "model"),
+  T("DECAY PULL ZONE", "charm zone", "model"),
+];
+
+/** Ceiling and floor by the calculation behind them. */
+export const LEVEL_CALC_TERMS: Readonly<Record<LevelCalc, Readonly<Record<"CEILING" | "FLOOR", string>>>> = {
+  side: { CEILING: "call wall", FLOOR: "put wall" },
+  net: { CEILING: "largest positive net-gamma strike above the price", FLOOR: "largest positive net-gamma strike below the price" },
+};
+
+const termKey = (s: string) => s.trim().toUpperCase().replace(/\s+/g, " ");
+const TERMS = new Map(LEVEL_TERMS.map((t) => [termKey(t.name), t]));
+
+/** The other name for a level ("Ceiling", "TURNING POINT"), given the calculation where the name has two; null when there is none to give. */
+export function levelTerm(name: string | null | undefined, calc?: LevelCalc): LevelTerm | null {
+  if (!name) return null;
+  const k = termKey(name);
+  if (k === "CEILING" || k === "FLOOR") return calc ? T(k, LEVEL_CALC_TERMS[calc][k]) : null;
+  return TERMS.get(k) ?? null;
+}
+
+/** The term alone ("call wall"), or null. */
+export const levelTermFor = (name: string, calc?: LevelCalc): string | null => levelTerm(name, calc)?.trade ?? null;
+
+/** The name to draw: the plain one as given, or the trade's term when the style asks for it and a market term exists. */
+export function levelLabel(name: string, style: LevelNameStyle = LEVEL_NAME_DEFAULT, calc?: LevelCalc): string {
+  const t = levelTerm(name, calc);
+  return style === "trade" && t && t.kind === "trade" ? t.trade : name;
+}
+
+/** The line the definition sheet shows under a level's meaning: the other name, one tap from the face, labelled for whose word it is. */
+export function levelOtherName(name: string, calc?: LevelCalc, style: LevelNameStyle = LEVEL_NAME_DEFAULT): { label: string; value: string } | null {
+  const t = levelTerm(name, calc);
+  if (!t) return null;
+  if (t.kind === "model") return { label: "This model's name", value: t.trade };
+  // The net calculation has no one-word market name: the sheet says what the level is.
+  if (calc === "net" && (t.name === "CEILING" || t.name === "FLOOR")) return { label: "In the trade's words", value: t.trade };
+  return style === "trade" ? { label: "In plain words", value: t.name.toLowerCase() } : { label: "The trade's term", value: t.trade };
+}

@@ -20,7 +20,7 @@ import type { OdteMap } from "@shared/odteMap";
 import { etDate } from "@shared/exchangeCalendar";
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { lastGoodText } from "@shared/snipr";
-import { closeClock, intoClose, CLOSE_MAGNET_NAME, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
+import { closeClock, intoClose, CLOSE_MAGNET_NAME, MAGNET_IS, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
 import { intoCloseLineChip, intoCloseStateChip } from "@shared/signalsCompact";
 import { etTimeLabel } from "@shared/etTime";
 import CardDetails from "@/components/CardDetails";
@@ -102,10 +102,11 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
         <p className="bc-snipr-line" data-testid={`${testId}-clock`}>{r.clock}</p>
       </div>
       {waiting ? (
-        <p className={`bc-close-read ${r.state === "closed" ? "min-h-[118px]" : "min-h-[190px]"}`} data-testid={`${testId}-read`}>{r.state === "closed" ? "Reading today's saved row." : "Reading today's option map."}</p>
+        <p className={`bc-close-read ${r.state === "closed" ? "min-h-[118px]" : "min-h-[228px]"}`} data-testid={`${testId}-read`}>{r.state === "closed" ? "Reading today's saved row." : "Reading today's option map."}</p>
       ) : (
         <>
-          <div className="bc-close-main">
+          {/* No number beside the headline (after the close with no saved close): the row is as tall as its words. */}
+          <div className={`bc-close-main${r.number ? "" : " !min-h-0"}`}>
             <div className="bc-close-name">
               {r.numberIsMagnet ? (
                 // The name and its note are one tap target: what the magnet is, where the number comes from, what it is not.
@@ -133,15 +134,23 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
             </div>
           )}
           {/* The read repeats the headline and the line under it when there is one; then only its first sentence
-              stands here when there is none. The whole read is in the Details. */}
-          {!r.sub && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
+              stands here when there is none. After the close it is not drawn: the headline, the clock and the chip say
+              it, and the card stays short above the Today card. The whole read is in the Details. */}
+          {!r.sub && r.state !== "closed" && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
+          {/* What a magnet is, on the face in every state (owner review, December 20, 2026, R-S1). The word is the tap for
+              the whole definition: where the number comes from and what it is not. */}
+          {r.what && (
+            <p className="m-0 text-[13px] font-medium leading-[1.4] text-[#D8CFC0]" data-testid={`${testId}-what`}>
+              <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>Magnet</DefineLevel>{r.what.replace(/^Magnet/, "")}
+            </p>
+          )}
           {stateChip && <p className="mt-1"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid={`${testId}-state-chip`}>{stateChip}</span></p>}
         </>
       )}
       {/* Straight alpha (owner, 2026-12-08): the full read, the band's note, the limit, the caveat and the record
           are in the card's one Details, word for word. */}
-      <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.bandNote, r.limit, r.caveat, record]} ai={{
-        title: "Into the close", order: 5, read: waiting ? "being read" : [r.headline, r.number, r.sub, r.band].filter(Boolean).join(" · "),
+      <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.what && !read.includes(MAGNET_IS) ? MAGNET_IS : null, r.bandNote, r.limit, r.caveat, record]} ai={{
+        title: "Into the close", order: 5, read: waiting ? "being read" : [r.headline, r.number, r.sub, r.band, r.what].filter(Boolean).join(" · "),
         readAt: etTimeLabel(nowMs), states: [r.clock, waiting ? "loading" : r.state === "live_not_current" ? "data not current" : r.state === "closed" ? "closed" : null, waiting ? null : stateChip].filter((x): x is string => !!x),
       }} />
     </section>

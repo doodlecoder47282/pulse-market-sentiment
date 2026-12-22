@@ -66,10 +66,12 @@ test("distinctive financial issuer titles pass only with original date, health a
 });
 test("stock content is scoped, Crypto is pinned, selection scrolls forward as well as back", () => {
   const dashboard = readFileSync("client/src/pages/dashboard.tsx", "utf8");
-  // Straight alpha (#351): the one ticker box sits inside the Signals tab's own content, which is mounted only
-  // while Signals is open, so it is scoped to that tab without a hidden flag.
   const signals = dashboard.slice(dashboard.indexOf('<TabsContent value="signals"'), dashboard.indexOf("</TabsContent>", dashboard.indexOf('<TabsContent value="signals"')));
-  assert.match(signals, /<div data-testid="stock-research-workspace">\s*<TickerScanCard \/>/);
+  // Owner review, December 20, 2026 (R-S4): the box shows a ticker on the Chart tab, so it is that tab's first card,
+  // registered in its stack (mounted only while Chart is open); Signals no longer holds it.
+  assert.doesNotMatch(signals, /TickerScanCard/);
+  assert.doesNotMatch(dashboard, /<TickerScanCard/);
+  assert.match(readFileSync("client/src/components/ChartPanel.tsx", "utf8"), /const DEFAULTS: string\[\] = \[CHART_LOOKUP, \.\.\.CHART_CARDS\];/);
   assert.match(dashboard, /const primary = \["signals", "crypto", "chart"\]/);
   assert.match(dashboard, /data-testid="bottomnav-more"/);
   assert.doesNotMatch(dashboard, /if \(window\.scrollY > top - offset\)/);

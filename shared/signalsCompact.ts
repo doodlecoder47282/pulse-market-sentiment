@@ -166,3 +166,10 @@ export function intoCloseLineChip(r: Pick<IntoCloseRead, "state" | "read">): str
   const m = /appear at (\d{1,2}:\d{2} [AP]M)/.exec(r.read);
   return m ? `Into-close read at ${m[1]} ET` : "Into-close read later today";
 }
+
+/** How old a quote is, in words: "12 s old", "4 min old", "4 h old". */
+export function quoteAge(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "";
+  const s = Math.round(ms / 1000);
+  return s < 90 ? `${s} s old` : s < 90 * 60 ? `${Math.round(s / 60)} min old` : `${Math.round(s / 3600)} h old`;
+}

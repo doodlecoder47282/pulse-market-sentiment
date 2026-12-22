@@ -657,7 +657,7 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
       ? `VIX 9D/30D ratio ${termRatio.toFixed(3)} ${termRatio > 1 ? "(backwardation = near-term stress)" : "(contango = calm front-end)"}.`
       : "VIX 9D/30D term ratio unavailable.");
     parts.push(marketScore != null
-      ? `Market-only composite ${marketScore}/100 (implied-vol and options-positioning gauges; ${bias === "bullish" ? "tilted bullish" : bias === "bearish" ? "tilted bearish" : "mixed"}).`
+      ? `Market-only composite ${marketScore}/100 (implied-vol and options-positioning gauges; ${bias === "bullish" ? "tilted up" : bias === "bearish" ? "tilted down" : "mixed"}).`
       : "Market-only composite unavailable.");
     if (squeeze.probability > 40) {
       parts.push(`Gamma-squeeze intensity ${squeeze.probability}/100 (heuristic) with a ${squeeze.direction.toUpperCase()} skew (${squeeze.timeHorizon}).`);
@@ -667,12 +667,12 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
 
   const headline = (() => {
     // Descriptive headlines: what the inputs read, not what to trade.
-    if (bias === "bullish" && conviction === "high") return "Inputs Lean Bullish — Strong Agreement";
-    if (bias === "bullish") return "Inputs Lean Bullish — Partial Agreement";
-    if (bias === "bearish" && conviction === "high") return "Inputs Lean Bearish — Strong Agreement";
-    if (bias === "bearish") return "Inputs Lean Bearish — Partial Agreement";
-    if (bias === "volatile") return "Unstable Regime — Near The Gamma Flip Or Elevated VIX";
-    return "Balanced Inputs — No Directional Lean";
+    if (bias === "bullish" && conviction === "high") return "Inputs lean up: strong agreement";
+    if (bias === "bullish") return "Inputs lean up: partial agreement";
+    if (bias === "bearish" && conviction === "high") return "Inputs lean down: strong agreement";
+    if (bias === "bearish") return "Inputs lean down: partial agreement";
+    if (bias === "volatile") return "Unstable: near the turning point, or the VIX is elevated";
+    return "Balanced inputs: no lean either way";
   })();
 
   // Key levels for the header
