@@ -90,7 +90,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
     ro.observe(top); ro.observe(det);
     return () => ro.disconnect();
   }, []);
-  // Under 1024 px the window and candle switches are one menu and the overlay switches one row that scrolls sideways
+  // Under 1024 px the window and candle switches are one menu and the overlay switches carry short names on one row
   // (review of #392: three or four rows of switches left a chart 140 to 170 px tall).
   const narrow = !!size && (size.cls === "phone" || size.cls === "tablet");
   const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - CHROME_PX - toggleH - detailsH) / 10) * 10);
@@ -123,7 +123,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
         <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
-      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} oneRow={narrow} /></div>
+      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} /></div>
       </div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}
       <div className="shrink-0">

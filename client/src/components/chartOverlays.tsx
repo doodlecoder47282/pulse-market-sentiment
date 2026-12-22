@@ -146,9 +146,12 @@ function Swatch({ k, on }: { k: OverlayKey; on: boolean }) {
  * One switch per overlay, each with its swatch, so the row is the legend too. 44 px under 1024 px. A switched-on
  * overlay with nothing drawn says why in a short chip (none, not read, too few, reading, not for an index).
  */
-export function OverlayToggles({ ov, testId, oneRow = false }: { ov: ChartOverlays; testId: string; /** A narrow board panel: one row that scrolls sideways, so the chart under it keeps its height. */ oneRow?: boolean }) {
+/** Short switch names for a narrow board panel, so the three sit on one row (the full name is the switch's title and spoken name). */
+const SHORT_NAMES: Record<OverlayKey, string> = { flow: "Whales", finra: "FINRA", schwab: "Schwab" };
+
+export function OverlayToggles({ ov, testId, compact = null }: { ov: ChartOverlays; testId: string; /** A board panel under 1024 px: short names so the three switches sit on one row and the chart keeps its height; a tablet has room for each one's state too. Nothing scrolls sideways: on a very narrow panel they wrap. */ compact?: "phone" | "tablet" | null }) {
   return (
-    <div role="group" aria-label="Chart overlays" className={oneRow ? "flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" : "flex flex-wrap items-center gap-1.5"} data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
+    <div role="group" aria-label="Chart overlays" className={`flex flex-wrap items-center ${compact === "phone" ? "gap-1" : "gap-1.5"}`} data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
       {OVERLAY_KEYS.map((k) => {
         const on = ov.prefs[k], st = ov.states[k];
         return (
@@ -156,11 +159,12 @@ export function OverlayToggles({ ov, testId, oneRow = false }: { ov: ChartOverla
             key={k} type="button" aria-pressed={on} onClick={() => ov.toggle(k)}
             data-testid={`overlay-toggle-${k}`} data-on={on ? "1" : "0"} data-state={on ? st.kind : "off"}
             title={on ? st.text : `${OVERLAY_NAMES[k]}: switched off`}
-            className={`inline-flex min-h-[44px] ${oneRow ? "shrink-0 whitespace-nowrap" : "max-w-full"} items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
+            aria-label={compact ? `${OVERLAY_NAMES[k]}${!on ? ", off" : st.chip ? `, ${st.chip}` : ""}` : undefined}
+            className={`inline-flex min-h-[44px] max-w-full ${compact === "phone" ? "!px-2" : ""} items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
           >
             <Swatch k={k} on={on} />
             {/* One text, so a narrow panel wraps it as a line rather than squeezing a chip. */}
-            <span className="min-w-0" data-testid={`overlay-label-${k}`}>{`${OVERLAY_NAMES[k]}${!on ? " · off" : st.chip ? ` · ${st.chip}` : ""}`}</span>
+            <span className="min-w-0" data-testid={`overlay-label-${k}`}>{`${compact ? SHORT_NAMES[k] : OVERLAY_NAMES[k]}${!on ? " · off" : st.chip && compact !== "phone" ? ` · ${st.chip}` : ""}`}</span>
           </button>
         );
       })}
