@@ -189,3 +189,31 @@ test("one-minute candles become five-minute bars that keep their minutes; outsid
   const five = fiveMinuteBars([c(open, 100, 100.2, 10), c(open + 5 * m, 100.1, 100.4, 20)], 5);
   assert.deepEqual(five.map((b) => [b.volume, b.parts]), [[10, undefined], [20, undefined]]);
 });
+
+// ── One year of daily bars (owner review, Dec 20, 2026, R-C13) ─────────────────────────────────────────────────
+test("one-year levels: sessions at twice their usual volume, grouped by price, with their session dates and n", async () => {
+  const { longVolumeAreas, longAreasLine, LONG_LOOKBACK, LONG_MULTIPLE, LONG_NOTES, SESSIONS_NOT_EXPIRIES } = await import("../../shared/volumeAreas");
+  const day = (i: number) => new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10);
+  const bars = Array.from({ length: 120 }, (_, i) => ({ day: day(i), high: 101, low: 99, close: 100, volume: 1_000_000 }));
+  bars[40] = { day: day(40), high: 111, low: 109, close: 110, volume: 5_000_000 };
+  bars[41] = { day: day(41), high: 111.5, low: 109.5, close: 110.4, volume: 2_500_000 };
+  bars[90] = { day: day(90), high: 86, low: 84, close: 85, volume: 2_000_000 };
+  bars[10] = { day: day(10), high: 131, low: 129, close: 130, volume: 9_000_000 }; // before 20 sessions of history: not judged
+  const v = longVolumeAreas(bars, 100);
+  assert.equal(v.state, "ok");
+  assert.equal(v.unusualDays, 3);
+  assert.deepEqual(v.levels.map((l) => [Math.round(l.price), l.dayList.length, l.where]), [[110, 2, "above"], [85, 1, "below"]]);
+  assert.deepEqual(v.levels[0].dayList, [day(40), day(41)], "the sessions, oldest first");
+  assert.ok(Math.abs(v.levels[0].multiple - 5) < 1e-9);
+  const line = longAreasLine(v, "NVDA");
+  assert.match(line, /^Nearest one-year level for NVDA: 110\.\d\d, 10\.\d% above \(\$\d+M on 2 sessions, n=3 unusual of 120\)\.$/);
+  assert.ok(LONG_MULTIPLE === 2 && LONG_LOOKBACK === 20);
+  // Thin history, an index with no volume, and a quiet year each say so; none invents a level.
+  assert.match(longAreasLine(longVolumeAreas(bars.slice(0, 15), 100), "NVDA"), /^Not read: too little daily history/);
+  assert.match(longAreasLine(longVolumeAreas(bars.map((b) => ({ ...b, volume: 0 })), 100), "SPX"), /^Not read: SPX's one-year levels could not be worked out/);
+  const quiet = longVolumeAreas(Array.from({ length: 60 }, (_, i) => ({ day: day(i), high: 101, low: 99, close: 100, volume: 1_000_000 })), 100);
+  assert.deepEqual([quiet.state, quiet.levels.length], ["ok", 0]);
+  assert.match(longAreasLine(quiet, "NVDA"), /^No session of NVDA's last 60 traded 2 times its usual volume/);
+  assert.match(SESSIONS_NOT_EXPIRIES, /not option expiry dates/);
+  assert.ok(LONG_NOTES.length === 2);
+});

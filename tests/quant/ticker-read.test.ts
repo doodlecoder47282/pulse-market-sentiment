@@ -48,7 +48,7 @@ test("the read: fixed order, only lines that have something to say, no direction
   });
   assert.deepEqual(r.lines.map((l) => l.key), ["range", "regime", "above", "below", "strength", "scheduled", "ifthen"]);
   const t = Object.fromEntries(r.lines.map((l) => [l.key, l.text]));
-  assert.equal(t.range, "Options price SNDK to finish by the close on Fri Dec 4 between 91.00 and 99.00 (the middle 80% of the pricing), most tightly 93.00 to 97.00 (the middle half).");
+  assert.equal(t.range, "Options price SNDK to finish by the close on Fri Dec 4 between 91.00 and 99.00 8 times in 10, and between 93.00 and 97.00 half the time.");
   assert.equal(t.regime, "The gamma map's turning point is 96.25, 3.4% above the price: where the model's dealer hedging switches between leaning against moves and adding to them. A model of positioning, not a measurement.");
   assert.match(t.above, /^Nearest level above: 95\.00: ceiling \(gamma map\) \+ prior-day high 94\.85 \(chart\)/);
   assert.match(t.below, /^Nearest level below: 92\.60: level #1 \(off-exchange\) · 0\.5% below/);

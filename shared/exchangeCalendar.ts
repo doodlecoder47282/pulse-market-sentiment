@@ -333,3 +333,14 @@ export function lastSessionDate(candles: Array<{ datetime?: unknown }>): string 
   for (const c of candles) if (typeof c?.datetime === "number" && c.datetime > maxT) maxT = c.datetime;
   return Number.isFinite(maxT) ? etDate(maxT) : null;
 }
+
+/**
+ * Has an option expiry passed at `nowMs`? Its date is behind today (New York), or it is expiry day and the session has
+ * closed (4 PM ET, 1 PM on a half day). The one rule for every "expired" mark (owner review, Dec 20, 2026, R-C7).
+ */
+export function expiryPassed(expiry: IsoDate, nowMs: number): boolean {
+  const today = etDate(nowMs);
+  if (expiry !== today) return expiry < today;
+  const close = sessionCloseMs(today);
+  return close != null && nowMs >= close;
+}

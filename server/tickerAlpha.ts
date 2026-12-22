@@ -118,6 +118,9 @@ export interface TickerAlpha {
     positioningBias: number;
     /** Composite -100..100 */
     composite: number;
+    /** Headlines scored up or down (the lean's n), and every headline read (R-C4: 0 scored is "no read", not neutral). */
+    scored?: number;
+    headlines?: number;
     /** Edge-type tag for the verdict layer */
     edgeType: "informational" | "analytical" | "behavioral" | "environmental" | "none";
   };
@@ -573,6 +576,8 @@ function rollupBias(
     positioningBias: posBias,
     composite: Math.max(-100, Math.min(100, composite)),
     edgeType,
+    scored: directional,
+    headlines: (news.events ?? []).length,
   };
 }
 

@@ -3,10 +3,10 @@
 // Turns the raw reads behind the Chart tab's Active Flow section into its reply (shared/activeFlow.ts types). Pure:
 // the server (server/activeFlow.ts) passes what it read from SQLite, the follow-through tracker, Schwab and FINRA;
 // the sample edition (server/activeFlowSample.ts) and the tests pass fixtures. Every state is decided here, once.
-import { etDate } from "./exchangeCalendar";
+import { etDate, expiryPassed } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import {
-  darkPoolLevels, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
+  darkPoolLevels, offExDaily, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
   DARK_WINDOW_DAYS, WINDOW_DAYS,
   type ActiveFlowResponse, type AlertRow, type DarkDay, type DarkPoolView, type DarkWeekly, type OiRecord, type OptType,
   type WhaleRow,
@@ -65,7 +65,7 @@ export interface AssembleInput {
 }
 
 const norm = (occ: string) => String(occ ?? "").replace(/\s+/g, "");
-const isTerminalExpired = (status: string, expiry: string, today: string) => status === "EXPIRED" || expiry < today;
+const isTerminalExpired = (status: string, expiry: string, nowMs: number) => status === "EXPIRED" || expiryPassed(expiry, nowMs);
 
 export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
   const today = etDate(x.nowMs);
@@ -99,7 +99,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiration, detectedAt: a.detectedAt, premium: a.premium,
         side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis,
         oi: oiFor(a.occ, day, fDay === day ? dayVolumeOf(f, day) : null, fDay === day ? f!.entry.openInterest : null),
-        expired: a.expiration < today,
+        expired: expiryPassed(a.expiration, x.nowMs),
       };
     });
   // Live alerts only; an alert on a contract that expired before today sits in the expired group (R-C7).
@@ -139,8 +139,8 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         expiryNote: expiryNote(f.expiration, today, x.nowMs), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
       };
   };
-  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, today)).map(toRow);
-  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, today)).map(toRow);
+  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, x.nowMs)).map(toRow);
+  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, x.nowMs)).map(toRow);
   if (whaleState === "ok" && alerts.length === 0 && rows.length === 0) whaleState = "none";
   if (whaleState === "not_scanned" && !whaleReason) whaleReason = "not on the whale scan list";
 
@@ -162,7 +162,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
     const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
     const lagged = !!d.offEx.through && d.offEx.through < d.expected;
     dark = {
-      ...darkBase, levels, daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
+      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
       state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
       reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
       detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,

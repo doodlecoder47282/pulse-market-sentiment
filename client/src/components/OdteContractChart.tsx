@@ -646,14 +646,16 @@ function DetailsPane({
       <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3">
         <DetailRow label="Strike" value={meta.strike.toFixed(0)} />
         <DetailRow label="Side" value={meta.side.toUpperCase()} tone={meta.side === "call" ? "up" : "down"} />
-        <DetailRow label="Expiry" value={meta.expiry ?? "—"} />
-        <DetailRow label="Spot" value={Number.isFinite(meta.spot) ? `$${meta.spot.toFixed(2)}` : "—"} />
-        <DetailRow
+        <DetailRow label="Expiry" value={meta.expiry ? fullDate(meta.expiry) : "—"} />
+        {/* A stored contract carries no underlying price and no single trade: rows with nothing to show are left out
+            (owner review, Dec 20, 2026, R-C15: the pane was a wall of dashes). */}
+        {(!stored || Number.isFinite(meta.spot)) && <DetailRow label="Spot" value={Number.isFinite(meta.spot) ? `$${meta.spot.toFixed(2)}` : "—"} />}
+        {(!stored || Number.isFinite(moneyness)) && <DetailRow
           label="Moneyness"
           value={Number.isFinite(moneyness) ? `${itm ? "ITM" : "OTM"} ${Math.abs(moneyness).toFixed(1)}` : "—"}
           tone={Number.isFinite(moneyness) ? (itm ? "up" : "down") : undefined}
-        />
-        <DetailRow label="Dist ATM" value={meta.distance != null ? meta.distance.toFixed(1) : "—"} />
+        />}
+        {(!stored || meta.distance != null) && <DetailRow label="Dist ATM" value={meta.distance != null ? meta.distance.toFixed(1) : "—"} />}
 
         <DetailRow label="Bid" value={meta.bid != null ? `$${meta.bid.toFixed(2)}` : "—"} />
         <DetailRow label="Ask" value={meta.ask != null ? `$${meta.ask.toFixed(2)}` : "—"} />
@@ -663,22 +665,22 @@ function DetailsPane({
           label="Spread"
           value={spread != null ? `$${spread.toFixed(2)}${spreadPct != null ? ` (${spreadPct.toFixed(1)}%)` : ""}` : "—"}
         />
-        <DetailRow
+        {(!stored || meta.classification) && <DetailRow
           label="Last trade side"
           value={meta.classification ? SIDE_WORD[meta.classification] : "—"}
           tone={meta.classification === "buy" ? "up" : meta.classification === "sell" ? "down" : undefined}
-        />
+        />}
 
-        <DetailRow
+        {(!stored || meta.lastTradeTime) && <DetailRow
           label="Last trade"
           value={meta.lastTradeTime ? fmtTradeTime(meta.lastTradeTime) : "—"}
-        />
+        />}
         <DetailRow label="Volume" value={meta.volume != null ? meta.volume.toLocaleString() : "—"} />
-        <DetailRow
+        {(!stored || (meta.deltaVol != null && meta.deltaVol > 0)) && <DetailRow
           label="Δ Volume"
           value={meta.deltaVol != null && meta.deltaVol > 0 ? `+${meta.deltaVol}` : "—"}
           tone={meta.deltaVol && meta.deltaVol > 0 ? "up" : undefined}
-        />
+        />}
         <DetailRow label="OI" value={meta.openInterest != null ? meta.openInterest.toLocaleString() : "—"} />
         <DetailRow
           label="Notional"
@@ -716,9 +718,9 @@ function DetailsPane({
 function DetailRow({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   const color = tone === "up" ? "text-emerald-400" : tone === "down" ? "text-rose-400" : "text-foreground";
   return (
-    <div className="flex items-center justify-between rounded border bg-muted/10 px-2 py-1">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span className={`font-mono text-[11px] tabular-nums ${color}`}>{value}</span>
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/40 px-2.5 py-1.5">
+      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className={`font-mono text-[12px] tabular-nums ${color}`}>{value}</span>
     </div>
   );
 }

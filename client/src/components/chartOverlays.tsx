@@ -124,8 +124,8 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
     return out;
   };
   const summary = [p.flow ? `${markers.length} whale alert marker${markers.length === 1 ? "" : "s"} drawn of ${sel.inWindow}${sel.complete ? "" : " read"} in the window` : null,
-    p.finra ? `${finra.lines.length} FINRA inferred level${finra.lines.length === 1 ? "" : "s"}` : null,
-    p.schwab ? `${schwab.lines.length} Schwab sampled level${schwab.lines.length === 1 ? "" : "s"}` : null].filter(Boolean).join("; ") || "every overlay switched off";
+    p.finra ? `${finra.lines.length} FINRA off-exchange volume level${finra.lines.length === 1 ? "" : "s"}` : null,
+    p.schwab ? `${schwab.lines.length} Schwab off-exchange trades level${schwab.lines.length === 1 ? "" : "s"}` : null].filter(Boolean).join("; ") || "every overlay switched off";
   return { prefs: p, toggle, markers, lines, sel, states, sample, details, summary };
 }
 

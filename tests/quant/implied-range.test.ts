@@ -244,3 +244,20 @@ test("a read accepted from rough quotes says so with the figure; a clean one say
   assert.equal(wob.state, "ok", wob.reason ?? "");
   assert.ok((wob.rough ?? 0) >= ROUGH_FROM && (wob.rough ?? 0) <= 0.15, String(wob.rough));
 });
+
+// ── One plain line and how it is used (owner review, Dec 20, 2026, R-C14) ──────────────────────────────────────
+test("the priced range in one plain line and one use line: same numbers, no 'middle of the middle', short in every state", async () => {
+  const { rangePlain } = await import("../../shared/impliedRange");
+  const { wordCount } = await import("../../shared/aiContext");
+  const { hasBannedWord } = await import("../../shared/activeFlow");
+  const full = rangePlain({ spot: 124, range: { q10: 115, q25: 120, q50: 124, q75: 128, q90: 133 } })!;
+  assert.equal(full.line, "Between 115.00 and 133.00 8 times in 10, and 120.00 to 128.00 half the time.");
+  assert.equal(full.use, "Use: options gave a close outside 115.00 to 133.00 about 2 chances in 10; inside 120.00 to 128.00 is ordinary.");
+  const noHalf = rangePlain({ spot: 124, range: { q10: 115, q25: null, q50: 124, q75: null, q90: 133 } })!;
+  assert.equal(noHalf.line, "Between 115.00 and 133.00 8 times in 10.");
+  assert.equal(rangePlain({ spot: 124, range: { q10: null, q25: 120, q50: 124, q75: 128, q90: 133 } }), null, "an unplaced range gives no plain line");
+  for (const r of [full, noHalf]) {
+    assert.ok(wordCount(r.line) + wordCount(r.use) <= 30, `${wordCount(r.line) + wordCount(r.use)} words`);
+    for (const t of [r.line, r.use]) { assert.ok(!/middle/.test(t), t); assert.ok(!hasBannedWord(t), t); }
+  }
+});

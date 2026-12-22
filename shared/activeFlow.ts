@@ -376,7 +376,47 @@ export interface DarkPoolView {
   lastOffEx?: number | null;
   lastVolume?: number | null;
   weekly: DarkWeekly;
+  /** Each trade day used, oldest first, with the days that stand out marked (R-C9: the notable volume spikes). */
+  daily?: DarkDaily[];
 }
+
+// ── Off-exchange volume by day, and its spikes (owner review, Dec 20, 2026, R-C9) ────────────────────────────────
+
+/** A day is a spike when its off-exchange volume is at least this many times the median of the other days held. */
+export const SPIKE_MULTIPLE = 2;
+/** Fewest other days needed before any day is judged. */
+export const SPIKE_MIN_DAYS = 10;
+export interface DarkDaily { day: string; offExVolume: number; price: number; multiple: number | null; spike: boolean }
+
+/** Each day against the median of the others. Pure. */
+export function offExDaily(days: readonly DarkDay[]): DarkDaily[] {
+  const ok = days.filter((d) => Number.isFinite(d.offExVolume) && d.offExVolume > 0).slice().sort((a, b) => a.day.localeCompare(b.day));
+  return ok.map((d, i) => {
+    const others = ok.filter((_, k) => k !== i).map((x) => x.offExVolume).sort((a, b) => a - b);
+    const n = others.length;
+    const med = n === 0 ? 0 : n % 2 ? others[(n - 1) / 2] : (others[n / 2 - 1] + others[n / 2]) / 2;
+    const multiple = n >= SPIKE_MIN_DAYS && med > 0 ? d.offExVolume / med : null;
+    return { day: d.day, offExVolume: d.offExVolume, price: typicalPrice(d), multiple, spike: multiple != null && multiple >= SPIKE_MULTIPLE };
+  });
+}
+
+/** "2 spikes (n=30 sessions): Dec 3, 2026 (2.4x); Dec 10, 2026 (2.1x).", "No spike in 30 sessions ...", or why it is not judged. At most 12 words. */
+export function spikesLine(daily: readonly DarkDaily[] | null | undefined): string {
+  const d = daily ?? [];
+  if (d.length < SPIKE_MIN_DAYS + 1) return `Spikes: not read (${d.length} session${d.length === 1 ? "" : "s"} held; ${SPIKE_MIN_DAYS + 1} are needed).`;
+  const s = d.filter((x) => x.spike).sort((a, b) => (b.multiple as number) - (a.multiple as number));
+  if (!s.length) return `No spike in ${d.length} sessions (n=${d.length}): no day reached ${SPIKE_MULTIPLE} times the usual.`;
+  return `${s.length} spike${s.length === 1 ? "" : "s"} (n=${d.length} sessions): ${s.slice(0, 2).map((x) => `${fullDate(x.day)} (${(x.multiple as number).toFixed(1)}x)`).join("; ")}${s.length > 2 ? `; ${s.length - 2} more` : ""}.`;
+}
+
+/**
+ * Why there is no one-year view yet, said plainly (R-C9). FINRA publishes a daily file for every trading day, and
+ * each holds every symbol; this server keeps DARK_KEEP_DAYS of them. A year is about 250 files and some 2.5 million
+ * rows, which is the owner's call on database size and a one-off backfill.
+ */
+export const DARK_KEEP_DAYS = 45;
+export const DARK_YEAR_NOT_READ = `1 year: not read. This server keeps ${DARK_KEEP_DAYS} days of FINRA's daily files, not 250.`;
+export const DARK_YEAR_WHY = `One-year view: not read. FINRA posts one free daily file per trading day, each listing every symbol; this server keeps the last ${DARK_KEEP_DAYS} days of them (about 30 sessions), so spikes are marked over that window only. A year needs about 250 files read once and kept (roughly 2.5 million rows, or fewer if only watched tickers are kept past ${DARK_KEEP_DAYS} days): a decision on database size for the owner, not a missing source.`;
 
 // ── The reply ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -612,6 +652,10 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     d.through ? `Newest FINRA daily file read: ${fullDate(d.through)}${d.expected && d.expected !== d.through ? `; ${fullDate(d.expected)} should be posted by now` : ""}. ${d.daysUsed} trade days used.` : null,
     d.lastShare != null ? `Last day${d.lastDay ? ` (${fullDate(d.lastDay)})` : ""}: off-exchange ${Math.round(d.lastShare * 100)}% of consolidated volume (${(d.lastOffEx ?? 0).toLocaleString("en-US")} of ${(d.lastVolume ?? 0).toLocaleString("en-US")} shares).` : null,
     "Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.",
+    d.daily?.length ? spikesLine(d.daily) : null,
+    ...(d.daily ?? []).filter((x) => x.spike).map((x) => `Spike: ${fullDate(x.day)}, ${compactNum(x.offExVolume)} shares off exchange, ${(x.multiple as number).toFixed(1)} times the median of the other days; typical price that day ${price2(x.price)}.`),
+    d.daily?.length ? `Spike rule: a day whose off-exchange volume is at least ${SPIKE_MULTIPLE} times the median of the other days held (at least ${SPIKE_MIN_DAYS} others).` : null,
+    d.state !== "not_applicable" ? DARK_YEAR_WHY : null,
     ...d.levels.map((l, i) => `Level ${i + 1}: ${price2(l.price)}, ${compactUsd(l.dollars)} (${compactNum(l.shares)} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"}: ${l.days.map(fullDate).join("; ")}.`),
     d.weekly.state === "ok" ? `FINRA weekly (week of ${d.weekly.weekOf ? fullDate(d.weekly.weekOf) : "n/a"}, ${d.weekly.tier ?? "tier n/a"}): ${compactNum(d.weekly.atsShares)} shares in alternative trading systems, ${compactNum(d.weekly.otcShares)} in other off-exchange trading; ATS ${d.weekly.atsShare != null ? Math.round(d.weekly.atsShare * 100) : "n/a"}% of the ${compactNum((d.weekly.atsShares ?? 0) + (d.weekly.otcShares ?? 0))} together.` : `FINRA weekly: ${d.weekly.reason ?? d.weekly.state}.`,
   ];

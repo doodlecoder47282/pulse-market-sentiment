@@ -5103,6 +5103,20 @@ function w3Measure(anchors) {
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The last part of the One ticker card before Net premium (its workups): Net premium must follow it at the same
+  // distance however tall the parts above it are (owner review, Dec 20, 2026, R-C11 and R-C12 added a coverage strip
+  // and the three-step read inside the card).
+  const dd = document.querySelector('[data-testid="ticker-desk-detail"]');
+  // The blocks PR #389 added to or changed in the One ticker card, each with the space it holds: its height and the gap
+  // that comes with it (the bar's row gap for the strip, the next block's top margin for the three steps).
+  const px = (v) => parseFloat(v) || 0;
+  const strip = document.querySelector('[data-testid="chart-coverage"]'), steps = document.querySelector('[data-testid="ticker-read-steps"]'), areas = document.querySelector('[data-testid="volume-areas-card"]');
+  boxes.__deskParts = {
+    strip: strip ? strip.getBoundingClientRect().height + px(getComputedStyle(strip.parentElement).rowGap) : null,
+    steps: steps ? steps.getBoundingClientRect().height + (steps.nextElementSibling ? px(getComputedStyle(steps.nextElementSibling).marginTop) : 0) : null,
+    areas: areas ? areas.getBoundingClientRect().height : null,
+  };
+  boxes.__deskDetail = dd ? { bottom: Math.round(dd.getBoundingClientRect().bottom + scrollY) } : null;
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
@@ -5195,7 +5209,22 @@ function w3Compare(h, bs, width) {
       const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
       // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
       const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // Net premium after the One ticker card's parts (PR #389 added the coverage strip and the three steps and changed the
+      // volume areas card). It passes only when all three hold: the strip and the steps are on head and not on base; Net
+      // premium moved down inside the frame by exactly what those three blocks grew (3 px); and it still sits the same
+      // distance (3 px) under the card's last part. Any other growth, move or re-spacing fails. (The gap itself runs to
+      // the frame's bottom, below Net premium and the Contract chart, so the move is measured from the frame's top.)
+      const P = h.__deskParts, Q = bs.__deskParts;
+      let followsSame = false;
+      if (k === "premium" && pk === "desk" && P && Q && h.__deskDetail && bs.__deskDetail) {
+        const grew = (P.strip ?? 0) - (Q.strip ?? 0) + (P.steps ?? 0) - (Q.steps ?? 0) + (P.areas ?? 0) - (Q.areas ?? 0);
+        const moved = (x.top - ph.top) - (y.top - pb.top);
+        const under = (x.top - h.__deskDetail.bottom) - (y.top - bs.__deskDetail.bottom);
+        const onlyHead = P.strip != null && P.steps != null && Q.strip == null && Q.steps == null && P.areas != null && Q.areas != null;
+        followsSame = onlyHead && Math.abs(moved - grew) <= 3 && Math.abs(under) <= 3;
+        console.log(`  One ticker card at ${width}px: Net premium moved ${moved} px, the strip, steps and volume areas grew ${grew.toFixed(1)} px, distance under the last part changed ${under} px`);
+      }
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }
@@ -5365,6 +5394,70 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
     for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
     if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// The views behind a switch on the Chart tab, opened and drawn (review of PR #389: they had only ever been tested as
+// words): net premium 1M, 3M and 1Y, every level horizon, the one-year volume levels, the off-exchange year and the
+// contract's details pane, at 390 and 1440 px. Each view must be drawn (or say why it is not read), fit its card, stay
+// inside the word budget where it is a card, hold no banned word, and keep its switch at 44 px under 1024 px. Pictures 35-chart-views-*.
+if (PARTS.has("W3")) for (const width of [390, 1440]) {
+  const label = `chart longer views at ${width}px`;
+  let ctx;
+  try {
+    const o = await w3Open({ width, height: width < 1024 ? 844 : 900 }, base, (c) => c.addInitScript(() => { try { for (const id of ["chart-older-outlook", "ticker-map"]) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }));
+    ctx = o.ctx;
+    const p = o.p;
+    const PREM = '[data-testid="panel-desk-premium-net-premium"]', HOR = '[data-testid="level-horizons"]', AREAS = '[data-testid="volume-areas-card"]', DARK = '[data-testid="flow-dark-card"]', CON = '[data-testid="panel-desk-contract-contract-chart"]';
+    // [name, card, the switch, what says it is on, what must be drawn or said, word budget applies]
+    const views = [
+      ...["1M", "3M", "1Y"].map((r) => [`premium-${r}`, PREM, `[data-testid="desk-premium-net-premium-range-${r}"]`, '[data-testid="desk-premium-net-premium-history-chart"] svg path, [data-testid="desk-premium-net-premium-history-not-read"]', true]),
+      ...["day", "week", "month", "year"].map((k) => [`horizon-${k}`, HOR, `[data-testid="level-horizons-${k}"]`, `[data-testid="level-horizons"][data-horizon="${k}"][data-state="ok"] [data-testid="level-horizons-tiles"], [data-testid="level-horizons"][data-horizon="${k}"] [data-testid="level-horizons-not-read"]`, false]),
+      ["volume-year", AREAS, '[data-testid="volume-areas-view-year"]', '[data-testid="volume-areas-long-line"]', false],
+      ["offexchange-year", DARK, '[data-testid="flow-dark-view-year"]', '[data-testid="flow-dark-year"]', true],
+      ["contract-details", CON, '[data-testid="desk-contract-button-pane-details"]', '[data-testid="desk-contract-button-swipe-to-chart"]', false],
+    ];
+    const bad = [], said = [];
+    for (const [name, card, sw, drawn, budget] of views) {
+      const btn = p.locator(sw).first();
+      await btn.scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+      const clicked = await btn.click({ timeout: 15000 }).then(() => true, () => false);
+      const up = clicked && await p.locator(drawn).first().waitFor({ state: "visible", timeout: 30000 }).then(() => true, () => false);
+      await p.waitForTimeout(400);
+      const m = await p.evaluate(([c, x]) => {
+        const el = document.querySelector(c), b2 = document.querySelector(x);
+        if (!el) return null;
+        const r = el.getBoundingClientRect(), out = [], words = [];
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const n = w.currentNode, e = n.parentElement;
+          if (!n.textContent.trim() || e.closest('[aria-hidden="true"], script, style, svg, .sr-only') || (e.closest("details:not([open])") && !e.closest("summary"))) continue;
+          if (getComputedStyle(e).visibility === "hidden") continue;
+          const g = document.createRange(); g.selectNodeContents(n);
+          const q = g.getBoundingClientRect();
+          if (q.width && !e.closest(".hscroll-contain, [role=\"listbox\"]") && (q.right > r.right + 1 || q.left < r.left - 1)) out.push(n.textContent.trim().slice(0, 40));
+          if (!e.closest('[data-word-budget="data"]')) words.push(n.textContent.trim());
+        }
+        const t = b2 ? b2.getBoundingClientRect() : { height: 0, width: 0 };
+        return { text: el.innerText, faceText: words.join(" "), out, tapH: Math.round(t.height), tapW: Math.round(t.width), overflowX: document.documentElement.scrollWidth - innerWidth };
+      }, [card, sw]).catch(() => null);
+      if (!up || !m) { bad.push(`${name}: ${clicked ? "not drawn" : "its switch could not be pressed"}`); continue; }
+      const n = wordCount(m.faceText);
+      if (budget && n > CARD_WORD_BUDGET) bad.push(`${name}: ${n} words over ${CARD_WORD_BUDGET}: ${m.faceText.slice(0, 260)}`);
+      if (m.out.length) bad.push(`${name}: text outside its card: ${m.out.slice(0, 3).join(" | ")}`);
+      if (m.overflowX > 0) bad.push(`${name}: the page scrolls sideways ${m.overflowX} px`);
+      if (width < 1024 && (m.tapH < 44 || m.tapW < 44)) bad.push(`${name}: switch ${m.tapW}x${m.tapH}`);
+      if (/\b(buy|sell|take|will|target|bias)(s|ing|ed)?\b/i.test(m.text)) bad.push(`${name}: a banned word`);
+      said.push(`${name} ${n} words`);
+      await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png` }).catch(() => {});
+    }
+    const strip = await p.evaluate(() => { const t = [...document.querySelectorAll('[data-testid="chart-coverage"] button')].map((x) => Math.round(x.getBoundingClientRect().top)); return { chips: t.length, rows: new Set(t).size }; });
+    if (strip.chips !== 6 || strip.rows > 2) bad.push(`coverage strip: ${strip.chips} chips in ${strip.rows} rows`);
+    for (const [name, card] of [["steps", '[data-testid="ticker-read-card"]'], ["gamma-map", '[data-testid="ticker-heatmap-card"]'], ["coverage", '[data-testid="chart-coverage"]']]) await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png`, timeout: 15000 }).catch(() => {});
+    if (bad.length) failed = true;
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${said.length} of ${views.length} views drawn (${said.join(", ")}); coverage strip ${strip.chips} chips in ${strip.rows} row(s)`);
+    for (const x of bad) console.log(`  ${x}`);
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }

@@ -17,6 +17,7 @@ import VolumeAreasCard from "@/components/VolumeAreasCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
 import QuickDetails from "@/components/QuickDetails";
+import ChartCoverageStrip from "@/components/ChartCoverageStrip";
 import type { PanelProps } from "@/components/panels/panelKit";
 import { useChartTab, useDesk } from "@/components/chart/chartTab";
 
@@ -49,6 +50,8 @@ export default function TickerDesk({ ticker = null }: Partial<PanelProps>) {
           <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-desk-go">show</button>
         </form>
         )}
+        {/* What was read for this ticker and what was not, each with its reason (R-C11). */}
+        <ChartCoverageStrip symbol={symbol} />
       </div>
       <TickerReadCard symbol={symbol} />
       {/* Where unusual volume traded, straight under the read (owner, 2026-12-06). Needs a stock or ETF: an index has no volume. */}
