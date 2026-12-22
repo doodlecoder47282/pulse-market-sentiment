@@ -96,7 +96,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
   const stateChip = intoCloseStateChip(r, r.state === "closed" && v.isError);
   const record = v.isLoading ? "Record: being read." : v.isError ? "Record: could not be read." : v.data && !v.data.kept ? "Record: none is kept in this edition." : r.record;
   return (
-    <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-card={`${testId}-card`} data-face-rev="r-s1" data-state={waiting ? "loading" : r.state} aria-label="Into the close">
+    <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-card={`${testId}-card`} data-state={waiting ? "loading" : r.state} aria-label="Into the close">
       <div className="bc-snipr-head">
         <span className="bc-poster bc-snipr-tag">Into the close</span>
         <p className="bc-snipr-line" data-testid={`${testId}-clock`}>{r.clock}</p>

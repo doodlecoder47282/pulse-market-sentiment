@@ -25,6 +25,8 @@ const SCHWAB_CAL = "Schwab data and economic calendars";
 export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   "whale-flow", "tracked-signals", "pc-flow", "mag7", "canary", "thermal-heatmap", "order-flow", "regime-panel", "depth-skew-flow", "odte-tracker", "ml-accuracy",
   "outlook-header", "outlook-levels", "outlook-expiries", "chart-market",
+  // The ticker box: /api/scan (server/tickerScan.ts: Schwab's instrument, quote, daily bars and option chain).
+  "ticker-scan",
   "models-lead", "models-opening", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit",
   "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds",
   "heat-header", "heat-grid", "heat-bands", "heat-profile", "heat-sticky", "odte-forward",

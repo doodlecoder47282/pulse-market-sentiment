@@ -73,7 +73,6 @@ import TodayCard from "@/components/TodayCard";
 import IntoCloseCard from "@/components/IntoCloseCard";
 import ScoreboardCard from "@/components/ScoreboardCard";
 
-import TickerScanCard from "@/components/TickerScanCard";
 import TrackedSignalsPanel from "@/components/signals/TrackedSignalsPanel";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
@@ -778,10 +777,9 @@ export default function Dashboard() {
                 (one ticker, three views: gamma map, unusual option activity, off-exchange levels; owner, 2026-12-01). */}
             <ErrorBoundary label="Chart Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                {/* The ticker box lives with the chart it opens (owner review, December 20, 2026, R-S4: "Look up a ticker"
-                    jumped straight to Chart, so it was moved here from Signals). One box, two actions: Chart shows the
-                    ticker on the chart under it; Scan reads it in the card (server/tickerScan.ts). */}
-                <ChartPanelEager onCustomizingChange={setWsArranging} top={<div data-testid="stock-research-workspace"><TickerScanCard /></div>} />
+                {/* The ticker box ("Look up a ticker") is the tab's first card, registered in its stack (owner review,
+                    December 20, 2026, R-S4: it jumped straight to Chart, so it was moved here from Signals). */}
+                <ChartPanelEager onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>

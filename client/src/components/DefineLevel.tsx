@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
-import { levelOtherName } from "@shared/levelPlainName";
+import { levelOtherName, type LevelCalc } from "@shared/levelPlainName";
 
 // Board E's look for the sheet (owner, 2026-12-12; the board's "Define" artboard): the name in poster capitals, the
 // price large in the level's role colour (the SNIPR rows' own colours, index.css "bc-define"), and a full-width
@@ -11,7 +11,10 @@ import { levelOtherName } from "@shared/levelPlainName";
 const roleOf = (name: string): "ceiling" | "turning-point" | "floor" | null =>
   /^CEILING\b/.test(name) ? "ceiling" : /^TURNING POINT\b/.test(name) ? "turning-point" : /^FLOOR\b/.test(name) ? "floor" : null;
 
-export default function DefineLevel({ label, value, sub, color, dense = false, wrap = false, children }: {
+export default function DefineLevel({ label, value, sub, color, dense = false, wrap = false, calc, children }: {
+  /** Which calculation this ceiling or floor is drawn from ("side": call-side and put-side strikes; "net": the largest
+   *  net-positive strike), so the sheet names it rightly. Left out, a ceiling or floor shows no other name. */
+  calc?: LevelCalc;
   /** The level's name as drawn. */
   label: string;
   /** Its price, already formatted, and the distance from the current price. */
@@ -29,7 +32,7 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
   if (!d) return <>{children ?? label}</>;
   const role = roleOf(d.name);
   // The level's other name, one tap from the face (owner review, December 20, 2026, R-S3; shared/levelPlainName.ts).
-  const other = levelOtherName(d.name);
+  const other = levelOtherName(d.name, calc);
   return (
     <>
       <button

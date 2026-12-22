@@ -30,12 +30,15 @@ import { scrollWhenReady } from "@/lib/contractIntent";
 
 /** The card ids, which are also the registry keys: the default order is the order the tab always drew them in. */
 export const CHART_CARDS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"] as const;
-const DEFAULTS: string[] = [...CHART_CARDS];
+/** The ticker box (registry key "ticker-scan"): first on the tab, above the chart it opens (owner review, December 20, 2026, R-S4). */
+export const CHART_LOOKUP = "ticker-scan";
+const DEFAULTS: string[] = [CHART_LOOKUP, ...CHART_CARDS];
 // Net premium and the Contract chart side by side from 1280 px, as under the flow cards before.
 const PAIRS: ReadonlyArray<StackPair> = [["net-premium", "contract-chart", "grid grid-cols-1 gap-4 xl:grid-cols-2"]];
 
 // What each card holds, for the copied text when it is hidden or collapsed (its own cards are then not read).
 const CHART_AI_CARDS: Record<string, string> = {
+  [CHART_LOOKUP]: "Look up a ticker",
   watchlist: "Watchlist rail",
   "chart-price": "Price chart with its overlays",
   "chart-active-flow": "Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels)",
@@ -86,12 +89,7 @@ function DeskColumn({ children, split }: { children: ReactNode; /** Net premium 
   return <section className={`${split ? "bc-wide-split " : ""}mx-auto w-full max-w-[1120px] space-y-4 !mt-6`} data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
 }
 
-export default function ChartPanel({ onCustomizingChange, top }: {
-  /** The page turns the tab swipe off while customizing. */
-  onCustomizingChange?: (on: boolean) => void;
-  /** Drawn above the stack, inside the tab's Copy for AI (the ticker lookup; owner review, December 20, 2026, R-S4). */
-  top?: ReactNode;
-}) {
+export default function ChartPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
   const { layout, ready, set } = useWidgetLayout("chart", DEFAULTS);
   // A flow row's action asked for a card here (FlowRowMenu.tsx): once the saved layout is read, a collapsed card is
   // expanded (saved like any change) and scrolled to; a hidden one stays hidden and a line says how to turn it on.
@@ -121,7 +119,6 @@ export default function ChartPanel({ onCustomizingChange, top }: {
     <AiContextProvider tab="Chart" expected={expected}>
       <ChartTabProvider>
         <div data-testid="chart-panel-wrapper">
-          {top ? <div className="mb-4" data-testid="chart-lookup">{top}</div> : null}
           {notice && (
             <p role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-1 text-[13px] text-amber-200" data-testid="chart-stack-notice">
               <span className="min-w-0 flex-1">{notice.text}</span>

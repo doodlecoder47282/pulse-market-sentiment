@@ -383,7 +383,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                   {/* Straight alpha (owner review, December 20, 2026, R-X3): the record sits here, one tap away, word for word. */}
                   {rec.data?.record && (
                     <div className="mt-1 space-y-1" data-testid="ticker-read-record">
-                      {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, stop ${fx(p.stop)}, first target ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
+                      {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, invalidation ${fx(p.stop)}, first level ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
                       <p>{rec.data.record.ticker.sentence}</p>
                       {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
                     </div>

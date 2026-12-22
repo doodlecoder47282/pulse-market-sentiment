@@ -507,7 +507,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
     : "text-muted-foreground border-border bg-muted/30";
 
   return (
-    <Card className="border-amber-500/20" data-testid="card-playbook" data-face-rev="r-wording-1">
+    <Card className="border-amber-500/20" data-testid="card-playbook">
       <CardContent className="p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex-1 min-w-[260px]">
@@ -1262,7 +1262,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
     : "text-amber-500 border-amber-500/30 bg-amber-500/5";
 
   return (
-    <Card data-testid="card-gamma-map" data-face-rev="r-wording-1">
+    <Card data-testid="card-gamma-map">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Activity className="h-4 w-4 text-amber-500" />

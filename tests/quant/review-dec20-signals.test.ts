@@ -4,75 +4,104 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelLabel, levelOtherName, levelPair, levelTerm } from "../../shared/levelPlainName";
+import { LEVEL_CALC_TERMS, LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelLabel, levelOtherName, levelTerm, levelTermFor } from "../../shared/levelPlainName";
 import { defineLevel } from "../../shared/levelGlossary";
 import { plainLevelName } from "../../shared/plainLevelName";
 import { RECORD_TERMS, notScoredChip } from "../../shared/whaleWords";
 import { ABNORMAL_RULE } from "../../shared/flowAlerts";
 import { PLAYBOOK_LEAN_WORD, releaseLineWithYear } from "../../shared/playbookEvents";
 import { wordCount } from "../../shared/aiContext";
+import { STACK_KEYS, panelMeta } from "../../shared/workspacePanels";
+import { effectiveLayout } from "../../shared/widgetStack";
+import { CARD_IMAGE_SCHWAB_ONLY, cardImageFooter } from "../../shared/cardImage";
+import { quoteAge } from "../../shared/signalsCompact";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const HOUSE = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|target|targets|bias|biased)\b/i;
 
-test("R-S3 / R-D1: one naming table, plain on the face and the trade's term one tap away, until the owner picks", () => {
+test("R-S3 / R-D1: one naming table, plain on the face and the other name one tap away, each term keyed on its calculation", () => {
   assert.equal(LEVEL_NAME_DEFAULT, "plain", "the safe default: no stored label and no pinned name moves");
-  // Each term belongs to a name the desk defines or draws, differs from it, and carries no house-banned word.
-  const faceOnly = new Set(["PIN LEVEL", "THIN SPOT", "ONE TYPICAL MOVE", "YESTERDAY'S PIVOT"]);
   const seen = new Set<string>();
   for (const t of LEVEL_TERMS) {
     assert.ok(!seen.has(t.name), `${t.name} once`); seen.add(t.name);
-    assert.ok(faceOnly.has(t.name) || defineLevel(t.name)?.name === t.name || defineLevel(t.name) != null, `${t.name} is a defined level`);
+    // Every entry can be shown: the definition sheet resolves the name to itself (an aliased name never reaches the table).
+    assert.equal(defineLevel(t.name)?.name, t.name, `${t.name} is a defined level under its own name`);
     assert.notEqual(t.trade.toLowerCase(), t.name.toLowerCase());
     assert.doesNotMatch(`${t.name} ${t.trade}`, HOUSE, t.name);
     assert.ok(wordCount(t.trade) <= 6, `${t.trade}: short enough for a label`);
   }
-  // The four names the owner sees most.
-  assert.equal(levelTerm("Ceiling")?.trade, "call wall");
-  assert.equal(levelTerm("floor")?.trade, "put wall");
-  assert.equal(levelTerm("TURNING POINT")?.trade, "gamma flip (zero gamma)");
+  assert.ok(!seen.has("PIN LEVEL") && !seen.has("CEILING") && !seen.has("FLOOR"));
+  // Whose word it is: this model's own names are never shown as the trade's term.
+  const model = LEVEL_TERMS.filter((t) => t.kind === "model").map((t) => t.trade).sort();
+  assert.deepEqual(model, ["charm flip", "charm level", "charm zone", "lower vomma level", "negative-gamma entry", "upper vomma level", "vanna flip", "zomma level"]);
+  assert.deepEqual(levelOtherName("FAR LEVEL ABOVE"), { label: "This model's name", value: "upper vomma level" });
+  assert.equal(levelLabel("FAR LEVEL ABOVE", "trade"), "FAR LEVEL ABOVE", "a model's own name never replaces the plain one");
+  assert.equal(levelTerm("FAST-MOVE ZONE")?.trade, "largest negative-gamma strike");
+  assert.deepEqual(levelOtherName("TURNING POINT"), { label: "The trade's term", value: "gamma flip (zero gamma)" });
+  assert.deepEqual(levelOtherName("TURNING POINT", undefined, "trade"), { label: "In plain words", value: "turning point" });
   assert.equal(levelTerm("close magnet")?.trade, "0DTE pin strike");
   assert.equal(levelTerm("max pain"), null, "no entry where the trade's word is the desk's word");
-  // It agrees with the table that turns stored labels into plain names (shared/plainLevelName.ts): same pairs, other way.
-  for (const [trade, plain] of [["call wall", "ceiling"], ["put wall", "floor"], ["gamma flip", "turning point"]] as const) {
-    assert.equal(plainLevelName(trade), plain);
-    assert.ok(levelTerm(plain)!.trade.startsWith(trade), `${plain} -> ${trade}`);
-  }
-  // The switch lives in one function.
-  assert.equal(levelLabel("ceiling"), "ceiling");
-  assert.equal(levelLabel("ceiling", "trade"), "call wall");
-  assert.equal(levelLabel("max pain", "trade"), "max pain");
-  assert.equal(levelPair("turning point"), "turning point · gamma flip (zero gamma)");
-  assert.equal(levelPair("floor", "trade"), "put wall · floor");
-  assert.deepEqual(levelOtherName("CEILING"), { label: "The trade's term", value: "call wall" });
-  assert.deepEqual(levelOtherName("CEILING", "trade"), { label: "In plain words", value: "ceiling" });
   assert.equal(levelOtherName("KEY LEVEL"), null);
-  // Every tab's tap is the one sheet, and the sheet reads the one table.
+  // Ceiling and floor: the term follows the calculation, and with none stated there is no term to show.
+  assert.deepEqual(LEVEL_CALC_TERMS.side, { CEILING: "call wall", FLOOR: "put wall" });
+  assert.equal(levelTerm("ceiling"), null);
+  assert.equal(levelOtherName("FLOOR"), null);
+  assert.deepEqual(levelOtherName("FLOOR", "side"), { label: "The trade's term", value: "put wall" });
+  assert.deepEqual(levelOtherName("FLOOR", "net"), { label: "In the trade's words", value: "largest positive net-gamma strike below the price" });
+  assert.deepEqual(levelOtherName("Ceiling", "net"), { label: "In the trade's words", value: "largest positive net-gamma strike above the price" });
+  assert.doesNotMatch(LEVEL_CALC_TERMS.net.FLOOR, /put wall/);
+  assert.equal(levelLabel("ceiling"), "ceiling");
+  assert.equal(levelLabel("ceiling", "trade", "side"), "call wall");
+  assert.equal(levelLabel("ceiling", "trade"), "ceiling");
+  assert.equal(levelTermFor("TURNING POINT"), "gamma flip (zero gamma)");
+  // The stored-label table agrees for the side calculation: a label saved as "call wall" reads "ceiling".
+  for (const [trade, plain] of [["call wall", "ceiling"], ["put wall", "floor"]] as const) { assert.equal(plainLevelName(trade), plain); assert.equal(levelTermFor(plain, "side"), trade); }
+  // Every tab's tap is the one sheet, and the sheet reads the one table; the caller says which calculation it draws.
   const sheet = read("client/src/components/DefineLevel.tsx");
-  assert.match(sheet, /import \{ levelOtherName \} from "@shared\/levelPlainName";/);
-  assert.match(sheet, /const other = levelOtherName\(d\.name\);/);
+  assert.match(sheet, /import \{ levelOtherName, type LevelCalc \} from "@shared\/levelPlainName";/);
+  assert.match(sheet, /const other = levelOtherName\(d\.name, calc\);/);
   assert.match(sheet, /data-testid="define-level-term"/);
-  // The ticker box used the trade's words alone ("call wall", "gamma flip", "put wall"): it now shows the pair.
+  // The Signals card's ceiling and floor are the net calculation; the ticker scan's are the call and put side.
+  assert.equal(read("client/src/components/TodayCard.tsx").split('<DefineLevel wrap calc="net" ').length - 1, 2);
   const box = read("client/src/components/TickerScanCard.tsx");
-  assert.match(box, /const CEILING = levelPair\("ceiling"\), TURNING = levelPair\("turning point"\), FLOOR = levelPair\("floor"\);/);
+  assert.match(box, /ceiling: levelTermFor\("CEILING", "side"\) \?\? "", turning: levelTermFor\("TURNING POINT"\) \?\? "", floor: levelTermFor\("FLOOR", "side"\)/);
+  assert.match(box, /<Stat label="ceiling" alt=\{LEVELS\.ceiling\}/);
   assert.doesNotMatch(box, /label="(call wall|gamma flip|put wall)"/);
   // One table: the terms live in main's naming file beside the Greek map's plain names, not in a second file.
   assert.match(read("shared/levelPlainName.ts"), /export function plainLevelNames[\s\S]+export const LEVEL_TERMS: readonly LevelTerm\[\] = \[/);
   assert.throws(() => read("shared/levelTerms.ts"));
 });
 
-test("R-S4: the ticker box is at the top of the Chart tab, inside its Copy for AI, and not on Signals", () => {
+test("R-S4: the ticker box is the Chart stack's first card (not on Signals), folds its scan, and brings the chart into view", () => {
   const d = read("client/src/pages/dashboard.tsx");
-  const tab = (t: string) => d.slice(d.indexOf(`<TabsContent value="${t}"`), d.indexOf("</TabsContent>", d.indexOf(`<TabsContent value="${t}"`)));
-  assert.doesNotMatch(tab("signals"), /TickerScanCard|stock-research-workspace/);
-  assert.match(tab("chart"), /<ChartPanelEager onCustomizingChange=\{setWsArranging\} top=\{<div data-testid="stock-research-workspace"><TickerScanCard \/><\/div>\}/);
-  assert.equal(d.split("<TickerScanCard").length - 1, 1, "one ticker box in the app");
+  assert.doesNotMatch(d, /TickerScanCard|stock-research-workspace/, "the page mounts it nowhere by hand: it is a registered card");
   const panel = read("client/src/components/ChartPanel.tsx");
-  // Inside the provider, above the stack: the card's read is in the Chart tab's copied text.
-  assert.ok(panel.indexOf('<AiContextProvider tab="Chart"') < panel.indexOf('data-testid="chart-lookup"') && panel.indexOf('data-testid="chart-lookup"') < panel.indexOf('<WidgetStack tab="chart"'));
+  assert.match(panel, /export const CHART_LOOKUP = "ticker-scan";\nconst DEFAULTS: string\[\] = \[CHART_LOOKUP, \.\.\.CHART_CARDS\];/);
+  assert.match(panel, /\[CHART_LOOKUP\]: "Look up a ticker",/, "named in Copy for AI when hidden or collapsed");
+  assert.equal((read("client/src/workspace/registry.tsx").match(/"ticker-scan": panel\(\(\) => import\("@\/components\/TickerScanCard"\)/g) ?? []).length, 1);
+  const meta = panelMeta("ticker-scan")!;
+  assert.deepEqual([meta.title, meta.tabs, meta.home, meta.ticker], ["Look up a ticker", ["chart"], "Chart", "market"]);
+  assert.ok(STACK_KEYS.includes("ticker-scan"));
+  // Copy image: a decided source, Schwab's alone (/api/scan).
+  assert.ok(CARD_IMAGE_SCHWAB_ONLY.includes("ticker-scan"));
+  assert.equal(cardImageFooter({ key: "ticker-scan" }), "Schwab data · Not financial advice.");
+  // A save from before the card existed gets it at the top, above the watchlist.
+  assert.deepEqual(effectiveLayout({ order: ["chart-price", "watchlist"], hidden: [], collapsed: [] }, ["ticker-scan", "watchlist", "chart-price"]).order, ["chart-price", "ticker-scan", "watchlist"]);
+  assert.deepEqual(effectiveLayout(null, ["ticker-scan", "watchlist", "chart-price"]).order, ["ticker-scan", "watchlist", "chart-price"]);
   const box = read("client/src/components/TickerScanCard.tsx");
-  assert.match(box, /title="Show it on the chart below">Chart<\/button>/);
-  assert.match(box, /min-h-\[44px\] w-full min-w-0 flex-1/, "the input is full width with a 44 px touch height on a phone");
+  // The scan is folded to one line on arrival, opened by the reader, and removed by Clear (storage too).
+  assert.match(box, /const \[open, setOpen\] = useState\(false\);/);
+  assert.match(box, /\{d && open && \(\n\s*<div id="ticker-scan-reads"/);
+  assert.match(box, /if \(symbol\) localStorage\.setItem\(KEY, symbol\); else localStorage\.removeItem\(KEY\);/);
+  assert.match(box, /const clear = \(\) => \{ setSymbol\(""\); setOpen\(false\); \};/);
+  for (const id of ["ticker-scan-line", "ticker-scan-toggle", "ticker-scan-clear"]) assert.ok(box.includes(`data-testid="${id}"`), id);
+  // Chart (and Enter) brings the chart's header into view.
+  assert.match(box, /focusChart\(chartSym\);[\s\S]{0,700}window\.scrollTo\(/);
+  // Every control 44 px at every width; the title beside the box (no justify-between).
+  const head = box.slice(box.indexOf("<CardHeader"), box.indexOf("</CardHeader>"));
+  assert.doesNotMatch(head, /justify-between|sm:min-h-\[36px\]/);
+  assert.equal(box.split('min-h-[44px]').length - 1 >= 6, true);
+  assert.equal(quoteAge(15_453_000), "4 h old"); assert.equal(quoteAge(12_000), "12 s old"); assert.equal(quoteAge(300_000), "5 min old"); assert.equal(quoteAge(null), "");
   const plan = read(".github/ci/tab-plan.mjs");
   assert.match(plan, /chart: \[C \+ "ChartPanel", C \+ "TickerDesk", C \+ "TickerScanCard"\]/);
   assert.doesNotMatch(plan.slice(plan.indexOf("signals: ["), plan.indexOf("outlook: [")), /TickerScanCard/);
@@ -122,6 +151,8 @@ test("R-X3: record lines and method notes are one tap away, word for word, on th
   inside("client/src/components/VolumeAreasCard.tsx", 'data-testid="volume-areas-method"', ["volume-areas-basis", "volume-areas-record"]);
   inside("client/src/components/TickerOutlookCard.tsx", 'data-testid="lean-record-details"', ["text-lean-record"]);
   inside("client/src/components/TickerReadCard.tsx", "How these are set, and the record</summary>", ["ticker-read-record"]);
+  assert.doesNotMatch(read("client/src/components/TickerReadCard.tsx"), /stop \$\{fx\(p\.stop\)\}, first target/, "the moved line carries no stop or target wording");
+  assert.match(read("client/src/components/TickerReadCard.tsx"), /invalidation \$\{fx\(p\.stop\)\}, first level \$\{fx\(p\.target\)\}/);
   // Trade Desk: a rule's record is in the rule's own opened body, the replay record in the replay's detail.
   const pr = read("client/src/components/DeskProtocols.tsx");
   assert.ok(pr.indexOf("{open === p.id && (") < pr.indexOf("data-testid={`protocol-record-${p.id}`}"));

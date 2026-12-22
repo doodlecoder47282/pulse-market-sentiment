@@ -47,7 +47,7 @@ const STATUS: Record<string, string> = { expected: "reached the rule's outcome p
 
 function answer(l: Log): string {
   const armed = l.protocols.filter((p) => p.armedNow).map((p) => p.name);
-  if (!l.sessionOpen) return "The market is closed, so no protocol can arm. The rules and their record are below.";
+  if (!l.sessionOpen) return "The market is closed, so no protocol can arm. The rules are below; each rule opens to its record.";
   if (armed.length) return `Armed now: ${armed.join("; ")}. That is a rule's conditions being met, not a forecast.`;
   return "No protocol is armed right now. Each one lists which of its conditions are met.";
 }
@@ -83,7 +83,7 @@ export default function DeskProtocols() {
   const l = q.data;
   const nameOf = (id: string) => l.protocols.find((p) => p.id === id)?.name ?? id;
   return (
-    <Card className="border-violet-500/20" data-testid="desk-protocols" data-face-rev="r-x3">
+    <Card className="border-violet-500/20" data-testid="desk-protocols">
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           <ListChecks className="h-4 w-4 text-violet-400" />

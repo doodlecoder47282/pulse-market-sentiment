@@ -430,8 +430,20 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // The ticker box is a Chart card now: a change to it runs the Chart tab's checks, and Signals no longer requires it.
   assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
-  // Part W8 holds a reworded card's left, width and gap, and its height again once both builds carry the same revision.
-  assert.ok(scan.includes('const rew = (x.rev || "") !== (y.rev || "");') && scan.includes('else note(k, "height", y.height, x.height);'));
+  // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
+  // and the span moves by their changes alone. The list is emptied in the first pull request after #388 merges.
+  const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
+  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["close", "protocols", "rules"], "three parts and no other");
+  assert.match(list, /close: \{ why: "r-s1", cap: \(width\) => \(width < 768 \? 360 : 320\) \}/);
+  assert.match(list, /protocols: \{ why: "r-x3", shorter: true, inside: "rules" \}/);
+  assert.match(list, /rules: \{ why: "r-x3", shorter: true \}/);
+  assert.ok(scan.includes('if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
+  assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
+  assert.doesNotMatch(scan, /data-face-rev/);
+  for (const f of ["TradeDesk", "DeskProtocols", "IntoCloseCard"]) assert.doesNotMatch(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /data-face-rev/, `${f}: the product carries no scan switch`);
+  // R1 also holds the scanned box folded on a later visit, and the chart in view after Enter.
+  assert.ok(scan.includes("const foldCap = width === 390 ? 300 : width === 768 ? 240 : null;") && scan.includes("const chartInView = !!view && view.top >= view.head - 1 && view.bottom <= view.screen;"));
+  assert.ok(scan.includes('const W3_DEFAULTS = ["ticker-scan", "watchlist", "chart-price",'));
 });
 
 // 2026-12-21, run 50816754997: the base build's sample server was compared seconds after it started while head's had

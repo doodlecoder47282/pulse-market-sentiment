@@ -4905,7 +4905,7 @@ if (PARTS.has("I")) writeFileSync(`${OUT}/34-overlays.json`, JSON.stringify(ovRo
 //   5. the overlays (Part I's fixtures) drawn, then the price chart card collapsed (not mounted: no chart, and no candle
 //      read on a window-focus refetch or a poll), then expanded: the overlays drawn again within the plot.
 // SCAN_OUT/35-customize-chart-*.
-const W3_DEFAULTS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"];
+const W3_DEFAULTS = ["ticker-scan", "watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"];
 // The tab's sections in reading order: what the before-and-after measure compares (the base build has no stack).
 const W3_ANCHORS = [
   ["rail", '[data-testid="chart-watchlist-rail"]', false],
@@ -5145,7 +5145,8 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     // Move the rail down: the chart leads, the rail after it (drawn beside the rest of the column).
     await w2Click(p, "widget-down-watchlist");
     const m = await w2State(p, "chart");
-    const moved = m.order[0] === "chart-price" && m.order[1] === "watchlist" && m.order.length === W3_DEFAULTS.length;
+    // (The ticker box is the tab's first card; the rail and the chart are the two after it.)
+    const moved = m.order[0] === "ticker-scan" && m.order[1] === "chart-price" && m.order[2] === "watchlist" && m.order.length === W3_DEFAULTS.length;
     let sameOrder = null;
     if (width === 1024) {
       const at = {};
@@ -6612,9 +6613,7 @@ function w8Measure(anchors) {
     if (!el) { boxes[k] = null; continue; }
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
-    // A card whose face was changed on purpose carries data-face-rev (on itself or inside it): its content revision.
-    const rv = el.getAttribute("data-face-rev") ?? el.querySelector("[data-face-rev]")?.getAttribute("data-face-rev") ?? "";
-    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height), rev: rv };
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
   }
   return { boxes, inner, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
@@ -6650,12 +6649,30 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   }
   return { ctx, p };
 }
+// The parts whose height differs from the base build by design on the branch that reworded them (owner review, December
+// 20, 2026). The list is here, in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever.
+// TO BE EMPTIED in the first pull request after #388 merges (the base build then draws the same cards).
+//   close      "Into the close" says what a magnet is (R-S1): one more line. Its height also turns on the clock (a quiet
+//              line before the card's hour, a card with a band in the last hour, a short card after the close), so it is
+//              held under a stated cap per width in place of the base build's height. Measured: 325.95 px at 390, 266.08
+//              at 1024 and 269.58 at 1920 after the close with the read line still drawn (run 50920545473); the live card
+//              with its band 332 px at 390 (Part C2's 3:25 PM picture). Caps: 360 px under 768 px, 320 px from there.
+//   protocols  each rule's "Record:" line moved into the rule's opened body (R-X3): it may only be SHORTER than the base.
+//   rules      the section that holds the protocols card: it moves with it, so it too may only be shorter.
+const W8_REWORDED = {
+  close: { why: "r-s1", cap: (width) => (width < 768 ? 360 : 320) },
+  protocols: { why: "r-x3", shorter: true, inside: "rules" },
+  rules: { why: "r-x3", shorter: true },
+};
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
-// first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px.
-function w8Compare(anchors, h, bs) {
+// first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
+// but for the parts in W8_REWORDED, whose heights are bounded as said there; the span must then move by exactly the sum
+// of those parts' changes.
+function w8Compare(anchors, h, bs, width) {
   const diffs = [];
   const reworded = [];
-  let prevRew = false;
+  let prevMoved = false;
+  let allowed = 0;
   let max = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
@@ -6664,29 +6681,32 @@ function w8Compare(anchors, h, bs) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    // A card whose words were changed on purpose (data-face-rev on head, another or none on the base build) has another
-    // height by design: it is printed, not gated, and taken out of the span. Its left, its width and its gap to the part
-    // before are still held to 0.5 px. Once the change is on main both builds carry the same revision and the height is
-    // held again, so this never widens the gate for a card that was not reworded on the branch being checked.
-    const rew = (x.rev || "") !== (y.rev || "");
-    if (rew) reworded.push(`${k} (${x.rev || "none"}, was ${y.rev || "none"}): height ${f(y.height)} before, ${f(x.height)} now`);
-    else note(k, "height", y.height, x.height);
-    // A part drawn inside the part before (a card in its section) is placed from that section's top when the section
-    // holds a reworded card: the section's bottom moved with the card, its top did not.
+    const rule = W8_REWORDED[k], delta = x.height - y.height;
+    let moved = false;
+    if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);
+    else {
+      moved = true;
+      if (rule.shorter && delta > 0.5) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may only be shorter)`);
+      if (rule.cap && x.height > rule.cap(width)) diffs.push(`${k}: height ${f(x.height)} now, over its cap of ${rule.cap(width)} px at ${width} px (reworded, ${rule.why})`);
+      // A part inside another listed part moves that part with it: counted once, on the outer one.
+      if (!(rule.inside && anchors.some(([a]) => a === rule.inside))) allowed += delta;
+      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.cap ? `, cap ${rule.cap(width)}` : ", shorter only"}`);
+    }
+    // A part drawn inside the part before (a card in its section) is placed from that section's top when the section's
+    // height moved: its bottom moved with the card inside it, its top did not.
     if (ph && pb) {
-      if (prevRew && x.top < ph.top + ph.height && y.top < pb.top + pb.height) note(k, "offset from the top of the part before", y.top - pb.top, x.top - ph.top);
+      if (prevMoved && x.top < ph.top + ph.height && y.top < pb.top + pb.height) note(k, "offset from the top of the part before", y.top - pb.top, x.top - ph.top);
       else note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     }
-    prevRew = rew;
+    prevMoved = moved;
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB)) : null;
-  // With a reworded card the span moves by that card's own change (a section that holds it moves with it), so it is
-  // printed and not compared: every gap and every other height above is still held, which fixes the span between them.
-  if (span != null && span >= 0.5 && reworded.length === 0) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now`);
-  for (const r of reworded) console.log(`  customize tradedesk: reworded on this branch, height not compared: ${r}`);
+  // The span is still gated: it may move by the listed parts' own changes and by nothing else.
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;
+  if (span != null && span >= 0.5) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now${allowed ? `, of which ${f(allowed)} px is the reworded parts'` : ""}`);
+  for (const r of reworded) console.log(`  customize tradedesk at ${width}px: reworded part, height bounded and not compared with the base: ${r}`);
   // Not compared: how far the whole tab moved down under the Customize row (taken on the first part both builds draw).
   const first = anchors.map(([k]) => k).find((k) => h[k] && bs[k]);
   const shift = first ? f(h[first].top - bs[first].top) : null;
@@ -6747,7 +6767,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const nowOpenDiag = await q.evaluate(cmpDiag, W8_OPEN_ANCHORS).catch(cmpDiagFailed);
     const dOpen = await w2State(q, "tradedesk");
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
-    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes, width) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
     if (cmpOpen.diffs.length) cmpDiagPrint(`W8 trade desk, every section open, at ${width}px`, cmpDiagStore.get(`w8open-${width}`), nowOpenDiag);
     await q.evaluate(() => window.scrollTo(0, 0));
     await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});
@@ -6825,7 +6845,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "tradedesk");
     // The regime chip is drawn only once its read lands: it is compared when either build draws it.
     const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);
-    const cmp = before && !wideNew ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w8Compare(W8_ANCHORS, now.boxes, before.boxes, width) : { diffs: [], max: null, span: null, shift: null };
     if (cmp.diffs.length) cmpDiagPrint(`W8 trade desk at ${width}px`, cmpDiagStore.get(`w8-${width}`), nowDiag);
     // How far the tab's first card moved down inside the tab's own block: the Customize row and the gap under it. (The
     // parts' page positions also move with the headline above the tab, whose words differ from one server to the next.)
@@ -9001,11 +9021,13 @@ if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(swee
 // At 390, 768, 1024, 1440 and 1920 px on the sample edition:
 //   1. the ticker box (R-S4: "Look up a ticker" jumps straight to Chart, so it need not live on Signals): not drawn on
 //      Signals; drawn at the top of the Chart tab above the chart, inside the screen with no sideways scroll, its input
-//      and both buttons at least 44 px tall under 1024 px, its face (nothing scanned) within CARD_WORD_BUDGET with no
-//      house-banned word; a typed ticker and Enter shows that ticker on the chart; a scan draws its reads, the level
-//      tiles named with the plain name and the trade's term from the one table (shared/levelPlainName.ts);
+//      and both buttons at least 44 px tall at every width (tablets and touch laptops are wider than a phone), its face (nothing scanned) within CARD_WORD_BUDGET with no
+//      house-banned word; a typed ticker and Enter shows that ticker on the chart with the chart's header in view; a scan draws
+//      its reads, the level tiles named with the plain name and the trade's term from the one table
+//      (shared/levelPlainName.ts), no label over two lines; on a later visit the scan is one folded line (the card at
+//      most 300 px tall at 390 px and 240 px at 768 px) and Clear removes it;
 //   2. the level terms on tap (R-S3, owner decision R-D1 still open): at 390 and 1440 px a level name on Signals opens
-//      the definition sheet, which shows the trade's term. A sample state that draws no ceiling, floor or turning point
+//      the definition sheet, which shows the trade's term. A sample state that draws no turning point
 //      is said as a NOTE (nothing to tap), never passed silently.
 // SCAN_OUT/41-review-*.
 const R1_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|target|targets|bias)\b/i;
@@ -9027,7 +9049,7 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
     // The level terms on tap, from a level name on the Signals tab.
     if (width === 390 || width === 1440) {
       const l2 = `review level terms at ${width}px:`;
-      const name = p.locator('[data-testid="define-level-ceiling"]:visible, [data-testid="define-level-floor"]:visible, [data-testid="define-level-turning-point"]:visible').first();
+      const name = p.locator('[data-testid="define-level-turning-point"]:visible').first();
       if (await name.count()) {
         await name.scrollIntoViewIfNeeded().catch(() => {});
         await name.click({ timeout: 8000 });
@@ -9038,7 +9060,7 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
         const inScreen = !!box && box.x >= -1 && box.x + box.width <= width + 1;
         await p.waitForTimeout(400);
         await p.screenshot({ path: `${OUT}/41-review-level-term-${width}.png` }).catch(() => {});
-        const okT = /The trade's term\s*(call wall|put wall|gamma flip \(zero gamma\))/i.test(term) && inScreen && !R1_BANNED.test(term);
+        const okT = /^The trade's term\s*gamma flip \(zero gamma\)$/i.test(term.trim()) && inScreen && !R1_BANNED.test(term);
         r1Rows[`terms-${width}`] = { term, inScreen, ok: okT };
         console.log(`${okT ? "PASS" : "FAIL"} ${l2} the sheet shows "${term.replace(/\s+/g, " ").trim()}", inside the screen ${inScreen}`);
         if (!okT) failed = true;
@@ -9046,7 +9068,7 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
         await sheet.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
       } else {
         r1Rows[`terms-${width}`] = { term: null, ok: null };
-        console.log(`NOTE ${l2} no ceiling, floor or turning point is drawn on Signals in this sample state, so there was no name to tap; the sheet was not checked at this width`);
+        console.log(`NOTE ${l2} no turning point is drawn on Signals in this sample state, so there was no name to tap; the sheet was not checked at this width`);
       }
     }
     await gotoTab(p, "chart");
@@ -9070,7 +9092,7 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
       };
     });
     const words = wordCount(m.text);
-    const small = width < 1024 ? [["input", m.input], ["Chart", m.chart], ["Scan", m.scan]].filter(([, v]) => v == null || v < 44).map(([k, v]) => `${k} ${v}`) : [];
+    const small = [["input", m.input], ["Chart", m.chart], ["Scan", m.scan]].filter(([, v]) => v == null || v < 44).map(([k, v]) => `${k} ${v}`);
     await shoot(p, card, `${OUT}/41-review-lookup-${width}.png`).catch(() => {});
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: `${OUT}/41-review-chart-top-${width}.png` }).catch(() => {});
@@ -9078,20 +9100,41 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
     await p.locator('[data-testid="ticker-scan-input"]').fill("nvda");
     await p.locator('[data-testid="ticker-scan-input"]').press("Enter");
     const opened = await p.waitForFunction(() => (document.querySelector('[data-testid="text-chart-symbol"]')?.textContent || "").trim() === "NVDA", null, { timeout: 20000 }).then(() => true).catch(() => false);
+    // Pressing Enter shows what it did: the chart's own header is on the screen, under the pinned bar.
+    await p.waitForTimeout(600);
+    const view = await p.evaluate(() => { const e = document.querySelector('[data-testid="text-chart-symbol"]'); const r = e ? e.getBoundingClientRect() : null; const hd = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0; return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), head: Math.round(hd), screen: innerHeight } : null; });
+    const chartInView = !!view && view.top >= view.head - 1 && view.bottom <= view.screen;
+    await p.screenshot({ path: `${OUT}/41-review-chart-after-enter-${width}.png` }).catch(() => {});
     // A scan: its reads in the card, the level tiles named from the one table.
     await p.locator('[data-testid="ticker-scan-input"]').fill("QQQ");
     await p.locator('[data-testid="ticker-scan-go"]').click();
     const scanned = await p.locator('[data-testid="ticker-scan-structure"]').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
     const tiles = scanned ? ((await p.locator('[data-testid="ticker-scan-structure"]').textContent()) || "").toLowerCase() : "";
-    const pairs = ["ceiling · call wall", "turning point · gamma flip (zero gamma)", "floor · put wall"].filter((x) => !tiles.includes(x));
+    const pairs = ["ceiling", "call wall", "turning point", "gamma flip (zero gamma)", "floor", "put wall"].filter((x) => !tiles.includes(x));
+    // No level label over two lines (it wrapped to three at 390 px): the label and the trade's term are a line each.
+    const tall = scanned ? await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ticker-scan-reads"] [data-word-budget="data"] > div > div:first-child')).filter((e) => e.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).lineHeight || "15") + 2).map((e) => e.textContent.trim().slice(0, 40))) : [];
     const after = scanned ? await p.evaluate(() => { const c = document.querySelector('[data-testid="ticker-scan-card"]'); const r = c.getBoundingClientRect(); return { right: Math.round(r.right), overflowX: document.documentElement.scrollWidth - innerWidth }; }) : null;
     if (scanned) await shoot(p, card, `${OUT}/41-review-lookup-${width}-scanned.png`).catch(() => {});
+    // A later visit: the scanned ticker comes back as one line, its reads folded, so the chart is not pushed down; its
+    // height is capped at 390 and 768 px (it was 982 px at 390). Clear takes the scan away, for the next visit too.
+    await p.reload({ waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 3000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    const lineBack = await p.locator('[data-testid="ticker-scan-line"]').waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+    await p.waitForTimeout(800);
+    const folded = await p.evaluate(() => { const c = document.querySelector('[data-testid="ticker-scan-card"]'); const small = Array.from(c ? c.querySelectorAll('[data-testid="ticker-scan-toggle"], [data-testid="ticker-scan-clear"]') : []).filter((e) => e.getBoundingClientRect().height < 44).length; return c ? { height: Math.round(c.getBoundingClientRect().height), reads: document.querySelectorAll('[data-testid="ticker-scan-reads"]').length, small } : null; });
+    const foldCap = width === 390 ? 300 : width === 768 ? 240 : null;
+    await shoot(p, card, `${OUT}/41-review-lookup-${width}-folded.png`).catch(() => {});
+    await p.locator('[data-testid="ticker-scan-clear"]').first().click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(300);
+    const cleared = (await p.locator('[data-testid="ticker-scan-line"]').count()) === 0 && (await p.evaluate(() => localStorage.getItem("batcave.scan.symbol"))) == null;
+    const foldOk = lineBack && !!folded && folded.reads === 0 && folded.small === 0 && (foldCap == null || folded.height <= foldCap) && cleared;
     const inScreen = m.left >= 0 && m.right <= width && (!after || after.right <= width);
     const above = m.symTop != null && m.bottom <= m.symTop;
     const banned = R1_BANNED.test(m.text);
-    const ok = onSignals === 0 && inScreen && above && m.overflowX <= 0 && (!after || after.overflowX <= 0) && small.length === 0 && words <= CARD_WORD_BUDGET && !banned && opened && scanned && pairs.length === 0;
-    r1Rows[`lookup-${width}`] = { ...m, words, small, onSignals, opened, scanned, missingPairs: pairs, after, ok };
-    console.log(`${ok ? "PASS" : "FAIL"} ${label} on Signals ${onSignals} (0 wanted), on Chart above the chart ${above} (card ${m.top} to ${m.bottom}, symbol at ${m.symTop}), inside the screen ${inScreen} (left ${m.left}, right ${m.right}), overflowX ${m.overflowX}${after ? `/${after.overflowX} scanned` : ""}, face ${words} words of ${CARD_WORD_BUDGET} ("${m.text.slice(0, 120)}"), banned word ${banned}, controls under 44 px ${small.length ? small.join(", ") : "none"} (input ${m.input}, Chart ${m.chart}, Scan ${m.scan}), NVDA and Enter shown on the chart ${opened}, QQQ scan drawn ${scanned}, level pairs missing ${pairs.length ? pairs.join("; ") : "none"}`);
+    const ok = onSignals === 0 && inScreen && above && m.overflowX <= 0 && (!after || after.overflowX <= 0) && small.length === 0 && words <= CARD_WORD_BUDGET && !banned && opened && chartInView && scanned && pairs.length === 0 && tall.length === 0 && foldOk;
+    r1Rows[`lookup-${width}`] = { ...m, words, small, onSignals, opened, view, chartInView, scanned, missingPairs: pairs, tall, after, folded, foldCap, cleared, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label} on Signals ${onSignals} (0 wanted), on Chart above the chart ${above} (card ${m.top} to ${m.bottom}, symbol at ${m.symTop}), inside the screen ${inScreen} (left ${m.left}, right ${m.right}), overflowX ${m.overflowX}${after ? `/${after.overflowX} scanned` : ""}, face ${words} words of ${CARD_WORD_BUDGET} ("${m.text.slice(0, 120)}"), banned word ${banned}, controls under 44 px ${small.length ? small.join(", ") : "none"} (input ${m.input}, Chart ${m.chart}, Scan ${m.scan}), NVDA and Enter shown on the chart ${opened} and the chart in view ${chartInView} (its header ${view ? `${view.top}-${view.bottom} px under the bar at ${view.head}, screen ${view.screen}` : "not drawn"}), QQQ scan drawn ${scanned}, level names missing ${pairs.length ? pairs.join("; ") : "none"}, labels over two lines ${tall.length ? tall.join("; ") : "none"}, on a later visit folded to one line ${lineBack && !!folded && folded.reads === 0} at ${folded ? folded.height : "?"} px${foldCap ? ` (cap ${foldCap})` : ""} with its two controls 44 px ${!!folded && folded.small === 0}, Clear removes it ${cleared}`);
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label} ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
