@@ -12,7 +12,10 @@ import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
+import type { PlanView } from "@shared/gamePlanRules";
+import { planShape, planStandIn, shapeId } from "@shared/modelsStandIn";
 import { readAtText } from "@shared/signalsCompact";
+import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
 const QUIET = `${CHIP} border-border/50 text-muted-foreground`;
@@ -22,12 +25,24 @@ const WARN = `${CHIP} border-amber-500/40 text-amber-300`;
 const TONE_TEXT: Record<string, string> = { call: "text-[rgb(var(--bc-call))]", put: "text-[rgb(var(--bc-put))]", hold: "text-foreground", pain: "text-violet-300" };
 const TONE_EDGE: Record<string, string> = { call: "border-l-[rgb(var(--bc-call))]", put: "border-l-[rgb(var(--bc-put))]", hold: "border-l-foreground/70" };
 
-export default function GamePlanCard({ plan, failed, loading, viewWord }: {
+/** While it reads: the plan in the state it will most likely draw, unseen, so the chart below does not jump. */
+function PlanLoading({ view, viewWord }: { view: PlanView; viewWord: string }) {
+  const i = useShapeIn();
+  const shape = planShape(view, i);
+  const plan = useMemo(() => planStandIn(view, shape), [view, shape]);
+  return <CardGhost key={view} card="models-game-plan" title="Game plan" words={`reading the ${viewWord} view…`} shape={shape}><GamePlanCard plan={plan} view={view} viewWord={viewWord} standIn /></CardGhost>;
+}
+
+export default function GamePlanCard({ plan, view, failed, loading, viewWord, standIn = false }: {
   plan: GamePlan | null | undefined;
+  /** The view asked for (the plan names its own once it is read). */
+  view: PlanView;
   failed?: string | null;
   loading?: boolean;
   /** "Today", "Week", "Month", "3M": which view, for the loading line. */
   viewWord: string;
+  /** Laid out for its size only (CardGhost): its state is not kept as drawn. */
+  standIn?: boolean;
 }) {
   const face = useMemo(() => (plan ? gamePlanFace(plan) : null), [plan]);
   const ladders = useMemo(() => (plan ? ladderPart(plan) : null), [plan]);
@@ -38,13 +53,15 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
     return { ...a, readAt: readAtText(plan.readAtMs, plan.nowMs) };
   }, [plan]);
 
+  useKeepShape(shapeId("plan", view), plan && !standIn ? plan.state : null);
+
+  if (!plan && loading && !failed) return <PlanLoading view={view} viewWord={viewWord} />;
   if (!plan || !face || !ladders) {
     return (
-      // While it loads, the card keeps about the room it will take, so the chart below does not jump when it arrives.
-      <Card data-card="models-game-plan" data-testid="models-game-plan" data-state={failed ? "unavailable" : "loading"} className={failed ? "" : "min-h-[420px] sm:min-h-[300px] lg:min-h-[250px]"}>
+      <Card data-card="models-game-plan" data-testid="models-game-plan" data-state="unavailable">
         <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
           <span className="font-semibold text-foreground">Game plan</span>{" "}
-          {failed ? `not read: ${failed}` : loading ? `reading the ${viewWord} view…` : "not read"}
+          {failed ? `not read: ${failed}` : "not read"}
         </CardContent>
       </Card>
     );

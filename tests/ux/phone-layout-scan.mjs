@@ -2319,6 +2319,71 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
 }
 if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.stringify(readRows, null, 1));
 
+// The room each card keeps while it reads (shared/modelsStandIn.ts): the opening re-read, the Game plan and Plans vs
+// outcome each hold the height of the state they drew last, so nothing below them jumps when the read lands. For every
+// fixed state, at a phone, a tablet and a desktop width: the tab opens with the three reads held back, the three
+// loading cards are measured, the reads are let through, and the drawn cards are measured. Each pair must be within
+// 4 px, the page must not shift, and each card must have kept its new state for the next opening.
+const ROOM_CARDS = [["opening", "models-opening-read"], ["plan:daily", "models-game-plan"], ["score:daily", "models-plan-scorecard"]];
+const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
+const ROOM_PX = 4, ROOM_SHIFT = 0.02;
+async function roomKept(width) {
+  const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  let forced = null, gate = Promise.resolve();
+  await ctx.route((u) => /^\/api\/models\/(opening-read|game-plan|plan-scorecard)$/.test(u.pathname), async (route) => {
+    const u = new URL(route.request().url()), f = forced;
+    if (f) u.searchParams.set("demoState", u.pathname.endsWith("opening-read") ? f.opening : u.pathname.endsWith("game-plan") ? f.plan : "sample");
+    await gate;
+    try { const r = await route.fetch({ url: u.href }); await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() }); } catch { /* the page moved on */ }
+  });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { window.__roomShift = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__roomShift.push([e.startTime, e.value]); }).observe({ type: "layout-shift", buffered: true }); } catch {} });
+  const read = () => p.evaluate((cards) => cards.map(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c ? { h: Math.round(c.getBoundingClientRect().height * 10) / 10, state: c.getAttribute("data-state"), shape: c.getAttribute("data-shape") } : null; }), ROOM_CARDS);
+  const settled = (loading) => p.waitForFunction(([cards, want]) => cards.every(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c && (c.getAttribute("data-state") === "loading") === want; }), [ROOM_CARDS, loading], { timeout: 45000 });
+  const open = async () => {
+    await p.goto(`${base}/#/`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+    await p.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 1500 }).catch(() => {});
+    await p.locator('[data-testid="tab-models"], [data-testid="bottomnav-more"]').first().waitFor({ state: "attached", timeout: 30000 });
+    await gotoTab(p, "models");
+  };
+  const out = [];
+  try {
+    await open(); await settled(false); await p.waitForTimeout(500); // the first opening keeps each card's state and when it was drawn
+    for (let i = 0; i < ROOM_OPENING.length; i++) {
+      forced = { opening: ROOM_OPENING[i], plan: ROOM_PLAN[i % ROOM_PLAN.length] };
+      await p.evaluate((f) => {
+        const k = "bc-models-shapes", m = JSON.parse(localStorage.getItem(k) || "{}"), d = (m.opening ?? m["plan:daily"] ?? {}).d;
+        localStorage.setItem(k, JSON.stringify({ ...m, opening: { s: f.opening, d }, "plan:daily": { s: f.plan, d }, "score:daily": { s: "graded", d } }));
+      }, forced);
+      let release; gate = new Promise((r) => { release = r; });
+      try {
+        await open(); await settled(true);
+        await p.locator('[data-testid="batcave-chart"] svg').first().waitFor({ timeout: 45000 }).catch(() => {}); // the model's own read has landed
+        await p.waitForTimeout(700);
+        const before = await read(), t = await p.evaluate(() => performance.now());
+        release(); await settled(false); await p.waitForTimeout(700);
+        const after = await read();
+        const shift = await p.evaluate((from) => window.__roomShift.filter(([at]) => at >= from).reduce((a, [, v]) => a + v, 0), t);
+        const kept = await p.evaluate(() => { const m = JSON.parse(localStorage.getItem("bc-models-shapes") || "{}"); return [m.opening?.s, m["plan:daily"]?.s, m["score:daily"]?.s]; });
+        out.push({ ...forced, before, after, shift, kept });
+      } finally { release(); }
+    }
+  } finally { await ctx.close(); }
+  return out;
+}
+if (PARTS.has("D")) for (const width of [390, 820, 1280]) {
+  try {
+    for (const r of await roomKept(width)) {
+      const want = [r.opening, r.plan, "graded"];
+      const off = r.before.map((x, i) => (x && r.after[i] ? Math.abs(x.h - r.after[i].h) : Infinity));
+      const ok = off.every((d) => d <= ROOM_PX) && r.shift <= ROOM_SHIFT && want.every((s, i) => r.before[i]?.shape === s && r.kept[i] === s);
+      console.log(`${ok ? "PASS" : "FAIL"} models cards keep their room at ${width}px (opening ${r.opening}, plan ${r.plan}): ${ROOM_CARDS.map(([, id], i) => `${id} ${r.before[i]?.h ?? "absent"} -> ${r.after[i]?.h ?? "absent"} px (held as ${r.before[i]?.shape}, kept ${r.kept[i]})`).join("; ")}; page shift ${r.shift.toFixed(3)} (at most ${ROOM_PX} px and ${ROOM_SHIFT})`);
+      if (!ok) failed = true;
+    }
+  } catch (e) { failed = true; console.log(`FAIL models cards keep their room at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+
 // ── Part E: the Alerts sheet (owner, 2026-12-12) ───────────────────────────
 // Opened from the bell on the sample edition. Each face marked data-alert-card (the rules card, the push row, each
 // alert card, the held-back box) is counted on its own with Details closed, as Parts C to D count cards. The house

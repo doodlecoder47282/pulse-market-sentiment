@@ -92,7 +92,7 @@ function GamePlanBody() {
   if (!planShown) return null;
   return (
         <ErrorBoundary label="Game plan">
-          <GamePlanCard plan={planQ.data} failed={failedText(planQ)} loading={planQ.isLoading} viewWord={viewWordOf(horizon)} />
+          <GamePlanCard plan={planQ.data} view={horizon} failed={failedText(planQ)} loading={planQ.isLoading} viewWord={viewWordOf(horizon)} />
         </ErrorBoundary>
   );
 }

@@ -17,7 +17,9 @@ import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { faceText, markIndexOf, openingDetails, openingFace, type LevelsLike, type OpeningView } from "@shared/openingRead";
+import { openingShape, openingShapeOf, openingStandIn, shapeId } from "@shared/modelsStandIn";
 import { readAtText } from "@shared/signalsCompact";
+import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const TONE: Record<OpeningView["state"], string> = {
   closed: "text-foreground",
@@ -99,13 +101,23 @@ function Progress({ v }: { v: OpeningView }) {
 // The share card's colours, as on the Game plan's tiles (owner review, Sunday, December 20, 2026, R-M11).
 const LEVEL_INK: Record<string, string> = { Ceiling: "text-[rgb(var(--bc-call))]", Floor: "text-[rgb(var(--bc-put))]" };
 
-export default function OpeningReadCard({ view, failed, loading, premarketLevels }: {
+/** While it reads: the card in the state it will most likely draw, unseen, so nothing below it jumps. */
+function OpeningLoading() {
+  const i = useShapeIn();
+  const shape = openingShape(i);
+  const view = useMemo(() => openingStandIn(shape, i.nowMs), [shape, i.nowMs]);
+  return <CardGhost card="models-opening-read" title="Opening re-read" words="reading…" shape={shape}><OpeningReadCard view={view} premarketLevels={null} standIn /></CardGhost>;
+}
+
+export default function OpeningReadCard({ view, failed, loading, premarketLevels, standIn = false }: {
   view: OpeningView | null | undefined;
   /** The route itself failed (not the chain): its message. */
   failed?: string | null;
   loading?: boolean;
   /** The Models Today levels as served (the pre-market map), for the closed and before-9:35 states. */
   premarketLevels: LevelsLike | null;
+  /** Laid out for its size only (CardGhost): its state is not kept as drawn. */
+  standIn?: boolean;
 }) {
   const face = useMemo(() => (view ? openingFace(view, premarketLevels) : null), [view, premarketLevels]);
   const details = useMemo(() => (view ? openingDetails(view) : []), [view]);
@@ -122,12 +134,15 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
     ],
   } : null), [face, view, readMs]);
 
+  useKeepShape(shapeId("opening"), view && face && !standIn ? openingShapeOf(view, face.levels.length > 0) : null);
+
+  if ((!view || !face) && loading && !failed) return <OpeningLoading />;
   if (!view || !face) {
     return (
-      <Card data-card="models-opening-read" data-testid="models-opening-read" data-state={failed ? "unavailable" : "loading"}>
+      <Card data-card="models-opening-read" data-testid="models-opening-read" data-state="unavailable">
         <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
           <span className="font-semibold text-foreground">Opening re-read</span>{" "}
-          {failed ? `not read: ${failed}` : loading ? "reading…" : "not read"}
+          {failed ? `not read: ${failed}` : "not read"}
         </CardContent>
       </Card>
     );

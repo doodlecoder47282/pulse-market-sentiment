@@ -57,6 +57,7 @@ import ModelPathChart from "@/components/models/ModelPathChart";
 import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
 import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS } from "@shared/modelLead";
+import { LeadRoom, Unseen, useShapeIn } from "@/components/models/CardGhost";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
@@ -66,7 +67,7 @@ import { WEEK_CARDS, type WeekCard } from "@shared/weekBoard";
 import { ALL_HORIZON_CARDS, CARD_TITLE, HORIZON_CARDS, SIDE_KINDS, VIEW_WORD, cardOf, horizonTag, tagDay, type BoardHorizon } from "@shared/horizonBoard";
 import { daySession, tradingOnOrBefore } from "@shared/modelFractal";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
-import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, viewWordOf, type ModelsCard } from "@/components/models/modelsData";
+import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, viewLabelOf, viewWordOf, type ModelsCard } from "@/components/models/modelsData";
 import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
@@ -2346,9 +2347,10 @@ export function ModelsControlBar() {
           ))}
         </div>
 
-        {data && !active && (
-          <Badge variant="outline" className="border-border/60 font-mono text-[11px] text-muted-foreground" data-testid="badge-models-session">
-            NOT BUILT
+        {/* The two badges keep their room before the read lands and when nothing is built, so Refresh stays on its row. */}
+        {!(data && active) && (
+          <Badge variant="outline" className="min-w-[126px] justify-center border-border/60 font-mono text-[11px] text-muted-foreground" data-testid="badge-models-session">
+            {data ? "NOT BUILT" : isFetching ? "READING" : "NOT READ"}
           </Badge>
         )}
         {data && active && (
@@ -2356,8 +2358,8 @@ export function ModelsControlBar() {
             variant="outline"
             className={
               data.session === "live" && !(data as any).stale
-                ? "border-green-500/40 font-mono text-[11px] text-green-400"
-                : "border-amber-500/40 font-mono text-[11px] text-amber-300"
+                ? "min-w-[126px] justify-center border-green-500/40 font-mono text-[11px] text-green-400"
+                : "min-w-[126px] justify-center border-amber-500/40 font-mono text-[11px] text-amber-300"
             }
             data-testid="badge-models-session"
           >
@@ -2365,6 +2367,7 @@ export function ModelsControlBar() {
           </Badge>
         )}
 
+        {!(updatedAgo && active) && <Badge variant="outline" aria-hidden="true" className="invisible font-mono text-[11px]"><span className="mr-1 inline-block h-1.5 w-1.5" />UPDATED 0m ago · NEXT 30M</Badge>}
         {updatedAgo && active && (
           <Badge
             variant="outline"
@@ -2399,34 +2402,56 @@ export function ModelsControlBar() {
 }
 
 /** The build's state under the control bar: reading, failed, or not built for this view (with why, in one sentence). */
+/**
+ * The build's state, above the cards. While it reads it takes the room of what replaces it: the nearest-level banner, or,
+ * where Schwab is known not to be connected, the "not built" box. (On a Workspace board the banner is another panel, so
+ * only the view's own block says it reads.) (It was a block as tall as the chart, from when the
+ * chart sat here: every card under it jumped up the screen when the read landed.)
+ */
 export function ModelsStatus() {
-  const { symbol, horizon, data, isLoading, isError, active } = useModels();
+  const { symbol, horizon, data, isLoading, isError, active, onTab } = useModels();
+  const { connected, nowMs } = useShapeIn();
+  const name = symbol === "^GSPC" ? "SPX" : symbol;
   return (
     <>
-      {isLoading && (
-        <div className="rounded-lg border border-border bg-[#030712] p-6">
-          <Skeleton className="h-[540px] w-full bg-muted/20" />
+      {isLoading && (connected === false ? (
+        <div className="relative" data-testid="models-reading">
+          <Unseen><NotBuiltBox title={`${viewWordOf(horizon)} model not built`} why="Waiting for Schwab: connect Schwab in Settings and the models build from the live option chain." /></Unseen>
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-border bg-card/40 text-sm text-muted-foreground">Reading the model…</div>
         </div>
-      )}
+      ) : onTab && (
+        <div className="relative" data-testid="models-reading">
+          <LeadRoom symbolLabel={name} viewLabel={viewLabelOf(horizon)} nowMs={nowMs} />
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg border border-border bg-card/40 text-sm text-muted-foreground">Reading the model…</div>
+        </div>
+      ))}
       {isError && !isLoading && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-6 text-center font-mono text-[11px] text-red-400">
           <AlertTriangle className="mx-auto mb-2 h-5 w-5" />
           Couldn't build model. Options chain may be rate-limited — try again in a minute.
         </div>
       )}
-      {data && !active && !isLoading && (
-        <div className="rounded-lg border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground" data-testid="models-not-built">
-          <div className="font-medium text-foreground">{viewWordOf(horizon)} model not built</div>
-          <div className="mt-1">{summarizeModelWarnings(data.warnings, symbol === "^GSPC" ? "SPX" : symbol)}</div>
-        </div>
-      )}
+      {data && !active && !isLoading && <NotBuiltBox testId="models-not-built" title={`${viewWordOf(horizon)} model not built`} why={summarizeModelWarnings(data.warnings, name)} />}
     </>
+  );
+}
+function NotBuiltBox({ title, why, testId }: { title: string; why: string; testId?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground" data-testid={testId}>
+      <div className="font-medium text-foreground">{title}</div>
+      <div className="mt-1">{why}</div>
+    </div>
   );
 }
 
 function ModelViewBody() {
-  const { active, served, data, symbol, horizon, years, livePrice, lead } = useModels();
+  const { active, served, data, symbol, horizon, years, livePrice, lead, isLoading } = useModels();
+  const { connected } = useShapeIn();
   const slots = useContext(WeekSlots);
+  // While it reads the chart keeps its place here, so the cards under it do not start on screen and drop off it.
+  if (!active && isLoading && connected !== false) {
+    return <div className="rounded-lg border border-border bg-[#030712] p-6" data-testid="models-view-reading"><Skeleton className="h-[540px] w-full bg-muted/20" /></div>;
+  }
   // The view not built: the week cards still have their say, each with its own "not read".
   if (!active) return slots ? <div className="space-y-3" data-testid="models-week-outside">{slots.aside}{slots.below}</div> : null;
   return (
