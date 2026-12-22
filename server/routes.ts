@@ -1625,6 +1625,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // Upper, Base and Lower paths from option prices for SPX, SPY, QQQ, IWM, NDX and VIX (server/pricedPaths.ts).
+  app.get("/api/priced-paths", async (_req, res) => {
+    try {
+      const { buildPricedPaths } = await import("./pricedPaths");
+      res.json(await buildPricedPaths());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the priced paths" });
+    }
+  });
+
   // The play card's record: saves the first in-session plan of the day and grades it after the close.
   app.get("/api/ticker-play-record", async (req, res) => {
     try {

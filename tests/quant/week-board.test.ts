@@ -648,7 +648,9 @@ test("the week frame: the side column ends with the model's top block, the table
   assert.ok(panel.includes("const inside = week && viewDrawn;") && panel.includes('const viewDrawn = !!view && !layout.collapsed.includes("models-view");'));
   const at = panel.indexOf('"models-week-rest" : "models-board-rest"');
   const rest = panel.slice(at, panel.indexOf("      ) : (", at));
-  assert.ok(rest.includes("{chartRest}") && rest.includes("<RightRail horizon={horizon} />"));
+  assert.ok(rest.includes("{working}"), "the lower sections: every level, the odds and the working, folded");
+  const fold = panel.slice(panel.indexOf("const working = ("), panel.indexOf("function chartRest()"));
+  assert.ok(fold.includes("{chartRest()}") && fold.includes("<RightRail horizon={horizon} />") && fold.includes("{audit}") && /<details data-testid="models-working"/.test(fold) && !/<details[^>]* open/.test(fold));
   const cards = readFileSync(new URL("../../client/src/components/models/WeekBoardCards.tsx", import.meta.url), "utf8");
   assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(0,1fr))`;"));
   assert.ok(cards.includes('n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"'));

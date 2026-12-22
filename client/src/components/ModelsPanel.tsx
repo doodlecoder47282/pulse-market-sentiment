@@ -992,60 +992,6 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
   );
 }
 
-// ─── Bottom status strip ──────────────────────────────────────────────────────
-
-function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
-  const a = horizon.audit;
-  const spot = horizon.spot;
-  const odds = viewOdds(a), probs = odds.probs;
-  const zg = horizon.levels.find(l => l.kind === "zeroGamma")?.price;
-  const timeStr = etTime(a.asOf);
-  const dateStr = horizon.targetDateLong ?? horizon.spotAnchorDate;
-
-  const dzStr = a.doubleZeroLow != null && a.doubleZeroHigh != null
-    ? `${fmtK(a.doubleZeroLow)}/${fmtK(a.doubleZeroHigh)}`
-    : zg != null ? fmtK(zg) : "—";
-
-  const zgDist = zg != null ? (zg - spot) : null;
-
-  return (
-    <div
-      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/40 bg-black/40 px-3 py-1.5 font-mono text-[11px] text-muted-foreground"
-      data-testid="batcave-status-strip"
-    >
-      <span className="text-foreground font-semibold">SPOT {fmtK(spot)}</span>
-      <span>|</span>
-      <span>{timeStr} ET</span>
-      <span>|</span>
-      <span>
-        <DexSlopeFact a={a} />
-        {a.dfiFlipped ? " · near the time-decay flip" : ""}
-      </span>
-      <span>|</span>
-      <span>
-        dealer net gamma {a.gammaAtSpot >= 0 ? "+" : "-"}${Math.abs(a.gammaAtSpot).toLocaleString()}M per 1% move
-      </span>
-      <span>|</span>
-      {zg && (
-        <>
-          <span>turning point {fmtK(zg)}{zgDist != null ? ` (${Math.abs(zgDist).toFixed(0)} points away)` : ""}</span>
-          <span>|</span>
-        </>
-      )}
-      <span>{zoneLabel(a.doubleZeroLow, a.doubleZeroHigh)} {dzStr}</span>
-      <span>|</span>
-      <span className="text-red-400">LOWER {probs.bear}%</span>
-      <span>/</span>
-      <span className="text-cyan-400">BASE {probs.base}%</span>
-      <span>/</span>
-      <span className="text-green-400">UPPER {probs.bull}%</span>
-      <span className="text-muted-foreground">{probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
-      <span>|</span>
-      <span>{dateStr}</span>
-    </div>
-  );
-}
-
 // ─── Main chart with projection paths ────────────────────────────────────────
 
 /** The lead banner's answer, handed down so the chart draws the same price and glows the same level. */
@@ -2094,7 +2040,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
           putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
         })} />
-        <PlainRead testId="models-vix-plain" read={readVixTerm(horizon.vol.vix, horizon.vol.termRatio)} />
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {horizon.levelSource
           ? (
@@ -2108,6 +2053,19 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           : <LevelScopeNote panel="models" horizon={horizon.horizon} className="px-1" />}
       </div>
 
+    </>
+  );
+  // Copy image leaves the audit's written-out working out of the view's picture (data-bc-image-skip): its levels are
+  // the chart's labelled lines, and the picture then reaches the chart within its height.
+  const audit = (
+          <div className="border-b border-border/30 p-3" data-bc-image-skip="">
+            <AuditBox horizon={horizon} />
+          </div>
+  );
+  // The figures behind the view that repeat a level, an odds figure or a chart already on the tab (R-M2, R-M7): folded.
+  const strips = (
+    <>
+      <div className="px-2 py-1.5"><PlainRead testId="models-vix-plain" read={readVixTerm(horizon.vol.vix, horizon.vol.termRatio)} /></div>
       {/* ── VIX + confidence strip ── */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/30 bg-black/40 px-3 py-1 font-mono text-[11px] text-muted-foreground">
         <span>VIX {horizon.vol.vix?.toFixed(2) ?? "—"} {fmtPct(horizon.vol.vixChangePct)}</span>
@@ -2195,13 +2153,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
 
     </>
   );
-  // Copy image leaves the audit's written-out working out of the view's picture (data-bc-image-skip): its levels are
-  // the chart's labelled lines, and the picture then reaches the chart within its height.
-  const audit = (
-          <div className="border-b border-border/30 p-3" data-bc-image-skip="">
-            <AuditBox horizon={horizon} />
-          </div>
-  );
   const chartTitle = chartTitleOf(horizon.horizon, horizon.targetIso ?? null, years, a.asOf * 1000);
   const chartTop = (
     <>
@@ -2212,7 +2163,23 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
                 : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touches} />}
     </>
   );
-  const chartRest = (
+  /**
+   * Everything below the chart that says a level, an odds figure or a method again (owner review of December 20, 2026,
+   * R-M2 and R-M7): the VIX strip, the audit, the level ladder, the scenario lines, the rule-of-thumb table and the rail.
+   * One tap, closed at first; it stays in the page, so the tab's checks and Copy for AI read it as before.
+   */
+  const working = (
+    <details data-testid="models-working" data-bc-image-skip="">
+      <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-[13px] text-foreground/90 underline-offset-2 hover:underline" data-testid="models-working-toggle">Every level, the odds and how they are worked out</summary>
+      {strips}
+      {audit}
+      <div className="flex flex-col gap-0 xl:flex-row">
+        <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest()}</div>
+        <RightRail horizon={horizon} />
+      </div>
+    </details>
+  );
+  function chartRest() { return (
     <>
               <LevelDerivationPanel
                 readTimes={{ chain: (horizon as any).chainAsOfMs ?? a.asOf * 1000, daily: fractal?.daily.asOfMs ?? null, areas: fractal?.areas.asOfMs ?? null, terms: fractal?.terms.asOfMs ?? null }}
@@ -2223,7 +2190,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
               <ScenarioLegend horizon={horizon} />
               <MMMatrixHeatmap horizon={horizon} />
     </>
-  );
+  ); }
   return (
     <div
       className="overflow-hidden rounded-lg border border-border bg-[#030712] text-foreground"
@@ -2232,7 +2199,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       {slots ? (
         <>
           {head}
-          {audit}
           {/* The Week view keeps its own element names; the 0DTE, Month and 3 Months boards use models-board-*. */}
           {/* The week board around the model's chart: the side cards beside the chart block from 1024 px, under it on
               a phone. The two columns end where the taller of them ends (the chart block and the side cards are about
@@ -2251,33 +2217,13 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           {/* The strip under the chart (VIX, VIX1D or the years context), full width. */}
           <div className="space-y-3 border-t border-border/30 p-3" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-below" : "models-board-below"}>{slots.below}</div>
           {/* The model's lower sections, full width again. */}
-          <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-rest" : "models-board-rest"}>
-            <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest}</div>
-            <RightRail horizon={horizon} />
-          </div>
+          <div className="border-t border-border/30" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-rest" : "models-board-rest"}>{working}</div>
         </>
       ) : (
         <>
       {head}
-      {/* ── Audit + chart + rail ── */}
-      <div className="flex flex-col gap-0 xl:flex-row">
-        {/* Left column: audit + chart + legend */}
-        <div className="flex flex-1 flex-col gap-0 overflow-hidden">
-          {/* Audit box */}
-          {audit}
-
-          {/* Chart */}
-          <div className="flex gap-0 overflow-hidden">
-            <div className="flex-1 min-w-0 p-3">
-              {chartTop}
-              {chartRest}
-            </div>
-          </div>
-        </div>
-
-        {/* Right rail */}
-        <RightRail horizon={horizon} />
-      </div>
+      <div className="min-w-0 p-3">{chartTop}</div>
+      <div className="border-t border-border/30">{working}</div>
         </>
       )}
 
@@ -2287,9 +2233,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <WeeklyTrajectoryPanel traj={horizon.weeklyTrajectory} symbol={symbol} />
         </ErrorBoundary>
       )}
-
-      {/* ── Bottom status strip ── */}
-      <StatusStrip horizon={horizon} />
     </div>
   );
 }
