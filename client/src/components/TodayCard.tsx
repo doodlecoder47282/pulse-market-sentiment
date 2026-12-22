@@ -22,6 +22,7 @@
  * view only when it failed or did not run (the fallback and with-volume chips stay), and the morning sheet and the
  * two links in the card's one Details.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
@@ -350,6 +351,15 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{read}</p>}
         </div>
 
+        {/* Which set the levels below belong to (owner review 2026-12-20, R-X1): the nearest expiry, the same map the
+            Models daily view and the level book read (server/sharedLevels.ts). The set's name alone: the state chip in
+            the header already gives the read's age, and this card's face is held to 60 words; the time with its full
+            date is the chip's tap. */}
+        {priced && (
+          <div className="flex" data-testid="today-set">
+            <LevelSetChip set="session" takenAtMs={m.chainAsOfMs ?? (Date.parse(m.asOf) || null)} state={m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale" : "ok"} expiry={m.expiry} nameOnly testId="today-set-chip" />
+          </div>
+        )}
         {priced && (checkInView || compareChip || unpricedChip) && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="today-chips">
             {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts): failed (amber) and

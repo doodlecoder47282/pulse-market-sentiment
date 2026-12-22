@@ -7,10 +7,10 @@
 // Critical for the TradingView engine, where our custom gamma overlay is
 // stripped away. This component preserves the GEX context regardless of engine.
 
-import { etTimeLabel } from "@shared/etTime";
 import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
@@ -174,12 +174,14 @@ export default function GammaContextBanner({
         <span className="ml-auto font-mono text-[11px] text-muted-foreground">
           Spot{" "}
           <span className="text-foreground">{spot.toFixed(2)}</span>
-          {asOfToMs(asOf) != null && (
-            <> · chain as of {etTimeLabel(asOfToMs(asOf)!)}</>
-          )}
         </span>
       </div>
 
+      {/* Which set these four levels belong to and when it was taken (owner review 2026-12-20, R-X1, R-C3): every
+          expiry within 45 days, the same read the pivot magnets name "45-day". */}
+      <div className="flex" data-testid="gamma-banner-set">
+        <LevelSetChip set="month45" takenAtMs={asOfToMs(asOf)} testId="gamma-banner-set-chip" />
+      </div>
       <div className="flex flex-wrap gap-2">
         <LevelPill
           id="call-wall"

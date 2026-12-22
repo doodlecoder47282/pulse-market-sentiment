@@ -1313,7 +1313,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // Gamma levels extractor — SPY/SPX uses the live snapshot, all other optionable
   // tickers fall through to the per-ticker Schwab chain builder via tickerAlpha.
-  app.get("/api/gamma-levels", async (req, res) => {
+  app.get("/api/gamma-levels", internalRoute("/api/gamma-levels", async (req: ExRequest, res: ExResponse) => {
     try {
       const symbol = String(req.query.symbol || "SPY").trim().toUpperCase();
       // shared/chartLevels.ts: the S&P 500 index is not answered with SPY-scale
@@ -1375,6 +1375,27 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to fetch gamma levels" });
+    }
+  }));
+
+  // THE LEVEL BOOK (server/levelBook.ts, shared/levelBook.ts; owner review 2026-12-20, R-X1): every named level once,
+  // with its plain name, its basis, its set and the time the set was taken. It computes nothing: each set is the reply
+  // a tab already reads. A set that cannot be read is "not read" with the reason, so the route answers 200.
+  app.get("/api/level-book", async (req, res) => {
+    try {
+      const { buildLevelBook, levelBookSymbol } = await import("./levelBook");
+      const symbol = levelBookSymbol(req.query.symbol ?? "$SPX");
+      if (!symbol) return res.status(400).json({ message: "symbol must be 1 to 10 characters: letters, digits, dot or dash" });
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await buildLevelBook(symbol, Date.now(), {
+        vix: async () => {
+          const snap = await getOrBuild(false);
+          return { data: { vix: snap.vol?.vix?.value ?? null, vvix: snap.vol?.vvix?.value ?? null, stale: snap.vol?.vix?.stale === true || snap.vol?.vvix?.stale === true, readAtMs: snap.capturedAt ?? null }, reason: null };
+        },
+      }));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to build the level book" });
     }
   });
 
