@@ -32,6 +32,7 @@
 // `level.kind × status`, formatted with neighbor prices when needed.
 
 import { recordPrediction } from "./calibration";
+import { viewOdds } from "../shared/viewOdds";
 import { chainAbove, chainBelow, playbookCopy } from "./levelPlaybook";
 import { computeRealtimeTargets } from "./realtimeTargets";
 import { dexSlopeSignFromAudit } from "@shared/gammaRegime";
@@ -274,7 +275,9 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
 
   const spot = daily.spot ?? 0;
   const audit = daily.audit ?? {};
-  const sp = audit.scenarioProb ?? { bull: 0, base: 0, bear: 0 };
+  // Null: not read (shared/viewOdds.ts, the site's one rule); each line then prints no percent and nothing is recorded.
+  const odds = viewOdds(audit), sp = odds.probs;
+  const oddsPct = (k: "bull" | "base" | "bear") => (sp ? `${sp[k]}%` : "n/r");
   const st = audit.scenarioTargets ?? { bull: spot, base: spot, bear: spot, oneDayEM: spot * 0.005 };
   // Sign of the dealer delta-exposure slope. A sign only (the old "DFI +499 (BULLISH)" was this sign at a display ceiling).
   const dexSlope = dexSlopeSignFromAudit(audit);
@@ -515,9 +518,10 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
 
   const close =
     `CLOSE TARGETS\n` +
-    `  BULL ${pad(String(sp.bull) + "%", 4)}  →  ~${fmt0(liveTargets.bull)}  (eod ~${fmt0(st.bull)})\n` +
-    `  BASE ${pad(String(sp.base) + "%", 4)}  →  ~${fmt0(liveTargets.base)}\n` +
-    `  BEAR ${pad(String(sp.bear) + "%", 4)}  →  ~${fmt0(liveTargets.bear)}  (eod ~${fmt0(st.bear)})` +
+    `  BULL ${pad(oddsPct("bull"), 4)}  →  ~${fmt0(liveTargets.bull)}  (eod ~${fmt0(st.bull)})\n` +
+    `  BASE ${pad(oddsPct("base"), 4)}  →  ~${fmt0(liveTargets.base)}\n` +
+    `  BEAR ${pad(oddsPct("bear"), 4)}  →  ~${fmt0(liveTargets.bear)}  (eod ~${fmt0(st.bear)})` +
+    (sp ? "" : `\n  n/r: odds not read, ${odds.why}`) +
     liveDiagLine;
 
   const rangeProse = (() => {
@@ -854,16 +858,16 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
       10,
     );
     const isDailySlot = etHour === 9 && etMin === 30;
-    recordPrediction({
+    if (sp) recordPrediction({
       date: etDate,
       capturedAt: Math.floor(Date.now() / 1000),
       spot,
       targetBull: st.bull as number,
       targetBase: st.base as number,
       targetBear: st.bear as number,
-      probBull: (sp.bull as number) / 100,
-      probBase: (sp.base as number) / 100,
-      probBear: (sp.bear as number) / 100,
+      probBull: sp.bull / 100,
+      probBase: sp.base / 100,
+      probBear: sp.bear / 100,
       oneDayEm: oneDayEM,
       source: isDailySlot ? "daily" : "halfhour",
       probSource: typeof audit.scenarioProbSource === "string" ? audit.scenarioProbSource : null,

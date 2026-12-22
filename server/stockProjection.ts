@@ -111,6 +111,8 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   if (hit && nowMs - hit.at < 60_000) return hit.value;
   const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, gamma: null, earnings: null, record: null });
 
+  // Its options are priced on VIX futures: a spread around the VIX now is not what they price (shared/pricedPaths.ts reads it).
+  if (key === "$VIX") return off("VIX options are priced on VIX futures, not on the VIX now; its paths come from each expiry's own prices");
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
   catch (e: any) { return off(String(e?.reason ?? e?.message ?? "the projection could not be built just now")); }

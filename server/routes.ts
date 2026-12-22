@@ -1625,6 +1625,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // Upper, Base and Lower paths from option prices for SPX, SPY, QQQ, IWM, NDX and VIX (server/pricedPaths.ts).
+  app.get("/api/priced-paths", async (_req, res) => {
+    try {
+      const { buildPricedPaths } = await import("./pricedPaths");
+      res.json(await buildPricedPaths());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the priced paths" });
+    }
+  });
+
   // The play card's record: saves the first in-session plan of the day and grades it after the close.
   app.get("/api/ticker-play-record", async (req, res) => {
     try {
@@ -6651,7 +6662,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
           const m: any = await internalJson("/api/models?symbol=SPX"); // in-process (internalApi.ts)
           const d = m?.horizons?.daily;
           if (d) {
-            const sp = d.audit?.scenarioProb ?? null;
+            const { viewOdds } = await import("../shared/viewOdds");
+            const sp = viewOdds(d.audit).probs; // odds the site does not show are missing here too
             const st = d.audit?.scenarioTargets ?? null;
             if (spot == null) spot = d.spot ?? undefined;
             // Missing odds stay missing (400 below), never read as 0%.

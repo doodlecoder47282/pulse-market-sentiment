@@ -107,7 +107,7 @@ export interface CardImageEntry { id: string; title: string; inner: boolean; sou
  * The stack toolbar's "Image" button and its list. The list is read from the page when it opens (the cards drawn now,
  * and the cards inside each that carry their own name), so it costs nothing until it is opened.
  */
-export function CardImageMenu({ tab, entries, toolClass, portal = false }: { tab: string; entries: (self: HTMLElement | null) => CardImageEntry[]; toolClass: string;
+export function CardImageMenu({ tab, entries, toolClass, portal = false, label = "Image" }: { tab: string; /** The button's word where the tab has a picture of its own beside it. */ label?: string; entries: (self: HTMLElement | null) => CardImageEntry[]; toolClass: string;
   /** Drawn on the page's top layer (fixed, under the button): for a button inside a card, whose later cards would paint over the list. */
   portal?: boolean }) {
   const { run, busy, said, shown, close } = useCardImage();
@@ -150,7 +150,7 @@ export function CardImageMenu({ tab, entries, toolClass, portal = false }: { tab
         title="Copy a card as an image" aria-label="Copy a card as an image"
         className={`${toolClass} border-border/60 text-muted-foreground hover:border-border hover:text-foreground`}>
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-        Image
+        {label}
       </button>
       {list && (!portal || at) && wrapPortal(portal, (
         <div ref={menu} onKeyDown={keys} role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`} data-bc-image-skip=""

@@ -1,14 +1,20 @@
-// A ticker's projection on the Models tab: the stock's own priced bands, three paths tied to the market,
-// and its gamma map's levels, in one chart (build list P1 to P3, docs/MASTER_FIX_LIST.md).
-// Everything shown is computed on the server (server/stockProjection.ts, shared/stockProjection.ts);
-// this file only draws it.
+// client/src/components/StockProjectionCard.tsx
+//
+// Priced paths on the Models tab (owner review of Sunday, December 20, 2026, R-M3): Upper, Base and Lower from option
+// prices for SPX, SPY, QQQ, IWM, NDX and VIX, read again through the session (server/pricedPaths.ts), beside today's
+// candles; and the same three for any ticker, from its own bands (server/stockProjection.ts). They were lines to the
+// ceiling, the turning point and the floor. The market link, the levels, the record and the notes are in the Details.
+// Everything shown is computed on the server or in shared/; this file only draws it.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { nextAskMs } from "@shared/retrySoon";
+import { livePoll } from "@/lib/pollInterval";
+import PricedPathsChart, { type TapeCandle } from "@/components/PricedPathsChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
+import { PATHS_LINE, PATH_HOLD_MS, PATH_SYMBOLS, figureMark, marksFromBands, notReadPath, pathPct, pathPx, type PricedPath, type PricedPathsReply } from "@shared/pricedPaths";
 import { projectionHeadlines } from "@shared/projectionHeadlines";
 import QuickDetails from "@/components/QuickDetails";
 
@@ -26,84 +32,51 @@ interface Resp {
   record?: { ticker: string; all: string } | null;
 }
 
-const PRESETS = ["NVDA", "TSLA", "AAPL", "SNDK", "QQQ", "IWM"];
-const W = 760, H = 320, L = 56, R = 132, T = 16, B = 34;
+const isSix = (name: string) => PATH_SYMBOLS.find((s) => s.name === name) ?? null;
 
-function Chart({ d }: { d: Resp }) {
-  const spot = d.spot as number;
-  const n = d.bands[d.bands.length - 1].day;
-  const inView = d.levels.filter((l) => Math.abs(l.price / spot - 1) < 0.35);
-  const ys = [spot, ...d.bands.flatMap((b) => [b.q10, b.q90]), ...d.paths.flatMap((p) => [p.strong, p.weak]), ...inView.map((l) => l.price)];
-  const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * 0.06 || spot * 0.01;
-  const y = (v: number) => T + (H - T - B) * (1 - (v - (lo - pad)) / (hi - lo + 2 * pad));
-  const x = (day: number) => L + ((W - L - R) * day) / n;
-  const fx = (v: number) => (spot >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v.toFixed(2));
-  const area = (up: (b: Band) => number, dn: (b: Band) => number) =>
-    `M ${x(0)} ${y(spot)} ` + d.bands.map((b) => `L ${x(b.day)} ${y(up(b))}`).join(" ") + " " + [...d.bands].reverse().map((b) => `L ${x(b.day)} ${y(dn(b))}`).join(" ") + " Z";
-  const line = (get: (p: PathPoint) => number) => `M ${x(0)} ${y(spot)} ` + d.paths.map((p) => `L ${x(p.day)} ${y(get(p))}`).join(" ");
-  const last = d.paths[d.paths.length - 1];
-  const tone = (end: number) => (end >= spot ? { fill: "fill-emerald-300", stroke: "stroke-emerald-300" } : { fill: "fill-rose-300", stroke: "stroke-rose-300" });
-  const ticks = [lo, (lo + hi) / 2, hi];
-  // Right-edge labels are kept from sitting on each other: sorted by height and pushed apart to 13px.
-  const labels: Array<{ at: number; text: string; cls: string }> = [
-    // The number is this stock's price under that market outcome; the colour follows where the STOCK ends
-    // (above or below today's price), so a stock that moves against the market is not coloured backwards.
-    ...(last ? [
-      { at: y(last.strong), text: `if ${d.market} strong: ${fx(last.strong)}`, cls: tone(last.strong).fill },
-      { at: y(last.weak), text: `if ${d.market} weak: ${fx(last.weak)}`, cls: tone(last.weak).fill },
-    ] : []),
-    ...inView.map((l) => ({ at: y(l.price), text: `${l.name} ${fx(l.price)}`, cls: "fill-amber-200" })),
-  ].sort((a, b) => a.at - b.at);
-  for (let k = 1; k < labels.length; k++) if (labels[k].at - labels[k - 1].at < 13) labels[k].at = labels[k - 1].at + 13;
-  // Kept inside the plot: if the push ran past the bottom, the whole stack is lifted by the overshoot.
-  const over = labels.length ? labels[labels.length - 1].at - (H - B - 4) : 0;
-  if (over > 0) for (const l of labels) l.at = Math.max(T + 6, l.at - over);
-  const day5 = d.bands.find((b) => b.day === d.figuresDay);
+/** One of the six: its price and its three marks a week of sessions out. Tapping it draws it. */
+function PathTile({ p, on, pick }: { p: PricedPath; on: boolean; pick: () => void }) {
+  const m = p.state === "ok" ? figureMark(p.marks) : null;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="bc-chart w-full 3xl:max-w-4xl" role="img" data-testid="stock-projection-chart"
-      aria-label={`${d.symbol} over the next ${n} sessions: the range its own options price${d.paths.length ? `, and three paths tied to ${d.market}` : ""}${inView.length ? `, with ${inView.map((l) => l.name).join(", ")} marked` : ""}`}>
-      {ticks.map((t, k) => (
-        <g key={k}>
-          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="stroke-border/40" strokeWidth={1} />
-          <text x={L - 6} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground font-mono text-[11px]">{fx(t)}</text>
-        </g>
-      ))}
-      <path d={area((b) => b.q90, (b) => b.q10)} className="fill-sky-400/10" />
-      <path d={area((b) => b.q75, (b) => b.q25)} className="fill-sky-400/20" />
-      <line x1={x(0)} x2={x(n)} y1={y(spot)} y2={y(spot)} className="stroke-foreground/40" strokeWidth={1} strokeDasharray="2 4" />
-      {inView.map((l) => <line key={l.name} x1={L} x2={W - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/60" strokeWidth={1} strokeDasharray="6 4" />)}
-      {d.paths.length > 0 && (
-        <>
-          <path d={line((p) => p.strong)} className={tone(last.strong).stroke} strokeWidth={2} fill="none" />
-          <path d={line((p) => p.middle)} className="stroke-foreground/70" strokeWidth={1.5} fill="none" />
-          <path d={line((p) => p.weak)} className={tone(last.weak).stroke} strokeWidth={2} fill="none" strokeDasharray="7 4" />
-        </>
-      )}
-      <circle cx={x(0)} cy={y(spot)} r={4} className="fill-foreground" />
-      <text x={x(0) + 8} y={y(spot) - 8} className="fill-foreground font-mono text-[12px]">{fx(spot)}</text>
-      {labels.map((l, k) => <text key={k} x={W - R + 8} y={l.at + 4} className={`${l.cls} text-[11px]`}>{l.text}</text>)}
-      {day5 && <line x1={x(day5.day)} x2={x(day5.day)} y1={T} y2={H - B} className="stroke-border/60" strokeWidth={1} />}
-      {d.bands.filter((b) => b.day === 1 || b.day === d.figuresDay || b.day === n).map((b) => (
-        <text key={b.day} x={x(b.day)} y={H - 12} textAnchor="middle" className="fill-muted-foreground text-[11px]">{fullDate(b.date)}</text>
-      ))}
-      <text x={x(0)} y={H - 12} textAnchor="middle" className="fill-muted-foreground text-[11px]">now</text>
-      {/* The session whose close first shows the earnings report (build list P4). */}
-      {d.earnings?.day != null && d.earnings.day >= 1 && d.earnings.day <= n && (
-        <g data-testid="stock-projection-earnings-mark">
-          <line x1={x(d.earnings.day)} x2={x(d.earnings.day)} y1={T} y2={H - B} className="stroke-amber-300/70" strokeDasharray="3 3" strokeWidth={1} />
-          <text x={x(d.earnings.day)} y={T + 9} textAnchor="middle" className="fill-amber-300 text-[10px]">earnings</text>
-        </g>
-      )}
-    </svg>
+    <button type="button" onClick={pick} aria-pressed={on} data-testid={`stock-projection-preset-${p.name}`} data-state={p.state} data-word-budget="data"
+      className={`min-h-[44px] rounded-xl border p-2.5 text-left transition-colors ${on ? "border-sky-400/60 bg-sky-400/10" : "border-border/50 bg-background/30 hover:border-border"}`}>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] font-semibold text-foreground">{p.name}</span>
+        {p.spot != null && <span className="font-mono text-[13px] tabular-nums text-foreground">{pathPx(p.spot, p.spot)}</span>}
+      </span>
+      {m && p.spot != null ? (
+        <span className="mt-1.5 block space-y-0.5 text-[12px] leading-snug">
+          {([["Upper", m.upper, "text-emerald-300"], ["Base", m.base, "text-foreground/90"], ["Lower", m.lower, "text-rose-300"]] as const).map(([t, v, c]) => (
+            <span key={t} className="flex justify-between gap-2"><span className="text-muted-foreground">{t}</span><span className={`font-mono tabular-nums ${c}`}>{pathPx(v, p.spot as number)}</span></span>
+          ))}
+        </span>
+      ) : <span className="mt-1.5 block text-[12px] leading-snug text-amber-200/90">{p.reason === "being read now" ? "reading…" : "not read"}</span>}
+    </button>
   );
 }
 
 export default function StockProjectionCard() {
-  const [symbol, setSymbol] = useState("NVDA");
+  const [symbol, setSymbol] = useState("SPX");
   const [draft, setDraft] = useState("");
+  const six = isSix(symbol);
+  const pathsQ = useQuery<PricedPathsReply>({
+    queryKey: ["/api/priced-paths"],
+    queryFn: async () => (await apiRequest("GET", "/api/priced-paths")).json(),
+    // Asked again soon while the first read is still coming in, then at the server's own pace.
+    refetchInterval: (q) => ((q.state.data as PricedPathsReply | undefined)?.paths.some((p) => p.reason === "being read now") ? 5_000 : livePoll(PATH_HOLD_MS)()),
+    staleTime: 60_000,
+  });
+  // Today's candles for the symbol drawn: the chart's own shared read (SPX is the tape the model view already reads).
+  const tapeSym = six?.candles ?? symbol;
+  const tapeQ = useQuery<{ candles?: TapeCandle[]; lastSession?: boolean }>({
+    queryKey: ["/api/ohlc", tapeSym, "1D", "5m"],
+    queryFn: async () => (await apiRequest("GET", `/api/ohlc?symbol=${encodeURIComponent(tapeSym)}&tf=1D&interval=5m`)).json(),
+    refetchInterval: livePoll(60_000), staleTime: 30_000,
+  });
   const q = useQuery<Resp>({
     queryKey: ["/api/stock-projection", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/stock-projection?symbol=${encodeURIComponent(symbol)}`)).json(),
+    enabled: symbol !== "VIX",
     refetchInterval: (query) => {
       const failed = query.state.status === "error";
       const data = query.state.data as Resp | undefined;
@@ -111,92 +84,68 @@ export default function StockProjectionCard() {
     },
     staleTime: 60_000, retry: false,
   });
-  const d = q.data;
-  // One short line per extra reading; each full sentence, with how it is worked out, is behind the tap under the chart.
-  const heads = d && d.state === "ok" ? projectionHeadlines(d) : [];
-  const go = (s: string) => { const c = s.trim().toUpperCase().replace(/[^A-Z0-9.$^/-]/g, ""); if (c) { setSymbol(c); setDraft(""); } };
+  const d = q.data?.state === "ok" ? q.data : null;
+  const paths = pathsQ.data?.paths ?? PATH_SYMBOLS.map((s) => notReadPath(s.name, pathsQ.isError ? "the read failed; it is asked again by itself" : "being read now"));
+  // The path drawn: one of the six, else the ticker's own bands.
+  const shown = useMemo<PricedPath | null>(() => {
+    if (six) return paths.find((p) => p.name === six.name) ?? null;
+    if (!d || d.spot == null) return null;
+    if (d.priceIsLastClose) return notReadPath(d.symbol, "it has no usable option chain, so no path is priced", d.spot);
+    return { name: d.symbol, state: "ok", reason: null, spot: d.spot, priceAsOfMs: d.priceAsOfMs, stale: false, marks: marksFromBands(d.bands), from: "each session's option volatility" };
+  }, [six, paths, d]);
+  const heads = d ? projectionHeadlines(d) : [];
+  const go = (s: string) => { const c = s.trim().toUpperCase().replace(/[^A-Z0-9.$^/-]/g, ""); if (c) { setSymbol(isSix(c.replace(/^[$^]/, "")) ? c.replace(/^[$^]/, "") : c); setDraft(""); } };
+  const m = shown?.state === "ok" ? figureMark(shown.marks) : null;
+  const spot = shown?.spot ?? null;
+  const why = shown?.state === "not_read" ? shown.reason : !six && !q.isLoading && !d ? q.data?.reason ?? (/^50[234]/.test(String((q.error as any)?.message ?? "")) ? "the server is busy; it is asked again by itself" : "the read failed; it is asked again by itself") : null;
+  const reading = !shown ? !why : shown.reason === "being read now";
   return (
-    <section className="rounded-2xl border border-border/50 bg-card/60 p-4 sm:p-5" data-testid="stock-projection" aria-label="Projection for any ticker">
+    <section className="rounded-2xl border border-border/50 bg-card/60 p-4 sm:p-5" data-testid="stock-projection" data-symbol={symbol} data-state={reading ? "loading" : m ? "ok" : "not_read"} aria-label="Priced paths">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Projection · {d?.symbol ?? symbol}</h2>
-          <p className="text-[12px] text-muted-foreground">any ticker, next 10 sessions: the range its own options price, and where its link to the market would take it</p>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">Priced paths · {symbol}</h2>
+          <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-line">{PATHS_LINE}</p>
         </div>
-        <form className="flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); go(draft); }}>
-          {PRESETS.map((p) => (
-            <button key={p} type="button" onClick={() => go(p)} data-testid={`stock-projection-preset-${p}`}
-              className={`min-h-[44px] rounded-lg border px-2.5 text-[12px] lg:min-h-0 lg:py-1 ${symbol === p ? "border-sky-400/60 bg-sky-400/10 text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>{p}</button>
-          ))}
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="ticker" aria-label="Ticker to project" data-testid="stock-projection-symbol"
-            className="min-h-[44px] w-24 rounded-lg border border-border/60 bg-background/60 px-2 font-mono text-sm uppercase text-foreground lg:min-h-0 lg:py-1" />
-          <button type="submit" data-testid="stock-projection-go" className="min-h-[44px] rounded-lg border border-border/60 px-3 text-[12px] text-foreground lg:min-h-0 lg:py-1">show</button>
+        <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); go(draft); }}>
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Any ticker" aria-label="Ticker to draw" data-testid="stock-projection-symbol"
+            className="min-h-[44px] w-28 rounded-lg border border-border/60 bg-background/60 px-2 text-sm uppercase text-foreground placeholder:normal-case lg:min-h-0 lg:py-1" />
+          <button type="submit" data-testid="stock-projection-go" className="min-h-[44px] rounded-lg border border-border/60 px-3 text-[12px] text-foreground lg:min-h-0 lg:py-1.5">Show</button>
         </form>
       </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="stock-projection-six">
+        {paths.map((p) => <PathTile key={p.name} p={p} on={symbol === p.name} pick={() => setSymbol(p.name)} />)}
+      </div>
 
-      {q.isLoading ? <p className="mt-4 text-sm text-muted-foreground" data-testid="stock-projection-loading">Building the projection for {symbol}…</p>
-        : !d || d.state !== "ok" || d.spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">No projection for {symbol} just now: {d?.reason ?? (/^50[234]/.test(String((q.error as any)?.message ?? "")) ? "the server is restarting; it is usually back within a minute" : (q.error as any)?.message) ?? "the request did not come back"}.</p>
+      {reading ? <p className="mt-4 text-sm text-muted-foreground" data-testid="stock-projection-loading">Reading {symbol}…</p>
+        : !m || !shown || spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">{symbol} not read: {why ?? "no price or no paths came back"}.</p>
         : (
           <div className="mt-3 space-y-3">
-            <p className="text-sm leading-relaxed text-foreground" data-testid="stock-projection-sentence">
-              {d.figures ? (d.priceIsLastClose
-                ? <>{d.symbol} has no usable option chain, so its range is sized from its last 30 sessions of movement: over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`}, {d.figures.range.split(" in ")[0]}, from its last close.</>
-                : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0].replace(" to ", " and ")}.</>) : null}
-              {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
-            </p>
-            {heads.length ? (
-              <ul className="space-y-0.5 text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="stock-projection-headlines">
-                {heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`} className={h.key === "earnings" ? "text-amber-200/90" : undefined}>{h.text}</li>)}
-              </ul>
-            ) : null}
-            {/* From 1920 px the chart (with its key) and the three figures sit side by side: the chart stops at 896 px,
-                where its labels keep their size, and the figures take the rest of the card, one over the other. */}
-            <div className="space-y-3 wide:grid wide:grid-cols-[minmax(0,56rem)_minmax(0,1fr)] wide:items-center wide:gap-x-8 wide:space-y-0" data-testid="stock-projection-picture">
-            <div className="space-y-3">
-            <Chart d={d} />
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
-              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>
-              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/10 align-middle ring-1 ring-sky-400/20" />middle 80%</span>
-              {d.paths.length > 0 && <><span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground align-middle" />solid: if {d.market} finishes strong</span>
-                <span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground/60 align-middle" />thin: if {d.market} finishes in the middle</span>
-                <span><span className="mr-1 inline-block h-0 w-4 border-t-2 border-dashed border-foreground align-middle" />dashed: if {d.market} finishes weak</span>
-                <span>green ends above today's price, red below</span></>}
-              {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-300 align-middle" />gamma map levels (a model)</span>}
-            </div>
-            </div>
-            {d.figures && (
-              <div className="grid gap-2 sm:grid-cols-3 wide:grid-cols-1 wide:gap-3" data-testid="stock-projection-figures">
-                {[["The range", d.figures.range], [`If ${d.market} is strong`, d.figures.strong], [`If ${d.market} is weak`, d.figures.weak]].map(([label, text]) => (
-                  <div key={label} className="rounded-xl border border-border/50 bg-background/40 p-3">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
-                    <div className="mt-1 text-sm leading-snug text-foreground">{text}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-            </div>
-            {(d.sector || d.sides || d.gamma || d.earnings) ? (
-              <QuickDetails id="stock-projection-detail" startClosed label="how each of those lines is worked out, and its limits">
-                {/* From 1920 px the notes sit side by side, each in a short line. */}
-                <div className="space-y-2 wide:grid wide:grid-cols-3 wide:gap-x-6 wide:gap-y-2 wide:space-y-0">
-                  {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
-                  {d.sector ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sector"><span className="text-foreground">Against its sector fund.</span> {d.sector.line}</p> : null}
-                  {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
-                  {d.gamma ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-gamma"><span className="text-foreground">Option positioning, sized to this stock.</span> {d.gamma.line}</p> : null}
-                </div>
-              </QuickDetails>
-            ) : null}
-            {d.record && (
-              <div className="space-y-1 text-[12px] text-muted-foreground" data-testid="stock-projection-record">
-                <p>{d.record.ticker}</p>
-                <p>{d.record.all}</p>
-              </div>
-            )}
-            <details className="text-[12px] text-muted-foreground" data-testid="stock-projection-notes">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not · width from {d.widthFrom} · price {d.priceIsLastClose ? "is the last daily close" : `read ${etTimeLabel(d.priceAsOfMs ?? d.asOfMs)}`}</summary>
-              {d.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}
-            </details>
+            {/* The three figures are on the symbol's tile and at the paths' ends: they are not repeated beside the chart. */}
+            <div data-testid="stock-projection-picture"><PricedPathsChart name={shown.name} spot={spot} marks={shown.marks} candles={tapeQ.data?.candles ?? []} levels={d?.levels ?? []} earningsDay={d?.earnings?.day ?? null} /></div>
+            <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-read">{six ? "The tile shows " : `Upper ${pathPx(m.upper, spot)} (${pathPct(m.upper, spot)}), Lower ${pathPx(m.lower, spot)} (${pathPct(m.lower, spot)}) for `}{fullDate(m.date)} · read {etTimeLabel(shown.priceAsOfMs ?? Date.now())}{shown.stale ? " (an older read)" : ""}{tapeQ.data?.candles?.length ? "" : " · candles not read"}</p>
           </div>
         )}
+      <div className="mt-3">
+        <QuickDetails id="stock-projection-detail" startClosed label="how the paths are priced, the market link, the levels and the record">
+          <div className="space-y-2 text-[12px] leading-snug text-muted-foreground 3xl:max-w-[96ch]" data-testid="stock-projection-notes">
+            <p>Each path marks one point of the option-priced distribution of the close: a quarter of it is above Upper, a quarter below Lower, half below Base. The lighter band is the middle 80%. Nothing is trained and nothing is a forecast.</p>
+            <p>{symbol === "VIX"
+              ? "VIX options are priced on VIX futures and settle at the open of their last day, so each mark is read from one expiry's own prices, and Base bends to that expiry's middle."
+              : "The width at each session's close is the symbol's own at-the-money option volatility for that date, with fatter ends than a bell curve. Base is flat because the middle is set at the price now: options do not say a direction."}</p>
+            {paths.filter((p) => p.state !== "ok").map((p) => <p key={p.name} data-testid={`stock-projection-why-${p.name}`}>{p.name}: {p.reason === "being read now" ? p.reason : `not read, ${p.reason}`}.</p>)}
+            {d && heads.length > 0 && <ul className="space-y-0.5" data-testid="stock-projection-headlines">{heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`}>{h.text}</li>)}</ul>}
+            {d?.levels.length ? <p data-testid="stock-projection-levels">Levels from the gamma map, a model of option positioning: {d.levels.map((l) => `${l.name} ${pathPx(l.price, d.spot as number)}`).join(", ")}.</p> : null}
+            {d?.beta ? <p>{d.beta.line}</p> : d?.betaWhy ? <p>No market link is given: {d.betaWhy}.</p> : null}
+            {d?.figures && d.paths.length > 0 && <p data-testid="stock-projection-link">Its usual link to {d.market}, over {d.figuresDay} sessions. If {d.market} finishes strong: {d.figures.strong}. If {d.market} finishes weak: {d.figures.weak}. The link does not say either is likely.</p>}
+            {d?.earnings && <p className="text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
+            {d?.sector ? <p data-testid="stock-projection-sector"><span className="text-foreground">Against its sector fund.</span> {d.sector.line}</p> : null}
+            {d?.sides ? <p data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}</p> : null}
+            {d?.gamma ? <p data-testid="stock-projection-gamma"><span className="text-foreground">Option positioning, sized to this stock.</span> {d.gamma.line}</p> : null}
+            {d?.record && <div className="space-y-1" data-testid="stock-projection-record"><p>{d.record.ticker}</p><p>{d.record.all}</p></div>}
+            <p data-testid="stock-projection-cost">{pathsQ.data?.cost}{pathsQ.data?.putOff ? " The next read is put off for the screens." : ""}</p>
+          </div>
+        </QuickDetails>
+      </div>
     </section>
   );
 }

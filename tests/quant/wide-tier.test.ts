@@ -119,11 +119,10 @@ test("on the wide tier each card is composed for the width: figures beside their
   assert.match(today, /\$\{sn\.shown\.length > 0 \? "wide:grid-cols-2 wide:items-stretch ultra:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]" : "wide:grid-cols-1 wide:items-start"\}`\} data-testid="today-levels"/);
   assert.match(today, /bc-card bc-rest \$\{sn\.shown\.length > 0 \? "wide:justify-center ultra:grid ultra:grid-cols-2 ultra:content-center /);
   assert.match(today, /: "wide:grid wide:grid-cols-3 wide:gap-x-10/, "SNIPR with no level: the levels three across under it (review of #380)");
-  // The projection: the chart (896 px) with the three figures beside it; its detail in three columns.
+  // The projection: the chart is drawn at the card's own width at every size (its words never scale), the six symbols across.
   const proj = src("client/src/components/StockProjectionCard.tsx");
-  assert.match(proj, /wide:grid wide:grid-cols-\[minmax\(0,56rem\)_minmax\(0,1fr\)\][^"]*" data-testid="stock-projection-picture"/);
-  assert.match(proj, /className="grid gap-2 sm:grid-cols-3 wide:grid-cols-1 wide:gap-3" data-testid="stock-projection-figures"/);
-  assert.match(proj, /<div className="space-y-2 wide:grid wide:grid-cols-3 wide:gap-x-6 wide:gap-y-2 wide:space-y-0">/);
+  assert.match(proj, /grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="stock-projection-six"/);
+  assert.match(src("client/src/components/PricedPathsChart.tsx"), /new ResizeObserver\(read\)/);
   // The releases: the table at the left, the four summaries beside it, and no scroll edge where nothing scrolls.
   const ev = src("client/src/components/EventReplayCard.tsx");
   assert.match(ev, /wide:grid wide:grid-cols-\[minmax\(0,72rem\)_minmax\(0,1fr\)\]/);
@@ -147,7 +146,6 @@ test("on the wide tier each card is composed for the width: figures beside their
   // Notes: the Models chart's in two or three columns, never a paragraph split between two.
   assert.match(src("client/src/components/models/ModelPathChart.tsx"), /wide:columns-2 wide:gap-x-8 ultra:columns-3 wide:\[&>\*\]:break-inside-avoid" data-testid="batcave-chart-legend"/);
   // Charts drawn as a picture stop at 896 px (labels under 20 px; Part W4 gates it), and their frame stops with them.
-  assert.match(proj, /className="bc-chart w-full 3xl:max-w-4xl"/);
   for (const f of ["client/src/components/models/MultiDayCone.tsx", "client/src/components/models/PivotProjection.tsx"]) {
     assert.match(src(f), /className="block w-full max-w-full 3xl:max-w-4xl"/, f);
     assert.match(src(f), /<div className="hscroll-contain rounded border border-border\/40 bg-black\/40 3xl:mx-auto 3xl:max-w-4xl">/, f);

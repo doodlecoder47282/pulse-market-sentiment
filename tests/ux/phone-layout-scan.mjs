@@ -561,7 +561,8 @@ if (PARTS.has("A2")) try {
       legendGap: (document.querySelector('[data-testid="batcave-chart-legend"]')?.textContent || "").replace(/\s+/g, " ").match(/It is priced to the [^.]*expiry, \d+ days? (before|after) the chart's last date \([^)]*\)\./)?.[0] ?? "",
       overflowX: document.documentElement.scrollWidth > innerWidth };
   });
-  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  // textContent, not innerText: the footnote sits inside the closed "Every level, the odds" block, which innerText skips.
+  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().textContent().catch(() => "")).replace(/\s+/g, " ");
   const noteGap = (note.match(/The chart runs to [^.]+\. The move is priced to [^:]+: \d+ days? (before|after) the chart's last date\. It is the move to that expiry, not to the end of the chart\./) || [""])[0];
   // The picture, then a check that the chart area in it is drawn: the plot, the lines and the names light up
   // pixels; the black picture of 2026-12-07 had none. The chart is the first 460 px of the block on a phone.
@@ -2382,6 +2383,74 @@ if (PARTS.has("D")) for (const width of [390, 820, 1280]) {
       if (!ok) failed = true;
     }
   } catch (e) { failed = true; console.log(`FAIL models cards keep their room at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+
+// The priced paths card (owner review, R-M3; server/pricedPaths.ts): the six symbols, each read or "not read" with why in
+// the Details; the chart with today's candles and the three paths' ends apart and inside the card; at most 40 words on the
+// face; a tap draws another symbol. And the model view's repeats folded, with one set of odds or none (shared/viewOdds.ts).
+if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
+  const label = `models priced paths at ${width}px`;
+  const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : 1000 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 4000 }).catch(() => {});
+    await gotoTab(p, "models");
+    const card = p.locator('[data-testid="stock-projection"]').first();
+    await card.waitFor({ timeout: 60000 });
+    await card.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = (sym) => p.waitForFunction((s) => { const c = document.querySelector('[data-testid="stock-projection"]'); return c?.getAttribute("data-symbol") === s && c.getAttribute("data-state") !== "loading" && (c.getAttribute("data-state") !== "ok" || !!c.querySelector('[data-testid="stock-projection-chart"]')) && !/reading…/.test(c.querySelector('[data-testid="stock-projection-six"]')?.textContent || ""); }, sym, { timeout: 60000 }).catch(() => {});
+    const measure = () => p.evaluate(() => {
+      const c = document.querySelector('[data-testid="stock-projection"]'), cr = c.getBoundingClientRect();
+      const words = [];
+      const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue; words.push(n.textContent); }
+      const chart = c.querySelector('[data-testid="stock-projection-chart"]');
+      const texts = chart ? Array.from(chart.querySelectorAll("text")).map((t) => ({ t: t.textContent, r: t.getBoundingClientRect(), px: parseFloat(getComputedStyle(t).fontSize) })) : [];
+      const ends = texts.filter((x) => /^(Upper|Base|Lower)$/.test(x.t));
+      return { state: c.getAttribute("data-state"), text: words.join(" ").replace(/\s+/g, " ").trim(), candles: Number(chart?.getAttribute("data-candles") ?? 0), ends: ends.map((x) => x.t).join("/"),
+        endsApart: ends.every((x, i) => i === 0 || x.r.top - ends[i - 1].r.top >= 24), out: texts.filter((x) => x.r.right > cr.right + 0.5 || x.r.left < cr.left - 0.5).map((x) => x.t), small: texts.filter((x) => x.px < 11).length,
+        tiles: Array.from(c.querySelectorAll('[data-testid^="stock-projection-preset-"]')).map((t) => ({ n: t.getAttribute("data-testid").slice(24), s: t.getAttribute("data-state"), h: t.getBoundingClientRect().height })),
+        overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    await drawn("SPX");
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="stock-projection-chart"]')?.getAttribute("data-candles") ?? 0) > 0, null, { timeout: 20000 }).catch(() => {});
+    const a = await measure();
+    await shoot(p, card, `${OUT}/42-models-priced-paths-${width}.png`).catch(() => {});
+    await p.locator('[data-testid="stock-projection-preset-VIX"]').click({ timeout: 5000 });
+    await drawn("VIX");
+    const v = await measure();
+    await shoot(p, card, `${OUT}/42-models-priced-paths-vix-${width}.png`).catch(() => {});
+    const vixWhy = v.state === "ok" || /VIX not read: \S/.test(v.text);
+    const bad = [];
+    if (a.tiles.map((t) => t.n).join() !== "SPX,SPY,QQQ,IWM,NDX,VIX") bad.push(`tiles ${a.tiles.map((t) => t.n).join()}`);
+    if (a.tiles.some((t) => t.n !== "VIX" && t.s !== "ok")) bad.push(`not read: ${a.tiles.filter((t) => t.s !== "ok").map((t) => t.n).join()}`);
+    if (a.tiles.some((t) => t.h < 44)) bad.push("a tile under 44 px");
+    if (a.state !== "ok" || a.ends !== "Upper/Base/Lower" || !a.endsApart || a.candles < 1) bad.push(`chart ${a.state}, ends ${a.ends}, apart ${a.endsApart}, candles ${a.candles}`);
+    if (a.out.length || a.small) bad.push(`words outside the card ${a.out.join()}, under 11 px ${a.small}`);
+    for (const [n, m] of [["SPX", a], ["VIX", v]]) { if (wordCount(m.text) > CARD_WORD_BUDGET) bad.push(`${n} face ${wordCount(m.text)} words`); if (/\b(buy|sell|take|will|target|bias)\b/i.test(m.text)) bad.push(`${n} banned word`); if (m.overflowX > 0) bad.push(`${n} sideways scroll ${m.overflowX}`); if (!/Priced paths, not forecasts/.test(m.text)) bad.push(`${n} does not say what the paths are`); }
+    if (!vixWhy) bad.push("VIX neither read nor said why");
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: SPX ${wordCount(a.text)} words, ${a.candles} candles; VIX ${v.state}, ${wordCount(v.text)} words${bad.length ? `; ${bad.join("; ")}` : ""}`);
+    console.log(`  ${a.text}\n  ${v.text}`);
+    if (bad.length) failed = true;
+    const fold = await p.evaluate(() => { const d = document.querySelector('[data-testid="models-working"]'); return d ? { open: d.open, h: Math.round(d.getBoundingClientRect().height), rail: !!d.querySelector('[data-testid="models-levels-rail"]') } : null; });
+    await p.locator('[data-testid="btn-horizon-quarterly"]').click({ timeout: 8000 });
+    await p.waitForFunction(() => /3 months to/.test(document.querySelector('[data-testid="models-chart-title"]')?.textContent || "") || document.querySelector('[data-testid="models-chart-title"]')?.getAttribute("data-view") === "quarterly", null, { timeout: 45000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const od = await p.evaluate(() => {
+      const t = (s) => Array.from(document.querySelectorAll(s)).map((e) => (e.textContent || "").replace(/\s+/g, " ")).join(" | ");
+      return { head: t('[data-testid="models-headline-odds"]'), chips: t('[data-testid^="close-chip-odds-"]'), chart: t('[data-testid^="batcave-chart-end-"]'), lines: t('[data-testid="models-scenarios"]'), why: t('[data-testid="batcave-chart-odds-why"]') };
+    });
+    // One rule: the headline says the odds are not read exactly when the chips, the lines and the chart print none.
+    const none = /not read/.test(od.head);
+    const pctIn = (s) => /\d%/.test(s.replace(/[+-]\d+(\.\d+)?%/g, ""));
+    const oddsOk = !!od.head && [od.chips, od.lines].every((s) => none ? !pctIn(s) && /odds not read/.test(s) : pctIn(s)) && (none ? !/implied|hand-set/.test(od.chart) && /Odds not read/.test(od.why) : !od.why);
+    const foldOk = !!fold && !fold.open && fold.h <= 60 && fold.rail;
+    console.log(`${oddsOk && foldOk ? "PASS" : "FAIL"} models one odds rule and the fold at ${width}px, 3 Months: headline "${od.head.trim()}"; chips "${od.chips}"; repeats folded ${JSON.stringify(fold)}${oddsOk ? "" : ` ${JSON.stringify(od)}`}`);
+    if (!oddsOk || !foldOk) failed = true;
+    await shoot(p, p.locator('[data-testid="batcave-model-view"]').first(), `${OUT}/42-models-view-${width}.png`).catch(() => {});
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  finally { await ctx.close(); }
 }
 
 // ── Part E: the Alerts sheet (owner, 2026-12-12) ───────────────────────────
@@ -5702,6 +5771,9 @@ function w5Measure(anchors) {
     // Owner review R-S2: the Game plan's read line names the level set ("live map 4:00 PM ET"), and the opening card
     // names its levels' read under its tiles; each can take one more line on a narrow screen.
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
+    // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
+    // fold may take off the view is what the base build drew under that top, measured on the base build itself.
+    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => el.querySelector(`[data-testid="${t}"]`)?.getBoundingClientRect().height ?? 0); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])'); }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
@@ -5782,12 +5854,18 @@ function w5Compare(h, bs, width = 1024) {
   if (dBar !== 0) parts.push(["control bar", dBar, dBar >= 0 && dBar <= 60]);
   const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
   // The model view grew (the taller chart, its title, the board) and lost the tape and a method note behind a tap.
-  if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
+  // Its repeats folded on head and not on the base build: it may only shrink, by no more than the base drew outside its top.
+  const foldNew = !!h.view?.folded && !bs.view?.folded;
+  if (dView !== 0 && foldNew) parts.push([`model view, its repeats folded (the base drew ${f(bs.view.height - bs.view.topPart)} px of them)`, dView, dView < 0 && -dView <= bs.view.height - bs.view.topPart]);
+  else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
   if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
+  // The engine's face shows this view's range alone (R-M7): it may only shrink, and keeps at least its heading row.
+  const dEng = h.engine && bs.engine ? h.engine.height - bs.engine.height : 0;
+  if (dEng !== 0 && foldNew) parts.push(["engine face", dEng, dEng < 0 && h.engine.height >= 40]);
   const dOpen = h.opening && bs.opening ? h.opening.height - bs.opening.height : 0;
   if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
   const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);

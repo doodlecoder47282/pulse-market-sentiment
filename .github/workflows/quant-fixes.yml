@@ -1522,6 +1522,8 @@ jobs:
           [ "$(grep -c 'models opening re-read at 390px (' "$SCAN_LOG")" -ge 9 ] || { echo "FAIL models opening re-read states at 390px did not all run (9 expected)"; fail=1; }
           [ "$(grep -c 'models opening re-read at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL models opening re-read at 1232px did not run (2 expected)"; fail=1; }
           grep -q 'models opening re-read Copy for AI at 390px (rereading)' "$SCAN_LOG" || { echo "FAIL models opening re-read Copy for AI did not run"; fail=1; }
+          # The priced paths card, and one odds rule with the model view's repeats folded: three widths each.
+          for w in 390 820 1440; do for t in "models priced paths at ${w}px" "models one odds rule and the fold at ${w}px"; do grep -q "$t" "$SCAN_LOG" || { echo "FAIL $t did not run"; fail=1; }; done; done
           # The room the opening re-read, the Game plan and the scorecard keep while they read: eight states at three widths.
           for w in 390 820 1280; do [ "$(grep -c "models cards keep their room at ${w}px (" "$SCAN_LOG")" -ge 8 ] || { echo "FAIL models cards keep their room at ${w}px did not all run (8 expected)"; fail=1; }; done
           ;; esac

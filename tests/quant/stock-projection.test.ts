@@ -61,8 +61,8 @@ test("the Models tab mounts the projection card, and the card never words a path
   assert.match(read("client/src/pages/dashboard.tsx"), /<StockProjectionCard \/>/);
   const card = read("client/src/components/StockProjectionCard.tsx");
   assert.doesNotMatch(card, /will (rise|fall|reach|hit)|forecast of|target price|expected to/i);
-  assert.match(card, /if \{d\.market\} finishes strong/);
-  assert.match(card, /text: `if \$\{d\.market\} strong: \$\{fx\(last\.strong\)\}`/);
+  assert.match(card, /If \{d\.market\} finishes strong: /);
+  assert.match(card, /\{PATHS_LINE\}/, "what the paths are, on the face");
   const server = read("server/stockProjection.ts");
   // The market is never tied to itself, and a missing link says why instead of drawing a path.
   assert.match(server, /const isMarket = name === MARKET \|\| name === "SPX";/);
