@@ -105,7 +105,7 @@ function Picture({ chart, px, className, tagRight = false }: {
       </div>
       {/* the price scale, in its own gutter on the left, so no candle prints on a number */}
       <div className="absolute left-0 top-2 bottom-6 w-12">
-        {c.ticks.map((t) => <span key={t.price} className="absolute right-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price)}</span>)}
+        {c.ticks.map((t) => <span key={t.price} className="absolute right-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price).replace(/\.00$/, "")}</span>)}
       </div>
       {/* the gutter: each level's pill at its own price (pushed apart where two would print on each other) */}
       <div className="absolute right-0 top-2 bottom-6 w-[116px] sm:w-[156px]">

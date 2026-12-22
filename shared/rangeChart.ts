@@ -188,7 +188,8 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
   const ticks = ticksFor(yMin, yMax, 5).map((p) => ({ y: y(p), price: p })).filter((t) => t.y > 0.03 && t.y < 0.97);
   // Time axis: a few candle dates on the left, "now", and the marks' dates on the right.
   const times: RangeChart["times"] = [];
-  if (candles.length >= 8) for (const k of i.narrow ? [0] : [0, Math.floor(candles.length / 2)]) times.push({ x: candles[k].x, text: monthDay(candles[k].iso), ahead: false });
+  // The narrow picture has no room for a candle's date beside the word "now" (CI run 50936701834: "Nov 30" printed on it).
+  if (candles.length >= 8 && !i.narrow) for (const k of [0, Math.floor(candles.length / 2)]) times.push({ x: candles[k].x, text: monthDay(candles[k].iso), ahead: false });
   // A mark too near "now" keeps its two prices but not its date on the axis: the date would print on the word "now".
   for (const m of marks) if (m.x - pastShare >= (i.narrow ? 0.2 : 0.1)) times.push({ x: m.x, text: monthDay(m.iso), ahead: true });
 

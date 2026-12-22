@@ -135,3 +135,10 @@ test("a dated mark close to now keeps its prices and gives up its date on the ax
     assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19"));
   }
 });
+
+test("the narrow picture prints no candle date on its axis (it would sit on the word now); the scale drops a bare .00", () => {
+  const g = buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [], narrow: true })!;
+  assert.equal(g.times.filter((t) => !t.ahead).length, 0);
+  assert.equal(buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [] })!.times.filter((t) => !t.ahead).length, 2);
+  assert.match(readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8"), /\{px\(t\.price\)\.replace\(\/\\\.00\$\/, ""\)\}/);
+});
