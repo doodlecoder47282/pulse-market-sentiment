@@ -13,9 +13,15 @@ import { apiRequest } from "@/lib/queryClient";
 import { dataStateChipView } from "@/components/DataStateChip";
 import { plainLevelName } from "@shared/plainLevelName";
 import {
-  rankLevels, outlookWindows, windowLines, windowHasContent, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, sharePct, shortDate,
-  type ExpiryRow, type OutlookEvent, type OutlookLevelIn, type BoardLine, type CollarIn,
+  rankLevels, outlookWindows, windowLines, windowHasContent, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, outlookLevelInputs, sharePct, shortDate,
+  type ExpiryRow, type OutlookEvent, type BoardLine, type CollarIn,
 } from "@shared/outlook";
+import { OUTLOOK_LEVEL_SETS, levelRecordLine, levelSetOf, nearestFace, outlookRangeInput, setLines, basedLevels, PRICED_RANGE_WORDS, type RecordSource } from "@shared/outlookFace";
+import { buildRangeChart, pillGap, type RangeCandle } from "@shared/rangeChart";
+import { NO_WEEKS, type OutlookRecordView } from "@shared/outlookWindowRecord";
+import type { LevelRecord } from "@shared/levelRecord";
+import { dailyBarEtDate } from "@shared/macroCalendar";
+import { RANGE_BOX } from "@/components/RangeChart";
 import {
   dteReadChip, eventsStateChip, fullDatesIn, nextEventsChip, oiStateChip, strikeCoverageChip, visibleOutlookSentence,
 } from "@shared/outlookCompact";
@@ -39,6 +45,9 @@ interface BoardResp {
 }
 interface CalResp { events?: Array<{ date: string; type: string; label: string }>; warnings?: string[] }
 interface CollarResp { current?: CollarIn }
+interface BarsResp { candles?: Array<{ datetime: number; open: number; high: number; low: number; close: number }>; dataState?: string; reason?: string | null }
+interface BarRecordResp { state?: string; reason?: string | null; record?: LevelRecord | null }
+interface OptionRecordResp { state?: string; reason?: string | null; current?: { record?: LevelRecord | null } | null }
 
 export const SYMBOL = "$SPX";
 export const px = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -70,6 +79,30 @@ function useOutlookCompute(active: boolean) {
     enabled: active, staleTime: 10 * 60_000, retry: false,
   });
 
+  // The picture's candles: Schwab's finished daily bars for the index (three months asked, the newest drawn).
+  const bars = useQuery<BarsResp>({
+    queryKey: ["/api/market/price-history", SYMBOL, "month-3-daily"],
+    queryFn: async () => (await apiRequest("GET", `/api/market/price-history/${encodeURIComponent(SYMBOL)}?periodType=month&period=3&frequencyType=daily&frequency=1`)).json(),
+    enabled: active, staleTime: 10 * 60_000, retry: false,
+  });
+  // The stored level records (the Models chart and the Trade Desk read the same two): what the index did at each kind of level.
+  const barRecord = useQuery<BarRecordResp>({
+    queryKey: ["/api/desk/level-record"],
+    queryFn: async () => (await apiRequest("GET", "/api/desk/level-record")).json(),
+    enabled: active, staleTime: 30 * 60_000, retry: false,
+  });
+  const optionRecord = useQuery<OptionRecordResp>({
+    queryKey: ["/api/odte/level-record"],
+    queryFn: async () => (await apiRequest("GET", "/api/odte/level-record")).json(),
+    enabled: active, staleTime: 30 * 60_000, retry: false,
+  });
+  // This tab's own week-by-week record (server/outlookWindowRecord.ts).
+  const weekRecord = useQuery<OutlookRecordView>({
+    queryKey: ["/api/outlook/window-record"],
+    queryFn: async () => (await apiRequest("GET", "/api/outlook/window-record")).json(),
+    enabled: active, staleTime: 10 * 60_000, retry: false,
+  });
+
   const now = Date.now();
   const today = etDate(now);
   const spx = board.data?.tickers?.find((t) => t.symbol === SYMBOL);
@@ -86,14 +119,32 @@ function useOutlookCompute(active: boolean) {
     () => (spx ? boardOutlookLevels({ all: spx.levels, withoutOptions: cases?.levelsWithoutOptions ?? null, optionsState: cases?.optionsState ?? null, optionsReason: cases?.optionsReason ?? null }) : { levels: [], optionsNote: null }),
     [spx, cases],
   );
-  const levels = useMemo(() => {
-    const ins: OutlookLevelIn[] = [...fromBoard.levels];
-    for (const e of expiries.filter((x) => x.expiry >= today && x.maxPain != null && x.oi > 0).slice(0, 3)) ins.push({ price: e.maxPain!, label: `max pain, ${shortDate(e.expiry)} expiry`, source: "open interest" });
-    ins.push(...col.levels);
-    return rankLevels(ins, spot);
-  }, [fromBoard, expiries, col, spot, today]);
+  const levels = useMemo(() => rankLevels(outlookLevelInputs(fromBoard.levels, expiries, today, col.levels), spot), [fromBoard, expiries, col, spot, today]);
   const windows = useMemo(() => outlookWindows(today, expiries, events, spot), [today, expiries, events, spot]);
   const chart = useMemo(() => outlookChart(today, spot, expiries, levels, events), [today, spot, expiries, levels, events]);
+  // ── the picture (R-O2): daily candles, the priced range ahead, a line out to each nearest level ──
+  const candles: RangeCandle[] = useMemo(() => (bars.data?.candles ?? []).map((c) => ({ iso: dailyBarEtDate(c.datetime, etDate), o: c.open, h: c.high, l: c.low, c: c.close })), [bars.data]);
+  const candlesNote = bars.isError ? "Daily candles not read: the request failed." : !bars.data ? null : candles.length ? null : `Daily candles not read: ${bars.data.reason ?? "Schwab returned no daily bars"}.`;
+  const range = useMemo(() => {
+    if (!chart || spot == null) return null;
+    const input = outlookRangeInput(chart, spot, candles, today, (l) => l.untilIso ?? null);
+    const wide = buildRangeChart({ ...input, labelGap: pillGap(RANGE_BOX.wide) });
+    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
+    return wide && narrow ? { wide, narrow } : null;
+  }, [chart, spot, candles, today]);
+  // ── the nearest levels (R-O1): each one's set, when the set was taken, and its record with n ──
+  const setTimes = { boardMs: board.data?.asOf ?? null, chainMs: audit.data?.chainAsOfMs ?? audit.data?.asOf ?? null };
+  const nearest = chart && spot != null ? nearestFace({ levels: chart.levels, spot, times: setTimes, nowMs: now }) : null;
+  const barSource: RecordSource = { record: barRecord.data?.state === "ok" ? barRecord.data.record ?? null : null, why: barRecord.isError ? "the request failed" : !barRecord.data ? "still reading" : barRecord.data.reason ?? null };
+  const optionSource: RecordSource = { record: optionRecord.data?.state === "ok" ? optionRecord.data.current?.record ?? null : null, why: optionRecord.isError ? "the request failed" : !optionRecord.data ? "still reading" : optionRecord.data.reason ?? null };
+  const nearestRecordLines = chart ? basedLevels(chart.levels).kept.map((l) => levelRecordLine({ name: plainLevelName(l.short), set: levelSetOf(l.source)!, key: l.key }, barSource, optionSource)) : [];
+  const nearestSetLines = nearest ? setLines(nearest.sets.map((x) => x.set), setTimes, now, board.data?.sessionOpen === false ? board.data.forSession ?? null : null) : [];
+  const droppedLine = nearest && nearest.dropped > 0 ? `${nearest.dropped} ${nearest.dropped === 1 ? "level is" : "levels are"} left off: no record and no stated basis.` : null;
+  const rangeLegend = `Blue band: ${PRICED_RANGE_WORDS}; its dated marks give the two prices on that date. Candles: Schwab's daily bars. Each coloured line runs from now to the date its level belongs to and ends in a tag with its price.`;
+  const weekRecordView: OutlookRecordView | null = weekRecord.data ?? null;
+  const weekRecordHeader = weekRecord.isError ? "not read: the record request failed" : !weekRecordView ? "reading the record" : weekRecordView.header ?? NO_WEEKS;
+  const setOf = (source: string) => { const k = levelSetOf(source); return k ? OUTLOOK_LEVEL_SETS[k].name : null; };
+
   const ahead = expiries.filter((e) => e.expiry >= today);
   const maxShare = ahead.reduce((m, e) => Math.max(m, e.oiShare ?? 0), 0);
   const noOi = ahead.length > 0 && ahead.every((e) => e.oiShare == null);
@@ -172,6 +223,7 @@ function useOutlookCompute(active: boolean) {
     calWarnings, eventsChip, nextChip, chartEventsChip, oiChip, dteChip, coverageChip, lastExpiry, shownWindows,
     headerLines, chartEmpty, notDrawn, eventsLine, pivotLine, axisLine, levelNotes, levelsEmpty, levelRow, levelFooter, expiriesEmpty, expiryNotes,
     shareNote, expiryRowText, calNotes, windowDetail,
+    candles, candlesNote, range, nearest, nearestRecordLines, nearestSetLines, droppedLine, rangeLegend, weekRecordView, weekRecordHeader, setOf, setTimes,
   };
 }
 

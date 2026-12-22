@@ -26,17 +26,10 @@ import DefineLevel from "@/components/DefineLevel";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Area,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ReferenceLine,
-  CartesianGrid,
-} from "recharts";
+import RangeChart, { RANGE_BOX } from "@/components/RangeChart";
+import { buildRangeChart, pillGap } from "@shared/rangeChart";
+import { rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle, rangeWords } from "@shared/rangeByDate";
+import { etDate } from "@shared/exchangeCalendar";
 
 import AsOfNote from "@/components/AsOfNote";
 import { pivotName } from "@shared/pivotNames";
@@ -189,6 +182,10 @@ interface TickerProjectionResponse {
     q75: number;
     q90: number;
   }>;
+  /** Finished daily bars for the candles (server/tickerProjection.ts); empty with the reason when not read. */
+  past?: Array<{ date: string; open: number; high: number; low: number; close: number }>;
+  pastReason?: string | null;
+  asOfTs?: number;
   honestyNote: string;
 }
 
@@ -334,45 +331,25 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       .slice(0, 6);
   }, [q.data]);
 
-  // Build chart data — anchor with current spot at day 0
-  const chartData = useMemo(() => {
-    if (!proj.data?.bands?.length) return [];
-    const spot = proj.data.spot;
-    const rows: Array<{
-      day: number;
-      date: string;
-      q10: number;
-      q25: number;
-      q50: number;
-      q75: number;
-      q90: number;
-      band_lo: number;   // q10 absolute
-      band_hi_inner: number; // q25 - q10 stack
-      band_mid_inner: number; // q75 - q25 stack (the inner box)
-      band_hi_outer: number;  // q90 - q75 stack
-    }>[] = [] as any;
-    const out: any[] = [];
-    out.push({
-      day: 0,
-      date: "now",
-      q10: spot, q25: spot, q50: spot, q75: spot, q90: spot,
-      band80: [spot, spot], band50: [spot, spot],
-    });
-    for (const b of proj.data.bands) {
-      out.push({
-        day: b.day,
-        date: b.date,
-        q10: b.q10,
-        q25: b.q25,
-        q50: b.q50,
-        q75: b.q75,
-        q90: b.q90,
-        band80: [b.q10, b.q90],
-        band50: [b.q25, b.q75],
-      });
-    }
-    return out;
-  }, [proj.data]);
+  // The range by date as the shared picture draws it (shared/rangeByDate.ts): the lean's two levels and the nearest
+  // pivot levels are the named lines.
+  const rangePicture = useMemo(() => {
+    const p = proj.data;
+    if (!p?.bands?.length || !(p.spot > 0)) return null;
+    const vd = q.data?.verdict;
+    const named = [
+      // The lean's two levels, named by their side of the lean (a tag reading "that way" said nothing on its own).
+      ...(vd?.targetPrice != null ? [{ name: "nearest level with the lean", shortName: "with the lean", price: vd.targetPrice }] : []),
+      ...(vd?.invalidation != null ? [{ name: "level against the lean", shortName: "against the lean", price: vd.invalidation }] : []),
+      ...sortedPivots.map((l) => ({ name: pivotName(l.label, l.side), price: l.price })),
+    ];
+    const input = rangeByDateInput({ spot: p.spot, today: etDate(p.asOfTs ?? Date.now()), bands: p.bands, past: p.past ?? [], levels: named });
+    const wide = buildRangeChart({ ...input, labelGap: pillGap(RANGE_BOX.wide) });
+    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
+    return wide && narrow ? { wide, narrow } : null;
+  }, [proj.data, q.data, sortedPivots]);
+  const rangeEnd = proj.data?.bands?.length ? rangeEndLine(proj.data.bands, (n) => fmtMoney(n), proj.data.sigmaSource) : null;
+  const words = rangeWords(proj.data?.sigmaSource);
 
   if (!enabled) return null;
 
@@ -536,100 +513,50 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 />
               </div>
 
-              {/* 60-day forward projection cone */}
-              <div className="rounded-lg border border-border/40 bg-muted/10 p-2 sm:p-3">
+              {/* Range by date (R-C5): daily candles, the two bands ahead with dated marks, a line out to each named level */}
+              <div className="rounded-lg border border-border/40 bg-muted/10 p-2 sm:p-3" data-testid="chart-range-by-date">
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      60-session forward cone
-                    </span>
-                    {proj.data && (
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        σ {proj.data.sigmaAnnualizedPct.toFixed(1)}% ann · {proj.data.sigmaSource === "realized_30d" ? "30d realized (no chain)" : "own ATM IV term"}
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                    {proj.data?.sigmaSource === "realized_30d" ? "realized vol" : "implied vol"} · not ML
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {rangeTitle(proj.data?.sigmaSource)}
                   </span>
+                  {rangeEnd && <span className="font-mono text-[11px] text-foreground" data-testid="chart-range-end">{rangeEnd}</span>}
                 </div>
                 {proj.isLoading && (
                   <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">
-                    building cone…
+                    reading the range…
                   </div>
                 )}
                 {proj.isError && (
                   <div className="text-[11px] text-amber-300/80">
-                    cone unavailable: {(proj.error as any)?.message ?? "unknown"}
+                    range not read: {(proj.error as any)?.message ?? "the request failed"}
                   </div>
                 )}
-                {proj.data && chartData.length > 0 && (
-                  <div className="h-44 sm:h-56" data-testid="chart-projection">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
-                        <CartesianGrid stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
-                        <XAxis
-                          dataKey="day"
-                          stroke="rgba(255,255,255,0.4)"
-                          fontSize={10}
-                          tickLine={false}
-                          ticks={[0, 10, 20, 30, 40, 50, 60]}
-                          tickFormatter={(d: number) => d === 0 ? "now" : `+${d}d`}
-                        />
-                        <YAxis
-                          stroke="rgba(255,255,255,0.4)"
-                          fontSize={10}
-                          tickLine={false}
-                          width={40}
-                          domain={[(min: number) => min * 0.96, (max: number) => max * 1.04]}
-                          tickFormatter={(n: number) => n.toFixed(0)}
-                        />
-                        <Tooltip
-                          contentStyle={{ background: "rgba(15,15,20,0.95)", border: "1px solid rgba(255,255,255,0.15)", fontSize: 11 }}
-                          labelStyle={{ color: "rgba(255,255,255,0.7)" }}
-                          formatter={(val: any, name: string) => [Array.isArray(val) ? `$${Number(val[0]).toFixed(2)} to $${Number(val[1]).toFixed(2)}` : `$${Number(val).toFixed(2)}`, name]}
-                          labelFormatter={(d: number) => d === 0 ? "today" : `+${d} sessions`}
-                        />
-                        {/* Bands as ranges [low, high]. The old four areas each filled from the axis floor and the last
-                            black fill painted over q10-q25, so the lower half of the 80% band never showed. One neutral
-                            colour: the cone has zero drift, so it does not take the lean's green or red. */}
-                        <Area dataKey="band80" stroke="none" fill="#38bdf8" fillOpacity={0.14} isAnimationActive={false} name="80% band (q10–q90)" />
-                        <Area dataKey="band50" stroke="none" fill="#38bdf8" fillOpacity={0.28} isAnimationActive={false} name="50% band (q25–q75)" />
-                        {/* median = spot (zero drift) */}
-                        <Line type="monotone" dataKey="q50" stroke="#38bdf8" strokeWidth={2} dot={false} isAnimationActive={false} />
-                        {/* target / invalidation */}
-                        {v.targetPrice != null && (
-                          <ReferenceLine
-                            y={v.targetPrice}
-                            stroke="#22d3ee"
-                            strokeDasharray="3 3"
-                            label={{ value: `that way ${fmtMoney(v.targetPrice)}`, position: "right", fill: "#22d3ee", fontSize: 10 }}
-                          />
-                        )}
-                        {v.invalidation != null && (
-                          <ReferenceLine
-                            y={v.invalidation}
-                            stroke="#f59e0b"
-                            strokeDasharray="3 3"
-                            label={{ value: `other way ${fmtMoney(v.invalidation)}`, position: "right", fill: "#f59e0b", fontSize: 10 }}
-                          />
-                        )}
-                      </ComposedChart>
-                    </ResponsiveContainer>
+                {proj.data && rangePicture && (
+                  <RangeChart chart={rangePicture.wide} narrow={rangePicture.narrow} px={rangeMoney} testId="chart-projection"
+                    ariaLabel={`${ticker}: daily candles, then the range by date for the next ${proj.data.sessionsForward} sessions, with lines to ${rangePicture.wide.levels.length} named levels`} />
+                )}
+                {proj.data && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/50" />
+                      {words.inner}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/20" />
+                      {words.outer}
+                    </span>
+                    <span>{words.middle}</span>
+                    <span className="rounded border border-border/50 px-1.5 py-0.5 leading-tight" data-testid="chart-range-ungraded">{words.ungraded}</span>
                   </div>
                 )}
                 {proj.data && (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/60" />
-                      50% band (q25–q75)
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/25" />
-                      80% band (q10–q90)
-                    </span>
-                    <span className="opacity-70" title={proj.data.honestyNote}>zero drift · Student-t(4) tails · coverage untested</span>
-                  </div>
+                  <details className="mt-1 text-[11px] text-muted-foreground" data-testid="chart-range-method">
+                    <summary className="flex min-h-[32px] cursor-pointer items-center">{words.method}</summary>
+                    <ul className="space-y-1 pb-1">
+                      {rangeMethodLines(proj.data).map((ln) => <li key={ln}>{ln}</li>)}
+                      {proj.data.pastReason && <li>Daily candles not read: {proj.data.pastReason}.</li>}
+                    </ul>
+                  </details>
                 )}
               </div>
 

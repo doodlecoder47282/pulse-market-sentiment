@@ -4,13 +4,16 @@
 // Customize stack can move, hide and collapse them and a Workspace board can hold them. Their faces, Details, Copy for
 // AI text and card ids are the ones Outlook.tsx drew before the split, word for word; every number comes from
 // outlookData.tsx, which computes it once.
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { plainLevelName } from "@shared/plainLevelName";
 import DataStateChip from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { AiContextButton, definitionLines } from "@/components/AiContext";
 import { windowLines, WINDOW_RANGE_NOTE, mainExpiryRows, sharePct, shortDate } from "@shared/outlook";
-import { CHART_CARD_TITLE, NEAREST_TITLE, fullDatesIn, nearestRow, nextEvents, priceNowNote, windowRow, windowRowText } from "@shared/outlookCompact";
+import { CHART_CARD_TITLE, fullDatesIn, nextEvents, windowRowText } from "@shared/outlookCompact";
+import { OUTLOOK_LEVEL_SETS, fitLine, levelsFaceLines, priceRowText, windowsFace, type LevelSetKey, type NearestFaceRow } from "@shared/outlookFace";
+import { wordCount } from "@shared/aiContext";
+import RangeChart from "@/components/RangeChart";
 import { readAtText } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
 import { px, signed, pct, useOutlook, withOutlookData } from "./outlookData";
@@ -57,15 +60,19 @@ function HeaderCard() {
   );
 }
 
-// ── the picture ──
+// ── the picture: a price chart with the priced range ahead and a line out to each nearest level (R-O2) ──
+const SET_DOT: Record<LevelSetKey, string> = { options: "#a78bfa", bars: "#94a3b8", oi: "#facc15", collar: "#22d3ee" };
 function ChartCard() {
-  const { chart, spot, cal, calWarnings, nextChip, chartEventsChip, eventsChip, shownSentence, sentence, chartEmpty, axisLine, notDrawn, eventsLine, pivotLine, chainReadText, maxShare, events, today } = useOutlook();
-  const nearRow = (l: NonNullable<typeof chart>["levels"][number]) => (
-    <li key={`n|${l.source}|${plainLevelName(l.label)}|${l.price}`} title={plainLevelName(l.label)} className="flex items-baseline justify-between gap-3 rounded bg-background/40 px-3 py-2 text-sm">
-      <span className="min-w-0 break-words">{nearestRow(l).name}{l.also > 0 ? <span className="text-muted-foreground"> {nearestRow(l).more}</span> : null}</span>
-      <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[l.side]}`}>{px(l.price)}</span>
+  const { chart, range, nearest, spot, cal, calWarnings, nextChip, chartEventsChip, eventsChip, shownSentence, sentence, chartEmpty, axisLine, notDrawn, eventsLine, pivotLine, chainReadText, events, today,
+    candles, candlesNote, nearestRecordLines, nearestSetLines, droppedLine, rangeLegend } = useOutlook();
+  const nearRow = (r: NearestFaceRow) => (
+    <li key={`n|${r.set}|${r.name}|${r.price}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-white/5 bg-background/40 px-3 py-2 text-sm">
+      <span className="flex min-w-0 items-baseline gap-2 break-words"><span className="h-1.5 w-1.5 shrink-0 -translate-y-0.5 rounded-full" style={{ background: SET_DOT[r.set] }} aria-hidden="true" />
+        <span className="min-w-0">{r.name}{r.more ? <span className="text-muted-foreground"> {r.more}</span> : null}</span></span>
+      <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[r.side]}`}>{r.price}</span>
     </li>
   );
+  const detailLines = chart ? [rangeLegend, ...nearestSetLines, ...nearestRecordLines, droppedLine, candlesNote].filter((x): x is string => !!x) : [];
   return (
     <div className={CARD} data-testid="outlook-chart-card" data-card="outlook-chart">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -73,54 +80,40 @@ function ChartCard() {
         {nextChip ? <span className={CHIP_QUIET} data-testid="outlook-next-events">{nextChip}</span>
           : chartEventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-chart-events-state">{chartEventsChip}</span>}
       </div>
-      {!chart ? (
+      {!chart || !range || !nearest ? (
         <p className="text-xs text-muted-foreground" data-testid="outlook-chart-empty">{chartEmpty}</p>
       ) : (
         <>
           {shownSentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence" title={sentence ?? undefined}>{shownSentence}</p>}
           <div className="flex flex-wrap gap-4">
-          <div className="relative h-[300px] min-w-0 flex-[999_1_420px] overflow-hidden rounded border border-border/40 bg-background/40 sm:h-[340px]" data-testid="outlook-chart" data-word-budget="data" role="img"
-            aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`}>
-            <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-              {/* the implied range: from the price today, widening to each expiry */}
-              {chart.cone.length > 0 && (
-                <polygon
-                  points={[`0,${chart.ySpot * 880}`, ...chart.cone.map((p) => `${p.x * 1000},${p.yHi * 880}`), ...[...chart.cone].reverse().map((p) => `${p.x * 1000},${p.yLo * 880}`)].join(" ")}
-                  fill="rgba(56,189,248,0.10)" stroke="rgba(56,189,248,0.45)" strokeWidth="2" vectorEffect="non-scaling-stroke"
-                />
-              )}
-              {chart.levels.map((l) => (
-                <line key={`${l.source}|${plainLevelName(l.label)}|${l.price}`} x1="0" x2="1000" y1={l.y * 880} y2={l.y * 880} stroke={l.side === "above" ? "rgba(52,211,153,0.55)" : l.side === "below" ? "rgba(251,113,133,0.55)" : "rgba(251,191,36,0.7)"} strokeWidth="1" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
-              ))}
-              <line x1="0" x2="1000" y1={chart.ySpot * 880} y2={chart.ySpot * 880} stroke="rgba(255,255,255,0.75)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-              {chart.events.map((e) => (
-                <line key={`${e.date}|${e.label}`} x1={e.x * 1000} x2={e.x * 1000} y1="0" y2="880" stroke="rgba(167,139,250,0.35)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-              ))}
-              {/* each expiry's share of open interest, as a bar along the bottom */}
-              {chart.expiries.map((e) => {
-                const h = e.share != null && maxShare > 0 ? Math.max(6, (e.share / maxShare) * 110) : 6;
-                return <rect key={e.expiry} x={Math.min(992, e.x * 1000 - 4)} width="8" y={1000 - h} height={h} fill={e.share != null ? "rgba(250,204,21,0.75)" : "rgba(148,163,184,0.5)"} />;
-              })}
-            </svg>
-            {/* labels in ordinary text, so they stay readable at every width */}
-            <span className="absolute left-1 -translate-y-1/2 rounded bg-background/80 px-1 font-mono text-[11px] text-foreground" style={{ top: `${chart.ySpot * 88}%` }}>now {px(spot!)}</span>
-          </div>
-            {/* The names sit beside the picture, not on it (master list V2): the picture carries the price alone.
-                The list is the card's key levels, measured on its own words as Signals' Today card parts are. */}
+            <div className="min-w-0 flex-[999_1_600px]">
+              <RangeChart chart={range.wide} narrow={range.narrow} px={px} testId="outlook-chart"
+                ariaLabel={`SPX ${px(spot!)}: ${candles.length} daily candles, the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`} />
+            </div>
+            {/* The same levels as a list, each with its set (R-O1): the picture tags the price, the list says where it is from. */}
             <ol className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5" data-testid="outlook-nearest" data-card="outlook-nearest" aria-label="The lines drawn on the picture, highest first">
-              <li className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{NEAREST_TITLE}</li>
-              {chart.levels.filter((l) => l.side === "above").map(nearRow)}
-              <li className="flex items-baseline justify-between gap-3 rounded border border-foreground/30 bg-background/60 px-3 py-2 text-sm">
-                <span className="font-semibold">Price now{priceNowNote(chart.levels.filter((l) => l.side === "at")).map((t) => <span key={t} className="font-normal text-amber-300"> · {t}</span>)}</span>
+              <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{nearest.title}</span>
+                {nearest.sets.map((x) => (
+                  <span key={x.set} className={`${CHIP_QUIET} inline-flex items-center gap-1`} data-testid={`outlook-set-${x.set}`} title={OUTLOOK_LEVEL_SETS[x.set].basis}>
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: SET_DOT[x.set] }} aria-hidden="true" />{x.name}
+                  </span>
+                ))}
+                {nearest.droppedChip && <span className={CHIP_WARN} data-testid="outlook-set-dropped" title="No record and no stated basis">{nearest.droppedChip}</span>}
+                {nearest.asOf && <span className="text-[11px] text-muted-foreground" data-testid="outlook-set-time" title="when the oldest of these sets was read">{nearest.asOf}</span>}
+              </li>
+              {nearest.above.map(nearRow)}
+              <li className="flex items-baseline justify-between gap-3 rounded-lg border border-foreground/30 bg-background/60 px-3 py-2 text-sm">
+                <span className="font-semibold">Price now{nearest.nowNotes.map((t) => <span key={t} className="font-normal text-amber-300"> · {t}</span>)}</span>
                 <span className="font-mono font-semibold tabular-nums">{px(spot!)}</span>
               </li>
-              {chart.levels.filter((l) => l.side === "below").map(nearRow)}
+              {nearest.below.map(nearRow)}
             </ol>
           </div>
         </>
       )}
-      <CardDetails id="outlook-chart" lines={[]} className="mt-2" aiExtra={[
-        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.", axisLine!] : []),
+      <CardDetails id="outlook-chart" lines={detailLines} className="mt-2" aiExtra={[
+        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow ticks on the time axis, option expiry: taller, more open interest (grey: open interest not read); violet lines, scheduled event.", axisLine!] : []),
         ...(notDrawn ? [notDrawn] : []), ...(eventsLine ? [eventsLine] : []), ...(pivotLine ? [pivotLine] : []),
         ...(chart ? definitionLines(chart.levels.map((l) => l.short)) : []),
       ]} ai={{
@@ -139,7 +132,7 @@ function ChartCard() {
           <>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-sky-400/40 align-middle" />range option prices imply (one standard deviation; not a forecast)</span>
-              <span><span className="mr-1 inline-block h-2 w-1 bg-yellow-400/80 align-middle" />expiry: taller, more open interest</span>
+              <span><span className="mr-1 inline-block h-2 w-1 bg-yellow-400/80 align-middle" />option expiry: taller, more open interest; grey, open interest not read</span>
               <span><span className="mr-1 inline-block h-3 w-px bg-violet-400/70 align-middle" />scheduled event</span>
               <span>{axisLine}</span>
             </div>
@@ -157,11 +150,20 @@ function ChartCard() {
 // min-w-0: a grid item is otherwise as wide as its widest content, and the expiry table pushed both cards past a
 // phone's edge (the implied-move column was cut off at 390 px).
 function LevelsCard() {
-  const { board, spx, fromBoard, collar, col, boardReadChip, levels, levelsEmpty, levelNotes, levelRow, levelFooter, now } = useOutlook();
+  const { board, spx, fromBoard, collar, col, boardReadChip, levels, levelsEmpty, levelNotes, levelRow, levelFooter, now, spot, setOf } = useOutlook();
+  const LEVELS_TITLE = "Every mapped level, highest first";
+  const nAbove = levels.filter((l) => l.side === "above").length, nAt = levels.filter((l) => l.side === "at").length, nBelow = levels.filter((l) => l.side === "below").length;
+  const detailsLabel = `Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`;
+  // What the face already says (its title, chips and the Details label), so the one line added fits the card's budget in every state (R-O3).
+  const faceWords = [LEVELS_TITLE, board.isError ? "board not read" : null, spx && spx.levelsState !== "ok" ? `levels ${spx.levelsState}` : null, fromBoard.optionsNote ? "option-map levels left out" : null,
+    collar.isError ? "collar not read" : null, col.note ? "collar not on file" : null, board.data?.sessionOpen === false && board.data.forSession ? `for the ${fullDate(board.data.forSession)} session` : null, boardReadChip, detailsLabel].filter(Boolean).join(" ");
+  const faceLine = fitLine(levelsFaceLines(levels.length), wordCount(faceWords));
+  const priceRow = spot != null && levels.length ? priceRowText(spot, nAbove, nAt, nBelow) : null;
+  const aiRows = levels.flatMap((l, i) => (priceRow && l.side === "below" && levels[i - 1]?.side !== "below" ? [`-- ${priceRow} --`, levelRow(l)] : [levelRow(l)]));
   return (
     <div className={`${CARD} min-w-0`} data-testid="outlook-levels" data-card="outlook-levels">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={TITLE}>Every mapped level, highest first</span>
+        <span className={TITLE}>{LEVELS_TITLE}</span>
         {board.isError && <span className={CHIP_WARN} title="The level board could not be read (the request failed); its levels are missing from this list.">board not read</span>}
         {spx && spx.levelsState !== "ok" && <span className={CHIP_WARN} title={spx.levelsReason ?? undefined}>{`levels ${spx.levelsState}`}</span>}
         {fromBoard.optionsNote && <span className={CHIP_WARN} data-testid="outlook-options-note" title={fullDatesIn(fromBoard.optionsNote)}>option-map levels left out</span>}
@@ -171,7 +173,8 @@ function LevelsCard() {
         {boardReadChip && <span className="text-[11px] text-muted-foreground" title="when the level board was composed">{boardReadChip}</span>}
       </div>
       {levels.length === 0 && <p className="text-xs text-muted-foreground" data-testid="outlook-levels-empty">{levelsEmpty}</p>}
-      <CardDetails id="outlook-levels" label={`Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`} lines={levelNotes} aiExtra={[...levels.map(levelRow), levelFooter]} ai={{
+      {faceLine && <p className="mb-2 text-sm leading-relaxed text-foreground" data-testid="outlook-levels-line">{faceLine}</p>}
+      <CardDetails id="outlook-levels" label={`Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`} lines={levelNotes} aiExtra={[...aiRows, ...(priceRow && nBelow === 0 ? [`-- ${priceRow} --`] : []), levelFooter]} ai={{
         title: "Every mapped level, highest first", order: 30,
         read: levels.length ? `${levels.length} mapped ${levels.length === 1 ? "level" : "levels"}, ${levels.filter((l) => l.side === "above").length} above the price, ${levels.filter((l) => l.side === "at").length} at it, ${levels.filter((l) => l.side === "below").length} below` : levelsEmpty,
         readAt: readAtText(board.data?.asOf ?? null, now) ? `${readAtText(board.data?.asOf ?? null, now)} (when the level board was composed)` : null,
@@ -182,14 +185,20 @@ function LevelsCard() {
           <ul className="space-y-1">
             {levels.map((l, i) => {
               const firstBelow = l.side === "below" && levels[i - 1]?.side !== "below";
+              const set = setOf(l.source);
               return (
-                <li key={`${l.source}|${plainLevelName(l.label)}|${l.price}`} className={`grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 text-xs ${firstBelow ? "mt-2 border-t border-border/40 pt-2" : ""}`}>
-                  <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[l.side]}`}>{px(l.price)}</span>
-                  <span className="min-w-0 break-words"><span className="text-foreground">{plainLevelName(l.label)}</span> <span className="text-muted-foreground">· {l.source}</span></span>
-                  <span className="whitespace-nowrap font-mono tabular-nums text-muted-foreground">{l.side === "at" ? "at the price" : `${signed(l.distPts)} (${pct(l.distPct)})`}</span>
-                </li>
+                <Fragment key={`${l.source}|${plainLevelName(l.label)}|${l.price}`}>
+                  {/* Where the price sits in the list (R-O3): one marked row between the levels above and the levels below. */}
+                  {firstBelow && priceRow && <li className="my-1.5 rounded-md border border-foreground/30 bg-background/60 px-2 py-1.5 text-xs font-semibold text-foreground" data-testid="outlook-levels-price-row">{priceRow}</li>}
+                  <li className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 text-xs">
+                    <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[l.side]}`}>{px(l.price)}</span>
+                    <span className="min-w-0 break-words"><span className="text-foreground">{plainLevelName(l.label)}</span> <span className="text-muted-foreground">· {set ? `set: ${set} · ` : ""}{l.source}</span></span>
+                    <span className="whitespace-nowrap font-mono tabular-nums text-muted-foreground">{l.side === "at" ? "at the price" : `${signed(l.distPts)} (${pct(l.distPct)})`}</span>
+                  </li>
+                </Fragment>
               );
             })}
+            {nBelow === 0 && priceRow && <li className="my-1.5 rounded-md border border-foreground/30 bg-background/60 px-2 py-1.5 text-xs font-semibold text-foreground" data-testid="outlook-levels-price-row">{priceRow}</li>}
           </ul>
         )}
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{levelFooter}</p>
@@ -269,19 +278,24 @@ function ExpiriesCard() {
 
 // ── dated summaries: one row per window; each window's lines and the range note behind the tap ──
 function WindowsCard() {
-  const { shownWindows, windows, cal, calWarnings, eventsChip, calNotes, windowDetail, chainReadText } = useOutlook();
+  const { shownWindows, windows, cal, calWarnings, eventsChip, calNotes, windowDetail, chainReadText, weekRecordView, weekRecordHeader } = useOutlook();
   if (!(shownWindows.length > 0 || cal.isLoading || cal.isError || calWarnings.length > 0)) return null;
+  // The face, within the card's budget in every state: its one line says the ranges are implied volatility only (R-O5).
+  const face = windowsFace(shownWindows, eventsChip);
+  // The week-by-week record (R-O4), behind Details (R-X3): counts with n, or "not read" with the reason.
+  const recordLines = [`Record, week by week: ${weekRecordHeader}`, ...(weekRecordView?.lines ?? []), ...(weekRecordView && weekRecordView.weeks > 0 ? [weekRecordView.rule] : [])];
   return (
     <div className={CARD} data-testid="outlook-windows" data-card="outlook-windows">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={TITLE}>Windows ahead</span>
+        <span className={TITLE}>{face.title}</span>
         {eventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-events-state" title={cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : calWarnings.map(fullDatesIn).join(" ") || undefined}>{eventsChip}</span>}
       </div>
+      {face.line && <p className="mb-2 text-sm leading-relaxed text-foreground" data-testid="outlook-windows-line">{face.line}</p>}
       {shownWindows.length > 0 && (
         // From 1920 px each window is a tile, side by side across the card, in date order.
         <ul className="space-y-1.5 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] wide:gap-3 wide:space-y-0" data-testid="outlook-window-rows">
-          {shownWindows.map((w) => {
-            const r = windowRow(w);
+          {shownWindows.slice(0, face.rows.length).map((w, k) => {
+            const r = face.rows[k];
             return (
               <li key={w.from} className="flex flex-wrap items-baseline gap-x-2 text-xs wide:rounded-md wide:border wide:border-border/40 wide:px-3 wide:py-2.5" title={w.range ? `Implied range by ${shortDate(w.range.expiry)}` : undefined}>
                 <span className="font-mono font-semibold text-foreground">{r.span}</span>
@@ -292,7 +306,7 @@ function WindowsCard() {
           })}
         </ul>
       )}
-      <CardDetails id="outlook-windows" lines={calNotes} className="mt-2" aiExtra={[...shownWindows.map(windowDetail), ...(windows.some((w) => w.range) ? [WINDOW_RANGE_NOTE] : [])]} ai={{
+      <CardDetails id="outlook-windows" lines={calNotes} className="mt-2" aiExtra={[...shownWindows.map(windowDetail), ...(windows.some((w) => w.range) ? [WINDOW_RANGE_NOTE] : []), ...recordLines]} ai={{
         title: "Windows ahead", order: 50,
         read: shownWindows.length ? shownWindows.map(windowRowText).join("; ") : "No window with an event or an expiry in this read.",
         readAt: chainReadText ? `${chainReadText} (the option chain the ranges come from)` : null,
@@ -317,6 +331,12 @@ function WindowsCard() {
           </div>
         )}
         {windows.some((w) => w.range) && <p className="text-[11px] text-muted-foreground">{WINDOW_RANGE_NOTE}</p>}
+        <div className="rounded-md border border-border/40 p-2" data-testid="outlook-week-record">
+          <div className="mb-1 text-[11px] font-mono font-bold uppercase tracking-widest text-foreground">Record, week by week</div>
+          <p className="text-xs text-foreground" data-testid="outlook-week-record-header">{weekRecordHeader}</p>
+          {(weekRecordView?.lines ?? []).map((ln) => <p key={ln} className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{ln}</p>)}
+          {weekRecordView && weekRecordView.weeks > 0 && <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{weekRecordView.rule}</p>}
+        </div>
       </CardDetails>
     </div>
   );

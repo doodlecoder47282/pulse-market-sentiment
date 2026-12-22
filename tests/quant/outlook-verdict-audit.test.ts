@@ -60,7 +60,9 @@ test("the nearest level is the nearest, and the card's words match the numbers",
   assert.match(c, /the lean no longer holds \$\{up \? "below" : "above"\}/, "a down lean stops holding ABOVE its level");
   assert.ok(!/stuck sideways/.test(c), "no lean is not a forecast of sideways");
   assert.ok(!/\{v\.confidence\}\/100/.test(c), "the rescaled 25-70 score is no longer printed as out of 100");
-  assert.match(c, /dataKey="band80"/);
+  // The outer band is drawn whole: both bands go to the shared picture as low and high prices by date (shared/rangeByDate.ts).
+  assert.match(c, /rangeByDateInput\(\{ spot: p\.spot,/);
+  assert.match(src("shared/rangeByDate.ts"), /key: "outer", name: RANGE_WORDS\.outer, pts: i\.bands\.map\(\(b\) => \(\{ iso: b\.date, lo: b\.q10, hi: b\.q90 \}\)\)/);
   assert.ok(!/\n\s*ai outlook\n/.test(c) && !/\{v\.edgeType\} edge/.test(c), "no AI label on a rule-based card, and no edge claimed without a record");
   assert.ok(!/<Area dataKey="q25"[^>]*fill="#0a0a0a"/.test(c), "no black fill painting over the lower half of the 80% band");
   assert.ok(!/R:R \$\{v\.rr/.test(c) && !/value: `stop \$/.test(c), "mapped levels are not framed as a trade");

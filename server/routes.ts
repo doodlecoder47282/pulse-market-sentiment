@@ -4244,6 +4244,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "option_level_record_failed", message: e?.message ?? String(e) });
     }
   });
+  // OUTLOOK WEEK RECORD (server/outlookWindowRecord.ts): each week's saved priced ranges and nearest levels, and how
+  // they were graded from settled daily bars. Counts only. A due save and a due grading pass start from this read.
+  app.get("/api/outlook/window-record", async (_req, res) => {
+    try {
+      const { getOutlookRecord } = await import("./outlookWindowRecord");
+      res.json(await getOutlookRecord());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
+    }
+  });
   // SCOREBOARD (server/scoreboard.ts): every graded record the desk keeps, side by side, counts only.
   app.get("/api/scoreboard", async (_req, res) => {
     try {
@@ -5851,6 +5862,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   // Big orders: every expiry of a wide list on a third of the request budget, on-screen tickers first.
   try { startBigOrdersScan(); } catch (e: any) { console.warn(`[bigOrders] not started: ${e?.message ?? e}`); }
+  void import("./outlookWindowRecord").then((m) => m.startOutlookWeekRecorder()).catch((e: any) => console.warn(`[outlookWeekRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   // FINRA's free daily off-exchange files for the Chart tab's dark pool levels (owner approval 2026-12-13); not in the demo edition.
   if (editionFromEnv() !== "demo") void import("./finraOffExchange").then((m) => m.startFinraDaily()).catch((e: any) => console.warn(`[finra] not started: ${e?.message ?? e}`));

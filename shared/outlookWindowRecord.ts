@@ -1,0 +1,222 @@
+// shared/outlookWindowRecord.ts
+//
+// The Outlook tab's week-by-week record (owner's review of 2026-12-20, R-O4: "record week by week how close each
+// window came: which levels were reached, on which day"). Rules only; the store is server/outlookWindowRecord.ts.
+//
+// What is saved: once a week, at the first read of a regular session from 9:35 AM ET on, each window's priced range
+// (its low and high, one standard deviation from option prices, and the expiry it runs to) and the nearest levels the
+// picture draws, each with its set.
+// How it is graded, from Schwab's settled daily bars only (a bar counts once it was read 20 minutes or more after
+// that session's close):
+//   - a range, when its expiry's close has settled: where the close landed, inside or outside, and how many points
+//     from the nearer edge; with the highest and lowest prices of the sessions between and their days
+//   - a level, when the week's last session has settled: the first session AFTER the save day whose low-to-high
+//     holds the level's price ("reached", with the day), or "not reached"; a session's range runs from the session
+//     before's close, so a level gapped over between sessions is reached on the day of the gap. The save day itself is left out: a daily
+//     bar cannot say whether its high or low came before or after the save. A level already at the price when it was
+//     saved is "not graded".
+// What is shown: counts with their n, never a rate. Weeks overlap (a range saved this week and one saved next week
+// can run to the same expiry), so the rows are not independent, and the line says so.
+import { addDays, dayOfWeek, etClock, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, weekLastTradingDay } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
+import { boardOutlookLevels, outlookChart, outlookLevelInputs, outlookWindows, rankLevels, type BoardLine, type ExpiryRow, type OutlookLevelIn } from "./outlook";
+import { visibleLevelName } from "./outlookCompact";
+import { OUTLOOK_LEVEL_SETS, basedLevels, levelSetOf } from "./outlookFace";
+
+/** Minutes after midnight ET from which a session's first read is saved (five minutes after the open). */
+export const SAVE_FROM_MIN = 9 * 60 + 35;
+/** A daily bar counts once it was read this long after its session's close. */
+export const SETTLE_MARGIN_MS = 20 * 60_000;
+/** Weeks listed in the Details, newest first. */
+export const WEEKS_LISTED = 6;
+export const NO_WEEKS = "not read: no weeks recorded yet";
+
+export interface DayBar { date: string; high: number; low: number; close: number }
+export type LevelOutcome = "reached" | "not reached" | "not graded";
+export interface WeekSave { week: string; day: string; savedMs: number; spot: number }
+export interface WindowSave { week: string; from: string; to: string; expiry: string; lo: number; hi: number }
+export interface WindowGrade { close: number; high: number | null; highDay: string | null; low: number | null; lowDay: string | null }
+/** A saved level in the one weekly record's row shape (tab, set, levelName, value, savedMs, reached day, outcome). */
+export interface LevelSave { week: string; name: string; set: string; value: number; side: "above" | "below" | "at" }
+export interface LevelGrade { outcome: LevelOutcome; reachedDay: string | null }
+
+// ── what one save holds ─────────────────────────────────────────────────────────────────────────────────────────────
+export interface AuditJson { spot?: number; stale?: boolean; chainStale?: boolean; chainLastSession?: boolean; audit?: { expiries?: ExpiryRow[] } }
+export interface BoardJson {
+  tickers?: Array<{ symbol: string; price: number | null; quoteState: string; levels?: BoardLine[] }>;
+  cases?: { symbol: string; levelsWithoutOptions?: BoardLine[]; optionsState?: string; optionsReason?: string | null } | null;
+}
+
+/** What one save holds, from the tab's two reads. Pure given its inputs (tested without a database). */
+export function weekRowsFrom(audit: AuditJson, board: BoardJson, nowMs: number, collar: readonly OutlookLevelIn[] = []): { spot: number; windows: Array<{ from: string; to: string; expiry: string; lo: number; hi: number }>; levels: Array<{ name: string; set: string; value: number; side: "above" | "below" | "at" }> } | null {
+  // A chain held from an earlier read, or a quote that is not current, is not this session's read.
+  if (audit.stale || audit.chainStale || audit.chainLastSession) return null;
+  const SYMBOL = "$SPX";
+  const spx = board.tickers?.find((t) => t.symbol === SYMBOL);
+  const spot = spx && spx.quoteState === "ok" && spx.price != null ? spx.price : null;
+  const expiries = audit.audit?.expiries ?? [];
+  if (spot == null || !(spot > 0) || !expiries.length) return null;
+  const today = etDate(nowMs);
+  const cases = board.cases && board.cases.symbol === SYMBOL ? board.cases : null;
+  const fromBoard = boardOutlookLevels({ all: spx!.levels, withoutOptions: cases?.levelsWithoutOptions ?? null, optionsState: cases?.optionsState ?? null, optionsReason: cases?.optionsReason ?? null });
+  const ranked = rankLevels(outlookLevelInputs(fromBoard.levels, expiries, today, collar), spot);
+  const chart = outlookChart(today, spot, expiries, ranked, []);
+  const seen = new Set<string>();
+  const windows = outlookWindows(today, expiries, [], spot).filter((w) => w.range && !seen.has(w.range.expiry) && !!seen.add(w.range.expiry))
+    .map((w) => ({ from: w.from, to: w.to, expiry: w.range!.expiry, lo: w.range!.lo, hi: w.range!.hi }));
+  const levels = basedLevels(chart?.levels ?? []).kept.map((l) => ({ name: visibleLevelName(l.short), set: OUTLOOK_LEVEL_SETS[levelSetOf(l.source)!].name, value: l.price, side: l.side }));
+  if (!windows.length && !levels.length) return null;
+  return { spot, windows, levels };
+}
+
+/** Minutes after midnight ET until which a save waits for the board's option map (10:30 AM): after it the week is saved without option levels. */
+export const MAP_WAIT_UNTIL_MIN = 10 * 60 + 30;
+/**
+ * Whether the board is ready to be saved. Early in the session its option map can still be the last session's: a save
+ * then would store no option level for the whole week, so the save waits for the map until MAP_WAIT_UNTIL_MIN.
+ */
+export function boardReadyToSave(board: BoardJson, nowMs: number): boolean {
+  const cases = board.cases && board.cases.symbol === "$SPX" ? board.cases : null;
+  return cases?.optionsState === "ok" || etClock(nowMs).minutes >= MAP_WAIT_UNTIL_MIN;
+}
+
+/** Minutes after midnight ET until which a due save stands aside for a flow engine's pass (11:00 AM): after it the save goes ahead, so a busy morning cannot lose the week. On a half day the session still has two hours left then. */
+export const ASIDE_UNTIL_MIN = 11 * 60;
+/** Whether a due save should wait because a flow engine is in a pass. */
+export const standsAside = (enginesBusy: boolean, nowMs: number): boolean => enginesBusy && etClock(nowMs).minutes < ASIDE_UNTIL_MIN;
+/** The time between two looks while a save is due. */
+export const LOOK_EVERY_MS = 5 * 60_000;
+/** After a look that met a pass: an uneven delay. Five minutes is a whole number of the whale scan's 30 seconds, so every look could land inside a pass. */
+export const LOOK_AFTER_BUSY_MS = 37_000;
+export const nextLookMs = (outcome: string): number => (outcome === "engines busy" ? LOOK_AFTER_BUSY_MS : LOOK_EVERY_MS);
+
+/** The Monday of a date's week (ISO date in, ISO date out). */
+export function weekOf(day: string): string {
+  const dow = dayOfWeek(day); // 0 Sunday
+  return addDays(day, dow === 0 ? -6 : 1 - dow);
+}
+
+/** True when a read now is the one to save: the regular session is open, it is 9:35 AM ET or later, and this week has no save. */
+export function saveDue(nowMs: number, savedWeeks: ReadonlySet<string> | readonly string[]): boolean {
+  if (!isRegularSessionOpen(nowMs)) return false;
+  if (etClock(nowMs).minutes < SAVE_FROM_MIN) return false;
+  const has = (w: string) => (Array.isArray(savedWeeks) ? savedWeeks.includes(w) : (savedWeeks as ReadonlySet<string>).has(w));
+  return !has(weekOf(etDate(nowMs)));
+}
+
+/** The bars whose sessions had settled when they were read. */
+export function settledBars(bars: readonly DayBar[], readAtMs: number): DayBar[] {
+  return bars.filter((b) => {
+    const close = sessionCloseMs(b.date);
+    return close != null && readAtMs >= close + SETTLE_MARGIN_MS && [b.high, b.low, b.close].every((x) => Number.isFinite(x)) && b.high >= b.low;
+  }).sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+/** A range's grade from settled bars; null until its expiry's close is among them. */
+export function gradeWindow(w: Pick<WindowSave, "expiry">, saveDay: string, settled: readonly DayBar[]): WindowGrade | null {
+  const end = settled.find((b) => b.date === w.expiry);
+  if (!end) return null;
+  const between = settled.filter((b) => b.date > saveDay && b.date <= w.expiry);
+  const hi = between.reduce<DayBar | null>((m, b) => (!m || b.high > m.high ? b : m), null);
+  const lo = between.reduce<DayBar | null>((m, b) => (!m || b.low < m.low ? b : m), null);
+  return { close: end.close, high: hi?.high ?? null, highDay: hi?.date ?? null, low: lo?.low ?? null, lowDay: lo?.date ?? null };
+}
+
+/** The sessions a week's levels are graded on: after the save day, through the week's last trading day. */
+export function levelSessions(saveDay: string): string[] {
+  const last = weekLastTradingDay(saveDay);
+  const out: string[] = [];
+  if (!last) return out;
+  for (let d = nextTradingDay(saveDay); d <= last; d = nextTradingDay(d)) out.push(d);
+  return out;
+}
+
+/**
+ * A level's grade; null until every session it is graded on has settled. Reached on the first later session whose
+ * range holds the level's price, where a session's range runs from the session before's close: a level the index
+ * gapped over between two sessions was passed through, so it counts as reached on the day of the gap.
+ */
+export function gradeLevel(l: Pick<LevelSave, "value" | "side">, saveDay: string, settled: readonly DayBar[]): LevelGrade | null {
+  const days = levelSessions(saveDay);
+  const bars = days.map((d) => settled.find((b) => b.date === d));
+  if (bars.some((b) => !b)) return null;
+  if (l.side === "at" || !days.length) return { outcome: "not graded", reachedDay: null };
+  let prev = settled.find((b) => b.date === saveDay)?.close ?? null;
+  for (const b of bars as DayBar[]) {
+    const lo = prev != null ? Math.min(b.low, prev) : b.low, hi = prev != null ? Math.max(b.high, prev) : b.high;
+    if (lo <= l.value && l.value <= hi) return { outcome: "reached", reachedDay: b.date };
+    prev = b.close;
+  }
+  return { outcome: "not reached", reachedDay: null };
+}
+
+/** How close the close came: inside the range and how far from the nearer edge, or outside and how far past it. */
+export function closeness(w: Pick<WindowSave, "lo" | "hi">, close: number): { inside: boolean; points: number } {
+  const inside = close >= w.lo && close <= w.hi;
+  return { inside, points: Math.round(inside ? Math.min(close - w.lo, w.hi - close) : close < w.lo ? w.lo - close : close - w.hi) };
+}
+
+export interface WeekRecord {
+  save: WeekSave;
+  windows: Array<WindowSave & { grade: WindowGrade | null }>;
+  levels: Array<LevelSave & { grade: LevelGrade | null }>;
+}
+export interface OutlookRecordView {
+  state: "ok" | "off";
+  /** Why nothing is recorded here (the sample edition saves nothing); null when recording. */
+  reason: string | null;
+  weeks: number;
+  /** The short record, counts with n; NO_WEEKS when nothing is saved. */
+  header: string;
+  /** One line per week, newest first, at most WEEKS_LISTED. */
+  lines: string[];
+  rule: string;
+}
+
+const px = (n: number) => Math.round(n).toLocaleString("en-US");
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "Tue, Dec 15, 2026". */
+export const dayName = (iso: string) => `${DOW[dayOfWeek(iso)]}, ${fullDate(iso)}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export const RECORD_RULE =
+  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close; a level on the sessions after the save day through that week's last session, from daily highs and lows (a level gapped over between two sessions counts as reached that day). The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
+
+/** One week as one line. */
+export function weekLine(w: WeekRecord): string {
+  const ranges = w.windows.map((r) => {
+    const head = `range to ${fullDate(r.expiry)} ${px(r.lo)} to ${px(r.hi)}`;
+    if (!r.grade) return `${head}: not graded yet`;
+    const c = closeness(r, r.grade.close);
+    const path = r.grade.high != null && r.grade.low != null && r.grade.highDay && r.grade.lowDay ? `; high ${px(r.grade.high)} on ${dayName(r.grade.highDay)}, low ${px(r.grade.low)} on ${dayName(r.grade.lowDay)}` : "";
+    return `${head}: close ${px(r.grade.close)}, ${c.inside ? `inside, ${plural(c.points, "point", "points")} from the nearer edge` : `outside by ${plural(c.points, "point", "points")}`}${path}`;
+  });
+  const reached = w.levels.filter((l) => l.grade?.outcome === "reached").map((l) => `${l.name} ${px(l.value)} on ${dayName(l.grade!.reachedDay!)}`);
+  const missed = w.levels.filter((l) => l.grade?.outcome === "not reached").map((l) => `${l.name} ${px(l.value)}`);
+  const open = w.levels.filter((l) => !l.grade).length;
+  const skipped = w.levels.filter((l) => l.grade?.outcome === "not graded").length;
+  const levels = [
+    reached.length ? `Reached: ${reached.join("; ")}.` : null,
+    missed.length ? `Not reached: ${missed.join("; ")}.` : null,
+    open ? `${plural(open, "level", "levels")} not graded yet.` : null,
+    skipped ? `${plural(skipped, "level", "levels")} not graded (at the price when saved, or no session left in the week).` : null,
+  ].filter(Boolean).join(" ");
+  return `Week of ${fullDate(w.save.week)} (saved ${dayName(w.save.day)}, SPX ${px(w.save.spot)}): ${ranges.length ? ranges.join(". ") : "no range saved"}. ${levels || "No level saved."}`;
+}
+
+/** The record as the card's Details shows it. */
+export function outlookRecordView(weeks: readonly WeekRecord[], off: string | null = null): OutlookRecordView {
+  if (!weeks.length) return { state: off ? "off" : "ok", reason: off, weeks: 0, header: off ? `${NO_WEEKS} (${off})` : NO_WEEKS, lines: [], rule: RECORD_RULE };
+  const sorted = [...weeks].sort((a, b) => (a.save.week < b.save.week ? 1 : -1));
+  const gradedW = sorted.flatMap((w) => w.windows.filter((r) => r.grade).map((r) => closeness(r, r.grade!.close)));
+  const gradedL = sorted.flatMap((w) => w.levels.filter((l) => l.grade && l.grade.outcome !== "not graded"));
+  const header = [
+    `${plural(sorted.length, "week", "weeks")} saved (n=${sorted.length}).`,
+    gradedW.length ? `Ranges: the close landed inside ${gradedW.filter((c) => c.inside).length} of ${gradedW.length} graded (n=${gradedW.length}).` : "Ranges: none graded yet (n=0).",
+    gradedL.length ? `Levels: ${gradedL.filter((l) => l.grade!.outcome === "reached").length} of ${gradedL.length} graded were reached (n=${gradedL.length}).` : "Levels: none graded yet (n=0).",
+  ].join(" ");
+  return { state: "ok", reason: null, weeks: sorted.length, header, lines: sorted.slice(0, WEEKS_LISTED).map(weekLine), rule: RECORD_RULE };
+}
+
+/** True for a date the exchange trades on (re-exported for the store's checks). */
+export const tradingDay = (d: string) => isTradingDay(d);

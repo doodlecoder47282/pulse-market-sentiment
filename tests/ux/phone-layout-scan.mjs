@@ -164,6 +164,12 @@
 //                   header, wordmark and notice, no banned word around it and nothing private. Part W9W (its own runner):
 //                   every panel of the four preset boards (header button and board list) and every other panel type added
 //                   to a board at 1024 px. SCAN_OUT/40-copy-image-*.
+//   Part R (gate)   The range picture (owner's review of 2026-12-20, R-O2 and R-C5): the Outlook picture at 390, 768,
+//                   834, 1024, 1440 and 1920 px and the Chart tab's range by date at 390 and 1440 px. One picture shown (the
+//                   narrow one under 640 px), daily candles left of now, the band or bands ahead, a tag for every level
+//                   drawn, no tag printed on another or cut off, every tag and mark inside the picture, the picture
+//                   inside its card and the screen, no text under 10 px, none of the house's banned words; on Chart the
+//                   old letter codes are gone. SCAN_OUT/40-range-*.
 //   Part W11 (gate) Flow you can read (owner, 2026-12-13) at 390, 1024 and 1920 px: a Workspace Flow board with Structures,
 //                   Unusual activity, Whale flow, Flow Tide and the 0DTE tracker added, and the Chart tab's Active Flow:
 //                   every flow card and the Structures panel drawn; contract chips with the strike in the call or put
@@ -216,8 +222,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -9415,5 +9421,147 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
   await closeCtx(ctx);
 } catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
+
+// ── Part R: the range picture (owner's review of 2026-12-20, R-O2 and R-C5) ─────────────────────────────────────────
+// client/src/components/RangeChart.tsx on the sample edition: the Outlook tab's picture at five widths and the Chart
+// tab's range by date (behind "More detail") at two. Measured on the page as drawn; a picture of each card is saved.
+const R_BANNED = /\b(buy\w*|bought|sell\w*|sold|take|takes|taken|taking|took|will|target\w*|bias\w*)\b/i;
+function rangeMeasure([tid, cardSel]) {
+  const host = document.querySelector(`[data-testid="${tid}"]`);
+  if (!host) return { found: false };
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const pics = Array.from(host.querySelectorAll("[data-range-picture]")).filter(shown);
+  const pic = pics[0];
+  if (!pic) return { found: true, pictures: 0 };
+  const box = pic.getBoundingClientRect();
+  const inside = (el, pad = 1) => { const r = el.getBoundingClientRect(); return r.left >= box.left - pad && r.right <= box.right + pad && r.top >= box.top - pad && r.bottom <= box.bottom + pad; };
+  const pills = Array.from(pic.querySelectorAll("[data-range-pill]")).map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+  let pillOverlaps = 0, pillCut = 0, pillOutside = 0;
+  const namesCut = [];
+  for (let k = 0; k < pills.length; k++) {
+    if (k > 0 && pills[k].r.top < pills[k - 1].r.bottom - 0.5) pillOverlaps++;
+    if (pills[k].el.scrollHeight > pills[k].el.clientHeight + 1) pillCut++;
+    // A tag's name cut short: past its two lines on the narrow picture, behind an ellipsis on the wide one.
+    const nm = pills[k].el.querySelector("[data-range-pill-name]");
+    if (nm && (nm.scrollHeight > nm.clientHeight + 1 || nm.scrollWidth > nm.clientWidth + 1)) namesCut.push(nm.textContent.trim());
+    if (!inside(pills[k].el)) pillOutside++;
+  }
+  const now = pic.querySelector("[data-range-now]");
+  const marks = Array.from(pic.querySelectorAll("[data-range-mark] > span"));
+  const texts = Array.from(pic.querySelectorAll("span")).filter((el) => shown(el) && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
+  const card = cardSel ? document.querySelector(cardSel) : null;
+  const cr = card ? card.getBoundingClientRect() : null;
+  return {
+    found: true, pictures: pics.length, kind: pic.getAttribute("data-range-picture"), vw: innerWidth,
+    candles: +pic.getAttribute("data-candles"), bands: +pic.getAttribute("data-bands"), levels: +pic.getAttribute("data-levels"), marks: +pic.getAttribute("data-marks"), edge: +pic.getAttribute("data-edge"),
+    drawnCandles: pic.querySelectorAll("svg rect[fill-opacity]").length, pills: pills.length, pillOverlaps, pillCut, pillOutside,
+    nowInside: !!now && inside(now), nowText: now ? now.textContent : "",
+    marksOutside: marks.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).length,
+    tiny: texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 10).length,
+    // A number or word that starts or ends past the picture's own edge is cut there (the picture clips what leaves it).
+    namesCut: namesCut.slice(0, 6),
+    // The time axis: no date or word printed on another (4 px between them at least), and the last date with its year.
+    axis: (() => {
+      const els = Array.from(pic.querySelectorAll("[data-range-axis] > span")).filter(shown).map((el) => ({ t: el.textContent.trim(), r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
+      const over = [];
+      for (let k = 1; k < els.length; k++) if (els[k].r.left < els[k - 1].r.right + 4) over.push(`${els[k - 1].t} x ${els[k].t}`);
+      return { texts: els.map((e) => e.t), over };
+    })(),
+    // A mark's date is on the axis or in the mark's own tag: never neither.
+    marksDated: Array.from(pic.querySelectorAll("[data-range-mark]")).filter((el) => { const d = el.getAttribute("data-range-mark-date"); return (d && el.textContent.includes(d)) || Array.from(pic.querySelectorAll("[data-range-axis] > span")).some((a) => a.getAttribute("data-range-iso") === el.getAttribute("data-range-mark")); }).length,
+    textCut: texts.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).map((el) => el.textContent.trim()).slice(0, 6),
+    text: texts.map((el) => el.textContent.trim()).join(" | "),
+    width: Math.round(box.width), height: Math.round(box.height),
+    inCard: !cr || (box.left >= cr.left - 1 && box.right <= cr.right + 1), onScreen: box.left >= 0 && box.right <= innerWidth + 1,
+    overflowX: document.documentElement.scrollWidth - innerWidth,
+    cardText: card ? card.innerText.replace(/\s+/g, " ").trim() : "",
+  };
+}
+function rangeBad(m, width, wantBands) {
+  const bad = [];
+  if (!m.found) return ["the picture is not on the page"];
+  if (m.pictures !== 1) bad.push(`${m.pictures} pictures shown (one expected)`);
+  else {
+    if (m.kind !== (width < 640 ? "narrow" : "wide")) bad.push(`the ${m.kind} picture at ${width}px`);
+    if (m.candles < 10 || m.drawnCandles !== m.candles) bad.push(`${m.drawnCandles} candles drawn of ${m.candles}`);
+    if (m.bands !== wantBands) bad.push(`${m.bands} bands (${wantBands} expected)`);
+    if (m.marks < 1) bad.push("no dated mark");
+    if (m.levels < 1 || m.pills !== m.levels) bad.push(`${m.pills} tags for ${m.levels} levels`);
+    if (m.pillOverlaps) bad.push(`${m.pillOverlaps} tags printed on another`);
+    if (m.pillCut) bad.push(`${m.pillCut} tags cut off`);
+    if (m.pillOutside) bad.push(`${m.pillOutside} tags outside the picture`);
+    if (!m.nowInside || !/^now [\d,.]+$/.test(m.nowText)) bad.push(`the "now" tag: "${m.nowText}", inside ${m.nowInside}`);
+    if (m.marksOutside) bad.push(`${m.marksOutside} marks past the picture's edge`);
+    if (m.tiny) bad.push(`${m.tiny} texts under 10 px`);
+    if (m.axis.over.length) bad.push(`axis text printed on other text: ${m.axis.over.join(", ")}`);
+    if (!m.axis.texts.includes("now") || !/, \d{4}$/.test(m.axis.texts[m.axis.texts.length - 1] || "")) bad.push(`the axis reads "${m.axis.texts.join(" | ")}" (now, and a last date with its year, expected)`);
+    if (m.kind === "narrow" && m.axis.texts.length !== 2) bad.push(`${m.axis.texts.length} texts on the narrow axis (now and one date expected)`);
+    if (m.marksDated !== m.marks) bad.push(`${m.marksDated} of ${m.marks} marks carry a date`);
+    if (m.namesCut.length) bad.push(`tag names cut: ${m.namesCut.join(", ")}`);
+    if (m.textCut.length) bad.push(`text cut at the picture's edge: ${m.textCut.join(", ")}`);
+    if (!m.inCard || !m.onScreen || m.overflowX > 0) bad.push(`inside its card ${m.inCard}, on the screen ${m.onScreen}, overflowX ${m.overflowX}`);
+    if (R_BANNED.test(m.text)) bad.push(`banned word in the picture: ${m.text.match(R_BANNED)[0]}`);
+  }
+  return bad;
+}
+const rangeRows = {};
+if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
+  const label = `range picture outlook at ${width}px`;
+  let ctx = null;
+  try {
+    ctx = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "outlook").catch(() => {});
+    await p.locator('[data-testid="outlook-spot"][data-ready="1"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="outlook-chart"] [data-range-picture]')?.getAttribute("data-candles") || 0) > 0, null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const m = await p.evaluate(rangeMeasure, ["outlook-chart", '[data-testid="outlook-chart-card"]']);
+    rangeRows[`outlook-${width}`] = m;
+    const bad = rangeBad(m, width, 1);
+    // The list beside the picture names each level's set and one read time (R-O1).
+    const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"]):not([data-testid="outlook-set-dropped"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
+    if (m.found && (sets.chips < 1 || !/^as of \d{1,2}:\d\d [AP]M ET/.test(sets.time))) bad.push(`set chips ${sets.chips}, read time "${sets.time}"`);
+    if (bad.length) failed = true;
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${m.kind ?? "no"} picture ${m.width ?? 0} x ${m.height ?? 0} px, ${m.candles ?? 0} candles, ${m.bands ?? 0} band, ${m.marks ?? 0} dated marks, ${m.pills ?? 0} level tags (${m.edge ?? 0} off the scale), ${sets.chips} set chips, "${sets.time}"${bad.length ? `: ${bad.join("; ")}` : ""}`);
+    await shoot(p, p.locator('[data-testid="outlook-chart-card"]').first(), `${OUT}/40-range-outlook-${width}.png`).catch(() => {});
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  if (ctx) await ctx.close().catch(() => {});
+}
+if (PARTS.has("R")) for (const width of [390, 1440]) {
+  const label = `range picture chart at ${width}px`;
+  let ctx = null;
+  try {
+    ctx = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart").catch(() => {});
+    const tog = p.locator('[data-testid="quick-details-toggle-chart-older-outlook"]').first();
+    await tog.waitFor({ timeout: 30000 });
+    await tog.scrollIntoViewIfNeeded().catch(() => {});
+    if ((await tog.getAttribute("aria-expanded")) !== "true") await tog.click({ timeout: 8000 });
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="chart-projection"] [data-range-picture]')?.getAttribute("data-candles") || 0) > 0, null, { timeout: 45000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const m = await p.evaluate(rangeMeasure, ["chart-projection", '[data-testid="chart-range-by-date"]']);
+    rangeRows[`chart-${width}`] = m;
+    const bad = rangeBad(m, width, 2);
+    // The words around it: plain, with the last date in full; the old letter codes and method words are off the face.
+    if (m.found && /\bq\d\d\b|Q50|Q25|Student|forward cone|not ML/i.test(m.cardText)) bad.push("an old code or method word on the face");
+    if (m.found && !/Range by date, from (option prices|past price swings)/i.test(m.cardText)) bad.push("no plain title");
+    if (m.found && !/By [A-Z][a-z]{2} \d{1,2}, \d{4}: /.test(m.cardText)) bad.push("no dated end line with the year");
+    if (m.found && !/priced for 8 closes in 10/.test(m.cardText)) bad.push("the outer band is not said in plain words");
+    // A frequency is never stated as a fact: the bands are "priced to hold", and the face says they are not graded.
+    if (m.found && (/closes? (in 10 )?land inside/.test(m.cardText) || !/priced to hold half of closes/.test(m.cardText) || !/priced, not graded/.test(m.cardText))) bad.push("a band's share is stated as a fact, or \"priced, not graded\" is missing");
+    if (m.found && /that way|other way/.test(m.text)) bad.push("a tag reads \"that way\" or \"other way\"");
+    if (m.found && R_BANNED.test(m.cardText)) bad.push(`banned word on the card: ${m.cardText.match(R_BANNED)[0]}`);
+    if (bad.length) failed = true;
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${m.kind ?? "no"} picture ${m.width ?? 0} x ${m.height ?? 0} px, ${m.candles ?? 0} candles, ${m.bands ?? 0} bands, ${m.marks ?? 0} dated marks, ${m.pills ?? 0} level tags (${m.edge ?? 0} off the scale)${bad.length ? `: ${bad.join("; ")}` : ""}`);
+    await shoot(p, p.locator('[data-testid="chart-range-by-date"]').first(), `${OUT}/40-range-chart-${width}.png`).catch(() => {});
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  if (ctx) await ctx.close().catch(() => {});
+}
+if (PARTS.has("R")) writeFileSync(`${OUT}/40-range.json`, JSON.stringify(rangeRows, null, 1));
 await b.close();
 process.exit(failed ? 1 : 0);

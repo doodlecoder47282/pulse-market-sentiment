@@ -25,6 +25,7 @@ import { getPriceHistory, getOptionChain } from "./schwab";
 import { contractYears } from "./chainClock";
 import { UpstreamUnavailableError } from "@shared/unavailable";
 import { etDate, isTradingDay, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
+import { dailyBarEtDate } from "../shared/macroCalendar";
 import { atmIvTermFromChain, coneBandsFromVariance, totalVarianceAt, type AtmIvPoint } from "./tickerConeMath";
 
 export type ProjectionBand = {
@@ -55,12 +56,18 @@ export type TickerProjectionResp = {
   ivTerm?: AtmIvPoint[];
   tailModel: string;
   bands: ProjectionBand[];
+  /** The newest finished daily bars (Schwab), oldest first, for the candles left of "now"; empty with `pastReason` when not read. */
+  past: Array<{ date: string; open: number; high: number; low: number; close: number }>;
+  pastReason: string | null;
   source: "implied_vol_cone" | "realized_vol_cone";
   honestyNote: string;
   computedAt: string;
 };
 
-const _barsCache = new Map<string, { ts: number; bars: { t: number; c: number }[] }>();
+type Bar = { t: number; c: number; o: number; h: number; l: number };
+const _barsCache = new Map<string, { ts: number; bars: Bar[] }>();
+/** Candles sent for the picture. */
+const PAST_BARS = 60;
 const BARS_TTL_MS = 5 * 60 * 1000;
 
 function std(arr: number[]): number {
@@ -84,7 +91,7 @@ function forwardSessions(nowMs: number, sessions: number): string[] {
   return out;
 }
 
-async function fetchDailyBars(wireSym: string): Promise<{ t: number; c: number }[]> {
+async function fetchDailyBars(wireSym: string): Promise<Bar[]> {
   const cached = _barsCache.get(wireSym);
   if (cached && Date.now() - cached.ts < BARS_TTL_MS) return cached.bars;
   const fetchWithTimeout = async (pt: "day" | "month" | "year", pr: number) =>
@@ -96,7 +103,7 @@ async function fetchDailyBars(wireSym: string): Promise<{ t: number; c: number }
   if (!resp?.candles?.length) resp = await fetchWithTimeout("year", 1);
   const bars = (resp?.candles || [])
     .filter((c: any) => c.close != null && isFinite(c.close))
-    .map((c: any) => ({ t: c.datetime, c: c.close }));
+    .map((c: any) => ({ t: c.datetime, c: c.close, o: c.open, h: c.high, l: c.low }));
   if (bars.length >= 20) _barsCache.set(wireSym, { ts: Date.now(), bars });
   return bars;
 }
@@ -111,6 +118,11 @@ export async function buildTickerProjection(
   const dates = forwardSessions(nowMs, nSess);
   const closes = dates.map((d) => sessionCloseMs(d) ?? nowMs);
   const horizonDays = Math.ceil((closes[closes.length - 1] - nowMs) / 86_400_000);
+
+  // The candles left of "now" are asked for beside the chain; a failed read leaves the range drawn without them.
+  const pastP: Promise<{ bars: Bar[]; why: string | null }> = fetchDailyBars(wireSym)
+    .then((bars) => ({ bars, why: bars.length ? null : "Schwab returned no daily bars" }))
+    .catch((e: any) => ({ bars: [] as Bar[], why: String(e?.message ?? e).slice(0, 80) }));
 
   // 1. The stock's own ATM implied-vol term structure (Schwab chain, ATM
   //    strikes only, expiries out to one month past the horizon so the last
@@ -137,7 +149,7 @@ export async function buildTickerProjection(
     sigmaSource = "realized_30d";
     // Neither Schwab source can answer: upstream unavailable (route -> 503 +
     // dataState), not a server error. A bars timeout / fetch error is the same.
-    let bars: { t: number; c: number }[];
+    let bars: Bar[];
     try {
       bars = await fetchDailyBars(wireSym);
     } catch (e: any) {
@@ -162,6 +174,9 @@ export async function buildTickerProjection(
     const b = coneBandsFromVariance(S, variance(n), n, nSess);
     bands.push({ day: n, date: dates[n - 1], ...b });
   }
+  const pastRead = await pastP;
+  const past = pastRead.bars.filter((b) => [b.o, b.h, b.l, b.c].every((x) => Number.isFinite(x)) && b.h >= b.l).slice(-PAST_BARS)
+    .map((b) => ({ date: dailyBarEtDate(b.t, etDate), open: b.o, high: b.h, low: b.l, close: b.c }));
   const wN = variance(nSess);
   const TN = Math.max(1e-9, (closes[nSess - 1] - nowMs) / YEAR_MS);
   const sigmaDaily = Math.sqrt(wN / nSess);
@@ -180,6 +195,8 @@ export async function buildTickerProjection(
     ivTerm: sigmaSource === "atm_iv_term" ? term : undefined,
     tailModel: "standardised sum of n iid unit-variance Student-t(4) daily shocks",
     bands,
+    past,
+    pastReason: past.length ? null : pastRead.why ?? "Schwab returned no usable daily bars",
     source: sigmaSource === "atm_iv_term" ? "implied_vol_cone" : "realized_vol_cone",
     honestyNote: sigmaSource === "atm_iv_term"
       ? "Implied-vol cone (NOT a trained model): the stock's Schwab ATM implied vol term structure, interpolated in total variance to each session close; zero drift (median = spot); Student-t(4) daily shocks. Implied vol includes the variance risk premium and any earnings inside the horizon. Band coverage untested."

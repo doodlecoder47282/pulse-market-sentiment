@@ -325,6 +325,9 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // call or put, the TIME column a clock time, five Options flow rows on a phone screen, no banned word on the cards or
     // in Copy for AI, every structure row inferred with a tier). The base build is served for the before pictures only.
     { shard: "phone-flow-read", kind: "demo", scan_parts: "W11", base_demo: "1" },
+    // Part R (the range picture, owner's review of 2026-12-20, R-O2 and R-C5: the Outlook picture at 390, 768, 834, 1024, 1440
+    // and 1920 px and the Chart tab's range by date at 390 and 1440 px; seven page loads; nothing measured against the base).
+    { shard: "phone-range", kind: "demo", scan_parts: "R" },
     // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).
     { shard: "phone-panels", kind: "demo", scan_parts: "G" },
     // Part H (Heatseeker in the session at 390 px, CPU 4x slower: the long-task budgets and the tab click to Trade Desk).

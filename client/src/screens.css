@@ -84,3 +84,12 @@
 @container (min-width: 1700px) {
   .flow-alerts-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The range picture (components/RangeChart.tsx) by its own width, not the screen's: the levels list beside it, or a
+   narrow Workspace place, can leave it a phone's room on a tablet. Under 600 px of its own it draws the narrow picture. */
+.range-host { container-type: inline-size; }
+.range-host > .range-wide { display: none; }
+@container (min-width: 600px) {
+  .range-host > .range-narrow { display: none; }
+  .range-host > .range-wide { display: block; }
+}
