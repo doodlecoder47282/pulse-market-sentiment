@@ -92,7 +92,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
                 </div>
               ))}
             </div>
-            <div className="space-y-1 text-[13px] leading-snug text-foreground/90">
+            <div className="bc-even-digits space-y-1 text-[13px] leading-snug text-foreground/90">
               {face.move && <p className="tabular-nums" data-testid="game-plan-move">{face.move}</p>}
               {face.odds && <p className="tabular-nums" data-testid="game-plan-odds">{face.odds}</p>}
               {face.expiry && (

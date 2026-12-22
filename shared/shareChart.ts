@@ -428,12 +428,14 @@ export const boxesMeet = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < 
 /**
  * Where a clip mark ("low 7,204 on Dec 7, 2026") goes, clear of every path end and band label (review of #382: it hid the
  * "L" of "Lower 7,488"). From its corner it steps inward (`step` px at a time), never past the plot's middle (a high's mark stays
- * above a low's); when no row is clear at its full width, the same with its next shorter text. `widths` are the texts' box widths, longest first. Null: no clear place.
+ * above a low's). Each text is tried near the corner first (within a row and a quarter of it), longest first, so a short mark in the corner
+ * comes before a long one mid-chart; then farther in. `widths` are the texts' box widths, longest first. Null: no clear place.
  */
 export function placeClipMark(widths: readonly number[], x: number, h: number, step: number, plot: { top: number; bottom: number }, fromTop: boolean, taken: readonly LabelBox[]): { box: LabelBox; text: number } | null {
   const mid = (plot.top + plot.bottom) / 2;
-  for (let text = 0; text < widths.length; text++) {
-    for (let y = fromTop ? plot.top : plot.bottom - h; fromTop ? y + h <= mid : y >= mid; y += fromTop ? step : -step) {
+  for (const near of [true, false]) for (let text = 0; text < widths.length; text++) {
+    const y0 = fromTop ? plot.top : plot.bottom - h;
+    for (let y = y0; (fromTop ? y + h <= mid : y >= mid) && !(near && Math.abs(y - y0) > 1.25 * h); y += fromTop ? step : -step) {
       const box = { x, y, w: widths[text], h };
       if (!taken.some((q) => boxesMeet(box, q))) return { box, text };
     }
@@ -443,13 +445,14 @@ export function placeClipMark(widths: readonly number[], x: number, h: number, s
 
 /**
  * A level's names from whole to shortest, for a pill or a card line it does not fit: each still says what the level is
- * (never "Max" for max pain or "Day" for the day pivot, seen in run 50931439853). The case of the name given is kept.
+ * (never "Max" for max pain or "Day" for the day pivot, seen in run 50931439853; never "faster" for faster above, nor
+ * "day low" for the prior day's low, which reads as that day's own). The case of the name given is kept.
  */
 export function shortLevelNames(name: string): string[] {
   const bare = name.replace(/ [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/, "");
   const cap = (s: string) => (/^[a-z]/.test(name) ? s.charAt(0).toLowerCase() + s.slice(1) : s.charAt(0).toUpperCase() + s.slice(1));
-  const short = cap(bare.replace(/^prior-(day|week|month) (high|low)$/i, "$1 $2").replace(/^shelf below$/i, "shelf").replace(/^hold line$/i, "hold")
-    .replace(/^second pin$/i, "pin 2").replace(/^volatility flip$/i, "vol flip").replace(/^(faster|slower) above$/i, "$1"));
+  const short = cap(bare.replace(/^prior-day (high|low)$/i, "prior $1").replace(/^shelf below$/i, "shelf").replace(/^hold line$/i, "hold")
+    .replace(/^second pin$/i, "pin 2").replace(/^volatility flip$/i, "vol flip"));
   const least = cap(short.replace(/^(day|week|month) pivot$/i, "pivot").replace(/^max pain$/i, "pain"));
   return [name, short, least];
 }

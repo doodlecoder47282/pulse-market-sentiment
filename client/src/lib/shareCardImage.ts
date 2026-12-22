@@ -101,9 +101,12 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const AX = o.gutter;
   const room = W - 32;
   let headY = Y + 8 + fs;
+  /** The horizon label's box, wherever this format draws it. */
+  let titleBox: ChartCheck["tagBoxes"][number] | null = null;
   if (o.compact) {
     // The horizon on the left, the bands' coverage on the right (the notice says option-priced figures are not forecasts).
-    const tw = text(p, fit(p, c.title, fs, room * 0.62, 600), X + 16, headY, fs, { weight: 600, color: "#c7d2fe" });
+    const tt = fit(p, c.title, fs, room * 0.62, 600), tw = text(p, tt, X + 16, headY, fs, { weight: 600, color: "#c7d2fe" });
+    titleBox = { x: X + 16, y: headY - fs, w: tw, h: fs + 4, text: tt };
     const leg = c.bands.length ? `bands ${c.bands.slice().reverse().map((b) => Math.round(b.coverage * 100)).join("/")}%` : c.stepBand ? "band: priced move" : "";
     if (leg && measure(p, leg, fs) <= room - tw - 24) text(p, leg, X + W - 16, headY, fs, { color: C.muted, align: "right" });
   } else {
@@ -251,12 +254,13 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   ctx.fillStyle = C.now; ctx.beginPath(); ctx.arc(nx, ys, 3.4, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(nx, ys, 6, 0, Math.PI * 2); ctx.stroke();
   // The full picture names the projection at the top of its area (the 16:9 card does in its title row).
-  if (!o.compact) { const t = fit(p, c.title, fs, R - nx - 16, 600); const w = measure(p, t, fs, 600) + 10; ctx.fillStyle = "rgba(13,17,23,0.85)"; ctx.fillRect(nx + 6, top + 2, w, fs + 6); text(p, t, nx + 11, top + fs + 4, fs, { color: "#c7d2fe", weight: 600 }); }
+  // Its box is one of the tags a clip mark keeps clear of (fifth review of #382: "high 7,557" covered "Week to Thu Dec 24, 2026").
+  if (!o.compact) { const t = fit(p, c.title, fs, R - nx - 16, 600); const w = measure(p, t, fs, 600) + 10; titleBox = { x: nx + 6, y: top + 2, w, h: fs + 6, text: t }; ctx.fillStyle = "rgba(13,17,23,0.85)"; ctx.fillRect(nx + 6, top + 2, w, fs + 6); text(p, t, nx + 11, top + fs + 4, fs, { color: "#c7d2fe", weight: 600 }); }
 
   // Older candles past the range (third review of #382: the scale fits the 90% band and the current session): one
   // mark at the plot's top or bottom left with the extreme and its date ("↓ low 7,204 on Dec 7, 2026").
   // A clip mark never covers a path end or a band label (shared/shareChart.ts placeClipMark); the labels stay put.
-  const tagBoxes = keptTags.map((t) => { const w = measure(p, t.t, fs, 600) + 8; return { x: t.x - w + 4, y: t.y - fs, w, h: fs + 4, text: t.t }; });
+  const tagBoxes = [...keptTags.map((t) => { const w = measure(p, t.t, fs, 600) + 8; return { x: t.x - w + 4, y: t.y - fs, w, h: fs + 4, text: t.t }; }), ...(titleBox ? [titleBox] : [])];
   const clipBoxes: ChartCheck["clipBoxes"] = [];
   const edge = (whole: string, color: string, fromTop: boolean) => {
     const texts = [whole, whole.replace(" on ", ", "), whole.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")].filter((t) => measure(p, t, fs, 600) + 12 <= R - L - 8);
@@ -297,8 +301,9 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   };
   type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level" | "edge"; color: string };
   const nameRoom = (price: string) => X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18);
-  const ups = c.offScale.filter((l) => l.price > c.yMax).sort((a, b) => a.price - b.price);
-  const dns = c.offScale.filter((l) => l.price < c.yMin).sort((a, b) => b.price - a.price);
+  // The most telling level leads (the hold line before max pain), then the nearest.
+  const ups = c.offScale.filter((l) => l.price > c.yMax).sort((a, b) => rankOf(a) - rankOf(b) || a.price - b.price);
+  const dns = c.offScale.filter((l) => l.price < c.yMin).sort((a, b) => rankOf(a) - rankOf(b) || b.price - a.price);
   const edgeRow = (ls: ShareLevel[], dir: 1 | -1): Row[] => (ls.length ? [{ id: dir > 0 ? "up" : "dn", y: dir > 0 ? top : B, price: `${dir > 0 ? "↑" : "↓"} ${px(ls[0].price)}`,
     name: "", kind: "edge" as const, color: levelColor(ls[0]) }].map((r) => ({ ...r, name: namesOf({ members: ls, lead: ls[0], y0: 0, y1: 0 }, nameRoom(r.price)) })) : []);
   const rows: Row[] = [
@@ -480,6 +485,16 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     for (let k = 1; k < words.length; k++) { const l1 = words.slice(0, k).join(" "), l2 = words.slice(k).join(" "); if (measure(p, l1, F) <= room && measure(p, l2, F) <= room) a2 = `${l1}\n${l2}`; }
     return a2 ? a2.split("\n") : null;
   };
+  /** The words on at most `max` rows, each full before the next; null when they do not fit. */
+  const wrapN = (t: string, room: number, max: number): string[] | null => {
+    const out: string[] = [];
+    for (const w of t.split(" ")) {
+      const last = out[out.length - 1];
+      if (last != null && measure(p, `${last} ${w}`, F) <= room) out[out.length - 1] = `${last} ${w}`;
+      else if (measure(p, w, F) <= room) out.push(w); else return null;
+    }
+    return out.length <= max ? out : null;
+  };
   const shortNames = (t: string) => t.split(/( to |, | · )/).map((w) => (/^( to |, | · )$/.test(w) ? w : shortLevelNames(w.replace(/^cluster: /, ""))[1])).join("").replace(/^/, /^cluster: /.test(t) ? "cluster: " : "");
   let x0 = P;
   for (const c of cards) {
@@ -491,7 +506,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + 12, cy + 40.5); ctx.lineTo(x0 + cw - 12, cy + 40.5); ctx.stroke();
     const firstBase = cy + 30 + ROW + 4, lastLine = cyb - 8;
     const capacity = Math.max(1, Math.floor((lastLine - F * 0.25 - firstBase) / ROW) + 1);
-    type Plan = { l: StripLine | null; rows: string[]; tone?: "tag"; alt?: string[][] };
+    type Plan = { l: StripLine | null; rows: string[]; tone?: "tag"; alt?: string[][]; keep?: boolean };
     const plan: Plan[] = [];
     if (c.tag) plan.push({ l: null, rows: [c.tag], tone: "tag" });
     for (const l of c.lines) {
@@ -521,20 +536,29 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
       const one = [l.t, shortT].find(fits);
       if (one) { plan.push({ l, rows: [one] }); continue; }
       const two = wrap2(l.t, inner) ?? wrap2(shortT, inner);
+      // A finished day's range and the levels it reached are never dropped (fifth review of #382: Monday had three empty
+      // rows and no "Reached Ceiling"): in full on up to three rows, else "(levels now)" for whose levels, else the names
+      // alone, else a count.
+      if (l.kind === "main") { plan.push({ l, rows: [l.value ?? l.t], alt: two ? [two] : [], keep: true }); continue; }
+      if (!chance && c.muted) {
+        const bareT = l.t.replace(/ \(the plan's current levels\)$/, ""), n = bareT.split(", ").length;
+        const least = [bareT, shortNames(bareT), n > 1 ? `Reached ${n} levels` : "", bareT.replace(/^No plan level reached$/, "No level reached")].find((v) => v && fits(v)) ?? wrapN(bareT, inner, 1)?.[0] ?? bareT;
+        plan.push({ l, rows: [least], alt: [wrapN(l.t, inner, 3), bareT !== l.t ? wrapN(`${bareT} (levels now)`, inner, 3) : null, wrapN(bareT, inner, 3)].filter((v): v is string[] => !!v), keep: true }); continue;
+      }
       plan.push({ l, rows: chance ? [chance] : [], alt: two ? [two] : [] });
     }
     // Fit the rows: first the planned one-row forms; then names give way; then spare rows widen lines to two rows.
     let used = plan.reduce((n, x) => n + x.rows.length, 0);
     for (const x of plan) {
-      if (used <= capacity || !x.l || x.l.kind !== "sub") continue;
+      if (used <= capacity || !x.l || x.l.kind !== "sub" || x.keep) continue;
       // The names give way; a chance stays ("11% close inside").
       const chance = /(\d+%|<1%|>99%) close inside$/.exec(x.l.t)?.[0] ?? null;
       const keep = chance ? [chance] : [];
       used -= x.rows.length - keep.length; x.rows = keep; x.alt = [];
     }
     for (const x of plan.filter((q) => q.l?.kind === "event").concat(plan.filter((q) => q.l?.kind !== "event"))) {
-      const a = x.alt?.[0];
-      if (a && a.length > x.rows.length && used - x.rows.length + a.length <= capacity) { used += a.length - x.rows.length; x.rows = a; }
+      const a = x.alt?.find((v) => v.length >= x.rows.length && v.join() !== x.rows.join() && used - x.rows.length + v.length <= capacity);
+      if (a) { used += a.length - x.rows.length; x.rows = a; }
     }
     let base = firstBase - ROW;
     for (const x of plan) {

@@ -270,7 +270,7 @@ export function dayMoves(sessions: readonly string[], terms: ReadonlyArray<{ exp
 const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up", bear: "down", mixed: "mixed", insufficient: "not_read" };
 
 /** Why a grid that cannot place the middle half of closes gives no odds (its first six words fit a face). */
-export const GRID_NARROW_WHY = "the option grid is too narrow to hold half of the closes";
+export const GRID_NARROW_WHY = "the option grid is too narrow to hold the middle half of closes";
 /**
  * The view's grid, only when it reaches the middle half of the closes. A narrower one (seen on the sample's 3 Months:
  * 43% below 7,101 beside a priced move of 7,007 to 7,885) has most of its mass past its own strikes, so its odds

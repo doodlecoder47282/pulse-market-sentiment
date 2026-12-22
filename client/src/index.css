@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Batcave Even Digits';
+  src: url('./assets/fonts/batcave-even-digits-400.woff') format('woff');
+  font-weight: 100 500;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: 'Batcave Even Digits';
+  src: url('./assets/fonts/batcave-even-digits-600.woff') format('woff');
+  font-weight: 501 1000;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0, 0, 0, 0.1);
@@ -211,6 +226,13 @@
      for the fallback faces too (JetBrains Mono is tabular by design). */
   .font-mono {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* DM Sans has no tabular figures, so font-variant-numeric changes nothing in it: "7,406" is wider than "7,407" and a
+     line of prices could wrap on one read and not on the next. These are DM Sans's own ten digits, centred on one width
+     (assets/fonts, OFL; 400 and 600); every other character stays DM Sans. For lines of prices in the sans face. */
+  .bc-even-digits {
+    font-family: 'Batcave Even Digits', var(--font-sans);
   }
 
   /* Touch screens (pointer: coarse: every iPhone and iPad, any width) and

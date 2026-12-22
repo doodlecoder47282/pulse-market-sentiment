@@ -4989,6 +4989,33 @@ const W3_ANCHORS = [
   ["premium", '[data-testid="panel-desk-premium-net-premium"]', false],
   ["contract", '[data-testid="panel-desk-contract-contract-chart"]', false],
 ];
+// Base against head (W3, W5, W7, W8) is measured with digits of one width, on BOTH builds: the site's face (DM Sans) has
+// no tabular figures, so font-variant-numeric alone changes nothing in it, and the Game plan's "Option-priced odds: ... 80%
+// 7,407-7,483" wrapped when the second page load read 7,406, a 6 being wider than a 7 (17.87 px, run 50958212132). The digits are
+// DM Sans's own, centred on one width (client/src/assets/fonts); every other character, and every comparison and bound, is
+// as before. The style is on only while a build is measured: the page's sideways scroll, the pictures and every other
+// check see the page as a reader does.
+const EVEN_DIGITS = [["400", "100 500"], ["600", "501 1000"]].map(([f, w]) => `@font-face{font-family:"Scan Even Digits";src:url(data:font/woff;base64,${readFileSync(new URL(`../../client/src/assets/fonts/batcave-even-digits-${f}.woff`, import.meta.url)).toString("base64")}) format("woff");font-weight:${w};unicode-range:U+30-39}`).join("")
+  + `:root{--font-sans:"Scan Even Digits","DM Sans","Inter",ui-sans-serif,system-ui,sans-serif !important}body{font-variant-numeric:tabular-nums}.bc-even-digits{font-family:var(--font-sans) !important}`;
+let evenSaid = false;
+async function evenDigits(p, measure) {
+  const on = await p.evaluate(async (css) => {
+    const natural = document.documentElement.scrollWidth - innerWidth;
+    const st = document.createElement("style"); st.id = "scan-even-digits"; st.textContent = css; document.head.append(st);
+    await Promise.all([document.fonts.load('400 13px "Scan Even Digits"', "0123456789"), document.fonts.load('600 13px "Scan Even Digits"', "0123456789")]);
+    const w = (t) => { const e = document.createElement("span"); e.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:400 13px var(--font-sans)"; e.textContent = t; document.body.append(e); const r = e.getBoundingClientRect().width; e.remove(); return r; };
+    const even = Math.abs(w("1111111111") - w("0000000000")) < 0.1;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 250))));
+    return { natural, even };
+  }, EVEN_DIGITS);
+  if (!on.even) { failed = true; console.log("FAIL base against head: the digits are not of one width while measured"); }
+  else if (!evenSaid) { evenSaid = true; console.log("PASS base against head: digits of one width on both builds while measured"); }
+  try {
+    const m = await measure();
+    if (m && typeof m.overflowX === "number") m.overflowX = on.natural;
+    return m;
+  } finally { await p.evaluate(() => document.getElementById("scan-even-digits")?.remove()).catch(() => {}); }
+}
 const w3Rows = {};
 async function w3Open(vp, url, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -5181,8 +5208,8 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w3Open(vp, process.env.BASE_DEMO);
-      before = await o.p.evaluate(w3Measure, W3_ANCHORS).catch(() => null);
-      cmpDiagStore.set(`w3-${width}`, await o.p.evaluate(cmpDiag, W3_ANCHORS).catch(cmpDiagFailed));
+      before = await evenDigits(o.p, () => o.p.evaluate(w3Measure, W3_ANCHORS)).catch(() => null);
+      cmpDiagStore.set(`w3-${width}`, await evenDigits(o.p, () => o.p.evaluate(cmpDiag, W3_ANCHORS)).catch(cmpDiagFailed));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/35-customize-chart-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -5192,8 +5219,8 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     ctx = o.ctx;
     const p = o.p;
     const row = { width };
-    const now = await p.evaluate(w3Measure, W3_ANCHORS);
-    const nowDiag = await p.evaluate(cmpDiag, W3_ANCHORS).catch(cmpDiagFailed);
+    const now = await evenDigits(p, () => p.evaluate(w3Measure, W3_ANCHORS));
+    const nowDiag = await evenDigits(p, () => p.evaluate(cmpDiag, W3_ANCHORS)).catch(cmpDiagFailed);
     const d = await w2State(p, "chart");
     const s0 = await p.evaluate(w3Shape);
     const missing = W3_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
@@ -5748,8 +5775,8 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w5Open(vp, process.env.BASE_DEMO);
-      before = await o.p.evaluate(w5Measure, W5_ANCHORS).catch(() => null);
-      cmpDiagStore.set(`w5-${width}`, await o.p.evaluate(cmpDiag, W5_ANCHORS).catch(cmpDiagFailed));
+      before = await evenDigits(o.p, () => o.p.evaluate(w5Measure, W5_ANCHORS)).catch(() => null);
+      cmpDiagStore.set(`w5-${width}`, await evenDigits(o.p, () => o.p.evaluate(cmpDiag, W5_ANCHORS)).catch(cmpDiagFailed));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/36-customize-models-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -5762,8 +5789,8 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     ctx = o.ctx;
     const p = o.p;
     const row = { width };
-    const now = await p.evaluate(w5Measure, W5_ANCHORS);
-    const nowDiag = await p.evaluate(cmpDiag, W5_ANCHORS).catch(cmpDiagFailed);
+    const now = await evenDigits(p, () => p.evaluate(w5Measure, W5_ANCHORS));
+    const nowDiag = await evenDigits(p, () => p.evaluate(cmpDiag, W5_ANCHORS)).catch(cmpDiagFailed);
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const wideNew = wideTierIsNew(`customize models at ${width}px`, width, baseW, await pageWidth(p));
@@ -6645,8 +6672,8 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w7Open(vp, process.env.BASE_DEMO);
-      before = await o.p.evaluate(w7Measure, W7_ANCHORS).catch(() => null);
-      cmpDiagStore.set(`w7-${width}`, await o.p.evaluate(cmpDiag, W7_ANCHORS).catch(cmpDiagFailed));
+      before = await evenDigits(o.p, () => o.p.evaluate(w7Measure, W7_ANCHORS)).catch(() => null);
+      cmpDiagStore.set(`w7-${width}`, await evenDigits(o.p, () => o.p.evaluate(cmpDiag, W7_ANCHORS)).catch(cmpDiagFailed));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-before.png`, fullPage: true }).catch(() => {});
@@ -6659,8 +6686,8 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     ctx = o.ctx;
     const p = o.p;
     const row = { width };
-    const now = await p.evaluate(w7Measure, W7_ANCHORS);
-    const nowDiag = await p.evaluate(cmpDiag, W7_ANCHORS).catch(cmpDiagFailed);
+    const now = await evenDigits(p, () => p.evaluate(w7Measure, W7_ANCHORS));
+    const nowDiag = await evenDigits(p, () => p.evaluate(cmpDiag, W7_ANCHORS)).catch(cmpDiagFailed);
     const d = await w2State(p, "heatseeker");
     // The level bands' section is drawn only when the read has bands: it is compared when either build draws it.
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
@@ -7075,15 +7102,15 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     let before = null, beforeOpen = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w8Open(vp, process.env.BASE_DEMO);
-      before = await o.p.evaluate(w8Measure, W8_ANCHORS).catch(() => null);
-      cmpDiagStore.set(`w8-${width}`, await o.p.evaluate(cmpDiag, W8_ANCHORS).catch(cmpDiagFailed));
+      before = await evenDigits(o.p, () => o.p.evaluate(w8Measure, W8_ANCHORS)).catch(() => null);
+      cmpDiagStore.set(`w8-${width}`, await evenDigits(o.p, () => o.p.evaluate(cmpDiag, W8_ANCHORS)).catch(cmpDiagFailed));
       baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
       const o2 = await w8Open(vp, process.env.BASE_DEMO, { open: true });
-      beforeOpen = await o2.p.evaluate(w8Measure, W8_OPEN_ANCHORS).catch(() => null);
-      cmpDiagStore.set(`w8open-${width}`, await o2.p.evaluate(cmpDiag, W8_OPEN_ANCHORS).catch(cmpDiagFailed));
+      beforeOpen = await evenDigits(o2.p, () => o2.p.evaluate(w8Measure, W8_OPEN_ANCHORS)).catch(() => null);
+      cmpDiagStore.set(`w8open-${width}`, await evenDigits(o2.p, () => o2.p.evaluate(cmpDiag, W8_OPEN_ANCHORS)).catch(cmpDiagFailed));
       await o2.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o2.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before-open.png`, fullPage: true }).catch(() => {});
       await closeCtx(o2.ctx);
@@ -7092,8 +7119,8 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const o2 = await w8Open(vp, base, { open: true });
     ctx2 = o2.ctx;
     const q = o2.p;
-    const nowOpen = await q.evaluate(w8Measure, W8_OPEN_ANCHORS);
-    const nowOpenDiag = await q.evaluate(cmpDiag, W8_OPEN_ANCHORS).catch(cmpDiagFailed);
+    const nowOpen = await evenDigits(q, () => q.evaluate(w8Measure, W8_OPEN_ANCHORS));
+    const nowOpenDiag = await evenDigits(q, () => q.evaluate(cmpDiag, W8_OPEN_ANCHORS)).catch(cmpDiagFailed);
     const dOpen = await w2State(q, "tradedesk");
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
     const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
@@ -7169,8 +7196,8 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     ctx = o.ctx;
     const p = o.p;
     const row = { width };
-    const now = await p.evaluate(w8Measure, W8_ANCHORS);
-    const nowDiag = await p.evaluate(cmpDiag, W8_ANCHORS).catch(cmpDiagFailed);
+    const now = await evenDigits(p, () => p.evaluate(w8Measure, W8_ANCHORS));
+    const nowDiag = await evenDigits(p, () => p.evaluate(cmpDiag, W8_ANCHORS)).catch(cmpDiagFailed);
     const d = await w2State(p, "tradedesk");
     // The regime chip is drawn only once its read lands: it is compared when either build draws it.
     const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);

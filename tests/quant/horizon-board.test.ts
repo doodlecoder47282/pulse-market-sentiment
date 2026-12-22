@@ -532,12 +532,66 @@ test("a grid that cannot place the middle half of closes gives no odds anywhere,
 
 test("a shortened level name still says what the level is (run 50931439853 drew \"Max +2 more\" and \"Day +2 more\")", async () => {
   const { shortLevelNames } = await import("../../shared/shareChart");
-  for (const n of ["Max pain Dec 24", "Max pain", "Day pivot", "Week pivot", "Month R1", "Day S1", "Put wall Dec 22, 2026", "Call wall", "Prior-week high", "Shelf below", "Hold line", "Volatility flip", "Faster above", "Floor", "Ceiling"]) {
+  for (const n of ["Max pain Dec 24", "Max pain", "Day pivot", "Week pivot", "Month R1", "Day S1", "Put wall Dec 22, 2026", "Call wall", "Prior-week high", "Shelf below", "Hold line", "Volatility flip", "Faster above", "Prior-day low", "Floor", "Ceiling"]) {
     const xs = shortLevelNames(n);
     assert.equal(xs[0], n);
-    for (const x of xs) assert.ok(!/^(max|day|week|month|prior|put|call|second)$/i.test(x) && x.length <= n.length, `${n}: ${x}`);
+    for (const x of xs) assert.ok(!/^(max|day|week|month|prior|put|call|second|faster|slower|(day|week|month) (high|low))$/i.test(x) && x.length <= n.length, `${n}: ${x}`);
   }
   assert.deepEqual(shortLevelNames("shelf below"), ["shelf below", "shelf", "shelf"]);
   assert.deepEqual(shortLevelNames("Max pain Dec 24"), ["Max pain Dec 24", "Max pain", "Pain"]);
   assert.deepEqual(shortLevelNames("Day pivot"), ["Day pivot", "Day pivot", "Pivot"]);
+  assert.deepEqual(shortLevelNames("faster above"), ["faster above", "faster above", "faster above"]);
+  assert.deepEqual(shortLevelNames("Prior-day low"), ["Prior-day low", "Prior low", "Prior low"]);
+  assert.deepEqual(shortLevelNames("Prior-week high"), ["Prior-week high", "Prior-week high", "Prior-week high"]);
+});
+
+/** A canvas that records what is drawn; its letters are half their size wide (about Inter's average). */
+function fakeDoc() {
+  const drawn: Array<{ t: string; x: number; y: number }> = [];
+  const canvas = () => {
+    const ctx: any = new Proxy({ font: "", measureText: (t: string) => ({ width: String(t).length * 0.5 * Number(/([\d.]+)px/.exec(ctx.font)?.[1] ?? 12) }), fillText: (t: string, x: number, y: number) => { drawn.push({ t, x, y }); } } as any, {
+      get: (o, k) => (k in o ? o[k] : String(k).startsWith("create") ? () => ({ addColorStop() {} }) : () => undefined), set: (o, k, v) => { o[k] = v; return true; } });
+    return { width: 0, height: 0, getContext: () => ctx };
+  };
+  return { drawn, doc: { createElement: canvas } as unknown as Document };
+}
+
+test("the 16:9 picture draws the levels a finished day reached: in full, by name or as a count, never dropped", async () => {
+  // The drawing file also holds the button's request; drawing needs no server, so the request module is stood in for.
+  const { registerHooks } = await import("node:module");
+  const hooks = registerHooks({ resolve: (spec, ctx, next) => (spec === "@/lib/queryClient" ? { url: "data:text/javascript,export const apiRequest = null, queryClient = null, isNativeApp = () => false;", shortCircuit: true } : next(spec, ctx)) });
+  const { drawShareCard } = await import("../../client/src/lib/shareCardImage");
+  hooks.deregister();
+  const spec = horizonImageSpec(buildHorizonBoard({ ...inputs("daily"), sample: true }));
+  const day = (reached: string, ev: string, tag: string | null) => ({ label: "Mon Dec 21", tag, muted: true, lines: [
+    { t: "Closed 7,446", label: "Close", value: "7,446", kind: "main" as const }, { t: "Range 7,442–7,532", label: "Range", value: "7,442–7,532", kind: "main" as const },
+    { t: reached, tone: "muted" as const, kind: "sub" as const }, { t: ev, tone: "muted" as const, kind: "event" as const }] });
+  const rows = (reached: string, ev: string, tag: string | null = null, halfDayWeek = false) => {
+    const { drawn, doc } = fakeDoc();
+    const s = structuredClone(spec);
+    s.strip.cards = [day(reached, ev, tag), ...Array.from({ length: 4 }, () => ({ label: "Tue Dec 22", lines: [{ t: "Not read", kind: "main" as const }] }))] as any;
+    if (halfDayWeek) s.strip.cards[3].tag = "1 PM close"; // its extra row makes every card one row taller
+    drawShareCard(s, doc);
+    const head = drawn.find((q) => q.t === "MON DEC 21")!;
+    return drawn.filter((q) => q.x === head.x && q.y > head.y && q.y < s.height - 34).map((q) => q.t);
+  };
+  const plan = " (the plan's current levels)";
+  for (const ev of ["No event", "8:30 AM ET, Chicago Fed activity"]) for (const tag of [null, "1 PM close"]) {
+    const label = `${ev}, ${tag}`;
+    const one = rows(`Reached Ceiling${plan}`, ev, tag).join(" ");
+    assert.match(one, /Reached Ceiling/, `${label}: ${one}`); assert.match(one, /7,442–7,532/);
+    assert.match(rows(`Reached Ceiling, Hold line, Floor${plan}`, ev, tag).join(" "), /Reached (Ceiling, (Hold line|hold), Floor|3 levels)/i, label);
+    assert.match(rows(`No plan level reached${plan}`, ev, tag).join(" "), /No (plan )?level reached/, label);
+    assert.match(rows("Levels reached not read", ev, tag).join(" "), /not read/, label);
+  }
+  assert.match(rows(`Reached Ceiling${plan}`, "No event", null, true).join(" "), /Reached Ceiling \((the plan's current levels|levels now)\)/, "with room it says which levels");
+});
+
+test("a clip mark keeps clear of the horizon label, and the price lines hold digits of one width", () => {
+  const src = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");
+  assert.equal(src.match(/titleBox = \{/g)?.length, 2, "both formats give the label's box");
+  assert.match(src, /const tagBoxes = \[[^\n]+titleBox \? \[titleBox\] : \[\]/);
+  const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8"), plan = readFileSync(new URL("../../client/src/components/models/GamePlanCard.tsx", import.meta.url), "utf8");
+  assert.match(css, /\.bc-even-digits \{\s+font-family: 'Batcave Even Digits', var\(--font-sans\);/);
+  assert.match(plan, /<div className="bc-even-digits [^>]+>\s+\{face\.move/);
 });
