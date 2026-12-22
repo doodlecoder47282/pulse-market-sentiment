@@ -524,7 +524,7 @@ export default function Dashboard() {
               8 px, Refresh is its icon and the shortcuts hint waits for 1280 px (the ? key and the help page still open it). */}
           <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3 lg:gap-2 xl:gap-3">
             {/* Clock + market status: stacked, visible on md+ */}
-            <div className="hidden shrink-0 items-end gap-2 lg:flex">
+            <div className="hidden items-end gap-2 lg:flex">
               <div className="flex flex-col items-end gap-0.5 whitespace-nowrap">
                 <LiveClock />
                 <MarketStatusPill status={marketStatus} />
