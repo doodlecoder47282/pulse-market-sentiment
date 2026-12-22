@@ -51,7 +51,7 @@ function Picture({ chart, px, className, tagRight = false }: {
       data-candles={c.candles.length} data-bands={c.bands.length} data-levels={c.levels.length} data-marks={c.marks.length} data-edge={c.edge.length}
       style={{ background: "linear-gradient(180deg, rgba(148,163,184,0.07), rgba(2,6,23,0.28))", border: "1px solid rgba(148,163,184,0.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)" }}>
       {/* the plot: everything but the pills' gutter and the time axis */}
-      <div className="absolute left-10 top-2 bottom-6 right-[116px] sm:right-[156px]" data-range-plot="">
+      <div className="absolute left-12 top-2 bottom-6 right-[116px] sm:right-[156px]" data-range-plot="">
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
           {c.ticks.map((t) => <line key={t.price} x1="0" x2="1000" y1={U(t.y)} y2={U(t.y)} stroke="rgba(148,163,184,0.09)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           {/* the stretch ahead sits on a slightly lighter ground, so "now" reads as an edge */}
@@ -104,7 +104,7 @@ function Picture({ chart, px, className, tagRight = false }: {
         {c.clipped.low && <span className="absolute bottom-0.5 left-1.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("low", c.clipped.low, px)}</span>}
       </div>
       {/* the price scale, in its own gutter on the left, so no candle prints on a number */}
-      <div className="absolute left-0 top-2 bottom-6 w-10">
+      <div className="absolute left-0 top-2 bottom-6 w-12">
         {c.ticks.map((t) => <span key={t.price} className="absolute right-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price)}</span>)}
       </div>
       {/* the gutter: each level's pill at its own price (pushed apart where two would print on each other) */}
@@ -118,7 +118,7 @@ function Picture({ chart, px, className, tagRight = false }: {
         ))}
       </div>
       {/* time axis */}
-      <div className="absolute bottom-0 left-10 h-6 right-[116px] sm:right-[156px]">
+      <div className="absolute bottom-0 left-12 h-6 right-[116px] sm:right-[156px]">
         {c.times.map((t, k) => {
           const last = t.ahead && k === c.times.length - 1;
           return <span key={`${t.text}|${k}`} className="absolute top-1 whitespace-nowrap text-[10px] leading-none" style={{ left: pct(last ? Math.min(t.x, 0.965) : t.x), transform: last ? "translateX(-100%)" : t.x < 0.06 ? "none" : "translateX(-50%)", color: t.ahead ? `rgba(${BAND},0.95)` : "rgba(148,163,184,0.85)" }}>{t.text}</span>;

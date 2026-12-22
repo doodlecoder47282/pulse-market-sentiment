@@ -9013,6 +9013,8 @@ function rangeMeasure([tid, cardSel]) {
     nowInside: !!now && inside(now), nowText: now ? now.textContent : "",
     marksOutside: marks.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).length,
     tiny: texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 10).length,
+    // A number or word that starts or ends past the picture's own edge is cut there (the picture clips what leaves it).
+    textCut: texts.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).map((el) => el.textContent.trim()).slice(0, 6),
     text: texts.map((el) => el.textContent.trim()).join(" | "),
     width: Math.round(box.width), height: Math.round(box.height),
     inCard: !cr || (box.left >= cr.left - 1 && box.right <= cr.right + 1), onScreen: box.left >= 0 && box.right <= innerWidth + 1,
@@ -9036,6 +9038,7 @@ function rangeBad(m, width, wantBands) {
     if (!m.nowInside || !/^now [\d,.]+$/.test(m.nowText)) bad.push(`the "now" tag: "${m.nowText}", inside ${m.nowInside}`);
     if (m.marksOutside) bad.push(`${m.marksOutside} marks past the picture's edge`);
     if (m.tiny) bad.push(`${m.tiny} texts under 10 px`);
+    if (m.textCut.length) bad.push(`text cut at the picture's edge: ${m.textCut.join(", ")}`);
     if (!m.inCard || !m.onScreen || m.overflowX > 0) bad.push(`inside its card ${m.inCard}, on the screen ${m.onScreen}, overflowX ${m.overflowX}`);
     if (R_BANNED.test(m.text)) bad.push(`banned word in the picture: ${m.text.match(R_BANNED)[0]}`);
   }

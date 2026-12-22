@@ -165,7 +165,7 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
       for (const m of i.markIsos) { const p = outer.pts.find((q) => q.iso >= m); if (p && !markPts.includes(p)) markPts.push(p); }
     } else {
       const n = outer.pts.length;
-      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.12);
+      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.16);
       const picks = n <= maxMarks ? outer.pts.map((_, k) => k) : maxMarks === 2 ? [outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.3), n - 1] : [early, Math.floor((n - 1) / 2), n - 1];
       markPts = Array.from(new Set(picks.filter((k) => k >= 0))).sort((a, b) => a - b).map((k) => outer.pts[k]);
     }
@@ -189,7 +189,8 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
   // Time axis: a few candle dates on the left, "now", and the marks' dates on the right.
   const times: RangeChart["times"] = [];
   if (candles.length >= 8) for (const k of i.narrow ? [0] : [0, Math.floor(candles.length / 2)]) times.push({ x: candles[k].x, text: monthDay(candles[k].iso), ahead: false });
-  for (const m of marks) times.push({ x: m.x, text: monthDay(m.iso), ahead: true });
+  // A mark too near "now" keeps its two prices but not its date on the axis: the date would print on the word "now".
+  for (const m of marks) if (m.x - pastShare >= (i.narrow ? 0.2 : 0.1)) times.push({ x: m.x, text: monthDay(m.iso), ahead: true });
 
   return {
     yMin, yMax, spot, nowX: pastShare, ySpot: y(spot), slot, candles, bands, marks, levels, edge,

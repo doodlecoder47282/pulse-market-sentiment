@@ -126,3 +126,12 @@ test("range by date: the outer band is the 8-in-10 range, the inner band the hal
   assert.match(card, /<RangeChart chart=\{rangePicture\.wide\} narrow=\{rangePicture\.narrow\}/);
   assert.match(card, /data-testid="chart-range-method"/, "the method is behind a tap");
 });
+
+test("a dated mark close to now keeps its prices and gives up its date on the axis, so it never prints on the word now", () => {
+  const near = { key: "priced", name: "priced", pts: [{ iso: "2026-12-22", lo: 7250, hi: 7350 }, { iso: "2027-02-19", lo: 7000, hi: 7600 }] };
+  for (const narrow of [false, true]) {
+    const g = buildRangeChart({ today, spot: 7300, candles, bands: [near], levels: [], narrow, markIsos: ["2026-12-22", "2027-02-19"] })!;
+    assert.ok(g.times.filter((t) => t.ahead).every((t) => t.x - g.nowX >= (narrow ? 0.2 : 0.1)));
+    assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19"));
+  }
+});
