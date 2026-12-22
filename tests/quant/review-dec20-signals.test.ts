@@ -101,9 +101,10 @@ test("R-S4: the ticker box is the Chart stack's first card (not on Signals), fol
   const head = box.slice(box.indexOf("<CardHeader"), box.indexOf("</CardHeader>"));
   assert.doesNotMatch(head, /justify-between|sm:min-h-\[36px\]/);
   // A set height on every button: from 1024 px the site's own `button { min-height: 24px !important }` beats min-h-[44px].
+  // In px, not h-11: the root font is 15 px on a desktop, where 2.75rem drew 41.3 px (run 50991070261).
   const buttons = box.match(/<button[^\n]*/g) ?? [];
   assert.equal(buttons.length, 5);
-  for (const b of buttons) assert.match(b, /className="h-11 /, b.slice(0, 80));
+  for (const b of buttons) assert.match(b, /className="h-\[44px\] /, b.slice(0, 80));
   assert.match(head, /className="min-h-\[44px\] w-full min-w-0 flex-1/, "the input");
   assert.equal(quoteAge(15_453_000), "4 h old"); assert.equal(quoteAge(12_000), "12 s old"); assert.equal(quoteAge(300_000), "5 min old"); assert.equal(quoteAge(null), "");
   const plan = read(".github/ci/tab-plan.mjs");
@@ -179,8 +180,8 @@ test("Trade Desk wording: no bullish, bearish, bias or target on the playbook ca
   assert.doesNotMatch(pb, /Lean (Bullish|Bearish)|tilted (bullish|bearish)|No Directional Lean/);
   for (const h of ["Inputs lean up: strong agreement", "Inputs lean down: partial agreement", "Balanced inputs: no lean either way", "Unstable: near the turning point, or the VIX is elevated"]) { assert.ok(pb.includes(`"${h}"`), h); assert.doesNotMatch(h, HOUSE); assert.doesNotMatch(h, /—/); }
   // The release line, both label shapes the calendars use, on the day it is shown.
-  assert.equal(releaseLineWithYear("Chicago Fed National Activity (sample) · Mon, 12/21, 8:30 AM ET", "2026-12-21"), "Chicago Fed National Activity (sample) · Monday, December 21, 2026, 8:30 AM ET");
-  assert.equal(releaseLineWithYear("CPI · Mon 11/23 · 8:30 AM ET", "2026-11-23"), "CPI · Monday, November 23, 2026 · 8:30 AM ET");
+  assert.equal(releaseLineWithYear("Chicago Fed National Activity (sample) · Mon, 12/21, 8:30 AM ET", "2026-12-21"), "Chicago Fed National Activity (sample) · Dec 21, 2026, 8:30 AM ET");
+  assert.equal(releaseLineWithYear("CPI · Mon 11/23 · 8:30 AM ET", "2026-11-23"), "CPI · Nov 23, 2026 · 8:30 AM ET");
   assert.equal(releaseLineWithYear("CPI · Tue 11/24 · 8:30 AM ET", "2026-11-23"), "CPI · Tue 11/24 · 8:30 AM ET", "another day's label is left alone: its year is not known here");
   assert.equal(releaseLineWithYear("FOMC decision · 2:00 PM ET", "2026-12-16"), "FOMC decision · 2:00 PM ET");
   assert.equal(releaseLineWithYear("CPI", "not a day"), "CPI");

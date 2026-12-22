@@ -4,6 +4,7 @@
 // A calendar event carries its time as epoch seconds (`when`), a `title` and a `whenLabel`. The playbook
 // route used to filter on a `date` field the events do not have, so its list was always empty.
 
+import { fullDate } from "./fullDate";
 import { etDate } from "./exchangeCalendar";
 
 export interface PlaybookEvent { kind: string; label: string; timeLabel?: string }
@@ -89,7 +90,8 @@ export function releaseCalendarNote(sources: ReadonlyArray<{ id?: unknown; state
 /**
  * A release line with its date in full (owner: full dates with the year). The calendars label a release
  * "Mon, 12/21, 8:30 AM ET" or "Mon 11/23 · 8:30 AM ET"; on the day it is shown, `day` (the Eastern date, "2026-12-21")
- * gives the year: "Monday, December 21, 2026, 8:30 AM ET". A label with no month/day, or one that is not `day`'s,
+ * gives the year in the site's own form (shared/fullDate.ts): "Dec 21, 2026, 8:30 AM ET". The long form ("Monday, December
+ * 21, 2026") wrapped on a phone and split the date over two lines. A label with no month/day, or one that is not `day`'s,
  * passes through unchanged.
  */
 export function releaseLineWithYear(line: string, day: string): string {
@@ -97,7 +99,7 @@ export function releaseLineWithYear(line: string, day: string): string {
   if (!d) return line;
   return line.replace(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\/(\d{1,2})(,|\s+·)?/, (all, m: string, dd: string, sep: string | undefined) => {
     if (Number(m) !== Number(d[2]) || Number(dd) !== Number(d[3])) return all;
-    const full = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12)));
+    const full = fullDate(day);
     return `${full}${sep ? (sep === "," ? "," : " ·") : ""}`;
   });
 }
