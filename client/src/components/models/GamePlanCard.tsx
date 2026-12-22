@@ -12,18 +12,37 @@ import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
+import type { PlanView } from "@shared/gamePlanRules";
+import { planShape, planStandIn, shapeId } from "@shared/modelsStandIn";
 import { readAtText } from "@shared/signalsCompact";
+import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
 const QUIET = `${CHIP} border-border/50 text-muted-foreground`;
 const WARN = `${CHIP} border-amber-500/40 text-amber-300`;
+// The share card's colours (owner review, Sunday, December 20, 2026, R-M11): calls blue, puts amber, the hold line
+// white, max pain violet; the same tokens the picture draws with (--bc-call, --bc-put).
+const TONE_TEXT: Record<string, string> = { call: "text-[rgb(var(--bc-call))]", put: "text-[rgb(var(--bc-put))]", hold: "text-foreground", pain: "text-violet-300" };
+const TONE_EDGE: Record<string, string> = { call: "border-l-[rgb(var(--bc-call))]", put: "border-l-[rgb(var(--bc-put))]", hold: "border-l-foreground/70" };
 
-export default function GamePlanCard({ plan, failed, loading, viewWord }: {
+/** While it reads: the plan in the state it will most likely draw, unseen, so the chart below does not jump. */
+function PlanLoading({ view, viewWord }: { view: PlanView; viewWord: string }) {
+  const i = useShapeIn();
+  const shape = planShape(view, i);
+  const plan = useMemo(() => planStandIn(view, shape), [view, shape]);
+  return <CardGhost key={view} card="models-game-plan" title="Game plan" words={`reading the ${viewWord} view…`} shape={shape}><GamePlanCard plan={plan} view={view} viewWord={viewWord} standIn /></CardGhost>;
+}
+
+export default function GamePlanCard({ plan, view, failed, loading, viewWord, standIn = false }: {
   plan: GamePlan | null | undefined;
+  /** The view asked for (the plan names its own once it is read). */
+  view: PlanView;
   failed?: string | null;
   loading?: boolean;
   /** "Today", "Week", "Month", "3M": which view, for the loading line. */
   viewWord: string;
+  /** Laid out for its size only (CardGhost): its state is not kept as drawn. */
+  standIn?: boolean;
 }) {
   const face = useMemo(() => (plan ? gamePlanFace(plan) : null), [plan]);
   const ladders = useMemo(() => (plan ? ladderPart(plan) : null), [plan]);
@@ -34,13 +53,15 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
     return { ...a, readAt: readAtText(plan.readAtMs, plan.nowMs) };
   }, [plan]);
 
+  useKeepShape(shapeId("plan", view), plan && !standIn ? plan.state : null);
+
+  if (!plan && loading && !failed) return <PlanLoading view={view} viewWord={viewWord} />;
   if (!plan || !face || !ladders) {
     return (
-      // While it loads, the card keeps about the room it will take, so the chart below does not jump when it arrives.
-      <Card data-card="models-game-plan" data-testid="models-game-plan" data-state={failed ? "unavailable" : "loading"} className={failed ? "" : "min-h-[420px] sm:min-h-[300px] lg:min-h-[250px]"}>
+      <Card data-card="models-game-plan" data-testid="models-game-plan" data-state="unavailable">
         <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
           <span className="font-semibold text-foreground">Game plan</span>{" "}
-          {failed ? `not read: ${failed}` : loading ? `reading the ${viewWord} view…` : "not read"}
+          {failed ? `not read: ${failed}` : "not read"}
         </CardContent>
       </Card>
     );
@@ -64,17 +85,21 @@ export default function GamePlanCard({ plan, failed, loading, viewWord }: {
           <>
             <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
               {face.tiles.map((t) => (
-                <div key={t.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={t.name}>
+                <div key={t.name} className={`min-w-0 rounded-lg border border-l-2 border-border/50 px-2.5 py-2 ${t.tone ? TONE_EDGE[t.tone] : ""}`} data-level={t.name} data-tone={t.tone}>
                   <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t.name}</div>
-                  <div className={`font-mono text-lg font-semibold leading-tight tabular-nums ${t.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{t.value}</div>
+                  <div className={`font-mono text-lg font-semibold leading-tight tabular-nums ${t.value === "none" ? "text-muted-foreground" : t.tone ? TONE_TEXT[t.tone] : "text-foreground"}`}>{t.value}</div>
                   {t.note && <div className="text-[11px] leading-snug text-muted-foreground" data-testid="game-plan-tile-note">{t.note}</div>}
                 </div>
               ))}
             </div>
-            <div className="space-y-1 text-[13px] leading-snug text-foreground/90">
+            <div className="bc-even-digits space-y-1 text-[13px] leading-snug text-foreground/90">
               {face.move && <p className="tabular-nums" data-testid="game-plan-move">{face.move}</p>}
               {face.odds && <p className="tabular-nums" data-testid="game-plan-odds">{face.odds}</p>}
-              {face.expiry && <p className="tabular-nums" data-testid="game-plan-expiry">{face.expiry}</p>}
+              {face.expiry && (
+                <p className="tabular-nums" data-testid="game-plan-expiry">
+                  {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : face.expiry}
+                </p>
+              )}
               <p className={plan.dealer.sign === -1 ? "text-amber-200" : "text-muted-foreground"} data-testid="game-plan-dealer">{face.dealer}</p>
             </div>
           </>

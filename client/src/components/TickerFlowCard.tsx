@@ -7,14 +7,22 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
-import { emptyReason, type FlowGates } from "@shared/flowGates";
+import { emptyReason, gateShort, type FlowGates } from "@shared/flowGates";
 import { ContractChip, QuietTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
 import { largestKeys } from "@shared/flowRead";
 import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesShort, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
+/** What the list holds, said on the Chart tab's face and behind the toggle on a board. */
+const SCAN_WORDS = `contracts expiring within ${FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first`;
+
 interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number; gates?: FlowGates }
 
-export default function TickerFlowCard({ symbol }: { symbol: string }) {
+/**
+ * `rowsFirst` (a Workspace board; review of #380: "about 7 rows of explanation before the contracts"): the face is the
+ * title, the price line, the count and the rows; what the list is, the caveat and the marking rules sit behind
+ * "How rows are marked", word for word. The Chart tab's card is unchanged.
+ */
+export default function TickerFlowCard({ symbol, rowsFirst = false }: { symbol: string; rowsFirst?: boolean }) {
   const q = useQuery<Resp>({
     queryKey: ["/api/flow/unusual", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/flow/unusual?symbol=${encodeURIComponent(symbol)}`)).json(),
@@ -39,9 +47,11 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
           <span>Unusual option activity · {symbol}</span>
-          <span className="text-[11px] font-normal text-muted-foreground 3xl:max-w-[58ch]">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>
+          {rowsFirst
+            ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-flow-short">{gateShort(d?.gates)} What traded, largest dollars first; not a pick.</span>
+            : <span className="text-[11px] font-normal text-muted-foreground 3xl:max-w-[58ch]">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>}
         </CardTitle>
-        <p className="text-xs text-muted-foreground" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>
+        {!rowsFirst && <p className="text-xs text-muted-foreground" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>}
       </CardHeader>
       <CardContent className="space-y-2">
         {q.isLoading ? (
@@ -62,7 +72,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
             </p>
             <p className="text-sm text-foreground" data-testid="ticker-flow-tier-summary">{tierSummary(v.groups.flatMap((g) => g.rows.map((r) => flowTier(r, d.spot, d.asOf * 1000).tier)))}</p>
             {/* The rules in one line where the rows are read; the full wording is behind "How rows are marked". */}
-            <p className="text-xs text-muted-foreground" data-testid="ticker-flow-tier-rules">{tierRulesShort()}</p>
+            {!rowsFirst && <p className="text-xs text-muted-foreground" data-testid="ticker-flow-tier-rules">{tierRulesShort()}</p>}
             {v.groups.map((g) => (
               <section key={g.id} data-testid={`ticker-flow-group-${g.id}`} aria-label={g.title}>
                 <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title} <span className="font-normal normal-case tracking-normal">· {g.rows.length} shown{g.leftOut > 0 ? `, ${g.leftOut} smaller not shown` : ""}, largest dollars first</span></h4>
@@ -120,6 +130,8 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         {d?.note && !unavailable && v && v.groups.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">{d.note}</p>}
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
           <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How rows are marked</summary>
+          {rowsFirst && <p className="mt-1" data-testid="ticker-flow-scan-words">Listed: {SCAN_WORDS}.</p>}
+          {rowsFirst && <p className="mt-1" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>}
           <p className="mt-1">{tierRulesText()}</p>
           <p className="mt-1">Blue is a call, amber is a put; a routine row is drawn grey. A dot on the contract: the strike is within 0.5% of the price; a ring: it expires this session; a dashed outline: it is followed in Tracked signals. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say which side opened the contracts, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
         </details>
