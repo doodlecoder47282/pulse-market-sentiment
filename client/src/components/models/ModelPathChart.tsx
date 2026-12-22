@@ -843,7 +843,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           {!odds && oddsWhy && <p data-testid="batcave-chart-odds-why">Odds not read: {oddsWhy}.</p>}
           {bandGap && <p>{bandGap}</p>}
           {priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
-          {fractal && <p><span data-bc-image-caveat="">Projected ranges from option prices, not prices.</span> <span data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span></p>}
+          {fractal && <p><span className="text-foreground" data-bc-image-caveat="">Projected ranges from option prices, not prices.</span> <span className="text-foreground" data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span></p>}
           {/* How the chart is drawn is one tap away (R-M7); each path's line, its odds and the two caveats stay on the face. */}
           <details data-testid="batcave-chart-how">
           <summary className="flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[28px]">How to read this chart</summary>

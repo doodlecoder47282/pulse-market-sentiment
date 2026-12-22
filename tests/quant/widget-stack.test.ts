@@ -361,7 +361,7 @@ test("Models: its cards are registered once, mounted in the tab's stack in the o
   assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
   const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   // The week board (shared/weekBoard.ts) adds its frame and the Copy image button on the toolbar; the nine cards keep their order.
-  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
+  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} imageLabel="One card" onEditingChange=\{onCustomizingChange\} \/>/);
   // The week board and the horizon boards (shared/horizonBoard.ts) follow the model view: the framed cards first, then the bottom cards.
   assert.ok(tab.includes('const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS.filter((w) => w !== "models-week-days"), ...HORIZON_FRAMED, "models-week-days", ...HORIZON_BENEATH] : [id]));'));
   assert.match(tab, /<ModelsDataProvider drawn=\{drawn\} onTab>/);

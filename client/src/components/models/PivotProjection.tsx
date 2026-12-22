@@ -204,6 +204,8 @@ export default function PivotProjection({
       <CardContent className="p-4">
         <PlainRead read={READ_PIVOT_PROJECTION} testId="pivot-plain" className="mb-2" />
         {(symbol === "SPY" || symbol === "^GSPC") && <LevelScopeNote panel="pivotProjection" className="mb-3" />}
+        {/* Owner review R-M5: what is in these levels, and what is not. */}
+        <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-projection-scope">From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. No record of past pivots is stored: the reaction counts lay today's levels over the last 90 closes, so they are not a test.</p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Activity className="h-4 w-4 text-amber-400" />
           <div>

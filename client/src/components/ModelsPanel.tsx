@@ -2539,7 +2539,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} imageLabel="One card" onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

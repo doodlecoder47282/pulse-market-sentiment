@@ -47,12 +47,20 @@ export function marksFromBands(bands: readonly BandLike[]): PathMark[] {
   return bands.filter((b) => fin(b.q25) && fin(b.q50) && fin(b.q75) && b.q25 <= b.q50 && b.q50 <= b.q75)
     .map((b) => ({ day: b.day, date: b.date, lower: b.q25, base: b.q50, upper: b.q75, low80: fin(b.q10) ? b.q10 : null, high80: fin(b.q90) ? b.q90 : null }));
 }
-/** One mark per expiry from its own option prices; an expiry whose middle half cannot be placed is left out, with why. */
-export function marksFromExpiries(spot: number, expiries: ReadonlyArray<{ expiry: string; quotes: readonly StrikeQuote[] }>, today: string): { marks: PathMark[]; why: string | null } {
+/** The futures price an expiry's options are priced on: strike + call - put where the two middles are closest. */
+export function parityForward(quotes: readonly StrikeQuote[]): number | null {
+  const both = quotes.filter((q): q is StrikeQuote & { callMid: number; putMid: number } => fin(q.callMid) && fin(q.putMid))
+    .sort((a, b) => Math.abs(a.callMid - a.putMid) - Math.abs(b.callMid - b.putMid));
+  return both.length ? both[0].strike + both[0].callMid - both[0].putMid : null;
+}
+/** One mark per expiry from its own option prices, read around that expiry's own futures price (VIX options are not priced on the VIX now); an expiry whose middle half cannot be placed is left out, with why. */
+export function marksFromExpiries(expiries: ReadonlyArray<{ expiry: string; quotes: readonly StrikeQuote[] }>, today: string): { marks: PathMark[]; why: string | null } {
   const marks: PathMark[] = [];
   let why: string | null = null;
   for (const e of expiries.slice().sort((a, b) => a.expiry.localeCompare(b.expiry))) {
-    const read = impliedForChain(spot, e.quotes);
+    const f = parityForward(e.quotes);
+    if (f == null) { why ??= `the ${fullDate(e.expiry)} expiry has no strike quoted on both sides`; continue; }
+    const read = impliedForChain(f, e.quotes);
     const r = read.state === "ok" ? rangeOf(read.buckets) : null;
     if (!r || !fin(r.q25) || !fin(r.q50) || !fin(r.q75)) { why ??= `the ${fullDate(e.expiry)} expiry: ${read.reason ?? "its strikes stop short of the middle half"}`; continue; }
     marks.push({ day: Math.max(1, sessionsUntil(today, e.expiry)), date: e.expiry, lower: r.q25, base: r.q50, upper: r.q75, low80: r.q10, high80: r.q90 });

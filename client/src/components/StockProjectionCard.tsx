@@ -122,7 +122,7 @@ export default function StockProjectionCard() {
           <div className="mt-3 space-y-3">
             {/* The three figures are on the symbol's tile and at the paths' ends: they are not repeated beside the chart. */}
             <div data-testid="stock-projection-picture"><PricedPathsChart name={shown.name} spot={spot} marks={shown.marks} candles={tapeQ.data?.candles ?? []} levels={d?.levels ?? []} earningsDay={d?.earnings?.day ?? null} /></div>
-            <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-read">{six ? "Tiles: " : `Upper ${pathPx(m.upper, spot)} (${pathPct(m.upper, spot)}), Lower ${pathPx(m.lower, spot)} (${pathPct(m.lower, spot)}) `}for {fullDate(m.date)} · read {etTimeLabel(shown.priceAsOfMs ?? Date.now())} ET{shown.stale ? " (an older read)" : ""}{tapeQ.data?.candles?.length ? "" : " · candles not read"}</p>
+            <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-read">{six ? "The tile shows " : `Upper ${pathPx(m.upper, spot)} (${pathPct(m.upper, spot)}), Lower ${pathPx(m.lower, spot)} (${pathPct(m.lower, spot)}) for `}{fullDate(m.date)} · read {etTimeLabel(shown.priceAsOfMs ?? Date.now())}{shown.stale ? " (an older read)" : ""}{tapeQ.data?.candles?.length ? "" : " · candles not read"}</p>
           </div>
         )}
       <div className="mt-3">

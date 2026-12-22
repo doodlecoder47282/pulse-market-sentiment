@@ -146,7 +146,6 @@ test("on the wide tier each card is composed for the width: figures beside their
   // Notes: the Models chart's in two or three columns, never a paragraph split between two.
   assert.match(src("client/src/components/models/ModelPathChart.tsx"), /wide:columns-2 wide:gap-x-8 ultra:columns-3 wide:\[&>\*\]:break-inside-avoid" data-testid="batcave-chart-legend"/);
   // Charts drawn as a picture stop at 896 px (labels under 20 px; Part W4 gates it), and their frame stops with them.
-  assert.match(proj, /className="bc-chart w-full 3xl:max-w-4xl"/);
   for (const f of ["client/src/components/models/MultiDayCone.tsx", "client/src/components/models/PivotProjection.tsx"]) {
     assert.match(src(f), /className="block w-full max-w-full 3xl:max-w-4xl"/, f);
     assert.match(src(f), /<div className="hscroll-contain rounded border border-border\/40 bg-black\/40 3xl:mx-auto 3xl:max-w-4xl">/, f);

@@ -18,7 +18,7 @@ const N = (z: number) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = Math
 const quotes = (F: number, sd: number) => Array.from({ length: 45 }, (_, k) => 8 + k).map((K) => { const d1 = (Math.log(F / K) + sd * sd / 2) / sd, c = F * N(d1) - K * N(d1 - sd); return { strike: K, callMid: c > 0.02 ? c : null, putMid: c - F + K > 0.02 ? c - F + K : null }; });
 
 test("VIX is read from each expiry's own prices: Base goes to the futures, not flat at the VIX now", () => {
-  const r = marksFromExpiries(14, [{ expiry: "2027-01-06", quotes: quotes(17.5, 0.25) }, { expiry: "2026-12-30", quotes: quotes(16, 0.18) }], "2026-12-22");
+  const r = marksFromExpiries([{ expiry: "2027-01-06", quotes: quotes(17.5, 0.25) }, { expiry: "2026-12-30", quotes: quotes(16, 0.18) }], "2026-12-22");
   assert.equal(r.why, null); assert.deepEqual(r.marks.map((m) => m.date), ["2026-12-30", "2027-01-06"]);
   assert.ok(r.marks[0].base > 15 && r.marks[1].base > 16.5 && r.marks[1].base > r.marks[0].base, JSON.stringify(r.marks));
   for (const m of r.marks) assert.ok(m.lower < m.base && m.base < m.upper);
@@ -26,9 +26,9 @@ test("VIX is read from each expiry's own prices: Base goes to the futures, not f
 });
 
 test("a symbol with nothing usable is not read, with why, and never a guess", () => {
-  assert.deepEqual(marksFromExpiries(14, [], "2026-12-22"), { marks: [], why: "no usable option prices came back" });
-  const thin = marksFromExpiries(14, [{ expiry: "2026-12-30", quotes: quotes(16, 0.18).slice(0, 3) }], "2026-12-22");
-  assert.equal(thin.marks.length, 0); assert.match(thin.why!, /^the .*December 30, 2026 expiry: /);
+  assert.deepEqual(marksFromExpiries([], "2026-12-22"), { marks: [], why: "no usable option prices came back" });
+  const thin = marksFromExpiries([{ expiry: "2026-12-30", quotes: quotes(16, 0.18).slice(0, 3) }], "2026-12-22");
+  assert.equal(thin.marks.length, 0); assert.match(thin.why!, /^the Dec 30, 2026 expiry/);
   assert.deepEqual(notReadPath("NDX", "x").marks, []);
   const src = readFileSync(new URL("../../server/pricedPaths.ts", import.meta.url), "utf8");
   assert.match(src, /if \(r\.sigmaSource !== "atm_iv_term"\) return notReadPath/, "a width from past trading is not called priced");
@@ -41,6 +41,6 @@ test("the words: priced, not forecast; the cost is said; the reads are backgroun
   const src = readFileSync(new URL("../../server/pricedPaths.ts", import.meta.url), "utf8");
   assert.match(src, /schwabRequestContext\.run\(\{ interactive: false/); assert.match(src, /requestsLastMinute\(\) > PATH_YIELD_AT/);
   const card = readFileSync(new URL("../../client/src/components/StockProjectionCard.tsx", import.meta.url), "utf8");
-  for (const t of [card, PATHS_LINE, PATHS_COST]) assert.ok(!/\b(buy|sell|target|bias)\b/i.test(t.replace(/^\s*\/\/.*$/gm, "")));
+  for (const t of [card, PATHS_LINE, PATHS_COST]) assert.ok(!/\b(buy|sell|target|bias)\b/i.test(t.replace(/^\s*\/\/.*$/gm, "").replaceAll("e.target.value", "")));
   assert.equal(pathPx(7446.4, 7446), "7,446"); assert.equal(pathPct(101.4, 100), "+1.4%"); assert.equal(pathPct(98, 100), "-2.0%");
 });

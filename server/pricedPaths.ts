@@ -41,7 +41,7 @@ async function vixPath(nowMs: number): Promise<PricedPath> {
   if (!(spot > 0)) return notReadPath("VIX", "no VIX price came with its option chain");
   const today = etDate(nowMs);
   // They settle at the open of their last day: that morning's expiry has settled already.
-  const { marks, why } = marksFromExpiries(spot, expiryQuotes(chain).filter((e) => e.expiry > today), today);
+  const { marks, why } = marksFromExpiries(expiryQuotes(chain).filter((e) => e.expiry > today), today);
   if (!marks.length) return notReadPath("VIX", why ?? NO_OPTIONS_WHY, spot);
   return { name: "VIX", state: "ok", reason: null, spot, priceAsOfMs: chain.asOfMs ?? null, stale: !!chain.stale, marks, from: "each expiry's option prices" };
 }

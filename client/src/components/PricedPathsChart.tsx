@@ -48,7 +48,7 @@ export default function PricedPathsChart({ name, spot, marks, candles, levels, e
           aria-label={`${name}: Upper ${pathPx(last.upper, spot)}, Base ${pathPx(last.base, spot)} and Lower ${pathPx(last.lower, spot)} for ${fullDate(last.date)}, priced by options, from ${pathPx(spot, spot)} now`}>
           <path d={fan((m) => m.high80 ?? m.upper, (m) => m.low80 ?? m.lower)} className="fill-sky-400/10" />
           <path d={fan((m) => m.upper, (m) => m.lower)} className="fill-sky-400/15" />
-          {lines.map((l, k) => <g key={`${l.name}-${k}`}><line x1={L} x2={w - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/40" strokeDasharray="5 5" /><text x={now + 8} y={y(l.price) - 4} className="fill-amber-200/80 text-[11px]">{l.name} {pathPx(l.price, spot)}</text></g>)}
+          {lines.map((l, k) => <g key={`${l.name}-${k}`}><line x1={L} x2={w - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/40" strokeDasharray="5 5" /><text x={L} y={y(l.price) - 4} className="fill-amber-200/80 text-[11px]">{l.name} {pathPx(l.price, spot)}</text></g>)}
           {bars.map((c, k) => {
             const cx = L + slot * (k + 0.5), up = c.c >= c.o, bw = Math.max(1, slot * 0.62);
             return <g key={c.t} className={up ? "fill-emerald-400 stroke-emerald-400" : "fill-rose-400 stroke-rose-400"}><line x1={cx} x2={cx} y1={y(c.h)} y2={y(c.l)} strokeWidth={1} /><rect x={cx - bw / 2} width={bw} y={y(Math.max(c.o, c.c))} height={Math.max(1, Math.abs(y(c.o) - y(c.c)))} stroke="none" /></g>;

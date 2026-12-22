@@ -431,11 +431,11 @@ export const boxesMeet = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < 
  * above a low's). Each text is tried near the corner first (within a row and a quarter of it), longest first, so a short mark in the corner
  * comes before a long one mid-chart; then farther in. `widths` are the texts' box widths, longest first. Null: no clear place.
  */
-export function placeClipMark(widths: readonly number[], x: number, h: number, step: number, plot: { top: number; bottom: number }, fromTop: boolean, taken: readonly LabelBox[]): { box: LabelBox; text: number } | null {
+export function placeClipMark(widths: readonly number[], x: number, h: number, step: number, plot: { top: number; bottom: number }, fromTop: boolean, taken: readonly LabelBox[], /** How far from the corner a longer text may sit before a shorter one is tried in it, in its own heights. */ nearRows = 1.25): { box: LabelBox; text: number } | null {
   const mid = (plot.top + plot.bottom) / 2;
   for (const near of [true, false]) for (let text = 0; text < widths.length; text++) {
     const y0 = fromTop ? plot.top : plot.bottom - h;
-    for (let y = y0; (fromTop ? y + h <= mid : y >= mid) && !(near && Math.abs(y - y0) > 1.25 * h); y += fromTop ? step : -step) {
+    for (let y = y0; (fromTop ? y + h <= mid : y >= mid) && !(near && Math.abs(y - y0) > nearRows * h); y += fromTop ? step : -step) {
       const box = { x, y, w: widths[text], h };
       if (!taken.some((q) => boxesMeet(box, q))) return { box, text };
     }
