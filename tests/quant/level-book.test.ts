@@ -204,6 +204,11 @@ test("the set chip is on the face of each tab's level group, from the one compon
   assert.match(chip, /levelSetChip\(set, takenAtMs, state\)/);
   assert.match(chip, /data-level-set=\{set\}/);
   assert.match(read("client/src/components/TodayCard.tsx"), /<LevelSetChip set="session" takenAtMs=\{m\.chainAsOfMs \?\? \(Date\.parse\(m\.asOf\) \|\| null\)\}/);
+  // The Today card's face is held to 60 words and already shows the read's age: the set's name alone, the time on the tap.
+  assert.match(read("client/src/components/TodayCard.tsx"), /expiry=\{m\.expiry\} nameOnly testId="today-set-chip"/);
+  assert.match(chip, /\{nameOnly \? levelSetLabel\(set\) : text\}/);
+  assert.match(chip, /data-taken-at=\{text\}/);
+  for (const w of Object.values(LEVEL_SETS)) assert.ok(wordCount(w.label) <= 3, w.label);
   assert.match(read("client/src/components/GammaContextBanner.tsx"), /<LevelSetChip set="month45" takenAtMs=\{asOfToMs\(asOf\)\}/);
   assert.match(read("client/src/components/Heatseeker.tsx"), /<LevelSetChip set="expiryMap" takenAtMs=\{takenAtMs\} state=\{state\} expiry=\{expiry\}/);
   assert.match(read("client/src/components/levels/LevelsNearPrice.tsx"), /<LevelSetChip set=\{g\.set\} takenAtMs=\{g\.takenAtMs\} state=\{g\.state\}/);
