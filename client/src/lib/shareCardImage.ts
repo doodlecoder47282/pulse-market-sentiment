@@ -20,7 +20,7 @@
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
 import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard, StripLine } from "@shared/shareChart";
-import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, placeClipMark, scaleGroups, type ScaleGroup } from "@shared/shareChart";
+import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, placeClipMark, scaleGroups, shortLevelNames, type ScaleGroup } from "@shared/shareChart";
 import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
 import { handOverImage, releaseCanvas, toBlob, type ShareOutcome } from "@/lib/imageHandOff";
@@ -259,8 +259,8 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const tagBoxes = keptTags.map((t) => { const w = measure(p, t.t, fs, 600) + 8; return { x: t.x - w + 4, y: t.y - fs, w, h: fs + 4, text: t.t }; });
   const clipBoxes: ChartCheck["clipBoxes"] = [];
   const edge = (whole: string, color: string, fromTop: boolean) => {
-    const texts = [whole, whole.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")].filter((t) => measure(p, t, fs, 600) + 12 <= R - L - 8);
-    const at = placeClipMark(texts.map((t) => measure(p, t, fs, 600) + 12), L + 4, fs + 6, fs + 8, { top: top + 4, bottom: B - 1 }, fromTop, [...tagBoxes, ...clipBoxes]);
+    const texts = [whole, whole.replace(" on ", ", "), whole.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")].filter((t) => measure(p, t, fs, 600) + 12 <= R - L - 8);
+    const at = placeClipMark(texts.map((t) => measure(p, t, fs, 600) + 12), L + 4, fs + 6, 4, { top: top + 4, bottom: B - 1 }, fromTop, [...tagBoxes, ...clipBoxes]);
     if (!at) return;
     const { x, y, w, h } = at.box, t = texts[at.text];
     ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
@@ -293,9 +293,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     }
     // A short name for the lead rather than a cut one (third review of #382: "Shelf bel… +2" reads "Shelf +2").
     const more = ns.length > 1 ? ` +${ns.length - 1} more` : "";
-    const short = shortLevelName(ns[0]);
-    for (const t of [short, short.replace(/ [A-Z][a-z]{2} \d{1,2}$/, ""), short.split(" ")[0]]) if (measure(p, `${t}${more}`, fs) <= room) return `${t}${more}`;
-    return `${short}${more}`;
+    return `${shortLevelNames(ns[0]).find((t) => measure(p, `${t}${more}`, fs) <= room) ?? shortLevelNames(ns[0]).slice(-1)[0]}${more}`;
   };
   type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level" | "edge"; color: string };
   const nameRoom = (price: string) => X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18);
@@ -359,13 +357,6 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
 
 // ── The card ────────────────────────────────────────────────────────────────
 
-/** A level's short name where its full name does not fit: "Shelf below" reads "Shelf", "Prior-week high" "Week high". */
-export function shortLevelName(n: string): string {
-  return n.replace(/^Prior-(day|week|month) (high|low)/i, (_m, a: string, b: string) => `${a.charAt(0).toUpperCase()}${a.slice(1)} ${b}`)
-    .replace(/^prior-(day|week|month) (high|low)/, "$1 $2").replace(/^Shelf below$/i, "Shelf").replace(/^Hold line/, "Hold").replace(/^Second pin$/i, "Pin 2")
-    ;
-}
-
 /** The 16:9 card's smallest text, in layout px (review of #382: about 11 px when the card is shown 550 px wide). */
 export const CARD_MIN_TEXT = 24;
 const ARROW: Record<string, string> = { Above: "↑", Up: "↑", Below: "↓", Down: "↓", At: "→", Mixed: "→" };
@@ -405,7 +396,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   const bodyTop = ry + 16, bodyBot = keyY - F - 10;
   const railW = 320, gap = 12, chartW = W - 2 * P - railW - gap;
   let check: ChartCheck | null = null;
-  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 290, compact: true });
+  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 328, compact: true });
   else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, fit(p, s.chartNotRead ?? "Chart not read", F, chartW - 48), P + 24, bodyTop + 48, F, { color: C.put }); }
 
   // The rail: the trend (arrows, two to a line) and the close odds of the plan's levels; the priced ranges are the
@@ -489,7 +480,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     for (let k = 1; k < words.length; k++) { const l1 = words.slice(0, k).join(" "), l2 = words.slice(k).join(" "); if (measure(p, l1, F) <= room && measure(p, l2, F) <= room) a2 = `${l1}\n${l2}`; }
     return a2 ? a2.split("\n") : null;
   };
-  const shortNames = (t: string) => t.split(/( to |, | · )/).map((w) => (/^( to |, | · )$/.test(w) ? w : shortLevelName(w.replace(/^cluster: /, "")))).join("").replace(/^/, /^cluster: /.test(t) ? "cluster: " : "");
+  const shortNames = (t: string) => t.split(/( to |, | · )/).map((w) => (/^( to |, | · )$/.test(w) ? w : shortLevelNames(w.replace(/^cluster: /, ""))[1])).join("").replace(/^/, /^cluster: /.test(t) ? "cluster: " : "");
   let x0 = P;
   for (const c of cards) {
     const cw = unit * weight(c), inner = cw - 24;

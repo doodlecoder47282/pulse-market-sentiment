@@ -482,7 +482,7 @@ test("the share picture's clip mark steps clear of the path ends and band labels
   const taken = [{ x: 300, y: 232, w: 150, h: 28 }, { x: 420, y: 110, w: 60, h: 28 }];
   for (const fromTop of [true, false]) for (const widths of [[320, 120], [200, 120], [460, 120]]) {
     const at = placeClipMark(widths, 40, 30, 32, plot, fromTop, taken);
-    assert.ok(at && taken.every((t) => !boxesMeet(at.box, t)) && at.box.y >= plot.top && at.box.y + at.box.h <= plot.bottom, JSON.stringify(at));
+    assert.ok(at && taken.every((t) => !boxesMeet(at.box, t)) && (fromTop ? at.box.y >= plot.top && at.box.y + at.box.h <= 180 : at.box.y >= 180 && at.box.y + at.box.h <= plot.bottom), JSON.stringify(at));
   }
   // The sample's case: the low's mark would cover "Lower 7,488" at the bottom, so it sits one row up with its date.
   assert.deepEqual(placeClipMark([320, 120], 40, 30, 32, plot, false, taken), { box: { x: 40, y: 198, w: 320, h: 30 }, text: 0 });
@@ -528,4 +528,16 @@ test("a grid that cannot place the middle half of closes gives no odds anywhere,
   assert.equal(horizonBannedWord(b), null);
   // A grid that reaches it is read as before.
   assert.equal(buildHorizonBoard(i).levels.oddsWhy, null);
+});
+
+test("a shortened level name still says what the level is (run 50931439853 drew \"Max +2 more\" and \"Day +2 more\")", async () => {
+  const { shortLevelNames } = await import("../../shared/shareChart");
+  for (const n of ["Max pain Dec 24", "Max pain", "Day pivot", "Week pivot", "Month R1", "Day S1", "Put wall Dec 22, 2026", "Call wall", "Prior-week high", "Shelf below", "Hold line", "Volatility flip", "Faster above", "Floor", "Ceiling"]) {
+    const xs = shortLevelNames(n);
+    assert.equal(xs[0], n);
+    for (const x of xs) assert.ok(!/^(max|day|week|month|prior|put|call|second)$/i.test(x) && x.length <= n.length, `${n}: ${x}`);
+  }
+  assert.deepEqual(shortLevelNames("shelf below"), ["shelf below", "shelf", "shelf"]);
+  assert.deepEqual(shortLevelNames("Max pain Dec 24"), ["Max pain Dec 24", "Max pain", "Pain"]);
+  assert.deepEqual(shortLevelNames("Day pivot"), ["Day pivot", "Day pivot", "Pivot"]);
 });
