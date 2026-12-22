@@ -164,24 +164,24 @@ export interface ScenarioLineIn extends PathEndIn {
  * come from, and the marked levels that sit past it. Nothing here says the price goes there.
  */
 export function scenarioLine(i: ScenarioLineIn): string {
-  const tag = i.oddsSource === "risk-neutral-implied" ? "what option prices imply, not a forecast" : "hand-set, not read from option prices";
-  const pct = fin(i.pct) ? `${Math.round(i.pct)}%` : "odds not available";
+  const tag = !fin(i.pct) ? "" : i.oddsSource === "risk-neutral-implied" ? "what option prices imply, not a forecast" : "hand-set, not read from option prices";
+  const pct = fin(i.pct) ? `${Math.round(i.pct)}% (${tag})` : "odds not read";
   if (i.kind === "base") {
     const range = fin(i.bearEnd) && fin(i.bullEnd) ? `between ${chartPrice(i.bearEnd)} and ${chartPrice(i.bullEnd)}` : "between the other two ends";
-    return `BASE path · drawn flat at the price now, ${chartPrice(i.target)} · a close ${range}: ${pct} (${tag})`;
+    return `BASE path · drawn flat at the price now, ${chartPrice(i.target)} · a close ${range}: ${pct}`;
   }
   const up = i.kind === "bull";
   const mv = moveName(i.moveSource), per = movePeriod(i.horizon);
   const end = fin(i.move) && i.move > 0
     ? `ends at ${chartPrice(i.target)}, the ${up ? "top" : "bottom"} of ${per} ${mv} (${chartPoints(i.move)} points ${up ? "above" : "below"} the price)`
     : `ends at ${chartPrice(i.target)}`;
-  const touch = i.oddsSource !== "risk-neutral-implied" ? ""
+  const touch = i.oddsSource !== "risk-neutral-implied" || !fin(i.pct) ? ""
     : fin(i.pTouch) && touchOddsWords(i.pct) ? ` · ${touchOddsWords(i.pct)}`
     : i.touchWithheld ? ` · touch odds not stated: ${i.touchWithheld}` : "";
   const past = (i.past ?? []).filter((l) => fin(l.price)).slice(0, 3)
     .map((l) => `${l.name.toLowerCase()} ${chartPrice(l.price)} (${chartPoints(Math.abs(l.price - i.target))} pts past the move)`);
   const pastText = past.length ? ` · marked levels past it: ${past.join(", ")}` : "";
-  return `${up ? "UPPER" : "LOWER"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct} (${tag})${touch}${pastText}`;
+  return `${up ? "UPPER" : "LOWER"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct}${touch}${pastText}`;
 }
 
 /** The band caption: its size and, when it is not read from same-day option prices, that it is a stand-in. */
@@ -245,6 +245,8 @@ export function expiryGapShort(expiry: string | null | undefined, viewEnd: strin
 }
 
 export interface OddsNoteIn {
+  /** Why there are no odds (shared/viewOdds.ts): said in place of what they are. */
+  why?: string | null;
   source?: "risk-neutral-implied" | "hand-set-heuristic" | null;
   targets?: { bull: number; bear: number } | null;
   move?: { oneSigma: number; source: MoveSource; horizon?: MoveHorizon | null; expiry?: string | null; note?: string | null } | null;
@@ -261,13 +263,15 @@ export interface OddsNoteIn {
  */
 export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: string } {
   const lines: string[] = [];
-  if (i.source === "risk-neutral-implied") {
+  if (i.why) {
+    lines.push(`Odds not read: ${i.why}.`);
+  } else if (i.source === "risk-neutral-implied") {
     lines.push("These odds are what option prices imply. They are not a forecast.");
   } else {
     lines.push("These odds are a hand-set split. They are not read from option prices and not checked against results.");
     lines.push("They shift with the side of the turning point the price is on, the shape of the VIX curve and how close the ceiling and floor are.");
   }
-  if (i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
+  if (!i.why && i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
     lines.push(`Upper is a close at or above ${chartPrice(i.targets.bull)}. Lower is a close at or below ${chartPrice(i.targets.bear)}. Base is anything in between.`);
     lines.push("Each path on the chart ends at the price its odds are for: the upper and lower paths at those two prices, the base path at the current price.");
   }

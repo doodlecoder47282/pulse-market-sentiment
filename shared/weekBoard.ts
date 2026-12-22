@@ -23,6 +23,7 @@
 // or low. Every word on a card face, in Details, in Copy for AI and on the image comes from here, so one test reads them
 // all (tests/quant/week-board.test.ts): at most 40 words a face, no banned word, every counted rate with its n.
 
+import { GRID_NARROW_WHY, gridHoldsMiddle } from "./viewOdds";
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
 import { centralBand, dealerFace, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
@@ -269,15 +270,15 @@ export function dayMoves(sessions: readonly string[], terms: ReadonlyArray<{ exp
 
 const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up", bear: "down", mixed: "mixed", insufficient: "not_read" };
 
-/** Why a grid that cannot place the middle half of closes gives no odds (its first six words fit a face). */
-export const GRID_NARROW_WHY = "the option grid is too narrow to hold the middle half of closes";
+// The rule and its reason are shared/viewOdds.ts, so the model view and the boards say the same.
+export { GRID_NARROW_WHY };
 /**
  * The view's grid, only when it reaches the middle half of the closes. A narrower one (seen on the sample's 3 Months:
  * 43% below 7,101 beside a priced move of 7,007 to 7,885) has most of its mass past its own strikes, so its odds
  * contradict the priced move: they are not read, with why, on every card and the image, as the Game plan already says.
  */
 export function gridChecked<T extends { cdf: { expiry: string | null; points: CdfPoint[] } | null; oddsWhy: string | null }>(i: T): T {
-  return i.cdf?.points?.length && !centralBand(i.cdf.points, 0.5) ? { ...i, cdf: null, oddsWhy: GRID_NARROW_WHY } : i;
+  return i.cdf?.points?.length && !gridHoldsMiddle(i.cdf.points) ? { ...i, cdf: null, oddsWhy: GRID_NARROW_WHY } : i;
 }
 
 /** The board from its inputs. Pure. */

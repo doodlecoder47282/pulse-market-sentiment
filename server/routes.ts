@@ -6651,7 +6651,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
           const m: any = await internalJson("/api/models?symbol=SPX"); // in-process (internalApi.ts)
           const d = m?.horizons?.daily;
           if (d) {
-            const sp = d.audit?.scenarioProb ?? null;
+            const { viewOdds } = await import("../shared/viewOdds");
+            const sp = viewOdds(d.audit).probs; // odds the site does not show are missing here too
             const st = d.audit?.scenarioTargets ?? null;
             if (spot == null) spot = d.spot ?? undefined;
             // Missing odds stay missing (400 below), never read as 0%.

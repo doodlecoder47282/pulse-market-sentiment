@@ -1,5 +1,6 @@
 // Daily Discord model card header (pure; no DB / network imports so it is
 // unit-testable). Used by discord.ts postDailyModelCard.
+import { viewOdds } from "../shared/viewOdds";
 import { gammaZoneLabel, normalizeGammaZone } from "./gammaZone";
 import { dexSlopeSignFromAudit } from "@shared/gammaRegime";
 
@@ -17,7 +18,8 @@ export function dailyCardHeader(
   description: string;
 } {
   const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-  const sp = audit?.scenarioProb;
+  // A grid the boards set aside gives no odds here either (shared/viewOdds.ts).
+  const sp = viewOdds(audit as any).probs;
   const scen = sp && fin(sp.bull) && fin(sp.base) && fin(sp.bear) && sp.bull + sp.base + sp.bear > 0
     ? { bull: sp.bull, base: sp.base, bear: sp.bear } : null;
   const top = scen == null ? null
