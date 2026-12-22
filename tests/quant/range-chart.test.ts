@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildRangeChart, clipMark, pillGap, spreadApart, RANGE_MAX_CANDLES, RANGE_NARROW, RANGE_PAST_SHARE, type RangeCandle, type RangeLevelIn } from "../../shared/rangeChart";
-import { RANGE_WORDS, nearestNamed, rangeByDateInput, rangeEndLine, rangeMethodLines, rangeTitle } from "../../shared/rangeByDate";
+import { AXIS_DATE_MIN, axisDate, buildRangeChart, clipMark, pillGap, spreadApart, RANGE_MAX_CANDLES, RANGE_NARROW, RANGE_PAST_SHARE, type RangeCandle, type RangeLevelIn } from "../../shared/rangeChart";
+import { RANGE_WORDS, nearestNamed, rangeByDateInput, rangeEndLine, rangeFaceText, rangeMethodLines, rangeTitle } from "../../shared/rangeByDate";
 import { wordCount } from "../../shared/aiContext";
 
 const today = "2026-12-21";
@@ -50,7 +50,7 @@ test("the bands open from the price now and widen to the right; dated marks carr
   assert.deepEqual(g.bands[0].end, { iso: "2027-02-19", lo: 7000, hi: 7600 });
   assert.deepEqual(g.marks.map((m) => [m.iso, m.lo, m.hi]), [["2026-12-24", 7200, 7400], ["2027-01-15", 7100, 7500], ["2027-02-19", 7000, 7600]].filter((m) => g.marks.some((x) => x.iso === m[0])));
   assert.equal(g.marks[g.marks.length - 1].iso, "2027-02-19", "the last date is always marked");
-  assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19"));
+  assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19, 2027"), "the last axis date carries its year");
   // Without a band there is nothing ahead to mark, and the picture still draws the candles and the price.
   const bare = buildRangeChart({ today, spot: 7300, candles, bands: [], levels: [] })!;
   assert.deepEqual([bare.bands.length, bare.marks.length], [0, 0]);
@@ -85,9 +85,9 @@ test("the drawing: one stretched SVG, every word as ordinary text, a narrow and 
   const c = readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8");
   assert.match(c, /preserveAspectRatio="none"/);
   assert.doesNotMatch(c, /<text /);
-  assert.match(c, /className="h-\[320px\] sm:hidden"/);
+  assert.match(c, /className="h-\[340px\] sm:hidden" tagRight/);
   assert.match(c, /className="hidden h-\[380px\] sm:block"/);
-  assert.match(c, /export const RANGE_BOX = \{ narrow: 320, wide: 380 \} as const;/);
+  assert.match(c, /export const RANGE_BOX = \{ narrow: 340, wide: 380 \} as const;/);
   assert.doesNotMatch(c, /:has\(|has-\[/);
 });
 
@@ -107,9 +107,20 @@ test("range by date: the letter codes are gone and each band is said in plain wo
   assert.equal(RANGE_WORDS.lowerQuarter, "lower quarter");
   assert.equal(rangeTitle("atm_iv_term"), "Range by date, from option prices");
   assert.equal(rangeTitle("realized_30d"), "Range by date, from past price swings");
-  assert.match(rangeEndLine(bands, (n) => n.toFixed(2))!, /^By [A-Z][a-z]{2} \d{1,2}, 2027: \d+\.\d\d to \d+\.\d\d \(8 closes in 10\)\.$/, "a full date with the year");
+  assert.match(rangeEndLine(bands, (n) => n.toFixed(2))!, /^By [A-Z][a-z]{2} \d{1,2}, 2027: \d+\.\d\d to \d+\.\d\d \(priced for 8 closes in 10\)\.$/, "a full date with the year");
   assert.equal(rangeEndLine([], String), null);
-  assert.ok(wordCount([rangeTitle("atm_iv_term"), RANGE_WORDS.inner, RANGE_WORDS.outer, RANGE_WORDS.middle, rangeEndLine(bands, (n) => n.toFixed(2))].join(" ")) <= 40);
+  // The face, method closed, in both titles: at most 40 words; and no share is stated as a fact.
+  for (const src of ["atm_iv_term", "realized_30d"]) { const t = rangeFaceText(src, rangeEndLine(bands, (n) => n.toFixed(2))); assert.ok(wordCount(t) <= 40, `${wordCount(t)} words: ${t}`); }
+  assert.equal(RANGE_WORDS.inner, "inner band: priced to hold half of closes");
+  assert.equal(RANGE_WORDS.outer, "outer band: priced to hold 8 in 10");
+  assert.equal(RANGE_WORDS.ungraded, "priced, not graded");
+  assert.doesNotMatch(Object.values(RANGE_WORDS).join(" "), /land inside/);
+  // The two differences from option prices themselves are said in the method (tests/quant/cone-check.test.ts measures them).
+  const method = rangeMethodLines({ sigmaAnnualizedPct: 41.2, sigmaSource: "atm_iv_term", sessionsForward: 60 }).join(" ");
+  assert.match(method, /in the first week these bands are narrower than option prices imply/);
+  assert.match(method, /Option prices centre a little under today's price/);
+  assert.match(method, /has not been measured/);
+  assert.doesNotMatch(method, /variance risk premium|Student/);
 });
 
 test("range by date: the outer band is the 8-in-10 range, the inner band the half, and lines run to the nearest named levels", () => {
@@ -131,8 +142,12 @@ test("a dated mark close to now keeps its prices and gives up its date on the ax
   const near = { key: "priced", name: "priced", pts: [{ iso: "2026-12-22", lo: 7250, hi: 7350 }, { iso: "2027-02-19", lo: 7000, hi: 7600 }] };
   for (const narrow of [false, true]) {
     const g = buildRangeChart({ today, spot: 7300, candles, bands: [near], levels: [], narrow, markIsos: ["2026-12-22", "2027-02-19"] })!;
-    assert.ok(g.times.filter((t) => t.ahead).every((t) => t.x - g.nowX >= (narrow ? 0.2 : 0.1)));
-    assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19"));
+    // Every mark drawn is dated: on the axis, or (narrow, not the last) in its own tag. On the wide picture a mark too near "now" is not drawn.
+    assert.ok(g.marks.every((m) => m.tagDate != null || g.times.some((t) => t.ahead && t.iso === m.iso)));
+    assert.ok(g.times.filter((t) => t.ahead).every((t) => t.x - g.nowX >= AXIS_DATE_MIN || narrow));
+    if (narrow) assert.deepEqual([g.times.length, g.marks.map((m) => m.tagDate)], [1, ["Dec 22", null]]);
+    else assert.deepEqual(g.marks.map((m) => m.iso), ["2027-02-19"]);
+    assert.ok(g.times.some((t) => t.ahead && t.text === "Feb 19, 2027"), "the last axis date carries its year");
   }
 });
 
@@ -141,4 +156,14 @@ test("the narrow picture prints no candle date on its axis (it would sit on the 
   assert.equal(g.times.filter((t) => !t.ahead).length, 0);
   assert.equal(buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [] })!.times.filter((t) => !t.ahead).length, 2);
   assert.match(readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8"), /\{px\(t\.price\)\.replace\(\/\\\.00\$\/, ""\)\}/);
+});
+
+test("expiries ahead are ticks on the time axis with their weight; a narrow tag takes the short name; tags are 44 px apart there", () => {
+  const g = buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [{ name: "resistance from yesterday's pivot (R1)", shortName: "pivot R1", price: 7350, tone: "above" }], expiries: [{ iso: "2026-12-24", weight: 0.2 }, { iso: "2027-02-19", weight: 1 }, { iso: "2027-01-15", weight: null }, { iso: "2026-12-01", weight: 1 }, { iso: "2027-09-01", weight: 1 }] })!;
+  assert.deepEqual(g.expiries.map((e) => [e.iso, e.weight]), [["2026-12-24", 0.2], ["2027-02-19", 1], ["2027-01-15", null]], "only the expiries on the axis");
+  assert.equal(g.levels[0].name, "resistance from yesterday's pivot (R1)");
+  assert.equal(buildRangeChart({ today, spot: 7300, candles, bands: [band], levels: [{ name: "resistance from yesterday's pivot (R1)", shortName: "pivot R1", price: 7350, tone: "above" }], narrow: true })!.levels[0].name, "pivot R1");
+  assert.ok(Math.abs(pillGap(340, true) * (340 - 32) - 47) < 1e-9 && Math.abs(pillGap(380) * (380 - 32) - 35) < 1e-9);
+  assert.equal(axisDate("2027-02-19", true), "Feb 19, 2027");
+  assert.equal(axisDate("2027-02-19", false), "Feb 19");
 });

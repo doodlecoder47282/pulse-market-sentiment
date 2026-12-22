@@ -11,7 +11,7 @@ import CardDetails from "@/components/CardDetails";
 import { AiContextButton, definitionLines } from "@/components/AiContext";
 import { windowLines, WINDOW_RANGE_NOTE, mainExpiryRows, sharePct, shortDate } from "@shared/outlook";
 import { CHART_CARD_TITLE, fullDatesIn, nextEvents, windowRowText } from "@shared/outlookCompact";
-import { LEVEL_SETS, fitLine, levelsFaceLines, priceRowText, windowsFace, type LevelSetKey, type NearestFaceRow } from "@shared/outlookFace";
+import { OUTLOOK_LEVEL_SETS, fitLine, levelsFaceLines, priceRowText, windowsFace, type LevelSetKey, type NearestFaceRow } from "@shared/outlookFace";
 import { wordCount } from "@shared/aiContext";
 import RangeChart from "@/components/RangeChart";
 import { readAtText } from "@shared/signalsCompact";
@@ -95,10 +95,11 @@ function ChartCard() {
               <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{nearest.title}</span>
                 {nearest.sets.map((x) => (
-                  <span key={x.set} className={`${CHIP_QUIET} inline-flex items-center gap-1`} data-testid={`outlook-set-${x.set}`} title={LEVEL_SETS[x.set].basis}>
+                  <span key={x.set} className={`${CHIP_QUIET} inline-flex items-center gap-1`} data-testid={`outlook-set-${x.set}`} title={OUTLOOK_LEVEL_SETS[x.set].basis}>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: SET_DOT[x.set] }} aria-hidden="true" />{x.name}
                   </span>
                 ))}
+                {nearest.droppedChip && <span className={CHIP_WARN} data-testid="outlook-set-dropped" title="No record and no stated basis">{nearest.droppedChip}</span>}
                 {nearest.asOf && <span className="text-[11px] text-muted-foreground" data-testid="outlook-set-time" title="when the oldest of these sets was read">{nearest.asOf}</span>}
               </li>
               {nearest.above.map(nearRow)}
@@ -112,7 +113,7 @@ function ChartCard() {
         </>
       )}
       <CardDetails id="outlook-chart" lines={detailLines} className="mt-2" aiExtra={[
-        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); violet lines, scheduled event.", axisLine!] : []),
+        ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow ticks on the time axis, expiry: taller, more open interest; violet lines, scheduled event.", axisLine!] : []),
         ...(notDrawn ? [notDrawn] : []), ...(eventsLine ? [eventsLine] : []), ...(pivotLine ? [pivotLine] : []),
         ...(chart ? definitionLines(chart.levels.map((l) => l.short)) : []),
       ]} ai={{
@@ -131,6 +132,7 @@ function ChartCard() {
           <>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span><span className="mr-1 inline-block h-2 w-3 rounded-sm bg-sky-400/40 align-middle" />range option prices imply (one standard deviation; not a forecast)</span>
+              <span><span className="mr-1 inline-block h-2 w-1 bg-yellow-400/80 align-middle" />expiry: taller, more open interest</span>
               <span><span className="mr-1 inline-block h-3 w-px bg-violet-400/70 align-middle" />scheduled event</span>
               <span>{axisLine}</span>
             </div>
@@ -292,7 +294,7 @@ function WindowsCard() {
       {shownWindows.length > 0 && (
         // From 1920 px each window is a tile, side by side across the card, in date order.
         <ul className="space-y-1.5 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] wide:gap-3 wide:space-y-0" data-testid="outlook-window-rows">
-          {shownWindows.map((w, k) => {
+          {shownWindows.slice(0, face.rows.length).map((w, k) => {
             const r = face.rows[k];
             return (
               <li key={w.from} className="flex flex-wrap items-baseline gap-x-2 text-xs wide:rounded-md wide:border wide:border-border/40 wide:px-3 wide:py-2.5" title={w.range ? `Implied range by ${shortDate(w.range.expiry)}` : undefined}>

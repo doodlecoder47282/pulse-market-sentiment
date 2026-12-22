@@ -10,8 +10,9 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
 import { dailyBarEtDate } from "../shared/macroCalendar";
+import { collarLevels, type OutlookLevelIn } from "../shared/outlook";
 import {
-  gradeLevel, gradeWindow, outlookRecordView, saveDue, settledBars, weekOf, weekRowsFrom,
+  boardReadyToSave, gradeLevel, gradeWindow, outlookRecordView, saveDue, settledBars, weekOf, weekRowsFrom,
   type AuditJson, type BoardJson, type DayBar, type LevelOutcome, type OutlookRecordView, type WeekRecord,
 } from "../shared/outlookWindowRecord";
 
@@ -53,23 +54,33 @@ function savedWeeks(): string[] {
   return (sqlite.prepare("SELECT week FROM outlook_weeks").all() as { week: string }[]).map((r) => r.week);
 }
 
-let saving: Promise<boolean> | null = null;
-/** Saves this week's read when it is due. False when it is not due, off, or the reads were not current. */
-export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<boolean> {
-  if (isDemo()) return false;
+export type SaveTry = "saved" | "not due" | "off" | "engines busy" | "waiting for the option map" | "reads not current" | "failed";
+let saving: Promise<SaveTry> | null = null;
+/**
+ * Saves this week's read when it is due, and says what happened. It stands aside while a flow engine is in a pass
+ * (server/enginePasses.ts), and waits for the board's option map before it asks for the chain, so neither costs a
+ * chain read.
+ */
+export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<SaveTry> {
+  if (isDemo()) return "off";
   try {
-    if (!saveDue(nowMs, savedWeeks())) return false;
+    if (!saveDue(nowMs, savedWeeks())) return "not due";
     if (saving) return saving;
-    saving = (async () => {
-      const { internalJson } = await import("./internalApi");
+    saving = (async (): Promise<SaveTry> => {
+      const { enginesInPass } = await import("./enginePasses");
+      if (enginesInPass(nowMs).length > 0) return "engines busy";
       const { buildDeskBoard } = await import("./deskBoard");
-      const [audit, board] = await Promise.all([
-        internalJson<AuditJson>(`/api/chain-audit?symbol=${encodeURIComponent(SYMBOL)}&dte=60`),
-        buildDeskBoard(nowMs) as unknown as Promise<BoardJson>,
-      ]);
-      if (!audit || !board) return false;
-      const rows = weekRowsFrom(audit, board, nowMs);
-      if (!rows) return false;
+      const board = await buildDeskBoard(nowMs) as unknown as BoardJson;
+      if (!board) return "failed";
+      if (!boardReadyToSave(board, nowMs)) return "waiting for the option map";
+      const { internalJson } = await import("./internalApi");
+      const audit = await internalJson<AuditJson>(`/api/chain-audit?symbol=${encodeURIComponent(SYMBOL)}&dte=60`);
+      if (!audit) return "failed";
+      // The collar's live strikes, as the page lists them; a failed read leaves them out of this week's save.
+      let collar: OutlookLevelIn[] = [];
+      try { collar = collarLevels((await (await import("./jpmCollar")).buildJPMCollarSnapshot()).current as any).levels; } catch { collar = []; }
+      const rows = weekRowsFrom(audit, board, nowMs, collar);
+      if (!rows) return "reads not current";
       const day = etDate(nowMs), week = weekOf(day);
       const tx = sqlite.transaction(() => {
         const r = sqlite.prepare("INSERT OR IGNORE INTO outlook_weeks (week, day, saved_ms, spot) VALUES (?, ?, ?, ?)").run(week, day, nowMs, rows.spot);
@@ -80,11 +91,11 @@ export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<boo
         for (const x of rows.levels) l.run(week, x.name, x.set, x.value, x.side);
         return true;
       });
-      return tx() as boolean;
-    })().catch(() => false).finally(() => { saving = null; });
+      return (tx() as boolean) ? "saved" : "not due";
+    })().catch((): SaveTry => "failed").finally(() => { saving = null; });
     return saving;
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -149,8 +160,9 @@ export async function getOutlookRecord(nowMs: number = Date.now()): Promise<Outl
   try { return outlookRecordView(readWeeks()); } catch { return outlookRecordView([], "the record's tables could not be read"); }
 }
 
-// One try every 5 minutes while a save is due, at most three a session, so a week is saved even when nobody opens the
-// tab. Each try is the tab's own two reads (the chain audit is held 30 seconds, the board for its own hold).
+// One look every 5 minutes while a save is due, so a week is saved even when nobody opens the tab. A look that stands
+// aside (a flow engine in a pass, the option map not ready) costs no chain read and is not counted; at most three chain
+// reads a session are spent this way (the chain audit is held 30 seconds, the board for its own hold).
 const TRY_EVERY_MS = 5 * 60_000;
 const TRIES_A_SESSION = 3;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -164,10 +176,10 @@ export function startOutlookWeekRecorder(): void {
       const day = etDate(now);
       const n = tries.get(day) ?? 0;
       if (n >= TRIES_A_SESSION) return;
-      tries.clear();
-      tries.set(day, n + 1);
-      void recordOutlookWeek(now);
-    } catch { /* tried again at the next tick */ }
+      void recordOutlookWeek(now).then((r) => {
+        if (r === "reads not current" || r === "failed") { tries.clear(); tries.set(day, n + 1); }
+      });
+    } catch { /* looked at again at the next tick */ }
   }, TRY_EVERY_MS);
   timer.unref?.();
 }

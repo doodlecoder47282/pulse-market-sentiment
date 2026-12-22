@@ -14,14 +14,17 @@ export interface RangeByDateIn {
   bands: readonly ProjectionBandRow[];
   past: ReadonlyArray<{ date: string; open: number; high: number; low: number; close: number }>;
   /** Named levels to run lines to (the card's own: the lean's two levels, the nearest pivot levels). */
-  levels: ReadonlyArray<{ name: string; price: number }>;
+  levels: ReadonlyArray<{ name: string; price: number; shortName?: string }>;
 }
 
 /** Each number the old labels called by a letter code, in plain words. */
 export const RANGE_WORDS = {
-  outer: "outer band: 8 closes in 10 land inside",
-  inner: "inner band: half of closes land inside",
-  middle: "middle: today's price (the range has no direction)",
+  outer: "outer band: priced to hold 8 in 10",
+  inner: "inner band: priced to hold half of closes",
+  middle: "middle: today's price",
+  /** Said beside the legend: these are what the card's model prices, never a measured rate. */
+  ungraded: "priced, not graded",
+  method: "How this is worked out",
   lowerQuarter: "lower quarter",
   upperQuarter: "upper quarter",
   middleOfRange: "middle of the priced range",
@@ -29,12 +32,13 @@ export const RANGE_WORDS = {
 /** The card's title, by where the width comes from. */
 export const rangeTitle = (source: string | null | undefined) => (source === "realized_30d" ? "Range by date, from past price swings" : "Range by date, from option prices");
 /** The method, behind the tap: what the title and the legend leave out. */
-export function rangeMethodLines(p: { sigmaAnnualizedPct: number; sigmaSource?: string | null; sessionsForward: number; honestyNote?: string | null }): string[] {
+export function rangeMethodLines(p: { sigmaAnnualizedPct: number; sigmaSource?: string | null; sessionsForward: number }): string[] {
   return [
     `Width: ${p.sigmaSource === "realized_30d" ? "30-day realized volatility from Schwab daily bars (no usable option chain)" : "the stock's own at-the-money implied volatility at each expiry (Schwab chain)"}, ${p.sigmaAnnualizedPct.toFixed(1)}% a year at the end of the ${p.sessionsForward} sessions.`,
     "No direction is assumed: the middle of the range is today's price on every date. Large days are given more room than a bell curve gives.",
-    "A volatility range, not a trained model. How often prices have stayed inside these bands has not been measured.",
-    ...(p.honestyNote ? [p.honestyNote] : []),
+    "Against option prices themselves: in the first week these bands are narrower than option prices imply (the inner band holds about 4 in 10 of the option-priced outcomes one session out, not half; the outer about 7 in 10, not 8). From about a month out the two agree.",
+    "Option prices centre a little under today's price, by about half the priced variance (about 2.4% at 60 sessions and 45% volatility); this range centres on today's price.",
+    "A volatility range, not a trained model. \"Priced to hold\" is what the range is built to hold; how often prices have stayed inside it has not been measured.",
   ];
 }
 
@@ -42,7 +46,7 @@ export function rangeMethodLines(p: { sigmaAnnualizedPct: number; sigmaSource?: 
 export const rangeMoney = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
 
 /** The levels kept for the picture: the nearest `max` to the price, one line per price. */
-export function nearestNamed(levels: ReadonlyArray<{ name: string; price: number }>, spot: number, max = 5): Array<{ name: string; price: number }> {
+export function nearestNamed<T extends { name: string; price: number }>(levels: ReadonlyArray<T>, spot: number, max = 5): T[] {
   const seen = new Set<string>();
   return levels.filter((l) => l && Number.isFinite(l.price) && l.price > 0 && l.name)
     .sort((a, b) => Math.abs(a.price - spot) - Math.abs(b.price - spot))
@@ -53,7 +57,7 @@ export function nearestNamed(levels: ReadonlyArray<{ name: string; price: number
 /** The picture's input: candles, the two bands by date, and a line out to each named level. */
 export function rangeByDateInput(i: RangeByDateIn): Omit<RangeChartIn, "narrow" | "labelGap"> {
   const candles: RangeCandle[] = i.past.map((b) => ({ iso: b.date, o: b.open, h: b.high, l: b.low, c: b.close }));
-  const levels: RangeLevelIn[] = nearestNamed(i.levels, i.spot).map((l) => ({ name: l.name, price: l.price, tone: Math.abs(l.price - i.spot) / i.spot <= 0.001 ? "at" : l.price > i.spot ? "above" : "below" }));
+  const levels: RangeLevelIn[] = nearestNamed(i.levels, i.spot).map((l) => ({ name: l.name, shortName: l.shortName, price: l.price, tone: Math.abs(l.price - i.spot) / i.spot <= 0.001 ? "at" : l.price > i.spot ? "above" : "below" }));
   return {
     today: i.today, spot: i.spot, candles,
     bands: i.bands.length ? [
@@ -64,8 +68,13 @@ export function rangeByDateInput(i: RangeByDateIn): Omit<RangeChartIn, "narrow" 
   };
 }
 
-/** The outer band at its last date, as one line: "By Mar 15, 2027: 90.92 to 159.50 (8 closes in 10)." Null without bands. */
+/** The outer band at its last date, as one line: "By Mar 15, 2027: 90.92 to 159.50 (priced for 8 closes in 10)." Null without bands. */
 export function rangeEndLine(bands: readonly ProjectionBandRow[], money: (n: number) => string): string | null {
   const b = bands[bands.length - 1];
-  return b ? `By ${fullDate(b.date)}: ${money(b.q10)} to ${money(b.q90)} (8 closes in 10).` : null;
+  return b ? `By ${fullDate(b.date)}: ${money(b.q10)} to ${money(b.q90)} (priced for 8 closes in 10).` : null;
+}
+
+/** Every word on the range's face with its method closed, as the card draws them: at most 40 (tests/quant/range-chart.test.ts). */
+export function rangeFaceText(source: string | null | undefined, endLine: string | null): string {
+  return [rangeTitle(source), endLine, RANGE_WORDS.inner, RANGE_WORDS.outer, RANGE_WORDS.middle, RANGE_WORDS.ungraded, RANGE_WORDS.method].filter(Boolean).join(" ");
 }

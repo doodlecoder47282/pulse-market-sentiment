@@ -16,7 +16,7 @@ import {
   rankLevels, outlookWindows, windowLines, windowHasContent, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, outlookLevelInputs, sharePct, shortDate,
   type ExpiryRow, type OutlookEvent, type BoardLine, type CollarIn,
 } from "@shared/outlook";
-import { LEVEL_SETS, levelRecordLine, levelSetOf, nearestFace, outlookRangeInput, setLines, basedLevels, PRICED_RANGE_WORDS, type RecordSource } from "@shared/outlookFace";
+import { OUTLOOK_LEVEL_SETS, levelRecordLine, levelSetOf, nearestFace, outlookRangeInput, setLines, basedLevels, PRICED_RANGE_WORDS, type RecordSource } from "@shared/outlookFace";
 import { buildRangeChart, pillGap, type RangeCandle } from "@shared/rangeChart";
 import { NO_WEEKS, type OutlookRecordView } from "@shared/outlookWindowRecord";
 import type { LevelRecord } from "@shared/levelRecord";
@@ -129,7 +129,7 @@ function useOutlookCompute(active: boolean) {
     if (!chart || spot == null) return null;
     const input = outlookRangeInput(chart, spot, candles, today, (l) => l.untilIso ?? null);
     const wide = buildRangeChart({ ...input, labelGap: pillGap(RANGE_BOX.wide) });
-    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow) });
+    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
     return wide && narrow ? { wide, narrow } : null;
   }, [chart, spot, candles, today]);
   // ── the nearest levels (R-O1): each one's set, when the set was taken, and its record with n ──
@@ -143,7 +143,7 @@ function useOutlookCompute(active: boolean) {
   const rangeLegend = `Blue band: ${PRICED_RANGE_WORDS}; its dated marks give the two prices on that date. Candles: Schwab's daily bars. Each coloured line runs from now to the date its level belongs to and ends in a tag with its price.`;
   const weekRecordView: OutlookRecordView | null = weekRecord.data ?? null;
   const weekRecordHeader = weekRecord.isError ? "not read: the record request failed" : !weekRecordView ? "reading the record" : weekRecordView.header ?? NO_WEEKS;
-  const setOf = (source: string) => { const k = levelSetOf(source); return k ? LEVEL_SETS[k].name : null; };
+  const setOf = (source: string) => { const k = levelSetOf(source); return k ? OUTLOOK_LEVEL_SETS[k].name : null; };
 
   const ahead = expiries.filter((e) => e.expiry >= today);
   const maxShare = ahead.reduce((m, e) => Math.max(m, e.oiShare ?? 0), 0);

@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { expirySummary, outlookChart, outlookLevelInputs, outlookWindows, rankLevels, boardOutlookLevels, type OutlookEvent, type OutlookLevelIn } from "../../shared/outlook";
 import {
-  LEVEL_SETS, WINDOWS_IV_LINE, WINDOWS_IV_SHORT, basedLevels, fitLine, levelRecordLine, levelSetOf, levelsFaceLines, nearestFace, nearestFaceText, outlookRangeInput,
-  priceRowText, setLines, takenAt, windowsFace, windowsFaceText, PRICED_RANGE_WORDS, type RecordSource,
+  OUTLOOK_LEVEL_SETS, WINDOWS_IV_LINE, WINDOWS_IV_SHORT, basedLevels, fitLine, levelRecordLine, levelSetOf, levelsFaceLines, nearestFace, nearestFaceText, outlookRangeInput,
+  priceRowText, setLines, shortTagName, takenAt, windowsFace, windowsFaceText, PRICED_RANGE_WORDS, type RecordSource,
 } from "../../shared/outlookFace";
 import { buildRangeChart } from "../../shared/rangeChart";
 import { combineLevelRecord, LEVEL_RECORD_KINDS, type SessionTouches } from "../../shared/levelRecord";
@@ -35,7 +35,7 @@ const chartOf = (ins: OutlookLevelIn[]) => outlookChart("2026-12-21", spot, ex, 
 
 test("R-O1: every level is in a named set with a stated basis; a level in no set is left off and counted", () => {
   assert.deepEqual(["level board", "option map", "option map, joined with board levels within a few points", "open interest", "JPM collar to 2026-12-31 (unverified)", "somewhere"].map(levelSetOf), ["bars", "options", "options", "oi", "collar", null]);
-  for (const k of Object.keys(LEVEL_SETS) as Array<keyof typeof LEVEL_SETS>) { assert.ok(LEVEL_SETS[k].basis.length > 20); assert.ok(wordCount(LEVEL_SETS[k].name) <= 2); }
+  for (const k of Object.keys(OUTLOOK_LEVEL_SETS) as Array<keyof typeof OUTLOOK_LEVEL_SETS>) { assert.ok(OUTLOOK_LEVEL_SETS[k].basis.length > 20); assert.ok(wordCount(OUTLOOK_LEVEL_SETS[k].name) <= 2); }
   const r = basedLevels([{ source: "level board" }, { source: "a guess" }, { source: "open interest" }]);
   assert.deepEqual([r.kept.length, r.dropped], [2, 1]);
   // The page and the weekly record build their level list with one function: max pain carries its expiry's date.
@@ -81,7 +81,13 @@ test("R-O1: the nearest list names its sets and one time, and stays within 40 wo
   assert.equal(tight.above.length + tight.below.length, full.above.length + full.below.length);
   // A level whose set is not known is not on the list.
   const odd = nearestFace({ levels: [{ side: "above", price: 7400, source: "a guess", short: "thing", also: 0 }], spot, times, nowMs: NOW });
-  assert.deepEqual([odd.above.length, odd.dropped], [0, 1]);
+  assert.deepEqual([odd.above.length, odd.dropped, odd.droppedChip], [0, 1, "1 left off"], "and the face says how many were left off");
+  assert.equal(full.droppedChip, null);
+  assert.equal(full.trimmed, 0, "no state the board gives reaches the last guard");
+  // The last guard cannot be passed: names of any length still leave a face within the budget.
+  const absurd = Array.from({ length: 4 }, (_, k) => ({ side: (k < 2 ? "above" : "below") as "above" | "below", price: 7400 - k * 40, source: "level board", short: Array.from({ length: 30 }, (_, j) => `word${j}`).join(" "), also: 9 }));
+  const guarded = nearestFace({ levels: absurd, spot, times, nowMs: NOW });
+  assert.ok(guarded.words <= CARD_WORD_BUDGET && guarded.trimmed > 0, `${guarded.words} words, ${guarded.trimmed} rows trimmed`);
 });
 
 test("R-O1: each level's record is counts with n from the stored records, or its basis; an unread record is never 'not reached'", () => {
@@ -123,6 +129,15 @@ test("R-O2: the picture's input: daily candles, the priced range to each expiry,
   assert.equal(g.candles.length, 1);
   assert.equal(g.levels.length + g.edge.length, ch.levels.length);
   assert.doesNotMatch(PRICED_RANGE_WORDS, /sigma|σ|\bq\d/i);
+  // Where each expiry falls and its weight (share of open interest against the largest) goes to the time axis.
+  assert.deepEqual(input.expiries!.map((e) => e.iso), ["2026-12-24", "2027-01-15", "2027-02-19"]);
+  assert.equal(Math.max(...input.expiries!.map((e) => e.weight ?? 0)), 1);
+  // A phone tag's short name: the plain name when short, else the board's short label; max pain keeps its day.
+  assert.equal(shortTagName("pivot R1"), "pivot R1");
+  assert.equal(shortTagName("pivot"), "yesterday's pivot");
+  assert.equal(shortTagName("max pain, Dec 24 expiry"), "max pain Dec 24");
+  assert.equal(shortTagName("wall above"), "ceiling above");
+  assert.equal(by("max pain, Dec 24 expiry").shortName, "max pain Dec 24");
 });
 
 test("R-O3: the full list says how it relates to the picture in a line that fits what the face has left, and marks the price", () => {
@@ -163,6 +178,9 @@ test("R-O5: the windows say their ranges are implied volatility only, and the fa
   }
   assert.ok(states >= 200);
   // With room, the full line and every event; with none, the short line.
+  // The last guard: a calendar no page reads (twelve windows with events) still gives a face within the budget.
+  const twelve = Array.from({ length: 12 }, (_, k) => ({ from: `2027-0${1 + (k % 9)}-01`, to: `2027-0${1 + (k % 9)}-07`, title: "w", events: [ev(`2027-0${1 + (k % 9)}-02`, "A very long event name indeed", "x")], expiries: [], largest: null, range: { expiry: `2027-0${1 + (k % 9)}-05`, lo: 7000, hi: 7600, sigmaPts: 300 } }));
+  assert.ok(windowsFace(twelve, "no events listed · calendar in part").words <= CARD_WORD_BUDGET);
   const roomy = windowsFace(outlookWindows("2026-12-21", ex, events.slice(0, 1), spot), null);
   assert.equal(roomy.line, WINDOWS_IV_LINE);
   const o = read("client/src/components/outlook/OutlookCards.tsx");

@@ -338,13 +338,14 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
     if (!p?.bands?.length || !(p.spot > 0)) return null;
     const vd = q.data?.verdict;
     const named = [
-      ...(vd?.targetPrice != null ? [{ name: "that way", price: vd.targetPrice }] : []),
-      ...(vd?.invalidation != null ? [{ name: "other way", price: vd.invalidation }] : []),
+      // The lean's two levels, named by their side of the lean (a tag reading "that way" said nothing on its own).
+      ...(vd?.targetPrice != null ? [{ name: "nearest level with the lean", shortName: "with the lean", price: vd.targetPrice }] : []),
+      ...(vd?.invalidation != null ? [{ name: "level against the lean", shortName: "against the lean", price: vd.invalidation }] : []),
       ...sortedPivots.map((l) => ({ name: pivotName(l.label, l.side), price: l.price })),
     ];
     const input = rangeByDateInput({ spot: p.spot, today: etDate(p.asOfTs ?? Date.now()), bands: p.bands, past: p.past ?? [], levels: named });
     const wide = buildRangeChart({ ...input, labelGap: pillGap(RANGE_BOX.wide) });
-    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow) });
+    const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
     return wide && narrow ? { wide, narrow } : null;
   }, [proj.data, q.data, sortedPivots]);
   const rangeEnd = proj.data?.bands?.length ? rangeEndLine(proj.data.bands, (n) => fmtMoney(n)) : null;
@@ -544,11 +545,12 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                       {RANGE_WORDS.outer}
                     </span>
                     <span>{RANGE_WORDS.middle}</span>
+                    <span className="rounded border border-border/50 px-1.5 py-0.5 leading-tight" data-testid="chart-range-ungraded">{RANGE_WORDS.ungraded}</span>
                   </div>
                 )}
                 {proj.data && (
                   <details className="mt-1 text-[11px] text-muted-foreground" data-testid="chart-range-method">
-                    <summary className="flex min-h-[32px] cursor-pointer items-center">How this is worked out</summary>
+                    <summary className="flex min-h-[32px] cursor-pointer items-center">{RANGE_WORDS.method}</summary>
                     <ul className="space-y-1 pb-1">
                       {rangeMethodLines(proj.data).map((ln) => <li key={ln}>{ln}</li>)}
                       {proj.data.pastReason && <li>Daily candles not read: {proj.data.pastReason}.</li>}

@@ -8996,9 +8996,13 @@ function rangeMeasure([tid, cardSel]) {
   const inside = (el, pad = 1) => { const r = el.getBoundingClientRect(); return r.left >= box.left - pad && r.right <= box.right + pad && r.top >= box.top - pad && r.bottom <= box.bottom + pad; };
   const pills = Array.from(pic.querySelectorAll("[data-range-pill]")).map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
   let pillOverlaps = 0, pillCut = 0, pillOutside = 0;
+  const namesCut = [];
   for (let k = 0; k < pills.length; k++) {
     if (k > 0 && pills[k].r.top < pills[k - 1].r.bottom - 0.5) pillOverlaps++;
     if (pills[k].el.scrollHeight > pills[k].el.clientHeight + 1) pillCut++;
+    // A tag's name cut short: past its two lines on the narrow picture, behind an ellipsis on the wide one.
+    const nm = pills[k].el.querySelector("[data-range-pill-name]");
+    if (nm && (nm.scrollHeight > nm.clientHeight + 1 || nm.scrollWidth > nm.clientWidth + 1)) namesCut.push(nm.textContent.trim());
     if (!inside(pills[k].el)) pillOutside++;
   }
   const now = pic.querySelector("[data-range-now]");
@@ -9014,6 +9018,16 @@ function rangeMeasure([tid, cardSel]) {
     marksOutside: marks.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).length,
     tiny: texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 10).length,
     // A number or word that starts or ends past the picture's own edge is cut there (the picture clips what leaves it).
+    namesCut: namesCut.slice(0, 6),
+    // The time axis: no date or word printed on another (4 px between them at least), and the last date with its year.
+    axis: (() => {
+      const els = Array.from(pic.querySelectorAll("[data-range-axis] > span")).filter(shown).map((el) => ({ t: el.textContent.trim(), r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
+      const over = [];
+      for (let k = 1; k < els.length; k++) if (els[k].r.left < els[k - 1].r.right + 4) over.push(`${els[k - 1].t} x ${els[k].t}`);
+      return { texts: els.map((e) => e.t), over };
+    })(),
+    // A mark's date is on the axis or in the mark's own tag: never neither.
+    marksDated: Array.from(pic.querySelectorAll("[data-range-mark]")).filter((el) => { const d = el.getAttribute("data-range-mark-date"); return (d && el.textContent.includes(d)) || Array.from(pic.querySelectorAll("[data-range-axis] > span")).some((a) => a.getAttribute("data-range-iso") === el.getAttribute("data-range-mark")); }).length,
     textCut: texts.filter((el) => { const r = el.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).map((el) => el.textContent.trim()).slice(0, 6),
     text: texts.map((el) => el.textContent.trim()).join(" | "),
     width: Math.round(box.width), height: Math.round(box.height),
@@ -9038,6 +9052,11 @@ function rangeBad(m, width, wantBands) {
     if (!m.nowInside || !/^now [\d,.]+$/.test(m.nowText)) bad.push(`the "now" tag: "${m.nowText}", inside ${m.nowInside}`);
     if (m.marksOutside) bad.push(`${m.marksOutside} marks past the picture's edge`);
     if (m.tiny) bad.push(`${m.tiny} texts under 10 px`);
+    if (m.axis.over.length) bad.push(`axis text printed on other text: ${m.axis.over.join(", ")}`);
+    if (!m.axis.texts.includes("now") || !/, \d{4}$/.test(m.axis.texts[m.axis.texts.length - 1] || "")) bad.push(`the axis reads "${m.axis.texts.join(" | ")}" (now, and a last date with its year, expected)`);
+    if (m.kind === "narrow" && m.axis.texts.length !== 2) bad.push(`${m.axis.texts.length} texts on the narrow axis (now and one date expected)`);
+    if (m.marksDated !== m.marks) bad.push(`${m.marksDated} of ${m.marks} marks carry a date`);
+    if ((m.kind === "narrow" || width >= 1280) && m.namesCut.length) bad.push(`tag names cut: ${m.namesCut.join(", ")}`);
     if (m.textCut.length) bad.push(`text cut at the picture's edge: ${m.textCut.join(", ")}`);
     if (!m.inCard || !m.onScreen || m.overflowX > 0) bad.push(`inside its card ${m.inCard}, on the screen ${m.onScreen}, overflowX ${m.overflowX}`);
     if (R_BANNED.test(m.text)) bad.push(`banned word in the picture: ${m.text.match(R_BANNED)[0]}`);
@@ -9061,7 +9080,7 @@ if (PARTS.has("R")) for (const width of [390, 768, 1024, 1440, 1920]) {
     rangeRows[`outlook-${width}`] = m;
     const bad = rangeBad(m, width, 1);
     // The list beside the picture names each level's set and one read time (R-O1).
-    const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
+    const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"]):not([data-testid="outlook-set-dropped"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
     if (m.found && (sets.chips < 1 || !/^as of \d{1,2}:\d\d [AP]M ET/.test(sets.time))) bad.push(`set chips ${sets.chips}, read time "${sets.time}"`);
     if (bad.length) failed = true;
     console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${m.kind ?? "no"} picture ${m.width ?? 0} x ${m.height ?? 0} px, ${m.candles ?? 0} candles, ${m.bands ?? 0} band, ${m.marks ?? 0} dated marks, ${m.pills ?? 0} level tags (${m.edge ?? 0} off the scale), ${sets.chips} set chips, "${sets.time}"${bad.length ? `: ${bad.join("; ")}` : ""}`);
@@ -9091,7 +9110,10 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
     if (m.found && /\bq\d\d\b|Q50|Q25|Student|forward cone|not ML/i.test(m.cardText)) bad.push("an old code or method word on the face");
     if (m.found && !/Range by date, from (option prices|past price swings)/i.test(m.cardText)) bad.push("no plain title");
     if (m.found && !/By [A-Z][a-z]{2} \d{1,2}, \d{4}: /.test(m.cardText)) bad.push("no dated end line with the year");
-    if (m.found && !/8 closes in 10/.test(m.cardText)) bad.push("the outer band is not said in plain words");
+    if (m.found && !/priced for 8 closes in 10/.test(m.cardText)) bad.push("the outer band is not said in plain words");
+    // A frequency is never stated as a fact: the bands are "priced to hold", and the face says they are not graded.
+    if (m.found && (/closes? (in 10 )?land inside/.test(m.cardText) || !/priced to hold half of closes/.test(m.cardText) || !/priced, not graded/.test(m.cardText))) bad.push("a band's share is stated as a fact, or \"priced, not graded\" is missing");
+    if (m.found && /that way|other way/.test(m.text)) bad.push("a tag reads \"that way\" or \"other way\"");
     if (m.found && R_BANNED.test(m.cardText)) bad.push(`banned word on the card: ${m.cardText.match(R_BANNED)[0]}`);
     if (bad.length) failed = true;
     console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${m.kind ?? "no"} picture ${m.width ?? 0} x ${m.height ?? 0} px, ${m.candles ?? 0} candles, ${m.bands ?? 0} bands, ${m.marks ?? 0} dated marks, ${m.pills ?? 0} level tags (${m.edge ?? 0} off the scale)${bad.length ? `: ${bad.join("; ")}` : ""}`);

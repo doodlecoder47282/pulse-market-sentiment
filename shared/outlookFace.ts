@@ -24,7 +24,7 @@ const px = (n: number) => Math.round(n).toLocaleString("en-US");
 // ── R-O1: the sets ──────────────────────────────────────────────────────────────────────────────────────────────────
 export type LevelSetKey = "bars" | "options" | "oi" | "collar";
 /** Each set's short name (the chip) and its basis in one plain sentence (Details and the AI text). */
-export const LEVEL_SETS: Record<LevelSetKey, { name: string; basis: string }> = {
+export const OUTLOOK_LEVEL_SETS: Record<LevelSetKey, { name: string; basis: string }> = {
   bars: { name: "past bars", basis: "a high, low, close or pivot of a finished day, week or month, from Schwab's bars (the level board)" },
   options: { name: "option map", basis: "today's option map from the Schwab chain: ceiling, floor, turning point, pin and the priced move" },
   oi: { name: "open interest", basis: "max pain of one expiry: the strike where that expiry's options pay holders least, from open interest alone" },
@@ -75,7 +75,7 @@ const sessions = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
  * (its set's basis is in the set's own line); it is never shown as "not reached".
  */
 export function levelRecordLine(l: { name: string; set: LevelSetKey; key: string | null }, bar: RecordSource, option: RecordSource): string {
-  const basis = `Basis: ${LEVEL_SETS[l.set].basis}.`;
+  const basis = `Basis: ${OUTLOOK_LEVEL_SETS[l.set].basis}.`;
   const counted = (r: LevelRecord, key: string, what: string): string => {
     const t = r.byLevel.find((x) => x.key === key);
     const n = sessions(r.sessions);
@@ -112,9 +112,13 @@ export interface NearestFace {
   below: NearestFaceRow[];
   /** Levels left off because their set is not known. */
   dropped: number;
+  /** The chip that says so on the face ("2 left off"); null when none is. */
+  droppedChip: string | null;
+  /** Rows the last guard removed to keep the face within the budget (0 in every state the board can give). */
+  trimmed: number;
   words: number;
 }
-const faceText = (f: Omit<NearestFace, "words">) => [f.title, ...f.sets.map((s) => s.name), f.asOf, ...f.above.flatMap((r) => [r.name, r.more, r.price]), "Price now", ...f.nowNotes.map((t) => `· ${t}`), ...f.below.flatMap((r) => [r.name, r.more, r.price])].filter(Boolean).join(" ");
+const faceText = (f: Omit<NearestFace, "words">) => [f.title, ...f.sets.map((s) => s.name), f.asOf, f.droppedChip, ...f.above.flatMap((r) => [r.name, r.more, r.price]), "Price now", ...f.nowNotes.map((t) => `· ${t}`), ...f.below.flatMap((r) => [r.name, r.more, r.price])].filter(Boolean).join(" ");
 
 /**
  * The list beside the picture: the title, a chip for each set on it, one "as of" time, the rows above the price, the
@@ -133,19 +137,27 @@ export function nearestFace(i: NearestIn): NearestFace {
   const when = takenAt(oldest, i.nowMs);
   const build = (more: boolean, tags: boolean): Omit<NearestFace, "words"> => ({
     title: NEAREST_TITLE,
-    sets: present.map((s) => ({ set: s, name: LEVEL_SETS[s].name })),
+    sets: present.map((s) => ({ set: s, name: OUTLOOK_LEVEL_SETS[s].name })),
     asOf: when ? `as of ${when}` : null,
     above: kept.filter((l) => l.side === "above").map((l) => row(l, more, tags)),
     nowNotes: priceNowNote(kept.filter((l) => l.side === "at")).map((t) => (more ? t : t.replace(/ \+\d+ more$/, ""))),
     below: kept.filter((l) => l.side === "below").map((l) => row(l, more, tags)),
-    dropped,
+    dropped, droppedChip: dropped > 0 ? `${dropped} left off` : null, trimmed: 0,
   });
-  for (const [more, tags] of [[true, true], [false, true], [false, false]] as const) {
+  for (const [more, tags] of [[true, true], [false, true]] as const) {
     const f = build(more, tags);
     const words = wordCount(faceText(f));
-    if (words <= CARD_WORD_BUDGET || (!more && !tags)) return { ...f, words };
+    if (words <= CARD_WORD_BUDGET) return { ...f, words };
   }
-  throw new Error("unreachable");
+  // The last form, with a guard that cannot be passed: the at-the-price notes go, then the farthest row each way,
+  // until the face is within the budget. No state the board gives reaches it (tests/quant/outlook-face.test.ts).
+  const f = build(false, false);
+  while (wordCount(faceText(f)) > CARD_WORD_BUDGET && (f.nowNotes.length || f.above.length || f.below.length)) {
+    if (f.nowNotes.length) f.nowNotes.pop();
+    else if (f.above.length >= f.below.length) { f.above.shift(); f.trimmed++; }
+    else { f.below.pop(); f.trimmed++; }
+  }
+  return { ...f, words: wordCount(faceText(f)) };
 }
 /** The face as one string, as the phone scan reads it. */
 export const nearestFaceText = (f: NearestFace) => faceText(f);
@@ -155,7 +167,7 @@ export function setLines(sets: readonly LevelSetKey[], t: SetTimes, nowMs: numbe
   return sets.map((s) => {
     const when = takenAt(setTakenMs(s, t), nowMs);
     const session = s === "bars" && forSession ? ` Levels are for the ${fullDate(forSession)} session.` : "";
-    return `Set "${LEVEL_SETS[s].name}": ${LEVEL_SETS[s].basis}. ${when ? `Read ${when}.` : "No read time: kept on file."}${session}`;
+    return `Set "${OUTLOOK_LEVEL_SETS[s].name}": ${OUTLOOK_LEVEL_SETS[s].basis}. ${when ? `Read ${when}.` : "No read time: kept on file."}${session}`;
   });
 }
 
@@ -164,11 +176,17 @@ export function setLines(sets: readonly LevelSetKey[], t: SetTimes, nowMs: numbe
 export const PRICED_RANGE_WORDS = "priced range: about two closes in three land inside it (one standard deviation, from option prices)";
 
 /** The picture's input for shared/rangeChart.ts from the page's own numbers; null when there is nothing ahead to draw. */
+/** A tag's short name for the narrow picture: the plain name when it is short, else the board's own short label ("pivot R1"); max pain keeps its expiry day. */
+export function shortTagName(short: string): string {
+  const plain = visibleLevelName(short).replace(/^max pain, (.+) expiry$/, "max pain $1");
+  return plain.length <= 18 ? plain : short.replace(/^max pain, (.+) expiry$/, "max pain $1");
+}
+
 export function outlookRangeInput(chart: OutlookChart, spot: number, candles: readonly RangeCandle[], today: string, untilOf: (l: OutlookChart["levels"][number]) => string | null): Omit<RangeChartIn, "narrow" | "labelGap"> {
   const levels: RangeLevelIn[] = basedLevels(chart.levels).kept.map((l) => {
     const set = levelSetOf(l.source)!;
     return {
-      name: visibleLevelName(l.short), price: l.price, tone: l.side,
+      name: visibleLevelName(l.short), shortName: shortTagName(l.short), price: l.price, tone: l.side,
       untilIso: set === "oi" ? untilOf(l) : set === "options" ? today : null,
       acrossPast: set === "bars",
     };
@@ -178,6 +196,8 @@ export function outlookRangeInput(chart: OutlookChart, spot: number, candles: re
     bands: chart.cone.length ? [{ key: "priced", name: PRICED_RANGE_WORDS, pts: chart.cone.map((c) => ({ iso: c.expiry, lo: spot - c.sigmaPts, hi: spot + c.sigmaPts })) }] : [],
     levels,
     events: chart.events.map((e) => ({ iso: e.date, label: e.label })),
+    // Where each expiry falls in time and its weight: its share of open interest against the largest share read.
+    expiries: (() => { const max = chart.expiries.reduce((m, e) => Math.max(m, e.share ?? 0), 0); return chart.expiries.map((e) => ({ iso: e.expiry, weight: e.share != null && max > 0 ? e.share / max : null })); })(),
   };
 }
 
@@ -223,6 +243,12 @@ export function windowsFace(windows: readonly OutlookWindow[], chip: string | nu
   const long = anyRange ? WINDOWS_IV_LINE : null, short = anyRange ? WINDOWS_IV_SHORT : null;
   const tries: WindowsFace[] = [attempt(long, true, full.length), attempt(long, false, full.length), attempt(short, false, full.length)];
   for (let k = full.length - 1; k >= 0; k--) tries.push(attempt(short, false, k));
-  return tries.find((t) => t.words <= CARD_WORD_BUDGET) ?? tries[tries.length - 1];
+  const fit = tries.find((t) => t.words <= CARD_WORD_BUDGET);
+  if (fit) return fit;
+  // A guard that cannot be passed: the line goes, then the farthest windows, until the face is within the budget
+  // (every window stays in the Details). No calendar the page reads reaches it.
+  const last = attempt(null, false, 0);
+  while (last.rows.length && wordCount(windowsText(title, chip, null, last.rows)) > CARD_WORD_BUDGET) last.rows.pop();
+  return { ...last, words: wordCount(windowsText(title, chip, null, last.rows)) };
 }
 export const windowsFaceText = (f: WindowsFace, chip: string | null) => windowsText(f.title, chip, f.line, f.rows);

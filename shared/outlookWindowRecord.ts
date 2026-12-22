@@ -11,16 +11,17 @@
 //   - a range, when its expiry's close has settled: where the close landed, inside or outside, and how many points
 //     from the nearer edge; with the highest and lowest prices of the sessions between and their days
 //   - a level, when the week's last session has settled: the first session AFTER the save day whose low-to-high
-//     holds the level's price ("reached", with the day), or "not reached". The save day itself is left out: a daily
+//     holds the level's price ("reached", with the day), or "not reached"; a session's range runs from the session
+//     before's close, so a level gapped over between sessions is reached on the day of the gap. The save day itself is left out: a daily
 //     bar cannot say whether its high or low came before or after the save. A level already at the price when it was
 //     saved is "not graded".
 // What is shown: counts with their n, never a rate. Weeks overlap (a range saved this week and one saved next week
 // can run to the same expiry), so the rows are not independent, and the line says so.
 import { addDays, dayOfWeek, etClock, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, weekLastTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { boardOutlookLevels, outlookChart, outlookLevelInputs, outlookWindows, rankLevels, type BoardLine, type ExpiryRow } from "./outlook";
+import { boardOutlookLevels, outlookChart, outlookLevelInputs, outlookWindows, rankLevels, type BoardLine, type ExpiryRow, type OutlookLevelIn } from "./outlook";
 import { visibleLevelName } from "./outlookCompact";
-import { LEVEL_SETS, basedLevels, levelSetOf } from "./outlookFace";
+import { OUTLOOK_LEVEL_SETS, basedLevels, levelSetOf } from "./outlookFace";
 
 /** Minutes after midnight ET from which a session's first read is saved (five minutes after the open). */
 export const SAVE_FROM_MIN = 9 * 60 + 35;
@@ -47,7 +48,7 @@ export interface BoardJson {
 }
 
 /** What one save holds, from the tab's two reads. Pure given its inputs (tested without a database). */
-export function weekRowsFrom(audit: AuditJson, board: BoardJson, nowMs: number): { spot: number; windows: Array<{ from: string; to: string; expiry: string; lo: number; hi: number }>; levels: Array<{ name: string; set: string; value: number; side: "above" | "below" | "at" }> } | null {
+export function weekRowsFrom(audit: AuditJson, board: BoardJson, nowMs: number, collar: readonly OutlookLevelIn[] = []): { spot: number; windows: Array<{ from: string; to: string; expiry: string; lo: number; hi: number }>; levels: Array<{ name: string; set: string; value: number; side: "above" | "below" | "at" }> } | null {
   // A chain held from an earlier read, or a quote that is not current, is not this session's read.
   if (audit.stale || audit.chainStale || audit.chainLastSession) return null;
   const SYMBOL = "$SPX";
@@ -58,14 +59,25 @@ export function weekRowsFrom(audit: AuditJson, board: BoardJson, nowMs: number):
   const today = etDate(nowMs);
   const cases = board.cases && board.cases.symbol === SYMBOL ? board.cases : null;
   const fromBoard = boardOutlookLevels({ all: spx!.levels, withoutOptions: cases?.levelsWithoutOptions ?? null, optionsState: cases?.optionsState ?? null, optionsReason: cases?.optionsReason ?? null });
-  const ranked = rankLevels(outlookLevelInputs(fromBoard.levels, expiries, today), spot);
+  const ranked = rankLevels(outlookLevelInputs(fromBoard.levels, expiries, today, collar), spot);
   const chart = outlookChart(today, spot, expiries, ranked, []);
   const seen = new Set<string>();
   const windows = outlookWindows(today, expiries, [], spot).filter((w) => w.range && !seen.has(w.range.expiry) && !!seen.add(w.range.expiry))
     .map((w) => ({ from: w.from, to: w.to, expiry: w.range!.expiry, lo: w.range!.lo, hi: w.range!.hi }));
-  const levels = basedLevels(chart?.levels ?? []).kept.map((l) => ({ name: visibleLevelName(l.short), set: LEVEL_SETS[levelSetOf(l.source)!].name, value: l.price, side: l.side }));
+  const levels = basedLevels(chart?.levels ?? []).kept.map((l) => ({ name: visibleLevelName(l.short), set: OUTLOOK_LEVEL_SETS[levelSetOf(l.source)!].name, value: l.price, side: l.side }));
   if (!windows.length && !levels.length) return null;
   return { spot, windows, levels };
+}
+
+/** Minutes after midnight ET until which a save waits for the board's option map (10:30 AM): after it the week is saved without option levels. */
+export const MAP_WAIT_UNTIL_MIN = 10 * 60 + 30;
+/**
+ * Whether the board is ready to be saved. Early in the session its option map can still be the last session's: a save
+ * then would store no option level for the whole week, so the save waits for the map until MAP_WAIT_UNTIL_MIN.
+ */
+export function boardReadyToSave(board: BoardJson, nowMs: number): boolean {
+  const cases = board.cases && board.cases.symbol === "$SPX" ? board.cases : null;
+  return cases?.optionsState === "ok" || etClock(nowMs).minutes >= MAP_WAIT_UNTIL_MIN;
 }
 
 /** The Monday of a date's week (ISO date in, ISO date out). */
@@ -109,14 +121,23 @@ export function levelSessions(saveDay: string): string[] {
   return out;
 }
 
-/** A level's grade; null until every session it is graded on has settled. */
+/**
+ * A level's grade; null until every session it is graded on has settled. Reached on the first later session whose
+ * range holds the level's price, where a session's range runs from the session before's close: a level the index
+ * gapped over between two sessions was passed through, so it counts as reached on the day of the gap.
+ */
 export function gradeLevel(l: Pick<LevelSave, "value" | "side">, saveDay: string, settled: readonly DayBar[]): LevelGrade | null {
   const days = levelSessions(saveDay);
   const bars = days.map((d) => settled.find((b) => b.date === d));
   if (bars.some((b) => !b)) return null;
   if (l.side === "at" || !days.length) return { outcome: "not graded", reachedDay: null };
-  const hit = (bars as DayBar[]).find((b) => b.low <= l.value && l.value <= b.high);
-  return hit ? { outcome: "reached", reachedDay: hit.date } : { outcome: "not reached", reachedDay: null };
+  let prev = settled.find((b) => b.date === saveDay)?.close ?? null;
+  for (const b of bars as DayBar[]) {
+    const lo = prev != null ? Math.min(b.low, prev) : b.low, hi = prev != null ? Math.max(b.high, prev) : b.high;
+    if (lo <= l.value && l.value <= hi) return { outcome: "reached", reachedDay: b.date };
+    prev = b.close;
+  }
+  return { outcome: "not reached", reachedDay: null };
 }
 
 /** How close the close came: inside the range and how far from the nearer edge, or outside and how far past it. */
@@ -149,7 +170,7 @@ export const dayName = (iso: string) => `${DOW[dayOfWeek(iso)]}, ${fullDate(iso)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const RECORD_RULE =
-  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close; a level on the sessions after the save day through that week's last session, from daily highs and lows. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
+  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close; a level on the sessions after the save day through that week's last session, from daily highs and lows (a level gapped over between two sessions counts as reached that day). The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
 
 /** One week as one line. */
 export function weekLine(w: WeekRecord): string {

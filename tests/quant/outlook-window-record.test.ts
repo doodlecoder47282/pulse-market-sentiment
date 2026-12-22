@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  NO_WEEKS, RECORD_RULE, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, saveDue, settledBars, weekLine, weekOf, weekRowsFrom,
+  MAP_WAIT_UNTIL_MIN, NO_WEEKS, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, saveDue, settledBars, weekLine, weekOf, weekRowsFrom,
   type DayBar, type WeekRecord,
 } from "../../shared/outlookWindowRecord";
 import { expirySummary } from "../../shared/outlook";
@@ -46,6 +46,17 @@ test("what a save holds: each window's range once per expiry and the nearest lev
   assert.equal(weekRowsFrom({ chainLastSession: true, audit: { expiries } }, board, now), null);
   assert.equal(weekRowsFrom({ audit: { expiries } }, { ...board, tickers: [{ ...board.tickers[0], quoteState: "stale" }] }, now), null, "a quote that is not current is not saved");
   assert.equal(weekRowsFrom({ audit: { expiries: [] } }, board, now), null);
+  // The collar's live strikes are saved when they are among the nearest levels, as the face draws them.
+  const withCollar = weekRowsFrom({ audit: { expiries } }, board, now, [{ price: 7340, label: "collar short call", source: "JPM collar to 2026-12-31" }])!;
+  assert.ok(withCollar.levels.some((l) => l.name === "collar short call" && l.set === "collar" && l.value === 7340));
+  // The save waits for the board's option map until 10:30 AM ET, then goes ahead without option levels.
+  const stale = { ...board, cases: { ...board.cases, optionsState: "stale" } };
+  assert.equal(MAP_WAIT_UNTIL_MIN, 10 * 60 + 30);
+  assert.equal(boardReadyToSave(board, et("2026-12-14", 9, 36)), true);
+  assert.equal(boardReadyToSave(stale, et("2026-12-14", 9, 36)), false);
+  assert.equal(boardReadyToSave(stale, et("2026-12-14", 10, 29)), false);
+  assert.equal(boardReadyToSave(stale, et("2026-12-14", 10, 30)), true);
+  assert.equal(boardReadyToSave({}, et("2026-12-14", 9, 36)), false);
 });
 
 test("grading uses settled daily bars only: a bar counts once it was read 20 minutes after its close", () => {
@@ -80,6 +91,13 @@ test("a level is reached on the first later session whose low-to-high holds it; 
   assert.deepEqual(gradeLevel({ value: 7500, side: "above" }, "2026-12-14", week), { outcome: "not reached", reachedDay: null });
   assert.deepEqual(gradeLevel({ value: 7340, side: "at" }, "2026-12-14", week), { outcome: "not graded", reachedDay: null }, "already at the price when saved");
   assert.deepEqual(gradeLevel({ value: 7352, side: "above" }, "2026-12-18", week), { outcome: "not graded", reachedDay: null });
+  // A level the index gapped over between two sessions was passed through: reached on the day of the gap.
+  const gap = [bar("2026-12-14", 7290, 7320, 7300), bar("2026-12-15", 7380, 7420, 7400), bar("2026-12-16", 7390, 7410, 7400), bar("2026-12-17", 7390, 7410, 7400), bar("2026-12-18", 7150, 7200, 7180)];
+  assert.deepEqual(gradeLevel({ value: 7350, side: "above" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-15" }, "gapped up over 7,350 from Monday's 7,300 close");
+  assert.deepEqual(gradeLevel({ value: 7250, side: "below" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-18" }, "gapped down over 7,250 on Friday");
+  assert.deepEqual(gradeLevel({ value: 7450, side: "above" }, "2026-12-14", gap), { outcome: "not reached", reachedDay: null });
+  assert.match(RECORD_RULE, /a level gapped over between two sessions counts as reached that day/);
+  assert.match(RECORD_RULE, /waits for the option map until 10:30 AM ET/);
 });
 
 const WEEK: WeekRecord = {
@@ -122,8 +140,13 @@ test("the store: three SQLite tables, off in the sample edition, one save a week
   for (const t of ["outlook_weeks", "outlook_week_windows", "outlook_week_levels"]) assert.match(s, new RegExp(`CREATE TABLE IF NOT EXISTS ${t} \\(`));
   assert.match(s, /week TEXT PRIMARY KEY/, "one save a week");
   assert.match(s, /if \(isDemo\(\)\) return outlookRecordView\(\[\], OFF_IN_DEMO\);/);
-  assert.match(s, /if \(isDemo\(\)\) return false;/);
-  assert.match(s, /if \(!saveDue\(nowMs, savedWeeks\(\)\)\) return false;/);
+  assert.match(s, /if \(isDemo\(\)\) return "off";/);
+  assert.match(s, /if \(!saveDue\(nowMs, savedWeeks\(\)\)\) return "not due";/);
+  // It stands aside while a flow engine is in a pass and waits for the option map, both before the chain is asked for.
+  assert.ok(s.indexOf('if (enginesInPass(nowMs).length > 0) return "engines busy";') > 0 && s.indexOf("enginesInPass(nowMs)") < s.indexOf("internalJson<AuditJson>"));
+  assert.ok(s.indexOf('if (!boardReadyToSave(board, nowMs)) return "waiting for the option map";') < s.indexOf("internalJson<AuditJson>"));
+  assert.match(s, /if \(r === "reads not current" \|\| r === "failed"\) \{ tries\.clear\(\); tries\.set\(day, n \+ 1\); \}/, "only a look that read the chain is counted");
+  assert.match(s, /const rows = weekRowsFrom\(audit, board, nowMs, collar\);/, "the collar's live strikes are saved as the face lists them");
   assert.match(s, /internalJson<AuditJson>\(`\/api\/chain-audit\?symbol=\$\{encodeURIComponent\(SYMBOL\)\}&dte=60`\)/, "the tab's own read, not a second kind of request");
   assert.match(s, /const settled = settledBars\(bars, readAtMs\);/);
   assert.match(s, /getPriceHistory\(SYMBOL, "month", 3, "daily", 1, false, \{ endDateMs: settledEndDateMs\(nowMs\) \}\)/);

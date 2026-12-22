@@ -34,6 +34,8 @@ export interface RangeBandIn {
 export type RangeTone = "above" | "below" | "at" | "plain";
 export interface RangeLevelIn {
   name: string;
+  /** A shorter name for the narrow picture's tag ("pivot R1", "max pain Dec 24"), so the tag is not cut. */
+  shortName?: string;
   price: number;
   tone: RangeTone;
   /** The date the level belongs to (an expiry's max pain ends at that expiry); null runs to the right edge. */
@@ -51,6 +53,8 @@ export interface RangeChartIn {
   bands: RangeBandIn[];
   levels: RangeLevelIn[];
   events?: Array<{ iso: string; label: string }>;
+  /** Option expiries ahead, each with its weight (its share of open interest against the largest, 0..1; null when not read): small ticks on the time axis. */
+  expiries?: Array<{ iso: string; weight: number | null }>;
   /** Dates to mark on the outer band with its two prices; default: an early date, a middle one and the last. */
   markIsos?: string[];
   /** Smallest distance between two pill centres, as a share of the plot's height. */
@@ -60,8 +64,12 @@ export interface RangeChartIn {
 }
 /** The narrow picture's numbers (a phone: the plot is about 180 px wide). */
 export const RANGE_NARROW = { candles: 16, pastShare: 0.34, marks: 2 } as const;
-/** A pill is 32 px tall: the gap between two pill centres (35 px) for a box `boxPx` tall (the plot is the box less 32 px). */
-export const pillGap = (boxPx: number) => 35 / Math.max(120, boxPx - 32);
+/** A tag is 32 px tall (44 px on the narrow picture, whose names take two lines): the gap between two tag centres for a box `boxPx` tall (the plot is the box less 32 px). */
+export const pillGap = (boxPx: number, narrow = false) => (narrow ? 47 : 35) / Math.max(120, boxPx - 32);
+/** A mark's date is printed on the time axis only this far right of "now" (a share of the plot's width), so it never prints on the word "now". */
+export const AXIS_DATE_MIN = 0.105;
+/** "Feb 19, 2027": the last date on the axis carries its year. */
+export const axisDate = (iso: string, withYear: boolean) => (withYear ? fullDate(iso) : monthDay(iso));
 
 export interface RangeChart {
   yMin: number; yMax: number;
@@ -69,13 +77,15 @@ export interface RangeChart {
   slot: number;
   candles: Array<{ x: number; yO: number; yH: number; yL: number; yC: number; up: boolean; iso: string }>;
   bands: Array<{ key: string; name: string; upper: Array<{ x: number; y: number }>; lower: Array<{ x: number; y: number }>; end: { iso: string; lo: number; hi: number } }>;
-  marks: Array<{ x: number; iso: string; lo: number; hi: number; yLo: number; yHi: number }>;
+  /** `tagDate`: the mark's date is not on the time axis, so its own tag carries it ("Jan 8"); null when the axis prints it. */
+  marks: Array<{ x: number; iso: string; lo: number; hi: number; yLo: number; yHi: number; tagDate: string | null }>;
+  expiries: Array<{ x: number; iso: string; weight: number | null }>;
   levels: Array<RangeLevelIn & { y: number; labelY: number; x1: number; x2: number }>;
   /** Levels named by the caller that sit outside the drawn prices: tagged at the frame, never drawn as lines. */
   edge: Array<RangeLevelIn & { side: "above" | "below" }>;
   events: Array<{ x: number; iso: string; label: string }>;
   ticks: Array<{ y: number; price: number }>;
-  times: Array<{ x: number; text: string; ahead: boolean }>;
+  times: Array<{ x: number; text: string; ahead: boolean; iso: string }>;
   clipped: { high: { price: number; iso: string } | null; low: { price: number; iso: string } | null };
   from: string | null; to: string;
 }
@@ -165,22 +175,29 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
       for (const m of i.markIsos) { const p = outer.pts.find((q) => q.iso >= m); if (p && !markPts.includes(p)) markPts.push(p); }
     } else {
       const n = outer.pts.length;
-      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.16);
+      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= Math.max((1 - pastShare) * 0.16, AXIS_DATE_MIN + 0.01));
       const picks = n <= maxMarks ? outer.pts.map((_, k) => k) : maxMarks === 2 ? [outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.3), n - 1] : [early, Math.floor((n - 1) / 2), n - 1];
       markPts = Array.from(new Set(picks.filter((k) => k >= 0))).sort((a, b) => a - b).map((k) => outer.pts[k]);
     }
-    // Marks nearer than a tenth of the stretch ahead print on each other: the later one of a close pair is kept.
+    // Marks too near each other print on each other: the later one of a close pair is kept. The last mark's axis date
+    // carries the year and is right-aligned, so the mark before it stands further off.
     const kept: typeof markPts = [];
-    for (const p of [...markPts].reverse()) if (!kept.some((q) => Math.abs(xAhead(q.iso) - xAhead(p.iso)) < (1 - pastShare) * (i.narrow ? 0.34 : 0.2))) kept.push(p);
+    for (const p of [...markPts].reverse()) {
+      const need = (1 - pastShare) * (i.narrow ? 0.34 : kept.length === 1 ? 0.38 : 0.2);
+      if (!kept.some((q) => Math.abs(xAhead(q.iso) - xAhead(p.iso)) < need)) kept.push(p);
+    }
     markPts = kept.reverse().slice(-maxMarks);
+    // On the wide picture every mark's date is on the axis, so a mark too near "now" for its date is not drawn.
+    if (!i.narrow) markPts = markPts.filter((p) => xAhead(p.iso) - pastShare >= AXIS_DATE_MIN);
   }
-  const marks = markPts.map((p) => ({ x: xAhead(p.iso), iso: p.iso, lo: p.lo, hi: p.hi, yLo: y(p.lo), yHi: y(p.hi) }));
+  // The narrow axis has room for "now" and one date (the last): any other mark carries its date in its own tag.
+  const marks = markPts.map((p, k) => ({ x: xAhead(p.iso), iso: p.iso, lo: p.lo, hi: p.hi, yLo: y(p.lo), yHi: y(p.hi), tagDate: i.narrow && k < markPts.length - 1 ? monthDay(p.iso) : null }));
 
   const drawn = levelsOk.filter((l) => l.price >= yMin && l.price <= yMax).sort((a, b) => b.price - a.price);
   const edge = levelsOk.filter((l) => l.price < yMin || l.price > yMax).map((l) => ({ ...l, side: (l.price > yMax ? "above" : "below") as "above" | "below" }));
   const labelYs = spreadApart(drawn.map((l) => y(l.price)), i.labelGap ?? 0.1);
   const levels = drawn.map((l, k) => ({
-    ...l, y: y(l.price), labelY: labelYs[k],
+    ...l, name: i.narrow && l.shortName ? l.shortName : l.name, y: y(l.price), labelY: labelYs[k],
     x1: l.acrossPast ? 0 : pastShare,
     x2: l.untilIso && l.untilIso >= i.today && l.untilIso < to ? Math.max(xAhead(l.untilIso), pastShare + (1 - pastShare) * 0.06) : 1,
   }));
@@ -189,13 +206,14 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
   // Time axis: a few candle dates on the left, "now", and the marks' dates on the right.
   const times: RangeChart["times"] = [];
   // The narrow picture has no room for a candle's date beside the word "now" (CI run 50936701834: "Nov 30" printed on it).
-  if (candles.length >= 8 && !i.narrow) for (const k of [0, Math.floor(candles.length / 2)]) times.push({ x: candles[k].x, text: monthDay(candles[k].iso), ahead: false });
-  // A mark too near "now" keeps its two prices but not its date on the axis: the date would print on the word "now".
-  for (const m of marks) if (m.x - pastShare >= (i.narrow ? 0.2 : 0.1)) times.push({ x: m.x, text: monthDay(m.iso), ahead: true });
+  if (candles.length >= 8 && !i.narrow) for (const k of [0, Math.floor(candles.length / 2)]) times.push({ x: candles[k].x, text: monthDay(candles[k].iso), ahead: false, iso: candles[k].iso });
+  // Every mark without a date in its own tag has its date here; the last one carries the year.
+  for (const [k, m] of marks.entries()) if (!m.tagDate) times.push({ x: m.x, text: axisDate(m.iso, k === marks.length - 1), ahead: true, iso: m.iso });
 
   return {
     yMin, yMax, spot, nowX: pastShare, ySpot: y(spot), slot, candles, bands, marks, levels, edge,
     events: (i.events ?? []).filter((e) => e.iso >= i.today && e.iso <= to).map((e) => ({ x: xAhead(e.iso), iso: e.iso, label: e.label })),
+    expiries: (i.expiries ?? []).filter((e) => e.iso >= i.today && e.iso <= to).map((e) => ({ x: xAhead(e.iso), iso: e.iso, weight: e.weight != null && Number.isFinite(e.weight) ? Math.min(1, Math.max(0, e.weight)) : null })),
     ticks, times, clipped, from: all.length ? all[0].iso : null, to,
   };
 }
