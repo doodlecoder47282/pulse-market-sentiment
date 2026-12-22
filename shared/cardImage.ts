@@ -41,6 +41,8 @@ const MIXED: Record<string, string> = {
   "off-exchange": "Schwab and FINRA data",
   // The workspace price chart's overlays: FINRA's inferred levels and Schwab's sampled ones (chartOverlays.tsx).
   "price-chart": "Schwab and FINRA data",
+  // The Flow summary (R-W9) counts what Active flow reads: the Schwab-built records and FINRA's inferred levels.
+  "flow-summary": "Schwab and FINRA data",
   // The chart: overlays (FINRA), insider markers (SEC EDGAR), the earnings date (Nasdaq calendar), the news overlay.
   "chart-price": "Schwab, FINRA, SEC EDGAR, Nasdaq and news data",
   // One ticker: its read with the earnings date (/api/ticker-calendar, Nasdaq) and its off-exchange card (FINRA).

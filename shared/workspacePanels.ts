@@ -97,6 +97,8 @@ const MIN_PX: Record<string, number> = {
   "flow-structures": 320,
   // Big orders: the coverage line, the DTE filter and two rows.
   "flow-big-orders": 340,
+  // Flow summary (R-W9): six tiles in a row (two rows on a tablet), the closing line and Details.
+  "flow-summary": 230,
 };
 
 export const PANELS: readonly PanelMeta[] = [
@@ -208,6 +210,10 @@ export const PANELS: readonly PanelMeta[] = [
   // reads, ranked by premium. A market panel (it lists every ticker; a ticker typed in is read now). The scanner reads
   // the chains on its own request budget, so the panel reads no chain of its own (chain: false).
   P("flow-big-orders", "Big orders", "market", false, [4, 8], [6, 12], 16, 64, [], "Signals", "large option orders on every expiry, every ticker scanned"),
+  // Flow summary (shared/flowSummary.ts; owner review, Dec 20, 2026, R-W9): a map of the flow kinds the terminal reads
+  // for the board ticker, each with its count and a jump to its panel. It reads the stored records the other flow
+  // panels read (the same requests, shared), never an option chain of its own (chain: false).
+  P("flow-summary", "Flow summary", "board", false, [5, 5], [12, 5], 10, 78, [], "Chart", "every kind of flow for the ticker, with where to find each"),
 ];
 
 /**
@@ -222,6 +228,16 @@ const FLOW_BEFORE_RW6: Readonly<Record<string, [string, number, number, number, 
   "f-1": ["options-flow", 0, 0, 8, 12, 0, 14], "f-2": ["off-exchange", 8, 0, 4, 12, 25, 9], "f-3": ["flow-alerts", 0, 12, 7, 10, 49, 10],
   "f-4": ["net-premium", 7, 12, 5, 10, 14, 11], "f-5": ["contract-chart", 0, 22, 12, 15, 34, 15],
 };
+/** The Flow preset after R-W6 and before the Flow summary (R-W9): the seven panels as that preset set them out. */
+const FLOW_BEFORE_RW9: readonly PresetPanel[] = [
+  { key: "options-flow", desktop: [0, 23, 12, 8], tablet: [0, 48, 6, 8], phone: 5 },
+  { key: "off-exchange", desktop: [8, 0, 4, 5], tablet: [0, 16, 3, 10], phone: 2 },
+  { key: "flow-alerts", desktop: [0, 16, 7, 7], tablet: [0, 26, 6, 7], phone: 3 },
+  { key: "net-premium", desktop: [8, 5, 4, 11], tablet: [3, 16, 3, 10], phone: 1 },
+  { key: "contract-chart", desktop: [0, 31, 12, 15], tablet: [3, 33, 3, 15], phone: 6 },
+  { key: "chart-active-flow", desktop: [0, 0, 8, 16], tablet: [0, 0, 6, 16], phone: 0 },
+  { key: "ticker-flow", desktop: [7, 16, 5, 7], tablet: [0, 33, 3, 15], phone: 4 },
+];
 const sameRect = (r: Rect | undefined, x: number, y: number, w: number, h: number) => !!r && r.x === x && r.y === y && r.w === w && r.h === h;
 /** True when a saved Flow board is the preset as it was before R-W6, never edited: the same five panels, unpinned, at
  *  the same desktop places and the same phone stack, with nothing arranged on tablet or wide, and (when given) the
@@ -236,15 +252,47 @@ function isUntouchedOldFlow(list: readonly BoardPanel[], board?: { name?: string
     return sameRect(p.pos.desktop, want[1], want[2], want[3], want[4]) && sameRect(p.pos.phone, 0, want[5], 1, want[6]);
   });
 }
+const rectEq = (a: Rect | undefined, b: Rect | undefined) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+/** True when a saved board is `want` exactly as a preset set it out: the same panels in the same places on desktop and
+ *  phone, unpinned beyond the preset's own pins, no view chosen, nothing arranged on wide, and on tablet either
+ *  nothing saved (a board from before presets had a tablet form) or the preset's own places. */
+function isUntouched(list: readonly BoardPanel[], want: readonly BoardPanel[]): boolean {
+  if (list.length !== want.length) return false;
+  return want.every((w) => {
+    const p = list.find((x) => x.id === w.id);
+    if (!p || p.key !== w.key || (p.pin ?? null) !== (w.pin ?? null) || p.view || !p.pos || p.pos.wide) return false;
+    if (p.pos.tablet && !rectEq(p.pos.tablet, w.pos.tablet)) return false;
+    return rectEq(p.pos.desktop, w.pos.desktop) && rectEq(p.pos.phone, w.pos.phone);
+  });
+}
+/**
+ * A preset board saved before presets had a tablet form (review of #380: "boards already saved get no tablet layout"):
+ * when no panel has a tablet place and the board still holds exactly the preset's panels (same ids, keys and pins),
+ * each takes the preset's tablet place. A board with any tablet place saved, or with panels added or removed, is left
+ * as it is (its tablet layout is then built from its desktop one, as before). Never overwrites a saved place.
+ */
+function withPresetTablet(preset: string | null, list: BoardPanel[]): BoardPanel[] {
+  if (!preset || !list.length || list.some((p) => p.pos?.tablet)) return list;
+  const want = presetBoard(preset)?.panels;
+  if (!want || want.length !== list.length || !want.every((w) => w.pos.tablet)) return list;
+  const byId = new Map(want.map((w) => [w.id, w]));
+  if (!list.every((p) => { const w = byId.get(p.id); return !!w && w.key === p.key && (w.pin ?? null) === (p.pin ?? null); })) return list;
+  return list.map((p) => ({ ...p, pos: { ...p.pos, tablet: { ...byId.get(p.id)!.pos.tablet! } } }));
+}
 /** A saved board's panels brought up to date. `board` (its name and ticker) lets the Flow upgrade see a renamed or
  *  re-tickered board as changed. */
 export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
+  return withPresetTablet(preset, upgradeSavedKeys(preset, panels, board));
+}
+function upgradeSavedKeys(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
   let list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
   // A saved Mag 7 premium board: its put/call panel (SPY, QQQ, IWM) becomes the Mag 7's own flow, in the same place
   // (owner review, Dec 20, 2026, R-W10). Any other board keeps what it has.
   if (preset === "mag7-premium" && list.some((p) => p.key === "pc-flow")) list = list.map((p) => (p.key === "pc-flow" ? { ...p, key: "mag7-flow" } : p));
   // A Flow board still as first saved takes the filled layout (R-W6); one the reader has changed is left as it is.
   if (preset === "flow" && isUntouchedOldFlow(list, board)) return presetBoard("flow")!.panels;
+  // The same for a Flow board still exactly as the preset set it out after R-W6: it takes the Flow summary (R-W9).
+  if (preset === "flow" && (!board || ((board.name == null || board.name === "Flow") && (board.ticker == null || board.ticker === "SPY"))) && isUntouched(list, boardPanelsOf("flow", FLOW_BEFORE_RW9))) return presetBoard("flow")!.panels;
   if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
   if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
   return list.filter((p) => !RETIRED_KEYS.includes(p.key));
@@ -287,7 +335,23 @@ export const MAX_NAME = 40;
 export const MAX_CHAIN_TICKERS = 8;
 export const DEFAULT_TICKER = "SPY";
 
-export interface BoardPanel { id: string; key: string; pin: string | null; pos: Partial<Record<ScreenClass, Rect>> }
+/** A price chart panel's window and candle size (R-W11): kept on the panel, so each chart on a board has its own. */
+export interface PanelView { tf: string; interval: string }
+/** The windows a price chart panel offers and the candle sizes of each (Schwab price history; the Chart tab's own
+ *  table has more). One month is drawn in daily candles: Schwab's intraday bars reach back days, not a month. */
+export const PRICE_VIEWS: Readonly<Record<string, readonly string[]>> = { "1D": ["5m", "15m", "30m", "60m"], "5D": ["5m", "15m", "30m", "60m"], "1M": ["1d"] };
+export const DEFAULT_PRICE_VIEW: PanelView = { tf: "1D", interval: "5m" };
+/** Panels that keep a view, and the views each may hold. */
+const VIEW_KEYS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = { "price-chart": PRICE_VIEWS };
+/** A view as saved, or null when the panel keeps none or the value is not one it offers. */
+export function checkPanelView(key: string, v: unknown): PanelView | null {
+  const table = VIEW_KEYS[key];
+  if (!table || !v || typeof v !== "object") return null;
+  const { tf, interval } = v as Record<string, unknown>;
+  if (typeof tf !== "string" || typeof interval !== "string" || !Object.prototype.hasOwnProperty.call(table, tf) || !table[tf].includes(interval)) return null;
+  return { tf, interval };
+}
+export interface BoardPanel { id: string; key: string; pin: string | null; pos: Partial<Record<ScreenClass, Rect>>; view?: PanelView }
 export interface Board { id: string; name: string; preset: string | null; ticker: string; panels: BoardPanel[]; version: number; updatedAt: number }
 
 const TICKER_RE = /^[$^]?[A-Z][A-Z0-9.\-]{0,9}$/;
@@ -387,7 +451,9 @@ export function checkBoard(body: unknown, id: string): CheckResult {
       pos[cls] = r;
     }
     seen.add(p.id);
-    panels.push({ id: p.id, key: p.key, pin, pos });
+    // A view the panel does not offer (an older client, a hand-edited body) is dropped: the panel shows its default.
+    const view = checkPanelView(p.key, p.view);
+    panels.push({ id: p.id, key: p.key, pin, pos, ...(view ? { view } : {}) });
   }
   const version = typeof b.version === "number" && Number.isInteger(b.version) && b.version >= 0 ? b.version : 0;
   const board: Board = { id, name, preset, ticker, panels, version, updatedAt: 0 };
@@ -470,13 +536,17 @@ export const PRESETS: readonly Preset[] = [
       // leaves a band of empty board under it; with more data a card scrolls inside its place.
       // Tablet: Active flow across the grid; Off-exchange beside Net premium; Flow alerts; the unusual-activity rows
       // beside the Contract chart; the unusual-flow table.
-      { key: "options-flow", desktop: [0, 23, 12, 8], tablet: [0, 48, 6, 8], phone: 5 },
-      { key: "off-exchange", desktop: [8, 0, 4, 5], tablet: [0, 16, 3, 10], phone: 2 },
-      { key: "flow-alerts", desktop: [0, 16, 7, 7], tablet: [0, 26, 6, 7], phone: 3 },
-      { key: "net-premium", desktop: [8, 5, 4, 11], tablet: [3, 16, 3, 10], phone: 1 },
-      { key: "contract-chart", desktop: [0, 31, 12, 15], tablet: [3, 33, 3, 15], phone: 6 },
-      { key: "chart-active-flow", desktop: [0, 0, 8, 16], tablet: [0, 0, 6, 16], phone: 0 },
-      { key: "ticker-flow", desktop: [7, 16, 5, 7], tablet: [0, 33, 3, 15], phone: 4 },
+      // R-W9: the Flow summary across the top (a map of the kinds below, each row a jump to its panel); the rest five
+      // rows lower. The Contract chart is two rows taller (review of #380: its volume pane was cut at the card's foot).
+      { key: "options-flow", desktop: [0, 28, 12, 8], tablet: [0, 56, 6, 8], phone: 6 },
+      { key: "off-exchange", desktop: [8, 5, 4, 5], tablet: [0, 23, 3, 10], phone: 3 },
+      { key: "flow-alerts", desktop: [0, 21, 7, 7], tablet: [0, 33, 6, 7], phone: 4 },
+      { key: "net-premium", desktop: [8, 10, 4, 11], tablet: [3, 23, 3, 10], phone: 2 },
+      { key: "contract-chart", desktop: [0, 36, 12, 17], tablet: [3, 40, 3, 16], phone: 7 },
+      { key: "chart-active-flow", desktop: [0, 5, 8, 16], tablet: [0, 7, 6, 16], phone: 1 },
+      { key: "ticker-flow", desktop: [7, 21, 5, 7], tablet: [0, 40, 3, 16], phone: 5 },
+      // Six tiles in a row on desktop (five rows hold them, the closing line and Details); three by two on a tablet (seven).
+      { key: "flow-summary", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 7], phone: 0 },
     ],
   },
   {
@@ -498,6 +568,10 @@ export function presetBoard(key: string, id = `preset-${key}`, name?: string, fo
   const p = PRESETS.find((x) => x.key === key);
   if (!p) return null;
   const list = form === "full" ? p.panels : presetPanels(p);
+  return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels: boardPanelsOf(key, list), version: 0, updatedAt: 0 };
+}
+/** A preset's panel list as board panels: ids from the preset key's initials, the phone stack in `phone` order. */
+function boardPanelsOf(key: string, list: readonly PresetPanel[]): BoardPanel[] {
   const order = [...list.keys()].sort((a, b) => list[a].phone - list[b].phone);
   const phoneY = new Map<number, number>();
   let y = 0;
@@ -517,7 +591,7 @@ export function presetBoard(key: string, id = `preset-${key}`, name?: string, fo
       pos: { desktop: { x, y: yy, w, h }, ...(t ? { tablet: { x: t[0], y: t[1], w: t[2], h: t[3] } } : {}), phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
     };
   });
-  return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels, version: 0, updatedAt: 0 };
+  return panels;
 }
 
 /** A new instance id on the board: the key's initials and the next free number. */

@@ -297,3 +297,15 @@ export function placeLevelLabels(
   }
   return { placed, dropped, offChart };
 }
+
+/**
+ * How soon a whale alert reaches a chart, traced through the code (owner review, Dec 20, 2026, R-W11): the scanner
+ * reads SPX, QQQ and SPY every 30 seconds and each other name on its list every 2 minutes
+ * (server/flowAlertEngine.ts EVAL_INTERVAL_MS and the watch-list halves); a hit is written to the alert record in the
+ * same scan (whaleFollowThrough.ts registerWhale); the server holds an Active Flow reply for 20 seconds
+ * (server/activeFlow.ts HOLD_MS) and a chart asks again every 60 seconds while the session is open
+ * (ActiveFlowSection.tsx useActiveFlow). So from the scan that flags it a marker is drawn within 80 seconds at worst
+ * (20 + 60), and usually sooner. Pinned by tests/quant/workspace-review.test.ts against those constants.
+ */
+export const WHALE_MARKER_DELAY = "Whale alert markers: the scanner reads SPX, QQQ and SPY every 30 seconds and its other names every 2 minutes; a new alert is drawn here within about 80 seconds of the scan that flags it (the server holds a reply 20 seconds, the chart asks every 60), often sooner. Not measured on the live site.";
+

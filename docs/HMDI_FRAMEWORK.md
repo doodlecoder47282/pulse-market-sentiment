@@ -238,7 +238,7 @@ WidgetStack and the Workspace import it. No second registry. Each entry has:
 |---|---|---|
 | **GEX Sniper** | SPX chart over SPY chart (left, 7 wide). SPX and SPY GEX heat maps (`TickerHeatmapCard`, right, 5 wide). 0DTE Greek map (Heatseeker) below. | SPX chart, SPX heat map, SPY chart, SPY heat map, Greek map |
 | **Confluence** | Game plan 0DTE, chart, GEX heat map, options flow, flow alerts, Flow Tide | Game plan, chart, heat map, flow, alerts, Flow Tide |
-| **Flow** | Options flow (8 wide), dark pool (4 wide), Contract chart, Net premium, flow alerts | Flow, Net premium, dark pool, Contract chart, alerts |
+| **Flow** | Flow summary across the top (R-W9: six kinds of flow for the ticker, each tile a jump to its panel), Active flow (8 wide) with dark pool and Net premium beside it (4 wide), flow alerts beside Unusual activity rows, Options flow, Contract chart | Flow summary, Active flow, Net premium, dark pool, alerts, Unusual activity rows, Options flow, Contract chart |
 | **Mag 7 premium** | Net premium for AAPL, MSFT, NVDA, AMZN, GOOGL, META and TSLA, with Flow Tide in the eighth slot | The seven in market-cap order, then Flow Tide |
 
 **Before HMDI-2 lands.** Mag 7 premium is seeded with the existing `Mag7Panel` and `FlowPanel`. Flow Tide,

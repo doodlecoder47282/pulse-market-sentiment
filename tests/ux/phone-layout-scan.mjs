@@ -3249,7 +3249,7 @@ const WS_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|
 // The Workspace's own faces (gated on the word budget and the 13 px floor); every other panel hosts a card from a
 // fixed tab, whose own budget comes with that tab's Customize split (HMDI-3): printed for information here. The Game
 // plan is hosted: its face and ladders budgets are Part F's.
-const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist"]);
+const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "flow-summary"]);
 const wsRows = {};
 async function wsOpen(vp, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });

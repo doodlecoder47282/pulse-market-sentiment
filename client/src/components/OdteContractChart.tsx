@@ -44,6 +44,10 @@ import { strikeText } from "@shared/flowRead";
 const ASK_HEX = "#2dd4bf";
 const BID_HEX = "#a78bfa";
 import { fullDate } from "@shared/fullDate";
+import { etTimeLabel } from "@shared/etTime";
+import { volumeAccount, type VolumePartKey } from "@shared/volumeAccount";
+/** The volume account strip's inks: the side pair, muted grey between, slate for the untimed part. */
+const PART_INK: Record<VolumePartKey, string> = { before: "#64748b", ask: ASK_HEX, bid: BID_HEX, between: "hsl(var(--muted-foreground) / 0.45)", noQuote: "hsl(var(--muted-foreground) / 0.22)" };
 interface ChartBar {
   ts: number;
   timeLabel: string;
@@ -69,6 +73,8 @@ interface ChartResponse {
   bars: ChartBar[];
   firstTs: number | null;
   lastTs: number | null;
+  /** Stored record only: the day's sums (shared/netPremium.ts StoredChartResponse). */
+  baseline?: number; atAsk?: number; atBid?: number; between?: number; noQuote?: number;
 }
 
 /** Where the bars come from: the live SPX 0DTE tracker, or the stored five-minute record of any contract. */
@@ -206,6 +212,8 @@ export default function OdteContractChart({
         sellVol: b.sellVol,
         // Between the bid and ask (the stored record keeps no-quote steps apart; the tracker has one "other").
         otherVol: b.betweenVol ?? Math.max(0, b.totalVol - b.buyVol - b.sellVol),
+        // Stored record: timed contracts whose step had no quote (drawn faint above the rest, so a bar is the step's whole volume).
+        noQuoteVol: b.noQuoteVol ?? 0,
         // signed sell (plotted as a negative bar in volume pane — classic ToS)
         sellVolNeg: -b.sellVol,
         // Open interest at the step's read (the stored record): a flat line through the day unless Schwab posts anew.
@@ -235,6 +243,10 @@ export default function OdteContractChart({
   }, [rows]);
 
   const hasOi = rows.some((r) => r.oi != null);
+  // The whole day's volume on one strip (stored record): the bars cover only what was watched trade (R-W8).
+  const account = useMemo(() => (stored && data && data.baseline != null
+    ? volumeAccount({ baseline: data.baseline, atAsk: data.atAsk ?? 0, atBid: data.atBid ?? 0, between: data.between ?? 0, noQuote: data.noQuote ?? 0 }, data.firstTs != null ? etTimeLabel(data.firstTs) : null)
+    : null), [stored, data]);
   // The terminal's call and put tokens (client/src/index.css): blue calls, amber puts.
   const badgeTone = meta.side === "call" ? "border-[rgb(var(--bc-call)/0.4)] text-[rgb(var(--bc-call))] bg-[rgb(var(--bc-call)/0.1)]"
                                           : "border-[rgb(var(--bc-put)/0.4)] text-[rgb(var(--bc-put))] bg-[rgb(var(--bc-put)/0.1)]";
@@ -531,6 +543,7 @@ export default function OdteContractChart({
                       if (name === "buyVol") return [n, "at ask"];
                       if (name === "sellVolNeg") return [n, "at bid"];
                       if (name === "otherVol") return [n, "between"];
+                      if (name === "noQuoteVol") return [n, "no quote"];
                       if (name === "oi") return [n, "open interest"];
                       return [v, name];
                     }}
@@ -539,6 +552,7 @@ export default function OdteContractChart({
                   {/* At ask teal and at bid violet (flow/flow.css --bc-ask, --bc-bid): the terminal's side pair, never green and red. */}
                   <Bar dataKey="buyVol" fill={ASK_HEX} stackId="up" isAnimationActive={false} name="buyVol" maxBarSize={24} />
                   <Bar dataKey="otherVol" fill="hsl(var(--muted-foreground))" fillOpacity={0.4} stackId="up" isAnimationActive={false} name="otherVol" maxBarSize={24} />
+                  {stored && <Bar dataKey="noQuoteVol" fill="hsl(var(--muted-foreground))" fillOpacity={0.2} stackId="up" isAnimationActive={false} name="noQuoteVol" maxBarSize={24} />}
                   <Bar dataKey="sellVolNeg" fill={BID_HEX} stackId="down" isAnimationActive={false} name="sellVolNeg" maxBarSize={24} />
                   {hasOi && <YAxis yAxisId="oi" orientation="right" hide domain={["auto", "auto"]} />}
                   {hasOi && <Line yAxisId="oi" type="stepAfter" dataKey="oi" stroke="hsl(var(--foreground))" strokeOpacity={0.55} strokeDasharray="4 3" strokeWidth={1.25} dot={false} isAnimationActive={false} name="oi" connectNulls />}
@@ -546,12 +560,27 @@ export default function OdteContractChart({
               </ResponsiveContainer>
             </div>
 
+            {/* The day's whole volume (R-W8): what the bars above cover, and what traded before the first read. */}
+            {account && account.total > 0 && (
+              <div className="space-y-1 px-1" data-word-budget="data" data-testid={tid("volume-account")} data-total={account.total} data-timed={account.timed} data-baseline={account.baseline}>
+                <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                  <span className="text-muted-foreground">Day volume</span>
+                  <span className="font-mono tabular-nums text-foreground" data-word-budget="data">{account.total.toLocaleString("en-US")} contracts</span>
+                </div>
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted/20" role="img" data-word-budget="data"
+                  aria-label={account.parts.map((p) => `${p.contracts.toLocaleString("en-US")} ${p.label}`).join(", ")}>
+                  {account.parts.map((p) => <span key={p.key} data-part={p.key} title={`${p.contracts.toLocaleString("en-US")} ${p.label}`} style={{ width: `${p.pct}%`, minWidth: 2, background: PART_INK[p.key] }} />)}
+                </div>
+                <p className="text-[13px] leading-snug text-muted-foreground" data-word-budget="data" data-testid={tid("volume-account-line")}>{account.line}</p>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground px-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {!embedded && <LegendDot color="#38bdf8" label="close price" />}
                 <LegendDot color={ASK_HEX} label="at ask" />
                 <LegendDot color={BID_HEX} label="at bid" />
                 <LegendDot color="hsl(var(--muted-foreground))" label="between" />
+                {account && account.baseline > 0 && <span data-word-budget="data"><LegendDot color={PART_INK.before} label="before first read" /></span>}
                 {hasOi && <LegendDot color="hsl(var(--foreground))" label="open interest (dashed)" />}
               </div>
               <button

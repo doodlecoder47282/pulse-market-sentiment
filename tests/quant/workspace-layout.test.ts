@@ -141,9 +141,9 @@ test("R-W7 re-check: a drop one or two rows too high lands under the panel above
   // Mag 7 premium: a Net premium tile dropped at 0,4, one row into the header's foot. The header stays on row 0.
   const m = run("mag7-premium", "desktop", "net-premium", "mag7", 1);
   assert.equal(byId(m.out, m.B.id).y, 0, "the header stays (it went to 0,14)");
-  // Flow: Flow alerts dropped a row into the foot of Active flow. Active flow stays on row 0.
+  // Flow: Flow alerts dropped a row into the foot of Active flow. Active flow stays on its row (row 5, under the Flow summary: R-W9).
   const f = run("flow", "desktop", "flow-alerts", "chart-active-flow", 1);
-  assert.equal(byId(f.out, f.B.id).y, 0, "Active flow stays (it went to 0,25)");
+  assert.equal(byId(f.out, f.B.id).y, 5, "Active flow stays (it went to 0,25)");
 });
 
 test("R-W7 property: on every preset and screen class, a panel dropped on any other (or nudged) moves none more than its own height plus the dropped one's", () => {
@@ -546,11 +546,15 @@ test("preset phone orders follow section 8", () => {
   assert.deepEqual(order("gex-sniper"), ["price-chart", "gex-heatmap", "price-chart:SPY", "gex-heatmap:SPY", "greek-map"]);
   assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide"]);
   // R-W6: Active flow leads (the unusual-flow table, often empty for SPY, no longer stands alone at the top).
-  assert.deepEqual(order("flow"), ["chart-active-flow", "net-premium", "off-exchange", "flow-alerts", "ticker-flow", "options-flow", "contract-chart"]);
+  // R-W9: the Flow summary (a map of the kinds below) is the first thing on the board, Active flow right under it.
+  assert.deepEqual(order("flow"), ["flow-summary", "chart-active-flow", "net-premium", "off-exchange", "flow-alerts", "ticker-flow", "options-flow", "contract-chart"]);
   const fl = presetBoard("flow")!, fd2 = boardLayout(fl, "desktop");
   assert.deepEqual(fl.panels.map((p) => [p.id, p.key]).slice(0, 5), [["f-1", "options-flow"], ["f-2", "off-exchange"], ["f-3", "flow-alerts"], ["f-4", "net-premium"], ["f-5", "contract-chart"]], "the first five keep their ids");
   const topLeft = fd2.filter((r) => r.x === 0 && r.y === 0).map((r) => fl.panels.find((p) => p.id === r.id)!.key);
-  assert.deepEqual(topLeft, ["chart-active-flow"], "the top left holds Active flow");
+  assert.deepEqual(topLeft, ["flow-summary"], "the Flow summary runs across the top");
+  const sum = fd2.find((r) => r.x === 0 && r.y === 0)!;
+  assert.equal(sum.w, 12, "edge to edge");
+  assert.deepEqual(fd2.filter((r) => r.x === 0 && r.y === sum.h).map((r) => fl.panels.find((p) => p.id === r.id)!.key), ["chart-active-flow"], "Active flow leads the left column right under it (R-W6)");
   // Every row of the desktop board is filled edge to edge: no column empty beside a panel.
   for (let y = 0; y < totalRows(fd2); y++) {
     const cells = fd2.filter((r) => r.y <= y && y < r.y + r.h).reduce((n, r) => n + r.w, 0);

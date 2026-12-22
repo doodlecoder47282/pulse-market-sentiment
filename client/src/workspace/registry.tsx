@@ -8,7 +8,7 @@
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
 // (Net premium, Flow Tide, Contract chart, Watchlist), which take the panel props as they are.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { PANELS, type PanelMeta } from "@shared/workspacePanels";
+import { PANELS, type PanelMeta, type PanelView } from "@shared/workspacePanels";
 import type { ScreenClass } from "@shared/workspaceLayout";
 
 export interface PanelSize { w: number; h: number; cls: ScreenClass; /** The panel body's height in px. */ heightPx: number }
@@ -19,6 +19,9 @@ export interface PanelProps {
   instanceId: string;
   /** Grid size on a board; null in a fixed tab's stack. */
   size: PanelSize | null;
+  /** On a board: the panel's saved view (the price chart's window and candle size) and how to save a new one. */
+  view?: PanelView | null;
+  onView?: (view: PanelView) => void;
 }
 export type PanelComponent = LazyExoticComponent<ComponentType<PanelProps>>;
 export interface PanelEntry extends PanelMeta { component: PanelComponent }
@@ -112,7 +115,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),
   "game-plan": panel(() => import("./panels/GamePlanPanel")),
   "options-flow": panel(() => import("@/components/UnusualFlowPanel"), sym),
-  "ticker-flow": panel(() => import("@/components/TickerFlowCard"), sym),
+  // On a board the rows lead: the card's explanation sits behind "How rows are marked" (review of #380).
+  "ticker-flow": panel(() => import("@/components/TickerFlowCard"), (p) => ({ ...sym(p), rowsFirst: true })),
   "flow-alerts": panel(() => import("@/components/FlowAlertsPanel"), sym, "FlowAlertsPanel"),
   "off-exchange": panel(() => import("@/components/OffExchangeCard"), sym),
   // HMDI-2 panels (client/src/components/panels/): they take the panel props as they are. Net premium, the Contract
@@ -128,6 +132,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "flow-structures": panel(() => import("@/components/panels/StructuresPanel"), (p) => ({ ...p })),
   // Big orders: every expiry, every scanned ticker, a ticker search (/api/flow/big-orders).
   "flow-big-orders": panel(() => import("@/components/panels/BigOrdersPanel"), (p) => ({ ...p })),
+  // Flow summary (R-W9): a map of the flow kinds read for the board ticker, each a jump to its panel.
+  "flow-summary": panel(() => import("@/components/panels/FlowSummaryPanel"), (p) => ({ ...p })),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(
