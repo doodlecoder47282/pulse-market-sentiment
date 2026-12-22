@@ -33,9 +33,9 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   assert.ok(today > 0 && today < d.indexOf('data-testid="stock-research-workspace"') && today < d.indexOf('<TabsContent value="signals"'), "Today comes first");
   assert.match(d, /<div hidden=\{activeTab !== "signals"\} className="mb-4" data-testid="today-block">/);
   const models = d.slice(d.indexOf('<TabsContent value="models"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="models"')));
-  assert.ok(models.indexOf("<ModelsPanel") < models.indexOf('<QuickDetails id="models-detail"'));
-  // V7: the model view is the main view; its record and longer-range tools start closed, as does the ML lab.
-  assert.match(models, /<QuickDetails id="models-detail" startClosed /);
+  // Owner review, Sunday, December 20, 2026: one chart per view (R-M2, the daily playbook stays on the Trade Desk) and
+  // the empty ML lab off the default layout (R-M4): neither is drawn under the Models tab's stack.
+  assert.ok(models.includes("<ModelsPanel") && !models.includes("<DailyPlaybookChart") && !models.includes("<MLProjectionPanel") && !models.includes('id="models-detail"'));
   // HMDI-3 part 3: the record and the longer range are cards of the tab's stack (models/ModelsCards.tsx), after the
   // model view card (ModelsPanel.tsx) in the tab's order.
   const mp = src("client/src/components/ModelsPanel.tsx");
@@ -43,7 +43,9 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   const order = JSON.parse(src("client/src/components/models/modelsData.tsx").match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
   assert.deepEqual([...mc.matchAll(/<QuickDetails id="(models-[a-z]+)" startClosed /g)].map((m) => m[1]), ["models-record", "models-longer"]);
   assert.ok(mp.includes('<ErrorBoundary label="BATCAVE Model View">') && order.indexOf("models-view") < order.indexOf("models-record") && order.indexOf("models-record") < order.indexOf("models-longer"), "the model view stays outside and above");
-  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />"]) assert.ok(mc.includes(panel), `${panel} is still rendered`);
+  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />", "<MLProjectionPanel />"]) assert.ok(mc.includes(panel), `${panel} is still rendered`);
+  // The cone and the ML lab are cards of their own, off the default order (R-M4, R-M6), still under Customize, Add.
+  assert.ok(!order.includes("models-cone") && !order.includes("models-ml-lab") && /"models-cone": panel\(/.test(src("client/src/workspace/registry.tsx")) && /"models-ml-lab": panel\(/.test(src("client/src/workspace/registry.tsx")));
   const c = src("client/src/components/CryptoPanel.tsx");
   assert.ok(c.indexOf("<DeskBrief") < c.indexOf('<QuickDetails id="crypto-context"'));
   assert.ok(c.indexOf("<AutopsyCard") < c.indexOf('<QuickDetails id="crypto-context"'));

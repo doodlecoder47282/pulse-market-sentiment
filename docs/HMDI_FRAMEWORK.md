@@ -296,6 +296,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
     under 0.5 px of difference allowed for each section, and for the whole span from the first section to the last.
   - `W6`: the Models week board (the week cards beside and under the model on the Week view) and its share image, at
     390, 1024 and 1920 px.
+  - `W10`: the Models horizon boards (the 0DTE, Month and 3 Months views' cards beside and under the model) and their
+    share cards (Copy image at 16:9 and Large image), at 390, 1024 and 1920 px.
   - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
     with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
   - `W8`: Customize on the Trade Desk tab (HMDI-3 part 5), measured against the base build at 390, 1024 and 1920 px

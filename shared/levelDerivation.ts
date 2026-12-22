@@ -67,9 +67,9 @@ export const DERIVATIONS: Derivation[] = [
     handSet: `The ${SEARCH_SIGMAS}-sigma window and the VIX handling are hand-set.`, readFrom: "chain", record: null,
   },
   {
-    id: "targets", names: ["UPSIDE TARGET", "DOWNSIDE TARGET"], group: "option levels",
+    id: "past-walls", names: ["ABOVE CEILING", "BELOW FLOOR"], group: "option levels",
     inputs: "The ceiling and floor above, and the model's volatility flip and time-decay flip from the same chain.",
-    rule: `Upside target: the volatility flip when it sits above the ceiling, else the ceiling times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, the ceiling times ${UPSIDE_TARGET_X.noFlip}. Downside target: the time-decay flip when it sits below the floor, else the floor times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
+    rule: `Above ceiling: the volatility flip when it sits above the ceiling, else the ceiling times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, the ceiling times ${UPSIDE_TARGET_X.noFlip}. Below floor: the time-decay flip when it sits below the floor, else the floor times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
     handSet: `The multipliers ${UPSIDE_TARGET_X.pastFlip}, ${UPSIDE_TARGET_X.noFlip}, ${DOWNSIDE_TARGET_X.pastFlip} and ${DOWNSIDE_TARGET_X.noFlip} are hand-set: these two levels are arithmetic on the ceiling and floor more than a reading of positioning.`,
     readFrom: "chain", record: null,
   },

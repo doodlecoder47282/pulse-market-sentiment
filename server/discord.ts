@@ -333,10 +333,10 @@ export async function postLevelBreakAlert(args: {
     const dnTarget = dnChain[0];
     const blockLines: string[] = ["```"];
     if (upTarget) {
-      blockLines.push(`UPSIDE TARGET   ${upTarget.name} ${fmtPrice(upTarget.price)}  (+${(upTarget.price - level.price).toFixed(0)} pts from level)`);
+      blockLines.push(`NEXT LEVEL UP   ${upTarget.name} ${fmtPrice(upTarget.price)}  (+${(upTarget.price - level.price).toFixed(0)} pts from level)`);
     }
     if (dnTarget) {
-      blockLines.push(`DOWNSIDE TARGET ${dnTarget.name} ${fmtPrice(dnTarget.price)}  (-${(level.price - dnTarget.price).toFixed(0)} pts from level)`);
+      blockLines.push(`NEXT LEVEL DOWN ${dnTarget.name} ${fmtPrice(dnTarget.price)}  (-${(level.price - dnTarget.price).toFixed(0)} pts from level)`);
     }
     if (playbook) {
       blockLines.push("");

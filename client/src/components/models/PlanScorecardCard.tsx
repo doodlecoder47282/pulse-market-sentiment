@@ -15,7 +15,9 @@ import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/lib/queryClient";
 import { PLAN_VIEW_NAME, type PlanView } from "@shared/gamePlanRules";
+import { scoreShape, scoreShapeOf, scoreStandIn, shapeId } from "@shared/modelsStandIn";
 import { scorecardAi, scorecardDetails, scorecardFace, type FaceCell, type ScorecardView } from "@shared/planScorecard";
+import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const BTN = "inline-flex min-h-[44px] items-center rounded-md border border-border/60 px-3 text-[12px] font-medium text-foreground hover:bg-white/5 disabled:opacity-50 lg:min-h-[28px]";
 const BTN_QUIET = "inline-flex min-h-[44px] items-center rounded-md px-2 text-[12px] text-muted-foreground hover:text-foreground lg:min-h-[28px]";
@@ -107,7 +109,15 @@ export function OutsidePlanForm({ view, editing, onDone }: { view: PlanView; edi
   );
 }
 
-export default function PlanScorecardCard({ view, sc, failed, loading }: { view: PlanView; sc: ScorecardView | null | undefined; failed?: string | null; loading?: boolean }) {
+/** While it reads: the card in the state it will most likely draw, unseen, so nothing below it jumps. */
+function ScoreLoading({ view }: { view: PlanView }) {
+  const i = useShapeIn();
+  const shape = scoreShape(view, i);
+  const sc = useMemo(() => scoreStandIn(view, shape, i.nowMs), [view, shape, i.nowMs]);
+  return <CardGhost key={view} card="models-plan-scorecard" title="Plans vs outcome" words="reading…" shape={shape}><PlanScorecardCard view={view} sc={sc} standIn /></CardGhost>;
+}
+
+export default function PlanScorecardCard({ view, sc, failed, loading, standIn = false }: { view: PlanView; sc: ScorecardView | null | undefined; failed?: string | null; loading?: boolean; /** Laid out for its size only (CardGhost): its state is not kept as drawn. */ standIn?: boolean }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<null | { editing: { id: number; source: string; view: PlanView; text: string } | null }>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
@@ -128,11 +138,14 @@ export default function PlanScorecardCard({ view, sc, failed, loading }: { view:
     catch (e) { setNote(`Not deleted: ${reasonOf(e)}.`); }
   };
 
+  useKeepShape(shapeId("score", view), sc && !standIn ? scoreShapeOf(sc) : null);
+
+  if (!sc && loading && !failed) return <ScoreLoading view={view} />;
   if (!sc || !face) {
     return (
-      <Card data-card="models-plan-scorecard" data-testid="models-plan-scorecard" data-state={failed ? "unavailable" : "loading"}>
+      <Card data-card="models-plan-scorecard" data-testid="models-plan-scorecard" data-state="unavailable">
         <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
-          <span className="font-semibold text-foreground">Plans vs outcome</span> {failed ? `not read: ${failed}` : loading ? "reading…" : "not read"}
+          <span className="font-semibold text-foreground">Plans vs outcome</span> {failed ? `not read: ${failed}` : "not read"}
         </CardContent>
       </Card>
     );

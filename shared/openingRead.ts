@@ -416,6 +416,9 @@ export interface OpeningFace {
   /** Honest state chips. */
   chips: string[];
   levels: Array<{ name: string; value: string }>;
+  /** Which read the four levels are and when (owner review R-S2: the magnet here and on Signals are one definition read
+   *  at two times): "pre-market read 9:05 AM ET", "live map 3:10 PM ET", "re-read 9:45 AM ET". Null with no levels. */
+  levelsRead?: string | null;
   /** One compact line against the pre-market map. */
   compare: string | null;
   flags: string[];
@@ -504,6 +507,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
       title: "Pre-market map",
       chips: [v.state === "closed" ? "market closed" : "before 9:35 AM ET", when, ...(lvNow ? [] : ["map not read"])],
       levels: levelsList(v.mapNow?.levels ?? premarketLevels ?? preLv),
+      levelsRead: v.mapNow?.levels ? `live map ${clockAt(v.mapNow.readAtMs)}` : premarketLevels ? "Models 0DTE levels" : preLv && v.premarket ? `pre-market read ${clockAt(v.premarket.readAtMs)}` : null,
       compare: null,
       flags: v.state === "before" ? levelFlagsText : [],
       context: v.state === "before" && v.premarket ? [ctx] : [],
@@ -519,6 +523,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
       title: `Chain not read${at ? ` ${clockOf(at.markMin)} ET` : ""}`,
       chips: [v.reason ? shortReason(v.reason) : "reason not given", v.shown ? `showing ${clockOf(v.shown.markMin)} read` : "pre-market map shown"],
       levels: levelsList(shown ?? v.mapNow?.levels ?? premarketLevels),
+      levelsRead: shown && v.shown ? readOf(v.shown) : v.mapNow?.levels ? `live map ${clockAt(v.mapNow.readAtMs)}` : premarketLevels ? "Models 0DTE levels" : null,
       compare: v.shown ? compare : null,
       flags: [],
       context: [],
@@ -544,8 +549,11 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
     const last = v.attempts.filter((a) => a.kind !== "premarket").slice(-1)[0];
     chips.unshift(v.shown?.stale ? `stale: ${staleShort(v.shown)}` : `stale: no read since ${last ? etTimeLabel(last.readAtMs) : "9:35 AM ET"}`);
   }
-  return { title, chips, levels: levelsList(shown), compare, flags: levelFlagsText, context: [ctx], contextRow: ctxRow, testing };
+  // The title already names the read and its time ("Opening re-read 9:45 AM ET", "Locked 10:00 AM ET").
+  return { title, chips, levels: levelsList(shown), levelsRead: null, compare, flags: levelFlagsText, context: [ctx], contextRow: ctxRow, testing };
 }
+/** A read's set and time: "pre-market read 9:05 AM ET" or "re-read 9:45 AM ET". */
+const readOf = (r: { kind: string; readAtMs: number }) => `${r.kind === "premarket" ? "pre-market read" : "re-read"} ${clockAt(r.readAtMs)}`;
 
 /** A long reason cut to its first clause for a chip; the whole reason is in the Details. */
 function shortReason(r: string): string {
@@ -556,7 +564,7 @@ function shortReason(r: string): string {
 
 /** Every word of the face, in the order drawn (for the word budget). */
 export function faceText(f: OpeningFace): string {
-  return [f.title, ...f.chips, ...f.levels.map((l) => `${l.name} ${l.value}`), f.compare ?? "", ...f.flags, ...f.context, f.testing].filter(Boolean).join(" ");
+  return [f.title, ...f.chips, ...f.levels.map((l) => `${l.name} ${l.value}`), f.levelsRead ? `Levels: ${f.levelsRead}` : "", f.compare ?? "", ...f.flags, ...f.context, f.testing].filter(Boolean).join(" ");
 }
 
 const usdShort = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : `$${n0(n)}`);
