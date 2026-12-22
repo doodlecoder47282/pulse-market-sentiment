@@ -157,7 +157,7 @@
 //                   every panel of the four preset boards (header button and board list) and every other panel type added
 //                   to a board at 1024 px. SCAN_OUT/40-copy-image-*.
 //   Part R (gate)   The range picture (owner's review of 2026-12-20, R-O2 and R-C5): the Outlook picture at 390, 768,
-//                   1024, 1440 and 1920 px and the Chart tab's range by date at 390 and 1440 px. One picture shown (the
+//                   834, 1024, 1440 and 1920 px and the Chart tab's range by date at 390 and 1440 px. One picture shown (the
 //                   narrow one under 640 px), daily candles left of now, the band or bands ahead, a tag for every level
 //                   drawn, no tag printed on another or cut off, every tag and mark inside the picture, the picture
 //                   inside its card and the screen, no text under 10 px, none of the house's banned words; on Chart the
@@ -9064,7 +9064,7 @@ function rangeBad(m, width, wantBands) {
   return bad;
 }
 const rangeRows = {};
-if (PARTS.has("R")) for (const width of [390, 768, 1024, 1440, 1920]) {
+if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
   const label = `range picture outlook at ${width}px`;
   let ctx = null;
   try {

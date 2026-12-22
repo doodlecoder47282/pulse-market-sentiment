@@ -86,7 +86,7 @@ function ChartCard() {
         <>
           {shownSentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence" title={sentence ?? undefined}>{shownSentence}</p>}
           <div className="flex flex-wrap gap-4">
-            <div className="min-w-0 flex-[999_1_420px]">
+            <div className="min-w-0 flex-[999_1_600px]">
               <RangeChart chart={range.wide} narrow={range.narrow} px={px} testId="outlook-chart"
                 ariaLabel={`SPX ${px(spot!)}: ${candles.length} daily candles, the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`} />
             </div>

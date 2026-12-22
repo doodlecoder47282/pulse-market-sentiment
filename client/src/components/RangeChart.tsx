@@ -24,12 +24,12 @@ const NUM: CSSProperties = { fontVariantNumeric: "tabular-nums", fontFamily: "ui
 /** The box heights the two pictures are drawn at (px): shared/rangeChart.ts pillGap takes them. */
 export const RANGE_BOX = { narrow: 340, wide: 380 } as const;
 
-/** Two pictures of the same read, one shown: the narrow one under 640 px, the wide one from there. */
+/** Two pictures of the same read, one shown: by its own width (client/src/screens.css .range-host): the narrow one under 600 px, the wide one from there. */
 export default function RangeChart({ chart, narrow, px, testId, ariaLabel }: { chart: Geometry; narrow: Geometry; px: (n: number) => string; testId?: string; ariaLabel: string }) {
   return (
-    <div data-testid={testId} data-word-budget="data" role="img" aria-label={ariaLabel} className="min-w-0">
-      <Picture chart={narrow} px={px} className="h-[340px] sm:hidden" tagRight />
-      <Picture chart={chart} px={px} className="hidden h-[380px] sm:block" />
+    <div data-testid={testId} data-word-budget="data" role="img" aria-label={ariaLabel} className="range-host min-w-0">
+      <Picture chart={narrow} px={px} className="range-narrow h-[340px]" tagRight />
+      <Picture chart={chart} px={px} className="range-wide h-[380px]" />
     </div>
   );
 }
@@ -45,13 +45,15 @@ function Picture({ chart, px, className, tagRight = false }: {
 }) {
   const c = chart;
   const w = Math.max(1.2, c.slot * 1000 * 0.62);
+  // The narrow picture (a phone, or a small Workspace place on a desktop, where the app draws small text at 13 px) keeps its own sizes: its tags and axis are laid out for them.
+  const small = (n: number) => (tagRight ? n : undefined);
   const lineEnd = (x2: number) => Math.min(x2, 0.965);
   return (
     <div className={`relative w-full overflow-hidden rounded-xl ${className}`} data-range-picture={tagRight ? "narrow" : "wide"}
       data-candles={c.candles.length} data-bands={c.bands.length} data-levels={c.levels.length} data-marks={c.marks.length} data-edge={c.edge.length} data-expiries={c.expiries.length}
       style={{ background: "linear-gradient(180deg, rgba(148,163,184,0.07), rgba(2,6,23,0.28))", border: "1px solid rgba(148,163,184,0.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)" }}>
       {/* the plot: everything but the pills' gutter and the time axis */}
-      <div className="absolute left-11 sm:left-12 top-2 bottom-6 right-[104px] sm:right-[204px]" data-range-plot="">
+      <div className={`absolute top-2 bottom-6 ${tagRight ? "left-11 right-[104px]" : "left-12 right-[204px]"}`} data-range-plot="">
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
           {c.ticks.map((t) => <line key={t.price} x1="0" x2="1000" y1={U(t.y)} y2={U(t.y)} stroke="rgba(148,163,184,0.09)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           {/* the stretch ahead sits on a slightly lighter ground, so "now" reads as an edge */}
@@ -109,32 +111,32 @@ function Picture({ chart, px, className, tagRight = false }: {
         {c.clipped.low && <span className="absolute bottom-0.5 left-1.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("low", c.clipped.low, px)}</span>}
       </div>
       {/* the price scale, in its own gutter on the left, so no candle prints on a number */}
-      <div className="absolute left-0 top-2 bottom-6 w-11 sm:w-12">
+      <div className={`absolute left-0 top-2 bottom-6 ${tagRight ? "w-11" : "w-12"}`}>
         {c.ticks.map((t) => <span key={t.price} className="absolute right-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price).replace(/\.00$/, "")}</span>)}
       </div>
       {/* the gutter: each level's pill at its own price (pushed apart where two would print on each other) */}
-      <div className="absolute right-0 top-2 bottom-6 w-[104px] sm:w-[204px]">
+      <div className={`absolute right-0 top-2 bottom-6 ${tagRight ? "w-[104px]" : "w-[204px]"}`}>
         {c.levels.map((l) => (
           <span key={`${l.name}|${l.price}`} className={`absolute left-0 right-1.5 flex ${tagRight ? "h-11" : "h-10"} -translate-y-1/2 flex-col justify-center overflow-hidden rounded-md px-1.5`} title={`${l.name} ${px(l.price)}`}
             style={{ top: pct(l.labelY), background: "rgba(2,6,23,0.78)", border: `1px solid ${TONE[l.tone].edge}`, backdropFilter: "blur(6px)" }} data-range-pill={l.tone}>
             {/* 17 px lines: from 1024 px the app draws small text at 13 px, whose descenders a 13 px line cut off. */}
-            <span className="truncate text-[11px] font-semibold" style={{ ...NUM, lineHeight: tagRight ? "13px" : "17px", color: TONE[l.tone].text }}>{px(l.price)}</span>
+            <span className="truncate text-[11px] font-semibold" style={{ ...NUM, fontSize: small(11), lineHeight: tagRight ? "13px" : "17px", color: TONE[l.tone].text }}>{px(l.price)}</span>
             {tagRight
-              ? <span className="text-[10px]" style={{ lineHeight: "12px", maxHeight: "24px", overflow: "hidden", overflowWrap: "anywhere", color: "rgba(203,213,225,0.9)" }} data-range-pill-name="">{l.name}</span>
+              ? <span className="text-[10px]" style={{ fontSize: small(10), lineHeight: "12px", maxHeight: "24px", overflow: "hidden", overflowWrap: "anywhere", color: "rgba(203,213,225,0.9)" }} data-range-pill-name="">{l.name}</span>
               : <span className="truncate text-[10px]" style={{ lineHeight: "17px", color: "rgba(203,213,225,0.9)" }} data-range-pill-name="">{l.name}</span>}
           </span>
         ))}
       </div>
       {/* time axis */}
-      <div className="absolute bottom-0 left-11 sm:left-12 h-6 right-[104px] sm:right-[204px]" data-range-axis="">
+      <div className={`absolute bottom-0 h-6 ${tagRight ? "left-11 right-[104px]" : "left-12 right-[204px]"}`} data-range-axis="">
         {c.times.map((t, k) => {
           const last = t.ahead && k === c.times.length - 1;
-          return <span key={`${t.text}|${k}`} data-range-iso={t.iso} className="absolute top-1 whitespace-nowrap text-[10px] leading-none" style={{ left: pct(last ? Math.min(t.x, 0.965) : t.x), transform: last ? "translateX(-100%)" : t.x < 0.06 ? "none" : "translateX(-50%)", color: t.ahead ? `rgba(${BAND},0.95)` : "rgba(148,163,184,0.85)" }}>{t.text}</span>;
+          return <span key={`${t.text}|${k}`} data-range-iso={t.iso} className="absolute top-1 whitespace-nowrap text-[10px] leading-none" style={{ fontSize: small(10), left: pct(last ? Math.min(t.x, 0.965) : t.x), transform: last ? "translateX(-100%)" : t.x < 0.06 ? "none" : "translateX(-50%)", color: t.ahead ? `rgba(${BAND},0.95)` : "rgba(148,163,184,0.85)" }}>{t.text}</span>;
         })}
-        <span className="absolute top-1 -translate-x-1/2 text-[10px] font-semibold leading-none" style={{ left: pct(c.nowX), color: "rgba(248,250,252,0.85)" }}>now</span>
+        <span className="absolute top-1 -translate-x-1/2 text-[10px] font-semibold leading-none" style={{ fontSize: small(10), left: pct(c.nowX), color: "rgba(248,250,252,0.85)" }}>now</span>
       </div>
       {c.edge.length > 0 && (
-        <div className="absolute bottom-0 right-1.5 h-6 w-[96px] truncate pt-1 text-right text-[10px] leading-none sm:w-[196px]" style={{ color: "rgba(148,163,184,0.88)" }} title={c.edge.map((l) => `${l.name} ${px(l.price)}`).join(" · ")}>
+        <div className={`absolute bottom-0 right-1.5 h-6 truncate pt-1 text-right text-[10px] leading-none ${tagRight ? "w-[96px]" : "w-[196px]"}`} style={{ color: "rgba(148,163,184,0.88)" }} title={c.edge.map((l) => `${l.name} ${px(l.price)}`).join(" · ")}>
           {c.edge.length} off the scale
         </div>
       )}

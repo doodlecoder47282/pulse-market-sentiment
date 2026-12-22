@@ -322,7 +322,7 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // in Copy for AI, every structure row inferred with a tier). The base build is served for the before pictures only.
     // W9 and W10 are kept for other branches.
     { shard: "phone-flow-read", kind: "demo", scan_parts: "W11", base_demo: "1" },
-    // Part R (the range picture, owner's review of 2026-12-20, R-O2 and R-C5: the Outlook picture at 390, 768, 1024, 1440
+    // Part R (the range picture, owner's review of 2026-12-20, R-O2 and R-C5: the Outlook picture at 390, 768, 834, 1024, 1440
     // and 1920 px and the Chart tab's range by date at 390 and 1440 px; seven page loads; nothing measured against the base).
     { shard: "phone-range", kind: "demo", scan_parts: "R" },
     // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).

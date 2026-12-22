@@ -85,8 +85,8 @@ test("the drawing: one stretched SVG, every word as ordinary text, a narrow and 
   const c = readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8");
   assert.match(c, /preserveAspectRatio="none"/);
   assert.doesNotMatch(c, /<text /);
-  assert.match(c, /className="h-\[340px\] sm:hidden" tagRight/);
-  assert.match(c, /className="hidden h-\[380px\] sm:block"/);
+  assert.match(c, /className="range-narrow h-\[340px\]" tagRight/);
+  assert.match(c, /className="range-wide h-\[380px\]"/);
   assert.match(c, /export const RANGE_BOX = \{ narrow: 340, wide: 380 \} as const;/);
   assert.doesNotMatch(c, /:has\(|has-\[/);
 });
@@ -167,4 +167,29 @@ test("expiries ahead are ticks on the time axis with their weight; a tag takes t
   assert.ok(Math.abs(pillGap(340, true) * (340 - 32) - 47) < 1e-9 && Math.abs(pillGap(380) * (380 - 32) - 43) < 1e-9);
   assert.equal(axisDate("2027-02-19", true), "Feb 19, 2027");
   assert.equal(axisDate("2027-02-19", false), "Feb 19");
+});
+
+test("no axis date prints on another at the narrowest wide picture (600 px) or at 13 px text, for any run of expiries", () => {
+  // The plot is the box less 48 and 204 px. Character widths are generous for DM Sans (0.54 em a character).
+  for (const [box, font] of [[600, 10], [600, 13], [657, 13], [1100, 13]] as const) {
+    const plot = box - 252, w = (t: string) => t.length * font * 0.54;
+    for (let seed = 1; seed <= 400; seed++) {
+      let r = seed * 48271 % 2147483647; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647;
+      const end = 20 + Math.floor(rnd() * 70), days = Array.from(new Set([...Array.from({ length: 1 + Math.floor(rnd() * 30) }, () => 1 + Math.floor(rnd() * end)), end])).sort((a, b) => a - b);
+      const pts = days.map((d) => ({ iso: new Date(Date.parse(`${today}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10), lo: 7300 - 20 * Math.sqrt(d), hi: 7300 + 20 * Math.sqrt(d) }));
+      const g = buildRangeChart({ today, spot: 7300, candles, bands: [{ key: "p", name: "p", pts }], levels: [] })!;
+      const boxes = g.times.map((t, k) => { const last = t.ahead && k === g.times.length - 1, x = (last ? Math.min(t.x, 0.965) : t.x) * plot, tw = w(t.text); return last ? [x - tw, x] : t.x < 0.06 ? [x, x + tw] : [x - tw / 2, x + tw / 2]; });
+      boxes.push([g.nowX * plot - w("now") / 2, g.nowX * plot + w("now") / 2]);
+      boxes.sort((a, b) => a[0] - b[0]);
+      for (let k = 1; k < boxes.length; k++) assert.ok(boxes[k][0] >= boxes[k - 1][1], `box ${box}, seed ${seed}: ${g.times.map((t) => t.text).join(" | ")}`);
+    }
+  }
+});
+
+test("the picture picks its layout by its own width, and the levels list wraps under it until both have room", () => {
+  const css = readFileSync(new URL("../../client/src/screens.css", import.meta.url), "utf8");
+  assert.match(css, /\.range-host \{ container-type: inline-size; \}/);
+  assert.match(css, /@container \(min-width: 600px\) \{\s*\.range-host > \.range-narrow \{ display: none; \}\s*\.range-host > \.range-wide \{ display: block; \}/);
+  assert.doesNotMatch(readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8"), /\bsm:/, "nothing in the picture follows the screen's width");
+  assert.match(readFileSync(new URL("../../client/src/components/outlook/OutlookCards.tsx", import.meta.url), "utf8"), /flex-\[999_1_600px\]/);
 });

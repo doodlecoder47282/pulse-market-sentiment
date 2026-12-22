@@ -69,7 +69,9 @@ export const WIDE_NAME_MAX = 26;
 /** A tag is 40 px tall (44 px on the narrow picture, whose names take two lines): the gap between two tag centres for a box `boxPx` tall (the plot is the box less 32 px). */
 export const pillGap = (boxPx: number, narrow = false) => (narrow ? 47 : 43) / Math.max(120, boxPx - 32);
 /** A mark's date is printed on the time axis only this far right of "now" (a share of the plot's width), so it never prints on the word "now". */
-export const AXIS_DATE_MIN = 0.105;
+export const AXIS_DATE_MIN = 0.11;
+/** How far the mark before the last stands from it on the wide picture (a share of the stretch ahead): the last date carries its year and is right-aligned. */
+export const LAST_DATE_GAP = 0.57;
 /** "Feb 19, 2027": the last date on the axis carries its year. */
 export const axisDate = (iso: string, withYear: boolean) => (withYear ? fullDate(iso) : monthDay(iso));
 
@@ -177,15 +179,15 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
       for (const m of i.markIsos) { const p = outer.pts.find((q) => q.iso >= m); if (p && !markPts.includes(p)) markPts.push(p); }
     } else {
       const n = outer.pts.length;
-      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= Math.max((1 - pastShare) * 0.16, AXIS_DATE_MIN + 0.01));
-      const picks = n <= maxMarks ? outer.pts.map((_, k) => k) : maxMarks === 2 ? [outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.3), n - 1] : [early, Math.floor((n - 1) / 2), n - 1];
+      const early = outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= Math.max((1 - pastShare) * 0.16, AXIS_DATE_MIN));
+      const picks = n <= maxMarks ? outer.pts.map((_, k) => k) : maxMarks === 2 ? [outer.pts.findIndex((p) => xAhead(p.iso) - pastShare >= (1 - pastShare) * 0.3), n - 1] : [early, outer.pts.reduce((m, p, k) => ((xAhead(p.iso) - pastShare) / (1 - pastShare) <= 1 - LAST_DATE_GAP ? k : m), -1), n - 1];
       markPts = Array.from(new Set(picks.filter((k) => k >= 0))).sort((a, b) => a - b).map((k) => outer.pts[k]);
     }
     // Marks too near each other print on each other: the later one of a close pair is kept. The last mark's axis date
     // carries the year and is right-aligned, so the mark before it stands further off.
     const kept: typeof markPts = [];
     for (const p of [...markPts].reverse()) {
-      const need = (1 - pastShare) * (i.narrow ? 0.34 : kept.length === 1 ? 0.38 : 0.2);
+      const need = (1 - pastShare) * (i.narrow ? 0.34 : kept.length === 1 ? LAST_DATE_GAP - 1e-9 : 0.22);
       if (!kept.some((q) => Math.abs(xAhead(q.iso) - xAhead(p.iso)) < need)) kept.push(p);
     }
     markPts = kept.reverse().slice(-maxMarks);
