@@ -45,7 +45,7 @@ function Tile({ r, id, onMissing }: { r: FlowSummaryRow; id: string; onMissing: 
   return (
     <button type="button" onClick={go} data-testid={`${id}-tile-${r.kind}`} data-state={r.state} data-side={r.side ?? ""}
       aria-label={`${r.name}: ${r.figure}${r.note ? `, ${r.note}` : ""}. Open ${r.panelTitle}.`}
-      className="group relative flex h-[110px] min-w-0 flex-col lg:h-[124px] items-start gap-0.5 overflow-hidden rounded-lg border border-border/50 bg-background/40 px-3 py-1.5 text-left transition hover:border-foreground/30 hover:bg-foreground/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/50">
+      className="group relative flex h-[110px] min-w-0 flex-col lg:h-[124px] items-start gap-0.5 3xl:gap-0 overflow-hidden rounded-lg border border-border/50 bg-background/40 px-3 py-1.5 text-left transition hover:border-foreground/30 hover:bg-foreground/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/50">
       {/* The side that holds more premium, as a hairline in the call or put ink; the note says it in words. */}
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: r.side ? SIDE_INK[r.side] : "transparent", opacity: 0.85 }} />
       <span className="flex w-full items-center justify-between gap-2">
