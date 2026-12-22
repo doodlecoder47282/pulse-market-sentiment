@@ -118,7 +118,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
     lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
-    lines.push(...volumeAccount({ baseline: c.baseline, atAsk: c.atAsk, atBid: c.atBid, between: c.between, noQuote: c.noQuote }, c.firstTs != null ? etTimeLabel(c.firstTs) : null).details);
+    lines.push(...volumeAccount({ baseline: c.baseline, atAsk: c.atAsk, atBid: c.atBid, between: c.between, noQuote: c.noQuote, dayVolume: c.dayVolume ?? null }, c.firstTs != null ? etTimeLabel(c.firstTs) : null).details);
     lines.push(`Open interest at the last read that carried it: ${c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}. Last price ${c.last != null ? `$${c.last.toFixed(2)}` : "not read"}, quote ${c.bid != null && c.ask != null ? `$${c.bid.toFixed(2)} by $${c.ask.toFixed(2)}` : "not read"}${c.lastTs != null ? `, last step ${etTimeLabel(c.lastTs)}` : ""}.`);
   }
   lines.push("Price line: the last price at each step's last read (one price per five minutes, so the high and low of a step are not known).");
@@ -138,13 +138,13 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
         <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
       ) : contracts.length || isExtra ? (
         <>
-          <ContractPicker id={id} symbol={symbol} contracts={contracts} chosen={chosen} extra={isExtra ? chosen : null} onPick={setOcc} short={!!size && size.cls !== "phone"} />
+          <ContractPicker id={id} symbol={symbol} contracts={contracts} chosen={chosen} extra={isExtra ? chosen : null} onPick={setOcc} short={!!size} />
           {/* A contract opened from a flow row that the record does not hold, or holds with no step that added
               contracts: said so, the picker kept, no empty chart drawn. */}
           {isExtra && (state === "not_read" || state === "none") ? (
             <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>{state === "none" ? "Not in the record: no five-minute step added contracts for this contract." : "Not in the record: no five-minute steps for this contract in the last ten sessions."}</p>
           ) : chosen && (
-            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - (size.cls === "phone" ? 470 : 640))) : undefined}
+            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - (size.cls === "phone" ? 560 : 640))) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}
               meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
                 last: c?.last ?? null, spot: NaN, bid: c?.bid ?? null, ask: c?.ask ?? null, mid: c?.bid != null && c?.ask != null ? (c.bid + c.ask) / 2 : null,

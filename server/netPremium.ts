@@ -24,6 +24,7 @@ import {
 import { lastRecordedReadMs } from "./contractVolume";
 import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
+import { dayVolumeOf } from "../shared/volumeAccount";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
@@ -212,7 +213,7 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
     rows = all.filter((r) => r.day === d) as typeof rows;
   } else {
     const d = day ?? ((sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE occ = ?`).get(occ) as { d: string | null } | undefined)?.d ?? null);
-    rows = d ? sqlite.prepare(`SELECT day, occ, step, symbol, expiry, strike, side, vol, baseline, prem, last, bid, ask, oi FROM contract_vol_5m WHERE occ = ? AND day = ? ORDER BY step`).all(occ, d) as typeof rows : [];
+    rows = d ? sqlite.prepare(`SELECT day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, prem, last, bid, ask, oi FROM contract_vol_5m WHERE occ = ? AND day = ? ORDER BY step`).all(occ, d) as typeof rows : [];
   }
   const b = contractBars(rows, bucketMs, (ms) => etTime(ms));
   const lastRow = rows[rows.length - 1];
@@ -224,6 +225,7 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
     baseline: b.baseline, premium: b.premium, atAsk: b.atAsk, atBid: b.atBid, between: b.between, noQuote: b.noQuote, steps: b.steps,
     last: lastWith("last"), bid: lastWith("bid"), ask: lastWith("ask"), oi: lastWith("oi"),
     reason: !rows.length ? `no record for ${occ} in the last ten sessions` : b.steps > 0 ? null : "recorded, but no volume added after its first read",
+    dayVolume: dayVolumeOf(rows as unknown as ReadonlyArray<{ cum?: number | null }>),
   };
 }
 

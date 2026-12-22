@@ -74,7 +74,7 @@ interface ChartResponse {
   firstTs: number | null;
   lastTs: number | null;
   /** Stored record only: the day's sums (shared/netPremium.ts StoredChartResponse). */
-  baseline?: number; atAsk?: number; atBid?: number; between?: number; noQuote?: number;
+  baseline?: number; atAsk?: number; atBid?: number; between?: number; noQuote?: number; dayVolume?: number | null;
 }
 
 /** Where the bars come from: the live SPX 0DTE tracker, or the stored five-minute record of any contract. */
@@ -245,7 +245,7 @@ export default function OdteContractChart({
   const hasOi = rows.some((r) => r.oi != null);
   // The whole day's volume on one strip (stored record): the bars cover only what was watched trade (R-W8).
   const account = useMemo(() => (stored && data && data.baseline != null
-    ? volumeAccount({ baseline: data.baseline, atAsk: data.atAsk ?? 0, atBid: data.atBid ?? 0, between: data.between ?? 0, noQuote: data.noQuote ?? 0 }, data.firstTs != null ? etTimeLabel(data.firstTs) : null)
+    ? volumeAccount({ baseline: data.baseline, atAsk: data.atAsk ?? 0, atBid: data.atBid ?? 0, between: data.between ?? 0, noQuote: data.noQuote ?? 0, dayVolume: data.dayVolume ?? null }, data.firstTs != null ? etTimeLabel(data.firstTs) : null)
     : null), [stored, data]);
   // The terminal's call and put tokens (client/src/index.css): blue calls, amber puts.
   const badgeTone = meta.side === "call" ? "border-[rgb(var(--bc-call)/0.4)] text-[rgb(var(--bc-call))] bg-[rgb(var(--bc-call)/0.1)]"
@@ -580,7 +580,7 @@ export default function OdteContractChart({
                 <LegendDot color={ASK_HEX} label="at ask" />
                 <LegendDot color={BID_HEX} label="at bid" />
                 <LegendDot color="hsl(var(--muted-foreground))" label="between" />
-                {account && account.baseline > 0 && <span data-word-budget="data"><LegendDot color={PART_INK.before} label="before first read" /></span>}
+                {account && account.baseline > 0 && <span data-word-budget="data"><LegendDot color={PART_INK.before} label="before recording" /></span>}
                 {hasOi && <LegendDot color="hsl(var(--foreground))" label="open interest (dashed)" />}
               </div>
               <button

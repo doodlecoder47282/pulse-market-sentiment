@@ -769,7 +769,7 @@ function PanelCard(props: {
       };
   const min = meta.min[cls];
   // Review of #380: "folded cards leave a hole". A card drawn at least two rows shorter than its place offers to close
-  // the gap: its place takes the card's height and the panels under it move up (shared/workspaceLayout.ts closeGap).
+  // the gap: its place shrinks to the card's height and the panels under it move up (shared/workspaceLayout.ts closeGap).
   // Offered, never done by itself: content that grows back would otherwise push the board around while it is read.
   const drawnRows = fitPx != null && canFit ? Math.max(min.h, rowsFor(fitPx + HEADER_PX[cls] + 2)) : null;
   const gapRows = drawnRows != null ? item.h - drawnRows : 0;
@@ -829,7 +829,7 @@ function PanelCard(props: {
               nodes: () => (bodyRef.current ? (Array.from(bodyRef.current.children) as HTMLElement[]) : []) }} />
         )}
         {!readOnly && gapRows >= 2 && item.w >= 4 && (
-          <button type="button" className={ICON_BTN} title="Close the gap under this card" aria-label={`Close the gap under ${meta.title}: its place takes the card's height and the panels below move up`}
+          <button type="button" className={ICON_BTN} title="Close the gap under this card" aria-label={`Close the gap under ${meta.title}: its place shrinks to the card's height and the panels below move up`}
             onClick={() => props.onCloseGap(drawnRows!)} data-testid={`ws-panel-close-gap-${panel.id}`} data-gap-rows={gapRows}>
             <ChevronsUp className="h-4 w-4" aria-hidden="true" />
           </button>

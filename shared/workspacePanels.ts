@@ -185,7 +185,7 @@ export const PANELS: readonly PanelMeta[] = [
   P("desk-edge", "Edge loop", "market", false, [6, 7], [12, 12], 14, 16, ["tradedesk"], "Trade Desk", "the graded record of alerts and regime calls"),
   P("desk-sizer", "Position sizer", "market", false, [4, 7], [6, 10], 14, 14, ["tradedesk"], "Trade Desk", "risk math on your own inputs"),
   // Workspace panels built from components already on main.
-  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
+  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 11, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
@@ -267,22 +267,25 @@ function isUntouched(list: readonly BoardPanel[], want: readonly BoardPanel[]): 
 }
 /**
  * A preset board saved before presets had a tablet form (review of #380: "boards already saved get no tablet layout"):
- * when no panel has a tablet place and the board still holds exactly the preset's panels (same ids, keys and pins),
- * each takes the preset's tablet place. A board with any tablet place saved, or with panels added or removed, is left
- * as it is (its tablet layout is then built from its desktop one, as before). Never overwrites a saved place.
+ * it takes the preset's tablet places only when it is still the preset untouched: no panel has a tablet place, the
+ * panels are the preset's (same ids, keys and pins), every desktop place equals the preset's, and (when given) the
+ * board's name and ticker are the preset's. A board the reader arranged, renamed or re-tickered is returned as it is:
+ * its tablet layout is built from its own desktop arrangement, as before (review of #392). Never overwrites a place.
  */
-function withPresetTablet(preset: string | null, list: BoardPanel[]): BoardPanel[] {
+function withPresetTablet(preset: string | null, list: BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
   if (!preset || !list.length || list.some((p) => p.pos?.tablet)) return list;
-  const want = presetBoard(preset)?.panels;
-  if (!want || want.length !== list.length || !want.every((w) => w.pos.tablet)) return list;
+  const b = presetBoard(preset);
+  const want = b?.panels;
+  if (!b || !want || want.length !== list.length || !want.every((w) => w.pos.tablet)) return list;
+  if (board && ((board.name != null && board.name !== b.name) || (board.ticker != null && board.ticker !== b.ticker))) return list;
   const byId = new Map(want.map((w) => [w.id, w]));
-  if (!list.every((p) => { const w = byId.get(p.id); return !!w && w.key === p.key && (w.pin ?? null) === (p.pin ?? null); })) return list;
+  if (!list.every((p) => { const w = byId.get(p.id); return !!w && w.key === p.key && (w.pin ?? null) === (p.pin ?? null) && rectEq(p.pos?.desktop, w.pos.desktop); })) return list;
   return list.map((p) => ({ ...p, pos: { ...p.pos, tablet: { ...byId.get(p.id)!.pos.tablet! } } }));
 }
 /** A saved board's panels brought up to date. `board` (its name and ticker) lets the Flow upgrade see a renamed or
  *  re-tickered board as changed. */
 export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
-  return withPresetTablet(preset, upgradeSavedKeys(preset, panels, board));
+  return withPresetTablet(preset, upgradeSavedKeys(preset, panels, board), board);
 }
 function upgradeSavedKeys(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
   let list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
@@ -501,12 +504,13 @@ export const PRESETS: readonly Preset[] = [
     key: "gex-sniper", name: "GEX Sniper", ticker: "$SPX",
     panels: [
       // Tablet: each chart across the grid, the two heat maps side by side between them, the Greek map under.
-      { key: "price-chart", desktop: [0, 0, 7, 9], tablet: [0, 0, 6, 9], phone: 0 },
-      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], tablet: [0, 18, 6, 9], phone: 2 },
-      { key: "gex-heatmap", desktop: [7, 0, 5, 9], tablet: [0, 9, 3, 9], phone: 1 },
-      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], tablet: [3, 9, 3, 9], phone: 3 },
+      // Review of #392: a chart on a tablet is ten rows, so about 260 px of candles stand under its switches.
+      { key: "price-chart", desktop: [0, 0, 7, 9], tablet: [0, 0, 6, 10], phone: 0 },
+      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], tablet: [0, 19, 6, 10], phone: 2 },
+      { key: "gex-heatmap", desktop: [7, 0, 5, 9], tablet: [0, 10, 3, 9], phone: 1 },
+      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], tablet: [3, 10, 3, 9], phone: 3 },
       // R-W12: taller, so the stacked map (levels left, strikes right) shows more strikes at once.
-      { key: "greek-map", desktop: [0, 18, 12, 18], tablet: [0, 27, 6, 18], phone: 4 },
+      { key: "greek-map", desktop: [0, 18, 12, 18], tablet: [0, 29, 6, 18], phone: 4 },
     ],
   },
   {
@@ -516,11 +520,11 @@ export const PRESETS: readonly Preset[] = [
     panels: [
       // Tablet: Game plan beside the heat map, then the chart and each table across the grid.
       { key: "game-plan", desktop: [0, 0, 5, 9], tablet: [0, 0, 3, 9], phone: 0 },
-      { key: "price-chart", desktop: [5, 0, 7, 9], tablet: [0, 9, 6, 9], phone: 1 },
-      { key: "options-flow", desktop: [0, 9, 12, 10], tablet: [0, 18, 6, 10], phone: 3 },
+      { key: "price-chart", desktop: [5, 0, 7, 9], tablet: [0, 9, 6, 10], phone: 1 },
+      { key: "options-flow", desktop: [0, 9, 12, 10], tablet: [0, 19, 6, 10], phone: 3 },
       { key: "gex-heatmap", desktop: [0, 19, 5, 10], tablet: [3, 0, 3, 9], phone: 2 },
-      { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 28, 6, 10], phone: 4 },
-      { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 38, 6, 10], phone: 5 },
+      { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 29, 6, 10], phone: 4 },
+      { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 39, 6, 10], phone: 5 },
     ],
   },
   {
@@ -538,15 +542,15 @@ export const PRESETS: readonly Preset[] = [
       // beside the Contract chart; the unusual-flow table.
       // R-W9: the Flow summary across the top (a map of the kinds below, each row a jump to its panel); the rest five
       // rows lower. The Contract chart is two rows taller (review of #380: its volume pane was cut at the card's foot).
-      { key: "options-flow", desktop: [0, 28, 12, 8], tablet: [0, 56, 6, 8], phone: 6 },
-      { key: "off-exchange", desktop: [8, 5, 4, 5], tablet: [0, 23, 3, 10], phone: 3 },
-      { key: "flow-alerts", desktop: [0, 21, 7, 7], tablet: [0, 33, 6, 7], phone: 4 },
-      { key: "net-premium", desktop: [8, 10, 4, 11], tablet: [3, 23, 3, 10], phone: 2 },
-      { key: "contract-chart", desktop: [0, 36, 12, 17], tablet: [3, 40, 3, 16], phone: 7 },
-      { key: "chart-active-flow", desktop: [0, 5, 8, 16], tablet: [0, 7, 6, 16], phone: 1 },
-      { key: "ticker-flow", desktop: [7, 21, 5, 7], tablet: [0, 40, 3, 16], phone: 5 },
-      // Six tiles in a row on desktop (five rows hold them, the closing line and Details); three by two on a tablet (seven).
-      { key: "flow-summary", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 7], phone: 0 },
+      { key: "options-flow", desktop: [0, 28, 12, 8], tablet: [0, 57, 6, 8], phone: 6 },
+      { key: "off-exchange", desktop: [8, 5, 4, 5], tablet: [0, 24, 3, 10], phone: 3 },
+      { key: "flow-alerts", desktop: [0, 21, 7, 7], tablet: [0, 34, 6, 7], phone: 4 },
+      { key: "net-premium", desktop: [8, 10, 4, 11], tablet: [3, 24, 3, 10], phone: 2 },
+      { key: "contract-chart", desktop: [0, 36, 12, 17], tablet: [3, 41, 3, 16], phone: 7 },
+      { key: "chart-active-flow", desktop: [0, 5, 8, 16], tablet: [0, 8, 6, 16], phone: 1 },
+      { key: "ticker-flow", desktop: [7, 21, 5, 7], tablet: [0, 41, 3, 16], phone: 5 },
+      // Six tiles in a row on desktop (five rows hold them, the closing line and Details); three by two on a tablet (eight).
+      { key: "flow-summary", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 8], phone: 0 },
     ],
   },
   {

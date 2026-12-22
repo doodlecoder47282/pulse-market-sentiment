@@ -20,11 +20,24 @@ const NO_CANDLES: Array<{ t: number }> = [];
 /** The windows and candle sizes in plain words, for labels, Details and Copy for AI. */
 const WINDOW_WORDS: Record<string, string> = { "1D": "today", "5D": "the last 5 sessions", "1M": "the last month" };
 const CANDLE_WORDS: Record<string, string> = { "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "60m": "60-minute", "1d": "daily" };
+/** Around the chart inside the card: 16 px of padding, two 4 px gaps, and the chart's own frame and footer line (36 px), with 2 px to spare. */
+const CHROME_PX = 62;
+/** The Details row closed: 44 px under 1024 px, about 32 px above, with its rule and padding. */
+const DETAILS_ROW_MAX = 52;
 const SEG = "min-h-[44px] min-w-[44px] px-2 font-mono text-[13px] font-semibold tabular-nums lg:min-h-[28px] lg:min-w-[34px]";
 
 /** The window and candle-size switches: one group each, the candle sizes those the window offers. */
-function ViewPicker({ id, view, onPick }: { id: string; view: PanelView; onPick: (v: PanelView) => void }) {
+function ViewPicker({ id, view, onPick, menu }: { id: string; view: PanelView; onPick: (v: PanelView) => void; /** Under 1024 px: one menu, so the chart keeps its height. */ menu: boolean }) {
   const sizes = PRICE_VIEWS[view.tf] ?? [];
+  if (menu) {
+    return (
+      <select aria-label="Chart window and candle size" value={`${view.tf}|${view.interval}`} data-word-budget="data" data-testid={`ws-chart-view-${id}`} data-tf={view.tf} data-interval={view.interval} data-bc-image-controls=""
+        onChange={(e) => { const [tf, interval] = e.target.value.split("|"); onPick({ tf, interval }); }}
+        className="ml-auto h-11 min-w-[104px] rounded-md border border-border/50 bg-background px-2 font-mono text-[16px] tabular-nums text-foreground">
+        {Object.entries(PRICE_VIEWS).flatMap(([tf, ivs]) => ivs.map((iv) => <option key={`${tf}|${iv}`} value={`${tf}|${iv}`}>{tf} · {iv}</option>))}
+      </select>
+    );
+  }
   return (
     <div className="ml-auto flex flex-wrap items-center gap-1.5" data-word-budget="data" data-testid={`ws-chart-view-${id}`} data-tf={view.tf} data-interval={view.interval} data-bc-image-controls="">
       <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label="Chart window">
@@ -57,19 +70,30 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   const pickView = (v: PanelView) => { setPicked(v); onView?.(v); };
   const { ohlcQuery, gammaQuery, ohlc, gamma, gammaSupported } = useChartData(symbol, view.tf as Timeframe, view.interval as Interval);
   // The chart takes the panel's height less the price line above it, the overlay switches (measured: they wrap on a
-  // narrow panel), and the chart's own footer and the Details line below it (about 100 px together); in 20 px steps
-  // so a resize does not rebuild it each pixel.
+  // narrow panel), the Details row below it (measured too: 44 px under 1024 px, less above; review of #392: at 1440 px
+  // the row was cut in half under a fixed allowance), the card's padding and gaps and the chart's own footer
+  // (CHROME_PX); in 10 px steps so a resize does not rebuild it each pixel. An open Details is counted as its closed
+  // row, so opening it scrolls the card rather than rebuilding the chart.
   const togglesRef = useRef<HTMLDivElement | null>(null);
-  // Measured with the price line above them: its window and candle switches wrap under the price on a narrow panel.
-  const [toggleH, setToggleH] = useState(76);
+  const detailsRef = useRef<HTMLDivElement | null>(null);
+  const [toggleH, setToggleH] = useState(72);
+  const [detailsH, setDetailsH] = useState(DETAILS_ROW_MAX);
   useEffect(() => {
-    const el = togglesRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => { const h = Math.ceil(el.getBoundingClientRect().height) + 4; setToggleH((cur) => (Math.abs(cur - h) > 2 ? h : cur)); });
-    ro.observe(el);
+    const top = togglesRef.current, det = detailsRef.current;
+    if (!top || !det || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const h = Math.ceil(top.getBoundingClientRect().height);
+      setToggleH((cur) => (Math.abs(cur - h) > 2 ? h : cur));
+      const d = Math.min(DETAILS_ROW_MAX, Math.ceil(det.getBoundingClientRect().height));
+      setDetailsH((cur) => (Math.abs(cur - d) > 2 ? d : cur));
+    });
+    ro.observe(top); ro.observe(det);
     return () => ro.disconnect();
   }, []);
-  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 72 - toggleH) / 20) * 20);
+  // Under 1024 px the window and candle switches are one menu and the overlay switches one row that scrolls sideways
+  // (review of #392: three or four rows of switches left a chart 140 to 170 px tall).
+  const narrow = !!size && (size.cls === "phone" || size.cls === "tablet");
+  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - CHROME_PX - toggleH - detailsH) / 10) * 10);
   const candles = ohlc?.candles ?? [];
   // Whale alert markers and off-exchange levels for this panel's ticker (HMDI-4), on the same switches as the Chart tab's.
   const ov = useChartOverlays(symbol, ohlc?.candles ?? NO_CANDLES, true);
@@ -97,9 +121,9 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">{symbol}{ohlc?.price != null ? ` ${px(ohlc.price)}` : ""}</span>
         {ohlc?.changePct != null && <span className={`font-mono text-[13px] tabular-nums ${up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground"}`}>{ohlc.changePct >= 0 ? "+" : ""}{ohlc.changePct.toFixed(2)}%</span>}
         {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
-        <ViewPicker id={instanceId} view={view} onPick={pickView} />
+        <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
-      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} /></div>
+      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} oneRow={narrow} /></div>
       </div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}
       <div className="shrink-0">
@@ -116,11 +140,13 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
             flowMarkers={ov.markers} levelLines={ov.lines} onOverlayReport={setOvReport} />
         )}
       </div>
+      <div ref={detailsRef} data-testid={`ws-chart-details-${instanceId}`}>
       <CardDetails
         id={`${instanceId}-chart`}
         lines={lines}
         ai={{ title: `Price chart, ${symbol}, ${view.tf} in ${CANDLE_WORDS[view.interval]} candles`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state, ov.sample ? "sample data" : null, "whale alert markers are a day's traded premium on a contract, many trades, not one print; off-exchange levels: FINRA inferred, Schwab sampled"].filter((x): x is string => !!x) }}
       />
+      </div>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { scrollWhenReady } from "@/lib/contractIntent";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { etDate } from "@shared/exchangeCalendar";
-import { FLOW_KIND_PANEL, flowSummary, flowSummaryLines, type FlowSummaryRow } from "@shared/flowSummary";
+import { FLOW_KIND_PANEL, flowSummary, flowSummaryLines, missingLine, type FlowSummaryRow } from "@shared/flowSummary";
 import type { NetPremiumResponse } from "@shared/netPremium";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 
@@ -45,16 +45,16 @@ function Tile({ r, id, onMissing }: { r: FlowSummaryRow; id: string; onMissing: 
   return (
     <button type="button" onClick={go} data-testid={`${id}-tile-${r.kind}`} data-state={r.state} data-side={r.side ?? ""}
       aria-label={`${r.name}: ${r.figure}${r.note ? `, ${r.note}` : ""}. Open ${r.panelTitle}.`}
-      className="group relative flex h-[96px] min-w-0 lg:h-[100px] flex-col items-start gap-0.5 overflow-hidden rounded-lg border border-border/50 bg-background/40 px-3 py-2 text-left transition hover:border-foreground/30 hover:bg-foreground/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/50">
+      className="group relative flex h-[110px] min-w-0 flex-col items-start gap-0.5 overflow-hidden rounded-lg border border-border/50 bg-background/40 px-3 py-1.5 text-left transition hover:border-foreground/30 hover:bg-foreground/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/50">
       {/* The side that holds more premium, as a hairline in the call or put ink; the note says it in words. */}
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: r.side ? SIDE_INK[r.side] : "transparent", opacity: 0.85 }} />
       <span className="flex w-full items-center justify-between gap-2">
         <span className="whitespace-nowrap text-[13px] font-medium leading-5 text-muted-foreground">{r.name}</span>
         <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition group-hover:text-foreground" aria-hidden="true" />
       </span>
-      <span data-word-budget="data" className={`whitespace-nowrap font-mono tabular-nums leading-6 ${quiet ? "text-[14px] text-muted-foreground" : "text-[20px] font-semibold text-foreground"}`}>{r.figure}</span>
-      {/* Two short lines, one under the other, so every tile is the same height at every width. */}
-      <span data-word-budget="data" className="flex flex-col text-[13px] leading-[17px] text-muted-foreground">
+      <span className={`whitespace-nowrap font-mono tabular-nums leading-6 ${quiet ? "text-[14px] text-muted-foreground" : "text-[20px] font-semibold text-foreground"}`}>{r.figure}</span>
+      {/* Up to three short lines, one under the other, so every tile is the same height at every width. */}
+      <span className="flex flex-col text-[13px] leading-4 text-muted-foreground">
         {r.noteLines.map((l, i) => <span key={i} className="whitespace-nowrap">{l}</span>)}
       </span>
     </button>
@@ -98,17 +98,15 @@ function FlowSummaryInner({ ticker, instanceId, size, aiTab = "Workspace" }: Pan
       </div>
       {/* The closing line with the read's chips at its right: one row, so the card's height does not depend on them. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-[13px] leading-snug text-foreground" data-testid={`${id}-closing`} data-sided={s.sided}>{s.closing}</p>
-        <span className="flex flex-wrap items-center gap-1.5" data-word-budget="data">
-          {sample && <Chip tone="sample" testId={`${id}-sample`}>sample data</Chip>}
-          {readMs != null && <Chip tone="quiet" testId={`${id}-read`}>read {etTimeLabel(readMs)}</Chip>}
+        {/* A tile whose panel is not on the board says so here, in the closing line's place (the card keeps its height). */}
+        {missing
+          ? <p className="text-[13px] leading-snug text-amber-300" role="status" data-testid={`${id}-missing`}>{missingLine(missing)}</p>
+          : <p className="text-[13px] leading-snug text-foreground" data-testid={`${id}-closing`} data-sided={s.sided}>{s.closing}</p>}
+        <span className="flex flex-wrap items-center gap-1.5">
+          {sample && <Chip tone="sample" testId={`${id}-sample`}>sample</Chip>}
+          {readMs != null && <Chip tone="quiet" testId={`${id}-read`}><span title="when the flow record was read">{etTimeLabel(readMs)}</span></Chip>}
         </span>
       </div>
-      {missing && (
-        <p className="text-[13px] leading-snug text-amber-300" role="status" data-testid={`${id}-missing`}>
-          {missing.panelTitle} is not on this board. Add it with Add panel.
-        </p>
-      )}
       <CardDetails id={id} lines={flowSummaryLines(s, readAt)} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
         extra={size ? null : <PanelImageButton title="Flow summary" ticker={symbol} panelKey="flow-summary" testId={`card-image-${id}`} />}
         ai={{ title: `Flow summary · ${symbol}`, read: s.closing, readAt, states: [sample ? "sample data" : null, "counts of what was read, not a score"].filter((x): x is string => !!x),

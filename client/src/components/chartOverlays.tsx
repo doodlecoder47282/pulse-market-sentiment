@@ -146,9 +146,9 @@ function Swatch({ k, on }: { k: OverlayKey; on: boolean }) {
  * One switch per overlay, each with its swatch, so the row is the legend too. 44 px under 1024 px. A switched-on
  * overlay with nothing drawn says why in a short chip (none, not read, too few, reading, not for an index).
  */
-export function OverlayToggles({ ov, testId }: { ov: ChartOverlays; testId: string }) {
+export function OverlayToggles({ ov, testId, oneRow = false }: { ov: ChartOverlays; testId: string; /** A narrow board panel: one row that scrolls sideways, so the chart under it keeps its height. */ oneRow?: boolean }) {
   return (
-    <div role="group" aria-label="Chart overlays" className="flex flex-wrap items-center gap-1.5" data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
+    <div role="group" aria-label="Chart overlays" className={oneRow ? "flex flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" : "flex flex-wrap items-center gap-1.5"} data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
       {OVERLAY_KEYS.map((k) => {
         const on = ov.prefs[k], st = ov.states[k];
         return (
@@ -156,7 +156,7 @@ export function OverlayToggles({ ov, testId }: { ov: ChartOverlays; testId: stri
             key={k} type="button" aria-pressed={on} onClick={() => ov.toggle(k)}
             data-testid={`overlay-toggle-${k}`} data-on={on ? "1" : "0"} data-state={on ? st.kind : "off"}
             title={on ? st.text : `${OVERLAY_NAMES[k]}: switched off`}
-            className={`inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
+            className={`inline-flex min-h-[44px] ${oneRow ? "shrink-0 whitespace-nowrap" : "max-w-full"} items-center gap-1.5 rounded-md border px-2.5 text-left text-[13px] transition lg:min-h-[32px] ${on ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}
           >
             <Swatch k={k} on={on} />
             {/* One text, so a narrow panel wraps it as a line rather than squeezing a chip. */}

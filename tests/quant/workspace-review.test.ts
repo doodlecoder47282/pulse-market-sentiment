@@ -8,8 +8,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { flowSummary, flowSummaryFace, flowSummaryLines, largerSide, higherNet, FLOW_KINDS, FLOW_KIND_PANEL, type FlowSummaryInput } from "../../shared/flowSummary";
-import { volumeAccount, sharePct } from "../../shared/volumeAccount";
+import { flowSummary, flowSummaryFace, flowSummaryLines, largerSide, higherNet, missingLine, tileDate, FLOW_KINDS, FLOW_KIND_PANEL, type FlowSummaryInput } from "../../shared/flowSummary";
+import { wordCount } from "../../shared/aiContext";
+import { volumeAccount, sharePct, dayVolumeOf } from "../../shared/volumeAccount";
 import { closeGap, anyOverlap, type Item } from "../../shared/workspaceLayout";
 import { PANELS, PRESETS, PRICE_VIEWS, DEFAULT_PRICE_VIEW, boardLayout, checkBoard, checkPanelView, panelMeta, presetBoard, upgradeSavedPanels, type BoardPanel } from "../../shared/workspacePanels";
 import { WHALE_MARKER_DELAY, WHALE_SINCE_POLL_MS, alertsSince, mergeFlowAlerts, selectFlowMarkers, sinceCursor } from "../../shared/chartOverlays";
@@ -33,20 +34,21 @@ function active(over: Record<string, unknown> = {}): any {
   };
 }
 const big = (rows: any[] = [alert("C", 9e6), alert("P", 9.5e6)], over: Record<string, unknown> = {}): any => ({ state: rows.length ? "ok" : "none", reason: null, asOfMs: 0, day: "2026-12-21", symbol: "SPY", rows, last: null, structures: [], coverage: {}, ...over });
-const net = (netCall = 50.7e6, netPut = -7.8e6, over: Record<string, unknown> = {}): any => ({ kind: "ticker", symbol: "SPY", state: "ok", reason: null, rollup: { netCall, netPut, steps: 2274 }, ...over });
+const net = (netCall = 50.7e6, netPut = -7.8e6, over: Record<string, unknown> = {}): any => ({ kind: "ticker", symbol: "SPY", state: "ok", reason: null, freshness: "live", rollup: { netCall, netPut, steps: 2274, sessions: [{ day: "2026-12-21" }] }, ...over });
 const input = (over: Partial<FlowSummaryInput> = {}): FlowSummaryInput => ({ symbol: "SPY", active: active(), big: big(), net: net(), ...over });
 
-test("R-W9 flow summary: six kinds in one order, each with its count, its split and the panel that shows it", () => {
+test("R-W9 flow summary: six kinds in one order, each with its count, its dollars, what it covers in time and the panel that shows it", () => {
   const s = flowSummary(input());
   assert.deepEqual(s.rows.map((r) => r.kind), [...FLOW_KINDS]);
   assert.deepEqual(s.rows.map((r) => r.name), ["Whale alerts", "Whales open", "Big orders", "Structures", "Net premium", "Off-exchange"]);
   assert.deepEqual(s.rows.map((r) => r.figure), ["3", "2", "2", "3", "$50.7M", "2"]);
-  assert.equal(s.rows[0].note, "calls $7.0M · puts $2.6M");
-  assert.equal(s.rows[4].note, "net call · net put -$7.8M");
-  assert.equal(s.rows[5].note, "largest near · 738.00");
-  assert.deepEqual(s.rows.map((r) => r.noteLines), [["calls $7.0M", "puts $2.6M"], ["calls $1.0M", "puts $5.0M"], ["calls $9.0M", "puts $9.5M"], ["inferred", "two legs each"], ["net call", "net put -$7.8M"], ["largest near", "738.00"]], "two short lines a tile, so every tile is one height");
+  assert.deepEqual(s.rows.map((r) => r.noteLines), [
+    ["$9.6M", "calls 73%", "7 days"], ["$6.0M", "puts 83%", "7 days"], ["$18.5M", "even", "Dec 21, 2026"],
+    ["inferred", "7 days"], ["net call", "put -$7.8M", "Dec 21, 2026"], ["near 738.00", "30 days"],
+  ], "dollars, the larger side's share, and the window or the session's date: every tile says what time it covers");
   assert.deepEqual(s.rows.map((r) => r.side), ["calls", "puts", "even", null, "calls", null], "big orders within 10% are even; structures and off-exchange have no side");
   assert.deepEqual(s.rows.map((r) => r.n), [3, 2, 2, 3, 2274, 2], "every figure carries its n");
+  assert.equal(s.rows[0].note, "$9.6M, calls 73%, 7 days");
   // Every kind names a registered panel, and its section inside Active flow where it has one.
   for (const k of FLOW_KINDS) {
     const p = FLOW_KIND_PANEL[k];
@@ -55,26 +57,52 @@ test("R-W9 flow summary: six kinds in one order, each with its count, its split 
     if (p.alt) assert.ok(panelMeta(p.alt));
     if (p.section) assert.ok(src("client/src/components/ActiveFlowSection.tsx").includes(`data-testid="${p.section}"`), `${p.section} is a section of Active flow`);
   }
-  assert.equal(s.closing, "Mixed: calls larger in 2, puts in 1, of 4 kinds with sides.", "two of four is not most");
+  assert.equal(s.closing, "Mixed: calls larger in 2, puts in 1.", "two of four is not most");
   assert.equal([s.sided, s.callKinds, s.putKinds].join(","), "4,2,1");
+  assert.equal(tileDate("2026-01-05"), "Jan 5, 2026");
+  assert.equal(tileDate("not a date"), "not a date");
 });
 
-test("R-W9 flow summary: the closing line counts kinds with sides and says mixed unless one side holds most of them", () => {
+test("R-W9 flow summary: an earlier session is never shown as current (review of #392)", () => {
+  // Big orders with none in the current session: the last session's flags, named as such with the full date.
+  const last = flowSummary(input({ big: big([], { state: "ok", day: "2026-12-21", last: { day: "2026-12-18", rows: [alert("C", 2e6), alert("P", 0.2e6)] } }) }));
+  assert.equal(last.rows[2].figure, "2");
+  assert.deepEqual(last.rows[2].noteLines, ["$2.2M", "last session", "Dec 18, 2026"]);
+  assert.match(last.rows[2].detail, /none flagged on SPY in the session of Dec 21, 2026; the last session, Dec 18, 2026, had 2 flags/);
+  assert.match(last.rows[2].detail, /calls 91%/, "the share moves to Details when the session line needs its place");
+  // The current session's flags carry their date too.
+  assert.equal(flowSummary(input()).rows[2].noteLines[2], "Dec 21, 2026");
+  assert.deepEqual(flowSummary(input({ big: big([]) })).rows[2].noteLines, ["Dec 21, 2026"]);
+  // Net premium from an earlier session than the current one.
+  const old = flowSummary(input({ net: net(4e6, 1e6, { freshness: "earlier_session", rollup: { netCall: 4e6, netPut: 1e6, steps: 90, sessions: [{ day: "2026-12-17" }, { day: "2026-12-18" }] } }) }));
+  assert.deepEqual(old.rows[4].noteLines, ["net call", "last session", "Dec 18, 2026"]);
+  assert.match(old.rows[4].detail, /net call \$4\.0M, net put \$1\.0M on SPY in the last session the record holds, Dec 18, 2026/);
+  // The window tiles say their window; off-exchange says the last FINRA day it reaches when known.
+  const thr = flowSummary(input({ active: active({ darkPool: { state: "ok", reason: null, levels: [{ price: 741.2, dollars: 3e9, shares: 1, days: [] }], through: "2026-12-18", daysUsed: 30, windowDays: 30 } }) }));
+  assert.deepEqual(thr.rows[5].noteLines, ["near 741.20", "to Dec 18, 2026"]);
+});
+
+test("R-W9 flow summary: the closing line counts kinds, and says a side is larger only when it is", () => {
   assert.equal(largerSide(10, 9.5), "even");
   assert.equal(largerSide(10, 8.9), "calls");
   assert.equal(largerSide(-3, 9), "puts", "compared by size");
   assert.equal(largerSide(0, 0), null);
-  // Net premium's two figures are signed: the higher one, not the larger size (net call -$30M is not "calls larger").
-  assert.deepEqual([higherNet(-30e6, 5e6), higherNet(50e6, -8e6), higherNet(10e6, 9.5e6), higherNet(0, 0)], ["puts", "calls", "even", null]);
+  // Net premium's two figures are signed: a side only when its net figure is above zero and above the other.
+  assert.deepEqual([higherNet(50e6, -8e6), higherNet(-30e6, 5e6), higherNet(10e6, 9.5e6), higherNet(0, 0)], ["calls", "puts", "even", null]);
+  assert.deepEqual([higherNet(-1e6, -9e6), higherNet(-9e6, -1e6), higherNet(0, -4e6)], [null, null, null], "both nets at or under zero: neither side's premium is larger, so the kind is not counted");
+  const bothNeg = flowSummary(input({ net: net(-1e6, -9e6) }));
+  assert.equal(bothNeg.rows[4].side, null);
+  assert.equal(bothNeg.sided, 3);
   const allCalls = flowSummary(input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("C", 5e6)], rows: [alert("C", 5e6)] } }), big: big([alert("C", 3e6)]) }));
-  assert.equal(allCalls.closing, "Call premium is larger in 4 of 4 kinds with sides.");
+  assert.equal(allCalls.closing, "Calls larger in 4 of 4 kinds.");
+  assert.deepEqual(allCalls.rows[0].noteLines, ["$5.0M", "calls 100%", "7 days"]);
   const puts = flowSummary(input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("P", 5e6)], rows: [alert("P", 5e6)] } }), big: big([alert("P", 3e6)]), net: net(-1e6, 9e6) }));
-  assert.equal(puts.closing, "Put premium is larger in 4 of 4 kinds with sides.");
+  assert.equal(puts.closing, "Puts larger in 4 of 4 kinds.");
   const half = flowSummary(input({ big: big([alert("P", 30e6)]) }));
-  assert.equal(half.closing, "Mixed: calls larger in 2, puts in 2, of 4 kinds with sides.");
+  assert.equal(half.closing, "Mixed: calls larger in 2, puts in 2.");
 });
 
-test("R-W9 flow summary: not read is never 0, and every state keeps the face within 40 words with no advice word", () => {
+test("R-W9 flow summary: not read is never 0, and the whole face (tile notes included) is at most 40 words in every state", () => {
   const states: Array<[string, FlowSummaryInput]> = [
     ["all read", input()],
     ["loading", { symbol: "SPY", active: undefined, big: undefined, net: undefined }],
@@ -82,39 +110,44 @@ test("R-W9 flow summary: not read is never 0, and every state keeps the face wit
     ["empty", input({ active: active({ whales: { state: "none", reason: null, gate: null, scanner: null, alerts: [], rows: [] }, structures: { symbol: "SPY", state: "none", reason: null, rows: [], readsRead: 0, stepsRead: 0, windowDays: 7, readAtMs: 0 }, darkPool: { state: "none", reason: "no trade day in the window", levels: [], daysUsed: 0 } }), big: big([]), net: net(0, 0, { state: "none", reason: "contracts were recorded, but no volume was added after their first read" }) })],
     ["not scanned, index", input({ symbol: "$RUT", active: active({ whales: { state: "not_scanned", reason: "not on the whale scan list", gate: null, scanner: null, alerts: [], rows: [] }, darkPool: { state: "not_applicable", reason: "an index does not trade", levels: [], daysUsed: 0 } }) })],
     ["db failed", input({ active: active({ whales: { state: "not_read", reason: "database read failed", gate: null, scanner: null, alerts: [], rows: [] }, structures: { state: "not_read", reason: "read failed", rows: [], windowDays: 7 }, darkPool: { state: "not_read", reason: "FINRA files not read yet", levels: [], daysUsed: 0 } }), net: net(0, 0, { state: "not_read", rollup: null, reason: "no contract record for SPY in the last ten sessions" }) })],
-    ["last session's big orders", input({ big: big([], { state: "ok", last: { day: "2026-12-18", rows: [alert("C", 2e6)] } }) })],
-    ["lagged FINRA", input({ active: active({ darkPool: { state: "lagged", reason: null, levels: [{ price: 12345.67, dollars: 1e9, shares: 1, days: [] }], daysUsed: 28 } }) })],
+    ["every tile on an earlier session", input({ big: big([], { state: "ok", last: { day: "2026-12-18", rows: [alert("C", 2e6)] } }), net: net(4e6, 1e6, { freshness: "earlier_session", rollup: { netCall: 4e6, netPut: 1e6, steps: 90, sessions: [{ day: "2026-12-18" }] } }), active: active({ darkPool: { state: "lagged", reason: null, levels: [{ price: 12345.67, dollars: 1e9, shares: 1, days: [] }], through: "2026-12-17", daysUsed: 28 } }) })],
+    ["even splits", input({ active: active({ whales: { state: "ok", reason: null, gate: null, scanner: null, alerts: [alert("C", 5e6), alert("P", 5e6)], rows: [alert("C", 5e6), alert("P", 5e6)] } }) })],
   ];
-  let worst = 0;
+  let worst = 0, worstName = "";
   for (const [name, inp] of states) {
     const s = flowSummary(inp);
-    // The face's own words (the tiles' figures and notes are a data grid, marked as the terminal marks tables), with
-    // the line shown when a tile's panel is not on the board.
-    const face = [...flowSummaryFace(s), "Off-exchange levels is not on this board. Add it with Add panel.", "Details"].join(" ");
-    const w = words(face);
-    worst = Math.max(worst, w);
-    assert.ok(w <= 40, `${name}: the face is ${w} words: ${face}`);
     assert.equal(s.rows.length, 6, name);
-    const all = [face, ...s.rows.flatMap((r) => [r.figure, r.note]), ...flowSummaryLines(s, "Monday, December 21, 2026, 2:14 PM ET")].join(" ");
+    // The face as drawn: every tile's name, figure and note lines, the closing line or the line that stands in its
+    // place, the Details toggle, and the two chips beside the closing line ("sample" and the read time).
+    for (const missing of [null, s.rows[5], s.rows[0]]) {
+      const face = [...flowSummaryFace(s, missing), "sample", "7:43 PM ET"].join(" ");
+      const w = wordCount(face);
+      if (w > worst) { worst = w; worstName = name; }
+      assert.ok(w <= 40, `${name}: the face is ${w} words: ${face}`);
+    }
+    const all = [...flowSummaryFace(s), ...s.rows.map((r) => missingLine(r)), ...flowSummaryLines(s, "Monday, December 21, 2026, 2:14 PM ET")].join(" ");
     assert.ok(!BANNED.test(all), `${name}: ${all.match(BANNED)?.[0]}`);
     assert.ok(!/\p{Extended_Pictographic}/u.test(all), name);
     for (const r of s.rows) {
       if (r.state !== "ok") { assert.ok(!/^\$?0$/.test(r.figure), `${name}: ${r.kind} must not read 0`); assert.equal(r.side, null, `${name}: ${r.kind} has no side when not read`); }
-      assert.ok(r.figure.length > 0 && r.figure.length <= 17, `${name}: ${r.kind} figure "${r.figure}" fits its tile`);
-      assert.ok(r.noteLines.length <= 2 && r.noteLines.every((l) => l.length <= 16), `${name}: ${r.kind} note lines ${JSON.stringify(r.noteLines)} each fit a 150 px tile (about 125 px of text at 13 px)`);
+      assert.ok(r.figure.length > 0 && r.figure.length <= 12, `${name}: ${r.kind} figure "${r.figure}" fits its tile`);
+      assert.ok(r.noteLines.length <= 3 && r.noteLines.every((l) => l.length <= 16), `${name}: ${r.kind} note lines ${JSON.stringify(r.noteLines)}: at most three, each fits a 150 px tile (about 125 px of text at 13 px)`);
       assert.ok(r.name.length <= 13, `${name}: ${r.name} fits beside the tile's arrow`);
       assert.match(r.detail, /\.$/);
     }
   }
-  assert.ok(worst <= 40);
+  assert.ok(worst <= 40 && worst >= 30, `the fullest face is ${worst} words (${worstName})`);
   const failed = flowSummary({ symbol: "SPY", active: null, big: null, net: null });
   assert.deepEqual(failed.rows.map((r) => r.figure), Array(6).fill("not read"));
-  assert.equal(failed.closing, "No kind with a call and put side was read.");
+  assert.equal(failed.closing, "No kind with sides was read.");
   assert.equal(flowSummary({ symbol: "SPY", active: undefined, big: undefined, net: undefined }).closing, "Reading the flow record.");
-  const last = flowSummary(input({ big: big([], { state: "ok", last: { day: "2026-12-18", rows: [alert("C", 2e6)] } }) }));
-  assert.match(last.rows[2].detail, /in the last session, 2026-12-18/);
   const idx = flowSummary(input({ symbol: "$RUT", active: active({ whales: { state: "not_scanned", reason: "not on the whale scan list", alerts: [], rows: [] }, darkPool: { state: "not_applicable", reason: "an index does not trade", levels: [] } }) }));
   assert.deepEqual([idx.rows[0].figure, idx.rows[1].figure, idx.rows[5].figure], ["not scanned", "not scanned", "not kept"]);
+  // The line shown when a tile's panel is not on the board names the panel as a panel.
+  assert.equal(missingLine({ panelTitle: "Off-exchange levels" }), "Add the Off-exchange levels panel.");
+  const panel = src("client/src/components/panels/FlowSummaryPanel.tsx");
+  assert.match(panel, /\{missing\s*\? <p [^>]*>\{missingLine\(missing\)\}<\/p>\s*: <p [^>]*>\{s\.closing\}<\/p>\}/, "in the closing line's place, so the card keeps its height");
+  assert.ok(!/data-word-budget="data"[^>]*>\{r\.(figure|noteLines)/.test(panel) && !/data-word-budget="data" className=\{`whitespace-nowrap font-mono/.test(panel), "the tiles' figures and notes are counted words, not marked as data");
 });
 
 test("R-W9 flow summary: registered as a board panel that reads no chain, first on the Flow preset, with a decided picture source", () => {
@@ -150,10 +183,25 @@ test("R-W8 volume account: the parts add up to the day's volume and the line say
   assert.equal(a.parts.reduce((n, p) => n + p.contracts, 0), a.total, "nothing left off the strip");
   assert.ok(Math.abs(a.parts.reduce((n, p) => n + p.pct, 0) - 100) < 1e-9);
   assert.deepEqual(a.parts.map((p) => p.key), ["before", "ask", "bid", "between", "noQuote"]);
-  assert.equal(a.line, "Timed from 9:35 AM ET: 7,068 of 21,362 contracts (33%). The other 14,294 traded before the first read: no time, no side.");
+  assert.equal(a.line, "Timed from 9:35 AM ET: 7,068 of 21,362 contracts (33%). The other 14,294 traded before recording began: no time, no side.");
   assert.equal(volumeAccount({ baseline: 0, atAsk: 10, atBid: 5, between: 0, noQuote: 0 }, "9:30 AM ET").line, "All 15 contracts are timed from 9:30 AM ET.");
-  assert.equal(volumeAccount({ baseline: 900, atAsk: 0, atBid: 0, between: 0, noQuote: 0 }, "1:05 PM ET").line, "None of the 900 contracts is timed: all traded before the first read at 1:05 PM ET.");
+  assert.equal(volumeAccount({ baseline: 900, atAsk: 0, atBid: 0, between: 0, noQuote: 0 }, "1:05 PM ET").line, "None of the 900 contracts is timed: all traded before recording began at 1:05 PM ET.");
   assert.equal(volumeAccount({ baseline: 0, atAsk: 0, atBid: 0, between: 0, noQuote: 0 }, null).line, "No contracts in the record for this session.");
+  // After a restart whose restore failed the record holds a second baseline row that repeats the day so far: the
+  // untimed part is capped by the day's own running total, so the strip never exceeds the day's volume.
+  const twice = volumeAccount({ baseline: 14_294 + 18_000, atAsk: 3_682, atBid: 3_022, between: 300, noQuote: 64, dayVolume: 21_362 }, "9:35 AM ET");
+  assert.equal(twice.total, 21_362, "never more than the day's reported volume");
+  assert.equal(twice.baseline, 14_294);
+  assert.equal(twice.parts.reduce((n, p) => n + p.contracts, 0), 21_362);
+  assert.match(twice.details.join(" "), /untimed rows sum to 32,294 contracts, more than the day's reported volume of 21,362 allows/);
+  assert.equal(volumeAccount({ baseline: 500, atAsk: 900, atBid: 0, between: 0, noQuote: 0, dayVolume: 800 }, null).total, 900, "timed contracts are counted trades: never cut");
+  assert.deepEqual(volumeAccount({ baseline: 14_294, atAsk: 3_682, atBid: 3_022, between: 300, noQuote: 64, dayVolume: 21_362 }, "9:35 AM ET").parts, a.parts, "a consistent record is unchanged");
+  assert.equal(volumeAccount({ baseline: 14_294, atAsk: 10, atBid: 0, between: 0, noQuote: 0, dayVolume: null }, null).baseline, 14_294, "no running total: the baseline as recorded");
+  assert.equal(dayVolumeOf([{ cum: 100 }, { cum: 21_362 }, { cum: null }, {}]), 21_362);
+  assert.equal(dayVolumeOf([{}, { cum: 0 }]), null);
+  assert.match(src("server/netPremium.ts"), /dayVolume: dayVolumeOf\(rows/);
+  assert.match(a.details.join(" "), /crossed 250/, "a contract kept from mid-day is not said to be 'before the first read'");
+  assert.match(volumeAccount({ baseline: 5, atAsk: 0, atBid: 0, between: 0, noQuote: 9 }, null).details.join(" "), /drawn in faint grey/);
   // Bad input (a missing field, a negative) is 0, never NaN on the face.
   const odd = volumeAccount({ baseline: NaN, atAsk: -4, atBid: 7.4, between: 0, noQuote: 0 } as any, null);
   assert.equal(odd.total, 7);
@@ -166,7 +214,7 @@ test("R-W8 volume account: the parts add up to the day's volume and the line say
     assert.ok(words(c.line) <= 22, `${words(c.line)} words: ${c.line}`);
   }
   const chart = src("client/src/components/OdteContractChart.tsx");
-  assert.match(chart, /volumeAccount\(\{ baseline: data\.baseline, atAsk: data\.atAsk \?\? 0, atBid: data\.atBid \?\? 0, between: data\.between \?\? 0, noQuote: data\.noQuote \?\? 0 \}/, "the strip is the stored reply's own sums");
+  assert.match(chart, /volumeAccount\(\{ baseline: data\.baseline, atAsk: data\.atAsk \?\? 0, atBid: data\.atBid \?\? 0, between: data\.between \?\? 0, noQuote: data\.noQuote \?\? 0, dayVolume: data\.dayVolume \?\? null \}/, "the strip is the stored reply's own sums");
   assert.match(chart, /dataKey="noQuoteVol"/, "timed contracts with no quote are drawn, not dropped");
 });
 
@@ -287,6 +335,16 @@ test("close the gap: the card's place takes its drawn height and only the panels
   }
   const ws = src("client/src/workspace/Workspace.tsx");
   assert.match(ws, /gapRows >= 2 && item\.w >= 4/, "offered only when two rows or more would be freed");
+  // House words in what a screen reader is told and what a tooltip shows (review of #392: "its place takes ..."):
+  // every aria-label and title written in the Workspace's own files.
+  for (const f of ["client/src/workspace/Workspace.tsx", "client/src/workspace/panels/PriceChartPanel.tsx", "client/src/components/panels/FlowSummaryPanel.tsx", "client/src/workspace/AddToBoard.tsx"]) {
+    const text = src(f);
+    for (const m of text.matchAll(/(?:aria-label|title)=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      const said = (m[1] ?? m[2] ?? "").replace(/\$\{[^}]*\}/g, " ");
+      assert.ok(!BANNED.test(said), `${f}: "${said}" holds "${said.match(BANNED)?.[0]}"`);
+    }
+  }
+  assert.match(ws, /its place shrinks to the card's height and the panels below move up/);
   assert.match(ws, /commit\(closeGap\(layout, id, rows, minOf\(id\)\.h\)\)/, "done when the reader asks, never by itself");
 });
 
@@ -298,9 +356,25 @@ test("a preset board saved without a tablet layout takes the preset's; a saved t
     assert.deepEqual(up.map((p) => p.pos.tablet), want.map((p) => p.pos.tablet), `${pr.key}: the preset's tablet places`);
     assert.deepEqual(up.map((p) => [p.pos.desktop, p.pos.phone]), old.map((p) => [p.pos.desktop, p.pos.phone]), `${pr.key}: desktop and phone untouched`);
     assert.equal(old.some((p) => p.pos.tablet), false, "the saved list itself is not changed");
-    // Desktop rearranged by the reader: the tablet form still comes, desktop stays theirs.
-    const moved = old.map((p, i) => (i === 0 ? { ...p, pos: { ...p.pos, desktop: { ...p.pos.desktop!, h: p.pos.desktop!.h + 1 } } } : p));
-    if (pr.key !== "flow") assert.deepEqual(upgradeSavedPanels(pr.key, moved)[0].pos.desktop, moved[0].pos.desktop);
+    // With the board's own name and ticker given: still the preset untouched, so the same.
+    const own = presetBoard(pr.key)!;
+    assert.deepEqual(upgradeSavedPanels(pr.key, old, { name: own.name, ticker: own.ticker }).map((p) => p.pos.tablet), want.map((p) => p.pos.tablet));
+    // Review of #392: a board the reader arranged, renamed or re-tickered keeps a tablet layout built from its own
+    // desktop arrangement. One desktop panel moved or resized, or the name or ticker changed: no preset place is applied.
+    for (const [why, list, board] of [
+      ["one desktop panel resized", old.map((p, i) => (i === 0 ? { ...p, pos: { ...p.pos, desktop: { ...p.pos.desktop!, h: p.pos.desktop!.h + 1 } } } : p)), { name: own.name, ticker: own.ticker }],
+      ["one desktop panel moved", old.map((p, i) => (i === old.length - 1 ? { ...p, pos: { ...p.pos, desktop: { ...p.pos.desktop!, y: p.pos.desktop!.y + 40 } } } : p)), undefined],
+      ["the board renamed", old, { name: "My board", ticker: own.ticker }],
+      ["the board on another ticker", old, { name: own.name, ticker: "IWM" }],
+      ["a panel pinned", old.map((p, i) => (i === 0 ? { ...p, pin: "IWM" } : p)), undefined],
+    ] as Array<[string, BoardPanel[], { name: string; ticker: string } | undefined]>) {
+      const got = upgradeSavedPanels(pr.key, list, board);
+      assert.equal(got.some((p) => p.pos.tablet), false, `${pr.key}, ${why}: no preset tablet place`);
+      assert.deepEqual(got.map((p) => [p.id, p.pin, p.pos.desktop]), list.map((p) => [p.id, p.pin, p.pos.desktop]), `${pr.key}, ${why}: the list as saved`);
+      // Its tablet layout is then built from its own desktop arrangement (the reading order of its desktop places).
+      const lay = boardLayout({ panels: got }, "tablet");
+      assert.equal(anyOverlap(lay), false);
+    }
     // One tablet place saved: nothing is filled in or overwritten.
     const mine = { x: 0, y: 90, w: 6, h: 9 };
     const some = old.map((p, i) => (i === 1 ? { ...p, pos: { ...p.pos, tablet: mine } } : p));
@@ -443,6 +517,80 @@ test("R-W14 check: isWhale agrees with an independent recomputation of the state
   assert.deepEqual(miss, [], `disagreements (first 5 of ${n - agree})`);
   assert.equal(agree, n);
   assert.ok(whales >= 100 && whales <= n / 4, `${whales} of ${n} fixtures are whales: both answers are exercised`);
+  // ── The later-scan path: once the scanner has seen the contract trade across scans, the premium is what traded at
+  // the prices seen (before the first scan at its mid, plus since) and the side is the day's attributed prints (ask
+  // share at least 55%), or the last print alone when too few prints were seen. Written here from that description.
+  const laterSays = (f: { pre: number; since: number; basis: string; askShare: number | null; lastSide: string; dte: number; delta: number; volume: number; openInterest: number }): boolean => {
+    if (!(f.pre + f.since >= 2_500_000)) return false;
+    const ask = f.basis === "attributed-prints" ? f.askShare != null && f.askShare >= 0.55 : f.basis === "last-print-only" ? f.lastSide === "ask" : false;
+    if (!ask) return false;
+    if (!(f.dte >= 1 && f.dte <= 3)) return false;
+    const d = Math.abs(f.delta);
+    if (d !== 0 && !(d >= 0.2 && d <= 0.8)) return false;
+    return f.openInterest === 0 || f.volume / f.openInterest >= 15;
+  };
+  let laterN = 0, laterAgree = 0, laterWhales = 0;
+  const laterMiss: string[] = [];
+  const runLater = (f: Parameters<typeof laterSays>[0], tag: string) => {
+    // The contract's own notional and tag are set to disagree with the summary, so a pass proves the summary is used.
+    const { c } = mk({ volume: f.volume, openInterest: f.openInterest, mid: 0.01, dte: f.dte, delta: f.delta, tag, type: "C" });
+    const sum = { sinceFirstScan: 1_000, askVolume: 0, bidVolume: 0, midVolume: 0, unknownVolume: 0, attributedCoverage: 0.9, askShare: f.askShare, bidShare: null, premiumTraded: f.since, premiumUnattributed: 0,
+      preScanPremiumAtMid: f.pre, premiumSinceFirstScan: f.since, burstPremium: 0, burstContracts: 0, burstSide: null, burstEndAtMs: null, sideBasis: f.basis, lastPrintSide: f.lastSide, intervalsWithPrint: 6 };
+    const got = isWhale(c, sum);
+    laterN++;
+    if (got.whale === laterSays(f)) laterAgree++; else if (laterMiss.length < 5) laterMiss.push(`${JSON.stringify(f)}: rule ${laterSays(f)}, isWhale ${got.whale} (${got.reason})`);
+    if (got.whale) laterWhales++;
+  };
+  for (let i = 0; i < 20_000; i++) {
+    runLater({ pre: pick([0, 400_000, 1_250_000, 2_500_000]), since: pick([1, 900_000, 1_250_000, 1_249_999, 2_500_000, 6_000_000]), basis: pick(["attributed-prints", "attributed-prints", "last-print-only", "none"]), askShare: pick([null, 0, 0.3, 0.54, 0.55, 0.56, 0.9, 1]),
+      lastSide: pick(["ask", "bid", "mid"]), dte: pick([0, 1, 2, 3, 4]), delta: pick([0, 0.19, 0.2, 0.5, 0.8, 0.81]), volume: pick([400, 3_000, 6_000, 6_015]), openInterest: pick([0, 100, 400, 401, 5_000]) }, pick(TAGS));
+  }
+  const lb = { pre: 1_250_000, since: 1_250_000, basis: "attributed-prints", askShare: 0.55, lastSide: "bid", dte: 2, delta: 0.5, volume: 6_000, openInterest: 400 };
+  for (const [name, over, want] of [["$2.5M across the two parts, 55% at the ask", {}, true], ["one dollar short", { since: 1_249_999 }, false], ["54% at the ask", { askShare: 0.54 }, false],
+    ["attributed, no share", { askShare: null }, false], ["last print only, at the ask", { basis: "last-print-only", lastSide: "ask" }, true], ["last print only, at the bid", { basis: "last-print-only" }, false], ["no side read", { basis: "none", askShare: 1, lastSide: "ask" }, false]] as Array<[string, Partial<typeof lb>, boolean]>) {
+    assert.equal(laterSays({ ...lb, ...over }), want, `the later-scan rule as stated: ${name}`);
+    // The contract's own tag says the opposite of the summary each time.
+    assert.equal(isWhale(mk({ volume: lb.volume, openInterest: lb.openInterest, mid: 0.01, dte: lb.dte, delta: lb.delta, tag: want ? "AT_BID" : "AT_ASK", type: "C" }).c, { sinceFirstScan: 1_000, askVolume: 0, bidVolume: 0, midVolume: 0, attributedCoverage: 0.9, premiumSinceFirstScan: ({ ...lb, ...over }).since, preScanPremiumAtMid: lb.pre, sideBasis: ({ ...lb, ...over }).basis, askShare: ({ ...lb, ...over }).askShare, lastPrintSide: ({ ...lb, ...over }).lastSide, intervalsWithPrint: 6 }).whale, want, `isWhale, later scan: ${name}`);
+  }
+  assert.deepEqual(laterMiss, [], `later-scan disagreements (first 5 of ${laterN - laterAgree})`);
+  assert.equal(laterAgree, laterN);
+  assert.ok(laterWhales >= 100 && laterWhales <= laterN / 4, `${laterWhales} of ${laterN} later-scan fixtures are whales`);
+
+  // ── From the raw chain: the scanner (server/schwabFlow.ts) derives each contract's dollars, quote side, volume
+  // over open interest and new-strike flag before the gate reads them. Here those are worked out from the raw row
+  // alone (volume x the quote's middle x 100; a last trade at or above the ask is the ask side; volume over open
+  // interest; open interest 0 is a new strike), and the scanner plus the gate must agree, contract by contract.
+  const { buildSchwabFlow } = await import("../../server/schwabFlow");
+  let rawN = 0, rawWhales = 0;
+  const rawMiss: string[] = [];
+  for (let batch = 0; batch < 12; batch++) {
+    const calls: Record<string, Record<string, unknown[]>> = {};
+    const wantByStrike = new Map<number, boolean>();
+    for (let i = 0; i < 250; i++) {
+      const strike = 100 + i, dte = pick([0, 1, 2, 3, 4]);
+      const bid = pick([0.4, 1.2, 2.4, 4.9, 6.15, 12, 30]), ask = bid + 0.2, middle = bid + 0.1;
+      const where = pick(["above", "at-ask", "middle", "at-bid", "below"] as const);
+      const last = where === "above" ? ask + 0.1 : where === "at-ask" ? ask : where === "middle" ? middle : where === "at-bid" ? bid : bid - 0.1;
+      const volume = pick([150, 400, 2_000, 5_000, 12_000, 40_000]) + Math.floor(r() * 50), openInterest = pick([0, 0, 10, 100, 300, 800, 2_000, 20_000]);
+      const delta = pick([0, 0.05, 0.19, 0.2, 0.35, 0.5, 0.8, 0.81, 0.97]);
+      (calls[`2026-12-2${dte}:${dte}`] ??= {})[`${strike}.0`] = [{ strikePrice: strike, daysToExpiration: dte, totalVolume: volume, openInterest, bid, ask, last, mark: middle, delta, symbol: `T ${strike}` }];
+      wantByStrike.set(strike, ruleSays({ premium: volume * middle * 100, askSide: where === "above" || where === "at-ask", dte, delta, volume, openInterest }));
+    }
+    // The scan as the whale scanner asks for it (scanTicker): the rule's own window, with open interest posted.
+    const flow = await buildSchwabFlow("TEST", { minVolOi: 2, minVolume: 100, maxDte: 3, limit: 5_000, chain: { underlying: { last: 200 }, asOfMs: Date.UTC(2026, 11, 21, 18), oiState: { posted: true }, callExpDateMap: calls, putExpDateMap: {} } });
+    assert.ok(!("error" in flow));
+    if ("error" in flow) return;
+    const got = new Map(flow.contracts.map((c) => [c.strike, isWhale(c, null)]));
+    for (const [strike, want] of wantByStrike) {
+      rawN++;
+      const g = got.get(strike)?.whale ?? false; // a contract the scan dropped is not a whale
+      if (g) rawWhales++;
+      if (g !== want && rawMiss.length < 5) rawMiss.push(`batch ${batch} strike ${strike}: rule ${want}, scanner and gate ${g} (${got.get(strike)?.reason ?? "dropped by the scan"})`);
+    }
+  }
+  assert.deepEqual(rawMiss, [], "raw-chain disagreements (first 5)");
+  assert.ok(rawN === 3_000 && rawWhales >= 20, `${rawWhales} of ${rawN} raw contracts are whales`);
+
   // The sentence the screen shows states the same clauses.
   const { gateSentence } = await import("../../shared/whaleWords");
   const s = gateSentence(cfg);
