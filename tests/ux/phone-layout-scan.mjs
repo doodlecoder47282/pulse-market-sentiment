@@ -3249,7 +3249,7 @@ const WS_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|
 // The Workspace's own faces (gated on the word budget and the 13 px floor); every other panel hosts a card from a
 // fixed tab, whose own budget comes with that tab's Customize split (HMDI-3): printed for information here. The Game
 // plan is hosted: its face and ladders budgets are Part F's.
-const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist"]);
+const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "levels-near-price"]);
 const wsRows = {};
 async function wsOpen(vp, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -4963,7 +4963,9 @@ function w3Measure(anchors) {
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
   // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
   const gb = document.querySelector('[data-testid="gamma-context-banner"]');
-  boxes.__banner = gb ? { height: Math.round(gb.getBoundingClientRect().height), chip: !!gb.querySelector('[data-testid="gamma-banner-set-chip"]') } : null;
+  const chipRow = gb?.querySelector('[data-testid="gamma-banner-set"]');
+  // The chip's row as measured, with the banner's own gap between rows (its space-y), so the allowance is that row and no more.
+  boxes.__banner = gb ? { height: Math.round(gb.getBoundingClientRect().height), chip: !!gb.querySelector('[data-testid="gamma-banner-set-chip"]'), chipRow: chipRow ? Math.round(chipRow.getBoundingClientRect().height + (parseFloat(getComputedStyle(chipRow).marginTop) || 0)) : 0 } : null;
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
@@ -5057,9 +5059,10 @@ function w3Compare(h, bs, width) {
       // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
       const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
       // The level banner gained one row, its set chip (R-X1): a wider gap passes only when it equals the banner's own
-      // growth, the growth is that one row (at most 36 px) and the chip is drawn on head and not on the base build.
+      // growth, the growth is no more than that row as measured on the page (its height and its gap, 2 px of rounding)
+      // and the chip is drawn on head and not on the base build.
       const bannerGrew = h.__banner && bs.__banner ? h.__banner.height - bs.__banner.height : 0;
-      const chipRowOnly = k === "chart" && h.__banner?.chip === true && bs.__banner?.chip === false && bannerGrew > 0 && bannerGrew <= 36 && Math.abs((gh - gb) - bannerGrew) <= 3;
+      const chipRowOnly = k === "chart" && h.__banner?.chip === true && bs.__banner?.chip === false && bannerGrew > 0 && h.__banner.chipRow > 0 && bannerGrew <= h.__banner.chipRow + 2 && Math.abs((gh - gb) - bannerGrew) <= 3;
       if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;

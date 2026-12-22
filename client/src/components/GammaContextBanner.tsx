@@ -7,7 +7,6 @@
 // Critical for the TradingView engine, where our custom gamma overlay is
 // stripped away. This component preserves the GEX context regardless of engine.
 
-import { etTimeLabel } from "@shared/etTime";
 import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -175,9 +174,6 @@ export default function GammaContextBanner({
         <span className="ml-auto font-mono text-[11px] text-muted-foreground">
           Spot{" "}
           <span className="text-foreground">{spot.toFixed(2)}</span>
-          {asOfToMs(asOf) != null && (
-            <> · chain as of {etTimeLabel(asOfToMs(asOf)!)}</>
-          )}
         </span>
       </div>
 

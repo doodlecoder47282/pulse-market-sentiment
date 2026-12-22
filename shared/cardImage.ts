@@ -29,7 +29,7 @@ export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds",
   "heat-header", "heat-grid", "heat-bands", "heat-profile", "heat-sticky", "odte-forward",
   "desk-close", "desk-board", "desk-intraday", "desk-vix", "desk-gamma", "desk-level-record", "desk-odte-map", "desk-chart-levels", "desk-regime-ahead", "desk-edge", "desk-sizer",
-  "gex-heatmap", "greek-map", "game-plan", "options-flow", "ticker-flow", "flow-alerts", "net-premium", "flow-tide", "contract-chart", "watchlist",
+  "gex-heatmap", "greek-map", "game-plan", "levels-near-price", "options-flow", "ticker-flow", "flow-alerts", "net-premium", "flow-tide", "contract-chart", "watchlist",
   // PR #384: Mag 7 flow (/api/flow-tide?set=mag7), Structures (/api/flow/structures, the stored Schwab chain reads) and
   // Big orders (the Schwab flow record).
   "mag7-flow", "flow-structures", "flow-big-orders",

@@ -1383,8 +1383,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // a tab already reads. A set that cannot be read is "not read" with the reason, so the route answers 200.
   app.get("/api/level-book", async (req, res) => {
     try {
-      const { buildLevelBook } = await import("./levelBook");
-      const symbol = String(req.query.symbol || "$SPX").trim().toUpperCase().slice(0, 12) || "$SPX";
+      const { buildLevelBook, levelBookSymbol } = await import("./levelBook");
+      const symbol = levelBookSymbol(req.query.symbol ?? "$SPX");
+      if (!symbol) return res.status(400).json({ message: "symbol must be 1 to 10 characters: letters, digits, dot or dash" });
       res.setHeader("Cache-Control", "no-store");
       res.json(await buildLevelBook(symbol, Date.now(), {
         vix: async () => {

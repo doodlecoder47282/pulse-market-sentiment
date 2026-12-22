@@ -544,7 +544,8 @@ test("preset phone orders follow section 8", () => {
     return phoneOrder(boardLayout(b, "phone")).map((id) => { const p = b.panels.find((x) => x.id === id)!; return p.pin ? `${p.key}:${p.pin}` : p.key; });
   };
   assert.deepEqual(order("gex-sniper"), ["price-chart", "gex-heatmap", "price-chart:SPY", "gex-heatmap:SPY", "greek-map"]);
-  assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide"]);
+  // R-W15: the level book's list is added last, so the six before it keep their places and ids.
+  assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide", "levels-near-price"]);
   // R-W6: Active flow leads (the unusual-flow table, often empty for SPY, no longer stands alone at the top).
   assert.deepEqual(order("flow"), ["chart-active-flow", "net-premium", "off-exchange", "flow-alerts", "ticker-flow", "options-flow", "contract-chart"]);
   const fl = presetBoard("flow")!, fd2 = boardLayout(fl, "desktop");

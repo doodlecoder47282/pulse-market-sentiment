@@ -25,7 +25,7 @@ export interface LevelBookDeps {
 }
 
 /** The index symbols the nearest-expiry map is built for. */
-const INDEX = new Set(["$SPX", "SPX", "^GSPC"]);
+const INDEX = new Set(["$SPX"]);
 const why = (e: unknown) => String((e as any)?.message ?? e).slice(0, 140);
 const within = <T>(p: Promise<T>, ms: number, what: string): Promise<T> =>
   Promise.race([p, new Promise<T>((_, no) => { const t = setTimeout(() => no(new Error(`${what} did not answer in ${Math.round(ms / 1000)} seconds`)), ms); (t as any).unref?.(); })]);
@@ -50,12 +50,31 @@ export async function defaultLevelBookDeps(): Promise<LevelBookDeps> {
 }
 
 const CACHE_MS = 15_000;
+/** The most tickers kept at once: the route is open on the public sample, so the map is bounded, oldest out. */
+export const LEVEL_BOOK_CACHE_MAX = 32;
 const cache = new Map<string, { at: number; book: LevelBook }>();
 export function _clearLevelBook(): void { cache.clear(); }
+export function _levelBookCacheSize(): number { return cache.size; }
 
-/** The book for one ticker. Never throws: a set that fails is "not read" with the reason. */
+/**
+ * The ticker as the book keys it, or null when it is not one: 1 to 10 letters, digits, dots or dashes after an
+ * optional "$" (the rule of server/tickerScan.ts validScanSymbol), with the S&P 500 index under one key.
+ */
+export function levelBookSymbol(raw: unknown): string | null {
+  const s = String(raw ?? "").trim().toUpperCase();
+  if (s === "^GSPC") return "$SPX";
+  const bare = s.replace(/^\$/, "");
+  if (!/^[A-Z0-9.\-]{1,10}$/.test(bare)) return null;
+  return bare === "SPX" ? "$SPX" : bare;
+}
+
+/** The book for one ticker. Never throws: a set that fails is "not read" with the reason. An invalid ticker is asked for nothing. */
 export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(), depsIn: Partial<LevelBookDeps> = {}): Promise<LevelBook> {
-  const symbol = (symbolIn || "$SPX").trim().toUpperCase() || "$SPX";
+  const symbol = levelBookSymbol(symbolIn || "$SPX");
+  if (!symbol) {
+    const no = { data: null, reason: "not a ticker: 1 to 10 letters, digits, dots or dashes" };
+    return composeLevelBook({ symbol: "", nowMs, session: no, week: no, chart: no, heat: no, offExchange: no, vix: no });
+  }
   // The route passes the snapshot's VIX read and nothing else; a test that swaps any other read is never cached.
   const cacheable = Object.keys(depsIn).every((k) => k === "vix");
   const hit = cache.get(symbol);
@@ -71,7 +90,8 @@ export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(
   const day = etDate(nowMs), o = sessionOpenMs(day), c = sessionCloseMs(day);
   const [session, week, chart, heat, offExchange, vixRead] = await Promise.all([
     sharedRead("today"), sharedRead("week"),
-    safe(() => deps.chart(index ? "$SPX" : symbol), "the 45-day read"),
+    // The 45-day read is not built for the index, so it is not asked for it (shared/levelBook.ts chartSet).
+    index ? Promise.resolve({ data: null, reason: null } as Read<ChartLevelsLike>) : safe(() => deps.chart(symbol), "the 45-day read"),
     safe(() => deps.heat(index ? "$SPX" : symbol), "the one-expiry map"),
     safe(() => deps.offExchange(index ? "SPY" : symbol), "the off-exchange sample"),
     safe(() => deps.vix(), "the desk snapshot"),
@@ -79,6 +99,11 @@ export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(
   const vix: Read<VixLike> = vixRead.data ? { data: { ...vixRead.data, sessionOpen: o != null && c != null && nowMs >= o && nowMs < c }, reason: null } : { data: null, reason: vixRead.reason };
   const inputs: LevelBookInputs = { symbol: index ? "$SPX" : symbol, nowMs, session, week, chart, heat, offExchange, vix };
   const book = composeLevelBook(inputs);
-  if (cacheable) cache.set(symbol, { at: nowMs, book });
+  if (cacheable) {
+    for (const [k, v] of cache) if (nowMs - v.at >= CACHE_MS) cache.delete(k);
+    cache.delete(symbol);
+    while (cache.size >= LEVEL_BOOK_CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    cache.set(symbol, { at: nowMs, book });
+  }
   return book;
 }

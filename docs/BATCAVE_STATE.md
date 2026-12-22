@@ -4055,7 +4055,10 @@ Today card, the Chart level banner and the Workspace level bands; the bands card
 bands are worked out (R-W13); the Workspace Game plan 0DTE panel lists all levels near the price from the book (R-W15).
 No formula changed; no formula defect was found. Evidence: tests/quant/level-book.test.ts and, on the sample edition
 in CI, tests/ux/level-agreement.mjs. Not verified: anything live (the site is down).
-Known risk: eleven places still print a name that disagrees with the table; each is a row in shared/levelFaces.ts
+Review fixes the same day: the route validates its ticker, caps its cache and is rate-limited; the sample-edition
+check reads each tab's own reply; the list is its own Workspace panel on the Confluence board; the chip is a button
+that opens the definition sheet.
+Known risk: twenty-one places still print a name that disagrees with the table; each is a row in shared/levelFaces.ts
 with the exact change, held by the test. Owner decisions open: R-D7 (which calculation is "floor" and "ceiling"),
 R-D8 (band names), and whether "Magnet" stays beside "pin level".
-Next step: close the open rows in shared/levelFaces.ts, Chart first, once feat/chart-review-items and #382 are merged.
+Next step: after the other wave pull requests merge, close every open row in shared/levelFaces.ts (renames and chips) in this same pull request.

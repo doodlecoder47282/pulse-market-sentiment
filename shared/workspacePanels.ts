@@ -62,7 +62,7 @@ const P = (key: string, title: string, ticker: TickerMode, chain: boolean, minD:
 /** Readable minimum heights in px, header included (review of #368: at Fit height the charts were empty strips). */
 const MIN_PX: Record<string, number> = {
   "price-chart": 300, "gex-heatmap": 440, "greek-map": 320, "options-flow": 280, "ticker-flow": 280, "whale-flow": 280,
-  "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, mag7: 200, "thermal-heatmap": 300,
+  "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, "levels-near-price": 300, mag7: 200, "thermal-heatmap": 300,
   "regime-panel": 320, "order-flow": 240, "depth-skew-flow": 240, "odte-tracker": 240, "tracked-signals": 240,
   "ml-accuracy": 220, canary: 140,
   // The Outlook cards: the header's two chip rows; the picture (300 px) with its sentence and title; a list card's
@@ -187,6 +187,8 @@ export const PANELS: readonly PanelMeta[] = [
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
+  // The level book's list (R-W15): it reads no chain of its own, only the reads the other tabs' routes already make.
+  P("levels-near-price", "All levels near price", "market", false, [4, 7], [12, 9], 13, 90, [], "Models", "every set of S&P 500 levels, each with its read time"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
   P("flow-alerts", "Flow alerts", "board", true, [7, 5], [7, 9], 10, 65, [], "Signals", "alerts from the chain reads"),
@@ -455,6 +457,7 @@ export const PRESETS: readonly Preset[] = [
       { key: "gex-heatmap", desktop: [0, 19, 5, 10], tablet: [3, 0, 3, 9], phone: 2 },
       { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 28, 6, 10], phone: 4 },
       { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 38, 6, 10], phone: 5 },
+      { key: "levels-near-price", desktop: [0, 39, 12, 9], tablet: [0, 48, 6, 12], phone: 6 },
     ],
   },
   {

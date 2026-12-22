@@ -67,16 +67,17 @@ export const LEVEL_SETS: Readonly<Record<LevelSetId, LevelSetWords>> = {
   session: { label: "Session set", rule: "the nearest expiry only", recalc: "Read again every minute in the session; the levels are kept while the option data behind them is unchanged." },
   week: { label: "Week set", rule: "the week's last expiry only", recalc: "Read again every minute in the session; the levels are kept while the option data behind them is unchanged." },
   month45: { label: "45-day set", rule: "every expiry within 45 days", recalc: "A ticker's read is kept for up to 5 minutes, SPY's for up to 1 minute, then read again." },
-  expiryMap: { label: "One-expiry map", rule: "one expiry, strikes near the price", recalc: "Worked out again each time the page reads it: every 5 seconds in the session, every 5 minutes when the market is closed." },
-  exposureMap: { label: "Exposure map set", rule: "up to 12 expiries, strikes within 15% of the price", recalc: "Worked out again on every read of the chain." },
+  expiryMap: { label: "Single-expiry set", rule: "one expiry, strikes near the price", recalc: "Worked out again each time the page reads it: every 5 seconds in the session, every 5 minutes when the market is closed." },
+  exposureMap: { label: "12-expiry set", rule: "up to 12 expiries, strikes within 15% of the price", recalc: "Worked out again on every read of the chain." },
   offExchange: { label: "Off-exchange sample", rule: "sampled off-exchange trades, last 30 days", recalc: "Added to whenever the desk reads a quote; the three largest price levels are counted again on every read." },
 };
 
 /** Which rule produced a level's number. A plain name is shared only by levels with the same calculation. */
 export type LevelCalcId =
   | "net-calming-above" | "net-calming-below" | "net-zero" | "pin-near-price"
-  | "call-side-above" | "put-side-below" | "max-pain"
+  | "call-side-above" | "put-side-below" | "max-pain" | "max-pain-expiry"
   | "map-calming-above" | "map-swing-below"
+  | "stacked-readings" | "saved-pin" | "strongest-calming" | "strongest-swing"
   | "band-pin" | "band-exhaust" | "band-accel" | "band-flip"
   | "off-exchange";
 
@@ -92,15 +93,20 @@ export const LEVEL_CALCS: Readonly<Record<LevelCalcId, LevelCalcWords>> = {
   "net-calming-below": { name: "Floor", basis: "largest calming strike below the price" },
   "net-zero": { name: "Turning point", basis: "where modelled hedging changes side" },
   "pin-near-price": { name: "Pin level", basis: "largest calming strike within 1.5% of the price" },
-  "call-side-above": { name: "Heaviest call strike", basis: "most call gamma at or above the price; puts not set against it" },
-  "put-side-below": { name: "Heaviest put strike", basis: "most put gamma below the price; calls not set against it" },
-  "max-pain": { name: "Max pain", basis: "strike where the options counted pay out least" },
-  "map-calming-above": { name: "Largest calming level above", basis: "largest positive net strike at or above the price" },
-  "map-swing-below": { name: "Largest bigger-swing level below", basis: "most negative net strike at or below the price; the opposite kind to a floor" },
-  "band-pin": { name: "PIN band", basis: "band centre within 0.05% of the price; it follows the price" },
+  "call-side-above": { name: "Heaviest call strike", basis: "strike at or above the price with the most call positioning; puts not counted against it" },
+  "put-side-below": { name: "Heaviest put strike", basis: "strike below the price with the most put positioning; calls not counted against it" },
+  "max-pain": { name: "Max pain", basis: "strike where every expiry within 45 days, counted together, pays out least" },
+  "max-pain-expiry": { name: "Expiry max pain", basis: "strike where one expiry's options pay out least" },
+  "map-calming-above": { name: "Calming above", basis: "where hedging calms moves most, at or above the price" },
+  "map-swing-below": { name: "Swing below", basis: "where hedging adds to moves most, at or below the price; the opposite of a floor" },
+  "band-pin": { name: "PIN band", basis: "a band is called PIN only while the price is within 0.05% of its centre" },
   "band-exhaust": { name: "EXHAUST band", basis: "band where hedging does not add to moves" },
   "band-accel": { name: "ACCEL band", basis: "band where hedging adds to moves" },
   "band-flip": { name: "FLIP band", basis: "band at this expiry's turning point" },
+  "stacked-readings": { name: "Stacked level", basis: "price where three or more separate readings land within half a percent" },
+  "saved-pin": { name: "Saved pin", basis: "a pin-kind level kept on the Greek map; fixed prices when no file is saved" },
+  "strongest-calming": { name: "Strongest calming strike", basis: "strike with the largest calming total on the nearest expiry, either side of the price" },
+  "strongest-swing": { name: "Strongest swing strike", basis: "strike that adds to moves most on the nearest expiry, either side of the price" },
   "off-exchange": { name: "Off-exchange level", basis: "price where sampled off-exchange dollars added up most" },
 };
 

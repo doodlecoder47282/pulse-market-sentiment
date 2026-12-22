@@ -12,10 +12,11 @@
 // one-expiry map and its bands, the off-exchange sample, the VIX) into one shape, so a tab that shows a level can read
 // it from one place and the tests can hold every face to the same book. server/levelBook.ts gathers the replies.
 import { etTimeLabel } from "./etTime";
-import { etDate } from "./exchangeCalendar";
+import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { LEVEL_CALCS, LEVEL_SETS, type LevelCalcId, type LevelSetId } from "./levelPlainName";
 import { vixLine } from "./vixLine";
+import { vixShortLine } from "./signalsCompact";
 
 export type LevelSetState = "ok" | "last_session" | "stale" | "not_read";
 
@@ -48,6 +49,9 @@ export interface LevelBookSet {
   state: LevelSetState;
   /** Why the set was not read, or what to know about it (a fund's prices, a last-session copy). */
   reason: string | null;
+  /** False when the set is not built for this ticker at all (the 45-day read for an index, the nearest-expiry map for a
+   *  stock): a list for that ticker leaves the group out, since "not read" would read as a fault. */
+  applies: boolean;
   /** How often the set is worked out again. */
   recalc: string;
   /** The module that computes it, for the Details and Copy for AI. */
@@ -87,6 +91,31 @@ export function levelSetChip(set: LevelSetId, takenAtMs: number | null | undefin
   return `${label} · ${t}, ${fullDate(etDate(ms))}`;
 }
 
+/**
+ * A read's state as the clock makes it: a read marked current whose data is from an earlier Eastern day, or from a
+ * session that has since closed, is the last session's and is not drawn in the "current" tone.
+ */
+export function setStateAt(state: LevelSetState, takenAtMs: number | null | undefined, nowMs: number): LevelSetState {
+  if (state !== "ok" || takenAtMs == null || !Number.isFinite(takenAtMs)) return state;
+  const at = takenAtMs < 1e12 ? takenAtMs * 1000 : takenAtMs, day = etDate(nowMs), close = sessionCloseMs(day);
+  return etDate(at) !== day || close == null || nowMs >= close ? "last_session" : "ok";
+}
+
+/** What the chip opens (the definition sheet): the set, when it was read, what it counts and how often it is redone. */
+export interface LevelSetSheet { title: string; when: string; counts: string; state: string | null; recalc: string }
+export function levelSetSheet(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null): LevelSetSheet {
+  const w = LEVEL_SETS[set];
+  const chip = levelSetChip(set, takenAtMs, state);
+  const when = chip.slice(w.label.length + 3);
+  return {
+    title: w.label,
+    when: when === "not read" ? "Not read" : `Read ${when}`,
+    counts: `These levels count ${w.rule}${expiry ? ` (expiry ${fullDate(expiry)})` : ""}. A level with the same name under another set counts other expiries, so its number can differ.`,
+    state: state === "last_session" ? "This is the last session's read." : state === "stale" ? "This read is not current: the last refresh failed." : state === "not_read" || when === "not read" ? `Not read${reason ? `: ${reason}` : ""}.` : null,
+    recalc: w.recalc,
+  };
+}
+
 /** The chip's tap text: what the set counts, its state and how often it is worked out again. */
 export function levelSetChipTitle(set: LevelSetId, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null): string {
   const w = LEVEL_SETS[set];
@@ -96,7 +125,7 @@ export function levelSetChipTitle(set: LevelSetId, state: LevelSetState = "ok", 
 
 /** The level bands card (owner review, December 20, 2026, R-W13: "when was the pin set, how often are bands recalculated"). */
 export const BANDS_RECALC = `The bands are not saved levels. ${LEVEL_SETS.expiryMap.recalc} The time on the chip is when the option data behind this read was produced.`;
-export const BANDS_PIN_NOTE = "The PIN band is never set once and kept: on each read it is whichever band's centre sits within 0.05% of the price, so it moves with the price. It is not the pin level on the Signals card, which is one strike of the Session set.";
+export const BANDS_PIN_NOTE = "No band is set as the pin and kept. A band is called PIN only while the price is within 0.05% of its centre; when the price moves off it, the same band is named EXHAUST again. It is not the pin level on the Signals card, which is one strike of the Session set.";
 
 // ── Composing the book from the replies the tabs read ─────────────────────────────────────────────────────────────
 
@@ -181,14 +210,17 @@ function level(calc: LevelCalcId, value: number | null | undefined, spot: number
   return [{ calc, name: n > 0 ? `${w.name} ${n}` : w.name, value, basis: w.basis, awayPct: away(value, spot) }];
 }
 
-function emptySet(set: LevelSetId, symbol: string, source: string, reason: string): LevelBookSet {
+function emptySet(set: LevelSetId, symbol: string, source: string, reason: string, applies = true): LevelBookSet {
   const w = LEVEL_SETS[set];
-  return { set, label: w.label, symbol, rule: w.rule, expiry: null, spot: null, takenAtMs: null, state: "not_read", reason, recalc: w.recalc, source, levels: [] };
+  return { set, label: w.label, symbol, rule: w.rule, expiry: null, spot: null, takenAtMs: null, state: "not_read", reason, applies, recalc: w.recalc, source, levels: [] };
 }
 
-function sharedSet(set: "session" | "week", symbol: string, r: Read<SharedLevelsLike>): LevelBookSet {
+const isIndex = (symbol: string) => symbol === "$SPX";
+
+function sharedSet(set: "session" | "week", symbol: string, r: Read<SharedLevelsLike>, nowMs: number): LevelBookSet {
   const source = "server/sharedLevels.ts (shared/odteMap.ts)";
   const s = r.data;
+  if (!isIndex(symbol)) return emptySet(set, symbol, source, "the nearest-expiry map is built for the S&P 500 index only", false);
   if (!s) return emptySet(set, symbol, source, r.reason ?? "the option map was not read");
   const spot = fin(s.spot) ? s.spot : null;
   const w = LEVEL_SETS[set];
@@ -200,19 +232,22 @@ function sharedSet(set: "session" | "week", symbol: string, r: Read<SharedLevels
   ];
   return {
     set, label: w.label, symbol, rule: w.rule, expiry: s.expiry, spot, takenAtMs: ms(s.readAtMs),
-    state: s.lastSession ? "last_session" : s.stale ? "stale" : "ok",
-    reason: levels.length ? null : "the map names no level on this expiry right now", recalc: w.recalc, source, levels,
+    state: setStateAt(s.lastSession ? "last_session" : s.stale ? "stale" : "ok", ms(s.readAtMs), nowMs),
+    reason: levels.length ? null : "the map names no level on this expiry right now", applies: true, recalc: w.recalc, source, levels,
   };
 }
 
-function chartSet(symbol: string, r: Read<ChartLevelsLike>): LevelBookSet {
+function chartSet(symbol: string, r: Read<ChartLevelsLike>, nowMs: number): LevelBookSet {
   const source = "server/gammaProfile.ts (GET /api/gamma-levels)";
   const c = r.data;
+  // The 45-day read is the ticker's own chain; it is not built for the index (shared/chartLevels.ts), whose 45-day
+  // levels are SPY's, in SPY prices, on SPY's own book.
+  if (isIndex(symbol)) return emptySet("month45", symbol, source, "not built for the index: the 45-day read is SPY's, in SPY prices", false);
   if (!c || !c.supported || !c.levels) return emptySet("month45", c?.symbol ?? symbol, source, c?.reason ?? r.reason ?? "no option-chain levels were returned for this ticker");
   const w = LEVEL_SETS.month45;
   const spot = fin(c.spot) ? c.spot : null;
   return {
-    set: "month45", label: w.label, symbol: c.symbol, rule: w.rule, expiry: null, spot, takenAtMs: ms(c.asOf ?? null), state: "ok", reason: null, recalc: w.recalc, source,
+    set: "month45", label: w.label, symbol: c.symbol, rule: w.rule, expiry: null, spot, takenAtMs: ms(c.asOf ?? null), state: setStateAt("ok", ms(c.asOf ?? null), nowMs), reason: null, applies: true, recalc: w.recalc, source,
     levels: [
       ...level("call-side-above", c.levels.callWall, spot),
       ...level("net-zero", c.levels.zeroGamma, spot),
@@ -224,7 +259,7 @@ function chartSet(symbol: string, r: Read<ChartLevelsLike>): LevelBookSet {
 
 const BAND_CALC: Record<BandLike["role"], LevelCalcId> = { pin: "band-pin", "exhaust-high": "band-exhaust", "exhaust-low": "band-exhaust", accelerant: "band-accel", flip: "band-flip" };
 
-function heatSet(symbol: string, r: Read<HeatLike>): LevelBookSet {
+function heatSet(symbol: string, r: Read<HeatLike>, nowMs: number): LevelBookSet {
   const source = "server/heatseeker.ts (GET /api/heatseeker)";
   const h = r.data;
   if (!h || h.dataState === "unavailable" || !fin(h.spot)) return emptySet("expiryMap", symbol, source, h?.reason ?? r.reason ?? "the one-expiry map was not read");
@@ -241,7 +276,7 @@ function heatSet(symbol: string, r: Read<HeatLike>): LevelBookSet {
   });
   return {
     set: "expiryMap", label: w.label, symbol: h.symbol ?? symbol, rule: w.rule, expiry: h.expiry || null, spot, takenAtMs: ms(h.chainAsOfMs ?? null) ?? ms(h.asOf ?? null),
-    state: h.chainLastSession ? "last_session" : h.chainStale ? "stale" : "ok", reason: null, recalc: w.recalc, source,
+    state: setStateAt(h.chainLastSession ? "last_session" : h.chainStale ? "stale" : "ok", ms(h.chainAsOfMs ?? null) ?? ms(h.asOf ?? null), nowMs), reason: null, applies: true, recalc: w.recalc, source,
     levels: [
       ...level("map-calming-above", h.totals?.callWall, spot),
       // On the Session or Week set's own expiry the map shows that set's turning point (server/sharedLevels.ts), so
@@ -262,7 +297,7 @@ function offExchangeSet(symbol: string, r: Read<OffExchangeLike>): LevelBookSet 
   return {
     set: "offExchange", label: w.label, symbol: o.symbol, rule: w.rule, expiry: null, spot: null, takenAtMs: ms(o.sample.lastMs), state: "ok",
     reason: sameTicker ? null : `${o.symbol} prices: an index has no off-exchange trades of its own, so these are its fund's and are not converted.`,
-    recalc: w.recalc, source,
+    applies: true, recalc: w.recalc, source,
     levels: o.levels.flatMap((l, i) => level("off-exchange", l.price, null, o.levels.length > 1 ? i + 1 : 0)),
   };
 }
@@ -278,7 +313,7 @@ function bookVix(r: Read<VixLike>): BookVix {
 export function composeLevelBook(i: LevelBookInputs): LevelBook {
   return {
     symbol: i.symbol, nowMs: i.nowMs,
-    sets: [sharedSet("session", i.symbol, i.session), sharedSet("week", i.symbol, i.week), chartSet(i.symbol, i.chart), heatSet(i.symbol, i.heat), offExchangeSet(i.symbol, i.offExchange)],
+    sets: [sharedSet("session", i.symbol, i.session, i.nowMs), sharedSet("week", i.symbol, i.week, i.nowMs), chartSet(i.symbol, i.chart, i.nowMs), heatSet(i.symbol, i.heat, i.nowMs), offExchangeSet(i.symbol, i.offExchange)],
     vix: bookVix(i.vix),
   };
 }
@@ -299,25 +334,23 @@ export const NEAR_PRICE_PCT = 3;
  * averaged or converted between sets or tickers.
  */
 export function levelsNearPrice(b: LevelBook, maxPct: number = NEAR_PRICE_PCT): NearGroup[] {
-  return b.sets.map((s) => ({
+  return b.sets.filter((s) => s.applies).map((s) => ({
     set: s.set, chip: levelSetChip(s.set, s.takenAtMs, s.state), chipTitle: levelSetChipTitle(s.set, s.state, s.reason, s.expiry), takenAtMs: s.takenAtMs, expiry: s.expiry, symbol: s.symbol, state: s.state, reason: s.reason,
     rows: s.levels.filter((l) => l.awayPct == null || Math.abs(l.awayPct) <= maxPct).sort((x, y) => y.value - x.value).map((l) => ({ set: s.set, name: l.name, value: l.value, awayPct: l.awayPct, basis: l.basis })),
   }));
 }
 
-/** The VIX condition in one short line for a card's face; the whole sentence is BookVix.sentence, in the Details. */
+/** The VIX condition in one short line for a card's face, in the Signals VIX line's own words (shared/signalsCompact.ts). */
 export function vixFace(v: BookVix): string {
-  const f = (n: number) => n.toFixed(2);
   if (v.state === "not_read" || v.vix == null) return "VIX not read";
-  if (v.state === "ok" && v.low != null && v.high != null) return `VIX ${f(v.vix)} · one-day range ${f(v.low)} to ${f(v.high)}`;
-  return `VIX ${f(v.vix)} · range not read`;
+  return vixShortLine({ state: v.state, vix: v.vix, move: null, low: v.low, high: v.high, sentence: v.sentence });
 }
 
 export const NEAR_TITLE = "All levels near price";
 /** Every word on the list's face outside its number rows, for the 40-word budget (tested over every state). */
 export function levelsNearFaceText(b: LevelBook): string {
   const index = b.symbol === "$SPX";
-  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
+  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.filter((s) => s.applies).map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
 }
 
 // ── Agreement: one name, one number ───────────────────────────────────────────────────────────────────────────────
@@ -357,4 +390,34 @@ export function levelConflicts(shown: readonly ShownLevel[], tolerance = 0.005):
 /** Every level in the book as a shown level, for the agreement check. */
 export function bookShown(b: LevelBook, where = "the level book"): ShownLevel[] {
   return b.sets.flatMap((s) => s.levels.map((l) => ({ where, symbol: s.symbol, set: s.set, calc: l.calc, name: l.name, value: l.value, takenAtMs: s.takenAtMs })));
+}
+
+// ── A tab's own level against the book ────────────────────────────────────────────────────────────────────────────
+
+/** One level as a tab's own reply carries it, with that reply's read time. */
+export interface TabLevel extends ShownLevel { takenAtMs: number | null }
+export type TabVerdict = "same" | "other_read" | "not_in_book" | "not_on_tab" | "differs";
+
+/**
+ * A tab's level held to the book's level of the same set and calculation.
+ *   same: one number. differs: one set, one read time, two numbers (a fault).
+ *   other_read: two numbers from two read times of one calculation, each time named (the Models view's 10:00 AM ET
+ *   lock against the map Signals keeps reading is this, and is said, not passed over).
+ *   not_in_book / not_on_tab: one side names the level and the other does not, at one read time a fault too.
+ */
+export function compareToBook(b: LevelBook, t: TabLevel, tolerance = 0.005): { verdict: TabVerdict; fault: boolean; line: string } {
+  const s = b.sets.find((x) => x.set === t.set && x.symbol.replace(/^\$/, "") === t.symbol.replace(/^\$/, ""));
+  const l = s?.levels.find((x) => x.calc === t.calc) ?? null;
+  const when = (ms: number | null | undefined) => levelSetChip(t.set, ms ?? null).slice(LEVEL_SETS[t.set].label.length + 3);
+  const sameRead = s?.takenAtMs != null && t.takenAtMs != null && Math.abs(s.takenAtMs - t.takenAtMs) < 1000;
+  const head = `${t.where}: ${t.name} (${LEVEL_SETS[t.set].label}, ${t.symbol})`;
+  if (l && t.value != null && Math.abs(l.value - t.value) <= tolerance) return { verdict: "same", fault: false, line: `${head} ${t.value}, as the book` };
+  const times = `the tab read ${when(t.takenAtMs)}, the book ${when(s?.takenAtMs)}`;
+  if (!l && t.value == null) return { verdict: "same", fault: false, line: `${head} named by neither` };
+  if (t.value != null && (!s || s.state === "not_read")) return { verdict: "not_in_book", fault: true, line: `${head} is ${t.value} on the tab and the book did not read that set${s?.reason ? ` (${s.reason})` : ""}` };
+  if (l && t.value != null) return sameRead
+    ? { verdict: "differs", fault: true, line: `${head} is ${t.value} on the tab and ${l.value} in the book at one read time (${when(t.takenAtMs)})` }
+    : { verdict: "other_read", fault: false, line: `${head} is ${t.value} on the tab and ${l.value} in the book: two reads (${times})` };
+  const v: TabVerdict = l ? "not_on_tab" : "not_in_book";
+  return { verdict: sameRead ? v : "other_read", fault: sameRead, line: `${head} is ${t.value ?? "not named"} on the tab and ${l?.value ?? "not named"} in the book${sameRead ? ` at one read time (${when(t.takenAtMs)})` : `: two reads (${times})`}` };
 }
