@@ -269,8 +269,20 @@ export function dayMoves(sessions: readonly string[], terms: ReadonlyArray<{ exp
 
 const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up", bear: "down", mixed: "mixed", insufficient: "not_read" };
 
+/** Why a grid that cannot place the middle half of closes gives no odds (its first six words fit a face). */
+export const GRID_NARROW_WHY = "the option grid is too narrow to hold half of the closes";
+/**
+ * The view's grid, only when it reaches the middle half of the closes. A narrower one (seen on the sample's 3 Months:
+ * 43% below 7,101 beside a priced move of 7,007 to 7,885) has most of its mass past its own strikes, so its odds
+ * contradict the priced move: they are not read, with why, on every card and the image, as the Game plan already says.
+ */
+export function gridChecked<T extends { cdf: { expiry: string | null; points: CdfPoint[] } | null; oddsWhy: string | null }>(i: T): T {
+  return i.cdf?.points?.length && !centralBand(i.cdf.points, 0.5) ? { ...i, cdf: null, oddsWhy: GRID_NARROW_WHY } : i;
+}
+
 /** The board from its inputs. Pure. */
-export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
+export function buildWeekBoard(given: WeekBoardInputs): WeekBoard {
+  const i = gridChecked(given);
   const p = i.plan;
   const modelWhy = i.staleWeek ? staleWeekWhy(i.staleWeek) : null;
   const mondayIso = p.window.key.replace(/^weekly:/, "");

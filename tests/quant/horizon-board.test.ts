@@ -129,7 +129,7 @@ test("0DTE: price against the plan's levels, today's own priced move, VIX1D, the
   assert.ok(f.trend.rows.map((r) => r[0].t).join(",") === "60 min,15 min,5 min,Day");
   assert.ok(f.periods.cards.length >= 3 && f.periods.cards.length <= 7);
   assert.match(f.periods.sub, /^Heuristic dealer overlay, untested; not a forecast$/);
-  assert.ok(f.levels.notes.some((n) => /^Levels from the opening re-read/.test(n)));
+  assert.ok(f.levels.notes.some((n) => /^Opening re-read/.test(n)));
   // Not read, with the reason, when the path is not built.
   const nb = buildHorizonBoard(inputs("daily", MON_1030, { path: { state: "not_read", reason: "Heatseeker's 0DTE map was not built (the option chain was not read)", asOfMs: null, value: [], basis: null }, vix1d: { value: null, asOfMs: null, reason: "Schwab returned no $VIX1D quote" } }));
   const g = horizonFaces(nb);
@@ -493,4 +493,39 @@ test("the share picture's clip mark steps clear of the path ends and band labels
   // Every picture in both formats is checked for it by the scan's one judge (W6 the week, W10 the other three).
   const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
   assert.ok(scan.includes('bad.push(`clip mark "${m.text}" covers "${t.text}"`)'));
+});
+
+test("the levels card stays at most 40 words with its longest names and every note; the Details keep what gives way", () => {
+  for (const h of BOARD_HORIZONS) for (const inCharge of [true, false]) for (const state of ["closed", "last_session"] as const) {
+    const b = buildHorizonBoard({ ...inputs(h), sample: true });
+    b.state = state;
+    b.levels.rows = ["Hold line", "Ceiling", "Prior-month volume area high", "Pre-market volume area low", "Floor", "Month R2"].map((name, k) => ({ ...b.levels.rows[0], name, price: 7543 - k * 20 }));
+    b.levels.holdSide = "above"; b.levels.holdPlace = "above ceiling";
+    if (h === "daily") b.levels.opening = { state: "rereading", inCharge, readAtMs: b.nowMs, lockedAtMs: inCharge ? b.nowMs : null, reason: null };
+    const f = horizonFaces(b).levels;
+    assert.ok(faceWords(f) + 1 <= CARD_WORD_BUDGET, `${h}: ${faceWords(f)} words: ${faceStrings(f).join(" | ")}`);
+    const d = horizonDetails(b)[cardId(h, "levels")].join(" ");
+    assert.match(d, /sits above the price/); assert.match(d, /sits above the ceiling/);
+  }
+  // The usual names keep both notes that matter: where the levels come from and the hold line's place.
+  const b = buildHorizonBoard({ ...inputs("daily"), sample: true }); b.state = "closed";
+  b.levels.rows = ["Hold line", "Ceiling", "Faster above", "Prior-day low", "Floor"].map((name, k) => ({ ...b.levels.rows[0], name, price: 7543 - k * 20 }));
+  b.levels.holdSide = "above"; b.levels.holdPlace = "above ceiling"; b.levels.opening = { state: "pre", inCharge: false, readAtMs: null, lockedAtMs: null, reason: null };
+  assert.deepEqual(horizonFaces(b).levels.notes, ["Pre-market map; re-read from 9:35 AM ET", "Hold line above ceiling, as read"]);
+});
+
+test("a grid that cannot place the middle half of closes gives no odds anywhere, and says why (seen on the sample's 3 Months)", async () => {
+  const { GRID_NARROW_WHY } = await import("../../shared/weekBoard");
+  const i = inputs("quarterly");
+  const points = [{ k: 7100, p: 0.43 }, { k: 7421, p: 0.58 }, { k: 7622, p: 0.71 }];
+  const b = buildHorizonBoard({ ...i, cdf: { expiry: i.cdf!.expiry, points } });
+  assert.equal(b.levels.oddsWhy, GRID_NARROW_WHY);
+  assert.ok(b.levels.rows.length >= 3 && b.levels.rows.every((r) => r.odds == null));
+  assert.equal(b.range.bands.length, 0);
+  assert.ok(b.periods.cards.every((c) => c.read?.chop?.odds == null));
+  assert.equal(horizonFaces(b).levels.sub, "Odds not read: the option grid is too narrow");
+  assert.ok(horizonImageSpec(b).chart!.stepBand, "the priced move is drawn instead");
+  assert.equal(horizonBannedWord(b), null);
+  // A grid that reaches it is read as before.
+  assert.equal(buildHorizonBoard(i).levels.oddsWhy, null);
 });

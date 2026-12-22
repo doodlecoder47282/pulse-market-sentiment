@@ -31,7 +31,7 @@ import { monthlyTargetAt } from "./monthlyRoll";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { boxLabel, legLabel, longDate, type PriceRegimes } from "./priceRegimes";
 import {
-  WEEK_RANGE_COVERAGES, cleanWhy, eventName, eventTime, faceStrings, houseLevelName, houseWords, levelOdds, planReadLevels, planRoutesOf,
+  WEEK_FACE_WORDS, WEEK_RANGE_COVERAGES, cleanWhy, eventName, eventTime, faceStrings, faceWords, gridChecked, houseLevelName, houseWords, levelOdds, planReadLevels, planRoutesOf,
   readWhenYear, shortWhy, type Cell, type EventIn, type ExpiryIn, type Face, type Part, type StackIn, type Tone,
 } from "./weekBoard";
 import {
@@ -223,7 +223,8 @@ const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up
 export const planRoutes = planRoutesOf;
 
 /** The board from its inputs. Pure. */
-export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
+export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
+  const i = gridChecked(given);
   const h = i.horizon, p = i.plan;
   const spot = fin(p.spot) ? p.spot : null;
   const startIso = p.window.startIso, endIso = p.window.endIso;
@@ -450,15 +451,19 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
   });
 
   const L = b.levels;
-  const openNote = h === "daily" && L.opening ? (L.opening.inCharge ? `Levels from the opening re-read${L.opening.lockedAtMs ? `, locked ${etTimeLabel(L.opening.lockedAtMs)}` : ""}` : "Levels from the pre-market map; re-read from 9:35 AM ET") : null;
+  // Where today's levels come from, then the hold line's place, then its side of the price.
+  const openNote = h === "daily" && L.opening ? (L.opening.inCharge ? `Opening re-read${L.opening.lockedAtMs ? `, locked ${etTimeLabel(L.opening.lockedAtMs)}` : ""}` : "Pre-market map; re-read from 9:35 AM ET") : null;
   const levels = dead ? face(id("levels"), T.levels, { chips, notRead: dead }) : face(id("levels"), T.levels, {
     chips,
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.slice(0, h === "daily" ? 5 : 6).map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
-    notes: [...(L.rows.length ? [] : ["No level read"]), ...(L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace}, as read`] : []), ...(openNote ? [openNote] : [])],
+    notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace}, as read`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
     odds: L.oddsWhy || !L.rows.some((r) => r.odds != null) ? null : { basis: "option-priced", expiry: L.expiry },
   });
 
+  // At most WEEK_FACE_WORDS words with the closed Details row, whatever the levels are called: the last note gives way
+  // first (the Details keep every one).
+  while (levels.notes.length && faceWords(levels) + 1 > WEEK_FACE_WORDS) levels.notes = levels.notes.slice(0, -1);
   const R = b.range;
   const range = dead ? face(id("range"), T.range, { chips, notRead: dead }) : face(id("range"), T.range, {
     chips,
