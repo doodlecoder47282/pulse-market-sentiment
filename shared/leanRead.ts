@@ -15,7 +15,7 @@ export interface LeanRead {
   kind: LeanKind;
   /** The large word on the card. */
   headline: string;
-  /** One line under it: why it reads this way on this ticker. At most 30 words in every state. */
+  /** One line under it: why it reads this way on this ticker. At most 30 words and 110 characters in every state. */
   why: string;
 }
 
@@ -24,16 +24,16 @@ export function leanRead(i: { ticker: string; composite: number; scored: number 
   // Older servers do not send the counts: a score of exactly 0 is then all that is known.
   if (scored === 0 || (scored == null && i.composite === 0)) {
     const why = i.newsRead === false
-      ? `Not read: headlines for ${i.ticker} were not read, so there is no tone to score. This is missing data, not a neutral market.`
+      ? `Not read: headlines for ${i.ticker} were not read, so no tone was scored. Missing data, not a neutral market.`
       : all != null && all > 0
-        ? `Not read: none of the ${all} headline${all === 1 ? "" : "s"} for ${i.ticker} was scored up or down (n=0 scored). Missing data, not a neutral market.`
-        : `Not read: no headline for ${i.ticker} was scored up or down (n=0). This is missing data, not a neutral market.`;
+        ? `Not read: none of ${all} ${i.ticker} headline${all === 1 ? "" : "s"} scored up or down (n=0). Missing data, not a neutral market.`
+        : `Not read: no ${i.ticker} headline was scored up or down (n=0). Missing data, not a neutral market.`;
     return { kind: "no_read", headline: "NO READ", why };
   }
   const n = scored != null ? ` (n=${scored} scored headline${scored === 1 ? "" : "s"})` : "";
   if (i.composite >= LEAN_LINE) return { kind: "up", headline: "LEANS UP", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
   if (i.composite <= -LEAN_LINE) return { kind: "down", headline: "LEANS DOWN", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
-  return { kind: "neutral", headline: "NEUTRAL", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line either way, so the up and down headlines about balance. The line is hand-set.` };
+  return { kind: "neutral", headline: "NEUTRAL", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line, so up and down headlines about balance.` };
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;

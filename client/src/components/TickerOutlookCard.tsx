@@ -444,7 +444,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
             {v && (
               <p
-                className="mt-2 max-w-2xl text-sm font-medium leading-snug text-foreground/90"
+                className="mt-2 max-w-3xl text-sm font-medium leading-snug text-foreground/90"
                 data-testid="text-plain-thesis"
               >
                 {lr && lr.kind !== "up" && lr.kind !== "down" ? lr.why : plainEnglishThesis(v, ticker, cal.data)}

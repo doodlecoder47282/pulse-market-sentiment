@@ -47,7 +47,7 @@ test("no headline scored is NO READ, never NEUTRAL 0; a balanced score says why;
   const none = leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 0 });
   assert.equal(none.headline, "NO READ");
   assert.match(none.why, /missing data, not a neutral market/i);
-  assert.match(leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 4 }).why, /none of the 4 headlines for NVDA was scored up or down \(n=0 scored\)/);
+  assert.match(leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 4 }).why, /none of 4 NVDA headlines scored up or down \(n=0\)/);
   assert.match(leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 0, newsRead: false }).why, /headlines for NVDA were not read/);
   const bal = leanRead({ ticker: "NVDA", composite: 0, scored: 4, headlines: 6 });
   assert.equal(bal.headline, "NEUTRAL", "scored and netted to 0 is a real neutral");
@@ -60,6 +60,7 @@ test("no headline scored is NO READ, never NEUTRAL 0; a balanced score says why;
   for (const c of [-60, -25, -3, 0, 12, 25, 50]) for (const scored of [0, 1, 7, undefined]) for (const headlines of [0, 1, 12]) for (const newsRead of [true, false]) {
     const r = leanRead({ ticker: "GOOGL", composite: c, scored, headlines, newsRead });
     assert.ok(wordCount(r.why) <= 30, `${wordCount(r.why)} words: ${r.why}`);
+    assert.ok(r.why.length <= 110, `${r.why.length} characters (the wide tier's line limit is 112): ${r.why}`);
     assert.ok(!hasBannedWord(r.why) && !hasBannedWord(r.headline), r.why);
   }
   for (const l of LEAN_HOW) assert.ok(!hasBannedWord(l), l);
