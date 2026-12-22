@@ -520,6 +520,8 @@ jobs:
                 && (j.strikes || []).every((s) => Math.abs(s.gexPt - Math.round(s.gexPct / (j.spot / 100))) <= 1);
               console.log((ok ? "PASS" : "FAIL") + " 0DTE map: state " + j.dataState + ", spot " + j.spot + ", " + (j.strikes || []).length + " strikes, labels " + labelled.join("/") + ", straddle " + (j.range && j.range.straddle) + ", band " + JSON.stringify(j.band && [j.band.low, j.band.high]) + ", zones " + j.zones + ", ledger " + (j.ledger && j.ledger.why));
             '
+            # The level book against the tabs' own reads, at one instant (owner review 2026-12-20, R-X1): one name, one number.
+            node --experimental-transform-types --no-warnings --import ./tests/quant/loader/register.mjs tests/ux/level-agreement.mjs "$B" || echo "FAIL level book agreement: the check did not run"
             # Decision-support block from the live /api/models odds (the route used to throw ReferenceError: formatDecisionBlock was never imported).
             dcode=$(curl -s -o rep/demo/decision.json -m 60 -w '%{http_code}' "$B/api/decision-support")
             node -e '

@@ -1,4 +1,6 @@
 import { SlowNote } from "@/components/ui/panel-skeleton";
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelSetChip, BANDS_PIN_NOTE, BANDS_RECALC, type LevelSetState } from "@shared/levelBook";
 import { expiryQuickPicks } from "@shared/opexDay";
 import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
@@ -539,8 +541,11 @@ const BAND_STYLE: Record<PivotBand["role"], { chip: string; label: string; bar: 
 };
 
 /** The bands' explanations, one source for the card's Details and the tab's AI text (wording only). */
-function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degraded?: boolean): string[] {
+function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degraded?: boolean, takenAtMs?: number | null): string[] {
   return cleanLines([
+    // When the pin was set and how often the bands are worked out (owner review, December 20, 2026, R-W13).
+    `${levelSetChip("expiryMap", takenAtMs, takenAtMs != null ? "ok" : "not_read")}. ${BANDS_RECALC}`,
+    bands.some((b) => b.role === "pin") && BANDS_PIN_NOTE,
     `${dte === 0 ? "0DTE" : `${dte}DTE`} · ${expiry} — weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.`,
     degraded && "greeks and OI are offline (feed idle) — these bands are volume-only estimates. full precision returns when the chain is live.",
     "Each row: the band's kind, its centre, its low to high edge, its distance from the price, its strength out of 100 (the bar) and its freshness.",
@@ -548,7 +553,7 @@ function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degra
   ]);
 }
 
-function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: PivotBand[]; spot: number; expiry: string; dte: number; degraded?: boolean }) {
+function PivotBandsLadder({ bands, spot, expiry, dte, degraded, takenAtMs, state }: { bands: PivotBand[]; spot: number; expiry: string; dte: number; degraded?: boolean; takenAtMs?: number | null; state?: LevelSetState }) {
   if (!bands.length) return null;
   // Insert the spot marker between the bands above and below current price.
   const rows: Array<{ type: "band"; band: PivotBand } | { type: "spot" }> = [];
@@ -573,6 +578,8 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] font-normal text-amber-300" data-testid="pivot-bands-degraded">volume-only</span>
           )}
           <EdgeInfo id="pivot-bands" />
+          {/* Which set these bands belong to and when it was taken (owner review 2026-12-20, R-X1 and R-W13). */}
+          <LevelSetChip set="expiryMap" takenAtMs={takenAtMs} state={state} expiry={expiry} className="font-sans" testId="pivot-bands-set-chip" />
         </CardTitle>
       </CardHeader>
       {/* From 1920 px the bands are tiles three across (four from 2560 px), read left to right from the highest, with
@@ -609,7 +616,7 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             </div>
           ),
         )}
-        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded)} className="pt-2 wide:col-span-full" />
+        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded, takenAtMs)} className="pt-2 wide:col-span-full" />
       </CardContent>
     </Card>
   );
@@ -1073,7 +1080,9 @@ function BandsBody({ m }: { m: HeatMap }) {
   const { pivotBands, spot, expiry, dte, symbol, tickTime, chainDead } = m;
   const { whole } = useHeat();
   // The cards in the closed sections register from their own bodies, so the AI text has them even while closed.
-  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead) : [];
+  const takenAtMs: number | null = (m.data as any).chainAsOfMs ?? null;
+  const setState: LevelSetState = (m.data as any).chainLastSession ? "last_session" : (m.data as any).chainStale ? "stale" : "ok";
+  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead, takenAtMs) : [];
   // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
   const bandName = (b: PivotBand | undefined) => (b ? `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)}` : "none");
   useAiCard(pivotBands.length ? {
@@ -1086,14 +1095,14 @@ function BandsBody({ m }: { m: HeatMap }) {
 
   if (!whole) {
     return pivotBands.length > 0
-      ? <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+      ? <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} takenAtMs={takenAtMs} state={setState} />
       : <p className="px-1 text-[13px] text-muted-foreground" data-testid="heat-bands-none">No level bands on this read.</p>;
   }
   return (
     <>
       {pivotBands.length > 0 && (
         <QuickDetails id="heat-levels" startClosed label="level bands">
-          <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+          <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} takenAtMs={takenAtMs} state={setState} />
         </QuickDetails>
       )}
     </>

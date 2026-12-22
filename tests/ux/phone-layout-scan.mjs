@@ -4961,6 +4961,9 @@ function w3Measure(anchors) {
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
+  const gb = document.querySelector('[data-testid="gamma-context-banner"]');
+  boxes.__banner = gb ? { height: Math.round(gb.getBoundingClientRect().height), chip: !!gb.querySelector('[data-testid="gamma-banner-set-chip"]') } : null;
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
@@ -5053,7 +5056,11 @@ function w3Compare(h, bs, width) {
       const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
       // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
       const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // The level banner gained one row, its set chip (R-X1): a wider gap passes only when it equals the banner's own
+      // growth, the growth is that one row (at most 36 px) and the chip is drawn on head and not on the base build.
+      const bannerGrew = h.__banner && bs.__banner ? h.__banner.height - bs.__banner.height : 0;
+      const chipRowOnly = k === "chart" && h.__banner?.chip === true && bs.__banner?.chip === false && bannerGrew > 0 && bannerGrew <= 36 && Math.abs((gh - gb) - bannerGrew) <= 3;
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }

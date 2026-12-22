@@ -4045,3 +4045,17 @@ sections 5.1 and 10).
   W5, W7 and W8 do not compare boxes at 1920 px with a base build from before the wide tier.
 - Next step: the owner looks at one Customize tab on the widest monitor to hand and on the iPad, and says which
   cards belong side by side.
+
+## 2026-12-21: the level book (owner review R-X1), first step
+
+Done: docs/LEVEL_SOURCES.md (every level each tab shows, its calculation, set and read time, and a verdict per pair);
+one naming table (shared/levelPlainName.ts LEVEL_CALCS and LEVEL_SETS); the level book (shared/levelBook.ts,
+server/levelBook.ts, GET /api/level-book); one set chip (client/src/components/levels/LevelSetChip.tsx) on the Signals
+Today card, the Chart level banner and the Workspace level bands; the bands card says when it was read and how often
+bands are worked out (R-W13); the Workspace Game plan 0DTE panel lists all levels near the price from the book (R-W15).
+No formula changed; no formula defect was found. Evidence: tests/quant/level-book.test.ts and, on the sample edition
+in CI, tests/ux/level-agreement.mjs. Not verified: anything live (the site is down).
+Known risk: eleven places still print a name that disagrees with the table; each is a row in shared/levelFaces.ts
+with the exact change, held by the test. Owner decisions open: R-D7 (which calculation is "floor" and "ceiling"),
+R-D8 (band names), and whether "Magnet" stays beside "pin level".
+Next step: close the open rows in shared/levelFaces.ts, Chart first, once feat/chart-review-items and #382 are merged.
