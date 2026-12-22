@@ -394,7 +394,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       <button
         onClick={() => setExpanded((x) => !x)}
         className={`relative w-full bg-gradient-to-br ${dirGradient(dir)} p-4 text-left transition-colors hover:bg-opacity-90`}
-        data-testid="button-toggle-outlook"
+        data-testid="button-toggle-outlook" data-ws-fold="" aria-expanded={expanded}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -652,7 +652,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   detailed thesis
                 </div>
-                <div className="mt-0.5 text-foreground" data-testid="text-thesis">
+                <div className="mt-0.5 text-foreground 3xl:max-w-[66ch]" data-testid="text-thesis">
                   {v.thesis}
                 </div>
                 <div className="mt-1.5 text-muted-foreground" data-testid="text-counter">
@@ -810,7 +810,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </div>
                   <ul className="space-y-1">
                     {q.data.alpha.social.topPosts.slice(0, 3).map((p, i) => (
-                      <li key={i} className="text-xs" data-testid={`social-post-${i}`}>
+                      <li key={i} className="text-xs 3xl:max-w-[600px]" data-testid={`social-post-${i}`}>
                         <div className="flex items-start gap-1.5">
                           <span
                             className={`shrink-0 rounded border border-border/40 px-1 py-0 font-mono text-[11px] uppercase tracking-wider ${
@@ -823,7 +823,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           >
                             {p.source}
                           </span>
-                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90">{p.text}</span>
+                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90 3xl:max-w-[560px]">{p.text}</span>
                         </div>
                       </li>
                     ))}
@@ -834,13 +834,15 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
               {/* Option levels by horizon (R-C6), over the pivot magnets whose "45-day" levels are the 1 month set. */}
               <LevelHorizons ticker={ticker} />
 
-              {/* Pivot magnet ladder */}
+              {/* Pivot magnet ladder, and the triggers beside it from 1920 px (review of #380: across the whole card a
+                  level's figure stood about 1,000 px from its name; the ladder keeps 640 px). */}
+              <div className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-3 3xl:space-y-0">
               {sortedPivots.length > 0 && (
                 <div className="rounded border border-border/40 bg-muted/10 p-2">
                   <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     pivot magnets · top {sortedPivots.length}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 3xl:max-w-[640px]">
                     {sortedPivots.map((l, i) => (
                       <div
                         key={`${l.label}-${i}`}
@@ -906,6 +908,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </ul>
                 </div>
               )}
+              </div>
 
               {q.data.warnings.length > 0 && (
                 <div className="text-[11px] text-amber-300/80">

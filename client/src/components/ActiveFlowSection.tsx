@@ -304,7 +304,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const sampleChip = r.sample ? <Chip testId="flow-sample-chip">sample</Chip> : null;
   const darkRead = d.state === "ok" || d.state === "lagged";
   return (
-    <div className="space-y-3" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-structures={r.structures.state} data-dark={d.state}>
+    <div className="space-y-3 wide:grid wide:grid-cols-2 wide:items-start wide:gap-3 wide:space-y-0 wide:[&>*]:min-w-0" data-wide-rows="" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-structures={r.structures.state} data-dark={d.state}>
       {/* Header and the latest alerts */}
       <Card className="space-y-2 p-3" data-card="chart-flow-alerts" data-testid="flow-alerts-card" data-state={r.whales.state}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -398,7 +398,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
       </Card>
 
       {/* Big orders on every expiry (UOA), ranked by premium, with spreads across expiries */}
-      <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={big.data?.state ?? "loading"}>
+      <Card className="min-w-0 space-y-2 p-3 wide:col-span-2" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={big.data?.state ?? "loading"}>
         <Title testId="flow-big-orders-title">Big orders</Title>
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip testId="flow-big-orders-every-expiry">every expiry</Chip>
@@ -411,7 +411,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         )}
       </Card>
 
-      <div className="grid gap-3 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-3 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] wide:col-span-2">
         {/* Inferred structures (shared/structures.ts): replaces "Spreads still open" */}
         <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-structures" data-testid="flow-structures-card" data-state={r.structures.state}>
           <Title testId="flow-structures-title">Structures</Title>

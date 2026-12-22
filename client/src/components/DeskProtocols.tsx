@@ -99,7 +99,7 @@ export default function DeskProtocols() {
             const met = p.conditions.filter((c) => c.met === true).length;
             return (
               <div key={p.id} className={`rounded-md border p-2.5 ${p.armedNow ? "border-amber-500/50 bg-amber-500/5" : "border-border/60"}`} data-testid={`protocol-${p.id}`}>
-                <button type="button" className="flex min-h-[44px] w-full items-start justify-between gap-2 text-left lg:min-h-0" aria-expanded={open === p.id}
+                <button type="button" className="flex min-h-[44px] w-full items-start justify-between gap-2 text-left lg:min-h-0" data-ws-fold="" aria-expanded={open === p.id}
                   onClick={() => setOpen(open === p.id ? null : p.id)}>
                   <span className="min-w-0">
                     <span className="text-[13px] font-semibold text-foreground">{plainLevelName(p.name)}</span>{" "}
@@ -141,7 +141,7 @@ export default function DeskProtocols() {
                 <p className="break-words text-[12px] leading-snug text-foreground" data-testid="desk-protocols-replay-answer">{plainLevelName(rq.data.answer)}</p>
                 <p className="break-words text-[11px] text-muted-foreground">Sweep under a level and reclaim, replay record: {plainLevelName(rq.data.replay.record.text)} Computed {day(rq.data.asOfMs)} {hhmm(rq.data.asOfMs)} ET.</p>
                 {rq.data.refreshNote && <p className="break-words text-[11px] text-amber-400">{rq.data.refreshNote}</p>}
-                <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" aria-expanded={showReplay} onClick={() => setShowReplay(!showReplay)}>
+                <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" data-ws-fold="" aria-expanded={showReplay} onClick={() => setShowReplay(!showReplay)}>
                   {showReplay ? "hide detail" : "each replayed arm, skipped sessions and limits"}
                 </button>
                 {showReplay && (

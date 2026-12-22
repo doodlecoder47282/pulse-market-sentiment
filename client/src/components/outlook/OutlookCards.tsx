@@ -278,11 +278,12 @@ function WindowsCard() {
         {eventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-events-state" title={cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : calWarnings.map(fullDatesIn).join(" ") || undefined}>{eventsChip}</span>}
       </div>
       {shownWindows.length > 0 && (
-        <ul className="space-y-1.5" data-testid="outlook-window-rows">
+        // From 1920 px each window is a tile, side by side across the card, in date order.
+        <ul className="space-y-1.5 wide:grid wide:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] wide:gap-3 wide:space-y-0" data-testid="outlook-window-rows">
           {shownWindows.map((w) => {
             const r = windowRow(w);
             return (
-              <li key={w.from} className="flex flex-wrap items-baseline gap-x-2 text-xs" title={w.range ? `Implied range by ${shortDate(w.range.expiry)}` : undefined}>
+              <li key={w.from} className="flex flex-wrap items-baseline gap-x-2 text-xs wide:rounded-md wide:border wide:border-border/40 wide:px-3 wide:py-2.5" title={w.range ? `Implied range by ${shortDate(w.range.expiry)}` : undefined}>
                 <span className="font-mono font-semibold text-foreground">{r.span}</span>
                 <span className="font-mono tabular-nums text-foreground">· {r.range ?? <span className="font-sans text-muted-foreground">no implied range</span>}{r.by && <span className="font-sans text-muted-foreground"> {r.by}</span>}</span>
                 {r.event && <span className="text-muted-foreground">· {r.event}{r.more > 0 ? ` +${r.more} more` : ""}</span>}

@@ -125,7 +125,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
           <>
             <div className="flex flex-wrap items-center gap-2">
               <ShareImageButtons testId="ticker-heatmap-share" card={shareCard} />
-              <span className="text-xs text-muted-foreground">One picture of the whole ladder, with the read time, the settings and {symbol}'s unusual-volume areas and their dates marked on it.</span>
+              <span className="text-xs text-muted-foreground 3xl:max-w-[66ch]">One picture of the whole ladder, with the read time, the settings and {symbol}'s unusual-volume areas and their dates marked on it.</span>
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-snug text-muted-foreground" data-testid="ticker-heatmap-legend">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-3 rounded-sm bg-[rgb(37_99_235/0.6)]" aria-hidden="true" />calls outweigh</span>

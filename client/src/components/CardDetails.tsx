@@ -61,7 +61,7 @@ export default function CardDetails({
         type="button"
         data-bc-image-skip=""
         onClick={toggle}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         aria-controls={`card-details-body-${id}`}
         data-testid={`card-details-toggle-${id}`}
         className="flex min-h-[32px] w-full items-center gap-1.5 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"

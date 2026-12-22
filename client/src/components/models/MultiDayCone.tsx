@@ -183,12 +183,12 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
           </div>
         </div>
 
-        {/* Chart */}
-        <div className="hscroll-contain rounded border border-border/40 bg-black/40">
+        {/* Chart. From 1920 px the frame stops with the chart (896 px, its labels at their size) and sits centred. */}
+        <div className="hscroll-contain rounded border border-border/40 bg-black/40 3xl:mx-auto 3xl:max-w-4xl">
           <svg
             viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-            className="block w-full"
-            style={{ maxWidth: "100%", height: "auto", minHeight: 280 }}
+            className="block w-full max-w-full 3xl:max-w-4xl"
+            style={{ height: "auto", minHeight: 280 }}
           >
             <rect x={PAD_L} y={PAD_T} width={PLOT_W} height={PLOT_H} fill="#020617" stroke="#1f2937" strokeWidth={0.5} />
 
@@ -314,7 +314,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
         </div>
 
         {/* Honesty footer */}
-        <div className="mt-2 rounded border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] text-amber-300/80">
+        <div className="mt-2 rounded border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] text-amber-300/80 3xl:max-w-[66ch]">
           <span className="font-bold uppercase tracking-wider">methodology:</span> {data.honestyNote}
         </div>
       </CardContent>

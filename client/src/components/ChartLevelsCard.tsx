@@ -136,7 +136,7 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
                   // Phone: the level and its tag on one line, the note under them at full width (it was a 67 px column between the two). From 640 px, one line.
                   <li key={c.level} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-md bg-muted/10 px-2 py-1.5 sm:grid-cols-[64px_minmax(0,1fr)_auto]" data-testid={`chart-level-auto-${c.level}`}>
                     <span className="order-1 font-mono text-sm font-semibold tabular-nums">{fmt(c.level)}</span>
-                    <span className="order-3 col-span-2 min-w-0 whitespace-normal break-words text-[11px] text-muted-foreground sm:order-2 sm:col-span-1">
+                    <span className="order-3 col-span-2 min-w-0 whitespace-normal break-words text-[11px] text-muted-foreground sm:order-2 sm:col-span-1 3xl:max-w-[66ch]">
                       <span className="mr-1 text-foreground">{autoLabel(c.level)}</span>
                       {c.side !== "unknown" && <span className="mr-1 font-mono uppercase">{c.side === "at" ? "ATM" : c.side}</span>}
                       {c.note}{c.insideStraddle === false ? " · outside the straddle range" : ""}
@@ -148,7 +148,7 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
             </ul>
           )}
           {autoChecks.length > 0 && auto.beyond > 0 && (
-            <div className="mt-1 text-[11px] text-muted-foreground">{auto.beyond} more board level{auto.beyond === 1 ? "" : "s"} sit further than {(BOARD_LEVEL_REACH * 100).toFixed(0)}% from the price, beyond the strikes the map carries, and are not checked.</div>
+            <div className="mt-1 text-[11px] text-muted-foreground 3xl:max-w-[66ch]">{auto.beyond} more board level{auto.beyond === 1 ? "" : "s"} sit further than {(BOARD_LEVEL_REACH * 100).toFixed(0)}% from the price, beyond the strikes the map carries, and are not checked.</div>
           )}
         </div>
         {levels.length === 0 ? (
