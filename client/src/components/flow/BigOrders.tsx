@@ -189,7 +189,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
           rotationDetail(data.coverage),
           `Coverage: ${data.coverage.readToday} of ${data.coverage.tickers} list tickers read on every expiry today, ${count(data.coverage.contracts)} contracts on ${count(data.coverage.expiries)} expiries in the latest reads; on screen: ${data.coverage.onScreen.join(", ") || "none"}; scanner ${data.coverage.requestsLastMin} of ${data.coverage.budgetPerMin} requests in the last minute.`,
           ...groups.map((g) => `Horizon ${g.label} (${g.span}): ${g.count} order${g.count === 1 ? "" : "s"}, ${premiumText(g.premium)}${g.orders[0] ? `; largest ${orderLine(g.orders[0])}` : ""}${g.structures[0] ? `; largest spread ${structureLine(g.structures[0])}` : ""}.`),
-          ...rows.map((o) => `Big order: ${orderLine(o)}`),
+          ...rows.map((o) => `Big order: ${orderLine(o, Date.now())}`),
           ...data.structures.map((s) => `Structure${s.face ? "" : " (Details only)"}: ${structureLine(s)}`),
         ]}
       >

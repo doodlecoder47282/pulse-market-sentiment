@@ -332,7 +332,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                     ))}
                   </ol>
                   <details className="mt-1 text-[12px] text-muted-foreground" data-testid="ticker-read-steps-how">
-                    <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details: how to use this tab, step by step</summary>
+                    <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details: how to use this tab, step by step</summary>
                     <ol className="mt-1 space-y-1.5">{st.how.map((t) => <li key={t}>{t}</li>)}</ol>
                   </details>
                 </section>

@@ -69,7 +69,7 @@ export interface ContractChipProps {
 export function ContractChip({ symbol, type, strike, expiry, spot, watched, short = false, shortOnPhone = false, today, className = "", testId = "contract-chip" }: ContractChipProps) {
   const day = today ?? etDate();
   const watching = !!(symbol && watched && watched.has(watchKey(symbol, type, strike, expiry)));
-  const c = contractChip({ type, strike, expiry, today: day, spot, watching });
+  const c = contractChip({ type, strike, expiry, today: day, spot, watching, nowMs: Date.now() });
   const cls = `bc-chip bc-chip--${type}${c.today ? " bc-chip--today" : ""}${watching ? " bc-chip--watch" : ""} ${className}`;
   return (
     <span className={cls} data-testid={testId} data-type={type} data-at-price={c.atPrice ? "1" : "0"} data-today={c.today ? "1" : "0"} data-watching={watching ? "1" : "0"} aria-label={c.aria} title={c.aria}>

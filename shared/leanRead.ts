@@ -33,7 +33,7 @@ export function leanRead(i: { ticker: string; composite: number; scored: number 
   const n = scored != null ? ` (n=${scored} scored headline${scored === 1 ? "" : "s"})` : "";
   if (i.composite >= LEAN_LINE) return { kind: "up", headline: "LEANS UP", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
   if (i.composite <= -LEAN_LINE) return { kind: "down", headline: "LEANS DOWN", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
-  return { kind: "neutral", headline: "NEUTRAL", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line, so up and down headlines about balance.` };
+  return { kind: "neutral", headline: "NEUTRAL", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line, so no lean.` };
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;

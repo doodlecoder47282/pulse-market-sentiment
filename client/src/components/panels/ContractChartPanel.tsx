@@ -12,8 +12,8 @@ import OdteContractChart from "@/components/OdteContractChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { strikeText } from "@shared/flowRead";
-import { CONTRACT_CHART_EXACT, contractExpired, noTimedVolumeLine, usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
-import { etDate } from "@shared/exchangeCalendar";
+import { CONTRACT_CHART_EXACT, noTimedVolumeLine, usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
+import { etDate, expiryPassed } from "@shared/exchangeCalendar";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
 import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
@@ -28,7 +28,6 @@ const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => 
  */
 function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: string; symbol: string; contracts: StoredContract[]; chosen: StoredContract | null; extra: StoredContract | null; onPick: (occ: string) => void }) {
   const watched = useWatched();
-  const today = etDate(Date.now());
   const items = extra ? [extra, ...contracts] : contracts;
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -49,7 +48,6 @@ function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: 
             <span className="flex min-w-0 items-center gap-1.5">
               <ContractChip symbol={symbol} type={x.side} strike={x.strike} expiry={x.expiry} watched={watched} />
               {x === extra && <span className="text-[11px] text-muted-foreground">from a flow row</span>}
-              {contractExpired(x.expiry, today) && <span className="rounded border border-border/50 px-1 text-[11px] text-muted-foreground" data-testid={`${id}-expired`}>expired</span>}
             </span>
             <span className="flex shrink-0 items-center gap-3 font-mono text-muted-foreground">
               <span title="open interest at the last read that carried it">OI {x.oi != null ? (x.oi >= 10_000 ? `${(x.oi / 1000).toFixed(1)}K` : x.oi.toLocaleString("en-US")) : "n/a"}</span>
@@ -123,7 +121,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   const today = etDate(Date.now());
   const noTimed = c && !isExtra ? noTimedVolumeLine(c) : null;
   if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}${expiry ? ` expiring ${fullDate(expiry)}` : ""}; the list shows the ${contracts.length} with the most premium.`);
-  if (expiries.length) lines.push(`Expiries in the record for that session (n=${expiries.length}): ${expiries.map((e) => `${fullDate(e.expiry)} (${e.contracts} contract${e.contracts === 1 ? "" : "s"}${contractExpired(e.expiry, today) ? ", expired" : ""})`).join("; ")}. The record holds only the expiries whose chain the server read, and a contract only once it traded 250 contracts that day; a later expiry not listed was not recorded, not absent from the market.`);
+  if (expiries.length) lines.push(`Expiries in the record for that session (n=${expiries.length}): ${expiries.map((e) => `${fullDate(e.expiry)} (${e.contracts} contract${e.contracts === 1 ? "" : "s"}${expiryPassed(e.expiry, Date.now()) ? ", expired" : ""})`).join("; ")}. The record holds only the expiries whose chain the server read, and a contract only once it traded 250 contracts that day; a later expiry not listed was not recorded, not absent from the market.`);
   if (list.data?.day && list.data.day < today) lines.push(`The session drawn is ${fullDate(list.data.day)}, the latest one in the record for ${symbol}: its chain has not been recorded in a session since.`);
   if (noTimed) lines.push(noTimed);
   lines.push(CONTRACT_CHART_EXACT);
@@ -151,7 +149,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
           {[null, ...expiries.map((e) => e.expiry)].map((e) => (
             <button key={e ?? "all"} type="button" aria-pressed={expiry === e} onClick={() => { setExpiry(e); setOcc(null); setExtra(null); }} data-testid={`${id}-expiry-${e ?? "all"}`}
               className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] tabular-nums lg:min-h-[30px] ${expiry === e ? "border-foreground/50 bg-foreground/[0.10] text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
-              {e ? `${fullDate(e)}${contractExpired(e, today) ? " · expired" : ""}` : "Busiest, any expiry"}
+              {e ? `${fullDate(e)}${expiryPassed(e, Date.now()) ? " · expired" : ""}` : "Busiest, any expiry"}
             </button>
           ))}
         </div>

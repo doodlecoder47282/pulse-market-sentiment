@@ -180,7 +180,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               {" "}Read {etDayTimeLabel(d.chain?.asOfMs ?? d.asOf)}. Open interest only; today's trading is not in these figures.
             </p>
             <details className="text-xs text-muted-foreground" data-testid="ticker-heatmap-method">
-              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
+              <summary className="bc-sum inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">
                 {key && <p data-testid="ticker-heatmap-key-why">{key.why}</p>}
                 <p>Ceiling: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). Floor: the strike at or below the price with the most negative total, counted the same way. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. Turning point: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A ceiling or floor whose strike is not among the rows shown is not marked.</p>

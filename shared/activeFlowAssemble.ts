@@ -3,7 +3,7 @@
 // Turns the raw reads behind the Chart tab's Active Flow section into its reply (shared/activeFlow.ts types). Pure:
 // the server (server/activeFlow.ts) passes what it read from SQLite, the follow-through tracker, Schwab and FINRA;
 // the sample edition (server/activeFlowSample.ts) and the tests pass fixtures. Every state is decided here, once.
-import { etDate, sessionCloseMs } from "./exchangeCalendar";
+import { etDate, expiryPassed } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import {
   darkPoolLevels, offExDaily, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
@@ -65,17 +65,7 @@ export interface AssembleInput {
 }
 
 const norm = (occ: string) => String(occ ?? "").replace(/\s+/g, "");
-/**
- * Expired: the date has passed, or it is expiry day and the session has closed (4 PM ET, 1 PM on a half day). Before
- * this second test a contract stayed in the live lists until midnight of its expiry day (owner review, R-C7).
- */
-export function isExpired(expiry: string, today: string, nowMs: number): boolean {
-  if (expiry < today) return true;
-  if (expiry !== today) return false;
-  const close = sessionCloseMs(today);
-  return close != null && nowMs >= close;
-}
-const isTerminalExpired = (status: string, expiry: string, today: string, nowMs: number) => status === "EXPIRED" || isExpired(expiry, today, nowMs);
+const isTerminalExpired = (status: string, expiry: string, nowMs: number) => status === "EXPIRED" || expiryPassed(expiry, nowMs);
 
 export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
   const today = etDate(x.nowMs);
@@ -109,7 +99,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiration, detectedAt: a.detectedAt, premium: a.premium,
         side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis,
         oi: oiFor(a.occ, day, fDay === day ? dayVolumeOf(f, day) : null, fDay === day ? f!.entry.openInterest : null),
-        expired: isExpired(a.expiration, today, x.nowMs),
+        expired: expiryPassed(a.expiration, x.nowMs),
       };
     });
   // Live alerts only; an alert on a contract that expired before today sits in the expired group (R-C7).
@@ -149,8 +139,8 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         expiryNote: expiryNote(f.expiration, today, x.nowMs), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
       };
   };
-  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, today, x.nowMs)).map(toRow);
-  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, today, x.nowMs)).map(toRow);
+  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, x.nowMs)).map(toRow);
+  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, x.nowMs)).map(toRow);
   if (whaleState === "ok" && alerts.length === 0 && rows.length === 0) whaleState = "none";
   if (whaleState === "not_scanned" && !whaleReason) whaleReason = "not on the whale scan list";
 

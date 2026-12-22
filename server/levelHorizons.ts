@@ -1,16 +1,20 @@
 // Option levels by horizon for one ticker (R-C6; words and shapes in shared/levelHorizons.ts). Day, week and month are
 // counted from one 45-day chain read (the read every ticker card already makes, so it is usually cached); the year set
-// is one wider ladder read, made only when asked for and held 15 minutes.
+// is one wider ladder read (up to six requests), made only when asked for and held 15 minutes. It runs as a background
+// read, so it waits behind the screens' own reads, and it is kept out of the five-minute volume record: far-dated
+// contracts recorded once would change that ticker's net premium.
 import type { Express } from "express";
 import { horizonFromChain, notRead } from "./levelHorizonMath";
 export { horizonFromChain };
-import { getOptionChain, getOptionChainLadder } from "./schwab";
+import { getOptionChain, getOptionChainLadder, schwabRequestContext } from "./schwab";
 import { tickerSpelling } from "../shared/tickerFlow";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse } from "../shared/levelHorizons";
 
 const INDEX = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "OEX", "XSP"]);
 const yearHeld = new Map<string, { at: number; v: HorizonLevels }>();
 const YEAR_HOLD_MS = 15 * 60_000;
+/** A year read that failed is not tried again for this long. */
+const YEAR_FAIL_HOLD_MS = 3 * 60_000;
 
 export async function levelHorizons(raw: string, withYear: boolean, nowMs: number = Date.now()): Promise<LevelHorizonsResponse> {
   const t = tickerSpelling(raw).replace(/^\$/, "");
@@ -24,14 +28,15 @@ export async function levelHorizons(raw: string, withYear: boolean, nowMs: numbe
   const horizons: HorizonLevels[] = (["day", "week", "month"] as const).map((k) => horizonFromChain(chain, k, nowMs));
   if (withYear) {
     const hit = yearHeld.get(t);
-    if (hit && nowMs - hit.at < YEAR_HOLD_MS) horizons.push(hit.v);
+    if (hit && nowMs - hit.at < (hit.v.state === "ok" ? YEAR_HOLD_MS : YEAR_FAIL_HOLD_MS)) horizons.push(hit.v);
     else {
       let y: HorizonLevels;
       try {
-        const wide: any = await getOptionChainLadder(wire, HORIZON_DTE.year);
+        const wide: any = await schwabRequestContext.run({ interactive: false }, () => getOptionChainLadder(wire, HORIZON_DTE.year, { unrecorded: true }));
         y = !wide || "error" in wide ? notRead("year", String(wide?.reason ?? "the wider Schwab read was not available")) : horizonFromChain(wide, "year", nowMs);
       } catch (e: any) { y = notRead("year", `the wider Schwab read failed (${String(e?.message ?? e).slice(0, 80)})`); }
-      if (y.state === "ok") { if (yearHeld.size > 100) yearHeld.clear(); yearHeld.set(t, { at: nowMs, v: y }); }
+      if (yearHeld.size > 100) yearHeld.clear();
+      yearHeld.set(t, { at: Date.now(), v: y });
       horizons.push(y);
     }
   }

@@ -111,13 +111,11 @@ export function heatMoney(v: number | null | undefined): string {
 
 // ── The one level that matters most now (owner review, Dec 20, 2026, R-C17) ───────────────────────────────────────
 //
-// A stated rule, not a judgement: of the ceiling, the floor and the turning point, the one nearest the price. When two
-// are within KEY_TIE_PCT of the price of each other, the one sitting on the strike with the largest total wins; if
-// neither does, the turning point (the price where the model's hedging switches sides) wins, then the nearer one.
-// The names are this card's own (the floor here is the strike below the price with the most negative total; see the
-// card's Details): the mark says which level is nearest, and nothing about what price does there.
+// A stated rule, not a judgement: of the ceiling, the floor and the turning point, always the one nearest the price.
+// Only when two are exactly as far away does the strike with the largest total win, then the turning point.
+// The names are this card's own (see the card's Details): the mark says which level is nearest, and nothing about what
+// price does there.
 
-export const KEY_TIE_PCT = 0.5;
 export type KeyLevelName = "ceiling" | "floor" | "turning point";
 export interface KeyLevel { name: KeyLevelName; price: number; awayPct: number; side: "above" | "below" | "at"; why: string; chip: string }
 
@@ -128,13 +126,13 @@ export function keyLevel(i: { spot: number; levels: { callWall: number | null; p
     .map(([name, price]) => ({ name, price, away: Math.abs(price / i.spot - 1) * 100 }))
     .sort((a, b) => a.away - b.away);
   if (!cands.length) return null;
-  const near = cands.filter((c) => c.away - cands[0].away <= KEY_TIE_PCT);
+  const near = cands.filter((c) => c.away - cands[0].away < 1e-9);
   let pick = cands[0], tie = "";
   if (near.length > 1) {
     const big = near.find((c) => i.largestStrike != null && c.price === i.largestStrike);
     const flip = near.find((c) => c.name === "turning point");
-    if (big) { pick = big; tie = `; ${near.length} levels sit within ${KEY_TIE_PCT}% of each other, and this one is on the strike with the largest total`; }
-    else if (flip) { pick = flip; tie = `; ${near.length} levels sit within ${KEY_TIE_PCT}% of each other, and the turning point is where the model's hedging switches sides`; }
+    if (big) { pick = big; tie = `; ${near.length} are equally near, and this one is on the strike with the largest total`; }
+    else if (flip) { pick = flip; tie = `; ${near.length} are equally near, and the turning point goes first`; }
   }
   const side = pick.away < 0.05 ? "at" : pick.price > i.spot ? "above" : "below";
   const f = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });

@@ -26,8 +26,7 @@ import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
 import { historyView, isHistoryRange, type HistoryRange, type PremiumDay, type PremiumHistoryView } from "../shared/premiumHistory";
-import { initPremiumDaily, readPremiumDays, savePremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
-import { sessionCloseMs } from "../shared/exchangeCalendar";
+import { dayFinished, initPremiumDaily, keepFinishedDays, premiumDayOf, readPremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
 export const LIVE_MAX_AGE_MS = 15 * 60_000;
@@ -69,8 +68,7 @@ async function warmFinishedSessions(): Promise<void> {
     }
     // Keep each finished session's sums for the longer views (R-C16), so the history grows with no one looking.
     if (historyReady) for (const sym of new Set([...WARM_TICKERS, ...FLOW_TIDE_SYMBOLS])) {
-      try { savePremiumDays(sqlite as unknown as HistoryDb, sym, finishedPremiumDays(sym, now()), now()); } catch { /* tried again on the next pass */ }
-      await new Promise((r) => setTimeout(r, 100));
+      try { await keepDays(sym, now(), 250); } catch { /* tried again on the next pass */ }
     }
   } finally { warming = false; }
 }
@@ -250,22 +248,18 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
 // ── Longer views (R-C16): each finished session's sums kept as one row, with the underlying's close ───────────────────
 
 const historyReady = isDemo() ? false : initPremiumDaily(sqlite as unknown as HistoryDb);
-const DAY_DONE_AFTER_CLOSE_MS = 35 * 60_000;
-const dayFinished = (day: string, nowMs: number) => { const c = sessionCloseMs(day); return day < etDate(nowMs) || (c != null && nowMs > c + DAY_DONE_AFTER_CLOSE_MS); };
-
-/** The finished sessions the five-minute record still holds for `symbol`, as day rows (no close yet). */
-export function finishedPremiumDays(symbol: string, nowMs: number): PremiumDay[] {
-  let held: string[];
-  let byDay: Map<string, { aggs: PremiumAgg[]; coverage: CoveragePart }>;
-  if (isDemo()) { const rows = sampleRows(symbol, nowMs, 10); held = sessionsHeld(rows); byDay = partsFromRows(rows); }
-  else ({ held, byDay } = reader.read([symbol], 10, null, nowMs));
-  const out: PremiumDay[] = [];
-  for (const day of held) {
-    if (!dayFinished(day, nowMs)) continue;
-    const t = rollupFromAggs([day], byDay, "1D");
-    out.push({ day, netCall: t.netCall, netPut: t.netPut, total: t.total, classifiedPct: t.classifiedPct, steps: t.steps, close: null });
-  }
-  return out.sort((a, b) => a.day.localeCompare(b.day));
+const sampleDaysOf = (symbol: string, nowMs: number): PremiumDay[] => {
+  const byDay = partsFromRows(sampleRows(symbol, nowMs, 10));
+  return [...byDay.keys()].filter((d) => dayFinished(d, nowMs)).sort().map((d) => premiumDayOf(d, byDay.get(d)!));
+};
+// One pass a ticker at a time: a second click (or the warm pass) waits for the one running.
+const keeping = new Map<string, Promise<unknown>>();
+function keepDays(symbol: string, nowMs: number, pauseMs?: number): Promise<unknown> {
+  const run = keeping.get(symbol);
+  if (run) return run;
+  const p = keepFinishedDays(sqlite as unknown as HistoryDb, reader, symbol, nowMs, pauseMs).finally(() => keeping.delete(symbol));
+  keeping.set(symbol, p);
+  return p;
 }
 
 const historyHeld = new Map<string, { at: number; v: PremiumHistoryView }>();
@@ -285,11 +279,10 @@ export async function premiumHistory(symbol: string, range: HistoryRange, nowMs 
   const key = `${symbol}|${range}`;
   const hit = historyHeld.get(key);
   if (hit && nowMs - hit.at < 5 * 60_000) return hit.v;
-  const fresh = finishedPremiumDays(symbol, nowMs);
   let days: PremiumDay[];
-  if (isDemo()) days = fresh;
+  if (isDemo()) days = sampleDaysOf(symbol, nowMs);
   else if (!historyReady) return historyView(symbol, range, [], false, "the history table could not be opened");
-  else { savePremiumDays(sqlite as unknown as HistoryDb, symbol, fresh, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); }
+  else { await keepDays(symbol, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); }
   if (days.some((d) => d.close == null)) {
     const closes = await closesFor(symbol);
     if (!isDemo() && closes.size) setCloses(sqlite as unknown as HistoryDb, symbol, closes);

@@ -146,7 +146,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
             )}
             {/* The basis and record lines sit behind Details (owner review, Dec 20, 2026, R-C13 and R-X3). */}
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
-              <summary className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">Details</summary>
+              <summary className="bc-sum inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">Details</summary>
               <div className="mt-1 space-y-1.5">
                 <p data-testid="volume-areas-basis">
                   {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}.

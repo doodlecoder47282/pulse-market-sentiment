@@ -1470,6 +1470,9 @@ html:not(.dark) .bc-surface {
 /* Calls and puts, one pair for the whole terminal (review of #369): blue calls, amber puts, as Active Flow (#365)
    showed them first. "r g b" so a panel can add its own alpha. Dark theme: blue-400 and amber-300; light theme:
    blue-600 (5.2:1 on white) and amber-700 (5.0:1 on white), both above 4.5:1 for text. */
+/* A Details row's arrow: points right when closed, down when open (the summaries drawn as flex lose the browser's own). */
+.bc-sum::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 9px 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+details[open] > .bc-sum::before { transform: rotate(45deg); }
 :root { --bc-call: 96 165 250; --bc-put: 252 211 77; }
 html:not(.dark) { --bc-call: 37 99 235; --bc-put: 180 83 9; }
 /* Text at least 13 px from 1024 px up (docs/HMDI_FRAMEWORK.md section 3) on the HMDI-2 panels: their small labels

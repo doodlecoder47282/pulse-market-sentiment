@@ -30,10 +30,12 @@ export default function ChartCoverageStrip({ symbol }: { symbol: string }) {
   const shown: CoverageChip | null = chips.find((c) => c.key === open) ?? null;
   return (
     <div className="basis-full space-y-1.5" data-testid="chart-coverage" aria-label={coverageLead(symbol, chips)}>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
         {chips.map((c) => (
           <button key={c.key} type="button" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)} data-testid={`chart-coverage-${c.key}`} data-state={c.state} title={c.reason}
-            className={`min-h-[44px] rounded-full border px-2.5 text-[12px] lg:min-h-[26px] ${TONE[c.state]} ${open === c.key ? "ring-1 ring-foreground/40" : ""}`}>{c.chip}</button>
+            className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center rounded-xl border px-1 text-[12px] leading-tight sm:flex-row sm:gap-1 sm:rounded-full sm:px-2.5 lg:min-h-[26px] ${TONE[c.state]} ${open === c.key ? "ring-1 ring-foreground/40" : ""}`}>
+            <span className="whitespace-nowrap">{c.name}<span className="hidden sm:inline">:</span></span> <span className="whitespace-nowrap">{c.chip.slice(c.name.length + 2)}</span>
+          </button>
         ))}
       </div>
       {shown && <p className="text-[13px] leading-snug text-foreground/90" data-testid="chart-coverage-reason"><span className="text-muted-foreground">{shown.name}. </span>{shown.reason}</p>}

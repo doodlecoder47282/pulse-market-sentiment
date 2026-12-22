@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { demoChain } from "../../server/demoMarket";
-import { etWallToEpochMs } from "../../server/exchangeCalendar";
+import { etWallToEpochMs, sessionCloseMs } from "../../server/exchangeCalendar";
 import { gexByStrikeFromChain } from "../../server/gammaProfile";
 import { horizonFromChain } from "../../server/levelHorizonMath";
 import { horizonBasis, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES } from "../../shared/levelHorizons";
@@ -52,4 +52,22 @@ test("every horizon names its basis in under 20 words, with n and full dates; no
   assert.deepEqual(HORIZON_KEYS.map((k) => HORIZON_LABEL[k]), ["Same day", "1 week", "1 month", "1 year"]);
   assert.equal(HORIZON_DTE.month, 45);
   for (const n of HORIZON_NOTES) assert.ok(!hasBannedWord(n), n);
+});
+
+test("after the close on expiry day that expiry is gone from every set: 4 PM, and 1 PM on a half day (review of PR #389)", () => {
+  const con = (strike: number, d: string, oi = 100, vol = 40) => [{ openInterest: oi, volatility: vol, strikePrice: strike, bid: 1, ask: 1.1, expirationDate: d }];
+  const mk = (keys: string[], oi = 100, vol = 40) => { const m: any = {}; for (const k of keys) m[k] = { "95.0": con(95, k.slice(0, 10), oi, vol), "105.0": con(105, k.slice(0, 10), oi, vol) }; return { symbol: "NVDA", underlying: { last: 100, symbol: "NVDA" }, callExpDateMap: m, putExpDateMap: m }; };
+  for (const [d, next] of [["2026-12-18", "2026-12-21"], ["2026-11-27", "2026-11-30"]]) {
+    const close = sessionCloseMs(d)!, c = mk([`${d}:0`, `${next}:3`]);
+    const before = horizonFromChain(c, "day", close - 3_600_000), after = horizonFromChain(c, "day", close + 60_000);
+    assert.deepEqual([before.firstExpiry, before.contracts], [d, 4], `${d} before`);
+    assert.deepEqual([after.firstExpiry, after.contracts, after.state], [next, 4, "ok"], `${d} after`);
+    const week = horizonFromChain(c, "week", close + 60_000);
+    assert.deepEqual([week.expiries, week.firstExpiry, week.contracts], [1, next, 4]);
+    assert.equal(horizonFromChain(mk([`${d}:0`]), "day", close + 60_000).reason, "every expiry in the chain has passed its close");
+  }
+  const far = horizonFromChain(mk(["2027-01-15:28"]), "week", sessionCloseMs("2026-12-18")!);
+  assert.equal(far.reason, "no expiry with time left within 7 days");
+  const at = sessionCloseMs("2026-12-17")!;
+  assert.equal(horizonFromChain(mk(["2026-12-24:7"], 0), "week", at).reason, "no contract in this set carries open interest");
 });

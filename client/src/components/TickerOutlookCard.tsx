@@ -507,7 +507,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
         <div className="space-y-3 p-3 sm:p-4">
           {v && (
             <details className="max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-how">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, and why most tickers sit inside the line</summary>
+              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, and why most tickers sit inside the line</summary>
               <div className="mt-1 space-y-1">{lr && <p>{lr.why}</p>}{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}</div>
             </details>
           )}

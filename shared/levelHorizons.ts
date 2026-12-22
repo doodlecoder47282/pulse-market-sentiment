@@ -10,7 +10,7 @@ import { fullDate } from "./fullDate";
 export type HorizonKey = "day" | "week" | "month" | "year";
 export const HORIZON_KEYS: readonly HorizonKey[] = ["day", "week", "month", "year"];
 export const HORIZON_LABEL: Readonly<Record<HorizonKey, string>> = { day: "Same day", week: "1 week", month: "1 month", year: "1 year" };
-/** Calendar days of expiries each horizon counts; the same-day set is the nearest expiry alone. */
+/** Calendar days of expiries each horizon counts; the same-day set is the nearest expiry with time left, alone. */
 export const HORIZON_DTE: Readonly<Record<HorizonKey, number>> = { day: 0, week: 7, month: 45, year: 365 };
 
 export interface HorizonLevels {
@@ -24,7 +24,7 @@ export interface HorizonLevels {
   expiries: number;
   firstExpiry: string | null;
   lastExpiry: string | null;
-  /** Contracts with open interest counted (n). */
+  /** Contracts the levels were worked out from (n): open interest, time left and a usable implied volatility. */
   contracts: number;
 }
 
@@ -50,6 +50,6 @@ export function horizonBasis(h: Pick<HorizonLevels, "key" | "state" | "reason" |
 export const HORIZON_NOTES = [
   "The same three definitions at every horizon; only the set of expiries changes. Ceiling: the strike at or above the price whose calls carry the most modelled dealer gamma. Floor: the strike below the price whose puts carry the most. Turning point: the price where the modelled total changes sign.",
   "Why 45 days elsewhere on this tab: every ticker's option read asks Schwab for expiries within 45 days, so the pivot magnets and the gamma map are the 1 month set.",
-  "The 1 year set is read only when you pick it (one wider request to Schwab). Open interest a year out is thin and far-dated options carry little gamma, so near expiries still dominate it; it is the weakest of the four.",
+  "The 1 year set is read only when you pick it (up to six requests to Schwab, one for each stretch of expiries). Open interest a year out is thin and far-dated options carry little gamma, so near expiries still dominate it; it is the weakest of the four.",
   "Open interest only, as posted for the last session; who holds each contract is not known, so the signs assume dealers are long calls and short puts. A map of positioning, not a forecast, with no record of its own yet.",
 ];

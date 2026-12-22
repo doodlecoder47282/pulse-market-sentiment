@@ -106,7 +106,7 @@ export function rangePlain(i: { spot: number; range: ImpliedRange }): RangePlain
   const half = r.q25 != null && r.q75 != null;
   // The card's heading already says whose range and by when, so the line starts at the numbers.
   const line = `Between ${p(r.q10)} and ${p(r.q90)} 8 times in 10${half ? `, and ${p(r.q25 as number)} to ${p(r.q75 as number)} half the time` : ""}.`;
-  const use = `Use: a close outside ${p(r.q10)} to ${p(r.q90)} is a move options did not price${half ? `; inside ${p(r.q25 as number)} to ${p(r.q75 as number)} is ordinary` : ""}.`;
+  const use = `Use: options gave a close outside ${p(r.q10)} to ${p(r.q90)} about 2 chances in 10${half ? `; inside ${p(r.q25 as number)} to ${p(r.q75 as number)} is ordinary` : ""}.`;
   return { line, use };
 }
 

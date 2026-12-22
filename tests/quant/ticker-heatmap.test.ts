@@ -87,8 +87,8 @@ test("expiry headers are full dates, and the grid opens on the price row once pe
 });
 
 // ── The one level that matters most now (owner review, Dec 20, 2026, R-C17) ────────────────────────────────────
-test("key level: the nearest of ceiling, floor and turning point; ties go to the largest strike, then the turning point", async () => {
-  const { keyLevel, KEY_TIE_PCT } = await import("../../shared/tickerHeatmap");
+test("key level: the nearest of ceiling, floor and turning point; only equal distances go to the largest strike, then the turning point", async () => {
+  const { keyLevel } = await import("../../shared/tickerHeatmap");
   const { hasBannedWord } = await import("../../shared/activeFlow");
   const near = keyLevel({ spot: 124, levels: { callWall: 130, putWall: 120, gammaFlip: 123 } })!;
   assert.deepEqual([near.name, near.price, near.side], ["turning point", 123, "below"]);
@@ -96,11 +96,14 @@ test("key level: the nearest of ceiling, floor and turning point; ties go to the
   assert.match(near.why, /nearest of the ceiling, floor and turning point/);
   // Clear winner by distance even when another strike is the largest.
   assert.equal(keyLevel({ spot: 124, levels: { callWall: 125, putWall: 110, gammaFlip: 140 }, largestStrike: 110 })!.name, "ceiling");
-  // A tie inside half a percent: the largest strike wins; with none, the turning point.
-  assert.ok(KEY_TIE_PCT === 0.5);
-  assert.equal(keyLevel({ spot: 100, levels: { callWall: 101, putWall: 99.2, gammaFlip: 100.9 }, largestStrike: 101 })!.name, "ceiling");
-  assert.equal(keyLevel({ spot: 100, levels: { callWall: 101, putWall: 99.2, gammaFlip: 100.9 } })!.name, "turning point");
-  assert.match(keyLevel({ spot: 100, levels: { callWall: 101, putWall: 99.2, gammaFlip: 100.9 }, largestStrike: 101 })!.why, /3 levels sit within 0\.5% of each other/);
+  // Always the nearest, however close the next one is and whichever strike is the largest (review of PR #389).
+  assert.equal(keyLevel({ spot: 600, levels: { callWall: 603, putWall: 590, gammaFlip: 600.5 }, largestStrike: 603 })!.name, "turning point");
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: 100.9, putWall: 99.2, gammaFlip: 101 } })!.name, "floor");
+  // Exactly as far away: the largest strike, then the turning point.
+  const tie = { callWall: 101, putWall: 90, gammaFlip: 101 };
+  assert.equal(keyLevel({ spot: 100, levels: tie, largestStrike: 101 })!.price, 101);
+  assert.equal(keyLevel({ spot: 100, levels: tie })!.name, "turning point");
+  assert.match(keyLevel({ spot: 100, levels: tie })!.why, /2 are equally near/);
   // Missing levels: the ones read are used; none read gives no mark, never a made-up one.
   assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: 95, gammaFlip: null } })!.name, "floor");
   assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: null, gammaFlip: null } }), null);

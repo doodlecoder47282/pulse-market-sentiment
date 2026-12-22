@@ -16,10 +16,11 @@ import { fullDate } from "@shared/fullDate";
 import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange, type StoredContractsResponse } from "@shared/netPremium";
 import { ContractChip, useWatched } from "@/components/flow/FlowBits";
 import { barPct } from "@shared/flowRead";
-import { gapFaceLine, historyChip, historyDetailLines, HISTORY_RANGES, HISTORY_RANGE_WORDS, type HistoryRange, type PremiumHistoryView } from "@shared/premiumHistory";
+import { gapFaceLine, historyChip, historyDetailLines, HISTORY_RANGES, HISTORY_RANGE_WORDS, isHistoryRange, type HistoryRange, type PremiumHistoryView } from "@shared/premiumHistory";
 import { Chip, PanelFrame, PanelImageButton, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
 
 const RANGES = ["1D", "5D"] as const;
+const ALL_RANGES = [...RANGES, ...HISTORY_RANGES] as const;
 const PRICE_INTERVAL: Record<PremiumRange, string> = { "1D": "5m", "5D": "30m" };
 // The Board E call and put colours (client/src/index.css --bc-call, --bc-put).
 const CALL = "rgb(var(--bc-call))";
@@ -163,14 +164,15 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
   return (
     <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · ${title}` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={symbol ? <span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span> : null}
-      controls={<Segmented value={(long ? "" : range) as PremiumRange} options={RANGES} onChange={(v) => { setLong(null); setRange(v); }} testId={`${id}-range`} label="Range" />}>
+      controls={kind === "tide" ? <Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" /> : undefined}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="quiet" testId={`${id}-estimate`}>estimate</Chip>
         {long
           ? <Chip tone={h?.sample ? "sample" : h?.state === "ok" ? "quiet" : h ? "stale" : "quiet"} testId={`${id}-state`}>{h ? `${h.sample ? "sample data · " : ""}${historyChip(h)}` : hist.isError ? "not read" : "reading the history"}</Chip>
           : <Chip tone={chip.tone} testId={`${id}-state`}>{chip.text}</Chip>}
         {kind === "tide" && r?.missing.length ? <Chip tone="stale" testId={`${id}-missing`}>{`${r.missing.length} of ${r.symbols.length} not read`}</Chip> : null}
-        {kind === "ticker" && <span className="ml-auto"><Segmented value={(long ?? "") as HistoryRange} options={HISTORY_RANGES} onChange={setLong} testId={`${id}-long`} label="Longer view, by session" /></span>}
+        {/* One group, 1D to 1Y: the first two from the five-minute record, the rest from the kept session rows. */}
+        {kind === "ticker" && <span className="ml-auto"><Segmented value={long ?? range} options={ALL_RANGES} onChange={(v) => { if (isHistoryRange(v)) setLong(v); else { setLong(null); setRange(v); } }} testId={`${id}-range`} label="Range" /></span>}
       </div>
 
       {long ? (

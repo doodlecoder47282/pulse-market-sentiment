@@ -55,7 +55,7 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
             {tiles.map((t) => (
               <div key={t.name} className={`min-w-0 rounded-lg border bg-background/40 px-2 py-2 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ${t.ring}`}>
                 <div className="truncate text-[11px] uppercase tracking-wider text-muted-foreground">{t.name}</div>
-                <div className={`bc-poster mt-0.5 truncate text-[1.15rem] leading-tight tabular-nums sm:text-[1.4rem] ${t.ink}`}>{t.v != null ? px(t.v) : "not read"}</div>
+                <div className={`bc-poster mt-0.5 truncate text-[1.15rem] leading-tight tabular-nums sm:text-[1.4rem] ${t.ink}`}>{t.v != null ? px(t.v) : "none found"}</div>
                 <div className="font-mono text-[11px] tabular-nums text-muted-foreground">{away(t.v) ?? "—"}</div>
               </div>
             ))}
@@ -64,10 +64,10 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
         </>
       )}
       <details className="mt-1 text-[12px] text-muted-foreground" data-testid="level-horizons-details">
-        <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details</summary>
+        <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details</summary>
         <div className="mt-1 space-y-1">
           {d?.readAtMs ? <p>Option chain read {etDayTimeLabel(d.readAtMs)}{spot ? `, with the price at ${px(spot)}` : ""}. Percentages are from that price.</p> : null}
-          {d?.horizons.map((x) => <p key={x.key}>{HORIZON_LABEL[x.key]}: {x.state === "ok" ? `ceiling ${x.ceiling != null ? px(x.ceiling) : "not read"}, turning point ${x.turningPoint != null ? px(x.turningPoint) : "not read"}, floor ${x.floor != null ? px(x.floor) : "not read"}. ` : ""}{horizonBasis(x)}</p>)}
+          {d?.horizons.map((x) => <p key={x.key}>{HORIZON_LABEL[x.key]}: {x.state === "ok" ? `ceiling ${x.ceiling != null ? px(x.ceiling) : "none found"}, turning point ${x.turningPoint != null ? px(x.turningPoint) : "none found"}, floor ${x.floor != null ? px(x.floor) : "none found"}. ` : ""}{horizonBasis(x)}</p>)}
           {!year && <p>1 year: not read until picked.</p>}
           {HORIZON_NOTES.map((n) => <p key={n}>{n}</p>)}
         </div>

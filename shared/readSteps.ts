@@ -31,8 +31,8 @@ export function readSteps(i: ReadStepsInput): ReadSteps {
     steps: [dir, lv, rg],
     how: [
       `Step 1, direction. The direction call scores what was read about ${i.name} from 0 to 100: above 50 leans up, below 50 leans down, and near 50 is no lean. It is a score from stated rules, not a probability. Open it to see what is behind it and what is against it.`,
-      "Step 2, levels. The next level up and the next level down are the nearest prices where something sits: an option level from the gamma map, a price the chart turned at, or a heavy off-exchange price. Each says where it comes from. Price often slows or turns near a level, and it does not have to.",
-      "Step 3, range. The range is what option prices imply for the finish by that date: inside it 8 times in 10. A level inside the range is in reach by then; one far outside it is a move options do not price.",
+      "Step 2, levels. The next level up and the next level down are the nearest prices where something sits: an option level from the gamma map, a price the chart turned at, or a heavy off-exchange price. Each says where it comes from.",
+      "Step 3, range. The range is what option prices imply for the finish by that date: inside it 8 times in 10. Options gave a finish outside it about 2 chances in 10.",
       `Then check the flow. Active flow on this tab shows large option orders in ${i.name} that are still open, and Net premium shows whether call or put premium led. Flow that agrees with the direction supports it; flow against it is a caution.`,
       "Then check what could change it: earnings or a market-wide release before the range's date, listed on the card.",
       "Nothing here is advice or an order. The record of each call, range and level is in the card's Details.",

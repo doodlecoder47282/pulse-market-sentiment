@@ -13,10 +13,10 @@ import {
   type ActiveFlowResponse, type OiRead,
 } from "../../shared/activeFlow";
 import { structureLine, structuresStateLine, structureHeader, legLines, netLine, deltaLine, oiChip } from "../../shared/structures";
-import { isExpired, assembleActiveFlow, type AssembleInput } from "../../shared/activeFlowAssemble";
+import { assembleActiveFlow, type AssembleInput } from "../../shared/activeFlowAssemble";
 import { sampleActiveFlow, SAMPLE_STATES } from "../../server/activeFlowSample";
 import { parseFinraDaily, weeklyFromRows, weeklyNotConnected } from "../../server/finraParse";
-import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { etWallToEpochMs, expiryPassed } from "../../shared/exchangeCalendar";
 
 // Wednesday, December 9, 2026 and the sessions around it.
 const MON = "2026-12-07", TUE = "2026-12-08", WED = "2026-12-09", THU = "2026-12-10", FRI = "2026-12-11";
@@ -343,8 +343,8 @@ test("expired contracts: on Wednesday, Dec 16, 2026 the Dec 14 alerts and whales
   const before = assembleActiveFlow(z), after = assembleActiveFlow({ ...z, nowMs: etWallToEpochMs(D17, 16 * 60) });
   assert.deepEqual([before.whales.alerts.length, before.whales.rows.length, before.whales.rows[0]?.expiryNote], [1, 1, "expires today, Dec 17, 2026"]);
   assert.deepEqual([after.whales.alerts.length, after.whales.rows.length, after.whales.expired!.alerts.length, after.whales.expired!.whales.length], [0, 0, 1, 1], "at 4:00 PM ET on expiry day both leave the live lists");
-  assert.equal(isExpired(D17, D17, etWallToEpochMs(D17, 16 * 60)), true);
-  assert.equal(isExpired(D18, D17, etWallToEpochMs(D17, 16 * 60)), false);
+  assert.equal(expiryPassed(D17, etWallToEpochMs(D17, 16 * 60)), true);
+  assert.equal(expiryPassed(D18, etWallToEpochMs(D17, 16 * 60)), false);
 });
 
 test("rolled against closed: a closed whale paired as a roll by next-day open interest names the contract it moved to", () => {

@@ -300,12 +300,20 @@ test("the server's grouped SQL reader gives the rows path's sums, cached and unc
 
 // ── Contract chart (owner review, Dec 20, 2026, R-C15) ─────────────────────────────────────────────────────────
 test("contract chart: a contract with only untimed volume says so with the count; an expired contract is marked", async () => {
-  const { noTimedVolumeLine, contractExpired, CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
+  const { expiryPassed } = await import("../../shared/exchangeCalendar");
+  const { contractChip } = await import("../../shared/flowRead");
+  const { noTimedVolumeLine, CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
   assert.equal(noTimedVolumeLine({ state: "none", baseline: 41200, day: "2026-12-18" }), "No volume timed: 41,200 contracts had traded before the first read on Dec 18, 2026, and none were added after it.");
   assert.equal(noTimedVolumeLine({ state: "none", baseline: 0, day: "2026-12-18" }), "No volume timed: no contracts were added after the first read on Dec 18, 2026.");
   assert.equal(noTimedVolumeLine({ state: "ok", baseline: 5, day: "2026-12-18" }), null);
-  assert.equal(contractExpired("2026-12-18", "2026-12-21"), true);
-  assert.equal(contractExpired("2026-12-21", "2026-12-21"), false, "expiry day itself is not yet expired by date");
+  // Expiry day: live until the close, expired from it, 4 PM ET and 1 PM ET on a half day.
+  for (const [d, close] of [["2026-12-21", "2026-12-21T21:00:00Z"], ["2026-11-27", "2026-11-27T18:00:00Z"]] as const) {
+    const at = Date.parse(close);
+    assert.deepEqual([expiryPassed(d, at - 60_000), expiryPassed(d, at)], [false, true], d);
+    const chip = (nowMs: number) => contractChip({ type: "C", strike: 700, expiry: d, today: d, nowMs });
+    assert.deepEqual([chip(at - 60_000).dte, chip(at).dte, chip(at).today], ["0DTE", "expired", false], d);
+  }
+  assert.equal(expiryPassed("2026-12-18", Date.parse("2026-12-21T15:00:00Z")), true);
   assert.match(CONTRACT_CHART_EXACT, /exact counts/);
   assert.match(CONTRACT_CHART_EXACT, /estimate/);
 });

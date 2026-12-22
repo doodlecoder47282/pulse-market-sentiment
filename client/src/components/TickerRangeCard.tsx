@@ -140,7 +140,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
             <span className="inline-block rounded-full border border-border/50 px-2 py-0.5 text-[11px] text-muted-foreground" data-testid="ticker-range-saved-chip">{d.saved ? `saved ${etDayTimeLabel(d.saved.readMs)}` : "record: not saved yet"}</span>
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Details</summary>
+              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Details</summary>
               {read.plain && (
                 <ul className="mt-1 space-y-1" data-testid="ticker-range-lines">
                   {read.lines.map((l, i) => <li key={i}>{l}</li>)}
