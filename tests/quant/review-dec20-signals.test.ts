@@ -186,3 +186,16 @@ test("Trade Desk wording: no bullish, bearish, bias or target on the playbook ca
   assert.equal(releaseLineWithYear("FOMC decision · 2:00 PM ET", "2026-12-16"), "FOMC decision · 2:00 PM ET");
   assert.equal(releaseLineWithYear("CPI", "not a day"), "CPI");
 });
+
+// ux-tablets, run 50999869563: layout shift 0.131 on Cosmos. The Sky Calendar is asked for after the sky read, and its
+// small loading box grew into the card, pushing the rest down 428 px. Measured in a browser with a slow reply: 0 px now.
+test("Cosmos: the Sky Calendar card is drawn whole while it loads, with a set body height, so nothing under it moves", () => {
+  const s = read("client/src/components/CosmosPanel.tsx");
+  const p = s.slice(s.indexOf("function OutlookPanel()"), s.indexOf("function LiveSkyTab("));
+  assert.doesNotMatch(p, /if \(isLoading\) \{/, "no separate loading box");
+  assert.match(p, /if \(!isLoading && \(error \|\| !data\)\) \{/);
+  assert.match(p, /data-state=\{active \? "ok" : "loading"\} aria-busy=\{!active\}/);
+  assert.match(p, /height: 380, overflowY: "auto"/);
+  assert.doesNotMatch(p, /maxHeight/);
+  assert.match(p, /\{active \? <OutlookMarkdown [\s\S]{0,120}role="status" aria-label="Reading the sky calendar"/);
+});
