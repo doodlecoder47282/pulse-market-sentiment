@@ -78,7 +78,7 @@ export function CollapsibleCard({
             onClick={toggleCollapse}
             title={size === "collapsed" ? "Open" : "Close"}
             aria-label={size === "collapsed" ? "Expand card" : "Collapse card"}
-            data-testid={`button-card-toggle-${id}`}
+            data-testid={`button-card-toggle-${id}`} data-ws-fold="" aria-expanded={size !== "collapsed"}
             className="flex h-11 w-11 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             <ChevronDown

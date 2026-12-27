@@ -12,7 +12,7 @@ import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { cdfBetween } from "../../shared/modelFractal";
 import {
-  bannedWordIn, buildGamePlan, centralBand, cdfQuantile, faceText, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, ladderPart, ladderText,
+  bannedWordIn, buildGamePlan, centralBand, cdfQuantile, faceText, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, holdNote, ladderPart, ladderText,
   planLadders, planWindow, type GamePlanInputs,
 } from "../../shared/gamePlan";
 import {
@@ -51,11 +51,15 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.equal(p.dealer.sign, -1);
   const f = gamePlanFace(p);
   assert.equal(f.title, "Game plan · Dec 14–18, 2026");
-  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · read 10:26 AM ET$/);
+  // The levels' set beside their read time (owner review R-S2, R-M8).
+  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · live map 10:26 AM ET$/);
   assert.equal(f.dealer, "Short gamma: moves tend to speed up");
   assert.equal(f.expiry, "Walls 7,000–7,400 · max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
-  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "turning point · below price" });
+  // The Week view's fixture has no 0DTE read: the hold tile says so once for the three (review of #382).
+  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "below price · 0DTE not read", tone: "hold" });
+  const withTie = gamePlanFace({ ...p, today: { ceiling: 7150, floor: null, hold: 7040, asOfMs: null } });
+  assert.deepEqual(withTie.tiles.map((t) => t.note), ["below price · 0DTE 7,040", "0DTE 7,150", "0DTE not read"]);
   const dt = gamePlanDetails(p);
   assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
   assert.ok(dt.some((l) => /^Walls on the expiry line are Heatseeker's dealer walls .* the Ceiling and Floor tiles are the model's levels/.test(l)), "two measures, labelled");
@@ -66,13 +70,15 @@ test("each line maps from what the tab already has: hold = turning point, priced
   // 0DTE carries the record of the morning map's turning point.
   const d = buildGamePlan(fixtureInputs("daily", MON_1030));
   assert.deepEqual(d.hold?.record, { held: 7, of: 12, broke: 4 });
-  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · below price · held 7 of 12");
+  // The record sits behind Details, not on the tile (owner review R-X3: record lines go behind Details).
+  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · below price");
+  assert.ok(gamePlanDetails(d).some((l) => /Record: reached 12 times, held 7, broke 4/.test(l)));
   assert.equal(gamePlanFace(d).title, "Game plan · Dec 14, 2026");
   // A turning point above the price says so on the tile and says what "held" means there.
   const up = fixtureInputs("weekly", MON_1030);
   up.model!.levels = up.model!.levels.map((l) => (l.kind === "zeroGamma" ? { ...l, price: 7160 } : l));
   const pu = buildGamePlan(up);
-  assert.equal(gamePlanFace(pu).tiles[0].note, "turning point · above price");
+  assert.equal(gamePlanFace(pu).tiles[0].note, "above price · 0DTE not read");
   assert.ok(gamePlanDetails(pu).some((l) => /^The hold line sits above the price \(7,066\): "held" means no daily close above it .* so the price stayed under it/.test(l)));
 });
 
@@ -172,13 +178,14 @@ test("the face is at most 40 words in every state of every view, the ladders par
     for (const s of GAME_PLAN_FIXTURE_STATES) {
       const p = gamePlanFixture(v, s);
       assert.ok(wordCount(faceText(gamePlanFace(p))) <= FACE_WORD_BUDGET, `${v} ${s}: ${faceText(gamePlanFace(p))}`);
-      // About five words of headroom, counting the closed "Details" toggle as the phone scan does.
-      assert.ok(wordCount(`${faceText(gamePlanFace(p))} Details`) <= FACE_WORD_BUDGET - 5, `${v} ${s}: ${faceText(gamePlanFace(p))}`);
+      // At least two words of headroom, counting the closed "Details" toggle as the phone scan does (it was five; the
+      // longer views' "0DTE not read" on the hold tile, review of #382, uses three of them).
+      assert.ok(wordCount(`${faceText(gamePlanFace(p))} Details`) <= FACE_WORD_BUDGET - 2, `${v} ${s}: ${faceText(gamePlanFace(p))}`);
       assert.ok(wordCount(ladderText(ladderPart(p))) <= LADDER_WORD_BUDGET);
     }
     const w = buildGamePlan(worstInputs(v));
     const n = wordCount(faceText(gamePlanFace(w)));
-    assert.ok(n + 1 <= FACE_WORD_BUDGET - 4, `${v} worst: ${n} words: ${faceText(gamePlanFace(w))}`);
+    assert.ok(n + 1 <= FACE_WORD_BUDGET - 2, `${v} worst: ${n} words: ${faceText(gamePlanFace(w))}`);
   }
   // The timing line, when it passes, sits in the ladders part and fits its budget.
   const i = fixtureInputs("weekly", MON_1030);
@@ -624,4 +631,36 @@ test("CI: the Game plan has its own phone-scan part (F) and shard, and the workf
   assert.match(wf, /models plan scorecard at 390px/);
   assert.match(wf, /models outside plan paste at 390px/);
   assert.match(wf, /api\/models\/game-plan/);
+});
+
+test("worst tiles: all three 0DTE ties read and the hold line below the floor, still at most 40 words with Details (review of #382)", () => {
+  for (const v of ["weekly", "monthly", "quarterly"] as const) {
+    for (const st of GAME_PLAN_FIXTURE_STATES) {
+      const base = gamePlanFixture(v, st);
+      if (!base.hold || !base.floor) continue;
+      const p = { ...base, today: { ceiling: 7150.25, floor: 6990.75, hold: 7040.5, asOfMs: base.nowMs }, hold: { ...base.hold, price: base.floor.price - 12 } };
+      const f = gamePlanFace(p);
+      assert.match(f.tiles[0].note ?? "", /below floor · 0DTE 7,041$/, `${v} ${st}`);
+      assert.deepEqual(f.tiles.slice(1).map((t) => t.note), ["0DTE 7,150", "0DTE 6,991"], `${v} ${st}`);
+      assert.ok(wordCount(`${faceText(f)} Details`) <= FACE_WORD_BUDGET, `${v} ${st}: ${wordCount(`${faceText(f)} Details`)} words: ${faceText(f)}`);
+    }
+  }
+});
+
+test("the Hold tile's note is two short lines at most in every state, with the full wording in Details (review of #382)", () => {
+  // The 390 px tile holds about 16 characters a line at 11 px: wrap the way the browser does, at spaces.
+  const lines = (t: string) => t.split(" ").reduce<string[]>((o, w) => { const l = o[o.length - 1]; if (l && `${l} ${w}`.length <= 16) o[o.length - 1] = `${l} ${w}`; else o.push(w); return o; }, []);
+  for (const kind of ["turning point", "pivot"]) for (const side of ["above", "below", null] as const) for (const place of ["below floor", "above ceiling", null] as const)
+    for (const tie of [null, "0DTE not read", "0DTE 7,041", "0DTE 12,041"]) {
+      const n = holdNote(kind, side, place, tie);
+      assert.ok(n.length <= 30 && lines(n).length <= 2, `${n}: ${lines(n).join(" / ")}`);
+      if (tie) assert.ok(n.endsWith(tie), n);
+      if (place) assert.ok(n.includes(place) && !/ price/.test(n), n);
+    }
+  // What the note leaves out is in Details: the kind, the side of the price, the place and the 0DTE hold line.
+  const base = gamePlanFixture("weekly", "ok");
+  const p = { ...base, today: { ceiling: 7150, floor: 6990, hold: 7041, asOfMs: base.nowMs }, hold: { ...base.hold!, price: base.floor!.price - 12 } };
+  assert.equal(gamePlanFace(p).tiles[0].note, "below floor · 0DTE 7,041");
+  const d = gamePlanDetails(p).join(" ");
+  for (const w of [/turning point/, /sits below the price/, /sits below the floor/, /turning point 7,041/]) assert.match(d, w);
 });

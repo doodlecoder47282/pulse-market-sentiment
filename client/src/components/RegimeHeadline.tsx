@@ -96,7 +96,7 @@ export default function RegimeHeadline() {
       data-testid="regime-headline"
     >
       <div className={`border-b ${style.bar}`}>
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4 sm:py-2 md:px-8 xl:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4 sm:py-2 md:px-8 xl:px-10 3xl:max-w-[1920px] 4xl:max-w-[2480px]">
           <div className={`flex min-w-0 items-center gap-1.5 ${style.icon}`} title={read.rule}>
             <IconForTier tier={data.tier} regime={data.regime} />
             <span className={`text-sm font-semibold ${style.label}`} data-testid="regime-label">
@@ -112,7 +112,7 @@ export default function RegimeHeadline() {
               type="button"
               data-tap-exempt
               onClick={() => setOpen((v) => !v)}
-              aria-expanded={open}
+              data-ws-fold="" aria-expanded={open}
               aria-controls="regime-headline-more"
               className="inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
               data-testid="regime-headline-toggle"

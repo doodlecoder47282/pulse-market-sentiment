@@ -253,7 +253,7 @@ export default function JPMCollarPanel() {
             </thead>
             <tbody>
               {[current, ...history].map((q, i) => (
-                <tr key={q.quarter} className={`border-b border-border/20 ${i === 0 ? "bg-cyan-500/5" : ""}`}>
+                <tr key={q.quarter} className={`border-b border-border/20 ${i === 0 ? "[&>*]:bg-cyan-500/5" : ""}`}>
                   <td className="py-1.5 font-semibold">
                     {q.quarter}
                     {i === 0 && (current.expired

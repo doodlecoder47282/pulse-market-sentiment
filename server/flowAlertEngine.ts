@@ -591,7 +591,13 @@ async function flushTicker(ticker: string): Promise<void> {
 }
 
 // ─── Eval loop ────────────────────────────────────────────────────────────────
+/** One whale scan pass; the Big orders scanner waits while it runs (server/enginePasses.ts). */
 async function evalCycle(): Promise<void> {
+  const { inPass } = await import("./enginePasses");
+  return inPass("whale", evalCycleInner);
+}
+
+async function evalCycleInner(): Promise<void> {
   const t0 = Date.now();
   // Hydrate dedup from SQLite on first cycle so a process restart cannot
   // cause the same whale flow to re-alert just because the in-memory map

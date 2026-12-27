@@ -349,9 +349,15 @@ export function phoneEnvelopeSegs(view: FractalView): SegKey[] {
 }
 
 const SEG_WORD: Record<SegKey, string> = { day: "Today", week: "Week", month: "Month", quarter: "3 months" };
-/** The tag at an envelope's right edge: "Week to Fri 12/11: 7,140 to 7,260". */
+/** "Fri Dec 11, 2026": a horizon's end on the chart, the year always (owner, 2026-12-13: the real expiry dates). */
+export const tagDay = (iso: string) => `${DOW[dowOf(iso)]} ${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
+/** A horizon's name with its real end date: "Today", "Next session Mon Dec 14, 2026", "Week to Fri Dec 18, 2026", "3 months to Fri Mar 19, 2027". */
+export function horizonHead(seg: SegKey, endIso: string, todayIso: string): string {
+  return seg === "day" ? (endIso === todayIso ? "Today" : `Next session ${tagDay(endIso)}`) : `${SEG_WORD[seg]} to ${tagDay(endIso)}`;
+}
+/** The tag at an envelope's right edge: "Week to Fri Dec 11, 2026: 7,140 to 7,260". */
 export function envelopeTag(r: EnvelopeRange, todayIso: string): { head: string; range: string; full: string } {
-  const head = r.seg === "day" ? (r.endIso === todayIso ? "Today" : `Next session ${shortDay(r.endIso)}`) : `${SEG_WORD[r.seg]} to ${shortDay(r.endIso)}`;
+  const head = horizonHead(r.seg, r.endIso, todayIso);
   const range = `${priceText(r.lo)} to ${priceText(r.hi)}`;
   return { head: `${head}:`, range, full: `${head}: ${range}` };
 }

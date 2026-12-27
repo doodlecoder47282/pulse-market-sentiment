@@ -25,7 +25,7 @@ test("the desk shows the level board and four closed sections holding every othe
   assert.doesNotMatch(d, /useQuery<TradeDeskPayload>/, "the feed is read in the data module");
   const data = src("client/src/components/tradedesk/deskData.tsx");
   assert.match(data, /queryKey: \["\/api\/trade-desk", range\]/);
-  assert.match(body, /<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-4"/);
+  assert.match(body, /<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-4"/);
   // The board is outside and above the sections, and the sections keep their ids, order and words.
   assert.deepEqual([...DESK_CARDS].slice(0, 2), ["desk-close", "desk-board"]);
   assert.equal(deskSectionOf("desk-board"), null);

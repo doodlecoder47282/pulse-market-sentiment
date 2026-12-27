@@ -8,6 +8,7 @@ export default function GamePlanPanel(_: PanelProps) {
   const q = useGamePlanQuery("daily");
   return (
     <GamePlanCard
+      view="daily"
       plan={q.data}
       failed={q.isError ? String((q.error as any)?.message ?? "the route failed").slice(0, 80) : null}
       loading={q.isLoading}

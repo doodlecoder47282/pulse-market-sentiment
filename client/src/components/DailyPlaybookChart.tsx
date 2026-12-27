@@ -431,7 +431,7 @@ export default function DailyPlaybookChart({ symbol = "SPY" }: Props) {
 <span>{notDrawn(p) ? "not a one-day path" : `${Math.round(p.probability * 100)}% wt`}</span>
                   </span>
                 </div>
-                <div className={`text-[11px] leading-snug ${isDead ? "text-muted-foreground" : "text-foreground/80"}`}>{p.oneLiner}</div>
+                <div className={`text-[11px] leading-snug 3xl:max-w-[66ch] ${isDead ? "text-muted-foreground" : "text-foreground/80"}`}>{p.oneLiner}</div>
                 {!notDrawn(p) && (
                 <div className="grid grid-cols-2 gap-1 text-[11px] text-muted-foreground border-t border-border/20 pt-1.5">
                   <div>Trigger: <span className="font-mono text-foreground">${fmt$(p.trigger.level)}</span></div>
@@ -454,7 +454,7 @@ export default function DailyPlaybookChart({ symbol = "SPY" }: Props) {
             );
           })}
         </div>
-        <div className="text-[10px] leading-snug text-muted-foreground/80" data-testid="path-weight-note">
+        <div className="text-[10px] leading-snug text-muted-foreground/80 3xl:max-w-[66ch]" data-testid="path-weight-note">
           % wt = heuristic path weight (bull + base + bear = 100%), not a calibrated probability. A path whose wall is out of one day's range is not drawn and its weight is not assigned to another path.
         </div>
 

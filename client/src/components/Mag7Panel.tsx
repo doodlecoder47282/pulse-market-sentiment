@@ -93,14 +93,16 @@ function BreadthBar({ breadth, count }: { breadth: number | null; count: number 
   }
   const up = Math.round(breadth * count);
   const down = count - up;
+  // One track and one fill from its left end (owner review, Dec 20, 2026, R-W10: the two-part bar was not straight):
+  // the track is the down share, the fill the up share, both the same height and one rounded shape.
+  const pct = Math.max(0, Math.min(100, (up / count) * 100));
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex h-1.5 w-24 overflow-hidden rounded-full bg-muted/20">
-        <div className="bg-emerald-500" style={{ width: `${breadth * 100}%` }} />
-        <div className="bg-rose-500" style={{ width: `${(1 - breadth) * 100}%` }} />
+    <div className="flex items-center gap-2" data-testid="mag7-breadth">
+      <div className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-rose-500/55" role="img" aria-label={`${up} of ${count} up, ${down} down`}>
+        <div className="absolute inset-y-0 left-0 bg-emerald-500/90" style={{ width: `${pct}%` }} data-testid="mag7-breadth-fill" />
       </div>
-      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-        {up}↑ / {down}↓
+      <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
+        {up} up · {down} down
       </span>
     </div>
   );

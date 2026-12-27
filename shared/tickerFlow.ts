@@ -19,6 +19,8 @@ export interface FlowContractIn {
 }
 export interface FlowRow {
   key: string; type: "C" | "P"; strike: number; expiry: string; dte: number;
+  /** The expiry as an ISO date (the contract chip, shared/flowRead.ts). */
+  expiryIso: string;
   dollars: number; volume: number; openInterest: number;
   /** The option's price behind the dollars (dollars / contracts / 100); null when it cannot be worked out. */
   each: number | null;
@@ -55,7 +57,7 @@ export function tickerFlowRows(contracts: FlowContractIn[] | null | undefined, m
   const rows = sorted.slice(0, Math.max(1, max)).map((c) => ({
     key: `${c.type}|${c.strike}|${c.expiration}`,
     type: c.type, strike: c.strike, dte: c.dte,
-    expiry: longExpiry(c.expiration),
+    expiry: longExpiry(c.expiration), expiryIso: c.expiration,
     dollars: c.notional, volume: c.volume, openInterest: c.openInterest,
     each: c.volume > 0 ? c.notional / (c.volume * 100) : null,
     against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x its open interest of ${c.openInterest.toLocaleString("en-US")}`,

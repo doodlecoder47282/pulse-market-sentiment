@@ -26,7 +26,8 @@ test("money", () => {
 
 test("the card states what the chain cannot say and never calls a row bullish, bearish, a sweep, or bought", () => {
   const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
-  assert.match(card, /It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded\./);
+  // House words (flow you can read): never "bought or sold"; which side opened the contracts is what is not known.
+  assert.match(card, /It does not say which side opened the contracts, whether it was one large order or many small ones, or who traded\./);
   assert.ok(!/BULL|BEAR|bullish|bearish|sweep|smart money|institution|\.sentiment/i.test(card.replace(/whether it was one large order[^.]*\./, "")), "no direction and no trader claim");
   const lib = readFileSync(new URL("../../shared/tickerFlow.ts", import.meta.url), "utf8");
   assert.ok(!/sentiment:/.test(lib), "the scanner's sentiment field is not carried into the rows");

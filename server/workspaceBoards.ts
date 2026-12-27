@@ -50,7 +50,7 @@ function rowToBoard(r: Row): Board | null {
   let panels: BoardPanel[];
   try { panels = JSON.parse(r.panels_json); } catch { return null; }
   // A retired key (the Mag 7 premium slot, before Net premium merged) becomes what replaced it (shared/workspacePanels.ts).
-  panels = upgradeSavedPanels(r.preset, Array.isArray(panels) ? panels : []);
+  panels = upgradeSavedPanels(r.preset, Array.isArray(panels) ? panels : [], { name: r.name, ticker: r.ticker });
   // Rows are re-checked on the way out, so a row written by an older build with a key since removed still loads.
   const checked = checkBoard({ name: r.name, ticker: r.ticker, preset: r.preset, version: r.version, panels: Array.isArray(panels) ? panels.filter((p: any) => p && typeof p === "object") : [] }, r.id);
   if (checked.ok) return { ...checked.board, updatedAt: r.updated_at };

@@ -598,7 +598,7 @@ export default function ChainAudit() {
                         {audit.skew.slice(0, 12).map((row, i) => (
                           <TableRow
                             key={row.expiry}
-                            className={`border-border/20 ${row.elevatedFear ? "bg-red-500/5" : ""}`}
+                            className={`border-border/20 ${row.elevatedFear ? "[&>*]:bg-red-500/5" : ""}`}
                             data-testid={`row-skew-${i}`}
                           >
                             <TableCell className="font-mono text-[11px] py-1 px-3 text-muted-foreground">{row.expiry}</TableCell>
@@ -808,7 +808,7 @@ export default function ChainAudit() {
                         {audit.unusualVolume.map((row, i) => (
                           <TableRow
                             key={i}
-                            className={`border-border/20 ${row.volOiRatio > 5 ? "bg-amber-500/5" : ""}`}
+                            className={`border-border/20 ${row.volOiRatio > 5 ? "[&>*]:bg-amber-500/5" : ""}`}
                             data-testid={`row-unusual-vol-${i}`}
                           >
                             <TableCell className="font-mono text-[11px] py-1.5 px-3 font-semibold">

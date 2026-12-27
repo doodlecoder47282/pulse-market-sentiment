@@ -11,10 +11,10 @@
 // field so the BANGERS / whale gates can do delta-aware filtering.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getOptionChain, getOptionChainLadder } from "./schwab";
 import type { UnusualFlowContract, FlowTag, FlowSentiment } from "./unusualFlow";
 import { quoteTag } from "../shared/flowTag";
 import { ACTIVE_FLOW_DAYS } from "../shared/tickerFlow";
+import { LADDER_ETFS, type FlowExpiry, type FlowGates } from "../shared/flowGates";
 
 /** At most this many near-dated contracts are kept beyond the size cut. */
 const NEAR_EXTRA_MAX = 400;
@@ -41,6 +41,10 @@ export interface SchwabFlowResponse {
   skippedMissingFields: number;
   /** Contracts with open interest 0 in a chain whose figures for today are not posted yet: not scanned. */
   skippedOiNotPosted: number;
+  /** Each gate's count over the chain read (shared/flowGates.ts): an empty list says which gate emptied it. */
+  gates: FlowGates;
+  /** Every expiry the chain read held, soonest first, with its contracts read and flagged. */
+  expiries: FlowExpiry[];
   /** Epoch ms: when Schwab produced the chain (was the time of this call). */
   asOf: number;
   /** true = a refresh failed and an older chain (within its max age) was scanned. */
@@ -95,7 +99,11 @@ export async function buildSchwabFlow(
   // Only index chains are split into dated segments: splitting every
   // single-stock scan multiplied the background whale scanner's requests
   // past the 100/min budget and starved the Models tab.
-  const chain = opts?.chain ?? (maxDte > 14 && schwabSymbol.startsWith("$") ? await getOptionChainLadder(schwabSymbol, maxDte) : await getOptionChain(schwabSymbol, maxDte));
+  // SPY, QQQ and IWM list an expiry every weekday, so their 90-day chain is as large as an index's (about 20,000
+  // contracts): it is read in the same dated segments. The whale scan reads 1 to 3 days, one request as before.
+  // The Schwab client is loaded only to read a chain (a test hands one in and needs no client or database).
+  const reader = opts?.chain ? null : await import("./schwab");
+  const chain = opts?.chain ?? (maxDte > 14 && (schwabSymbol.startsWith("$") || LADDER_ETFS.has(schwabSymbol)) ? await reader!.getOptionChainLadder(schwabSymbol, maxDte, LADDER_ETFS.has(schwabSymbol) ? { sameBand: true } : undefined) : await reader!.getOptionChain(schwabSymbol, maxDte));
   if ("error" in chain) {
     return { error: chain.error, symbol };
   }
@@ -104,6 +112,8 @@ export async function buildSchwabFlow(
   const contracts: SchwabFlowContract[] = [];
   let skippedMissingFields = 0;
   let skippedOiNotPosted = 0;
+  const gates: FlowGates = { read: 0, beyondDte: 0, missingFields: 0, belowVolume: 0, oiNotPosted: 0, belowVolOi: 0, noPrice: 0, flagged: 0, minVolume, minVolOi, maxDte };
+  const perExp = new Map<string, FlowExpiry>();
   // A chain handed in by a test carries no open-interest state: its zeros are taken as given.
   const oiPosted = chain.oiState ? chain.oiState.posted === true : true;
 
@@ -120,32 +130,38 @@ export async function buildSchwabFlow(
           if (!isFinite(strike)) continue;
 
           const dte = Number(c.daysToExpiration ?? 0);
-          if (dte < 0 || dte > maxDte) continue;
+          gates.read++;
+          if (dte < 0 || dte > maxDte) { gates.beyondDte++; continue; }
+          const ex = perExp.get(expDate) ?? { expiration: expDate, dte, contracts: 0, flagged: 0 };
+          ex.contracts++;
+          perExp.set(expDate, ex);
 
           // Missing is not zero: a contract Schwab reports without volume or
           // open interest (or with its -999 sentinel) is skipped and counted,
           // never read as a new strike with infinite volume/OI.
           const volumeN = schwabNum(c.totalVolume);
           const oiN = schwabNum(c.openInterest);
-          if (volumeN == null || oiN == null) { skippedMissingFields++; continue; }
+          if (volumeN == null || oiN == null) { skippedMissingFields++; gates.missingFields++; continue; }
           const volume = volumeN;
-          if (volume < minVolume) continue;
+          if (volume < minVolume) { gates.belowVolume++; continue; }
 
           const openInterest = oiN;
           // Open interest of 0 is a new strike only once today's figures are posted. Before that most
           // contracts read 0 and are not new; they were being listed as infinitely unusual on a ticker with
           // no saved figures to fall back on (2026-12-06 audit). Not posted: skipped and counted.
-          if (openInterest === 0 && !oiPosted) { skippedOiNotPosted++; continue; }
+          if (openInterest === 0 && !oiPosted) { skippedOiNotPosted++; gates.oiNotPosted++; continue; }
           const isNewStrike = openInterest === 0;
           const volOiRatio = isNewStrike ? Number.POSITIVE_INFINITY : volume / openInterest;
-          if (!isNewStrike && volOiRatio < minVolOi) continue;
+          if (!isNewStrike && volOiRatio < minVolOi) { gates.belowVolOi++; continue; }
 
           const bid = Number(c.bid ?? 0);
           const ask = Number(c.ask ?? 0);
           const last = Number(c.last ?? 0);
           const mark = Number(c.mark ?? 0);
           const mid = calcMid(last, bid, ask, mark);
-          if (mid <= 0) continue;
+          if (mid <= 0) { gates.noPrice++; continue; }
+          gates.flagged++;
+          ex.flagged++;
 
           const notional = volume * mid * 100;
           const side = quoteTag(last, bid, ask);
@@ -218,6 +234,8 @@ export async function buildSchwabFlow(
     contracts: trimmed,
     skippedMissingFields,
     skippedOiNotPosted,
+    gates,
+    expiries: Array.from(perExp.values()).sort((a, b) => a.expiration.localeCompare(b.expiration)),
     asOf: chain.asOfMs,
     stale: chain.stale,
   };

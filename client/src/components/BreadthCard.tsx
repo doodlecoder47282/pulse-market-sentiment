@@ -89,7 +89,7 @@ export default function BreadthCard() {
         )}
         {b && (
           <>
-            <div className="text-xs leading-snug" data-testid="text-breadth-internals">
+            <div className="text-xs leading-snug 3xl:max-w-[66ch]" data-testid="text-breadth-internals">
               {b.internals && (b.internals.state === "ok" || b.internals.state === "partial") ? (
                 <>
                   <span className="font-semibold">NYSE internals (Schwab):</span>{" "}

@@ -75,10 +75,14 @@ const MIN_PX: Record<string, number> = {
   // tiles, lines and ladders; the model view's header, reads and chart (with its own control bar off the tab); the
   // scorecard's rows; the engine's ranges; a closed section's toggle and its first panel.
   "models-lead": 180, "models-opening": 240, "models-game-plan": 280, "models-view": 480, "models-scorecard": 240,
-  "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120,
+  "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120, "models-cone": 200, "models-ml-lab": 200,
   // The Models week board: a title, a few rows of figures and the Details toggle; the day cards stack five high on a phone.
   "models-week-vix": 160, "models-week-trend": 200, "models-week-levels": 220, "models-week-range": 200, "models-week-expiries": 240,
   "models-week-dayodds": 200, "models-week-days": 260,
+  // The Models horizon boards: as the week board's cards; the periods card stacks its steps on a phone.
+  "models-today-trend": 200, "models-today-levels": 220, "models-today-range": 200, "models-today-expiries": 240, "models-today-events": 200, "models-today-strip": 160, "models-today-periods": 260,
+  "models-month-trend": 200, "models-month-levels": 220, "models-month-range": 200, "models-month-expiries": 240, "models-month-events": 200, "models-month-strip": 160, "models-month-periods": 260,
+  "models-quarter-trend": 200, "models-quarter-levels": 220, "models-quarter-range": 200, "models-quarter-expiries": 240, "models-quarter-events": 200, "models-quarter-strip": 160, "models-quarter-periods": 260,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   // The Heatseeker tab's cards: the header's price, level tiles and totals; the heatmap's header row and eight strikes;
@@ -92,7 +96,13 @@ const MIN_PX: Record<string, number> = {
   "desk-close": 180, "desk-board": 320, "desk-playbook": 360, "desk-intraday": 440, "desk-vix": 360, "desk-gamma": 400,
   "desk-protocols": 280, "desk-level-record": 140, "desk-setups": 280, "desk-odte-map": 360, "desk-chart-levels": 240,
   "desk-events": 280, "desk-regime-ahead": 240, "desk-edge": 300, "desk-sizer": 320,
-  "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
+  "net-premium": 400, "flow-tide": 400, "mag7-flow": 400, "contract-chart": 620, watchlist: 260,
+  // Structures: the title, the chips and one structure card (header, two legs, net, delta, open interest).
+  "flow-structures": 320,
+  // Big orders: the coverage line, the DTE filter and two rows.
+  "flow-big-orders": 340,
+  // Flow summary (R-W9): six tiles in a row (two rows on a tablet), the closing line and Details.
+  "flow-summary": 230,
 };
 
 export const PANELS: readonly PanelMeta[] = [
@@ -134,7 +144,10 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-scorecard", "Plans vs outcome", "market", false, [4, 5], [6, 9], 11, 40, ["models"], "Models", "past plans graded against the session"),
   P("models-engine", "Physics engine", "market", false, [4, 5], [6, 8], 10, 25, ["models"], "Models", "the physics engine, in testing"),
   P("models-record", "Model record", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the backtest and the accuracy history"),
-  P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the 10-session range, monthly and quarterly levels"),
+  P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the monthly and quarterly pivot levels"),
+  // Off the Models tab's default layout (owner review, Sunday, December 20, 2026, R-M4 and R-M6), under Customize, Add.
+  P("models-cone", "Multi-day forward cone", "market", false, [4, 6], [6, 10], 12, 10, ["models"], "Models", "a 10-session range from volatility"),
+  P("models-ml-lab", "ML lab", "market", false, [4, 6], [6, 10], 12, 5, ["models"], "Models", "the ML lab, when its service runs"),
   P("models-chain-audit", "Full chain audit", "market", false, [6, 4], [12, 10], 8, 15, ["models"], "Models", "exposure by strike, skew and term tables"),
   // The Models week board (shared/weekBoard.ts): the cards beside and under the model on the Week view, assembled by
   // the server from what the desk already computes (/api/models/week-board; chain: false, no chain of their own). On
@@ -146,6 +159,29 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
   P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
   P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
+  // The Models horizon boards (shared/horizonBoard.ts): the 0DTE, Month and 3 Months views' cards, assembled by the server
+  // from what the desk already computes (/api/models/horizon-board; chain: false). On the tab each draws on its own view.
+  P("models-today-trend", "0DTE intraday trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against 60, 15 and 5-minute lines and the day pivot"),
+  P("models-today-levels", "0DTE levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "today's levels with option-priced odds of today's close"),
+  P("models-today-range", "0DTE priced range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of today's close is priced"),
+  P("models-today-expiries", "0DTE expiry walls", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "today's expiry: call wall, put wall and max pain"),
+  P("models-today-events", "0DTE events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "today's scheduled releases, Eastern times"),
+  P("models-today-strip", "0DTE VIX and VIX1D", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX daily closes and today's VIX1D"),
+  P("models-today-periods", "0DTE path to the close", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "the session hour by hour: above, chop zone, below"),
+  P("models-month-trend", "Month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against month, week, day pivots and 60-minute line"),
+  P("models-month-levels", "Month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the month's levels with odds of its expiry's close"),
+  P("models-month-range", "Month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of the month's close is priced"),
+  P("models-month-expiries", "Month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each week's last expiry: walls and max pain"),
+  P("models-month-events", "Month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the month's releases, expiries and earnings"),
+  P("models-month-strip", "Month VIX strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX daily closes over the last 30 sessions"),
+  P("models-month-periods", "Month week by week", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "each week to its expiry: above, chop zone, below"),
+  P("models-quarter-trend", "3-month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against the month, week and day pivots"),
+  P("models-quarter-levels", "3-month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the 3 months' levels with odds of their last close"),
+  P("models-quarter-range", "3-month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of the 3-month close is priced"),
+  P("models-quarter-expiries", "3-month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each monthly expiry: walls and max pain"),
+  P("models-quarter-events", "3-month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the major releases and expiries: Fed, CPI, jobs, quad witching"),
+  P("models-quarter-strip", "Years context strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "years of closes: sideways stretches and legs"),
+  P("models-quarter-periods", "3-month month by month", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "each month to its expiry: above, chop zone, below"),
   // The Heatseeker tab's cards (HMDI-3 part 4): split from the one Heatseeker view, with Depth · Skew · Flow and the
   // tracker above (keys unchanged). On the tab they follow its ticker and expiry picks; on a board the map cards show
   // the board ticker's nearest expiry ("board") and each reads that ticker's option chain (chain: true), two on one
@@ -179,9 +215,9 @@ export const PANELS: readonly PanelMeta[] = [
   P("desk-edge", "Edge loop", "market", false, [6, 7], [12, 12], 14, 16, ["tradedesk"], "Trade Desk", "the graded record of alerts and regime calls"),
   P("desk-sizer", "Position sizer", "market", false, [4, 7], [6, 10], 14, 14, ["tradedesk"], "Trade Desk", "risk math on your own inputs"),
   // Workspace panels built from components already on main.
-  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
+  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 11, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
-  P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 14], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
+  P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
@@ -192,8 +228,22 @@ export const PANELS: readonly PanelMeta[] = [
   // Rows are 40 px with 12 px gaps: 8 rows are 404 px, 13 rows 664 px; phone heights hold the whole face.
   P("net-premium", "Net premium", "board", false, [3, 8], [6, 10], 11, 75, ["chart"], "Chart", "net call and put premium through the day"),
   P("flow-tide", "Flow Tide", "market", false, [3, 8], [6, 10], 11, 70, [], "Signals", "market-wide net call and put premium"),
+  // The Mag 7's own flow (owner review, Dec 20, 2026, R-W10): the Mag 7 board showed the index set's put/call flow.
+  P("mag7-flow", "Mag 7 flow", "market", false, [3, 8], [6, 10], 11, 66, [], "Signals", "net call and put premium of the seven largest stocks, summed and by name"),
   P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, ["chart"], "Chart", "one contract at ask, at bid and between"),
   P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, ["chart"], "Chart", "symbols with last price and change"),
+  // Structures (shared/structures.ts): two-leg structures inferred from the stored chain reads and five-minute steps,
+  // the same reader as Active Flow. It reads the stored record and the posted open interest, never an option chain of
+  // its own (chain: false), so it does not count against the board's chain budget.
+  P("flow-structures", "Structures", "board", false, [4, 8], [6, 12], 16, 58, [], "Chart", "spreads, straddles and rolls, inferred, with a tier"),
+  // Big orders (shared/bigOrders.ts): unusual option activity on every expiry of every ticker the server's scanner
+  // reads, ranked by premium. A market panel (it lists every ticker; a ticker typed in is read now). The scanner reads
+  // the chains on its own request budget, so the panel reads no chain of its own (chain: false).
+  P("flow-big-orders", "Big orders", "market", false, [4, 8], [6, 12], 16, 64, [], "Signals", "large option orders on every expiry, every ticker scanned"),
+  // Flow summary (shared/flowSummary.ts; owner review, Dec 20, 2026, R-W9): a map of the flow kinds the terminal reads
+  // for the board ticker, each with its count and a jump to its panel. It reads the stored records the other flow
+  // panels read (the same requests, shared), never an option chain of its own (chain: false).
+  P("flow-summary", "Flow summary", "board", false, [5, 5], [12, 5], 10, 78, [], "Chart", "every kind of flow for the ticker, with where to find each"),
 ];
 
 /**
@@ -202,14 +252,106 @@ export const PANELS: readonly PanelMeta[] = [
  * premium panels and Flow Tide, same board id, name and ticker); on any other board it is dropped.
  */
 export const RETIRED_KEYS: readonly string[] = ["mag7-net-premium"];
-export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[]): BoardPanel[] {
-  const list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+/** The Flow preset before R-W6 (owner review 2026-12-20), by panel id: key, desktop x, y, w, h, and the phone stack's
+ *  y and h (options flow, net premium, off-exchange, contract chart, flow alerts, at their phone heights then). */
+const FLOW_BEFORE_RW6: Readonly<Record<string, [string, number, number, number, number, number, number]>> = {
+  "f-1": ["options-flow", 0, 0, 8, 12, 0, 14], "f-2": ["off-exchange", 8, 0, 4, 12, 25, 9], "f-3": ["flow-alerts", 0, 12, 7, 10, 49, 10],
+  "f-4": ["net-premium", 7, 12, 5, 10, 14, 11], "f-5": ["contract-chart", 0, 22, 12, 15, 34, 15],
+};
+/** The Flow preset after R-W6 and before the Flow summary (R-W9): the seven panels as that preset set them out. */
+const FLOW_BEFORE_RW9: readonly PresetPanel[] = [
+  { key: "options-flow", desktop: [0, 23, 12, 8], tablet: [0, 48, 6, 8], phone: 5 },
+  { key: "off-exchange", desktop: [8, 0, 4, 5], tablet: [0, 16, 3, 10], phone: 2 },
+  { key: "flow-alerts", desktop: [0, 16, 7, 7], tablet: [0, 26, 6, 7], phone: 3 },
+  { key: "net-premium", desktop: [8, 5, 4, 11], tablet: [3, 16, 3, 10], phone: 1 },
+  { key: "contract-chart", desktop: [0, 31, 12, 15], tablet: [3, 33, 3, 15], phone: 6 },
+  { key: "chart-active-flow", desktop: [0, 0, 8, 16], tablet: [0, 0, 6, 16], phone: 0 },
+  { key: "ticker-flow", desktop: [7, 16, 5, 7], tablet: [0, 33, 3, 15], phone: 4 },
+];
+const sameRect = (r: Rect | undefined, x: number, y: number, w: number, h: number) => !!r && r.x === x && r.y === y && r.w === w && r.h === h;
+/** True when a saved Flow board is the preset as it was before R-W6, never edited: the same five panels, unpinned, at
+ *  the same desktop places and the same phone stack, with nothing arranged on tablet or wide, and (when given) the
+ *  preset's own name and ticker (a board saved once when the server was new). */
+function isUntouchedOldFlow(list: readonly BoardPanel[], board?: { name?: string; ticker?: string }): boolean {
+  if (list.length !== 5 || new Set(list.map((p) => p.id)).size !== 5) return false;
+  if (board && ((board.name != null && board.name !== "Flow") || (board.ticker != null && board.ticker !== "SPY"))) return false;
+  return list.every((p) => {
+    const want = FLOW_BEFORE_RW6[p.id];
+    if (!want || p.key !== want[0] || p.pin || !p.pos) return false;
+    if (p.pos.tablet || p.pos.wide) return false;
+    return sameRect(p.pos.desktop, want[1], want[2], want[3], want[4]) && sameRect(p.pos.phone, 0, want[5], 1, want[6]);
+  });
+}
+const rectEq = (a: Rect | undefined, b: Rect | undefined) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+/** True when a saved board is `want` exactly as a preset set it out: the same panels in the same places on desktop and
+ *  phone, unpinned beyond the preset's own pins, no view chosen, nothing arranged on wide, and on tablet either
+ *  nothing saved (a board from before presets had a tablet form) or the preset's own places. */
+function isUntouched(list: readonly BoardPanel[], want: readonly BoardPanel[]): boolean {
+  if (list.length !== want.length) return false;
+  return want.every((w) => {
+    const p = list.find((x) => x.id === w.id);
+    if (!p || p.key !== w.key || (p.pin ?? null) !== (w.pin ?? null) || p.view || !p.pos || p.pos.wide) return false;
+    if (p.pos.tablet && !rectEq(p.pos.tablet, w.pos.tablet)) return false;
+    return rectEq(p.pos.desktop, w.pos.desktop) && rectEq(p.pos.phone, w.pos.phone);
+  });
+}
+/**
+ * A preset board saved before presets had a tablet form (review of #380: "boards already saved get no tablet layout"):
+ * it takes the preset's tablet places only when it is still the preset untouched: no panel has a tablet place, the
+ * panels are the preset's (same ids, keys and pins), every desktop place equals the preset's, and (when given) the
+ * board's name and ticker are the preset's. A board the reader arranged, renamed or re-tickered is returned as it is:
+ * its tablet layout is built from its own desktop arrangement, as before (review of #392). Never overwrites a place.
+ */
+function withPresetTablet(preset: string | null, list: BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
+  if (!preset || !list.length || list.some((p) => p.pos?.tablet)) return list;
+  const b = presetBoard(preset);
+  const want = b?.panels;
+  if (!b || !want || want.length !== list.length || !want.every((w) => w.pos.tablet)) return list;
+  if (board && ((board.name != null && board.name !== b.name) || (board.ticker != null && board.ticker !== b.ticker))) return list;
+  const byId = new Map(want.map((w) => [w.id, w]));
+  if (!list.every((p) => { const w = byId.get(p.id); return !!w && w.key === p.key && (w.pin ?? null) === (p.pin ?? null) && rectEq(p.pos?.desktop, w.pos.desktop); })) return list;
+  return list.map((p) => ({ ...p, pos: { ...p.pos, tablet: { ...byId.get(p.id)!.pos.tablet! } } }));
+}
+/** A saved board's panels brought up to date. `board` (its name and ticker) lets the Flow upgrade see a renamed or
+ *  re-tickered board as changed. */
+export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
+  return withPresetTablet(preset, upgradeSavedKeys(preset, panels, board), board);
+}
+function upgradeSavedKeys(preset: string | null, panels: readonly BoardPanel[], board?: { name?: string; ticker?: string }): BoardPanel[] {
+  let list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+  // A saved Mag 7 premium board: its put/call panel (SPY, QQQ, IWM) becomes the Mag 7's own flow, in the same place
+  // (owner review, Dec 20, 2026, R-W10). Any other board keeps what it has.
+  if (preset === "mag7-premium" && list.some((p) => p.key === "pc-flow")) list = list.map((p) => (p.key === "pc-flow" ? { ...p, key: "mag7-flow" } : p));
+  // A Flow board still as first saved takes the filled layout (R-W6); one the reader has changed is left as it is.
+  if (preset === "flow" && isUntouchedOldFlow(list, board)) return presetBoard("flow")!.panels;
+  // The same for a Flow board still exactly as the preset set it out after R-W6: it takes the Flow summary (R-W9).
+  if (preset === "flow" && (!board || ((board.name == null || board.name === "Flow") && (board.ticker == null || board.ticker === "SPY"))) && isUntouched(list, boardPanelsOf("flow", FLOW_BEFORE_RW9))) return presetBoard("flow")!.panels;
   if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
   if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
   return list.filter((p) => !RETIRED_KEYS.includes(p.key));
 }
 
 const BY_KEY = new Map(PANELS.map((p) => [p.key, p]));
+/** Sizes a new panel is never shrunk under when it is fitted into a hole (Add panel, placeNew), where two thirds of
+ *  its default would still squeeze it: by key and class. */
+const USABLE_OVERRIDES: Readonly<Record<string, Partial<Record<ScreenClass, Partial<Size>>>>> = {
+  "whale-flow": { tablet: { w: 4 } },
+  "options-flow": { tablet: { w: 5 }, desktop: { w: 7 } },
+  "greek-map": { tablet: { w: 6 }, desktop: { w: 9 } },
+  "chart-active-flow": { tablet: { w: 6 }, desktop: { w: 7 } },
+};
+/** The smallest size a new panel is fitted into a hole at: two thirds of its default size (rounded up), never under
+ *  its minimum, at least half a tablet's grid, raised where a panel needs more (USABLE_OVERRIDES). */
+export function usableSize(key: string, cls: ScreenClass): Size {
+  const m = BY_KEY.get(key);
+  if (!m) return { w: 1, h: 1 };
+  const o = USABLE_OVERRIDES[key]?.[cls] ?? {};
+  // On a tablet (6 columns, 600 to 1023 px) a panel narrower than half the grid (about 230 px at 768 px) is a sliver.
+  const w = Math.max(m.min[cls].w, Math.ceil((m.def[cls].w * 2) / 3), o.w ?? 0, cls === "tablet" ? 3 : 0);
+  const h = Math.max(m.min[cls].h, Math.ceil((m.def[cls].h * 2) / 3), o.h ?? 0);
+  return { w: Math.min(w, m.def[cls].w), h: Math.min(h, m.def[cls].h) };
+}
+
 export const PANEL_KEYS: readonly string[] = PANELS.map((p) => p.key);
 export function panelMeta(key: string): PanelMeta | undefined {
   return BY_KEY.get(key);
@@ -226,7 +368,23 @@ export const MAX_NAME = 40;
 export const MAX_CHAIN_TICKERS = 8;
 export const DEFAULT_TICKER = "SPY";
 
-export interface BoardPanel { id: string; key: string; pin: string | null; pos: Partial<Record<ScreenClass, Rect>> }
+/** A price chart panel's window and candle size (R-W11): kept on the panel, so each chart on a board has its own. */
+export interface PanelView { tf: string; interval: string }
+/** The windows a price chart panel offers and the candle sizes of each (Schwab price history; the Chart tab's own
+ *  table has more). One month is drawn in daily candles: Schwab's intraday bars reach back days, not a month. */
+export const PRICE_VIEWS: Readonly<Record<string, readonly string[]>> = { "1D": ["5m", "15m", "30m", "60m"], "5D": ["5m", "15m", "30m", "60m"], "1M": ["1d"] };
+export const DEFAULT_PRICE_VIEW: PanelView = { tf: "1D", interval: "5m" };
+/** Panels that keep a view, and the views each may hold. */
+const VIEW_KEYS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = { "price-chart": PRICE_VIEWS };
+/** A view as saved, or null when the panel keeps none or the value is not one it offers. */
+export function checkPanelView(key: string, v: unknown): PanelView | null {
+  const table = VIEW_KEYS[key];
+  if (!table || !v || typeof v !== "object") return null;
+  const { tf, interval } = v as Record<string, unknown>;
+  if (typeof tf !== "string" || typeof interval !== "string" || !Object.prototype.hasOwnProperty.call(table, tf) || !table[tf].includes(interval)) return null;
+  return { tf, interval };
+}
+export interface BoardPanel { id: string; key: string; pin: string | null; pos: Partial<Record<ScreenClass, Rect>>; view?: PanelView }
 export interface Board { id: string; name: string; preset: string | null; ticker: string; panels: BoardPanel[]; version: number; updatedAt: number }
 
 const TICKER_RE = /^[$^]?[A-Z][A-Z0-9.\-]{0,9}$/;
@@ -326,7 +484,9 @@ export function checkBoard(body: unknown, id: string): CheckResult {
       pos[cls] = r;
     }
     seen.add(p.id);
-    panels.push({ id: p.id, key: p.key, pin, pos });
+    // A view the panel does not offer (an older client, a hand-edited body) is dropped: the panel shows its default.
+    const view = checkPanelView(p.key, p.view);
+    panels.push({ id: p.id, key: p.key, pin, pos, ...(view ? { view } : {}) });
   }
   const version = typeof b.version === "number" && Number.isInteger(b.version) && b.version >= 0 ? b.version : 0;
   const board: Board = { id, name, preset, ticker, panels, version, updatedAt: 0 };
@@ -353,7 +513,9 @@ export function boardLayout(board: Pick<Board, "panels">, cls: ScreenClass): Ite
 
 // \u2500\u2500 Presets (section 8) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 
-export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; phone: number }
+/** A preset panel: its desktop place (12 columns), its tablet place (6 columns; review of #380: built from desktop,
+ *  the halved widths left a 2-column hole beside the first price chart at 768 px), and its place in the phone stack. */
+export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; tablet?: [number, number, number, number]; phone: number }
 export interface Preset {
   key: string; name: string; ticker: string; panels: PresetPanel[];
   /** Shown instead of `panels` while the panel `until` is still a slot (its component not merged yet). */
@@ -371,11 +533,14 @@ export const PRESETS: readonly Preset[] = [
   {
     key: "gex-sniper", name: "GEX Sniper", ticker: "$SPX",
     panels: [
-      { key: "price-chart", desktop: [0, 0, 7, 9], phone: 0 },
-      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], phone: 2 },
-      { key: "gex-heatmap", desktop: [7, 0, 5, 9], phone: 1 },
-      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], phone: 3 },
-      { key: "greek-map", desktop: [0, 18, 12, 14], phone: 4 },
+      // Tablet: each chart across the grid, the two heat maps side by side between them, the Greek map under.
+      // Review of #392: a chart on a tablet is ten rows, so about 260 px of candles stand under its switches.
+      { key: "price-chart", desktop: [0, 0, 7, 9], tablet: [0, 0, 6, 10], phone: 0 },
+      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], tablet: [0, 19, 6, 10], phone: 2 },
+      { key: "gex-heatmap", desktop: [7, 0, 5, 9], tablet: [0, 10, 3, 9], phone: 1 },
+      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], tablet: [3, 10, 3, 9], phone: 3 },
+      // R-W12: taller, so the stacked map (levels left, strikes right) shows more strikes at once.
+      { key: "greek-map", desktop: [0, 18, 12, 18], tablet: [0, 29, 6, 18], phone: 4 },
     ],
   },
   {
@@ -383,42 +548,64 @@ export const PRESETS: readonly Preset[] = [
     // collide (review of #368 at 1024 px).
     key: "confluence", name: "Confluence", ticker: "SPY",
     panels: [
-      { key: "game-plan", desktop: [0, 0, 5, 9], phone: 0 },
-      { key: "price-chart", desktop: [5, 0, 7, 9], phone: 1 },
-      { key: "options-flow", desktop: [0, 9, 12, 10], phone: 3 },
-      { key: "gex-heatmap", desktop: [0, 19, 5, 10], phone: 2 },
-      { key: "flow-alerts", desktop: [5, 19, 7, 10], phone: 4 },
-      { key: "flow-tide", desktop: [0, 29, 12, 10], phone: 5 },
+      // Tablet: Game plan beside the heat map, then the chart and each table across the grid.
+      { key: "game-plan", desktop: [0, 0, 5, 9], tablet: [0, 0, 3, 9], phone: 0 },
+      { key: "price-chart", desktop: [5, 0, 7, 9], tablet: [0, 9, 6, 10], phone: 1 },
+      { key: "options-flow", desktop: [0, 9, 12, 10], tablet: [0, 19, 6, 10], phone: 3 },
+      { key: "gex-heatmap", desktop: [0, 19, 5, 10], tablet: [3, 0, 3, 9], phone: 2 },
+      { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 29, 6, 10], phone: 4 },
+      { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 39, 6, 10], phone: 5 },
     ],
   },
   {
+    // Owner review 2026-12-20 (R-W6): "switching to Flow shows only off-exchange levels, with nothing on the left" (the
+    // unusual-flow table was empty for SPY and stood top left, off-exchange beside it). Active flow (whale alerts,
+    // whales and spreads still open, dark pool levels) now leads at the top left, with off-exchange and Net premium
+    // stacked beside it; then Flow alerts beside the unusual-activity rows, the unusual-flow table, and the Contract
+    // chart. The first five keep their ids (f-1 is still the unusual-flow table); the two new ones come after.
     key: "flow", name: "Flow", ticker: "SPY",
     panels: [
-      { key: "options-flow", desktop: [0, 0, 8, 12], phone: 0 },
-      { key: "off-exchange", desktop: [8, 0, 4, 12], phone: 2 },
-      { key: "flow-alerts", desktop: [0, 12, 7, 10], phone: 4 },
-      { key: "net-premium", desktop: [7, 12, 5, 10], phone: 1 },
-      { key: "contract-chart", desktop: [0, 22, 12, 15], phone: 3 },
+      // Review of #380 at 1920 px: Off-exchange (a short list) 5 rows, Flow alerts and the unusual-activity rows 7
+      // (since #384 both open on a short face: "Abnormal only" and "None flagged"), the unusual-flow table 8, so no card
+      // leaves a band of empty board under it; with more data a card scrolls inside its place.
+      // Tablet: Active flow across the grid; Off-exchange beside Net premium; Flow alerts; the unusual-activity rows
+      // beside the Contract chart; the unusual-flow table.
+      // R-W9: the Flow summary across the top (a map of the kinds below, each row a jump to its panel); the rest five
+      // rows lower. The Contract chart is two rows taller (review of #380: its volume pane was cut at the card's foot).
+      { key: "options-flow", desktop: [0, 28, 12, 8], tablet: [0, 57, 6, 8], phone: 6 },
+      { key: "off-exchange", desktop: [8, 5, 4, 5], tablet: [0, 24, 3, 10], phone: 3 },
+      { key: "flow-alerts", desktop: [0, 21, 7, 7], tablet: [0, 34, 6, 7], phone: 4 },
+      { key: "net-premium", desktop: [8, 10, 4, 11], tablet: [3, 24, 3, 10], phone: 2 },
+      { key: "contract-chart", desktop: [0, 36, 12, 17], tablet: [3, 41, 3, 16], phone: 7 },
+      { key: "chart-active-flow", desktop: [0, 5, 8, 16], tablet: [0, 8, 6, 16], phone: 1 },
+      { key: "ticker-flow", desktop: [7, 21, 5, 7], tablet: [0, 41, 3, 16], phone: 5 },
+      // Six tiles in a row on desktop (five rows hold them, the closing line and Details); three by two on a tablet (eight).
+      { key: "flow-summary", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 8], phone: 0 },
     ],
   },
   {
     // The seven, largest market value first, in a 4 by 2 grid with Flow Tide in the eighth place.
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
-      { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
-      { key: "pc-flow", desktop: [0, 5, 12, 10], phone: 1 },
-      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], phone: 2 + i })),
-      { key: "flow-tide", desktop: [9, 25, 3, 10], phone: 9 },
+      // Tablet: the eight two across, half the grid each.
+      { key: "mag7", desktop: [0, 0, 12, 5], tablet: [0, 0, 6, 5], phone: 0 },
+      { key: "mag7-flow", desktop: [0, 5, 12, 10], tablet: [0, 5, 6, 10], phone: 1 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], tablet: [(i % 2) * 3, 15 + Math.floor(i / 2) * 10, 3, 10], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 25, 3, 10], tablet: [3, 45, 3, 10], phone: 9 },
     ],
   },
 ];
 export const PRESET_KEYS: readonly string[] = PRESETS.map((p) => p.key);
 
-/** A preset as a board: desktop and phone positions as set out; tablet and wide are built from them. */
+/** A preset as a board: desktop, tablet and phone positions as set out; wide is built from desktop. */
 export function presetBoard(key: string, id = `preset-${key}`, name?: string, form: "now" | "full" = "now"): Board | null {
   const p = PRESETS.find((x) => x.key === key);
   if (!p) return null;
   const list = form === "full" ? p.panels : presetPanels(p);
+  return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels: boardPanelsOf(key, list), version: 0, updatedAt: 0 };
+}
+/** A preset's panel list as board panels: ids from the preset key's initials, the phone stack in `phone` order. */
+function boardPanelsOf(key: string, list: readonly PresetPanel[]): BoardPanel[] {
   const order = [...list.keys()].sort((a, b) => list[a].phone - list[b].phone);
   const phoneY = new Map<number, number>();
   let y = 0;
@@ -427,15 +614,18 @@ export function presetBoard(key: string, id = `preset-${key}`, name?: string, fo
     y += panelMeta(list[i].key)!.def.phone.h;
   }
   const short = key.split("-").map((s) => s[0]).join("");
+  // A tablet arrangement is used only when every panel has one (a compact form may not).
+  const withTablet = list.every((pp) => !!pp.tablet);
   const panels: BoardPanel[] = list.map((pp, i) => {
     const [x, yy, w, h] = pp.desktop;
     const m = panelMeta(pp.key)!;
+    const t = withTablet ? pp.tablet! : null;
     return {
       id: `${short}-${i + 1}`, key: pp.key, pin: pp.pin ?? null,
-      pos: { desktop: { x, y: yy, w, h }, phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
+      pos: { desktop: { x, y: yy, w, h }, ...(t ? { tablet: { x: t[0], y: t[1], w: t[2], h: t[3] } } : {}), phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
     };
   });
-  return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels, version: 0, updatedAt: 0 };
+  return panels;
 }
 
 /** A new instance id on the board: the key's initials and the next free number. */

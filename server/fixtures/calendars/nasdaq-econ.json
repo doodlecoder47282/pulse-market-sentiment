@@ -1,0 +1,565 @@
+{
+ "_about": "Sample edition fixture (server/sampleCalendars.ts): the Nasdaq economic calendar's row shape for a four-week template block (Monday 2026-11-30 to Friday 2026-12-25), times Eastern. The block repeats every 28 days; no values are given (actual, consensus and previous stay empty).",
+ "2026-11-30": [
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "ISM Manufacturing PMI",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Construction Spending (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-01": [
+  {
+   "gmt": "08:55",
+   "country": "United States",
+   "eventName": "Redbook (YoY)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "CB Consumer Confidence",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "JOLTS Job Openings",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ],
+ "2026-12-02": [
+  {
+   "gmt": "07:00",
+   "country": "United States",
+   "eventName": "MBA Mortgage Applications (WoW)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  },
+  {
+   "gmt": "08:15",
+   "country": "United States",
+   "eventName": "ADP Nonfarm Employment Change",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "ISM Non-Manufacturing PMI",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:30",
+   "country": "United States",
+   "eventName": "Crude Oil Inventories",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-03": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Initial Jobless Claims",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Continuing Jobless Claims",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Trade Balance",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-04": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Nonfarm Payrolls",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Unemployment Rate",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Average Hourly Earnings (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "15:00",
+   "country": "United States",
+   "eventName": "Consumer Credit",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-07": [
+  {
+   "gmt": "11:00",
+   "country": "United States",
+   "eventName": "NY Fed 1-Year Consumer Inflation Expectations",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "11:30",
+   "country": "United States",
+   "eventName": "3-Month Bill Auction",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-08": [
+  {
+   "gmt": "06:00",
+   "country": "United States",
+   "eventName": "NFIB Small Business Optimism",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Wholesale Inventories (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-09": [
+  {
+   "gmt": "07:00",
+   "country": "United States",
+   "eventName": "MBA Mortgage Applications (WoW)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  },
+  {
+   "gmt": "10:30",
+   "country": "United States",
+   "eventName": "Crude Oil Inventories",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "14:00",
+   "country": "United States",
+   "eventName": "Federal Budget Balance",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-10": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Core CPI (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "CPI (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "CPI (YoY)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Initial Jobless Claims",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ],
+ "2026-12-11": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "PPI (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Core PPI (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Michigan Consumer Sentiment",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Michigan 1-Year Inflation Expectations",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-14": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "NY Empire State Manufacturing Index",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ],
+ "2026-12-15": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Core Retail Sales (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Retail Sales (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Import Price Index (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Business Inventories (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-16": [
+  {
+   "gmt": "07:00",
+   "country": "United States",
+   "eventName": "MBA Mortgage Applications (WoW)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Building Permits",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Housing Starts",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "10:30",
+   "country": "United States",
+   "eventName": "Crude Oil Inventories",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ],
+ "2026-12-17": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Initial Jobless Claims",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Philadelphia Fed Manufacturing Index",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Existing Home Sales",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-18": [
+  {
+   "gmt": "09:45",
+   "country": "United States",
+   "eventName": "S&P Global Manufacturing PMI",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "09:45",
+   "country": "United States",
+   "eventName": "S&P Global Services PMI",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-21": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Chicago Fed National Activity",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ],
+ "2026-12-22": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "GDP (QoQ)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "GDP Price Index (QoQ)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "CB Consumer Confidence",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Richmond Manufacturing Index",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-23": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Initial Jobless Claims",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Durable Goods Orders (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "Core PCE Price Index (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "PCE Price Index (YoY)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "10:00",
+   "country": "United States",
+   "eventName": "New Home Sales",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 2
+  }
+ ],
+ "2026-12-24": [
+  {
+   "gmt": "10:30",
+   "country": "United States",
+   "eventName": "Crude Oil Inventories",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  },
+  {
+   "gmt": "13:00",
+   "country": "United States",
+   "eventName": "Baker Hughes Oil Rig Count",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 1
+  }
+ ],
+ "2026-12-25": [
+  {
+   "gmt": "08:30",
+   "country": "United States",
+   "eventName": "Durable Goods Orders (MoM)",
+   "actual": "",
+   "consensus": "",
+   "previous": "",
+   "impact": 3
+  }
+ ]
+}

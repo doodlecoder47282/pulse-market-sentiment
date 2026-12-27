@@ -13,10 +13,14 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import type { Candle } from "@/components/CandlestickChart";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
-import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange } from "@shared/netPremium";
-import { Chip, PanelFrame, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
+import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange, type StoredContractsResponse } from "@shared/netPremium";
+import { ContractChip, useWatched } from "@/components/flow/FlowBits";
+import { barPct } from "@shared/flowRead";
+import { gapFaceLine, historyChip, historyDetailLines, HISTORY_RANGES, HISTORY_RANGE_WORDS, isHistoryRange, type HistoryRange, type PremiumHistoryView } from "@shared/premiumHistory";
+import { Chip, PanelFrame, PanelImageButton, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
 
 const RANGES = ["1D", "5D"] as const;
+const ALL_RANGES = [...RANGES, ...HISTORY_RANGES] as const;
 const PRICE_INTERVAL: Record<PremiumRange, string> = { "1D": "5m", "5D": "30m" };
 // The Board E call and put colours (client/src/index.css --bc-call, --bc-put).
 const CALL = "rgb(var(--bc-call))";
@@ -31,19 +35,91 @@ function failedView(kind: "ticker" | "tide", symbol: string | null, range: Premi
     lastReadMs: null, asOfMs: Date.now(), rollup: null, missing: [], maxDte: null, priceSymbol: symbol ?? "SPY" };
 }
 
-function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+/** Net premium: the ticker's three busiest contracts in the record by premium added, each with its at-ask share. */
+function TopContracts({ symbol, id, visible }: { symbol: string; id: string; visible: boolean }) {
+  const watched = useWatched();
+  const q = useQuery<StoredContractsResponse>({
+    queryKey: ["/api/net-premium/contracts", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/net-premium/contracts?symbol=${encodeURIComponent(symbol)}`)).json(),
+    enabled: visible,
+    refetchInterval: visible ? livePoll(60_000) : false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const top = (q.data?.contracts ?? []).slice(0, 3);
+  if (!top.length) return null;
+  return (
+    <div className="space-y-1" data-testid={`${id}-top`}>
+      <div className="text-[12px] text-muted-foreground">Top 3 contracts</div>
+      <ul className="space-y-1" data-word-budget="data">
+        {top.map((c) => (
+          <li key={c.occ} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px] tabular-nums" data-testid={`${id}-top-row`}>
+            <ContractChip symbol={symbol.replace(/^\$/, "")} type={c.side} strike={c.strike} expiry={c.expiry} watched={watched} />
+            <span className="flex items-center gap-3 font-mono">
+              <span className="text-foreground">{usdShort(c.premium)}</span>
+              <span className="bc-ask-ink">{c.askShare != null ? `${Math.round(c.askShare * 100)}% ask` : "ask n/a"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Flow Tide: each ticker's net call (blue) and net put (amber), largest gap first: which names drive the tide. */
+function TideBySymbol({ rows, id }: { rows: NonNullable<NetPremiumResponse["bySymbol"]>; id: string }) {
+  if (!rows.length) return null;
+  const max = Math.max(1, ...rows.flatMap((r) => [Math.abs(r.netCall), Math.abs(r.netPut)]));
+  return (
+    <div className="space-y-1" data-testid={`${id}-by-symbol`}>
+      <div className="text-[12px] text-muted-foreground">By ticker, net call and net put</div>
+      <ul className="space-y-1" data-word-budget="data">
+        {rows.slice(0, 8).map((r) => (
+          <li key={r.symbol} className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-[12px] tabular-nums" data-testid={`${id}-by-symbol-row`}>
+            <span className="font-mono text-foreground">{r.symbol.replace(/^\$/, "")}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="h-1.5 rounded-full" style={{ width: `${Math.max(2, barPct(r.netCall, max)) * 0.6}%`, background: CALL, opacity: r.netCall >= 0 ? 0.8 : 0.4 }} />
+              <span className="font-mono" style={{ color: CALL }}>{usdShort(r.netCall, true)}</span>
+            </span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="h-1.5 rounded-full" style={{ width: `${Math.max(2, barPct(r.netPut, max)) * 0.6}%`, background: PUT, opacity: r.netPut >= 0 ? 0.8 : 0.4 }} />
+              <span className="font-mono" style={{ color: PUT }}>{usdShort(r.netPut, true)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market" }: PanelProps & { kind: "ticker" | "tide"; aiTab: string; set?: "market" | "mag7" }) {
   const [range, setRange] = useState<PremiumRange>("1D");
+  // The longer views (R-C16), one ticker only: drawn from the kept session rows, not the five-minute record.
+  const [long, setLong] = useState<HistoryRange | null>(null);
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
   const symbol = kind === "tide" ? null : (ticker || "SPY").toUpperCase();
-  const url = kind === "tide" ? `/api/flow-tide?range=${range}` : `/api/net-premium?symbol=${encodeURIComponent(symbol!)}&range=${range}`;
+  const url = kind === "tide" ? `/api/flow-tide?range=${range}${set === "mag7" ? "&set=mag7" : ""}` : `/api/net-premium?symbol=${encodeURIComponent(symbol!)}&range=${range}`;
   const q = useQuery<NetPremiumResponse>({
-    queryKey: kind === "tide" ? ["/api/flow-tide", range] : ["/api/net-premium", symbol, range],
+    queryKey: kind === "tide" ? ["/api/flow-tide", range, set] : ["/api/net-premium", symbol, range],
     queryFn: async () => (await apiRequest("GET", url)).json(),
     // The record grows every five minutes at most: a minute's pace in the session, paused off screen.
     refetchInterval: visible ? livePoll(60_000) : false,
     staleTime: 30_000,
     retry: 1,
   });
+  const hist = useQuery<PremiumHistoryView>({
+    queryKey: ["/api/net-premium/history", symbol, long],
+    queryFn: async () => (await apiRequest("GET", `/api/net-premium/history?symbol=${encodeURIComponent(symbol!)}&range=${long}`)).json(),
+    enabled: kind === "ticker" && !!long && visible,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const h = long ? hist.data ?? null : null;
+  const histRows = useMemo(() => {
+    const ds = h?.days ?? [];
+    const years = new Set(ds.map((d) => d.day.slice(0, 4)));
+    return ds.map((d) => ({ label: years.size > 1 ? fullDate(d.day) : fullDate(d.day).replace(/, \d{4}$/, ""), netCall: d.netCall, netPut: d.netPut, price: d.close }));
+  }, [h]);
   const r: NetPremiumResponse | null = q.data ?? (q.isError ? failedView(kind, symbol, range, q.error) : null);
   const priceSymbol = r?.priceSymbol ?? symbol ?? "SPY";
   // The price line from the same Schwab bars the Chart tab draws (shared query key: one fetch).
@@ -73,27 +149,79 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
 
   const chip = r ? premiumChip(r) : { text: "reading the record", tone: "quiet" as const };
   const t = r?.rollup ?? null;
-  const id = `${instanceId}-${kind === "tide" ? "flow-tide" : "net-premium"}`;
-  const title = kind === "tide" ? "Flow Tide" : "Net premium";
+  const id = `${instanceId}-${kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"}`;
+  const title = kind === "tide" ? (set === "mag7" ? "Mag 7 flow" : "Flow Tide") : "Net premium";
   const tideSet = kind === "tide" ? r?.symbols ?? [] : [];
-  const lines = r ? premiumDetailLines(r, tideSet) : [];
-  const state = !r ? "loading" : r.state;
+  const lines = long ? (h ? historyDetailLines(h) : hist.isError ? [`Not read: the request to this server failed (${String((hist.error as Error)?.message ?? hist.error).slice(0, 120)}).`] : []) : r ? premiumDetailLines(r, tideSet) : [];
+  const state = long ? (h ? (h.state === "not_read" ? "not_read" : "ok") : hist.isError ? "not_read" : "loading") : !r ? "loading" : r.state;
   // On a board the chart takes what the body leaves after the figures, legend, summary and Details.
-  const chartH = size ? Math.max(120, Math.min(320, size.heightPx - 250)) : 200;
+  // The top-contracts list (Net premium, about 90 px) or the by-ticker bars (Flow Tide, about 24 px a ticker) take their share.
+  const extraH = kind === "tide" ? 28 + 24 * Math.min(8, r?.bySymbol?.length ?? 0) : 90;
+  const chartH = size ? Math.max(120, Math.min(320, size.heightPx - 250 - extraH)) : 200;
   const before = t ? t.beforeFirstRead.calls + t.beforeFirstRead.puts : 0;
-  const readText = r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
+  const readText = long ? (h && h.state !== "not_read" ? `Net premium ${symbol}, ${HISTORY_RANGE_WORDS[long]} view (${historyChip(h)}): net call ${usdShort(h.netCall, true)}, net put ${usdShort(h.netPut, true)} (estimate). ${gapFaceLine(h)}` : `Net premium ${symbol}, ${HISTORY_RANGE_WORDS[long]} view: not read.`) : r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
 
   return (
-    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · Flow Tide` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
+    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · ${title}` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={symbol ? <span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span> : null}
-      controls={<Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" />}>
+      controls={kind === "tide" ? <Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" /> : undefined}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="quiet" testId={`${id}-estimate`}>estimate</Chip>
-        <Chip tone={chip.tone} testId={`${id}-state`}>{chip.text}</Chip>
+        {long
+          ? <Chip tone={h?.sample ? "sample" : h?.state === "ok" ? "quiet" : h ? "stale" : "quiet"} testId={`${id}-state`}>{h ? `${h.sample ? "sample data · " : ""}${historyChip(h)}` : hist.isError ? "not read" : "reading the history"}</Chip>
+          : <Chip tone={chip.tone} testId={`${id}-state`}>{chip.text}</Chip>}
         {kind === "tide" && r?.missing.length ? <Chip tone="stale" testId={`${id}-missing`}>{`${r.missing.length} of ${r.symbols.length} not read`}</Chip> : null}
+        {/* One group, 1D to 1Y: the first two from the five-minute record, the rest from the kept session rows. */}
+        {kind === "ticker" && <span className="ml-auto"><Segmented value={long ?? range} options={ALL_RANGES} onChange={(v) => { if (isHistoryRange(v)) setLong(v); else { setLong(null); setRange(v); } }} testId={`${id}-range`} label="Range" /></span>}
       </div>
 
-      {r?.state === "not_read" ? (
+      {long ? (
+        !h ? (hist.isError
+          ? <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-history-not-read`}>Not read: the request to this server failed.</p>
+          : <div className="h-[120px] animate-pulse rounded-md bg-muted/20" aria-hidden="true" />)
+        : h.state === "not_read" ? (
+          <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-history-not-read`}>Not read: no finished session of <span data-word-budget="data">{symbol}</span> is kept yet. The history starts with the first session recorded.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="min-w-0 rounded-md border border-border/40 px-2 py-1.5">
+                <div className="text-[12px] text-muted-foreground">Net call</div>
+                <div className="bc-poster text-[22px] tabular-nums" style={{ color: CALL }} data-word-budget="data" data-testid={`${id}-net-call`}>{usdShort(h.netCall, true)}</div>
+              </div>
+              <div className="min-w-0 rounded-md border border-border/40 px-2 py-1.5">
+                <div className="text-[12px] text-muted-foreground">Net put</div>
+                <div className="bc-poster text-[22px] tabular-nums" style={{ color: PUT }} data-word-budget="data" data-testid={`${id}-net-put`}>{usdShort(h.netPut, true)}</div>
+              </div>
+            </div>
+            {histRows.length > 1 ? (
+              <div className="w-full" style={{ height: chartH }} data-word-budget="data" role="img" aria-label={`Net premium by session over ${HISTORY_RANGE_WORDS[long]}: net call and net put, with the close`} data-testid={`${id}-history-chart`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={histRows} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.25} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={28} />
+                    <YAxis yAxisId="p" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => usdShort(Number(v))} />
+                    <YAxis yAxisId="px" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => Number(v).toFixed(0)} />
+                    <ReferenceLine yAxisId="p" y={0} stroke="hsl(var(--border))" />
+                    <Tooltip contentStyle={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--border))", borderRadius: 6, fontSize: 12 }}
+                      formatter={(v: any, name: string) => (name === "price" ? [Number(v).toFixed(2), "close"] : [usdShort(Number(v), true), name === "netCall" ? "net call" : "net put"])} />
+                    <Line yAxisId="p" type="monotone" dataKey="netCall" stroke={CALL} strokeWidth={2} dot={histRows.length < 30} isAnimationActive={false} name="netCall" />
+                    <Line yAxisId="p" type="monotone" dataKey="netPut" stroke={PUT} strokeWidth={2} dot={histRows.length < 30} isAnimationActive={false} name="netPut" />
+                    <Line yAxisId="px" type="monotone" dataKey="price" stroke={PRICE} strokeDasharray="4 3" strokeWidth={1.25} dot={false} connectNulls isAnimationActive={false} name="price" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="text-[13px] text-muted-foreground" data-testid={`${id}-few-steps`}>One session kept: too few to draw yet.</p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground" aria-hidden="true">
+              <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: CALL }} />net call</span>
+              <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: PUT }} />net put</span>
+              <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 border-t border-dashed" style={{ borderColor: PRICE }} />close</span>
+            </div>
+            <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-gap-record`}>{gapFaceLine(h)}</p>
+          </>
+        )
+      ) : r?.state === "not_read" ? (
         <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>{kind === "tide" ? "Not read: the set's option chains were not recorded in the last ten sessions." : `Not read: ${symbol}'s option chain was not recorded in the last ten sessions.`}</p>
       ) : !t ? (
         <div className="h-[120px] animate-pulse rounded-md bg-muted/20" aria-hidden="true" />
@@ -140,6 +268,8 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
             {hasPrice && <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 border-t border-dashed" style={{ borderColor: PRICE }} /><span data-word-budget="data">{priceSymbol}</span> price</span>}
             {axisYear && <span data-testid={`${id}-axis-year`}>times ET, <span data-word-budget="data">{axisYear}</span></span>}
           </div>
+          {kind === "ticker" && symbol ? <TopContracts symbol={symbol} id={id} visible={visible} /> : null}
+          {kind === "tide" && r?.bySymbol?.length ? <TideBySymbol rows={r.bySymbol} id={id} /> : null}
           <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
             {t.classifiedPct == null ? <>nothing added since first read</> : <>classified <span data-word-budget="data">{`${Math.round(t.classifiedPct)}% of ${usdShort(t.total)} (n=${t.steps.toLocaleString("en-US")})`}</span></>}
             {" · "}unclassified <span data-word-budget="data">{usdShort(t.unclassified)}</span>
@@ -149,10 +279,12 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
       )}
 
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
-        ai={{ title: kind === "tide" ? "Flow Tide (market-wide net option premium)" : `Net premium · ${symbol}`, read: readText,
-          readAt: r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
-          states: [chip.text, "estimate", ...(r?.missing.length ? [`not read: ${r.missing.join(", ")}`] : [])],
-          figures: t ? [
+        extra={size ? null : <PanelImageButton title={title} ticker={symbol} panelKey={kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"} testId={`card-image-${id}`} />}
+        aiExtra={kind === "tide" && r?.bySymbol?.length ? r.bySymbol.map((b) => `By ticker, ${b.symbol.replace(/^\$/, "")}: net call ${usdShort(b.netCall, true)}, net put ${usdShort(b.netPut, true)}, of ${usdShort(b.total)} premium added`) : undefined}
+        ai={{ title: kind === "tide" ? (set === "mag7" ? "Mag 7 flow (net option premium of the seven, summed)" : "Flow Tide (market-wide net option premium)") : `Net premium · ${symbol}`, read: readText,
+          readAt: long ? (h?.to ? `sessions through ${fullDate(h.to)}` : null) : r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
+          states: long ? [h ? historyChip(h) : "not read", "estimate", "by session"] : [chip.text, "estimate", ...(r?.missing.length ? [`not read: ${r.missing.join(", ")}`] : [])],
+          figures: long ? (h && h.state !== "not_read" ? [{ label: "Net call", value: usdShort(h.netCall, true), n: h.held }, { label: "Net put", value: usdShort(h.netPut, true), n: h.held }] : []) : t ? [
             { label: "Net call", value: usdShort(t.netCall, true) },
             { label: "Net put", value: usdShort(t.netPut, true) },
             { label: "Classified share of premium", value: t.classifiedPct == null ? "n/a" : `${Math.round(t.classifiedPct)}%`, n: t.steps },
@@ -164,6 +296,6 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
 }
 
 /** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
-export default function PremiumCard(props: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+export default function PremiumCard(props: PanelProps & { kind: "ticker" | "tide"; aiTab: string; set?: "market" | "mag7" }) {
   return <ErrorBoundary compact label={props.kind === "tide" ? "Flow Tide" : "Net premium"}><PremiumCardInner {...props} /></ErrorBoundary>;
 }

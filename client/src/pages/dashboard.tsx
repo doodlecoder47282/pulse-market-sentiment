@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import WidgetStack from "@/components/WidgetStack";
+import { TabImageBar } from "@/components/CardImageButton";
 import HeatAiProvider from "@/components/heatseeker/HeatAiProvider";
 import DeskAiProvider from "@/components/tradedesk/DeskAiProvider";
 import { requestReveal } from "@/lib/stackReveal";
@@ -81,7 +82,6 @@ const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
 const StockProjectionCard = lazy(() => import("@/components/StockProjectionCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
-const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
 import QuickDetails from "@/components/QuickDetails";
 
@@ -111,7 +111,6 @@ const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const CanaryStrip = lazy(() => import("@/components/CanaryStrip"));
 const BreadthCard = lazy(() => import("@/components/BreadthCard"));
-const MLProjectionPanel = lazy(() => import("@/components/MLProjectionPanel"));
 
 // These are lighter but still benefit from lazy loading on non-default tabs
 const ChartPanelEager = lazy(() => import("@/components/ChartPanel"));
@@ -191,7 +190,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   useEffect(() => { const id = setInterval(() => setStock(stockSessionAt()), 30_000); return () => clearInterval(id); }, []);
   if (status === "CLOSED" && (stock.state === "overnight" || stock.state === "pause")) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
+      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
         <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
         <span className="font-mono text-[11px] font-semibold tracking-wider">{stock.chip}</span>
       </div>
@@ -205,7 +204,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   }[status];
 
   return (
-    <div className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 ${cfg.cls}`}>
+    <div className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 ${cfg.cls}`}>
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           cfg.pulse ? "animate-pulse bg-emerald-400" : "bg-current"
@@ -372,6 +371,30 @@ export default function Dashboard() {
     return () => clearTimeout(id);
   }, [swipeDir, activeTab]);
 
+  // The desktop tab row scrolls sideways when it cannot fit (1024 px, an iPad in landscape): each end that has more
+  // tabs past it is marked, and the row fades out there (screens.css, "tabs-scroll-container[data-more]"), so the row
+  // reads as one that scrolls. Set on the element itself: nothing is drawn again while it scrolls.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const mark = () => {
+      const more = el.scrollWidth - el.clientWidth;
+      // Each end is judged within a pixel of where the row can actually scroll to. A row that overflows by 2 or 3 px
+      // (1180 px, by how wide the page's own scroll bar leaves it) may stop a pixel short of scrollWidth - clientWidth;
+      // marked against the margin it reached the end but was never marked "left" (review of #380, W4 at 1180 px).
+      const left = el.scrollLeft >= 0.5, right = el.scrollLeft < more - 1.5;
+      const v = more <= 1 ? "" : left && right ? "both" : left ? "left" : right ? "right" : "";
+      if (v) el.setAttribute("data-more", v); else el.removeAttribute("data-more");
+    };
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(mark) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", mark); window.removeEventListener("resize", mark); ro?.disconnect(); };
+  }, []);
+
   // Keep the active tab centered in both scrollable nav strips — the strip
   // follows the finger instead of leaving the selection off-screen.
   useEffect(() => {
@@ -468,7 +491,7 @@ export default function Dashboard() {
         {isLoading && <p role="status" className="px-4 py-2 text-sm text-muted-foreground" data-testid="snapshot-loading-status">
           Loading market snapshot. Settings and navigation remain available.
         </p>}
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8 xl:px-10">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8 xl:px-10 3xl:max-w-[1920px] 4xl:max-w-[2480px]">
           {/* Left: Logo + name + BATCAVE tag */}
           {/* On a phone the session pill takes the line under the name (owner, 2026-12-12: every board draws the
               pill); the TERMINAL line returns from 640 px. Under 375 px the mark gives way so the controls keep 44 px. */}
@@ -494,10 +517,13 @@ export default function Dashboard() {
           </div>
 
           {/* Right: Clock + market status + last-update + refresh */}
-          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3">
+          {/* 1024 to 1279 px (review of #380: the time, the session pill and SAMPLE DATA each wrapped to two lines and
+              the last control was cut off): the clock, the pill and the data pill never wrap or shrink, the gaps are
+              8 px, Refresh is its icon and the shortcuts hint waits for 1280 px (the ? key and the help page still open it). */}
+          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3 lg:gap-2 xl:gap-3">
             {/* Clock + market status: stacked, visible on md+ */}
             <div className="hidden items-end gap-2 lg:flex">
-              <div className="flex flex-col items-end gap-0.5">
+              <div className="flex flex-col items-end gap-0.5 whitespace-nowrap">
                 <LiveClock />
                 <MarketStatusPill status={marketStatus} />
               </div>
@@ -531,13 +557,14 @@ export default function Dashboard() {
               onClick={() => refreshMut.mutate()}
               disabled={refreshMut.isPending}
               data-testid="button-refresh"
-              className="h-11 w-11 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8"
+              aria-label="Refresh"
+              className="h-11 w-11 shrink-0 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8 lg:px-2 xl:px-3"
             >
-              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 lg:mr-0 xl:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline lg:hidden xl:inline">Refresh</span>
             </Button>
             {/* Schwab status pill — desktop only; mobile uses the gear icon (same dialog) */}
-            <div className="hidden md:flex">
+            <div className="hidden shrink-0 whitespace-nowrap md:flex">
               <SchwabStatusPill onClick={() => setSettingsOpen(true)} />
             </div>
 
@@ -548,7 +575,7 @@ export default function Dashboard() {
               href="#/method"
               title="Method & disclosures"
               aria-label="Method and disclosures"
-              className="hidden sm:flex shrink-0 items-center justify-center rounded-md border border-border/60 h-11 w-11 sm:w-auto sm:min-w-[2rem] sm:px-2 lg:h-auto lg:min-h-[1.75rem] lg:p-1.5 font-mono text-[11px] text-muted-foreground transition hover:border-border"
+              className="hidden sm:flex shrink-0 items-center justify-center rounded-md border border-border/60 h-11 w-11 sm:w-auto sm:min-w-[2.75rem] sm:px-2 lg:h-auto lg:min-w-[2rem] lg:min-h-[1.75rem] lg:p-1.5 font-mono text-[11px] text-muted-foreground transition hover:border-border"
               data-testid="link-method"
             >
               ?
@@ -601,7 +628,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => setHelpOpen(true)}
               title="Keyboard shortcuts (?)"
-              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground lg:flex"
+              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground xl:flex"
               data-testid="button-shortcuts-hint"
             >
               <Keyboard className="h-3.5 w-3.5" />
@@ -629,14 +656,14 @@ export default function Dashboard() {
       <MacroTicker />
       </ShellFold>
 
-      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-reading={READING_TABS.has(activeTab) ? "1" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] 3xl:max-w-[1920px] 4xl:max-w-[2480px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
           {/* Thirteen tabs in one row from 1024 px, each with its own padding and a gap (review of #368: at 1024 px
               "Heatseeker" and "Trade Desk" touched); the strip scrolls sideways (active tab kept in view, see the
               effect above) rather than crush the labels, wrap or overflow the page. */}
-          <div className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
+          <div ref={stripRef} className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
             <TabsList
               className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-1.5 bg-[hsl(var(--muted)/var(--bc-a-chrome))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1.5 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
               data-testid="tabs-dashboard"
@@ -780,27 +807,10 @@ export default function Dashboard() {
               <Suspense fallback={null}><StockProjectionCard /></Suspense>
             </ErrorBoundary>
 
-            <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">
-            <>
-            {/* ── ML Lab ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">ML Lab</h2>
-            <ErrorBoundary label="ML Lab">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading ml lab...</p><PanelSkeleton variant="card" /></div>}>
-                <MLProjectionPanel />
-              </Suspense>
-            </ErrorBoundary>
-
-            {/* ── Daily Playbook (additive) ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">Daily Playbook</h2>
-            <ErrorBoundary label="Daily Playbook">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading playbook...</p><PanelSkeleton variant="chart" /></div>}>
-                <DailyPlaybookChart symbol="SPY" />
-              </Suspense>
-            </ErrorBoundary>
-            </>
-            </QuickDetails>
+            {/* Owner review, Sunday, December 20, 2026: one chart per view. The daily playbook repeated the chart with
+                other levels (R-M2), so it is no longer drawn anywhere (client/src/components/DailyPlaybookChart.tsx is kept only
+                for the tests that read its source; the Trade Desk has its own playbook card), and the ML lab (R-M4) is empty: it is a card under
+                Customize, Add (models-ml-lab), off by default. */}
           </TabsContent>
 
           {/* ── Heatseeker tab (lazy) ─ 0DTE live Greeks + sticky zones ── */}
@@ -857,8 +867,9 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}
-          <TabsContent value="cosmos" className="space-y-6">
-            <Suspense fallback={null}><TabHeadline tab="cosmos" /></Suspense>
+          <TabsContent value="cosmos" className={READING_TAB}>
+            {/* Copy image (owner, 2026-12-13): a tab with no Customize stack lists its cards here. */}
+            <Suspense fallback={null}><TabHeadline tab="cosmos" aside={<TabImageBar tab="cosmos" />} /></Suspense>
             <ErrorBoundary label="Cosmos Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <CosmosPanelLazy />
@@ -867,36 +878,36 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── News tab ── */}
-          <TabsContent value="news" className="space-y-6">
-            <Suspense fallback={null}><TabHeadline tab="news" /></Suspense>
+          <TabsContent value="news" className={READING_TAB}>
+            <Suspense fallback={null}><TabHeadline tab="news" aside={<TabImageBar tab="news" />} /></Suspense>
             <ErrorBoundary label="News Panel">
               <NewsPanel />
             </ErrorBoundary>
           </TabsContent>
 
           {/* ── Take Five tab ── */}
-          <TabsContent value="takefive" className="space-y-6">
-            <Suspense fallback={null}><TabHeadline tab="takefive" /></Suspense>
+          <TabsContent value="takefive" className={READING_TAB}>
+            <Suspense fallback={null}><TabHeadline tab="takefive" aside={<TabImageBar tab="takefive" />} /></Suspense>
             <ErrorBoundary label="Take Five">
               <TakeFive mode="embedded" />
             </ErrorBoundary>
           </TabsContent>
 
           {/* ── Edge Lab tab ── */}
-          <TabsContent value="edgelab" className="space-y-6">
+          <TabsContent value="edgelab" className={READING_TAB}>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="price and option-chain data" />
             <ErrorBoundary label="Edge Lab">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading edge lab…</p><PanelSkeleton variant="card" /></div>}>
-                <EdgeLabPanel />
+                <EdgeLabPanel imageButton={<TabImageBar tab="edgelab" />} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>
 
           {/* ── Crypto tab (lazy) ── */}
-          <TabsContent value="crypto" className="space-y-6">
+          <TabsContent value="crypto" className={READING_TAB}>
             <ErrorBoundary label="Crypto">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading digital assets…</p><PanelSkeleton variant="list" /></div>}>
-                <CryptoPanel />
+                <CryptoPanel imageButton={<TabImageBar tab="crypto" />} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>
@@ -1221,7 +1232,7 @@ export default function Dashboard() {
                 ) : (
                 <>
                   {social.sources && social.sources.length > 0 && (
-                    <div className="mb-2 text-[11px] text-muted-foreground" data-testid="text-social-sources">
+                    <div className="mb-2 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-social-sources">
                       sources: {social.sources.map((x: { name: string; state: string; newest?: string | null }) => `${x.name} ${x.state}${x.newest ? ` (newest ${Math.max(0, Math.round((Date.now() - Date.parse(x.newest)) / 60_000))}m ago)` : ""}`).join(" · ")}
                       {" "}· keyword/tag tone, a heuristic; context only
                     </div>
@@ -1239,9 +1250,12 @@ export default function Dashboard() {
                   </div>
                   {social.posts.length === 0 ? (
                     <div className="rounded-md border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                      Social feed unavailable{social.sources?.length
-                        ? ` (${social.sources.map((x) => `${x.name}: ${x.state}`).join(", ")})`
-                        : ""}. The social gauge is left out of the composite until collection recovers.
+                      {/* About 100 characters a line from 1920 px (the wide tier's line length), centred in the box. */}
+                      <span className="inline-block 3xl:max-w-[66ch]">
+                        Social feed unavailable{social.sources?.length
+                          ? ` (${social.sources.map((x) => `${x.name}: ${x.state}`).join(", ")})`
+                          : ""}. The social gauge is left out of the composite until collection recovers.
+                      </span>
                     </div>
                   ) : (
                     <ScrollArea className="h-[300px] pr-3 [&>div>div]:!block">
@@ -1260,7 +1274,7 @@ export default function Dashboard() {
                               {p.author && <span className="font-mono text-muted-foreground">{p.author}</span>}
                               <span className={`ml-auto text-[11px] ${fmt.toneColor(p.tone)}`}>{p.tone}</span>
                             </div>
-                            <div className="break-words leading-snug">{p.text}</div>
+                            <div className="break-words leading-snug 3xl:max-w-[66ch]">{p.text}</div>
                           </a>
                         ))}
                       </div>
@@ -1322,11 +1336,17 @@ export default function Dashboard() {
   );
 }
 
+// The reading tabs (Cosmos, News, Take Five, Edge Lab, Crypto) on a wide screen (HMDI-5): the page grows from 1920 px
+// for the Customize tabs, and these keep a reading width, centred under the full-width header and tab row.
+const READING_TAB = "space-y-6 3xl:mx-auto 3xl:max-w-[1360px]";
+
+const READING_TABS: ReadonlySet<string> = new Set(["cosmos", "news", "takefive", "edgelab", "crypto"]);
+
 const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move, under the usual convention that customers sell calls and buy puts (dealers long calls, short puts). Positive = dealers long gamma (stabilizing); negative = short gamma (amplifying moves). Uses the prior session's open interest.",
   "Regime": "Gamma regime based on net dealer positioning. Positive gamma → mean-reversion / range-bound. Negative gamma → trend-following / breakout potential.",
-  "Call Wall": "Strike with the largest positive gamma exposure (call concentration). Acts as a ceiling — dealers sell rallies above this level to hedge.",
-  "Put Wall": "Strike with the largest negative gamma exposure (put concentration). Acts as a floor — dealers buy dips below this level.",
+  "Call Wall": "Strike with the largest positive gamma exposure (call concentration). Acts as a ceiling: dealer hedging tends to push against rallies above this level.",
+  "Put Wall": "Strike with the largest negative gamma exposure (put concentration). Acts as a floor: dealer hedging tends to support dips below this level.",
   "Zero-Γ Flip": "Zero Gamma level: the price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
   "Max Pain": "Options max pain: the strike price where the total value of outstanding options contracts is minimized. Price tends to gravitate here near expiry.",
   "PCR (OI)": "Put/Call ratio by open interest. >1.5 = heavy put positioning (fear/hedging); <0.7 = call-heavy (complacency/bullish). DTE bucket selectable below.",

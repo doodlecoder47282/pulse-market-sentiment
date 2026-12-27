@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Batcave Even Digits';
+  src: url('./assets/fonts/batcave-even-digits-400.woff') format('woff');
+  font-weight: 100 500;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: 'Batcave Even Digits';
+  src: url('./assets/fonts/batcave-even-digits-600.woff') format('woff');
+  font-weight: 501 1000;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0, 0, 0, 0.1);
@@ -211,6 +226,13 @@
      for the fallback faces too (JetBrains Mono is tabular by design). */
   .font-mono {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* DM Sans has no tabular figures, so font-variant-numeric changes nothing in it: "7,406" is wider than "7,407" and a
+     line of prices could wrap on one read and not on the next. These are DM Sans's own ten digits, centred on one width
+     (assets/fonts, OFL; 400 and 600); every other character stays DM Sans. For lines of prices in the sans face. */
+  .bc-even-digits {
+    font-family: 'Batcave Even Digits', var(--font-sans);
   }
 
   /* Touch screens (pointer: coarse: every iPhone and iPad, any width) and
@@ -1470,6 +1492,9 @@ html:not(.dark) .bc-surface {
 /* Calls and puts, one pair for the whole terminal (review of #369): blue calls, amber puts, as Active Flow (#365)
    showed them first. "r g b" so a panel can add its own alpha. Dark theme: blue-400 and amber-300; light theme:
    blue-600 (5.2:1 on white) and amber-700 (5.0:1 on white), both above 4.5:1 for text. */
+/* A Details row's arrow: points right when closed, down when open (the summaries drawn as flex lose the browser's own). */
+.bc-sum::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 9px 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+details[open] > .bc-sum::before { transform: rotate(45deg); }
 :root { --bc-call: 96 165 250; --bc-put: 252 211 77; }
 html:not(.dark) { --bc-call: 37 99 235; --bc-put: 180 83 9; }
 /* Text at least 13 px from 1024 px up (docs/HMDI_FRAMEWORK.md section 3) on the HMDI-2 panels: their small labels
@@ -1957,11 +1982,9 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/70 { color: rgb(242 106 106 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/80 { color: rgb(242 108 108 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500 { color: rgb(243 113 113 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-300\/70 { color: rgb(253 179 188 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/70 { color: rgb(252 148 163 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/80 { color: rgb(252 150 165 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-500 { color: rgb(247 109 132 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-700 { color: rgb(230 22 73 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-500 { color: rgb(124 139 161 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/60 { color: rgb(196 181 253 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/70 { color: rgb(196 181 253 / 0.75); }

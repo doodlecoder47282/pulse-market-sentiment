@@ -37,6 +37,7 @@
 import { isUs } from "./sources/nasdaqClock";
 import { readBlsCalendar, readBeaCalendar, readNasdaqEcon } from "./sources/official";
 import { classifyRelease, familyOfEventName, type IcsEvent } from "./sources/parse";
+import { isSampleEdition, sampleNasdaqJson, SAMPLE_FIXTURE } from "./sampleCalendars";
 
 const UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
 
@@ -72,6 +73,8 @@ export interface EconChip {
   tier?: "primary" | "computed" | "weak";
   /** true for cadence-rule placeholders: the date is a guess, not a schedule. */
   estimated?: boolean;
+  /** Sample edition: the row comes from a written fixture (server/sampleCalendars.ts); the long title says so too. */
+  sample?: boolean;
   /** release family join key (CPI, NFP, GDP, PCE, ...) */
   family?: string | null;
 }
@@ -118,18 +121,23 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
     readNasdaqEcon(days.map(isoDay)).catch(failed),
     fetchMag7Earnings(days).then((v) => ({ ok: true, v }), () => ({ ok: false, v: [] as EconChip[] })),
   ]);
-  const earningsEvents = earningsRes.v;
+  // Sample edition: BLS, BEA, Nasdaq and earnings rows come from fixtures (server/sampleCalendars.ts); each says so.
+  const sample = isSampleEdition();
+  const mark = (list: EconChip[]): EconChip[] => (sample ? list.map((c) => ({
+    ...c, sample: true, longTitle: `${c.longTitle} · ${SAMPLE_FIXTURE}`, source: c.source ? `${c.source} (${SAMPLE_FIXTURE})` : SAMPLE_FIXTURE,
+  })) : list);
+  const earningsEvents = mark(earningsRes.v);
   const fromMs = days[0].getTime();
   const toMs = days[4].getTime() + 2 * 86400_000;
-  const official = [
+  const official = mark([
     ...(bls.value ? officialChips("BLS", bls.value, fromMs, toMs) : []),
     ...(bea.value ? officialChips("BEA", bea.value, fromMs, toMs) : []),
-  ];
+  ]);
   const coveredFamilies = new Set<string>([
     ...(bls.value ? ["CPI", "NFP", "PPI", "JOLTS", "ECI"] : []),
     ...(bea.value ? ["GDP", "PCE", "TRADE"] : []),
   ]);
-  const nasdaqEvents = nasdaq.value ? nasdaqChips(nasdaq.value.rows) : [];
+  const nasdaqEvents = mark(nasdaq.value ? nasdaqChips(nasdaq.value.rows) : []);
 
   // Synthetic macro pattern (never fails — pure date math), estimates only
   const synthetic = buildSyntheticMacro(days).map((c) => ({ ...c, ...syntheticLabel(c) }));
@@ -152,6 +160,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
     { name: "Cadence rule (estimate)", tier: "weak", state: "ok", note: "placeholders only for releases no official calendar covered" },
     { name: "Nasdaq earnings (unofficial API)", tier: "weak", state: earningsRes.ok ? "ok" : "failed" },
   ];
+  if (sample) for (const x of sources) if (x.name !== "Cadence rule (estimate)") x.name = `${x.name} (${SAMPLE_FIXTURE})`;
 
   // Merge with dedupe (official/Nasdaq/estimates → FOMC → earnings)
   const seen = new Set<string>();
@@ -193,7 +202,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
     weekLabel,
     asOf: Math.floor(Date.now() / 1000),
     days: result,
-    source: `official:${official.length} nasdaq:${nasdaqEvents.length} estimates:${econ.filter((c) => c.estimated).length} fomc:${fomc.length} earnings:${earningsEvents.length}`,
+    source: `${sample ? `${SAMPLE_FIXTURE}s: ` : ""}official:${official.length} nasdaq:${nasdaqEvents.length} estimates:${econ.filter((c) => c.estimated).length} fomc:${fomc.length} earnings:${earningsEvents.length}`,
     sources,
   };
 }
@@ -534,16 +543,21 @@ async function fetchMag7Earnings(days: Date[]): Promise<EconChip[]> {
     days.map(async (d) => {
       const date = isoDay(d);
       const url = `https://api.nasdaq.com/api/calendar/earnings?date=${date}`;
-      // 4s timeout to keep the feed responsive even when Nasdaq is slow.
-      const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 4000);
-      const r = await fetch(url, {
-        headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: ctrl.signal,
-      }).catch(() => null);
-      clearTimeout(to);
-      if (!r || !r.ok) { failedDays++; return; }
-      const j: any = await r.json().catch(() => null);
+      let j: any;
+      // The sample edition answers from its fixtures (server/sampleCalendars.ts) and makes no request.
+      if (isSampleEdition()) j = await sampleNasdaqJson(url).catch(() => null);
+      else {
+        // 4s timeout to keep the feed responsive even when Nasdaq is slow.
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 4000);
+        const r = await fetch(url, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: ctrl.signal,
+        }).catch(() => null);
+        clearTimeout(to);
+        if (!r || !r.ok) { failedDays++; return; }
+        j = await r.json().catch(() => null);
+      }
       if (!j) { failedDays++; return; }
       const rows: any[] = j?.data?.rows ?? [];
       for (const row of rows) {

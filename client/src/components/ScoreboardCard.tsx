@@ -40,7 +40,7 @@ export default function ScoreboardCard() {
   return (
     <Card className="border-border/60" data-testid="scoreboard" data-card="scoreboard">
       <CardContent className="p-3">
-        <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-0" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="scoreboard-toggle">
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-0" data-ws-fold="" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="scoreboard-toggle">
           <span className="min-w-0 break-words text-[13px] leading-snug">
             <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-300">Scoreboard</span>
             <span className="font-medium text-foreground" data-testid="scoreboard-answer">{v.answer}</span>

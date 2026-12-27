@@ -33,6 +33,7 @@ import { gexByStrikeFromChain, gexRegime } from "./gammaProfile";
 import { contractYears } from "./chainClock";
 import { schwabNum } from "./schwabChainRows";
 import { leanScore } from "./outlookVerdictMath";
+import { isSampleEdition, SAMPLE_NOT_READ } from "./sampleCalendars";
 
 // ---- Types ----
 
@@ -117,6 +118,9 @@ export interface TickerAlpha {
     positioningBias: number;
     /** Composite -100..100 */
     composite: number;
+    /** Headlines scored up or down (the lean's n), and every headline read (R-C4: 0 scored is "no read", not neutral). */
+    scored?: number;
+    headlines?: number;
     /** Edge-type tag for the verdict layer */
     edgeType: "informational" | "analytical" | "behavioral" | "environmental" | "none";
   };
@@ -236,12 +240,15 @@ export async function gatherSocialForTicker(ticker: string): Promise<SocialExpos
   const t = ticker.toUpperCase().replace(/^[$^]/, "");
   const warnings: string[] = [];
   let stOk = true;
-  const xConfigured = Boolean(process.env.X_BEARER_TOKEN);
-  const [st, x] = await Promise.all([
+  // The sample edition makes no request (server/sampleCalendars.ts): StockTwits and X are not read.
+  const sample = isSampleEdition();
+  const xConfigured = !sample && Boolean(process.env.X_BEARER_TOKEN);
+  if (sample) { stOk = false; warnings.push(`StockTwits and X: ${SAMPLE_NOT_READ}`); }
+  const [st, x] = sample ? [[] as SocialPost[], [] as SocialPost[]] : await Promise.all([
     fetchStockTwitsForSymbol(t, 30).catch(() => { stOk = false; warnings.push("StockTwits: fetch failed"); return [] as SocialPost[]; }),
     fetchXCashtag(t).catch(() => [] as SocialPost[]),
   ]);
-  if (!xConfigured) warnings.push("X disabled (no X_BEARER_TOKEN)");
+  if (!xConfigured && !sample) warnings.push("X disabled (no X_BEARER_TOKEN)");
   warnings.push("Reddit not available (its Data API requires OAuth; keyless read removed)");
 
   const all = [...st, ...x];
@@ -569,6 +576,8 @@ function rollupBias(
     positioningBias: posBias,
     composite: Math.max(-100, Math.min(100, composite)),
     edgeType,
+    scored: directional,
+    headlines: (news.events ?? []).length,
   };
 }
 

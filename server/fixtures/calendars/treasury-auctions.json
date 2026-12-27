@@ -1,0 +1,159 @@
+{
+ "_about": "Sample edition fixture (server/sampleCalendars.ts): the Treasury Fiscal Data upcoming_auctions row shape for the same four-week template block. Dates repeat every 28 days; sizes are sample sizes.",
+ "data": [
+  {
+   "record_date": "2026-11-25",
+   "security_type": "Bill",
+   "security_term": "13-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "86000000000",
+   "announcemt_date": "2026-11-25",
+   "auction_date": "2026-11-30",
+   "issue_date": "2026-12-03"
+  },
+  {
+   "record_date": "2026-11-25",
+   "security_type": "Bill",
+   "security_term": "26-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "77000000000",
+   "announcemt_date": "2026-11-25",
+   "auction_date": "2026-11-30",
+   "issue_date": "2026-12-03"
+  },
+  {
+   "record_date": "2026-12-01",
+   "security_type": "Bill",
+   "security_term": "4-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "80000000000",
+   "announcemt_date": "2026-12-01",
+   "auction_date": "2026-12-03",
+   "issue_date": "2026-12-08"
+  },
+  {
+   "record_date": "2026-12-03",
+   "security_type": "Bill",
+   "security_term": "13-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "86000000000",
+   "announcemt_date": "2026-12-03",
+   "auction_date": "2026-12-07",
+   "issue_date": "2026-12-10"
+  },
+  {
+   "record_date": "2026-12-03",
+   "security_type": "Note",
+   "security_term": "3-Year",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "58000000000",
+   "announcemt_date": "2026-12-03",
+   "auction_date": "2026-12-08",
+   "issue_date": "2026-12-15"
+  },
+  {
+   "record_date": "2026-12-03",
+   "security_type": "Note",
+   "security_term": "9-Year 11-Month",
+   "reopening": "Yes",
+   "cusip": "",
+   "offering_amt": "39000000000",
+   "announcemt_date": "2026-12-03",
+   "auction_date": "2026-12-09",
+   "issue_date": "2026-12-15"
+  },
+  {
+   "record_date": "2026-12-03",
+   "security_type": "Bond",
+   "security_term": "29-Year 11-Month",
+   "reopening": "Yes",
+   "cusip": "",
+   "offering_amt": "22000000000",
+   "announcemt_date": "2026-12-03",
+   "auction_date": "2026-12-10",
+   "issue_date": "2026-12-15"
+  },
+  {
+   "record_date": "2026-12-10",
+   "security_type": "Bill",
+   "security_term": "13-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "86000000000",
+   "announcemt_date": "2026-12-10",
+   "auction_date": "2026-12-14",
+   "issue_date": "2026-12-17"
+  },
+  {
+   "record_date": "2026-12-10",
+   "security_type": "Bond",
+   "security_term": "20-Year",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "13000000000",
+   "announcemt_date": "2026-12-10",
+   "auction_date": "2026-12-16",
+   "issue_date": "2026-12-31"
+  },
+  {
+   "record_date": "2026-12-15",
+   "security_type": "Bill",
+   "security_term": "4-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "80000000000",
+   "announcemt_date": "2026-12-15",
+   "auction_date": "2026-12-17",
+   "issue_date": "2026-12-22"
+  },
+  {
+   "record_date": "2026-12-17",
+   "security_type": "Bill",
+   "security_term": "13-Week",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "86000000000",
+   "announcemt_date": "2026-12-17",
+   "auction_date": "2026-12-21",
+   "issue_date": "2026-12-24"
+  },
+  {
+   "record_date": "2026-12-17",
+   "security_type": "Note",
+   "security_term": "2-Year",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "69000000000",
+   "announcemt_date": "2026-12-17",
+   "auction_date": "2026-12-21",
+   "issue_date": "2026-12-31"
+  },
+  {
+   "record_date": "2026-12-17",
+   "security_type": "Note",
+   "security_term": "5-Year",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "70000000000",
+   "announcemt_date": "2026-12-17",
+   "auction_date": "2026-12-22",
+   "issue_date": "2026-12-31"
+  },
+  {
+   "record_date": "2026-12-17",
+   "security_type": "Note",
+   "security_term": "7-Year",
+   "reopening": "No",
+   "cusip": "",
+   "offering_amt": "44000000000",
+   "announcemt_date": "2026-12-17",
+   "auction_date": "2026-12-23",
+   "issue_date": "2026-12-31"
+  }
+ ]
+}

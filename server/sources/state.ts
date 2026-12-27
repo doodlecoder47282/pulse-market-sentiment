@@ -35,6 +35,8 @@ export interface SourceStatus {
   /** items dropped for missing or future timestamps */
   undatedDropped: number;
   reason: string | null;
+  /** Sample edition: the source is a written fixture (server/sampleCalendars.ts). */
+  sample?: boolean;
 }
 
 export interface CacheEntry<T> {

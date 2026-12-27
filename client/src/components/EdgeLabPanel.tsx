@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import IvRvPanel from "./edgelab/IvRvPanel";
@@ -11,14 +11,14 @@ import BacktestPanel from "./edgelab/BacktestPanel";
 import TruthPanel from "./edgelab/TruthPanel";
 import EdgeBriefing from "./edgelab/EdgeBriefing";
 
-export default function EdgeLabPanel() {
+export default function EdgeLabPanel({ imageButton }: { imageButton?: ReactNode } = {}) {
   const [sub, setSub] = useState("ivrv");
   return (
     <div className="space-y-3" data-testid="edge-lab-panel">
       {/* Fused daily/weekly briefing — cross-asset + regime + news + models + trade desk + levels */}
-      <EdgeBriefing defaultSymbol="SPY" />
+      <EdgeBriefing defaultSymbol="SPY" imageButton={imageButton} />
 
-      <Card>
+      <Card data-bc-image-group="">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold tracking-tight">Edge Lab · panels</CardTitle>
           <p className="text-xs text-muted-foreground leading-snug">

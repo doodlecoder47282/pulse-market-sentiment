@@ -16,7 +16,8 @@
 //                  feed, and nothing here calls a level a print.
 //
 // House words: no buy, sell, take, will, target or bias. Every count with its n. Full dates with the year, Eastern times.
-import { compactUsd, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
+import { whaleLabel } from "./flowRead";
+import { compactUsd, darkBasisLine, levelDays, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
 import { fullDate } from "./fullDate";
 import { etDate } from "./exchangeCalendar";
 import { etTimeLabel } from "./etTime";
@@ -29,8 +30,9 @@ export const OVERLAY_KEYS: readonly OverlayKey[] = ["flow", "finra", "schwab"];
 /** The name each overlay is shown and labelled by. */
 export const OVERLAY_NAMES: Readonly<Record<OverlayKey, string>> = {
   flow: "Whale alerts",
-  finra: "FINRA off-exchange (inferred)",
-  schwab: "Schwab sampled off-exchange",
+  // The basis said with confidence (owner review, Dec 20, 2026, R-C2): what was measured; the days are in each note.
+  finra: "FINRA off-exchange volume",
+  schwab: "Schwab off-exchange trades",
 };
 export type OverlayPrefs = Record<OverlayKey, boolean>;
 export const DEFAULT_OVERLAY_PREFS: Readonly<OverlayPrefs> = { flow: true, finra: true, schwab: true };
@@ -119,11 +121,14 @@ export function candleAt(ms: number, timesSec: readonly number[], span: number):
 }
 
 /**
- * "$5.5M call flow, whale alert" on a wide chart, "$5.5M call flow" on a phone (the switch names the kind). "Flow":
- * the day's traded premium on the contract, many trades, never one print.
+ * "$2.6M 710P Dec 14, whale alert" on a wide chart, "$2.6M 710P Dec 14" on a phone (the switch names the kind), drawn
+ * in the contract's colour (blue call, amber put). The premium is the day's traded premium on the contract, many
+ * trades, never one print. Without a strike or expiry: "$5.5M call flow".
  */
-export function flowMarkerLabel(type: OptType, premium: number): { wide: string; short: string } {
-  const short = `${compactUsd(premium)} ${type === "C" ? "call" : "put"} flow`;
+export function flowMarkerLabel(type: OptType, premium: number, strike?: number | null, expiry?: string | null): { wide: string; short: string } {
+  const short = strike != null && Number.isFinite(strike) && expiry && /^\d{4}-\d{2}-\d{2}/.test(expiry)
+    ? whaleLabel(compactUsd(premium), type, strike, expiry)
+    : `${compactUsd(premium)} ${type === "C" ? "call" : "put"} flow`;
   return { wide: `${short}, whale alert`, short };
 }
 
@@ -143,7 +148,7 @@ export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec
     seen.add(key);
     const t = candleAt(a.detectedAt, times, span);
     if (t == null) continue;
-    const l = flowMarkerLabel(a.type, a.premium);
+    const l = flowMarkerLabel(a.type, a.premium, a.strike, a.expiry);
     placed.push({ key, t, detectedAt: a.detectedAt, type: a.type, strike: a.strike, expiry: a.expiry, premium: a.premium, occ: a.occ ?? null, label: { ...l, key } });
   }
   const top = [...placed].sort((x, y) => y.premium - x.premium || y.detectedAt - x.detectedAt).slice(0, Math.max(0, cap));
@@ -169,18 +174,19 @@ export function flowMarkerRule(sel: FlowMarkerSelection, windowDays: number): st
 
 /** What one marker is, for Details: "$4.3M call flow, whale alert: 600C expiring Dec 19, 2026, whale alert at Dec 12, 2026, 2:31 PM ET". */
 export function flowMarkerLine(m: FlowMarker): string {
-  return `${m.label.wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
+  // Details carry every date with its year: the chart label's "Dec 14" is written out here as "Dec 14, 2026".
+  return `${flowMarkerLabel(m.type, m.premium).wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
 }
 
 /** What the markers are and are not, for Details. */
-export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.";
+export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put; the label names the contract (strike, type, expiry month and day; the year is the chart's). The marker's height on the chart is the candle's, not the option's price.";
 
 // ── Off-exchange levels ─────────────────────────────────────────────────────────────────────────────────────────
 
 export type LevelSource = "finra" | "schwab";
 export interface LevelLine { key: string; source: LevelSource; price: number; label: string; note: string }
 
-/** "FINRA off-exchange (inferred) 512.30" / "Schwab sampled off-exchange 512.30". */
+/** "FINRA off-exchange volume 512.30" / "Schwab off-exchange trades 512.30". */
 export const levelLabel = (source: LevelSource, price: number) => `${OVERLAY_NAMES[source]} ${price2(price)}`;
 
 export type SourceStateKind = "drawn" | "none" | "not_read" | "too_few" | "not_applicable" | "reading" | "not_scanned";
@@ -200,10 +206,11 @@ export function finraLines(d: DarkPoolView | null | undefined, opts: { failed?: 
   if (d.state === "none" || !d.levels.length) return { lines: [], state: { kind: "none", chip: "none", text: `${name}: none; FINRA's daily files list no off-exchange volume for this ticker in the last ${d.windowDays} days (through ${through}).` } };
   const lines = d.levels.map((l, i): LevelLine => ({
     key: `finra:${i}:${l.price}`, source: "finra", price: l.price, label: levelLabel("finra", l.price),
-    note: `${levelLabel("finra", l.price)}: ${compactUsd(l.dollars)} of off-exchange volume (${l.shares.toLocaleString("en-US")} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"} (n=${l.days.length}), FINRA daily files through ${through}; inferred from daily volume and Schwab daily bars, not trade prices.`,
+    note: `${levelLabel("finra", l.price)}: ${compactUsd(l.dollars)} of off-exchange volume (${l.shares.toLocaleString("en-US")} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"} (n=${l.days.length}): ${levelDays(l)}; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices (inferred).`,
   }));
   const lagged = d.state === "lagged";
-  return { lines, state: { kind: "drawn", chip: lagged ? "lagged" : null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from FINRA's daily files through ${through}${lagged && d.expected ? ` (${fullDate(d.expected)} should be posted by now)` : ""}, ${d.daysUsed} trade days used.` } };
+  const basis = darkBasisLine(d);
+  return { lines, state: { kind: "drawn", chip: lagged ? "lagged" : null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${basis ? basis.replace(/^FINRA off-exchange volume, /, "") : `FINRA's daily files through ${through}, ${d.daysUsed} sessions`}${lagged && d.expected ? `; ${fullDate(d.expected)} should be posted by now` : ""}.` } };
 }
 
 /** Schwab's sampled levels as lines (only from OFF_EXCHANGE_MIN_PRINTS sampled off-exchange trades up), and the state. */
@@ -218,13 +225,13 @@ export function schwabLines(v: OffExchangeViewLike | null | undefined, opts: { f
     key: `schwab:${i}:${l.price}`, source: "schwab", price: l.price, label: levelLabel("schwab", l.price),
     note: `${levelLabel("schwab", l.price)}: ${compactUsd(l.notional)} over ${l.trades.toLocaleString("en-US")} sampled trade${l.trades === 1 ? "" : "s"} (n=${l.trades}), ${l.shares.toLocaleString("en-US")} shares; a sample of the tape, one trade per quote read.`,
   }));
-  return { lines, state: { kind: "drawn", chip: null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${n.toLocaleString("en-US")} sampled off-exchange trades (n=${n}) on ${v.sample.days} day${v.sample.days === 1 ? "" : "s"}, out of ${v.sample.prints.toLocaleString("en-US")} trades sampled in the last ${v.windowDays} days.` } };
+  return { lines, state: { kind: "drawn", chip: null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${n.toLocaleString("en-US")} off-exchange trades (n=${n}) on ${v.sample.days} day${v.sample.days === 1 ? "" : "s"}, of ${v.sample.prints.toLocaleString("en-US")} trades the desk read in Schwab quotes over the last ${v.windowDays} days.` } };
 }
 
 /** What the lines are and are not, for Details. */
 export const LEVEL_HOW = [
-  "FINRA off-exchange (inferred): FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.",
-  "Schwab sampled off-exchange: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.",
+  "FINRA off-exchange volume: FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.",
+  "Schwab off-exchange trades: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.",
   "A level outside the chart's price range is not drawn and is listed here. The lines do not say who traded or why, and are not a forecast.",
 ];
 
@@ -290,3 +297,48 @@ export function placeLevelLabels(
   }
   return { placed, dropped, offChart };
 }
+
+// ── New whale alerts between Active Flow reads (owner review, Dec 20, 2026, R-W11) ───────────────────────────────
+// The check asked: "do whale alerts reach the chart within a minute of detection?" Traced through the code as it
+// stood: the scanner reads SPX, QQQ and SPY every 30 seconds and each other name on its list every 2 minutes
+// (server/flowAlertEngine.ts EVAL_INTERVAL_MS and the watch-list halves); a hit is written to the alert record in the
+// same scan (whaleFollowThrough.ts registerWhale); the server holds an Active Flow reply for 20 seconds
+// (server/activeFlow.ts HOLD_MS) and a chart asks for it every 60 seconds while the session is open
+// (ActiveFlowSection.tsx useActiveFlow). So a marker could be 80 seconds behind the scan that flagged it: not within
+// a minute. Asking for Active Flow more often would cost a Schwab price-history request each time, so a chart with
+// the markers on also asks a light route, GET /api/whales/since (the alert record only: no Schwab, no FINRA request),
+// every WHALE_SINCE_POLL_MS while the session is open, and draws what is new. From the flagging scan a marker is
+// then at most one such poll behind. Pinned by tests/quant/workspace-review.test.ts against those constants.
+
+/** How often a chart with whale markers on asks for alerts newer than its last Active Flow read (session open only). */
+export const WHALE_SINCE_POLL_MS = 15_000;
+/** The light read looks back at most this far (an Active Flow read is never older than its own 60-second poll). */
+export const WHALE_SINCE_MAX_ROWS = 50;
+
+export interface WhaleSinceReply { symbol: string; asOfMs: number; afterMs: number; state: "ok" | "not_read"; alerts: FlowAlertIn[] }
+
+/** The alert record's rows newer than `afterMs`, as the chart's markers read them, oldest first. */
+export function alertsSince(rows: ReadonlyArray<{ id: string | number; occ?: string | null; type: string; strike: number; expiration: string; detectedAt: number; premium: number }>, afterMs: number): FlowAlertIn[] {
+  const after = Number.isFinite(afterMs) ? afterMs : 0;
+  return rows
+    .filter((r) => r && Number.isFinite(r.detectedAt) && r.detectedAt > after && (r.type === "C" || r.type === "P") && Number.isFinite(r.premium) && r.premium > 0)
+    .map((r) => ({ id: r.id, occ: r.occ ?? null, type: r.type as OptType, strike: r.strike, expiry: r.expiration, detectedAt: r.detectedAt, premium: r.premium }))
+    .sort((a, b) => a.detectedAt - b.detectedAt);
+}
+
+/** The Active Flow read's alerts with the newer ones from the light read after them, each alert once (by id and time). */
+export function mergeFlowAlerts(base: readonly FlowAlertIn[], newer: readonly FlowAlertIn[] | null | undefined): FlowAlertIn[] {
+  if (!newer || !newer.length) return base.slice();
+  const seen = new Set(base.map((a) => `${a.id}:${a.detectedAt}`));
+  const out = base.slice();
+  for (const a of newer) { const k = `${a.id}:${a.detectedAt}`; if (!seen.has(k)) { seen.add(k); out.push(a); } }
+  return out;
+}
+
+/** The time a chart asks for alerts after: its Active Flow read's newest alert, else a minute before that read. */
+export function sinceCursor(base: readonly FlowAlertIn[], readAtMs: number): number {
+  const newest = base.reduce((m, a) => (Number.isFinite(a.detectedAt) && a.detectedAt > m ? a.detectedAt : m), 0);
+  return Math.max(newest, readAtMs - 60_000);
+}
+
+export const WHALE_MARKER_DELAY = "Whale alert markers: the scanner reads SPX, QQQ and SPY every 30 seconds and its other names every 2 minutes. While the session is open this chart asks for new alerts every 15 seconds, so a marker is drawn within about 15 seconds of the scan that flags it. Traced in code; not measured on the live site.";

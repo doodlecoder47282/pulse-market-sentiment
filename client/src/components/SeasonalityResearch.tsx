@@ -579,7 +579,7 @@ function ResearchResults({ ticker, lookback }: { ticker: SeasonalityTicker; look
           </thead>
           <tbody>
             {ticker.monthly.map((m, i) => (
-              <tr key={i} className={`border-b border-border/20 ${i % 2 === 0 ? "" : "bg-card/20"}`}>
+              <tr key={i} className={`border-b border-border/20 ${i % 2 === 0 ? "" : "[&>*]:bg-card/20"}`}>
                 <td className="px-2 py-1 font-semibold text-foreground/80">{MONTH_LABELS[(m.month ?? 1) - 1]}</td>
                 <td className={`px-2 py-1 text-right font-mono tabular-nums ${m.avgReturn >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(m.avgReturn)}</td>
                 <td className="px-2 py-1 text-right font-mono tabular-nums text-slate-300">{fmtPct(m.medianReturn)}</td>

@@ -56,7 +56,9 @@ test("the scan finds every translucent background, and reads the stylesheet's ow
   // The cases the review named are in the scan.
   const has = (file: string, cls: string) => rows.some((r) => r.at.some((a) => a.file.endsWith(file) && a.cls.includes(cls)));
   assert.ok(has("ChainAudit.tsx", "bg-red-500/20 text-red-400"), "ChainAudit IV rich / PUT badges");
-  assert.ok(has("LiveOdteTracker.tsx", "bg-rose-500/10"), "LiveOdteTracker rose/10 button");
+  // The 0DTE tracker's at-bid badge was this case until flow you can read drew it violet (flow/flow.css .bc-side--bid);
+  // the same rose/10 tint is still the expired badge in Tracked signals.
+  assert.ok(has("signals/TrackedSignalsPanel.tsx", "bg-rose-500/10"), "Tracked signals rose/10 badge");
   assert.ok(has("edgelab/AnomalyPanel.tsx", "bg-rose-500/15 text-rose-500"), "AnomalyPanel badge");
   assert.ok(has("SeasonalityResearch.tsx", "bg-card/40"), "Seasonality research cards");
   assert.ok(has("RegimePredictPanel.tsx", "bg-muted/10"), "Regime predict card");
@@ -89,7 +91,7 @@ test("the review's cases: tinted Badges and Buttons read as at Solid; cards with
   const cases: [string, string, string, string, ThemeName[]][] = [
     ["ChainAudit IV rich / PUT badge", "ChainAudit.tsx", "bg-red-500/20 text-red-400", "text-red-400", DARK],
     ["LiveOdteTracker rose/20 badge", "LiveOdteTracker.tsx", "bg-rose-500/20 text-rose-400", "text-rose-400", DARK],
-    ["LiveOdteTracker rose/10 button", "LiveOdteTracker.tsx", "bg-rose-500/10", "text-rose-400", DARK],
+    ["Tracked signals rose/10 badge", "signals/TrackedSignalsPanel.tsx", "bg-rose-500/10", "text-rose-400", DARK],
     ["Heatseeker orange/20 button", "Heatseeker.tsx", "bg-orange-500/20", "text-orange-400", DARK],
     ["AnomalyPanel rose/15 badge", "edgelab/AnomalyPanel.tsx", "bg-rose-500/15 text-rose-500", "text-rose-500", DARK],
     ["Seasonality research card bg-card/40, grey titles", "SeasonalityResearch.tsx", "bg-card/40", "grey label text", DARK],

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import "./screens.css";
 import { installChartMeasureSpan } from "./lib/chartMeasureSpan";
 import { installGlassCardMarks } from "./lib/glassCardMarks";
 

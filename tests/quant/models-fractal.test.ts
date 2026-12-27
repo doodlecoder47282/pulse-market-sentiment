@@ -81,8 +81,8 @@ test("envelopes come through one interface; the tag reads like the owner's examp
   assert.deepEqual(set.ranges.map((r) => r.seg), ["day", "week", "quarter"]);
   assert.equal(set.ranges[0].endIso, "2026-12-08", "the day envelope is the next session's after the close");
   const wk = set.ranges[1];
-  assert.equal(envelopeTag(wk, "2026-12-07").full, "Week to Fri 12/11: 7,140 to 7,260");
-  assert.equal(envelopeTag(set.ranges[0], "2026-12-07").full, "Next session Tue 12/8: 7,155 to 7,245");
+  assert.equal(envelopeTag(wk, "2026-12-07").full, "Week to Fri Dec 11, 2026: 7,140 to 7,260");
+  assert.equal(envelopeTag(set.ranges[0], "2026-12-07").full, "Next session Tue Dec 8, 2026: 7,155 to 7,245");
   assert.equal(set.coverage, ONE_SIGMA_COVERAGE);
   assert.match(coverageWords(set.coverage), /about 68% of outcomes/);
   // Each edge opens with the square root of trading time and reaches its end value at the end.
@@ -217,8 +217,8 @@ test("the years view: sideways boxes, trending legs and turns by fixed, stated r
 
 test("'How these levels are found' is generated from the numbers the code uses, and says what is hand-set", () => {
   const ids = DERIVATIONS.map((d) => d.id);
-  for (const id of ["ceiling-floor", "turning-point", "targets", "floor-pivots", "recent", "areas", "envelopes", "candles", "routes"]) assert.ok(ids.includes(id), id);
-  const t = DERIVATIONS.find((d) => d.id === "targets")!;
+  for (const id of ["ceiling-floor", "turning-point", "past-walls", "floor-pivots", "recent", "areas", "envelopes", "candles", "routes"]) assert.ok(ids.includes(id), id);
+  const t = DERIVATIONS.find((d) => d.id === "past-walls")!;
   assert.match(t.rule, new RegExp(String(UPSIDE_TARGET_X.pastFlip).replace(".", "\\.")));
   assert.match(t.handSet ?? "", /hand-set/);
   assert.match(DERIVATIONS.find((d) => d.id === "ceiling-floor")!.inputs, new RegExp(`${MODEL_DTE_MAX.quarterly} on 3 months`));

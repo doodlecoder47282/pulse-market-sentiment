@@ -59,7 +59,7 @@ export default function LevelDerivationPanel({ readTimes, areaRecord, areaFrom }
 
   return (
     <details className="mt-2 rounded border border-border/40 bg-muted/10 px-2 py-1.5" data-testid="models-how-levels" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer py-1 text-[12px] font-semibold uppercase tracking-widest text-amber-300 font-mono" data-testid="models-how-levels-toggle">How these levels are found</summary>
+      <summary className="cursor-pointer py-1 max-lg:-my-[9px] max-lg:py-[13px] text-[12px] font-semibold uppercase tracking-widest text-amber-300 font-mono" data-testid="models-how-levels-toggle">How these levels are found</summary>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground">Every level and area on the chart, the data it is read from and the exact rule, with the numbers the code uses. Where a number was set by hand and not fitted to outcomes, it says so.{areaFrom ? ` ${areaFrom}` : ""}</p>
       <div className="mt-2 space-y-3">
         {DERIVATIONS.map((d) => (

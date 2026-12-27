@@ -18,6 +18,10 @@ import {
   parseFeed, parseIcs, parseEdgarAtom, parseEdgarSubmissions, parseUpcomingAuctions,
   type FeedItem, type IcsEvent, type EdgarFiling, type TreasuryAuction,
 } from "./parse";
+// The sample edition (BATCAVE_EDITION=demo) reads fixtures here and makes no request (server/sampleCalendars.ts).
+import {
+  isSampleEdition, sampleBlsCalendar, sampleBeaCalendar, sampleNasdaqJson, sampleTreasuryJson, sampleRead, SAMPLE_NOT_READ,
+} from "../sampleCalendars";
 
 const GENERIC_UA = "Batcave/1.0 (personal market terminal; RSS reader)";
 const cache = new SourceCache();
@@ -86,6 +90,7 @@ export const HEADLINE_FEEDS: FeedSourceDef[] = [
 export const SIGNALS_FEED_IDS = ["marketwatch", "cnbc", "ft", "google_news_reuters", "fed_press"];
 
 export async function readFeed(def: FeedSourceDef): Promise<SourceRead<FeedItem[]>> {
+  if (isSampleEdition()) return { state: "not_configured", fetchedAtMs: null, value: null, error: `${SOURCES[def.id]?.name ?? def.id}: ${SAMPLE_NOT_READ}` };
   let ua = def.gov ? govUserAgent() : GENERIC_UA;
   if (def.needsSecUa) {
     const sec = secUserAgent();
@@ -102,6 +107,7 @@ export async function readFeed(def: FeedSourceDef): Promise<SourceRead<FeedItem[
 const DAY = 86_400_000;
 
 export async function readBlsCalendar(): Promise<SourceRead<IcsEvent[]>> {
+  if (isSampleEdition()) return sampleBlsCalendar();
   const t = ttl("bls_calendar");
   return cache.get("ics:bls", t, 7 * DAY, async () => {
     const ev = parseIcs(await fetchText("https://www.bls.gov/schedule/news_release/bls.ics", govUserAgent(), "text/calendar, */*"));
@@ -111,6 +117,7 @@ export async function readBlsCalendar(): Promise<SourceRead<IcsEvent[]>> {
 }
 
 export async function readBeaCalendar(): Promise<SourceRead<IcsEvent[]>> {
+  if (isSampleEdition()) return sampleBeaCalendar();
   const t = ttl("bea_calendar");
   return cache.get("ics:bea", t, 7 * DAY, async () => {
     const ev = parseIcs(await fetchText("https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics", govUserAgent(), "text/calendar, */*"));
@@ -125,6 +132,10 @@ export async function readTreasuryAuctions(fromDate: string): Promise<SourceRead
   const t = ttl("treasury_auctions");
   const url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/upcoming_auctions"
     + "?sort=-record_date&page%5Bsize%5D=100";
+  if (isSampleEdition()) {
+    const now = Date.now();
+    return sampleRead(parseUpcomingAuctions(sampleTreasuryJson(now), fromDate), now);
+  }
   const r = await cache.get("api:treasury_auctions", t, DAY, async () => {
     const j = JSON.parse(await fetchText(url, govUserAgent(), "application/json"));
     if (!Array.isArray(j?.data)) throw new Error("unexpected response shape");
@@ -143,7 +154,10 @@ export const WATCH_CIKS: Record<string, string> = {
 };
 export const WATCH_FORMS: ReadonlySet<string> = new Set(["8-K", "8-K/A", "10-Q", "10-K", "10-K/A", "6-K"]);
 
+const SEC_SAMPLE: NotConfigured = { state: "not_configured", fetchedAtMs: null, value: null, error: `SEC EDGAR feeds: ${SAMPLE_NOT_READ}` };
+
 export async function readEdgarCurrent8K(): Promise<SourceRead<EdgarFiling[]>> {
+  if (isSampleEdition()) return SEC_SAMPLE;
   const ua = secUserAgent();
   if (!ua) return SEC_NOT_CONFIGURED;
   const t = ttl("sec_edgar_current");
@@ -156,6 +170,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Recent filings for the watchlist, last `days` days. Sequential with 150 ms spacing (< 10 req/s). */
 export async function readEdgarWatchlist(days = 7): Promise<SourceRead<{ filings: EdgarFiling[]; failedTickers: string[] }>> {
+  if (isSampleEdition()) return SEC_SAMPLE;
   const ua = secUserAgent();
   if (!ua) return SEC_NOT_CONFIGURED;
   const t = ttl("sec_edgar_submissions");
@@ -193,12 +208,13 @@ const BROWSER_UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
  * is cached for 30 minutes (previously 14 requests per 25 s UI poll).
  */
 export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows: NasdaqEconRow[]; failedDays: number; fieldNames: string[] }>> {
-  const t = ttl("nasdaq_econ");
-  return cache.get(`nasdaq:econ:${dates[0]}:${dates.length}`, t, 6 * 60 * 60_000, async () => {
+  const sample = isSampleEdition();
+  const read = async () => {
     const fieldNames: string[] = [];
     type Raw = NasdaqEconRow & { raw: string };
     const settled = await Promise.allSettled(dates.map(async (date) => {
-      const j = JSON.parse(await fetchText(`https://api.nasdaq.com/api/calendar/economicevents?date=${date}`, BROWSER_UA, "application/json", 5000));
+      const url = `https://api.nasdaq.com/api/calendar/economicevents?date=${date}`;
+      const j = sample ? await sampleNasdaqJson(url) : JSON.parse(await fetchText(url, BROWSER_UA, "application/json", 5000));
       const rows: any[] = j?.data?.rows ?? [];
       // The names of the fields the API sent (names only) and one sample of its time field: it is undocumented,
       // and on 2026-12-01 the time turned out to be under "gmt", not "time".
@@ -227,5 +243,7 @@ export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows
     const failedDays = settled.filter((x) => x.status === "rejected").length;
     if (failedDays === dates.length) throw new Error("every Nasdaq calendar day failed");
     return { rows, failedDays, fieldNames };
-  });
+  };
+  if (sample) return sampleRead(await read());
+  return cache.get(`nasdaq:econ:${dates[0]}:${dates.length}`, ttl("nasdaq_econ"), 6 * 60 * 60_000, read);
 }

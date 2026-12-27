@@ -105,6 +105,8 @@ const MAG7_SYMBOLS: { symbol: string; label: string; chainSymbol: string }[] = [
 /** The chains the P/C recorder below reads every 10 minutes of the session, VIX left out as in the aggregates:
  *  the Flow Tide panel sums premium over exactly these (server/netPremium.ts). Wire symbols, as stored. */
 export const FLOW_TIDE_SYMBOLS: readonly string[] = [...INDEX_SYMBOLS, ...MAG7_SYMBOLS].filter((s) => s.symbol !== "^VIX").map((s) => s.chainSymbol);
+/** The Mag 7 alone (owner review, Dec 20, 2026, R-W10: the Mag 7 board showed the index set's put/call flow). */
+export const MAG7_TIDE_SYMBOLS: readonly string[] = MAG7_SYMBOLS.map((s) => s.chainSymbol);
 
 /** Schwab chain for flow (0-FLOW_DTE). null when Schwab cannot answer. */
 async function flowChain(chainSymbol: string) {

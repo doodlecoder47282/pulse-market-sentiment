@@ -65,7 +65,10 @@ test("client poll pacing: live in the session, slower in extended hours, five mi
 
 test("wiring: cache sweep on write, killbox seeder through the shared ladder, 0DTE tracker makes no off-hours request, panels paced", () => {
   const sw = readFileSync(new URL("../../server/schwab.ts", import.meta.url), "utf8");
-  assert.match(sw, /if \(ttl > 0\) _cache\.set\(cacheKey, \{ data, fetchedAt, expiresAt: fetchedAt \+ ttl, fingerprint, kind \}\);\s*if \(fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS\) sweepSchwabCache\(fetchedAt\);/);
+  // The fingerprint is worked out in a turn of its own, before the entry is cached: no reader sees an entry without it
+  // and the payload cannot change between the read and its fingerprint (review of PR #384).
+  assert.match(sw, /await yieldTurn\(\);\s*const tFp = performance\.now\(\);\s*const fingerprint = fingerprintPayload\(data\);\s*if \(kind === \"chains\"\) noteChainBlock\(\"fingerprint\", performance\.now\(\) - tFp, bytes\);\s*const entry: CacheEntry \| null = ttl > 0 \? \{ data, fetchedAt, expiresAt: fetchedAt \+ ttl, fingerprint, kind \} : null;\s*if \(entry\) _cache\.set\(cacheKey, entry\);\s*if \(fetchedAt - _lastCacheSweep > CACHE_SWEEP_MS\) sweepSchwabCache\(fetchedAt\);/);
+  assert.doesNotMatch(sw, /entry\.fingerprint = fingerprintPayload/, "never fingerprinted after the entry is visible");
   assert.match(sw, /if \(cacheEntryUnservable\(e\.kind, e\.fetchedAt, nowMs, settled\)\) \{ _cache\.delete\(k\); n\+\+; \}/);
   assert.match(sw, /cacheEvictedTotal: _cacheEvicted,/);
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");

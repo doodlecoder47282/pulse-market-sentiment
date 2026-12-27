@@ -20,7 +20,7 @@ export interface OddsTargets { bull: number; base: number; bear: number }
 export interface CloseOdds {
   kind: PathKind;
   pct: number;
-  /** "BULL 16%" */
+  /** "UPPER 16%" */
   label: string;
   /** "7,300 or higher" / "7,198 to 7,300" / "7,198 or lower"; empty when the targets are not known. */
   rangeText: string;
@@ -34,7 +34,7 @@ const k = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en
 /** The odds beside one path: its percent and the close it is the odds of. */
 export function closeOdds(kind: PathKind, probs: { bull: number; base: number; bear: number }, targets: Partial<OddsTargets> | null | undefined): CloseOdds {
   const pct = probs[kind];
-  const name = kind === "bull" ? "BULL" : kind === "base" ? "BASE" : "BEAR";
+  const name = kind === "bull" ? "UPPER" : kind === "base" ? "BASE" : "LOWER";
   const bull = targets?.bull, bear = targets?.bear;
   const rangeText = kind === "bull" ? (fin(bull) ? `${k(bull)} or higher` : "")
     : kind === "bear" ? (fin(bear) ? `${k(bear)} or lower` : "")
@@ -44,4 +44,4 @@ export function closeOdds(kind: PathKind, probs: { bull: number; base: number; b
 
 /** One line that says what the three odds are; shown wherever they appear. */
 export const ONE_ODDS_NOTE =
-  "One set of odds, each for the price its path ends at. BULL: a close at or above the bull path's end, one expected move above the current price. BEAR: a close at or below the bear path's end, one expected move below. BASE: a close between the two, which is where an unchanged close lands. The levels on the chart are marked lines, not path ends.";
+  "One set of odds, each for the price its path ends at. UPPER: a close at or above the upper path's end, one expected move above the current price. LOWER: a close at or below the lower path's end, one expected move below. BASE: a close between the two, which is where an unchanged close lands. The levels on the chart are marked lines, not path ends.";

@@ -2706,3 +2706,27 @@ with its README). Where the tables above and the plan differ, the plan is right.
 
 New ids from the plan: R-X5; R-S8 to R-S11; R-C18 to R-C24; R-W16 to R-W23; R-O6, R-O7; R-M12 to R-M16; owner
 decisions R-D7 to R-D18.
+## 2026-12-14, 12:00 AM ET onward: Models horizon boards, the share card, a more defined fractal (branch feat/models-horizon-boards)
+
+Owner, Sunday, December 13, 2026, 11:58 PM ET: "the models tab should include everything we need for end user like
+the screenshot i gave you also where is the more defined chart/fractal for 0dte week month and 3 month". Then, 12:04 AM:
+"image should display these levels on a real chart with real line bands outward to projected areas", and 12:08 AM:
+"make this look like the million dollar app it is".
+
+Built:
+- The 0DTE, Month and 3 Months views get boards like the Week view's (shared/horizonBoard.ts, server/horizonBoard.ts,
+  /api/models/horizon-board?view=daily|monthly|quarterly, models/HorizonBoardCards.tsx): seven registered cards each
+  (trend, levels and odds, range, expiries, events, a strip under the chart, a periods card beneath). Real numbers only;
+  what the desk does not compute is named in Details (HORIZON_GAPS).
+- One share card for all four views (shared/shareChart.ts, client/src/lib/shareCardImage.ts): a headline row, a hero
+  chart of Schwab candles with level lines to the right edge and the option-priced 50/75/90% bands widening with the
+  square root of trading time, a rail of four stat blocks, a bottom strip and the ladders. Copy image makes the 16:9
+  card (2400 by 1350); Large image the 2000 by 1300 picture (4000 by 2600).
+- The tab's chart: taller from 1024 px, the view's own horizon drawn strongest, envelope tags with the real end dates
+  and the year, the view's 50/75/90% bands, larger day-range boxes; the chart card's title names the horizon; the view
+  buttons read 0DTE, Week, Month, 3 Months, Years.
+- Fixes: no level is named a target (ABOVE CEILING, BELOW FLOOR, TOP LEVEL ABOVE); the Game plan's Friday-evening and
+  holiday-Friday mismatch, with the week board's rule (shared/gamePlan.ts staleWeekOf).
+
+Still open: week-of-month odds (no counted table); earnings across the 3-month window (read a week at a time); quarter
+pivots (pivots are built for day, week and month); touch odds (the grids price the close only).

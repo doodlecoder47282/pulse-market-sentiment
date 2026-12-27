@@ -16,9 +16,9 @@ export default function PlainRead({ read, testId, className = "" }: { read: Read
   if (!read.detail) return <p className={frame} data-testid={testId}>{body}</p>;
   return (
     <div className={frame} data-testid={testId}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid={testId ? `${testId}-toggle` : undefined}
+      <button type="button" onClick={() => setOpen((v) => !v)} data-ws-fold="" aria-expanded={open} data-testid={testId ? `${testId}-toggle` : undefined}
         className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-[28px]">
-        <span className="min-w-0 break-words">{body}</span>
+        <span className="min-w-0 break-words 3xl:max-w-[66ch]">{body}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground">{open ? "less" : "more"}</span>
       </button>
       {open && <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground" data-testid={testId ? `${testId}-detail` : undefined}>{read.detail}</p>}

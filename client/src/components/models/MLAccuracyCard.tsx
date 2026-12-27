@@ -261,7 +261,7 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
               <div className="text-[11px] font-bold uppercase tracking-wider text-rose-200">
                 significantly worse than the base rate
               </div>
-              <div className="mt-0.5 text-[11px] leading-snug text-rose-100/90">
+              <div className="mt-0.5 text-[11px] leading-snug text-rose-100/90 3xl:max-w-[66ch]">
                 Brier {skill!.brier?.toFixed(3)} vs base rate {skill!.climatologyBrier?.toFixed(3)} (skill {skill!.bss != null ? `${(skill!.bss * 100).toFixed(0)}%` : "n/a"}; {dmText(skill!)}).
                 On the graded sessions the matrix odds scored worse than always forecasting the base rate, and the gap is
                 statistically significant. The matrix keeps publishing; this is a test result, not a trade instruction.
@@ -463,7 +463,7 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
                 ))}
               </div>
             </div>
-            <div className="mt-1.5 text-[11px] text-muted-foreground" data-testid="text-ml-calibration-test">
+            <div className="mt-1.5 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-ml-calibration-test">
               test: {data.reliability.test.name}.{" "}
               {data.reliability.spiegelhalterZ != null && (
                 <>Spiegelhalter Z {data.reliability.spiegelhalterZ.toFixed(2)} (p {data.reliability.spiegelhalterP?.toFixed(3)}). </>

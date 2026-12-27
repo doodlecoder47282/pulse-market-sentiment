@@ -152,7 +152,7 @@ function WalkForwardCard() {
                   </thead>
                   <tbody>
                     {rows.map((x) => (
-                      <tr key={x.levelKind} className={`border-b border-border/40 ${isBaseline(x.levelKind) ? "bg-muted/40" : ""}`} data-testid={`row-wf-${h}-${x.levelKind}`}>
+                      <tr key={x.levelKind} className={`border-b border-border/40 ${isBaseline(x.levelKind) ? "[&>*]:bg-muted/40" : ""}`} data-testid={`row-wf-${h}-${x.levelKind}`}>
                         <td className="py-1 pr-2 font-mono">{x.levelKind}{isBaseline(x.levelKind) ? " (baseline)" : ""}</td>
                         <td className="text-right py-1 px-2 font-mono tabular-nums text-muted-foreground line-through decoration-border">{x.pooledN}</td>
                         <td className="text-right py-1 px-2 font-mono tabular-nums text-muted-foreground">{pctFmt(x.pooledTouchRate)}</td>

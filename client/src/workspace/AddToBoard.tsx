@@ -41,7 +41,7 @@ export default function AddToBoard({ panelKey, onClose }: { panelKey: string; on
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Outcome | null>(null);
   const demo = read.data?.demo === true;
-  const server = (Array.isArray(read.data?.boards) ? read.data!.boards! : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels).filter((p) => isPanelKey(p.key)) }));
+  const server = (Array.isArray(read.data?.boards) ? read.data!.boards! : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels, b).filter((p) => isPanelKey(p.key)) }));
   // A server with no boards yet: the presets (created on the first save, as the Workspace's first visit would).
   const unseeded = !demo && read.isSuccess && server.length === 0;
   const boards: Board[] | null = demo ? withDemoChanges(seedBoards()) : read.isSuccess ? (unseeded ? seedBoards() : server) : null;

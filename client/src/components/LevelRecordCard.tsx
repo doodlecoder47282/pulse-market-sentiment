@@ -56,7 +56,7 @@ export default function LevelRecordCard() {
               {v.barsThroughMs != null ? ` · bars through ${dayEt(v.barsThroughMs)} ${hhmm(v.barsThroughMs)} ET` : ""} · counts of what happened, from sessions next to each other in time; not a statement about the next touch.
             </p>
             {v.dataNote && <p className="break-words text-[11px] text-amber-400">{v.dataNote}</p>}
-            <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="level-record-toggle">
+            <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" data-ws-fold="" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="level-record-toggle">
               {open ? "hide detail" : "by level, recent touches and limits"}
             </button>
             {open && (

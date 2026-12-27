@@ -111,7 +111,7 @@ export function plainUnusualVolume(u: Array<{ strike: number; side: "call" | "pu
   const sides = `${calls} call${calls === 1 ? "" : "s"}, ${u.length - calls} put${u.length - calls === 1 ? "" : "s"}`;
   const count = u.length >= 20 ? `At least 20 contracts traded at least twice the positions already open in them; of the 20 shown, ${sides}.`
     : `${u.length} contract${u.length === 1 ? "" : "s"} traded at least twice the positions already open in them (${sides}).`;
-  return `${count} The largest by dollars${u.length >= 20 ? " among those shown" : ""} is the ${strike(top.strike)} ${top.side} expiring ${top.expiry}, about ${money(top.dollarVolume)}. Heavy volume against open interest points to new positions; it does not show whether they were bought or sold.${held(oi)}`;
+  return `${count} The largest by dollars${u.length >= 20 ? " among those shown" : ""} is the ${strike(top.strike)} ${top.side} expiring ${top.expiry}, about ${money(top.dollarVolume)}. Heavy volume against open interest points to new positions; it does not show which side opened them.${held(oi)}`;
 }
 
 /**
@@ -276,14 +276,14 @@ export const READ_PIVOT_PROJECTION: PlainRead = {
 
 /** Whale follow-through over a window: closed positions that made money after costs. `winRate` and `avgPct` are fractions. */
 export function readWhalePerformance(r: { count: number; wins: number; losses: number; winRate: number | null; avgPct: number | null; excludedNoQuote?: number; excludedNoFee?: number } | null | undefined, windowDays: number): PlainRead {
-  const detail = "Each flagged whale contract is scored as bought at the logged ask when it was detected and sold at the logged bid at its close or expiry, after fees. It is the result of buying the contract, not of taking the same side as the trader who was flagged. Positions without both quotes, and index positions with no configured fee, are left out and counted, not scored as losses.";
+  const detail = "Each flagged whale contract is scored as entered at the logged ask when it was detected and exited at the logged bid at its close or expiry, after fees. It is the result of holding the contract from the ask, not of standing on the same side as the trader who was flagged. Positions without both quotes, and index positions with no configured fee, are left out and counted, not scored as losses.";
   if (!r) return { answer: "Whale follow-through was not read.", detail };
   const scored = r.wins + r.losses;
   const left = (r.excludedNoQuote ?? 0) + (r.excludedNoFee ?? 0);
   if (scored === 0) return { answer: `No whale position closed with a scoreable result in the last ${windowDays} days${left ? ` (${left} left out for a missing quote or fee)` : ""}.`, detail };
   const a100 = fin(r.avgPct) ? Math.round(r.avgPct * 100) : null;
   const avg = a100 == null ? "" : `; the average result was ${a100 === 0 ? "about 0" : `${a100 > 0 ? "+" : "−"}${Math.abs(a100)}`}%`;
-  return { answer: `Buying each flagged whale contract over the last ${windowDays} days: ${r.wins} of ${scored} closed positions made money after costs${avg}.`, detail };
+  return { answer: `Whale contracts held from the ask, last ${windowDays} days: ${r.wins} of ${scored} closed positions made money after costs${avg}.`, detail };
 }
 
 /** Edge Lab headline: how many graded whale alerts finished up 30% or more at expiry (held to expiry, not a peak). `hit30Rate` is a fraction. */

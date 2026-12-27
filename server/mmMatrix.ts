@@ -130,7 +130,7 @@ function classifyRegime(inp: RegimeInputs): { regime: MMRegime; note: string } {
   if (inp.gammaZone === "y+") {
     return {
       regime: "LONG_GAMMA",
-      note: `Positive GEX (${gexB.toFixed(1)}B) — dealers dampen moves, sell rips / buy dips`,
+      note: `Positive GEX (${gexB.toFixed(1)}B) — dealers dampen moves: their hedging tends to push against rallies and support dips`,
     };
   }
   return {

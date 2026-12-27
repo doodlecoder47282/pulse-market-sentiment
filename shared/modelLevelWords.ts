@@ -8,12 +8,12 @@ export interface LevelWords { tag: string; means: string }
 
 export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
   zeroGamma:     { tag: "TURNING POINT",   means: "Above this price swings tend to be smaller; below it they tend to be bigger." },
-  callWall:      { tag: "CEILING",         means: "The heaviest level above the price. Rallies tend to stall here; a break above it opens the upside target." },
-  putWall:       { tag: "FLOOR",           means: "The heaviest level below the price. Drops tend to slow here; a break below it opens the downside target." },
+  callWall:      { tag: "CEILING",         means: "The heaviest level above the price. Rallies tend to stall here; a break above it opens the level above the ceiling." },
+  putWall:       { tag: "FLOOR",           means: "The heaviest level below the price. Drops tend to slow here; a break below it opens the level below the floor." },
   dominantMag:   { tag: "STRONGEST PIN",   means: "The price with the most calming positioning. Modelled dealer hedging damps moves most near it; how often the price stays there is not counted here." },
   strongMag:     { tag: "SECOND PIN",      means: "The next strongest such price; a common resting point on the way to the strongest pin." },
-  upsidePivot:   { tag: "UPSIDE TARGET",   means: "Where the bull path aims once the ceiling gives way." },
-  downsidePivot: { tag: "DOWNSIDE TARGET", means: "Where the bear path aims once the floor gives way." },
+  upsidePivot:   { tag: "ABOVE CEILING",   means: "The next level the model marks above the ceiling: where the up route runs once the ceiling gives way." },
+  downsidePivot: { tag: "BELOW FLOOR",     means: "The next level the model marks below the floor: where the down route runs once the floor gives way." },
   extremeVac: { tag: "FAST-MOVE ZONE", means: "The heaviest positioning of the kind that adds to moves; price tends to move through here quickly." },
   zommaBridge: { tag: "SHELF BELOW", means: "The point below the price where calming positioning builds fastest; a place a dip may pause." },
   // 2026-12-07: it said "above this price the positioning stops calming moves", which is untrue when the price is
@@ -22,8 +22,8 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
   negGammaEntry: { tag: "FASTER ABOVE",    means: "Counting up from the current price, the first strike where the positioning tips to the kind that adds to moves. A rally through it can speed up." },
   vannaFlip:     { tag: "VOLATILITY FLIP", means: "Where the effect of rising or falling volatility on hedging switches direction. Matters most when the VIX is moving." },
   charmTarget:   { tag: "TOP LEVEL ABOVE", means: "The largest level just over the current price." },
-  upperVomma:    { tag: "FAR LEVEL ABOVE", means: "The largest level well above the price: a marker for an outsized up day, not a normal target." },
-  lowerVomma:    { tag: "FAR LEVEL BELOW", means: "The largest level well below the price: a marker for an outsized down day, not a normal target." },
+  upperVomma:    { tag: "FAR LEVEL ABOVE", means: "The largest level well above the price: a marker for an outsized up day, not a usual stopping point." },
+  lowerVomma:    { tag: "FAR LEVEL BELOW", means: "The largest level well below the price: a marker for an outsized down day, not a usual stopping point." },
   mopexMaxPain: { tag: "MAX PAIN", means: "The price at which the options in this window would be worth the least at expiry." },
   t1Up: { tag: "STRETCH 1 UP", means: "The current price plus 0.8 times the distance from floor to ceiling." },
   t2Up: { tag: "STRETCH 2 UP", means: "The current price plus 1.6 times the distance from floor to ceiling." },

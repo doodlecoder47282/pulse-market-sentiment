@@ -4,7 +4,9 @@
 // "Today" is New York's date. From 7 or 8 PM New York time a UTC server clock is already on tomorrow, and
 // these labels used to move a day (and, on monthly OPEX evening, a month) ahead of the chain pricing.
 
-import { etDate, isTradingDay, nextTradingDay } from "../shared/exchangeCalendar";
+import { etDate, weekLastTradingDay } from "../shared/exchangeCalendar";
+import { planSession } from "../shared/gamePlan";
+import { monthlyTargetAt } from "../shared/monthlyRoll";
 
 export type HorizonKey = "daily" | "weekly" | "monthly" | "quarterly";
 
@@ -32,11 +34,11 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
 
   if (h === "daily") {
     const labels = ["OPEN", "10:30 AM", "12:00 PM", "2:00 PM", "CLOSE"];
-    // The daily target is a session's close: on a weekend or holiday, the next session's (the label said
-    // "SUN NOV 22"). Known gap: on a trading day outside regular hours the pricing (server/models.ts) already
-    // uses the following session's expiry while this label still says today.
-    const todayIso = etDate(nowMs);
-    const [sy, sm, sd] = (isTradingDay(todayIso) ? todayIso : nextTradingDay(todayIso)).split("-").map(Number);
+    // The daily target is the session the view projects (shared/gamePlan.ts planSession, the same rule as the pricing
+    // in server/models.ts): today's while it is open or yet to open; after today's close (4:00 PM ET, 1:00 PM on a half
+    // day) to midnight, and on a weekend or holiday, the next session's (review of #382: the header said today while
+    // the pricing used the next session).
+    const [sy, sm, sd] = planSession(nowMs).split("-").map(Number);
     const session = new Date(sy, sm - 1, sd, 12);
     return { spotAnchorDate, targetDate: `${fmt(session)} CLOSE`, targetDateLong: fmtLong(session), targetIso: iso(session), waypointLabels: labels };
   }
@@ -57,15 +59,21 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
       d.setDate(mon.getDate() + i);
       labels.push(fmt(d));
     }
+    // The week's last trading day (review of #382: the header said "FRI DEC 25, 2026" in Christmas week): Thursday,
+    // December 24, 2026 then. The view's chain pricing keeps its own expiry rule; staleWeekOf and planWindow only need
+    // a date inside the titled week.
     const fri = new Date(mon);
     fri.setDate(mon.getDate() + 4);
-    return { spotAnchorDate, targetDate: fmt(fri), targetDateLong: fmtLong(fri), targetIso: iso(fri), waypointLabels: labels };
+    const [ly, lm, ld] = (weekLastTradingDay(iso(mon)) ?? iso(fri)).split("-").map(Number);
+    const last = new Date(ly, lm - 1, ld, 12);
+    return { spotAnchorDate, targetDate: fmt(last), targetDateLong: fmtLong(last), targetIso: iso(last), waypointLabels: labels };
   }
 
   if (h === "monthly") {
-    // monthly — target 3rd Friday of this month (or next if passed)
-    const third = thirdFridayOf(now);
-    const target = now > third ? thirdFridayOf(new Date(now.getFullYear(), now.getMonth() + 1, 1)) : third;
+    // monthly: this month's third Friday while it is a week or more away, else the next month's (shared/monthlyRoll.ts,
+    // the same rule as the chain pricing).
+    const [ty, tm, td] = monthlyTargetAt(nowMs).iso.split("-").map(Number);
+    const target = new Date(ty, tm - 1, td, 12);
     const weeks = Math.max(1, Math.ceil((target.getTime() - now.getTime()) / (7 * 86400000)));
     const labels: string[] = [];
     for (let i = 0; i <= weeks; i++) {

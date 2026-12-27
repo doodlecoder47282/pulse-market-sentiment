@@ -150,7 +150,7 @@ export default function CanaryStrip() {
               data-testid={`canary-${c.id}`}
             >
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: STATUS_DOT[c.status] }} />
-              <span className="w-24 shrink-0 truncate text-foreground sm:w-32">{c.label}</span>
+              <span className="w-24 shrink-0 truncate text-foreground sm:w-32 md:w-24 lg:w-32">{c.label}</span>
               {missing ? (
                 <span className="shrink-0 text-amber-300" data-testid={`canary-not-read-${c.id}`}>not read</span>
               ) : (

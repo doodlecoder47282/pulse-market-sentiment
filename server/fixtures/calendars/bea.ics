@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Batcave sample edition//BEA release schedule fixture//EN
+X-WR-CALNAME:BEA release schedule (sample fixture)
+X-WR-TIMEZONE:US-Eastern
+BEGIN:VEVENT
+UID:sample-bea-trade
+DTSTART;TZID=US-Eastern:20261203T083000
+SUMMARY:U.S. International Trade in Goods and Services, {REF_MONTH2}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bea-gdp
+DTSTART;TZID=US-Eastern:20261222T083000
+SUMMARY:Gross Domestic Product ({GDP_ESTIMATE} Estimate), {REF_QUARTER}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bea-pio
+DTSTART;TZID=US-Eastern:20261223T100000
+SUMMARY:Personal Income and Outlays, {REF_MONTH}
+END:VEVENT
+END:VCALENDAR

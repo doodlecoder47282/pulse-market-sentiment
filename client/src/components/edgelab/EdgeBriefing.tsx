@@ -8,7 +8,7 @@
  */
 import { defineLevel } from "@shared/levelGlossary";
 import DefineLevel from "@/components/DefineLevel";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,9 +158,11 @@ function PathCard({ kind, p }: { kind: "bull" | "base" | "bear"; p: { label: str
 
 interface Props {
   defaultSymbol?: string;
+  /** The tab's Copy image list, at the right end of the header's controls (no row of its own). */
+  imageButton?: ReactNode;
 }
 
-export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
+export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Props) {
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
   const [active, setActive] = useState(defaultSymbol);
   const [showHealth, setShowHealth] = useState(false);
@@ -178,7 +180,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
   const d = q.data;
 
   return (
-    <Card data-testid="edge-briefing-panel">
+    <Card data-testid="edge-briefing-panel" data-bc-image-group="">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
@@ -209,6 +211,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
             <Button size="sm" variant="ghost" onClick={() => q.refetch()} aria-label="Refresh ticker briefing" className="min-h-11 min-w-11 p-0" data-testid="briefing-refresh">
               <RefreshCw className={`h-3 w-3 ${q.isFetching ? "animate-spin" : ""}`} />
             </Button>
+            {imageButton}
           </div>
         </div>
         {/* One line reserved while loading so the body does not move down when the read arrives. */}
@@ -288,11 +291,11 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
                 <LevelChip label="ceiling above" value={d.levels.callWall} hint="the strike with the most call positioning above the price" />
                 <LevelChip label="floor below" value={d.levels.putWall} hint="the strike with the most put positioning below the price" />
                 <LevelChip label="turning point" value={d.levels.zeroGamma} hint="above it hedging calms moves, below it hedging adds to them" />
-                <LevelChip label="your upside target" value={d.levels.upside} hint="typed in by you on Heatseeker (weekly targets)" />
-                <LevelChip label="your downside target" value={d.levels.downside} hint="typed in by you on Heatseeker (weekly targets)" />
-                <LevelChip label="your upper level" value={d.levels.vomma.up} hint="typed in by you on Heatseeker (weekly targets); entered there as upper vomma" />
-                <LevelChip label="your lower level" value={d.levels.vomma.down} hint="typed in by you on Heatseeker (weekly targets); entered there as lower vomma" />
-                <LevelChip label="your pin level" value={d.levels.charm} hint="typed in by you on Heatseeker (weekly targets); entered there as charm" />
+                <LevelChip label="your upside level" value={d.levels.upside} hint="typed in by you on Heatseeker (weekly levels)" />
+                <LevelChip label="your downside level" value={d.levels.downside} hint="typed in by you on Heatseeker (weekly levels)" />
+                <LevelChip label="your upper level" value={d.levels.vomma.up} hint="typed in by you on Heatseeker (weekly levels); entered there as upper vomma" />
+                <LevelChip label="your lower level" value={d.levels.vomma.down} hint="typed in by you on Heatseeker (weekly levels); entered there as lower vomma" />
+                <LevelChip label="your pin level" value={d.levels.charm} hint="typed in by you on Heatseeker (weekly levels); entered there as charm" />
               </div>
               {String(d.symbol).toUpperCase() === "SPY" && (
                 <div className="text-[11px] text-muted-foreground" data-testid="briefing-levels-scope">

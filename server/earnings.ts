@@ -1,4 +1,5 @@
 import { etDate } from "../shared/exchangeCalendar";
+import { isSampleEdition, sampleNasdaqJson } from "./sampleCalendars";
 // earnings.ts
 // Earnings calendar — weekly + monthly upcoming reports, Earnings Whispers style.
 // Source: Nasdaq's undocumented calendar JSON (api.nasdaq.com/api/calendar/
@@ -189,16 +190,21 @@ function rankImportance(cap: number | null, ticker: string): "HIGH" | "MED" | "L
 
 async function fetchNasdaqEarnings(date: string): Promise<EarningsRow[]> {
   const url = `https://api.nasdaq.com/api/calendar/earnings?date=${date}`;
-  const r = await fetch(url, {
-    headers: {
-      "User-Agent": UA,
-      Accept: "application/json",
-      Referer: "https://www.nasdaq.com/",
-    },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw new Error(`Nasdaq earnings ${date}: HTTP ${r.status}`);
-  const j: any = await r.json();
+  let j: any;
+  // The sample edition answers from its fixtures (server/sampleCalendars.ts) and makes no request.
+  if (isSampleEdition()) j = await sampleNasdaqJson(url);
+  else {
+    const r = await fetch(url, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+        Referer: "https://www.nasdaq.com/",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error(`Nasdaq earnings ${date}: HTTP ${r.status}`);
+    j = await r.json();
+  }
   const rows: any[] = j?.data?.rows ?? [];
   const out: EarningsRow[] = [];
   for (const row of rows) {

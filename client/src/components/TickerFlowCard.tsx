@@ -7,11 +7,22 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
+import { emptyReason, gateShort, type FlowGates } from "@shared/flowGates";
+import { ContractChip, QuietTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
+import { largestKeys } from "@shared/flowRead";
 import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesShort, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
-interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number }
+/** What the list holds, said on the Chart tab's face and behind the toggle on a board. */
+const SCAN_WORDS = `contracts expiring within ${FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first`;
 
-export default function TickerFlowCard({ symbol }: { symbol: string }) {
+interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number; gates?: FlowGates }
+
+/**
+ * `rowsFirst` (a Workspace board; review of #380: "about 7 rows of explanation before the contracts"): the face is the
+ * title, the price line, the count and the rows; what the list is, the caveat and the marking rules sit behind
+ * "How rows are marked", word for word. The Chart tab's card is unchanged.
+ */
+export default function TickerFlowCard({ symbol, rowsFirst = false }: { symbol: string; rowsFirst?: boolean }) {
   const q = useQuery<Resp>({
     queryKey: ["/api/flow/unusual", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/flow/unusual?symbol=${encodeURIComponent(symbol)}`)).json(),
@@ -26,14 +37,21 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
   const v = d ? flowGroups(d.contracts) : null;
   const hasSpot = typeof d?.spot === "number" && Number.isFinite(d.spot) && d.spot > 0;
   const unavailable = d && (d.dataState === "unavailable" || d.dataState === "delayed");
+  const watched = useWatched();
+  // Size: the three largest rows by dollars across both groups, and each row's bar against the largest.
+  const allRows = v ? v.groups.flatMap((g) => g.rows) : [];
+  const largest = largestKeys(allRows, (r) => r.key, (r) => r.dollars, 3);
+  const maxDollars = Math.max(0, ...allRows.map((r) => r.dollars));
   return (
     <Card data-testid="ticker-flow-card">
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
           <span>Unusual option activity · {symbol}</span>
-          <span className="text-[11px] font-normal text-muted-foreground">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>
+          {rowsFirst
+            ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-flow-short">{gateShort(d?.gates)} What traded, largest dollars first; not a pick.</span>
+            : <span className="text-[11px] font-normal text-muted-foreground 3xl:max-w-[58ch]">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>}
         </CardTitle>
-        <p className="text-xs text-muted-foreground" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>
+        {!rowsFirst && <p className="text-xs text-muted-foreground" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>}
       </CardHeader>
       <CardContent className="space-y-2">
         {q.isLoading ? (
@@ -43,7 +61,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         ) : unavailable ? (
           <p className="text-sm text-amber-300" data-testid="ticker-flow-reason">Not shown: {d.note ?? "the option chain could not be read"}</p>
         ) : v.groups.length === 0 ? (
-          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">No contract in {symbol} expiring within {FLOW_SCAN_DAYS} days has traded twice its open interest (and at least 100 contracts) in the latest session.{d.note ? ` ${d.note}` : ""}</p>
+          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">{emptyReason(symbol, d.gates) ?? `No contract in ${symbol} expiring within ${FLOW_SCAN_DAYS} days has traded twice its open interest (and at least 100 contracts) in the latest session.`}{d.note ? ` ${d.note}` : ""}</p>
         ) : (
           <>
             {/* The strikes are this ticker's own, not index levels: its price and when it was read, above the rows and on every row. */}
@@ -54,7 +72,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
             </p>
             <p className="text-sm text-foreground" data-testid="ticker-flow-tier-summary">{tierSummary(v.groups.flatMap((g) => g.rows.map((r) => flowTier(r, d.spot, d.asOf * 1000).tier)))}</p>
             {/* The rules in one line where the rows are read; the full wording is behind "How rows are marked". */}
-            <p className="text-xs text-muted-foreground" data-testid="ticker-flow-tier-rules">{tierRulesShort()}</p>
+            {!rowsFirst && <p className="text-xs text-muted-foreground" data-testid="ticker-flow-tier-rules">{tierRulesShort()}</p>}
             {v.groups.map((g) => (
               <section key={g.id} data-testid={`ticker-flow-group-${g.id}`} aria-label={g.title}>
                 <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title} <span className="font-normal normal-case tracking-normal">· {g.rows.length} shown{g.leftOut > 0 ? `, ${g.leftOut} smaller not shown` : ""}, largest dollars first</span></h4>
@@ -69,18 +87,23 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                     // dollar badge, 800 px a row): three stacked lines. Strike and type with the dollars on the right, then the
                     // expiry and where the strike sits, then the detail as a full-width sentence, then the tier. The same at every
                     // width: with the ticker's price on the expiry line, one line no longer holds a row even at 768 px (CI, 2026-12-07).
-                    <li key={r.key} data-testid="ticker-flow-row" data-tier={t.tier} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-2 px-3 py-1.5 ${out ? "border-l-amber-400" : "border-l-transparent"}`}>
-                      <span data-testid="ticker-flow-row-head" className={`order-1 min-w-0 font-mono font-semibold tabular-nums ${routine ? "text-base text-muted-foreground" : `text-lg ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}`}>
+                    <li key={r.key} data-testid="ticker-flow-row" data-tier={t.tier} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-2 px-3 py-1.5 ${out ? "border-l-foreground/40" : "border-l-transparent"}`}>
+                      <span data-testid="ticker-flow-row-head" className={`order-1 min-w-0 font-semibold tabular-nums text-[15px] ${routine ? "text-muted-foreground" : r.type === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]"}`}>
                         {symbol} {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
                       </span>
-                      <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${routine ? "border border-border/60 text-muted-foreground" : r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
-                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 text-sm text-muted-foreground">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}{dist ? ` · ${dist}` : ""}</span>
+                      <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end font-mono text-[15px] font-semibold tabular-nums ${routine ? "text-muted-foreground" : "text-foreground"}`}>{flowMoney(r.dollars)}</span>
+                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+                        <ContractChip symbol={symbol} type={r.type} strike={r.strike} expiry={r.expiryIso} spot={hasSpot ? d.spot : null} watched={watched} />
+                        {largest.has(r.key) && <QuietTag testId="ticker-flow-largest">largest</QuietTag>}
+                        {dist ? <span>{dist}</span> : null}
+                      </span>
+                      <SizeBar value={r.dollars} max={maxDollars} type={r.type} className="order-6 col-span-2 mt-0.5 w-full" />
                       <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] leading-4 text-muted-foreground">
                         {/* A stands-out row gives its multiple and last trade on its tier line: said once. */}
                         {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""}{out ? "" : ` · ${r.against}${r.lastTrade ? ` · ${r.lastTrade}` : ""}`}
                       </span>
                       {t.word ? (
-                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-amber-300" : "text-muted-foreground"}`}>
+                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-foreground/90" : "text-muted-foreground"}`}>
                           <span className="font-mono text-[11px] font-semibold tracking-wider">{t.word}</span> · {t.reason}
                         </span>
                       ) : t.reason ? (
@@ -107,8 +130,10 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         {d?.note && !unavailable && v && v.groups.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">{d.note}</p>}
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
           <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How rows are marked</summary>
+          {rowsFirst && <p className="mt-1" data-testid="ticker-flow-scan-words">Listed: {SCAN_WORDS}.</p>}
+          {rowsFirst && <p className="mt-1" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>}
           <p className="mt-1">{tierRulesText()}</p>
-          <p className="mt-1">Blue is a call, red is a put; a routine row is drawn grey. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
+          <p className="mt-1">Blue is a call, amber is a put; a routine row is drawn grey. A dot on the contract: the strike is within 0.5% of the price; a ring: it expires this session; a dashed outline: it is followed in Tracked signals. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say which side opened the contracts, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
         </details>
       </CardContent>
     </Card>

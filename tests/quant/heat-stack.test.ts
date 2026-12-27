@@ -150,7 +150,7 @@ test("wiring: the reads are in the data module under the keys they had, and each
   // The view no longer reads anything itself.
   const h = src("client/src/components/Heatseeker.tsx");
   assert.doesNotMatch(h, /useQuery</);
-  assert.match(h, /<WidgetStack tab="heatseeker" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-5" head=\{<HeatHead inStack \/>\} onEditingChange=\{onEditing\} \/>/);
+  assert.match(h, /<WidgetStack tab="heatseeker" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-5" head=\{<HeatHead inStack \/>\} onEditingChange=\{onEditing\} \/>/);
   assert.match(h, /const drawn = useMemo\(\(\) => layout\.order\.filter\(\(id\) => !layout\.collapsed\.includes\(id\)\), \[layout\]\);/);
   for (const [k, name] of [["heat-header", "HeatHeaderCard"], ["heat-grid", "HeatGridCard"], ["heat-bands", "HeatBandsCard"], ["heat-profile", "HeatProfileCard"], ["heat-sticky", "HeatStickyCard"]] as const) {
     assert.ok(h.includes(`export function ${name}(`), name);

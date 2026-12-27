@@ -57,6 +57,8 @@ interface SourceStatus {
   ageSec: number | null;
   undatedDropped: number;
   reason: string | null;
+  /** Sample edition: a written fixture, not read from the source (server/sampleCalendars.ts). */
+  sample?: boolean;
 }
 
 interface FilingItem {
@@ -122,7 +124,7 @@ function SourceStrip({ sources, title }: { sources: SourceStatus[]; title: strin
   if (!sources.length) return null;
   return (
     <details className="rounded border border-border/40 bg-muted/10 px-2 py-1 text-[11px]" data-testid={`source-strip-${title}`}>
-      <summary className="cursor-pointer select-none text-muted-foreground">
+      <summary className="cursor-pointer select-none text-muted-foreground max-lg:-my-[14px] max-lg:py-[14px]">
         {title}: {sources.filter((x) => x.state === "ok").length}/{sources.length} ok
         {sources.some((x) => x.state === "failed") && <span className="ml-1 text-rose-300">· {sources.filter((x) => x.state === "failed").length} failed</span>}
         {sources.some((x) => x.state === "stale") && <span className="ml-1 text-amber-300">· stale</span>}
@@ -133,7 +135,7 @@ function SourceStrip({ sources, title }: { sources: SourceStatus[]; title: strin
           <div key={x.id} className="flex flex-wrap items-center gap-1.5" title={x.reason ?? undefined}>
             <TierBadge label={x.tierLabel} />
             <span className="font-semibold">{x.name}</span>
-            <span className={STATE_COLOR[x.state]}>{STATE_LABEL[x.state]}</span>
+            <span className={x.sample ? "text-amber-300" : STATE_COLOR[x.state]}>{x.sample ? "sample fixture" : STATE_LABEL[x.state]}</span>
             {x.state !== "failed" && x.state !== "not_configured" && (
               <span className="text-muted-foreground">
                 · {x.items} item{x.items === 1 ? "" : "s"} · fetched {ageLabel(x.ageSec)}
@@ -171,6 +173,8 @@ interface CalendarEvent {
   tierLabel?: string;
   timeExact?: boolean;
   sourceUrl?: string;
+  /** Sample edition: a written fixture row (server/sampleCalendars.ts). */
+  sample?: boolean;
 }
 
 interface NewsResponse {
@@ -732,7 +736,7 @@ export default function NewsPanel() {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-sm" data-card-title="Headlines">
               <Newspaper className="h-4 w-4 text-cyan-400" /> Headlines
               <Badge variant="outline" className="ml-1 border-cyan-500/40 text-[11px] text-cyan-300">
                 {data.headlines.length} stories · refresh 2m
@@ -804,7 +808,7 @@ export default function NewsPanel() {
               groupHeadlines(filtered, data.topics.map((t) => t.topic)).map((g) => {
                 const open = !!openTopics[g.topic];
                 return (
-                  <section key={g.topic} className="space-y-2" data-testid={`news-group-${g.topic}`}>
+                  <section key={g.topic} className="space-y-2 3xl:grid 3xl:grid-cols-2 3xl:gap-2 3xl:space-y-0 3xl:[&>*]:min-w-0 3xl:[&>a:nth-of-type(odd):last-of-type]:col-span-2 3xl:[&>button]:col-span-2 3xl:[&>button]:justify-self-start 3xl:[&>h3]:col-span-2" data-testid={`news-group-${g.topic}`}>
                     <h3 className="flex items-baseline gap-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <span className="text-foreground">{g.topic === "OTHER" ? "Uncategorised" : g.topic}</span>
                       <span>{g.total} {g.total === 1 ? "story" : "stories"}</span>
@@ -1528,6 +1532,7 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
                               {KIND_LABEL[e.kind]}
                             </span>
                             {e.kind === "WITCH" && <Flame className="h-3 w-3 text-rose-400" />}
+                            {e.sample && <span className="rounded border border-amber-300/40 px-1 py-0.5 text-amber-200" data-testid={`cal-sample-${e.id}`}>sample</span>}
                             <ExternalLink className="ml-auto h-3 w-3 text-[#9eff2e]/60 transition group-hover:text-[#d4ff00]" />
                           </div>
                           <div className="mt-1 text-[12px] font-semibold leading-snug text-[#f2ffcc] group-hover:text-[#d4ff00]">

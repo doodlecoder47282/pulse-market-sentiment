@@ -47,7 +47,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
     <>
           {/* Recents strip — quick-flip between tickers you clicked from elsewhere */}
           {!onBoard && recents.length > 0 && (
-            <div className="flex items-center gap-1.5 hscroll-contain pb-1">
+            <div className="flex items-center gap-1.5 hscroll-contain pb-1" data-bc-image-controls="">
               <span className="shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground">Recent</span>
               {recents.map((sym) => (
                 <button
@@ -91,8 +91,8 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               )}
             </div>
 
-            {/* View mode + Engine selector */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* View mode + Engine selector (in a picture: one line of what is chosen) */}
+            <div className="flex flex-wrap items-center gap-2" data-bc-image-controls="">
               <div className="flex rounded-md border border-border/40 p-0.5" data-testid="view-selector">
                 <EngineButton active={viewMode === "price"} onClick={() => pickView("price")} icon={<CsIcon className="h-3 w-3" />} label="Price" />
                 <EngineButton active={viewMode === "greeks"} onClick={() => pickView("greeks")} icon={<Sigma className="h-3 w-3" />} label="Greeks" />
@@ -113,6 +113,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               )}
               {viewMode === "price" && gammaSupported && engine !== "tv" && (
                 <button
+                  aria-pressed={showGamma}
                   onClick={() => setShowGamma((v) => !v)}
                   className={[
                     "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition",
@@ -135,6 +136,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
                 {TIMEFRAMES.map((t) => (
                   <button
                     key={t}
+                    aria-pressed={tf === t}
                     onClick={() => onTfChange(t)}
                     className={[
                       "rounded px-2 py-0.5 text-[11px] font-semibold tracking-wider transition",
@@ -152,11 +154,12 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
 
           {/* Interval sub-row */}
           {viewMode === "price" && INTERVAL_OPTIONS[tf].length > 1 && (
-            <div className="flex flex-wrap items-center gap-1 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1 text-[11px]" data-bc-image-controls="">
               <span className="pr-1 uppercase tracking-wider text-muted-foreground">Granularity</span>
               {INTERVAL_OPTIONS[tf].map((iv) => (
                 <button
                   key={iv}
+                  aria-pressed={interval === iv}
                   onClick={() => setIntervalState(iv)}
                   className={[
                     "rounded border px-1.5 py-0.5 font-mono uppercase tracking-wider transition",
@@ -179,6 +182,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               context with distance-from-spot. */}
           {/* 503 (Schwab chain unavailable) or failed request: state + reason,
               not the "chain wired for SPX/SPY only" note meant for other tickers. */}
+          {/* In a picture the chart comes first and this banner after it (GammaContextBanner's data-bc-image-after-chart). */}
           {viewMode === "price" && showGamma && gammaQuery.isError && (
             <UnavailablePanel compact title={`Ceiling and floor (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
           )}
@@ -236,7 +240,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               </div>
             )
           ) : engine === "lightweight" ? (
-            <div className="relative">
+            <div className="relative" data-bc-image-chart="">
               <LightweightCandlestick
                 key={size ? chartH : undefined}
                 candles={ohlc?.candles ?? []}
@@ -326,6 +330,7 @@ function EngineButton({
 }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; badge?: number }) {
   return (
     <button
+      aria-pressed={active}
       onClick={onClick}
       className={[
         "flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition",

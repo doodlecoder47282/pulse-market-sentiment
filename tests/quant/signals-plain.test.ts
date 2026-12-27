@@ -33,11 +33,12 @@ test("why the old wording was false: unclipped, the strike-by-strike masses of a
   assert.match(src1, /if \(Math\.abs\(1 - raw\) > MAX_RENORMALISED\) \{\s+return \{ \.\.\.base, state: "unavailable", reason: renormalisedReason\(raw\)/, "the rule is unchanged");
 });
 
-test("a long tracked group opens to its first rows, says how many there are and how many sold rows are below, and drops none", () => {
+test("a long tracked group opens to its first rows, says how many there are and how many fading rows are below, and drops none", () => {
   const ui = src("client/src/components/WhaleFlowPanel.tsx");
   assert.match(ui, /const TRACKED_ROWS_SHOWN = 8;/);
   assert.match(ui, /\(showAll \? positions : positions\.slice\(0, TRACKED_ROWS_SHOWN\)\)\.map/);
-  assert.match(ui, /const hiddenSold = positions\.slice\(TRACKED_ROWS_SHOWN\)\.filter\(\(p\) => freshnessTier\(p\) === "SOLD"\)\.length;/);
-  assert.match(ui, /showing \$\{TRACKED_ROWS_SHOWN\} of \$\{positions\.length\}\$\{hiddenSold > 0 \? ` \(\$\{hiddenSold\} sold row/);
+  // House words (flow you can read): "fading", never "SOLD".
+  assert.match(ui, /const hiddenFading = positions\.slice\(TRACKED_ROWS_SHOWN\)\.filter\(\(p\) => freshnessTier\(p\) === "FADING"\)\.length;/);
+  assert.match(ui, /showing \$\{TRACKED_ROWS_SHOWN\} of \$\{positions\.length\}\$\{hiddenFading > 0 \? ` \(\$\{hiddenFading\} fading row/);
   assert.match(ui, /\{positions\.length\} \{positions\.length === 1 \? "pos" : "posns"\}/, "the header count uses every position");
 });

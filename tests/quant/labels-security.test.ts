@@ -173,9 +173,16 @@ test("F11.2: every client fetch goes through queryClient and carries the key hea
   const files = walk(path.join(ROOT, "client/src")).filter((f) => /\.(ts|tsx)$/.test(f));
   const offenders = files.filter((f) => {
     if (f.endsWith(path.join("lib", "queryClient.ts")) || f.endsWith("ConnectionGate.tsx")) return false;
+    // Copy image (client/src/lib/cardImage.ts) reads static files only (the fonts and images a card shows), never the
+    // API, and sends no key: checked below.
+    if (f.endsWith(path.join("lib", "cardImage.ts"))) return false;
     return /(^|[^.\w])fetch\(/.test(readFileSync(f, "utf8"));
   });
   assert.deepEqual(offenders.map((f) => path.relative(ROOT, f)), []);
+  const cap = readFileSync(path.join(ROOT, "client/src/lib/cardImage.ts"), "utf8");
+  assert.equal((cap.match(/(^|[^.\w])fetch\(/g) ?? []).length, 2, "two fetches: a file as a data URL, a font sheet");
+  assert.ok(!/x-batcave-key|authHeaders|Authorization/i.test(cap), "Copy image sends no key");
+  assert.ok(cap.includes('if (isApi(abs)) return Promise.resolve(null);'), "and never asks the API");
   const qc = readFileSync(path.join(ROOT, "client/src/lib/queryClient.ts"), "utf8");
   assert.equal((qc.match(/authHeaders\(\)/g) ?? []).length >= 2, true);
 });

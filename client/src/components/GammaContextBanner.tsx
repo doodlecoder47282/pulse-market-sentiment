@@ -106,6 +106,7 @@ export default function GammaContextBanner({
       <div
         className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border/40 bg-muted/5 px-3 py-2 text-[11px]"
         data-testid="gamma-banner-unsupported"
+        data-bc-image-after-chart=""
       >
         <Zap className="h-3 w-3 text-muted-foreground" />
         <span className="font-semibold uppercase tracking-wider text-muted-foreground">
@@ -132,6 +133,7 @@ export default function GammaContextBanner({
     <div
       className="space-y-2 rounded-lg border border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-background/40 to-amber-500/5 p-3"
       data-testid="gamma-context-banner"
+      data-bc-image-after-chart=""
     >
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <Badge
@@ -211,7 +213,7 @@ export default function GammaContextBanner({
         />
       </div>
       <details className="text-[11px] text-muted-foreground" data-testid="gamma-banner-about">
-        <summary className="cursor-pointer select-none">What these levels are</summary>
+        <summary className="cursor-pointer select-none max-lg:-my-[14px] max-lg:py-[14px]">What these levels are</summary>
         <ul className="mt-1 space-y-0.5">
           {(["callWall", "zeroGamma", "putWall", "maxPain"] as const).map((k) => (
             <li key={k}>

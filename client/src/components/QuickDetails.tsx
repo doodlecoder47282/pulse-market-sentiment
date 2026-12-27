@@ -81,7 +81,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
       <button
         type="button"
         onClick={toggle}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         aria-controls={`quick-details-body-${id}`}
         data-testid={`quick-details-toggle-${id}`}
         className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
@@ -102,15 +102,15 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
  * cards decide what to draw while it is closed (the Heatseeker stack keeps each card's Customize marker there, and
  * mounts no panel). `bodyShown` shows the body while the section is closed (Customize, for those markers).
  */
-export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", children }: {
-  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; children: ReactNode;
+export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", bodyClassName = "", children }: {
+  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; /** Added to the body's classes (the wide tier's rows, screens.css "bc-wide-grid"). */ bodyClassName?: string; children: ReactNode;
 }) {
   return (
     <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className={`bc-section space-y-6 ${className}`.trim()}>
       <button
         type="button"
         onClick={toggle}
-        aria-expanded={open}
+        data-ws-fold="" aria-expanded={open}
         aria-controls={`quick-details-body-${id}`}
         data-testid={`quick-details-toggle-${id}`}
         className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
@@ -121,7 +121,7 @@ export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, c
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      <div id={`quick-details-body-${id}`} className="space-y-6" hidden={!bodyShown}>{children}</div>
+      <div id={`quick-details-body-${id}`} className={`space-y-6 ${bodyClassName}`.trim()} hidden={!bodyShown}>{children}</div>
     </div>
   );
 }

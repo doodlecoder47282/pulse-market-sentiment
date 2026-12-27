@@ -7,6 +7,7 @@
 
 import { getQuotes, getPriceHistory } from "./schwab";
 import { toSchwabSymbol } from "./schwabSymbols";
+import { isSampleEdition } from "./sampleCalendars";
 import { createMacroBuilder, toQuoteIn, type MacroResponse, type TickerDef, type DailyBarsIn } from "./macroCore";
 
 export type { MacroCategory, MacroQuote, MacroResponse } from "./macroCore";
@@ -152,6 +153,8 @@ async function schwabDailyBars(symbol: string): Promise<DailyBarsIn> {
 }
 
 async function publicFallback(def: TickerDef) {
+  // The sample edition makes no request (server/sampleCalendars.ts): no public fallback (CoinGecko, Frankfurter).
+  if (isSampleEdition()) return null;
   return def.category === "crypto" ? fetchCryptoFallback(def.symbol)
     : def.category === "fx" ? fetchFxFallback(def.symbol)
     : null;
