@@ -154,7 +154,7 @@ test("R-X3: record lines and method notes are one tap away, word for word, on th
   };
   inside("client/src/components/TickerRangeCard.tsx", 'data-testid="ticker-range-about"', ["ticker-range-saved", "ticker-range-record", "ticker-range-record-all"]);
   inside("client/src/components/VolumeAreasCard.tsx", 'data-testid="volume-areas-method"', ["volume-areas-basis", "volume-areas-record"]);
-  inside("client/src/components/TickerOutlookCard.tsx", 'data-testid="lean-record-details"', ["text-lean-record"]);
+  inside("client/src/components/TickerOutlookCard.tsx", 'data-testid="text-lean-how"', ["text-lean-record"]);
   inside("client/src/components/TickerReadCard.tsx", "How these are set, and the record</summary>", ["ticker-read-record"]);
   assert.doesNotMatch(read("client/src/components/TickerReadCard.tsx"), /stop \$\{fx\(p\.stop\)\}, first target/, "the moved line carries no stop or target wording");
   assert.match(read("client/src/components/TickerReadCard.tsx"), /invalidation \$\{fx\(p\.stop\)\}, first level \$\{fx\(p\.target\)\}/);
