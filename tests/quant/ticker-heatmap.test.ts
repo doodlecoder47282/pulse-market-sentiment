@@ -85,3 +85,29 @@ test("expiry headers are full dates, and the grid opens on the price row once pe
   assert.match(c, /centred\.current === symbol\) return;/);
   assert.match(c, /box\.scrollTop = Math\.max\(0, row\.offsetTop - box\.clientHeight \/ 2\);/);
 });
+
+// ── The one level that matters most now (owner review, Dec 20, 2026, R-C17) ────────────────────────────────────
+test("key level: the nearest of ceiling, floor and turning point; only equal distances go to the largest strike, then the turning point", async () => {
+  const { keyLevel } = await import("../../shared/tickerHeatmap");
+  const { hasBannedWord } = await import("../../shared/activeFlow");
+  const near = keyLevel({ spot: 124, levels: { callWall: 130, putWall: 120, gammaFlip: 123 } })!;
+  assert.deepEqual([near.name, near.price, near.side], ["turning point", 123, "below"]);
+  assert.equal(near.chip, "Nearest level: turning point 123, 0.8% below");
+  assert.match(near.why, /nearest of the ceiling, floor and turning point/);
+  // Clear winner by distance even when another strike is the largest.
+  assert.equal(keyLevel({ spot: 124, levels: { callWall: 125, putWall: 110, gammaFlip: 140 }, largestStrike: 110 })!.name, "ceiling");
+  // Always the nearest, however close the next one is and whichever strike is the largest (review of PR #389).
+  assert.equal(keyLevel({ spot: 600, levels: { callWall: 603, putWall: 590, gammaFlip: 600.5 }, largestStrike: 603 })!.name, "turning point");
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: 100.9, putWall: 99.2, gammaFlip: 101 } })!.name, "floor");
+  // Exactly as far away: the largest strike, then the turning point.
+  const tie = { callWall: 101, putWall: 90, gammaFlip: 101 };
+  assert.equal(keyLevel({ spot: 100, levels: tie, largestStrike: 101 })!.price, 101);
+  assert.equal(keyLevel({ spot: 100, levels: tie })!.name, "turning point");
+  assert.match(keyLevel({ spot: 100, levels: tie })!.why, /2 are equally near/);
+  // Missing levels: the ones read are used; none read gives no mark, never a made-up one.
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: 95, gammaFlip: null } })!.name, "floor");
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: null, gammaFlip: null } }), null);
+  assert.equal(keyLevel({ spot: 0, levels: { callWall: 1, putWall: 1, gammaFlip: 1 } }), null);
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: 100, putWall: 90, gammaFlip: 120 } })!.side, "at");
+  for (const k of [near]) for (const t of [k.chip, k.why]) assert.ok(!hasBannedWord(t), t);
+});

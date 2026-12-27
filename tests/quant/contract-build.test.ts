@@ -1,7 +1,7 @@
 // One contract's volume, in five-minute steps, from successive chain reads.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, STEP_MS, KEEP_MIN_VOLUME, type ContractRead } from "../../shared/contractBuild";
 import { etTime } from "../../shared/etTime";
 
@@ -88,8 +88,12 @@ test("the alert rule is applied to one contract's own numbers", () => {
 
 test("wiring: every fresh chain is recorded, per contract, without a request of its own", () => {
   const sch = readFileSync("server/schwab.ts", "utf8");
-  assert.match(sch, /if \(_chainObserver && !r\.freshness\.servedFromCache && !r\.freshness\.stale\) \{/);
-  assert.ok(sch.indexOf("const oiState = applyOiHold(wireSymbol") < sch.indexOf("if (_chainObserver && !r.freshness.servedFromCache"), "the recorder sees open interest after the hold");
+  // Every fresh chain but one kind: the Chart tab's one-year level read asks to be left out ("unrecorded"), because
+  // far-dated contracts recorded once would change that ticker's net premium (review of PR #389). Nothing else may.
+  assert.match(sch, /if \(_chainObserver && !opts\?\.unrecorded && !r\.freshness\.servedFromCache && !r\.freshness\.stale\) \{/);
+  const asks = readdirSync("server").filter((f) => f.endsWith(".ts") && /unrecorded: true/.test(readFileSync(`server/${f}`, "utf8")));
+  assert.deepEqual(asks, ["levelHorizons.ts"], "only the one-year level read is left out of the record");
+  assert.ok(sch.indexOf("const oiState = applyOiHold(wireSymbol") < sch.indexOf("if (_chainObserver && !opts?.unrecorded"), "the recorder sees open interest after the hold");
   const cv = readFileSync("server/contractVolume.ts", "utf8");
   assert.match(cv, /PRIMARY KEY \(day, occ, step\)/);
   assert.doesNotMatch(cv, /getOptionChain|schwabFetch/, "the recorder makes no request");

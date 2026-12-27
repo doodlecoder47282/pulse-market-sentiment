@@ -16,7 +16,7 @@ import { structureLine, structuresStateLine, structureHeader, legLines, netLine,
 import { assembleActiveFlow, type AssembleInput } from "../../shared/activeFlowAssemble";
 import { sampleActiveFlow, SAMPLE_STATES } from "../../server/activeFlowSample";
 import { parseFinraDaily, weeklyFromRows, weeklyNotConnected } from "../../server/finraParse";
-import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { etWallToEpochMs, expiryPassed } from "../../shared/exchangeCalendar";
 
 // Wednesday, December 9, 2026 and the sessions around it.
 const MON = "2026-12-07", TUE = "2026-12-08", WED = "2026-12-09", THU = "2026-12-10", FRI = "2026-12-11";
@@ -337,6 +337,14 @@ test("expired contracts: on Wednesday, Dec 16, 2026 the Dec 14 alerts and whales
   assert.equal(expiryNote("2026-11-27", "2026-11-27", Date.UTC(2026, 10, 27, 18, 30)), "expired at today's close, Nov 27, 2026", "a half day closes at 1 PM ET");
   assert.equal(expiryNote("2027-01-01", "2026-12-31"), "expires tomorrow, Jan 1, 2027", "across the year end");
   assert.equal(expiryNote(D14, D16), null);
+  // Expiry day: live until the close, expired from it (it used to stay live until midnight).
+  const z: AssembleInput = { ...baseInput(), nowMs: etWallToEpochMs(D17, 15 * 60 + 59) };
+  z.whales.alerts = [x.whales.alerts[1]]; z.whales.follows = [x.whales.follows[1]];
+  const before = assembleActiveFlow(z), after = assembleActiveFlow({ ...z, nowMs: etWallToEpochMs(D17, 16 * 60) });
+  assert.deepEqual([before.whales.alerts.length, before.whales.rows.length, before.whales.rows[0]?.expiryNote], [1, 1, "expires today, Dec 17, 2026"]);
+  assert.deepEqual([after.whales.alerts.length, after.whales.rows.length, after.whales.expired!.alerts.length, after.whales.expired!.whales.length], [0, 0, 1, 1], "at 4:00 PM ET on expiry day both leave the live lists");
+  assert.equal(expiryPassed(D17, etWallToEpochMs(D17, 16 * 60)), true);
+  assert.equal(expiryPassed(D18, etWallToEpochMs(D17, 16 * 60)), false);
 });
 
 test("rolled against closed: a closed whale paired as a roll by next-day open interest names the contract it moved to", () => {
@@ -427,4 +435,32 @@ test("the section is on the Chart tab under the chart, in glass cards, and AGENT
   const agents = readFileSync("AGENTS.md", "utf8");
   assert.match(agents, /2026-12-13[^\n]*dark pool/i);
   assert.match(agents, /FINRA_API_CLIENT_ID/);
+});
+
+// ── Off-exchange volume spikes, and the year that is not read (owner review, Dec 20, 2026, R-C9) ───────────────
+test("dark pool: a day at twice the median of the others is a spike, with its date and multiple; a year says why it is not read", async () => {
+  const { offExDaily, spikesLine, SPIKE_MULTIPLE, SPIKE_MIN_DAYS, DARK_YEAR_NOT_READ, DARK_YEAR_WHY, DARK_KEEP_DAYS, hasBannedWord: banned } = await import("../../shared/activeFlow");
+  const { wordCount } = await import("../../shared/aiContext");
+  const day = (i: number) => new Date(Date.UTC(2026, 10, 2 + i)).toISOString().slice(0, 10);
+  const days = Array.from({ length: 20 }, (_, i) => ({ day: day(i), offExVolume: 1_000_000 + i * 1000, high: 101, low: 99, close: 100 }));
+  days[7].offExVolume = 3_000_000;
+  const d = offExDaily(days);
+  assert.equal(d.length, 20);
+  assert.deepEqual(d.filter((x) => x.spike).map((x) => x.day), [day(7)]);
+  assert.ok(Math.abs((d[7].multiple as number) - 3_000_000 / 1_010_000) < 0.01);
+  assert.match(spikesLine(d), /^1 spike \(n=20 sessions\): Nov 9, 2026 \(3\.0x\)\.$/);
+  const calm = offExDaily(days.map((x) => ({ ...x, offExVolume: 1_000_000 })));
+  assert.equal(spikesLine(calm), "No spike in 20 sessions (n=20): no day reached 2 times the usual.");
+  // Too few days to know what is usual: not judged, and said so.
+  const few = offExDaily(days.slice(0, 6));
+  assert.ok(few.every((x) => x.multiple == null && !x.spike));
+  assert.match(spikesLine(few), /^Spikes: not read \(6 sessions held; 11 are needed\)\.$/);
+  const many = offExDaily(days.map((x, i) => ({ ...x, offExVolume: i % 4 === 0 ? 9_000_000 + i : 1_000_000 })));
+  assert.match(spikesLine(many), /^5 spikes \(n=20 sessions\): .*; 3 more\.$/);
+  for (const l of [spikesLine(d), spikesLine(calm), spikesLine(few), spikesLine(many), spikesLine(null)]) assert.ok(wordCount(l) <= 12, `${wordCount(l)} words: ${l}`);
+  assert.ok(SPIKE_MULTIPLE === 2 && SPIKE_MIN_DAYS === 10 && DARK_KEEP_DAYS === 45);
+  assert.equal(DARK_YEAR_NOT_READ, "1 year: not read. This server keeps 45 days of FINRA's daily files, not 250.");
+  assert.ok(wordCount(DARK_YEAR_NOT_READ) <= 14);
+  assert.match(DARK_YEAR_WHY, /a decision on database size for the owner/);
+  for (const t of [DARK_YEAR_NOT_READ, DARK_YEAR_WHY, spikesLine(d), spikesLine(calm), spikesLine(few)]) assert.ok(!banned(t), t);
 });

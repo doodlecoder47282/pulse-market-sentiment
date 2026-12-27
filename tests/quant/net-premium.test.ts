@@ -297,3 +297,29 @@ test("the server's grouped SQL reader gives the rows path's sums, cached and unc
   sameRollup(rollupFromAggs(r.held, r.byDay, "1D"), premiumRollup([...rows.filter((x) => x.symbol === "SPY"), ...extra], "1D"), "after a new live step");
   assert.ok(PREMIUM_AGG_SQL.includes(PRINT_SIDE_SQL));
 });
+
+// ── Contract chart (owner review, Dec 20, 2026, R-C15) ─────────────────────────────────────────────────────────
+test("contract chart: how exact it is, said once; an expired contract is marked from its close", async () => {
+  const { expiryPassed } = await import("../../shared/exchangeCalendar");
+  const { contractChip } = await import("../../shared/flowRead");
+  const { CONTRACT_CHART_EXACT } = await import("../../shared/netPremium");
+  // Expiry day: live until the close, expired from it, 4 PM ET and 1 PM ET on a half day.
+  for (const [d, close] of [["2026-12-21", "2026-12-21T21:00:00Z"], ["2026-11-27", "2026-11-27T18:00:00Z"]] as const) {
+    const at = Date.parse(close);
+    assert.deepEqual([expiryPassed(d, at - 60_000), expiryPassed(d, at)], [false, true], d);
+    const chip = (nowMs: number) => contractChip({ type: "C", strike: 700, expiry: d, today: d, nowMs });
+    assert.deepEqual([chip(at - 60_000).dte, chip(at).dte, chip(at).today], ["0DTE", "expired", false], d);
+  }
+  assert.equal(expiryPassed("2026-12-18", Date.parse("2026-12-21T15:00:00Z")), true);
+  assert.match(CONTRACT_CHART_EXACT, /exact counts/);
+  assert.match(CONTRACT_CHART_EXACT, /estimate/);
+});
+
+test("contract chart: the sample record lists every expiry, and one expiry narrows the list", async () => {
+  process.env.BATCAVE_EDITION = process.env.BATCAVE_EDITION ?? "";
+  const { sampleRows } = await import("../../server/netPremiumSample");
+  const rows = sampleRows("NVDA", Date.parse("2026-12-11T20:30:00Z"), 1);
+  const exp = [...new Set(rows.map((r) => r.expiry))].sort();
+  assert.ok(exp.length >= 3, "several expiries in one session");
+  assert.ok(exp[exp.length - 1] > "2026-12-31", "one past the near dates");
+});

@@ -11,6 +11,7 @@
 // minus the volume at the previous read. One order is counted once: a read adds only what traded since the last read,
 // and the first read of a contract today is a baseline (its timing unknown), never a premium or size flag.
 
+import { expiryPassed } from "./exchangeCalendar";
 import { printSide, type PrintSide } from "./printSide";
 import { daysTo, strikeText, SIDE_LABEL } from "./flowRead";
 import { fullDate } from "./fullDate";
@@ -322,8 +323,8 @@ export function oiNextText(o: BigOrder): string {
   return `OI next day ${count(o.oiNext.oi)}${ch != null ? ` (${ch >= 0 ? "+" : "−"}${count(Math.abs(ch))})` : ""}`;
 }
 /** One line per flag for Copy for AI and Details. */
-export function orderLine(o: BigOrder): string {
-  return `${etTime(o.readMs)} ET ${fullDate(o.day)}: ${o.symbol} ${strikeText(o.strike)}${o.type} ${fullDate(o.expiry)} (${o.dte}DTE), ${count(o.size)} contracts ${sideLabel(o.side)}${o.price != null ? ` @ ${o.price.toFixed(2)}` : ""}, premium ${premiumText(o.premium)}; ${rulesText(o)}${o.hits > 1 ? `; ×${o.hits} today` : ""}; ${oiNextText(o)}`;
+export function orderLine(o: BigOrder, nowMs?: number): string {
+  return `${etTime(o.readMs)} ET ${fullDate(o.day)}: ${o.symbol} ${strikeText(o.strike)}${o.type} ${fullDate(o.expiry)} (${o.dte}DTE at the read${nowMs != null && expiryPassed(o.expiry, nowMs) ? ", now expired" : ""}), ${count(o.size)} contracts ${sideLabel(o.side)}${o.price != null ? ` @ ${o.price.toFixed(2)}` : ""}, premium ${premiumText(o.premium)}; ${rulesText(o)}${o.hits > 1 ? `; ×${o.hits} today` : ""}; ${oiNextText(o)}`;
 }
 export function bigDetailLines(r: BigOrdersResponse): string[] {
   return [
