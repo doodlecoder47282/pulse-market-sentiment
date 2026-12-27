@@ -5773,7 +5773,14 @@ function w5Measure(anchors) {
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
     // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
     // fold may take off the view is what the base build drew under that top, measured on the base build itself.
-    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => el.querySelector(`[data-testid="${t}"]`)?.getBoundingClientRect().height ?? 0); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])'); }
+    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => el.querySelector(`[data-testid="${t}"]`)?.getBoundingClientRect().height ?? 0); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
+      // The chart's notes, folded under "How to read this chart" in that top: the legend's height, its path lines, and the
+      // notes it holds (in the page whether or not the fold is open).
+      const lg = el.querySelector('[data-testid="batcave-chart-legend"]');
+      boxes[k].legend = c(lg?.getBoundingClientRect().height ?? 0);
+      boxes[k].legendPaths = lg ? Array.from(lg.children).filter((x) => x.matches("div.flex")).length : 0;
+      boxes[k].notesFolded = !!lg?.querySelector('[data-testid="batcave-chart-how"]:not([open])');
+      boxes[k].notes = Array.from(lg?.querySelectorAll('p[data-testid$="-note"]:not([data-testid="batcave-chart-price-note"])') ?? []).map((x) => x.getAttribute("data-testid")).sort(); }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
@@ -5854,9 +5861,16 @@ function w5Compare(h, bs, width = 1024) {
   if (dBar !== 0) parts.push(["control bar", dBar, dBar >= 0 && dBar <= 60]);
   const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
   // The model view grew (the taller chart, its title, the board) and lost the tape and a method note behind a tap.
-  // Its repeats folded on head and not on the base build: it may only shrink, by no more than the base drew outside its top.
+  // Two folds new on head, each measured by itself: the repeats outside the view's top (it only shrinks, and the fold's own
+  // row is still drawn), and the chart's notes inside the top. The top may shrink by no more than its legend did, and only
+  // with every path line still on the face and every note the base drew still in the fold; anything else lost fails.
   const foldNew = !!h.view?.folded && !bs.view?.folded;
-  if (dView !== 0 && foldNew) parts.push([`model view, its repeats folded (the base drew ${f(bs.view.height - bs.view.topPart)} px of them)`, dView, dView < 0 && -dView <= bs.view.height - bs.view.topPart]);
+  if (dView !== 0 && foldNew) {
+    const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
+    const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
+    if (dRest !== 0) parts.push([`model view, its repeats folded (the base drew ${f(bs.view.height - bs.view.topPart)} px of them)`, dRest, dRest < 0 && h.view.height - h.view.topPart >= 40]);
+    if (dTop !== 0) parts.push([`model view's chart notes folded (its legend ${f(dLegend)} px)`, dTop, notesKept && dTop < 0 && dTop >= dLegend - 0.5]);
+  }
   else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);

@@ -13,8 +13,7 @@ import { nextAskMs } from "@shared/retrySoon";
 import { livePoll } from "@/lib/pollInterval";
 import PricedPathsChart, { type TapeCandle } from "@/components/PricedPathsChart";
 import { etTimeLabel } from "@shared/etTime";
-import { fullDate } from "@shared/fullDate";
-import { PATHS_LINE, PATH_HOLD_MS, PATH_SYMBOLS, figureMark, marksFromBands, notReadPath, pathPct, pathPx, type PricedPath, type PricedPathsReply } from "@shared/pricedPaths";
+import { PATHS_DETAIL_LABEL, PATHS_LINE, PATHS_NAME, PATH_HOLD_MS, PATH_SYMBOLS, figureMark, marksFromBands, notReadPath, pathPx, pathsReadLine, pathsWhyLine, type PricedPath, type PricedPathsReply } from "@shared/pricedPaths";
 import { projectionHeadlines } from "@shared/projectionHeadlines";
 import QuickDetails from "@/components/QuickDetails";
 
@@ -104,7 +103,7 @@ export default function StockProjectionCard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-foreground">Priced paths · {symbol}</h2>
-          <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-line">{PATHS_LINE}</p>
+          <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-line">{reading || m ? PATHS_LINE : `${PATHS_NAME}.`}</p>
         </div>
         <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); go(draft); }}>
           <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Any ticker" aria-label="Ticker to draw" data-testid="stock-projection-symbol"
@@ -117,22 +116,23 @@ export default function StockProjectionCard() {
       </div>
 
       {reading ? <p className="mt-4 text-sm text-muted-foreground" data-testid="stock-projection-loading">Reading {symbol}…</p>
-        : !m || !shown || spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">{symbol} not read: {why ?? "no price or no paths came back"}.</p>
+        : !m || !shown || spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">{pathsWhyLine(symbol, why ?? "no price or no paths came back")}</p>
         : (
           <div className="mt-3 space-y-3">
             {/* The three figures are on the symbol's tile and at the paths' ends: they are not repeated beside the chart. */}
             <div data-testid="stock-projection-picture"><PricedPathsChart name={shown.name} spot={spot} marks={shown.marks} candles={tapeQ.data?.candles ?? []} levels={d?.levels ?? []} earningsDay={d?.earnings?.day ?? null} /></div>
-            <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-read">{six ? "The tile shows " : `Upper ${pathPx(m.upper, spot)} (${pathPct(m.upper, spot)}), Lower ${pathPx(m.lower, spot)} (${pathPct(m.lower, spot)}) for `}{fullDate(m.date)} · read {etTimeLabel(shown.priceAsOfMs ?? Date.now())}{shown.stale ? " (an older read)" : ""}{tapeQ.data?.candles?.length ? "" : " · candles not read"}</p>
+            <p className="text-[12px] text-muted-foreground" data-testid="stock-projection-read">{pathsReadLine({ six: !!six, mark: m, spot, readAt: etTimeLabel(shown.priceAsOfMs ?? Date.now()), stale: shown.stale, candles: !!tapeQ.data?.candles?.length })}</p>
           </div>
         )}
       <div className="mt-3">
-        <QuickDetails id="stock-projection-detail" startClosed label="how the paths are priced, the market link, the levels and the record">
+        <QuickDetails id="stock-projection-detail" startClosed label={PATHS_DETAIL_LABEL}>
           <div className="space-y-2 text-[12px] leading-snug text-muted-foreground 3xl:max-w-[96ch]" data-testid="stock-projection-notes">
             <p>Each path marks one point of the option-priced distribution of the close: a quarter of it is above Upper, a quarter below Lower, half below Base. The lighter band is the middle 80%. Nothing is trained and nothing is a forecast.</p>
             <p>{symbol === "VIX"
               ? "VIX options are priced on VIX futures and settle at the open of their last day, so each mark is read from one expiry's own prices, and Base bends to that expiry's middle."
               : "The width at each session's close is the symbol's own at-the-money option volatility for that date, with fatter ends than a bell curve. Base is flat because the middle is set at the price now: options do not say a direction."}</p>
             {paths.filter((p) => p.state !== "ok").map((p) => <p key={p.name} data-testid={`stock-projection-why-${p.name}`}>{p.name}: {p.reason === "being read now" ? p.reason : `not read, ${p.reason}`}.</p>)}
+            {!six && why && <p data-testid="stock-projection-why">{symbol}: not read, {why}.</p>}
             {d && heads.length > 0 && <ul className="space-y-0.5" data-testid="stock-projection-headlines">{heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`}>{h.text}</li>)}</ul>}
             {d?.levels.length ? <p data-testid="stock-projection-levels">Levels from the gamma map, a model of option positioning: {d.levels.map((l) => `${l.name} ${pathPx(l.price, d.spot as number)}`).join(", ")}.</p> : null}
             {d?.beta ? <p>{d.beta.line}</p> : d?.betaWhy ? <p>No market link is given: {d.betaWhy}.</p> : null}

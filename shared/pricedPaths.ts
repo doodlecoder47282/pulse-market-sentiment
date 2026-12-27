@@ -35,7 +35,10 @@ export interface PricedPath {
 }
 export interface PricedPathsReply { asOfMs: number; paths: PricedPath[]; /** The next read was put off for the screens. */ putOff: boolean; cost: string }
 
-export const PATHS_LINE = "Priced paths, not forecasts: options price a 1 in 4 chance of a close above Upper, and 1 in 4 below Lower.";
+/** What the paths are, said in every state; with paths drawn, what Upper and Lower mark is said too. */
+export const PATHS_NAME = "Priced paths, not forecasts";
+export const PATHS_LINE = `${PATHS_NAME}: options price a 1 in 4 chance of a close above Upper, 1 in 4 below Lower.`;
+export const PATHS_DETAIL_LABEL = "how they are priced, the record";
 export const PATHS_COST = `Cost: one option-chain read per symbol, at most ${PATH_SYMBOLS.length} every ${PATH_HOLD_MS / 60_000} minutes in the session (${PATH_HOLD_CLOSED_MS / 60_000} minutes when closed), only while this card is open, shared by every screen, and put off while more than ${PATH_YIELD_AT} of the 100 requests a minute are in use.`;
 export const NO_OPTIONS_WHY = "no usable option prices came back";
 
@@ -73,6 +76,17 @@ export function figureMark(marks: readonly PathMark[], day: number = PATH_FIGURE
   return marks.filter((m) => m.day <= day).slice(-1)[0] ?? marks[0] ?? null;
 }
 export const pathPx = (x: number, spot: number): string => (spot >= 1000 ? Math.round(x).toLocaleString("en-US") : x.toFixed(2));
+/** The line under the chart: whose figures they are, for which close, and when they were read. */
+export function pathsReadLine(o: { six: boolean; mark: PathMark; spot: number; readAt: string; stale: boolean; candles: boolean }): string {
+  const at = (n: number) => `${pathPx(n, o.spot)} (${pathPct(n, o.spot)})`;
+  return `${o.six ? "The tile shows " : `Upper ${at(o.mark.upper)}, Lower ${at(o.mark.lower)} for `}${fullDate(o.mark.date)} · read ${o.readAt}${o.stale ? " (older)" : ""}${o.candles ? "" : " · candles not read"}`;
+}
+/** Most words of a reason on the card's face, so the face stays within 40; the whole reason is in the Details. */
+export const WHY_FACE_WORDS = 18;
+export function pathsWhyLine(symbol: string, why: string): string {
+  const w = why.trim().split(/\s+/);
+  return `${symbol} not read: ${w.length > WHY_FACE_WORDS ? `${w.slice(0, WHY_FACE_WORDS).join(" ").replace(/[,;:(]+$/, "")}…` : `${w.join(" ").replace(/\.$/, "")}.`}`;
+}
 /** "+1.4%" from the price now. */
 export function pathPct(x: number, spot: number): string {
   const v = Math.round((x / spot - 1) * 1000) / 10;

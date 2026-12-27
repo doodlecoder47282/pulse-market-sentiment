@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PATHS_COST, PATHS_LINE, PATH_HOLD_MS, PATH_SYMBOLS, figureMark, marksFromBands, marksFromExpiries, notReadPath, pathPct, pathPx } from "../../shared/pricedPaths.ts";
+import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext.ts";
+import { PATHS_COST, PATHS_DETAIL_LABEL, PATHS_LINE, PATHS_NAME, PATH_HOLD_MS, PATH_SYMBOLS, figureMark, marksFromBands, marksFromExpiries, notReadPath, pathPct, pathPx, pathsReadLine, pathsWhyLine } from "../../shared/pricedPaths.ts";
 
 const band = (day: number, w: number, mid = 100) => ({ day, date: `2026-12-${22 + day}`, q10: mid - 2 * w, q25: mid - w, q50: mid, q75: mid + w, q90: mid + 2 * w });
 
@@ -43,4 +44,21 @@ test("the words: priced, not forecast; the cost is said; the reads are backgroun
   const card = readFileSync(new URL("../../client/src/components/StockProjectionCard.tsx", import.meta.url), "utf8");
   for (const t of [card, PATHS_LINE, PATHS_COST]) assert.ok(!/\b(buy|sell|target|bias)\b/i.test(t.replace(/^\s*\/\/.*$/gm, "").replaceAll("e.target.value", "")));
   assert.equal(pathPx(7446.4, 7446), "7,446"); assert.equal(pathPct(101.4, 100), "+1.4%"); assert.equal(pathPct(98, 100), "-2.0%");
+});
+
+test("the face stays within 40 words in every state, and a cut reason is whole in the Details", () => {
+  // The words the card always shows: its heading, its Show button and the closed Details row (QuickDetails).
+  const face = (line: string, state: string) => wordCount(`Priced paths · SPX ${line} Show ${state} More detail · ${PATHS_DETAIL_LABEL}`);
+  const mark = { day: 5, date: "2026-12-29", lower: 7300, base: 7446, upper: 7600 };
+  for (const six of [true, false]) for (const stale of [true, false]) for (const candles of [true, false]) {
+    const n = face(PATHS_LINE, pathsReadLine({ six, mark, spot: 7446, readAt: "4:00 PM ET", stale, candles }));
+    assert.ok(n <= CARD_WORD_BUDGET, `six ${six}, stale ${stale}, candles ${candles}: ${n} words`);
+  }
+  const long = Array.from({ length: 60 }, () => "word").join(" ");
+  assert.ok(face(`${PATHS_NAME}.`, pathsWhyLine("VIX", long)) <= CARD_WORD_BUDGET);
+  assert.match(pathsWhyLine("VIX", long), /word…$/);
+  assert.equal(pathsWhyLine("VIX", "no VIX price came with its option chain"), "VIX not read: no VIX price came with its option chain.");
+  const card = readFileSync(new URL("../../client/src/components/StockProjectionCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /label=\{PATHS_DETAIL_LABEL\}/); assert.match(card, /pathsReadLine\(/); assert.match(card, /pathsWhyLine\(symbol, /);
+  assert.match(card, /data-testid="stock-projection-why">\{symbol\}: not read, \{why\}/);
 });
