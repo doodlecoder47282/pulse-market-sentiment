@@ -260,6 +260,7 @@ export function buildGammaStructure(chain: SchwabChainLike, nowMs: number = Date
     putWall, putWallGex,
     zeroGamma,
     maxPain,
+    maxPainExpiry: maxPain != null ? nearRows[0]?.expiry ?? null : null,
     nearestDte,
     pcrOi: totalCallOi ? totalPutOi / totalCallOi : 0,
     pcrVol: callVol ? putVol / callVol : 0,

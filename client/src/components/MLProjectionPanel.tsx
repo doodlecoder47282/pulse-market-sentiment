@@ -577,7 +577,7 @@ export default function MLProjectionPanel() {
     push("callWall", "CALL WALL", levels.callWall?.value, "#22c55e", undefined, 2, true);
     push("zomma", "ZOMMA", levels.zomma?.value, "#22d3ee", "6 4", 1);
     push("flip", "0-Γ FLIP", levels.gammaFlip?.value, "#ef4444", "6 4", 2, true);
-    push("maxPain", "MAX PAIN", levels.mopex?.value, "#facc15", "4 4", 1);
+    push("maxPain", "MAX PAIN (nearest expiry)", levels.mopex?.value, "#facc15", "4 4", 1);
     push("putWall", "PUT WALL", levels.putWall?.value, "#ef4444", undefined, 2, true);
     push("dnVomma", "DN VOMMA", levels.vommaLower?.value, "#fb923c", "6 4", 1);
     for (let i = 0; i < (levels.topGexStrikes ?? []).slice(0, 3).length; i++) {

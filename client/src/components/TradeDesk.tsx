@@ -85,6 +85,7 @@ import { AiContextButton, useAiCard } from "@/components/AiContext";
 import { useStackReveal } from "@/lib/useStackReveal";
 import type { PanelProps } from "@/workspace/registry";
 import { DESK_CARDS, DESK_SECTIONS, DESK_ZONE_LABEL, DESK_SECTION_KEYS, deskAiCard, deskFeedAi, deskScopeWords, deskSection, deskSectionIdFor, isDeskFeedCard, type DeskCard, type DeskSectionKey } from "@/lib/deskStack";
+import { squeezePoints, squeezeSum } from "@shared/squeezePoints";
 import {
   DeskSectionCtx, DeskTabProvider, useDeskFeed, useDeskSection, useDeskStack, useDeskTab,
   type GammaMap, type PivotBundle, type PivotSystem, type Playbook, type QuoteSeries, type Squeeze, type TradeDeskPayload,
@@ -746,7 +747,7 @@ function SqueezeDial({ squeeze }: { squeeze: Squeeze }) {
             {squeeze.label}
           </div>
           <div className="mt-0.5 font-mono text-[11px] text-amber-500">
-            hand-set tally of the conditions listed below · not odds, not graded
+            hand-set tally, points in Details · not odds, not graded
           </div>
         </div>
 
@@ -776,6 +777,20 @@ function SqueezeDial({ squeeze }: { squeeze: Squeeze }) {
                 ))}
               </ul>
             </div>
+          )}
+          {squeeze.conditions && squeeze.conditions.length > 0 && (
+            <details className="text-[11px] text-muted-foreground" data-testid="squeeze-conditions">
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details: every condition and its points</summary>
+              <ul className="space-y-0.5">
+                {squeeze.conditions.map((c, i) => (
+                  <li key={i} className="flex gap-2 leading-snug">
+                    <span className="w-14 shrink-0 font-mono tabular-nums">{squeezePoints(c)}</span>
+                    <span>{c.text}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">{squeezeSum(squeeze.conditions, squeeze.score)}</p>
+            </details>
           )}
         </div>
       </CardContent>
