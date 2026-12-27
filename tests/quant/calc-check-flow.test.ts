@@ -108,6 +108,7 @@ test("squeeze tally: the points of the rules that fired, added by hand", () => {
 });
 
 test("net premium on the sample edition's rows: at the ask minus at the bid, summed again here", () => {
+  // The side below is the app's own rule, re-applied: this confirms the adding up, not the side (F1 in the document).
   const rows = sampleRows("SPY", T0 + 4 * 3_600_000), got = premiumRollup(rows, "1D"), day = got.sessions[0].day;
   const net = { C: 0, P: 0 }; let total = 0;
   for (const x of rows.filter((q) => q.day === day && q.vol > 0)) {

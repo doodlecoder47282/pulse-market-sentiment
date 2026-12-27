@@ -39,7 +39,9 @@ The rule allows one cent of slack and tests the ask first.
 - It feeds Net premium, Flow Tide, the Contract chart's ask share, the put/call flow panel, the Big orders side and the Structures reader. A wrong side can also hide a spread or show one with the wrong sign.
 - The whale gate, the Options flow card and the lean's flow vote use `shared/flowTag.ts`, where the same fault was fixed on December 6. They are right.
 - Smallest fix: use flowTag's slack (a fifth of the spread, at most one cent) and call an edge only when the trade is nearer to it than to the other edge. Change `PRINT_SIDE_SQL` in `shared/netPremium.ts` the same way. Stored sums built from the old rule need a rebuild.
-- How often it happens on real quotes was not measured. The sample edition has no such quotes, which is why its totals match.
+- The sample edition has it too. Its five NVDA sessions (clock at 3:00 PM ET, December 22) hold 64 traded steps on two-cent quotes. In 17 of them, about $245,000 of premium, the last trade was at the middle but was filed "ask" (for example bid 0.61, ask 0.63, last 0.62). The counts move with the sample's clock. An earlier version of this document said the sample had no such quotes; that was wrong.
+- The net premium test applies the app's own side rule again. It confirms the adding up, not the side.
+- How often it happens on real quotes was not measured.
 
 **F2. A spread priced the impossible way round is shown as a credit.** `shared/structures.ts:307`.
 The 100 call at the ask for 1.00 with the 105 call at the bid for 1.50 gives net -0.50, "$50,000 received", no
@@ -59,8 +61,8 @@ S&P 500 at 6,900, same-day expiry, quotes rounded to ticks, in $ millions per 1%
 
 The error is up to about 1.7% of gross gamma and moves the turning point by under 1 point, so the sign differs only when
 the price is within about a point of it. Fix: pass `r, q` in both calls. Tried in a throwaway copy with unrounded quotes:
-Heatseeker then equals Signals. `server/odteForward.ts:283` and `server/routes.ts:3891, 4443` also leave them out; the
-size of the effect there was not measured.
+Heatseeker then equals Signals. `server/odteForward.ts:283`, `server/routes.ts:3891, 4443` and `server/schwabChainRows.ts:146` (which feeds
+`server/exposures.ts:59` and `server/models.ts:1154`) also leave them out; the size of the effect there was not measured.
 
 **F4. Every calming band is described as "largest".** `server/heatseeker.ts:573-576`, shown in Heatseeker's Details.
 On the test chain (expiry December 24) the band at 7,097.1 reads "largest long-gamma concentration above spot". Its
@@ -70,7 +72,7 @@ strike, 7,100, holds about $1 million; 6,950 holds $662 million. Fix: say "a lon
 
 - **M1. MAX PAIN on the Chart tab means two things.** SPY uses the nearest expiry (`server/sources.ts:178-192`). Other tickers pool 0 to 45 days (`server/tickerAlpha.ts:402-414`). One made-up chain gives 100 by the first rule and 110 by the second. The label says neither. Fix: add "nearest expiry" or "0 to 45 days".
 - **M2. "12 of 14 inputs read" is the most the lean can ever show.** Gamma regime and Option pricing never vote (`shared/tickerLean.ts:149-213`), so a complete read looks two short. Fix: count out of 12.
-- **M3. The squeeze dial says it adds up "the conditions listed below" but lists at most four** (`client/src/components/TradeDesk.tsx:758`). A score of +37 came from seven triggers and a SKEW risk; three triggers were hidden, and no points are shown. Fix: list them all, with points.
+- **M3. The squeeze dial says it adds up "the conditions listed below" but lists at most four triggers and three risks** (`client/src/components/TradeDesk.tsx:758, 771`). A score of +37 came from seven triggers and a SKEW risk; three triggers were hidden, and no points are shown. Fix: list them all, with points.
 - **M4. A band's "fresh" figure is volume over open interest times 50, capped at 100.** With 2,000 traded on about 1,050 open it reads 95; today's share of the two is about 66%. The help text calls it how much of the positioning is today's flow. Fix: use volume / (volume + open interest), or reword.
 
 ## What was checked, area by area
@@ -81,7 +83,7 @@ strike, 7,100, holds about $1 million; 6,950 holds $662 million. Fix: say "a lon
 4. **Pivots** (`shared/floorPivots.ts:41`). Exact. December 28 uses the December 24 half day; November 27 uses November 25; the week of December 28 uses December 21 to 24; January 2027 uses December. A missing day gives no pivot, never an older one.
 5. **Distribution** (`server/breedenLitzenberger.ts`, `shared/impliedClose.ts`, `shared/gamePlan.ts`, `shared/modelFractal.ts`). On a market with a known answer: total 1 within 0.001, mean within 1 point of the forward, 50/75/90% band edges within 2 points, chance below a price within 0.2 of a percentage point, inside odds within 0.3. On a deliberately hard two-peaked market the smooth curve is off by up to about 3 percentage points; that is a limit of the curve chosen.
 6. **Straddle, pin, bands.** The straddle is the nearest strike's call plus put; one standard deviation from it matches within 0.05 point. Every band label follows the written rule. The pin rule (largest positive gamma within 1.5% of the price, `server/odteForward.ts:353-358`) was checked by reading, not by running.
-7. **Flow.** Premium is contracts x price x 100. Net premium on the SPY, QQQ and NVDA sample rows was summed again under the stated side rule and matches. Volume over open interest, net debit and credit, break-evens and dollars match by hand.
+7. **Flow.** Premium is contracts x price x 100. Net premium on the SPY, QQQ and NVDA sample rows (latest session) was summed again under the app's own side rule and matches; that confirms the adding up, not the side (F1). Volume over open interest, net debit and credit, break-evens and dollars match by hand.
 8. **Whales and big orders.** Every threshold was tested on the line and just past it: $250K or $1M premium, 5 times open interest, 250 contracts, 10 and 5 times the usual read; whale gate $2.5M, 15 times, 1 to 3 days, ask side, delta 0.20 to 0.80. No single "whale score" was found on screen; the gate is pass or fail.
 9. **Lean.** The score matches a separate sum of the stated weights, which add to 1. Eleven inputs were each reversed and voted the other way; RSI was checked by value only.
 10. **Dials.** The squeeze sum matches by hand. The regime strip's rules were read against its words: they agree, but the words leave out the 15% and 25% gamma shares. The rotation panel's statistics (z-scores, bootstrap) were not checked. Its cyclicals basket adds share prices, as its label shows, though the code comment says equal weight: with made-up prices, a 10% rise in XLF alone moves it 1.22%, not 3.33%.
