@@ -338,10 +338,12 @@ export function collarLevels(c: CollarIn | null | undefined): { levels: OutlookL
   // The page's own words: the server's note for other panels ends "shown as historical reference only", and here nothing is shown.
   if (c.expired) return { levels: [], note: `the strikes on file expired at the ${c.rollDate ?? "last"} roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.` };
   const src = `JPM collar to ${c.rollDate ?? "its roll"}${c.verification && c.verification !== "verified" ? ` (${c.verification})` : ""}`;
+  // The strikes stand until the roll: the picture and the weekly record both need the date.
+  const roll = /^\d{4}-\d{2}-\d{2}$/.test(c.rollDate ?? "") ? c.rollDate! : null;
   const out: OutlookLevelIn[] = [];
-  if (finite(c.shortCall)) out.push({ price: c.shortCall, label: "collar short call", source: src });
-  if (finite(c.longPut)) out.push({ price: c.longPut, label: "collar long put", source: src });
-  if (finite(c.shortPut)) out.push({ price: c.shortPut, label: "collar short put", source: src });
+  if (finite(c.shortCall)) out.push({ price: c.shortCall, label: "collar short call", source: src, untilIso: roll });
+  if (finite(c.longPut)) out.push({ price: c.longPut, label: "collar long put", source: src, untilIso: roll });
+  if (finite(c.shortPut)) out.push({ price: c.shortPut, label: "collar short put", source: src, untilIso: roll });
   return { levels: out, note: null };
 }
 

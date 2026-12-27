@@ -42,9 +42,16 @@ sqlite.exec(`
     side TEXT NOT NULL,
     outcome TEXT,
     reached_day TEXT,
+    expiry TEXT,
+    why TEXT,
     PRIMARY KEY (week, name, value)
   );
 `);
+// Columns added after the table's first form: added in place, so a table that already holds weeks keeps every row.
+{
+  const have = new Set((sqlite.prepare("PRAGMA table_info(outlook_week_levels)").all() as { name: string }[]).map((c) => c.name));
+  for (const col of ["expiry", "why"]) if (!have.has(col)) sqlite.exec(`ALTER TABLE outlook_week_levels ADD COLUMN ${col} TEXT`);
+}
 
 const SYMBOL = "$SPX";
 const isDemo = () => editionFromEnv() === "demo";
@@ -87,8 +94,8 @@ export async function recordOutlookWeek(nowMs: number = Date.now()): Promise<Sav
         if (!r.changes) return false;
         const w = sqlite.prepare("INSERT OR IGNORE INTO outlook_week_windows (week, from_day, to_day, expiry, lo, hi) VALUES (?, ?, ?, ?, ?, ?)");
         for (const x of rows.windows) w.run(week, x.from, x.to, x.expiry, x.lo, x.hi);
-        const l = sqlite.prepare("INSERT OR IGNORE INTO outlook_week_levels (week, name, level_set, value, side) VALUES (?, ?, ?, ?, ?)");
-        for (const x of rows.levels) l.run(week, x.name, x.set, x.value, x.side);
+        const l = sqlite.prepare("INSERT OR IGNORE INTO outlook_week_levels (week, name, level_set, value, side, expiry) VALUES (?, ?, ?, ?, ?, ?)");
+        for (const x of rows.levels) l.run(week, x.name, x.set, x.value, x.side, x.expiry);
         return true;
       });
       return (tx() as boolean) ? "saved" : "not due";
@@ -110,8 +117,8 @@ function readWeeks(): WeekRecord[] {
       grade: x.graded_close == null ? null : { close: x.graded_close, high: x.high, highDay: x.high_day, low: x.low, lowDay: x.low_day },
     })),
     levels: lvls.filter((x) => x.week === w.week).map((x) => ({
-      week: x.week, name: x.name, set: x.level_set, value: x.value, side: x.side,
-      grade: x.outcome == null ? null : { outcome: x.outcome as LevelOutcome, reachedDay: x.reached_day },
+      week: x.week, name: x.name, set: x.level_set, value: x.value, side: x.side, expiry: x.expiry ?? null,
+      grade: x.outcome == null ? null : { outcome: x.outcome as LevelOutcome, reachedDay: x.reached_day, ...(x.why ? { why: x.why } : {}) },
     })),
   }));
 }
@@ -121,7 +128,7 @@ export function gradeOutlookWeeks(bars: readonly DayBar[], readAtMs: number): nu
   const settled = settledBars(bars, readAtMs);
   let n = 0;
   const gw = sqlite.prepare("UPDATE outlook_week_windows SET graded_close = ?, high = ?, high_day = ?, low = ?, low_day = ? WHERE week = ? AND expiry = ? AND graded_close IS NULL");
-  const gl = sqlite.prepare("UPDATE outlook_week_levels SET outcome = ?, reached_day = ? WHERE week = ? AND name = ? AND value = ? AND outcome IS NULL");
+  const gl = sqlite.prepare("UPDATE outlook_week_levels SET outcome = ?, reached_day = ?, why = ? WHERE week = ? AND name = ? AND value = ? AND outcome IS NULL");
   for (const w of readWeeks()) {
     for (const r of w.windows) {
       if (r.grade) continue;
@@ -131,7 +138,7 @@ export function gradeOutlookWeeks(bars: readonly DayBar[], readAtMs: number): nu
     for (const l of w.levels) {
       if (l.grade) continue;
       const g = gradeLevel(l, w.save.day, settled);
-      if (g) n += gl.run(g.outcome, g.reachedDay, w.save.week, l.name, l.value).changes;
+      if (g) n += gl.run(g.outcome, g.reachedDay, g.why ?? null, w.save.week, l.name, l.value).changes;
     }
   }
   return n;
