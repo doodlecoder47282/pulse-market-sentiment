@@ -1266,7 +1266,7 @@ export function setChainObserver(fn: ChainObserver | null): void { _chainObserve
 export async function getOptionChain(
   symbol: string,
   dte?: number,
-  opts?: { fromDte?: number; coverage?: ChainCoverage; scanOnly?: boolean; bandDteMax?: number },
+  opts?: { fromDte?: number; coverage?: ChainCoverage; scanOnly?: boolean; bandDteMax?: number; /** Keep this read out of the volume record altogether, whoever has the ticker open. */ unrecorded?: boolean },
 ): Promise<OptionChainResponse> {
   // Normalize legacy .X suffix on cash indexes (silent fix for locked callers)
   const wireSymbol = _normalizeIndexSymbol(symbol);
@@ -1313,7 +1313,7 @@ export async function getOptionChain(
     // A chain just received from Schwab (not a cached copy) goes to the observer, which keeps volume per
     // contract in five-minute steps (contractVolume.ts). It runs after the open-interest hold, so it sees
     // the last posted open interest where Schwab has not posted today's yet. It cannot affect the read.
-    if (_chainObserver && !r.freshness.servedFromCache && !r.freshness.stale) {
+    if (_chainObserver && !opts?.unrecorded && !r.freshness.servedFromCache && !r.freshness.stale) {
       try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true, { scanOnly: opts?.scanOnly === true }); } catch { /* observers do not control the read */ }
     }
     if (!r.freshness.servedFromCache) noteChainBlock("observe", performance.now() - tObs, r.bytes ?? 0);
@@ -1391,12 +1391,12 @@ export async function getOptionChain(
  * expiries beyond it are dropped here. Any segment failing makes the whole
  * view unavailable (a GEX sum missing a segment would be silently wrong).
  */
-export async function getOptionChainLadder(symbol: string, dteMax: number, opts?: { coverage?: ChainCoverage; sameBand?: boolean }): Promise<OptionChainResponse> {
+export async function getOptionChainLadder(symbol: string, dteMax: number, opts?: { coverage?: ChainCoverage; sameBand?: boolean; unrecorded?: boolean }): Promise<OptionChainResponse> {
   const segs = chainLadderSegments(dteMax);
   // sameBand: every segment asks for the strike band of the whole 0..dteMax read (ladderBandDte), so the merged chain
   // holds the same contracts a single request would (Options flow, the signal tracker and the live check read SPY, QQQ
   // and IWM this way: review of PR #384). Without it each segment's band fits its own expiries (the Models horizons).
-  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte, coverage: opts?.coverage, bandDteMax: ladderBandDte(dteMax, opts?.sameBand === true) })));
+  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte, coverage: opts?.coverage, unrecorded: opts?.unrecorded, bandDteMax: ladderBandDte(dteMax, opts?.sameBand === true) })));
   const bad = parts.find((p) => "error" in p);
   if (bad) return bad;
   const ok = parts as OptionChainOk[];

@@ -26,6 +26,8 @@ import { FLOW_TIDE_SYMBOLS, MAG7_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
 import { dayVolumeOf } from "../shared/volumeAccount";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
+import { historyView, isHistoryRange, type HistoryRange, type PremiumDay, type PremiumHistoryView } from "../shared/premiumHistory";
+import { dayFinished, initPremiumDaily, keepFinishedDays, premiumDayOf, readPremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
 export const LIVE_MAX_AGE_MS = 15 * 60_000;
@@ -64,6 +66,10 @@ async function warmFinishedSessions(): Promise<void> {
         try { reader.dayPart(sym, day, dte, now()); } catch { /* a failed read is tried again on the next pass or request */ }
         await new Promise((r) => setTimeout(r, 250));
       }
+    }
+    // Keep each finished session's sums for the longer views (R-C16), so the history grows with no one looking.
+    if (historyReady) for (const sym of new Set([...WARM_TICKERS, ...FLOW_TIDE_SYMBOLS])) {
+      try { await keepDays(sym, now(), 250); } catch { /* tried again on the next pass */ }
     }
   } finally { warming = false; }
 }
@@ -160,10 +166,17 @@ export function flowTide(range: PremiumRange, nowMs = Date.now(), set: "market" 
 }
 
 
+function expiryCounts(list: readonly StoredContract[]): Array<{ expiry: string; contracts: number }> {
+  const m = new Map<string, number>();
+  for (const c of list) m.set(c.expiry, (m.get(c.expiry) ?? 0) + 1);
+  return [...m].map(([expiry, contracts]) => ({ expiry, contracts })).sort((a, b) => a.expiry.localeCompare(b.expiry));
+}
+
 /** The stored contracts of `symbol` in the latest session it has, busiest first by premium (at most `limit`). */
-export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40): StoredContractsResponse {
-  const pick = (day: string | null, list: StoredContract[], total: number, sample: boolean): StoredContractsResponse =>
-    ({ symbol, day, state: day ? "ok" : "not_read", sample, contracts: list.slice(0, limit), total, reason: day ? null : `no contract record for ${symbol} in the last ten sessions` });
+export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40, expiry: string | null = null): StoredContractsResponse {
+  // Every expiry the session's record holds, so one beyond the busiest 40 contracts can be picked (R-C15).
+  const pick = (day: string | null, list: StoredContract[], total: number, sample: boolean, expiries: Array<{ expiry: string; contracts: number }> = []): StoredContractsResponse =>
+    ({ symbol, day, state: day ? "ok" : "not_read", sample, contracts: list.slice(0, limit), total, expiries, expiry, reason: day ? null : `no contract record for ${symbol} in the last ten sessions` });
   if (isDemo()) {
     const rows = sampleRows(symbol, nowMs, 1);
     const day = rows[0]?.day ?? null;
@@ -177,15 +190,19 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
       const a = rowsBy.get(r.occ) ?? []; a.push(r); rowsBy.set(r.occ, a);
     }
     for (const c of by.values()) Object.assign(c, askShareOf(rowsBy.get(c.occ) ?? []));
-    const list = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
-    return pick(day, list, list.length, true);
+    const all = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
+    const list = expiry ? all.filter((c) => c.expiry === expiry) : all;
+    return pick(day, list, list.length, true, expiryCounts(all));
   }
   const day = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE symbol = ?`).get(symbol) as { d: string | null } | undefined)?.d ?? null;
   if (!day) return pick(null, [], 0, false);
-  const list = sqlite.prepare(
-    `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
-     FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`,
-  ).all(day, symbol, limit) as StoredContract[];
+  const list = (expiry
+    ? sqlite.prepare(
+      `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
+       FROM contract_vol_5m WHERE day = ? AND symbol = ? AND expiry = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`).all(day, symbol, expiry, limit)
+    : sqlite.prepare(
+      `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
+       FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`).all(day, symbol, limit)) as StoredContract[];
   // For the picker: each listed contract's open interest at its last read that carried one, and its at-ask share.
   try {
     const q = sqlite.prepare(`SELECT vol, last, bid, ask, oi FROM contract_vol_5m WHERE day = ? AND occ = ? ORDER BY step`);
@@ -196,8 +213,9 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
       Object.assign(c, { oi }, askShareOf(rs));
     }
   } catch { /* the picker shows "n/a" for these */ }
-  const total = (sqlite.prepare(`SELECT COUNT(DISTINCT occ) AS n FROM contract_vol_5m WHERE day = ? AND symbol = ?`).get(day, symbol) as { n: number }).n;
-  return pick(day, list, total, false);
+  const expiries = sqlite.prepare(`SELECT expiry, COUNT(DISTINCT occ) AS contracts FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY expiry ORDER BY expiry`).all(day, symbol) as Array<{ expiry: string; contracts: number }>;
+  const total = expiries.reduce((a, e) => a + e.contracts, 0);
+  return pick(day, list, expiry ? expiries.find((e) => e.expiry === expiry)?.contracts ?? 0 : total, false, expiries);
 }
 
 
@@ -229,6 +247,55 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
   };
 }
 
+// ── Longer views (R-C16): each finished session's sums kept as one row, with the underlying's close ───────────────────
+
+const historyReady = isDemo() ? false : initPremiumDaily(sqlite as unknown as HistoryDb);
+const sampleDaysOf = (symbol: string, nowMs: number): PremiumDay[] => {
+  const byDay = partsFromRows(sampleRows(symbol, nowMs, 10));
+  return [...byDay.keys()].filter((d) => dayFinished(d, nowMs)).sort().map((d) => premiumDayOf(d, byDay.get(d)!));
+};
+// One pass a ticker at a time: a second click (or the warm pass) waits for the one running.
+const keeping = new Map<string, Promise<unknown>>();
+function keepDays(symbol: string, nowMs: number, pauseMs?: number): Promise<unknown> {
+  const run = keeping.get(symbol);
+  if (run) return run;
+  const p = keepFinishedDays(sqlite as unknown as HistoryDb, reader, symbol, nowMs, pauseMs).finally(() => keeping.delete(symbol));
+  keeping.set(symbol, p);
+  return p;
+}
+
+const historyHeld = new Map<string, { at: number; v: PremiumHistoryView }>();
+type Closes = (symbol: string) => Promise<Map<string, number>>;
+const schwabCloses: Closes = async (symbol) => {
+  const out = new Map<string, number>();
+  try {
+    const { getPriceHistory } = await import("./schwab");
+    const h = await getPriceHistory(symbol, "year", 1, "daily", 1);
+    for (const c of h.candles ?? []) if (Number.isFinite(c.close)) out.set(etDate(c.datetime + 12 * 3600_000), c.close);
+  } catch { /* closes stay not read; the rows are still kept */ }
+  return out;
+};
+
+/** The 1M, 3M or 1Y view: saves what the record holds, then reads every kept row. */
+export async function premiumHistory(symbol: string, range: HistoryRange, nowMs = Date.now(), closesFor: Closes = schwabCloses): Promise<PremiumHistoryView> {
+  const key = `${symbol}|${range}`;
+  const hit = historyHeld.get(key);
+  if (hit && nowMs - hit.at < 5 * 60_000) return hit.v;
+  let days: PremiumDay[];
+  if (isDemo()) days = sampleDaysOf(symbol, nowMs);
+  else if (!historyReady) return historyView(symbol, range, [], false, "the history table could not be opened");
+  else { await keepDays(symbol, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); }
+  if (days.some((d) => d.close == null)) {
+    const closes = await closesFor(symbol);
+    if (!isDemo() && closes.size) setCloses(sqlite as unknown as HistoryDb, symbol, closes);
+    days = days.map((d) => (d.close == null && closes.has(d.day) ? { ...d, close: closes.get(d.day)! } : d));
+  }
+  const v = historyView(symbol, range, days, isDemo(), days.length ? null : `no finished session of ${symbol} is in the record: its option chain was not read while the market was open`);
+  if (historyHeld.size > 200) historyHeld.clear();
+  historyHeld.set(key, { at: nowMs, v });
+  return v;
+}
+
 const rangeOf = (v: unknown): PremiumRange | null => (v == null || v === "" ? "1D" : v === "1D" || v === "5D" ? v : null);
 
 export function registerNetPremiumRoutes(app: Express): void {
@@ -245,6 +312,14 @@ export function registerNetPremiumRoutes(app: Express): void {
     try { res.json(netPremium(symbol, range)); }
     catch (e: any) { res.status(500).json({ error: "net_premium_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
+  app.get("/api/net-premium/history", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const symbol = storedSymbol(req.query.symbol);
+    if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
+    if (!isHistoryRange(req.query.range)) return res.status(400).json({ error: "bad_range", message: "range must be 1M, 3M or 1Y" });
+    try { res.json(await premiumHistory(symbol, req.query.range)); }
+    catch (e: any) { res.status(500).json({ error: "premium_history_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
   app.get("/api/flow-tide", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const range = rangeOf(req.query.range);
@@ -258,7 +333,8 @@ export function registerNetPremiumRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const symbol = storedSymbol(req.query.symbol);
     if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
-    try { res.json(storedContracts(symbol)); }
+    const expiry = typeof req.query.expiry === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.expiry) ? req.query.expiry : null;
+    try { res.json(storedContracts(symbol, Date.now(), 40, expiry)); }
     catch (e: any) { res.status(500).json({ error: "stored_contracts_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/net-premium/contract", (req, res) => {

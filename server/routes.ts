@@ -13,6 +13,7 @@ import { registerActiveFlowRoutes } from "./activeFlow";
 import { onScreenMiddleware, registerBigOrdersRoutes, startBigOrdersScan } from "./bigOrders";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { registerNetPremiumRoutes } from "./netPremium";
+import { registerLevelHorizonRoutes } from "./levelHorizons";
 import { registerWatchlistRoutes } from "./watchlistStore";
 import { spyProjectionRoute } from "./spyProjection";
 import { widgetLayoutStore } from "./widgetLayouts";
@@ -365,6 +366,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   registerWorkspaceRoutes(app);
   // Net premium, Flow Tide and the Contract chart (HMDI-2): sums over the stored five-minute contract record only.
   registerNetPremiumRoutes(app);
+  registerLevelHorizonRoutes(app);
   // The Chart tab's watchlist, saved on the server, with Schwab quotes per symbol (HMDI-2).
   registerWatchlistRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──

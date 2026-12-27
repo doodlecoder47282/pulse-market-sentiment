@@ -108,3 +108,35 @@ export function heatMoney(v: number | null | undefined): string {
   if (a >= 1e3) return `${s}$${Math.round(a / 1e3)}K`;
   return `${s}$${Math.round(a)}`;
 }
+
+// ── The one level that matters most now (owner review, Dec 20, 2026, R-C17) ───────────────────────────────────────
+//
+// A stated rule, not a judgement: of the ceiling, the floor and the turning point, always the one nearest the price.
+// Only when two are exactly as far away does the strike with the largest total win, then the turning point.
+// The names are this card's own (see the card's Details): the mark says which level is nearest, and nothing about what
+// price does there.
+
+export type KeyLevelName = "ceiling" | "floor" | "turning point";
+export interface KeyLevel { name: KeyLevelName; price: number; awayPct: number; side: "above" | "below" | "at"; why: string; chip: string }
+
+export function keyLevel(i: { spot: number; levels: { callWall: number | null; putWall: number | null; gammaFlip: number | null }; largestStrike?: number | null }): KeyLevel | null {
+  if (!(i.spot > 0)) return null;
+  const cands = ([["ceiling", i.levels.callWall], ["floor", i.levels.putWall], ["turning point", i.levels.gammaFlip]] as Array<[KeyLevelName, number | null]>)
+    .filter((c): c is [KeyLevelName, number] => c[1] != null && Number.isFinite(c[1]) && c[1] > 0)
+    .map(([name, price]) => ({ name, price, away: Math.abs(price / i.spot - 1) * 100 }))
+    .sort((a, b) => a.away - b.away);
+  if (!cands.length) return null;
+  const near = cands.filter((c) => c.away - cands[0].away < 1e-9);
+  let pick = cands[0], tie = "";
+  if (near.length > 1) {
+    const big = near.find((c) => i.largestStrike != null && c.price === i.largestStrike);
+    const flip = near.find((c) => c.name === "turning point");
+    if (big) { pick = big; tie = `; ${near.length} are equally near, and this one is on the strike with the largest total`; }
+    else if (flip) { pick = flip; tie = `; ${near.length} are equally near, and the turning point goes first`; }
+  }
+  const side = pick.away < 0.05 ? "at" : pick.price > i.spot ? "above" : "below";
+  const f = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const where = side === "at" ? "at the price" : `${pick.away.toFixed(1)}% ${side}`;
+  return { name: pick.name, price: pick.price, awayPct: pick.away, side, chip: `Nearest level: ${pick.name} ${f(pick.price)}, ${where}`,
+    why: `The level that matters most now is the ${pick.name}, ${f(pick.price)}: it is the nearest of the ceiling, floor and turning point to the price (${where})${tie}. That is the whole rule; it says which level price meets first, not what price does there.` };
+}
