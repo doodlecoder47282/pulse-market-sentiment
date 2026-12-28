@@ -10,8 +10,7 @@
  *   Spot line: dashed yellow with label
  *   Hover/tap: tooltip with exact strike + exposure
  *
- * Data source: /api/killbox/forward returns latest snapshot per strike per greek
- * plus key levels + stability metric, computed server-side from chain-audit DB.
+ * Data source: /api/killbox/forward (server/killboxRead.ts): the live chain, open interest alone.
  */
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
@@ -27,6 +26,7 @@ import { useAiCard } from "@/components/AiContext";
 import { cleanLines } from "@shared/aiContext";
 import { pricingInputsLine } from "@shared/pricingInputs";
 import { oiStampText } from "@shared/gammaBasis";
+import { killboxVolumeLine } from "@shared/killboxWords";
 
 type Greek = "gex" | "vanna" | "charm" | "vomma" | "zomma";
 
@@ -48,10 +48,11 @@ interface ForwardResponse {
     gammaFlip: number | null;
   };
   stability: number;
-  weightMode?: "oi" | "volume" | "hybrid";
+  /** The same three levels with a quarter of the volume added, by name; null when the chain reports no volume. */
+  withVolume?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } | null;
   regime?: "long_gamma" | "short_gamma" | "indeterminate";
-  /** "ok" when at least one contract was priced; "no_iv" when none could be (typical after the close). */
-  dataState?: "ok" | "no_iv";
+  /** "ok" when at least one contract was priced; "no_iv" when none could be (typical after the close); "no_oi" with no open interest. */
+  dataState?: "ok" | "no_iv" | "no_oi";
   reason?: string | null;
   contracts?: { priced: number; unpriced: number };
   totalOI?: number;
@@ -113,6 +114,8 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   const profile = data?.profiles?.[greek] ?? [];
   const spot = data?.spot ?? null;
   const levels = data?.levels;
+  /** Something was counted: open interest was posted and at least one contract could be priced. */
+  const read = data != null && data.dataState !== "no_iv" && data.dataState !== "no_oi";
 
   // Filter to ±2.5% around spot — the actionable kill zone where walls live.
   // Cap to 40 nearest-spot strikes to keep chart readable on phone.
@@ -141,6 +144,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   const oiFlag = data && (!oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null);
   const kbDetails = cleanLines([
     data?.flipInputs?.label && `Turning point inputs: ${data.flipInputs.label}. Heatseeker's turning point uses one expiry, so the two can differ.`,
+    data && killboxVolumeLine(data.levels, data.withVolume ?? null),
     "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.",
     `Stability runs from short-γ near the price (left) to long-γ near the price (right); the range under it runs from the ${levelCalcWord("map-swing-below")} to the ${levelCalcWord("map-calming-above")}. The ${levelCalcWord("map-swing-below")} is the opposite kind of level to the Signals floor.`,
     `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,
@@ -150,9 +154,9 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   ]);
   useAiCard(data ? {
     id: "killbox", order: 30, title: `Killbox · ${symbol} · dealer positioning (model)`,
-    read: `${levelCalcName("map-calming-above")} ${levels?.callWall ?? "n/a"}, ${levelCalcWord("map-swing-below")} ${levels?.putWall ?? "n/a"}, ${levelCalcWord("net-zero")} ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near the price" : data.stability < 0.35 ? "short-γ near the price" : "mixed"}).`,
+    read: `${levelCalcName("map-calming-above")} ${levels?.callWall ?? "n/a"}, ${levelCalcWord("map-swing-below")} ${levels?.putWall ?? "n/a"}, ${levelCalcWord("net-zero")} ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; ${read ? `stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near the price" : data.stability < 0.35 ? "short-γ near the price" : "mixed"})` : `not read: ${data.reason ?? "nothing was counted"}`}.`,
     readAt: data.asOf ? etTimeLabel((data as any).chainAsOfMs ?? data.asOf) : null,
-    states: cleanLines([data.weightMode && data.weightMode !== "oi" ? (data.weightMode === "volume" ? "vol-weighted (OI stale)" : "hybrid") : null, data.dataState === "no_iv" ? "dealer book cannot be priced" : null, oiFlag, "dealer side assumed"]),
+    states: cleanLines([data.dataState === "no_oi" ? "open interest not read" : data.dataState === "no_iv" ? "dealer book cannot be priced" : null, oiFlag, "dealer side assumed"]),
     figures: ranked.map((p) => ({ label: `${GREEK_LENSES.find((l) => l.key === greek)?.label ?? greek} ${p.strike}`, value: String(Math.round(p.exposure)) })),
     details: kbDetails,
   } : null);
@@ -168,11 +172,6 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {data?.weightMode && data.weightMode !== "oi" && (
-            <div className="text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-400" data-testid="killbox-weight-mode">
-              {data.weightMode === "volume" ? "vol-weighted (OI stale)" : "hybrid"}
-            </div>
-          )}
           {data?.asOf && (
             <div className="text-[11px] font-mono text-muted-foreground" data-testid="killbox-asof">
               Schwab chain · {fmtTime((data as any).chainAsOfMs ?? data.asOf)}
@@ -218,8 +217,8 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
         />
       </div>
 
-      {/* Stability gauge */}
-      {data && (
+      {/* Stability gauge: only when something was counted (a middle reading with nothing behind it would be made up). */}
+      {data && read && (
         <StabilityGauge
           stability={data.stability}
           callWall={levels?.callWall ?? null}
@@ -259,7 +258,8 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
         hoverStrike={hoverStrike}
         onHover={setHoverStrike}
         isLoading={isLoading}
-        emptyReason={data?.dataState === "no_iv" ? (data.reason ?? "no contract could be priced") : null}
+        emptyReason={data && !read ? (data.reason ?? "no contract could be priced") : null}
+        emptyTitle={data?.dataState === "no_oi" ? "open interest not read" : undefined}
       />
 
       {/* Ranked top strikes */}
@@ -366,7 +366,7 @@ function StabilityGauge({
 }
 
 function ForwardChart({
-  visible, spot, levels, absMax, greek, hoverStrike, onHover, isLoading, emptyReason,
+  visible, spot, levels, absMax, greek, hoverStrike, onHover, isLoading, emptyReason, emptyTitle = "dealer book cannot be priced",
 }: {
   visible: ProfilePoint[];
   spot: number | null;
@@ -378,6 +378,7 @@ function ForwardChart({
   isLoading: boolean;
   /** Server reason when nothing could be priced (dataState no_iv). */
   emptyReason?: string | null;
+  emptyTitle?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [wrapW, setWrapW] = useState(360);
@@ -408,7 +409,7 @@ function ForwardChart({
         ref={wrapRef}
         className="flex h-[440px] flex-col items-center justify-center gap-2 rounded border border-border bg-[#04060c] px-4 text-center"
       >
-        <div className="text-sm font-semibold text-foreground" data-testid="killbox-empty">{emptyReason ? "dealer book cannot be priced" : "no strikes to show"}</div>
+        <div className="text-sm font-semibold text-foreground" data-testid="killbox-empty">{emptyReason ? emptyTitle : "no strikes to show"}</div>
         <div className="text-[11px] text-muted-foreground max-w-[280px] leading-snug">
           {emptyReason ?? (!spot ? "the chain carried no price" : "no strike within ±2.5% of the price has exposure in this lens")}
         </div>

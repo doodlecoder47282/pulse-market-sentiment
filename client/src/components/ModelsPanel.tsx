@@ -706,7 +706,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
           If the price rises 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
             {signedDollars(a.gexTotal / 1e6, "M")}
-          </span>{" "}(every expiry in this view)
+          </span>{" "}({(horizon as any).chainSymbol === "$SPX" ? "S&P 500 options, " : (horizon as any).chainSymbol === "SPY" ? "SPY options, " : ""}every expiry in this view)
         </span>
         <span>|</span>
         <span>
@@ -1968,6 +1968,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <span className="text-border">|</span>
           <GammaBasisStamp oiBasis={(horizon as any).oiBasis ?? null} weighting={(horizon as any).weighting ?? null} testId="models-gamma-basis" />
           <span className="text-border">|</span>
+          {(horizon as any).chainReach && <span className="text-amber-300" data-testid="models-chain-reach">Every expiry's strikes were read to {((horizon as any).chainReach.belowPct * 100).toFixed(0)}% below and {((horizon as any).chainReach.abovePct * 100).toFixed(0)}% above the price; a level further out is not seen.</span>}
         {a.termStructureDoD && (
           <span className="text-muted-foreground">
             <span title="The VIX turned into a one-day move, in percent; not read from an option chain">One-day move from the VIX:</span> <span className="text-foreground">{a.termStructureDoD.iv1d != null ? `${a.termStructureDoD.iv1d.toFixed(2)}%` : "not read"}</span>

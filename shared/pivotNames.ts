@@ -21,8 +21,7 @@ export function pivotName(code: string, side?: "above" | "below" | "at" | null):
   if (vn) return `Busy price ${vn[1]}`;
   const sma = /^SMA(\d+)$/.exec(code);
   if (sma) return `${sma[1]}-day average`;
-  // These four come from a 45-day option chain (SPY's on the Models pivot chart, the ticker's own on the Chart tab's
-  // outlook card), not the nearest-expiry map behind the Signals card: the card's set chip says so.
+  // These four come from the charted ticker's own 45-day option chain, not the nearest-expiry map behind the Signals card: the card's set chip says so.
   if (code === "callWall") return levelCalcName("call-side-above");
   if (code === "putWall") return levelCalcName("put-side-below");
   if (code === "gammaFlip") return levelCalcName("net-zero");
@@ -41,5 +40,8 @@ export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Quarterly pivot, resistance, support", means: "the same idea from last quarter's high, low and close, spaced by fixed ratios of that range." },
   { name: "Busy price", means: "a price where an unusually large share of past trading took place. 1 is the busiest." },
   { name: "20-, 50- and 200-day average", means: "the average closing price over that many sessions." },
-  { name: `${levelCalcName("call-side-above")}, ${levelCalcWord("put-side-below")}, ${levelCalcWord("net-zero")}`, means: `option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ. The ${PUT_WALL} is the put strike carrying the most dealer gamma below the SPY price when the options were read, and the ${CALL_WALL} the call strike carrying the most at or above it. If this chart's price is on the other side of that strike (the price has moved since, or SPY has traded after hours while the index stood still), the name stays: it is the same count.` },
+  { name: `${levelCalcName("call-side-above")}, ${levelCalcWord("put-side-below")}, ${levelCalcWord("net-zero")}`, means: `option levels from every expiry inside 45 days of this chart's own options: S&P 500 options on the SPX chart, SPY's on the SPY chart. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ. The ${PUT_WALL} is the put strike carrying the most dealer gamma below the price when the options were read, and the ${CALL_WALL} the call strike carrying the most at or above it. If this chart's price is on the other side of that strike (the price has moved since), the name stays: it is the same count.` },
 ];
+
+/** The pivot card holds no oversold read; the one with counted past cases is on Regime (shared/washout.ts). */
+export const PIVOT_WASHOUT_POINTER = "Oversold or not: see the washout check on the Regime tab, which counts past cases.";

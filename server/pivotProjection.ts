@@ -10,9 +10,11 @@
 //   • Gamma walls from /api/gamma-levels-enhanced (callWall, putWall, gammaFlip)
 //   • SMA stack: 20d / 50d / 200d
 //   • Volume nodes (top 3 high-volume price levels from last 90 daily bars)
-//   • RSI(14) extreme zones (70/30) projected onto price
 //
-// Confluence Score per level:
+// A pattern is a statement of what the bars did; it carries no score (master list X8: the old ones were set by hand). How
+// oversold the market is lives on Regime's washout check, which counts past cases (M6).
+//
+// Agreement count per level:
 //   +1 for each independent system within ±0.5% of the level price band.
 //   3+ confluence = high-conviction magnet.
 //
@@ -36,8 +38,7 @@ export type PivotLevel = {
     | "quarterlyFib"
     | "gammaWall"
     | "sma"
-    | "volumeNode"
-    | "rsiExtreme";
+    | "volumeNode";
   price: number;
   /** Confluence count — number of other independent sources within ±0.5% */
   confluence: number;
@@ -54,7 +55,6 @@ export type PivotLevel = {
 export type PatternTag = {
   setup: "pivot-reclaim" | "pivot-rejection" | "magnet-drift" | "stack-break";
   message: string;
-  confidence: number; // 0-1
 };
 
 export type PivotProjectionResponse = {
@@ -103,30 +103,6 @@ function fibPivots(ohlc: PeriodOHLC) {
 function sma(closes: number[], n: number): number {
   if (closes.length < n) return NaN;
   return closes.slice(-n).reduce((a, b) => a + b, 0) / n;
-}
-
-/** Wilder RSI(14). */
-function rsi14(closes: number[]): number | null {
-  const p = 14;
-  if (closes.length < p + 2) return null;
-  let g = 0;
-  let l = 0;
-  for (let i = 1; i <= p; i++) {
-    const ch = closes[i] - closes[i - 1];
-    if (ch > 0) g += ch;
-    else l -= ch;
-  }
-  g /= p;
-  l /= p;
-  for (let i = p + 1; i < closes.length; i++) {
-    const ch = closes[i] - closes[i - 1];
-    const gg = ch > 0 ? ch : 0;
-    const ll = ch < 0 ? -ch : 0;
-    g = (g * (p - 1) + gg) / p;
-    l = (l * (p - 1) + ll) / p;
-  }
-  if (l === 0) return 100;
-  return 100 - 100 / (1 + g / l);
 }
 
 /** Top N volume-weighted price clusters from daily bars (volume-by-price proxy). */
@@ -341,9 +317,6 @@ export function buildPivotProjection(
   vNodes.forEach((v, i) =>
     candidates.push({ label: `VN${i + 1}`, source: "volumeNode", price: v }),
   );
-  // RSI projection — not a price level by itself, but we mark the price at which
-  // RSI(14) would currently equal 70 or 30 if held flat from now. Skip — too noisy
-  // for monthly horizon. Keep RSI for pattern detection only.
 
   // Compute confluence
   const levels = computeConfluence(candidates);
@@ -367,7 +340,6 @@ export function buildPivotProjection(
 
   // Pattern detection
   const patterns: PatternTag[] = [];
-  const r14 = rsi14(closes);
 
   // Pivot Reclaim: M-PP — count sessions below in last 5 bars
   const recent5 = closes.slice(-6);
@@ -376,7 +348,6 @@ export function buildPivotProjection(
     patterns.push({
       setup: "pivot-reclaim",
       message: `M-PP reclaim — closed above ${mc.pp.toFixed(2)} after ${mppBelows} sessions below`,
-      confidence: 0.65,
     });
   }
 
@@ -393,7 +364,6 @@ export function buildPivotProjection(
     patterns.push({
       setup: "pivot-rejection",
       message: `M-PP rejection — wicked through ${mc.pp.toFixed(2)} and closed lower`,
-      confidence: 0.6,
     });
   }
 
@@ -406,7 +376,6 @@ export function buildPivotProjection(
     patterns.push({
       setup: "magnet-drift",
       message: `Drifting toward ${m.label} (${m.price.toFixed(2)}, ${m.distPct >= 0 ? "+" : ""}${m.distPct.toFixed(2)}%) · stacked with ${m.stackedWith.join(", ")}`,
-      confidence: 0.55 + Math.min(0.3, (m.confluence - 3) * 0.1),
     });
   }
 
@@ -424,32 +393,13 @@ export function buildPivotProjection(
     patterns.push({
       setup: "stack-break",
       message: `Broke above stacked level ${brokenUp.label} (${brokenUp.price.toFixed(2)}, ${brokenUp.confluence} kinds of level)`,
-      confidence: 0.7,
     });
   }
   if (brokenDown) {
     patterns.push({
       setup: "stack-break",
       message: `Broke below stacked level ${brokenDown.label} (${brokenDown.price.toFixed(2)}, ${brokenDown.confluence} kinds of level)`,
-      confidence: 0.7,
     });
-  }
-
-  // RSI extreme tag
-  if (r14 != null) {
-    if (r14 >= 70) {
-      patterns.push({
-        setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} above 70; nearest support level below is the next stacked level`,
-        confidence: 0.5,
-      });
-    } else if (r14 <= 30) {
-      patterns.push({
-        setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} below 30; nearest resistance level above is the next stacked level`,
-        confidence: 0.5,
-      });
-    }
   }
 
   return {

@@ -30,7 +30,7 @@ export function levelScopeText(panel: LevelPanel, horizon?: ModelHorizonKey | st
     case "chainAudit":
       return `Each column adds up its own group of expiries, so the ${CALL_WALL}, ${PUT_WALL} and turning point differ column to column and from other tabs. ${TODAY_REF}`;
     case "pivotProjection":
-      return `The ${CALL_WALL}, ${PUT_WALL} and turning point drawn here come from the desk's main gamma snapshot (the SPY chain, expiries within 45 days), not the nearest-expiry map, so they differ from other tabs. ${TODAY_REF}`;
+      return `The ${CALL_WALL}, ${PUT_WALL} and turning point drawn here count this chart's own options (S&P 500 options on SPX, SPY's on SPY), every expiry within 45 days, not the nearest-expiry map, so they differ from other tabs. ${TODAY_REF}`;
     case "heatseeker":
       return "This map is for one expiry at a time. Panels that add up several expiries show different levels.";
   }

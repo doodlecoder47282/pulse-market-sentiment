@@ -19,7 +19,7 @@
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { levelCalcWord } from "@shared/levelPlainName";
-import { pivotName, pivotWords, PIVOT_FAMILIES } from "@shared/pivotNames";
+import { pivotName, pivotWords, PIVOT_FAMILIES, PIVOT_WASHOUT_POINTER } from "@shared/pivotNames";
 import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_PIVOT_PROJECTION } from "@shared/plainReads";
@@ -41,8 +41,7 @@ type Level = {
     | "quarterlyFib"
     | "gammaWall"
     | "sma"
-    | "volumeNode"
-    | "rsiExtreme";
+    | "volumeNode";
   price: number;
   confluence: number;
   stackedWith: string[];
@@ -54,7 +53,6 @@ type Level = {
 type Pattern = {
   setup: "pivot-reclaim" | "pivot-rejection" | "magnet-drift" | "stack-break";
   message: string;
-  confidence: number;
 };
 
 type Bar = { t: number; o?: number; h?: number; l?: number; c: number };
@@ -69,6 +67,9 @@ type Resp = {
   chartBars: Bar[];
   /** Why the chart has no 45-day option levels, when it has none. */
   gammaWallsReason?: string | null;
+  /** The option chain behind those levels: its state and when it was read. */
+  gammaWallsState?: "ok" | "last_session" | "stale" | "not_read";
+  gammaWallsAtMs?: number | null;
 };
 
 function sourceLabel(s: Level["source"]): string {
@@ -79,7 +80,6 @@ function sourceLabel(s: Level["source"]): string {
       gammaWall: "option level",
       sma: "SMA",
       volumeNode: "volume node",
-      rsiExtreme: "RSI",
     } as const
   )[s];
 }
@@ -205,7 +205,7 @@ export default function PivotProjection({
     <Card className="border-amber-500/20 bg-gradient-to-b from-amber-950/5 to-card">
       <CardContent className="p-4">
         <PlainRead read={READ_PIVOT_PROJECTION} testId="pivot-plain" className="mb-2" />
-        {(symbol === "SPY" || symbol === "^GSPC") && <div className="mb-2" data-testid="pivot-projection-set"><LevelSetChip set="month45" from="SPY" takenAtMs={(data as any)?.gammaWallsAtMs ?? null} state={(data as any)?.gammaWallsAtMs ? "ok" : "not_read"} reason={(data as any)?.gammaWallsReason ?? null} testId="pivot-projection-set-chip" /></div>}
+        {(symbol === "SPY" || symbol === "^GSPC") && <div className="mb-2" data-testid="pivot-projection-set"><LevelSetChip set="month45" takenAtMs={data?.gammaWallsAtMs ?? null} state={data?.gammaWallsState ?? "not_read"} reason={data?.gammaWallsReason ?? null} testId="pivot-projection-set-chip" /></div>}
         {(symbol === "SPY" || symbol === "^GSPC") && <LevelScopeNote panel="pivotProjection" className="mb-3" />}
         {/* Owner review R-M5: what is in these levels, and what is not. */}
         <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-projection-scope">From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. No record of past pivots is stored: the reaction counts lay today's levels over the last 90 closes, so they are not a test.</p>
@@ -216,7 +216,7 @@ export default function PivotProjection({
               Pivot Point Projection
             </div>
             <div className="text-[11px] text-muted-foreground">
-              1-2 month pattern read (hand-set score) · monthly classic + quarterly fib +
+              1-2 month pattern read · monthly classic + quarterly fib +
               option levels + SMAs + volume nodes
             </div>
           </div>
@@ -270,13 +270,13 @@ export default function PivotProjection({
                   >
                     <span className="font-bold uppercase tracking-wider">{patternLabel(p.setup)}</span>
                     <span className="ml-2 min-w-0 text-muted-foreground/80">{pivotWords(p.message, (code) => data.levels.find((l) => l.label === code)?.side)}</span>
-                    <span className="ml-2 font-mono text-[11px] opacity-70">
-                      score {(p.confidence * 100).toFixed(0)}/100 hand-set
-                    </span>
                   </Badge>
                 ))}
               </div>
             )}
+
+            {/* Oversold or not is the washout check's question, and it counts past cases (master list M6). */}
+            <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-washout-pointer">{PIVOT_WASHOUT_POINTER}</p>
 
             {/* Chart. From 1920 px the frame stops with the chart (896 px, its labels at their size) and sits centred. */}
             <div className="hscroll-contain rounded border border-border/40 bg-black/40 3xl:mx-auto 3xl:max-w-4xl">

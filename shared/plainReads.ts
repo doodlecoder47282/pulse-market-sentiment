@@ -268,7 +268,7 @@ export function readCone(c: { spot: number | null | undefined; days: number | nu
 }
 
 export const READ_PIVOT_PROJECTION: PlainRead = {
-  answer: "Price levels from several methods, marked where they agree; the pattern scores are set by hand, not tested.",
+  answer: "Price levels from several methods, marked where they agree. Not tested.",
   detail: "Each line is a level from one method (monthly and quarterly pivots, moving averages, gamma walls, heavy-volume prices). The count beside a level is how many methods land near it. A higher count means more agreement, not a higher chance of holding.",
 };
 

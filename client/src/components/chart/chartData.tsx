@@ -14,6 +14,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useChartData, type Timeframe, type Interval } from "@/components/useChartData";
+import { useLevelBook } from "@/components/levels/useLevelBook";
+import { bookLines, isIndexChart } from "@shared/bookLines";
 import { useAlphaNewsMarkers } from "@/components/AlphaNewsOverlay";
 import { useInsiderFilings } from "@/components/InsiderFilingsCard";
 import { insiderMarkers } from "@shared/insiders";
@@ -90,6 +92,14 @@ export function useChartView(activeChart: string) {
   // Candles and dealer levels from the one hook the Workspace's chart panels use too (same query keys).
   const { ohlcQuery, gammaQuery, gammaSupported } = useChartData(activeChart, tf, interval, { enabled: engine !== "tv" });
 
+  // The S&P 500 draws the Session set, the numbers Signals, the Trade Desk and the Models Today view show, in index points.
+  const isIndex = isIndexChart(activeChart);
+  const sessionQ = useLevelBook("$SPX", isIndex, "session");
+  const sessionLines = useMemo(() => (isIndex ? bookLines(sessionQ.data, activeChart, { bands: false }) : []), [isIndex, sessionQ.data, activeChart]);
+  /** This chart has levels to draw, whichever set they come from. */
+  const hasLevels = gammaSupported || sessionLines.length > 0;
+  const levelsLoading = isIndex ? sessionQ.isLoading : gammaQuery.isLoading;
+
   // Lightweight peek at unusual flow contract count — drives the FLOW
   // button badge (C) and the auto-flip decision (B). Keyed by symbol only;
   // staleTime keeps this cheap when user toggles timeframes.
@@ -125,17 +135,17 @@ export function useChartView(activeChart: string) {
   useEffect(() => {
     if (!activeChart) return;
     if (userTouchedViewRef.current.has(activeChart)) return;
-    if (gammaQuery.isLoading || unusualPeek.isLoading) return;
-    if (!gammaSupported && unusualCount > 0 && viewMode !== "flow") {
+    if (levelsLoading || unusualPeek.isLoading) return;
+    if (!hasLevels && unusualCount > 0 && viewMode !== "flow") {
       setViewMode("flow");
     }
     // If gamma IS supported, we want price view by default — reset only if
     // we previously auto-flipped to flow without user intent.
-    if (gammaSupported && viewMode === "flow") {
+    if (hasLevels && viewMode === "flow") {
       setViewMode("price");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChart, gammaSupported, unusualCount, gammaQuery.isLoading, unusualPeek.isLoading]);
+  }, [activeChart, hasLevels, unusualCount, levelsLoading, unusualPeek.isLoading]);
 
   const priceDisplay = useMemo(() => {
     if (!ohlc || ohlc.price == null) return null;
@@ -151,7 +161,7 @@ export function useChartView(activeChart: string) {
   return {
     tf, interval, setIntervalState, onTfChange, engine, setEngine: setEngine as (e: Engine) => void, showGamma, setShowGamma, viewMode, pickView,
     showAlphaNews, setShowAlphaNews, selectedAlphaId, setSelectedAlphaId, alphaNews, insiderMarks, setInsiderDropped,
-    ohlcQuery, gammaQuery, gammaSupported, unusualCount, ohlc, gamma, overlayOn, ov, ovReport, setOvReport, priceDisplay,
+    ohlcQuery, gammaQuery, gammaSupported, isIndex, sessionQ, sessionLines, hasLevels, unusualCount, ohlc, gamma, overlayOn, ov, ovReport, setOvReport, priceDisplay,
   };
 }
 export type ChartView = ReturnType<typeof useChartView>;
