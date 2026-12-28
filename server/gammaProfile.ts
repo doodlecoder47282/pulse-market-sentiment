@@ -18,6 +18,7 @@
  * number survives only as a labeled secondary (cumulativeStrikeFlip).
  */
 
+import { dividendYieldFor, PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
 import { contractYears, dteYears, ivForClock } from "./chainClock";
 import type { SettlementStyle } from "./timeToExpiry";
 
@@ -116,27 +117,15 @@ function rowT(row: OptionRow, nowMs: number): number | null {
 }
 
 /**
- * Rate and dividend yield used by EVERY gamma-flip consumer (passed
- * explicitly at each call site so they cannot drift apart). These are the
- * values the Signals snapshot and the Models exposure profile already used:
- * r = 5% (front-end T-bill level), q = 1.3% (S&P 500 trailing dividend
- * yield). Gamma is insensitive to both at these horizons; they matter only
- * for consistency between panels.
+ * Rate and S&P 500 dividend yield used by EVERY gamma-flip consumer (passed
+ * explicitly at each call site so they cannot drift apart). The figures, their
+ * dates and sources are in shared/pricingInputs.ts; FLIP_DIV_YIELD applies to
+ * S&P 500 underlyings only, and dividendYieldFor gives any ticker's (0 when
+ * none is read: an index yield is not a single name's yield).
  */
-export const FLIP_RATE = 0.05;
-export const FLIP_DIV_YIELD = 0.013;
-
-/**
- * Dividend yield for a chain's underlying. FLIP_DIV_YIELD is the S&P 500
- * index yield, so it applies only to S&P 500 underlyings (SPX, SPXW, XSP,
- * SPY). Any other symbol gets q = 0 unless a yield is known: an index yield
- * is not a single name's yield, and for the short tenors these maps weight q
- * barely moves gamma anyway.
- */
-export function dividendYieldFor(symbol: string | null | undefined): number {
-  const s = String(symbol ?? "").toUpperCase().replace(/^\$/, "").replace(/\.X$/, "");
-  return s === "SPX" || s === "SPXW" || s === "XSP" || s === "SPY" || s === "^GSPC" || s === "GSPC" ? FLIP_DIV_YIELD : 0;
-}
+export const FLIP_RATE = PRICING_RATE;
+export const FLIP_DIV_YIELD = SP500_YIELD;
+export { dividendYieldFor };
 
 /**
  * Dollar gamma of a position, in $ per 1% move of the underlying:
@@ -239,8 +228,8 @@ export interface GammaProfileOptions {
  *
  * @param rows    All option contracts (0-45 DTE), with IV + OI per contract
  * @param spot    Current spot price
- * @param r       Risk-free rate (default 0.05 — Perfiliev uses 0 but 5% is closer to 2026 reality)
- * @param q       Dividend yield (default 0.013 for SPY)
+ * @param r       Risk-free rate (default FLIP_RATE; Perfiliev uses 0)
+ * @param q       Dividend yield (default FLIP_DIV_YIELD)
  * @param nLevels Number of spot levels to evaluate (default 60)
  * @param lowPct  Low end of spot range (default 0.9 — ±10% is more useful than ±20% for near-term flip)
  * @param highPct High end (default 1.1)
@@ -757,7 +746,7 @@ export function gexByStrikeFromChain(
   // Same q basis as the thermal heatmap: the symbol's yield when the chain
   // names its underlying, else the S&P 500 yield (the chains this serves).
   const sym = chain.symbol ?? chain.underlying?.symbol ?? null;
-  const r = FLIP_RATE, q = sym ? dividendYieldFor(sym) : FLIP_DIV_YIELD;
+  const r = FLIP_RATE, q = sym ? dividendYieldFor(sym, spot) : FLIP_DIV_YIELD;
   const rows = rowsFromChain(chain, { maxDte: maxDte, spot, nowMs, r, q });
   // Contracts with OI and time left but no usable sigma (dropped above).
   let withOi = 0;

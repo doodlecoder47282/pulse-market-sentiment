@@ -16,7 +16,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/lib/queryClient";
 import { PLAN_VIEW_NAME, type PlanView } from "@shared/gamePlanRules";
 import { scoreShape, scoreShapeOf, scoreStandIn, shapeId } from "@shared/modelsStandIn";
-import { scorecardAi, scorecardDetails, scorecardFace, type FaceCell, type ScorecardView } from "@shared/planScorecard";
+import { scorecardAi, scorecardDetails, scorecardFace, scorecardFaceText, type FaceCell, type ScorecardView } from "@shared/planScorecard";
+import { keptRead } from "@shared/keptRead";
 import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const BTN = "inline-flex min-h-[44px] items-center rounded-md border border-border/60 px-3 text-[12px] font-medium text-foreground hover:bg-white/5 disabled:opacity-50 lg:min-h-[28px]";
@@ -117,14 +118,16 @@ function ScoreLoading({ view }: { view: PlanView }) {
   return <CardGhost key={view} card="models-plan-scorecard" title="Plans vs outcome" words="reading…" shape={shape}><PlanScorecardCard view={view} sc={sc} standIn /></CardGhost>;
 }
 
-export default function PlanScorecardCard({ view, sc, failed, loading, standIn = false }: { view: PlanView; sc: ScorecardView | null | undefined; failed?: string | null; loading?: boolean; /** Laid out for its size only (CardGhost): its state is not kept as drawn. */ standIn?: boolean }) {
+export default function PlanScorecardCard({ view, sc, failed, readAtMs, loading, standIn = false }: { view: PlanView; sc: ScorecardView | null | undefined; failed?: string | null; /** When the scorecard shown was answered (it has no read time of its own). */ readAtMs?: number | null; loading?: boolean; /** Laid out for its size only (CardGhost): its state is not kept as drawn. */ standIn?: boolean }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<null | { editing: { id: number; source: string; view: PlanView; text: string } | null }>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const face = useMemo(() => (sc ? scorecardFace(sc) : null), [sc]);
-  const details = useMemo(() => (sc ? scorecardDetails(sc) : []), [sc]);
-  const ai = useMemo(() => (sc ? scorecardAi(sc) : null), [sc]);
+  // The newest read failed and the last good one is still drawn: said on the face, with the reason in Details.
+  const kept = useMemo(() => (face ? keptRead({ failed, readAtMs, nowMs: Date.now(), faceText: scorecardFaceText(face) }) : null), [failed, readAtMs, face]);
+  const details = useMemo(() => (sc ? [...(kept ? [kept.line] : []), ...scorecardDetails(sc)] : []), [sc, kept]);
+  const ai = useMemo(() => { const a = sc ? scorecardAi(sc) : null; return a && kept ? { ...a, states: [kept.chip, ...(a.states ?? [])] } : a; }, [sc, kept]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["/api/models/plan-scorecard"] });
   const edit = async (id: number) => {
     setNote(null);
@@ -154,6 +157,7 @@ export default function PlanScorecardCard({ view, sc, failed, loading, standIn =
     <Card data-card="models-plan-scorecard" data-testid="models-plan-scorecard" data-state={face.empty ? "empty" : "graded"} data-view={view} data-fixture={sc.fixture ?? undefined}>
       <CardContent className="space-y-3 p-3 sm:p-4">
         <h3 className="text-[15px] font-semibold leading-snug text-foreground" data-testid="scorecard-title">{face.title}</h3>
+        {kept && <p><span className="inline-flex min-h-[22px] items-center rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] leading-tight text-amber-300" data-testid="scorecard-kept">{kept.chip}</span></p>}
         {face.empty ? (
           <div className="space-y-1 text-[13px] text-muted-foreground">
             <p data-testid="scorecard-empty">{face.empty}</p>

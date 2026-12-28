@@ -1,6 +1,7 @@
 // R2-A: Schwab-only market data. Cache max age and provenance, strike
 // coverage, index symbols, rolled closePrice, return-based quote shield,
 // Schwab chain conversion for the former CBOE consumers.
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -462,7 +463,7 @@ test("Signals gamma structure from a Schwab SPY chain: GEX = gamma x OI x 100 x 
   //   put 665 (0DTE, settled at 16:00) -> excluded.
   const T = timeToExpiry("2026-10-16", { nowMs: afterClose, style: "PM" }).years;
   const bsG = (K: number, sig: number) => {
-    const r = 0.05, q = 0.013, sq = sig * Math.sqrt(T);
+    const r = PRICING_RATE, q = SP500_YIELD, sq = sig * Math.sqrt(T);
     const d1 = (Math.log(S / K) + (r - q + sig * sig / 2) * T) / sq;
     return Math.exp(-q * T) * Math.exp(-d1 * d1 / 2) / Math.sqrt(2 * Math.PI) / (S * sq);
   };

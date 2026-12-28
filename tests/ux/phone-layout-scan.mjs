@@ -341,9 +341,10 @@ async function routeLiveTracker(ctx, { radius = 0, seen = null } = {}) {
 // px runs had passed (a worst-state fixture's /api/odte/forward fetch was in flight when heatCards closed the context).
 // So every context is closed with its routes removed first, not waiting for handlers in flight and ignoring their errors.
 // The same for any other error in a handler: a route.fetch() the server reset (ECONNRESET) ended the shard once
-// (run of 2026-12-08, 10:12 AM ET). Every handler here goes through guardRoute: on an error the request goes on to
-// the server untouched (or is dropped quietly if the page is gone), and the check that needed the fixture reports
-// it as not applied instead of the whole scan stopping.
+// (run of 2026-12-08, 10:12 AM ET). So every handler that reads with route.fetch goes through guardRoute: on an error the
+// request goes on to the server untouched (or is dropped quietly if the page is gone), and the check that needed the
+// fixture reports it as not applied instead of the whole scan stopping. A handler that only asks for a fixed state uses
+// passOn below: the browser reads it, so there is no such error.
 async function guardRoute(ctx, match, handler) {
   await ctx.route(match, async (route, request) => {
     try { await handler(route, request); }
@@ -354,6 +355,11 @@ async function guardRoute(ctx, match, handler) {
     }
   });
 }
+// A card's read is passed on by the browser itself, with the fixed state asked for. It used to be read by route.fetch
+// (Node's connection pool), which now and then reused a connection the sample server was just closing (idle for about
+// 6 s): "read ECONNRESET", swallowed, so the page's request was never answered and the card read "loading" until the
+// 45 s wait ran out (December 27, 2026). A browser asks again on a new connection when a reused one is reset.
+const passOn = (route, url) => route.continue({ url });
 // The wide tier (HMDI-5, Part W4): from 1920 px a Customize tab's page is wider than on a build from before it (1440 px
 // there), on purpose. Parts W3, W5, W7 and W8 measure a tab's default against the base build at 390, 1024 and 1920 px.
 // While the base build is from before the wide tier, its page at 1920 px is the narrower one and every box differs by
@@ -1283,7 +1289,7 @@ function outlookWorst(variant) {
     };
     if (failed) { await fail("audit", "/api/chain-audit"); await fail("calendar", "/api/vol-calendar"); return; }
     const prev = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    await ctx.route((u) => u.pathname === "/api/chain-audit", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/chain-audit", (route) => json(route, (d) => {
       if (!d.audit || !Array.isArray(d.audit.expiries)) return;
       const t = Date.now() - (17 * 60 + 4) * 60_000;
       d.chainLastSession = true; d.chainStale = false; d.chainAsOfMs = t; d.asOf = t;
@@ -1296,7 +1302,7 @@ function outlookWorst(variant) {
       d.audit.chainCoverage = { belowPct: 0.4, abovePct: 0.4, complete: false };
       OUTLOOK_ST.applied.audit = kept.length > 0;
     }));
-    await ctx.route((u) => u.pathname === "/api/desk/board", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/desk/board", (route) => json(route, (d) => {
       const t = (d.tickers || []).find((x) => x.symbol === "$SPX");
       if (!t) return;
       t.quoteState = "stale"; t.quoteReason = "the quote is older than two minutes in session, or was re-served after a failed refresh";
@@ -1305,7 +1311,7 @@ function outlookWorst(variant) {
       if (d.cases) { d.cases.optionsState = "stale"; d.cases.optionsReason = "the option map is from the last session (fixture)"; }
       OUTLOOK_ST.applied.board = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/vol-calendar", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/vol-calendar", (route) => json(route, (d) => {
       d.events = [];
       d.warnings = ["FOMC schedule ends 2027-01-27: meetings after that date inside the next 90 days are not listed. (fixture)"];
       OUTLOOK_ST.applied.calendar = true;
@@ -1555,7 +1561,7 @@ const INS = { applied: null };
 function insiderFixture(kind) {
   return async (ctx) => {
     INS.applied = false;
-    await ctx.route((u) => u.pathname === "/api/insiders", async (route) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/insiders", async (route) => {
       if (kind === "failed") { INS.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "insider filings read failed (fixture)" }) }); }
       const r = await route.fetch();
       let d = null;
@@ -2156,8 +2162,8 @@ async function regimeCards(vp, server, tag, fixture = null, openAll = false) {
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, small: m.small, copy, allOpen };
 }
 // The title each card is copied under (RegimePanel.tsx, CanaryStrip.tsx, ThermalHeatmap.tsx, OfiHistogram.tsx,
-// TabHeadline.tsx): a card on screen must be in the copied text.
-const REGIME_TITLES = { "regime-headline": /^## Tab headline$/m, "regime-read": /^## This week's read$/m, "regime-canary": /^## Canary \(cross-asset\)$/m, "regime-thermal": /^## Thermal dealer exposure map$/m, "order-flow": /^## Signed tick volume \(order flow\)$/m };
+// TabHeadline.tsx, WashoutCard.tsx, HedgingMap.tsx): a card on screen must be in the copied text.
+const REGIME_TITLES = { "regime-washout": /^## Market state and washout check$/m, "regime-map-words": /^## What the hedging map's codes mean$/m, "regime-headline": /^## Tab headline$/m, "regime-read": /^## This week's read$/m, "regime-canary": /^## Canary \(cross-asset\)$/m, "regime-thermal": /^## Thermal dealer exposure map$/m, "order-flow": /^## Signed tick volume \(order flow\)$/m };
 const regimeTitle = (id) => REGIME_TITLES[id] ?? (id.startsWith("regime-axis-") ? /^## Axis: /m : null);
 const REGIME_BANNED = /\b(buy|sell|take|will)\b/i;
 const regimeRows = {};
@@ -2250,14 +2256,10 @@ const READ_STATES = ["sample", "before", "rereading", "locked", "moved", "chain_
 const readRows = {};
 async function openingCard(vp, state) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  let fx = null;
-  if (state !== "sample") await ctx.route((u) => u.pathname === "/api/models/opening-read" && !u.searchParams.has("demoState"), async (route) => {
-    const r = await route.fetch({ url: `${base}/api/models/opening-read?demoState=${state}` });
-    const body = await r.text();
-    try { fx = JSON.parse(body); } catch { fx = null; }
-    await route.fulfill({ status: r.status(), contentType: "application/json", body });
-  });
+  if (state !== "sample") await guardRoute(ctx, (u) => u.pathname === "/api/models/opening-read" && !u.searchParams.has("demoState"), (route) => passOn(route, `${base}/api/models/opening-read?demoState=${state}`));
   const p = await ctx.newPage();
+  let fxRead = null; // the fixed example the card was given, read from the page's own reply
+  if (state !== "sample") p.on("response", (r) => { if (new URL(r.url()).pathname === "/api/models/opening-read") fxRead = r.json().catch(() => null); });
   await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   await gotoTab(p, "models");
@@ -2299,6 +2301,7 @@ async function openingCard(vp, state) {
       copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-models"]'); return el ? { text: el.getAttribute("data-ai-copied"), path: el.getAttribute("data-ai-path") } : null; }).catch(() => null);
     }
   }
+  const fx = await fxRead;
   await ctx.close();
   return { ...m, words: wordCount(m.text), tokens: tokenCount(m.text), fx, copy };
 }
@@ -2337,11 +2340,6 @@ if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.str
 const ROOM_CARDS = [["opening", "models-opening-read"], ["plan:daily", "models-game-plan"], ["score:daily", "models-plan-scorecard"]];
 const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
 const ROOM_PX = 4, ROOM_SHIFT = 0.02;
-// A card's read is passed on by the browser itself, with the fixed state asked for. It used to be read by route.fetch
-// (Node's connection pool), which now and then reused a connection the sample server was just closing (idle for about
-// 6 s): "read ECONNRESET", swallowed, so the page's request was never answered and the card read "loading" until the
-// 45 s wait ran out (December 27, 2026). A browser asks again on a new connection when a reused one is reset.
-const passOn = (route, url) => route.continue({ url });
 async function roomKept(width) {
   const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
   let forced = null, gate = Promise.resolve();
@@ -2607,15 +2605,13 @@ Dealers are short this week. Hedging flows can speed up moves both ways, so resp
 const planRows = {};
 async function planPage(vp, { view, planState = null, sample = false }) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  if (planState) await ctx.route((u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
+  if (planState) await guardRoute(ctx, (u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
     const v = new URL(request.url()).searchParams.get("view") || view;
-    const r = await route.fetch({ url: `${base}/api/models/game-plan?view=${v}&demoState=${planState}` });
-    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+    await passOn(route, `${base}/api/models/game-plan?view=${v}&demoState=${planState}`);
   });
-  if (sample) await ctx.route((u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
+  if (sample) await guardRoute(ctx, (u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
     const v = new URL(request.url()).searchParams.get("view") || view;
-    const r = await route.fetch({ url: `${base}/api/models/plan-scorecard?view=${v}&demoState=sample` });
-    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+    await passOn(route, `${base}/api/models/plan-scorecard?view=${v}&demoState=sample`);
   });
   const p = await ctx.newPage();
   await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
@@ -7207,6 +7203,20 @@ if (PARTS.has("W8")) {
   try { state = w8Regime ? JSON.parse(w8Regime).status ?? null : null; } catch { w8Regime = null; }
   console.log(`customize tradedesk regime read: ${w8Regime ? `the head server's reply (status ${state}) is served to both builds` : "not read from the head server; each build shows its own"}`);
 }
+// The playbook, squeeze, gamma map, price charts and 0DTE map print figures worked out from the sample's option prices,
+// and those prices can differ between the two builds (the sample uses the terminal's own rate and dividend yield,
+// shared/pricingInputs.ts). A line that wraps on one build's figure and not on the other's is not a layout change. So the
+// head server's reply to each of these reads, taken once per address, is served to both builds: the same figures and the
+// same server sentences on both, and what is left to compare is how each build draws them.
+const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);
+const w8Replies = new Map();
+function w8Reply(pathAndQuery) {
+  if (!w8Replies.has(pathAndQuery)) w8Replies.set(pathAndQuery, fetch(`${base}${pathAndQuery}`).then((r) => (r.ok ? r.text() : null)).catch(() => null).then((t) => {
+    console.log(`customize tradedesk shared read ${pathAndQuery}: ${t ? "the head server's reply is served to both builds" : "not read from the head server; each build shows its own"}`);
+    return t;
+  }));
+  return w8Replies.get(pathAndQuery);
+}
 // Runs in the page: each part's box in page coordinates, to the hundredth of a px; and how far the first card sits
 // under the top of the tab's own block (its parent: the desk's root on the base build, the stack on head).
 function w8Measure(anchors) {
@@ -7227,6 +7237,10 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
   if (open) await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W8_SECTIONS);
   if (w8Regime) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/regime/predict", (r) => r.fulfill({ status: 200, contentType: "application/json", body: w8Regime }));
+  await guardRoute(ctx, (u) => W8_SHARED.has(new URL(u).pathname), async (r) => {
+    const u = new URL(r.request().url()), body = await w8Reply(u.pathname + u.search);
+    if (body == null) await r.continue(); else await r.fulfill({ status: 200, contentType: "application/json", body });
+  });
   if (setup) await setup(ctx);
   const p = await ctx.newPage();
   p.setDefaultTimeout(45000);
@@ -7254,21 +7268,11 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   }
   return { ctx, p };
 }
-// The parts whose height differs from the base build by design on the branch that reworded them (owner review, December
-// 20, 2026). The list is here, in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever.
-// TO BE EMPTIED in the first pull request after #388 merges (the base build then draws the same cards).
-//   close      "Into the close" says what a magnet is (R-S1): one more line. Its height also turns on the clock (a quiet
-//              line before the card's hour, a card with a band in the last hour, a short card after the close), so it is
-//              held under a stated cap per width in place of the base build's height. Measured: 325.95 px at 390, 266.08
-//              at 1024 and 269.58 at 1920 after the close with the read line still drawn (run 50920545473); the live card
-//              with its band 332 px at 390 (Part C2's 3:25 PM picture). Caps: 360 px under 768 px, 320 px from there.
-//   protocols  each rule's "Record:" line moved into the rule's opened body (R-X3): it may only be SHORTER than the base.
-//   rules      the section that holds the protocols card: it moves with it, so it too may only be shorter.
-const W8_REWORDED = {
-  close: { why: "r-s1", cap: (width) => (width < 768 ? 360 : 320) },
-  protocols: { why: "r-x3", shorter: true, inside: "rules" },
-  rules: { why: "r-x3", shorter: true },
-};
+// The parts whose height differs from the base build by design on the branch that reworded them. The list is here, in the
+// scan, and nowhere in the product; a part not named here is held to 0.5 px. Empty: every part is held. A branch that
+// rewords a card names it here with a stated bound, and the next pull request after it merges empties the list again
+// (#388's close, protocols and rules went that way: the base build draws those cards now).
+const W8_REWORDED = {};
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
 // but for the parts in W8_REWORDED, whose heights are bounded as said there; the span must then move by exactly the sum

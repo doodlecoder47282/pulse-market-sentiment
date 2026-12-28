@@ -8,6 +8,7 @@
 //   - horizontal zero line
 //   - green fill above zero, red fill below (dealer-hedge convention)
 
+import { pricingInputsLine, yieldShort } from "@shared/pricingInputs";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -119,12 +120,15 @@ export default function ExposurePanel({ symbol }: Props) {
               Dealer exposure — {sym}
               <DataAgeChip asOfMs={(data.meta as any).chainAsOfMs ?? null} stale={(data.meta as any).chainStale ?? null} lastSession={(data.meta as any).chainLastSession ?? null} maxAgeMs={(data.meta as any).chainMaxAgeMs ?? null} label="chain" />
             </CardTitle>
-            <div className="text-xs text-muted-foreground">
-              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(1)}% · q {(p.q * 100).toFixed(1)}%
+            <details className="text-xs text-muted-foreground" data-testid="exposure-inputs">
+              <summary className="cursor-pointer list-none max-lg:-my-[14px] max-lg:py-[14px] [&::-webkit-details-marker]:hidden">
+              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(2)}% · {yieldShort(sym, p.currentSpot, p.q)}
               {data.meta.solvedIvCount > 0 && (
                 <> · <span className="text-amber-500">{data.meta.solvedIvCount} IV solved</span></>
               )}
-            </div>
+              </summary>
+              <p className="mt-1">{pricingInputsLine(sym, Date.now(), p.currentSpot)}</p>
+            </details>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <CurrentBadge icon={<Activity className="h-3 w-3" />} label="DEX"   value={cur.dex}   units="$"    />

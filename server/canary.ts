@@ -17,6 +17,7 @@ import { sqlite } from "./storage";
 import { etClock, isRegularSessionOpen, REGULAR_OPEN_MIN, sessionMinutes } from "./exchangeCalendar";
 import { getQuotes, type NormalizedQuote } from "./schwab";
 import { postToDiscord } from "./discord";
+import { canaryLine } from "../shared/canaryWords";
 import { ledoitWolfConstantCorrelation, toCorrelation, standardizedComposite, compositeHistorySubset, empiricalQuantile } from "./macroStats";
 
 // Partial-session variance scaling: intraday returns are compared against a
@@ -48,12 +49,12 @@ interface CanaryDef {
 }
 
 const CANARIES: CanaryDef[] = [
-  { id: "audjpy", label: "AUDJPY (FXA/FXY)", legs: ["FXA", "FXY"], riskOffSign: -1, weight: 1.0, note: "the classic risk proxy — carry unwind shows here before equities" },
-  { id: "cugold", label: "Copper/Gold (CPER/GLD)", legs: ["CPER", "GLD"], riskOffSign: -1, weight: 1.0, note: "growth vs fear — the cleanest macro canary" },
-  { id: "crude", label: "Crude (USO)", legs: ["USO"], riskOffSign: -1, weight: 0.8, note: "demand read; a 2σ+ SPIKE is an inflation shock, also risk-off" },
-  { id: "dxy", label: "Dollar (UUP)", legs: ["UUP"], riskOffSign: 1, weight: 0.9, note: "dollar squeeze = global risk-off transmission" },
-  { id: "credit", label: "Credit (HYG/TLT)", legs: ["HYG", "TLT"], riskOffSign: -1, weight: 1.1, note: "credit leads equity — the adult in the room" },
-  { id: "gold", label: "Gold (GLD)", legs: ["GLD"], riskOffSign: 1, weight: 0.5, note: "fear bid; slow but honest" },
+  { id: "audjpy", label: "AUDJPY (FXA/FXY)", legs: ["FXA", "FXY"], riskOffSign: -1, weight: 1.0, note: "falls when traders close out borrowed-yen positions" },
+  { id: "cugold", label: "Copper/Gold (CPER/GLD)", legs: ["CPER", "GLD"], riskOffSign: -1, weight: 1.0, note: "copper is used in building and industry; gold is held for safety" },
+  { id: "crude", label: "Crude (USO)", legs: ["USO"], riskOffSign: -1, weight: 0.8, note: "falls on weaker demand; a rise of 2 usual days or more is an inflation shock" },
+  { id: "dxy", label: "Dollar (UUP)", legs: ["UUP"], riskOffSign: 1, weight: 0.9, note: "a rising dollar tightens conditions outside the US" },
+  { id: "credit", label: "Credit (HYG/TLT)", legs: ["HYG", "TLT"], riskOffSign: -1, weight: 1.1, note: "lenders to weaker companies against holders of US government bonds" },
+  { id: "gold", label: "Gold (GLD)", legs: ["GLD"], riskOffSign: 1, weight: 0.5, note: "held for safety" },
 ];
 
 export const CANARY_SYMBOLS = ["FXA", "FXY", "CPER", "GLD", "USO", "UUP", "HYG", "TLT", "SPY"];
@@ -343,25 +344,17 @@ export async function buildCanarySnapshot(): Promise<CanarySnapshot> {
   const offs = rows.filter(r => r.status === "risk_off");
 
   let read: CanarySnapshot["read"] = "no_data";
-  let headline = "insufficient data — canary bars still accumulating";
   if (composite != null) {
-    if (composite >= thresholds.alarm && offs.length >= 2 && spyZ != null && spyZ >= SPY_FLAT_FLOOR) {
-      read = "alarm";
-      headline = `ALARM — ${offs.length} canaries risk-off (${offs.map(r => r.id).join(", ")}) while SPX holds: cross-asset canaries ahead of equities.`;
-    } else if (divergers.length >= 1) {
-      read = "divergence";
-      headline = `divergence — ${divergers.map(r => r.label).join(" + ")} risk-off against a flat/up SPX: cross-asset divergence.`;
-    } else if (offs.length >= 1 || composite >= thresholds.watch) {
-      read = "canaries_chirping";
-      headline = `chirping — risk-off pressure building (composite z ${composite}) but SPX confirming lower too. Aligned, not divergent.`;
-    } else if (composite <= thresholds.riskOn) {
-      read = "confirming_risk_on";
-      headline = `risk-on confirmed — canaries tailwind (composite z ${composite}). Cross-asset agrees with the equity tape.`;
-    } else {
-      read = "quiet";
-      headline = `quiet — composite ${composite}, inside its ${thresholds.method} 5% lines (${thresholds.riskOn} / +${thresholds.watch}). No cross-asset divergence.`;
-    }
+    if (composite >= thresholds.alarm && offs.length >= 2 && spyZ != null && spyZ >= SPY_FLAT_FLOOR) read = "alarm";
+    else if (divergers.length >= 1) read = "divergence";
+    else if (offs.length >= 1 || composite >= thresholds.watch) read = "canaries_chirping";
+    else if (composite <= thresholds.riskOn) read = "confirming_risk_on";
+    else read = "quiet";
   }
+  const headline = canaryLine({
+    read, stressed: offs.map((r) => r.id), warning: divergers.map((r) => r.id), composite,
+    spyMove: spyZ, spyFloor: SPY_FLAT_FLOOR, watch: thresholds.watch, calm: thresholds.riskOn,
+  });
 
   const data: CanarySnapshot = {
     asOf: new Date().toISOString(),
@@ -399,14 +392,14 @@ async function evaluateAlerts(): Promise<void> {
 
     const color = snap.read === "alarm" ? 0xff4d52 : 0xfbbf24;
     const lines = divergers.map(r =>
-      `**${r.label}** ${r.d1Pct != null ? (r.d1Pct > 0 ? "+" : "") + r.d1Pct + "%" : "—"} (${r.riskOffZ}σ risk-off) — ${r.note}`,
+      `**${r.label}** ${r.d1Pct != null ? (r.d1Pct > 0 ? "+" : "") + r.d1Pct + "%" : "—"} (${r.riskOffZ} usual days toward stress): ${r.note}`,
     );
     const ok = await postToDiscord({
       embeds: [{
-        title: snap.read === "alarm" ? "CANARY ALARM — cross-asset risk-off, SPX not confirming" : "CANARY DIVERGENCE",
-        description: `${lines.join("\n")}\n\nSPY ${snap.spy.d1Pct != null ? (snap.spy.d1Pct > 0 ? "+" : "") + snap.spy.d1Pct + "%" : "—"} (${snap.spy.z}σ) · composite risk-off ${snap.composite}\n\n${snap.headline}`,
+        title: snap.read === "alarm" ? "Early warning: several markets under stress while stocks hold" : "Early warning: a market under stress while stocks hold",
+        description: `${lines.join("\n")}\n\nSPY ${snap.spy.d1Pct != null ? (snap.spy.d1Pct > 0 ? "+" : "") + snap.spy.d1Pct + "%" : "—"} (${snap.spy.z} usual days) · combined stress ${snap.composite}\n\n${snap.headline}`,
         color,
-        footer: { text: "Batcave canary module — divergence, not direction. Confirmation still required." },
+        footer: { text: "Batcave early warnings: a comparison with stocks, not a forecast." },
         timestamp: new Date().toISOString(),
       }],
     });

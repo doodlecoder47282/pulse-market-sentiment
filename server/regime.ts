@@ -16,10 +16,13 @@
 // Windows: 4W tactical / 13W quarterly / 52W yearly (all toggleable).
 // Stage: early (<=2w consistent) / mid (3-6w) / mature (8w+)
 
+import { SECTOR_FUNDS, readWashout, rsiSeries, type WashoutRead } from "../shared/washout";
+import { weekMoveOf, type WeekMove } from "../shared/marketState";
+import { prevTradingDay } from "../shared/exchangeCalendar";
 import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
-import { cohortDescription, constituentNote } from "../shared/regimeCopy";
+import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
 const REGIME_ALPHA = 0.05;
@@ -230,6 +233,22 @@ export async function ensureUniverseCached(): Promise<RefreshResult> {
   return refreshSettledDailyBars(REGIME_UNIVERSE, fetchSymbol2Y, storage, Date.now());
 }
 
+// ----- Settled closes for the market state and the washout read -----
+
+/** SPY's last five completed sessions, for the market state (shared/marketState.ts). One symbol, and the same stored closes and request as the rotation read. */
+export async function readSpyWeek(nowMs = Date.now()): Promise<WeekMove> {
+  const refresh = await refreshSettledDailyBars(["SPY"], fetchSymbol2Y, storage, nowMs);
+  return weekMoveOf(storage.getDailyBars("SPY", 10), refresh.expected, prevTradingDay(refresh.expected));
+}
+
+/** The washout read (shared/washout.ts): the 11 sector funds and SPY, from the stored completed-session closes. */
+export async function buildWashoutRead(nowMs = Date.now()): Promise<WashoutRead & { asOf: number }> {
+  const symbols = ["SPY", ...SECTOR_FUNDS];
+  const refresh = await refreshSettledDailyBars(symbols, fetchSymbol2Y, storage, nowMs);
+  const bars = Object.fromEntries(symbols.map((s) => [s, storage.getDailyBars(s, 5200)]));
+  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), asOf: nowMs };
+}
+
 // ----- Ratio + stats -----
 
 /** Equal-weighted composite of symbols by aligning on common dates. */
@@ -299,26 +318,9 @@ function pct(now: number, then: number): number {
   return ((now - then) / then) * 100;
 }
 
-/** Wilder's RSI over N periods using the standard SMMA of gains/losses. */
+/** Wilder's RSI at the last close (the series the washout read uses, shared/washout.ts, so the two always agree). */
 function rsi14(closes: number[], period = 14): number | null {
-  if (closes.length < period + 1) return null;
-  let gains = 0, losses = 0;
-  for (let i = 1; i <= period; i++) {
-    const diff = closes[i] - closes[i - 1];
-    if (diff >= 0) gains += diff; else losses += -diff;
-  }
-  let avgG = gains / period;
-  let avgL = losses / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const diff = closes[i] - closes[i - 1];
-    const g = diff >= 0 ? diff : 0;
-    const l = diff < 0 ? -diff : 0;
-    avgG = (avgG * (period - 1) + g) / period;
-    avgL = (avgL * (period - 1) + l) / period;
-  }
-  if (avgL === 0) return 100;
-  const rs = avgG / avgL;
-  return 100 - 100 / (1 + rs);
+  return rsiSeries(closes, period)[closes.length - 1] ?? null;
 }
 
 /** Simple moving average of the last N closes. */
@@ -548,6 +550,8 @@ export type ConstituentRow = {
   /** Catch-up score 0-100 for laggards (hand-set, not checked against outcomes).
    * Score combines: oversold RSI, below 20DMA, deep drawdown, large RoC gap to leader. */
   catchupScore: number;
+  /** The measured inputs behind that score with each one's points (laggards only). */
+  catchupInputs?: CatchupInput[];
   /** Whether the laggard meets the catch-up rules (score 55 or more). */
   catchupCandidate: boolean;
   /** Evidence sentence describing why */
@@ -624,32 +628,12 @@ function buildConstituents(
       r.note = constituentNote({ ...r, of: n }, window);
       continue;
     }
-    // Oversold (RSI below 35 gets full 30pt; 40-35 partial)
-    const rsiPts = r.rsi == null ? 0
-      : r.rsi <= 30 ? 30
-      : r.rsi <= 35 ? 25
-      : r.rsi <= 40 ? 18
-      : r.rsi <= 45 ? 10
-      : 0;
-    // Below 20DMA: -2% or worse = full 20pt
-    const dmaPts = r.pctFrom20DMA == null ? 0
-      : r.pctFrom20DMA <= -5 ? 20
-      : r.pctFrom20DMA <= -2 ? 15
-      : r.pctFrom20DMA <= -0.5 ? 8
-      : 0;
-    // Drawdown from 52W high: -10%+ = full 25pt
-    const ddPts = r.pctFrom52WHigh == null ? 0
-      : r.pctFrom52WHigh <= -20 ? 25
-      : r.pctFrom52WHigh <= -10 ? 20
-      : r.pctFrom52WHigh <= -5 ? 12
-      : r.pctFrom52WHigh <= -2 ? 5
-      : 0;
-    // RoC gap to leader. Bigger gap = more room to catch up (up to 25pt).
+    // The four measured inputs and the points each adds are one table (shared/regimeCopy.ts), shown with the total.
     const gap = Math.max(0, leaderRoC - r.rocPct);
-    const gapPts = gap >= 15 ? 25 : gap >= 10 ? 20 : gap >= 6 ? 15 : gap >= 3 ? 8 : 0;
-    const score = Math.round(rsiPts + dmaPts + ddPts + gapPts);
+    r.catchupInputs = catchupInputs({ rsi: r.rsi, pctFrom20DMA: r.pctFrom20DMA, pctFrom52WHigh: r.pctFrom52WHigh, gapToLeader: gap });
+    const score = catchupTotal(r.catchupInputs);
     r.catchupScore = score;
-    r.catchupCandidate = score >= 55;
+    r.catchupCandidate = score >= CATCHUP_CANDIDATE_MIN;
     r.note = constituentNote({ ...r, of: n, gapToLeader: gap }, window);
   }
   return out;
