@@ -1305,7 +1305,7 @@ function StatTile({ label, value, accent }: { label: string; value: string; acce
 // What is next leads; then the events by week, two weeks open and the rest a tap away. Kind and importance chips filter.
 
 const chip = (on: boolean, tone = "border-foreground/60 bg-foreground/10 text-foreground") =>
-  `min-h-[44px] rounded border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition lg:min-h-[28px] ${on ? tone : "border-border/40 text-muted-foreground hover:text-foreground"}`;
+  `min-h-[44px] rounded border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition lg:h-[28px] lg:min-h-0 ${on ? tone : "border-border/40 text-muted-foreground hover:text-foreground"}`;
 
 function FullCalendar({ events, asOf, state, sources }: { events: CalendarEvent[]; asOf: number; state?: string; sources: SourceStatus[] }) {
   const [kindFilter, setKindFilter] = useState<CalendarKind | null>(null);
@@ -1415,7 +1415,7 @@ function FullCalendar({ events, asOf, state, sources }: { events: CalendarEvent[
           )}
           {later.length > 0 && (
             <button type="button" onClick={() => setAllWeeks((v) => !v)} aria-expanded={allWeeks}
-              className="min-h-[44px] w-full rounded-md border border-border/50 px-3 text-sm font-semibold text-primary hover:bg-muted/30" data-testid="calendar-more-weeks">
+              className="h-[44px] w-full rounded-md border border-border/50 px-3 text-sm font-semibold text-primary hover:bg-muted/30" data-testid="calendar-more-weeks">
               {allWeeks ? "Show the first two weeks only" : `Show ${later.length} later week${later.length === 1 ? "" : "s"} (${laterCount} events)`}
             </button>
           )}

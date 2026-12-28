@@ -1,4 +1,5 @@
-// The 24 px floor for controls from 1024 px is a default, never a lid: it must not shrink a control that asks for more.
+// From 1024 px: buttons keep the site's own rule, word for word (desktop buttons look as they always have), and the 24 px
+// floor for details lines, text boxes, sliders and switches is a default that never shrinks one that asks for more.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -9,13 +10,28 @@ const css = readFileSync(join(ROOT, "index.css"), "utf8");
 const block = /\/\* control floor[\s\S]*?\/\* end control floor \*\//.exec(css)![0];
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : /\.tsx$/.test(f.name) ? [join(d, f.name)] : []));
 
+test("the button rule is the one the site has always had, and the scan leaves the base page as it is", () => {
+  assert.ok(css.includes(`@media (min-width: 1024px) {
+  button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
+  [role="button"],
+  [role="tab"],
+  select {
+    min-height: 24px !important;
+    min-width: 24px !important;
+  }
+}
+`));
+  assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ""), /button|"tab"|select/);
+  assert.doesNotMatch(readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8"), /control floor|sameFloor|insertRule/);
+});
+
 test("the default has no weight and nothing in the floor is !important, so a 44 px row and a 140 px box keep their size", () => {
   assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ""), /!important/);
   const rules = block.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => /min-height/.test(l));
-  assert.equal(rules.length, 3);
-  // Two defaults of zero specificity; the third only reaches classes that ask for less than 24.
-  assert.ok(rules[0].trim().startsWith(":where(button") && rules[1].trim().startsWith(":where(summary"));
-  const lifted = [...rules[2].matchAll(/\[class~="([^"]+)"\]/g)].map((m) => m[1]);
+  assert.equal(rules.length, 2);
+  // One default of zero specificity; the second only reaches classes that ask for less than 24.
+  assert.ok(rules[0].trim().startsWith(":where(summary"));
+  const lifted = [...rules[1].matchAll(/\[class~="([^"]+)"\]/g)].map((m) => m[1]);
   assert.ok(lifted.length >= 5);
   for (const c of lifted) assert.ok(px(c) < 24, `${c} asks for ${px(c)} px and must not be capped`);
   for (const [f, cls] of [["components/models/PlanScorecardCard.tsx", "min-h-[140px]"], ["components/CryptoPanel.tsx", "min-h-[44px]"], ["components/ModelsPanel.tsx", "min-h-[44px]"]]) {
@@ -33,7 +49,7 @@ function px(cls: string): number {
 
 test("every class in the source that asks a control for less than 24 px is lifted back to 24", () => {
   const missing = new Set<string>();
-  for (const f of files(ROOT)) for (const m of readFileSync(f, "utf8").matchAll(/<(?:button|Button|select|summary|input|Input|textarea|Textarea|TabsTrigger|SelectTrigger)\b[\s\S]{0,900}?(?=>\s|>$|\/>)/g)) {
+  for (const f of files(ROOT)) for (const m of readFileSync(f, "utf8").matchAll(/<(?:summary|input|Input|textarea|Textarea|Switch)\b[\s\S]{0,900}?(?=>\s|>$|\/>)/g)) {
     for (const [cls] of m[0].matchAll(/(?<![\w-])(?:(?:sm|md|lg|xl):)*min-h-(?:\d+(?:\.\d+)?|px|\[[\d.]+(?:px|rem)\])/g)) {
       if (px(cls) < 24 && !block.includes(`[class~="${cls}"]`)) missing.add(cls);
     }
