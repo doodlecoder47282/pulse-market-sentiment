@@ -21,7 +21,8 @@ test("names are found however they are cased or spaced, and through their aliase
   assert.equal(defineLevel("CEILING ABOVE")?.name, "CEILING");
   assert.equal(defineLevel("floor below")?.name, "FLOOR");
   assert.equal(defineLevel("TURNING POINT (no time-decay flip found)")?.name, "TURNING POINT");
-  assert.equal(defineLevel("magnet")?.name, "STACKED LEVEL");
+  assert.equal(defineLevel("magnet")?.name, "CLOSE MAGNET", "the short form opens the level it is short for");
+  assert.equal(defineLevel("pin level")?.name, "CLOSE MAGNET", "the earlier name");
   assert.equal(defineLevel("TURNING POINT TO TIME-DECAY FLIP")?.name, "FLIP ZONE");   // a band, not the turning point itself
   assert.match(defineLevel("top of the priced move")!.not, /^Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move\. .*yardstick, not a limit\.$/);
 });
@@ -67,11 +68,11 @@ test("Heatseeker's own levels are defined as that screen computes them, and are 
 test("a level-board label is split into names, each defined or left plain, and reads as before", () => {
   const one = levelLabelParts("wall above");
   assert.deepEqual(one, [{ lead: "ceiling above", tail: "", name: "CEILING" }]);
-  assert.deepEqual(levelLabelParts("pin + magnet below").map((p) => [p.lead, p.name]), [["pin level", "PIN LEVEL"], ["floor below", "FLOOR"]]);
+  assert.deepEqual(levelLabelParts("pin + magnet below").map((p) => [p.lead, p.name]), [["close magnet", "CLOSE MAGNET"], ["floor below", "FLOOR"]]);
   const mixed = levelLabelParts("pivot S1 7,152 + pin 7,150 + gamma flip 7,150.5 + straddle high 7,201");
   assert.deepEqual(mixed.map((p) => [p.lead, p.tail, p.name]), [
     ["support from yesterday's pivot (S1)", " 7,152", null],
-    ["pin level", " 7,150", "PIN LEVEL"],
+    ["close magnet", " 7,150", "CLOSE MAGNET"],
     ["turning point", " 7,150.5", "TURNING POINT"],
     ["top of the priced move", " 7,201", "TOP OF THE PRICED MOVE"],
   ]);

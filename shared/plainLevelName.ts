@@ -23,7 +23,7 @@ const NAMES: Array<[RegExp, string]> = [
   [/\bpivot R1\b/g, "resistance from yesterday's pivot (R1)"],
   [/\bpivot S1\b/g, "support from yesterday's pivot (S1)"],
   [/\bpivot\b(?! (?:R|S)\d)/g, "yesterday's pivot (average of high, low and close)"],
-  [/\bpin\b(?! level)/g, levelCalcWord("pin-near-price")],
+  [/\bpin(?: level)?\b/g, levelCalcWord("pin-near-price")],
 ];
 
 /** "pivot S1 7,152 + pin 7,150 + wall above 7,150" reads with the shared names. Works on a whole sentence too. */

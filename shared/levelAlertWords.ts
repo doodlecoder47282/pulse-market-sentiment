@@ -33,7 +33,7 @@ export const ALERT_LEVELS: ReadonlyArray<{ key: AlertLevelKey; name: string; fro
   { key: "ceiling", name: levelCalcName("net-calming-above"), from: "the Signals card's ceiling (the 0DTE option map's wall above)" },
   { key: "floor", name: levelCalcName("net-calming-below"), from: "the Signals card's floor (the 0DTE option map's level below)" },
   { key: "turningPoint", name: levelCalcName("net-zero"), from: "the Signals card's turning point (where that map's hedging changes side)" },
-  { key: "magnet", name: levelCalcName("pin-near-price"), from: "the Into-the-close card's level (the 0DTE option map's pin level)" },
+  { key: "magnet", name: levelCalcName("pin-near-price"), from: "the Into-the-close card's level (the 0DTE option map's strongest calming strike near the price)" },
   { key: "callWall", name: levelCalcName("strongest-calming"), from: "the strike with the largest positive gamma exposure on the nearest expiry, on either side of the price" },
   { key: "putWall", name: levelCalcName("strongest-swing"), from: "the strike with the largest negative gamma exposure on the nearest expiry, on either side of the price" },
 ];

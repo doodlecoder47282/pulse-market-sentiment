@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { LEVEL_CALCS, LEVEL_NAME_CHOICES, LEVEL_NAME_DEFAULT, LEVEL_SETS, levelCalcName, levelOtherName, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
+import { LEVEL_CALCS, LEVEL_NAME_CHOICES, LEVEL_NAME_DEFAULT, LEVEL_SETS, levelCalcName, levelCalcShort, levelOtherName, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
 import {
   bookSet, bookShown, compareToBook, composeLevelBook, levelConflicts, levelSetChip, levelSetChipTitle, levelSetSheet, levelsNearFaceText, levelsNearPrice, setStateAt, vixFace,
   BANDS_PIN_NOTE, BANDS_RECALC, NEAR_PRICE_PCT, type LevelBookInputs, type LevelSetState, type ShownLevel,
@@ -53,6 +53,7 @@ test("the naming table: one plain name per calculation, and only the calming kin
   const names = Object.values(LEVEL_CALCS).map((w) => w.name.toLowerCase());
   assert.equal(new Set(names).size, names.length, "no two calculations share a name");
   for (const [calc, w] of Object.entries(LEVEL_CALCS)) {
+    if (w.short) assert.ok(!names.some((n, i) => n === w.short!.toLowerCase() && Object.keys(LEVEL_CALCS)[i] !== calc), `${calc}: its short form is no other level's name`);
     assert.ok(w.name.length > 2 && w.basis.length > 10 && wordCount(w.basis) <= 16, `${calc}: a name and a basis in a few words`);
     assert.doesNotMatch(`${w.name} ${w.basis}`, BANNED, calc);
     if (/floor|ceiling/i.test(w.name)) assert.match(calc, /^net-calming-/, `${calc}: "${w.name}" is the calming kind only`);
@@ -69,7 +70,7 @@ test("the naming table: one plain name per calculation, and only the calming kin
   }
   // No second table: the book and the faces take their names from the one table.
   assert.match(read("shared/levelBook.ts"), /import \{ LEVEL_CALCS, LEVEL_SETS, type LevelCalcId, type LevelSetId \} from "\.\/levelPlainName";/);
-  assert.doesNotMatch(read("shared/levelBook.ts"), /name: "(Ceiling|Floor|Turning point|Pin level)"/);
+  assert.doesNotMatch(read("shared/levelBook.ts"), /name: "(Ceiling|Floor|Turning point|Close magnet)"/);
   // One measure, one name: max pain pooled over 45 days (the Chart banner) is not one expiry's (Outlook, the Game plan).
   assert.notEqual(levelCalcName("max-pain"), levelCalcName("max-pain-expiry"));
   assert.match(LEVEL_CALCS["max-pain"].basis, /every expiry within 45 days, counted together/);
@@ -119,7 +120,7 @@ test("the book lays each tab's reply into one shape: name, basis, set and the ti
   const b = composeLevelBook(i);
   assert.deepEqual(b.sets.map((s) => s.set), ["session", "week", "month45", "expiryMap", "offExchange", "exposureMap", "viewMonth", "viewQuarter"]);
   const s = bookSet(b, "session")!;
-  assert.deepEqual(s.levels.map((l) => [l.name, l.value]), [["Ceiling", 7000], ["Turning point", i.map.landmarks.flip], ["Pin level", 7000], ["Floor", 6950]].filter((x) => x[1] != null));
+  assert.deepEqual(s.levels.map((l) => [l.name, l.value]), [["Ceiling", 7000], ["Turning point", i.map.landmarks.flip], ["Close magnet", 7000], ["Floor", 6950]].filter((x) => x[1] != null));
   assert.equal(s.takenAtMs, T);
   assert.equal(s.expiry, "2026-12-21");
   assert.equal(levelSetChip(s.set, s.takenAtMs, s.state), "Session set · 9:35 AM ET, Dec 21, 2026");
@@ -160,11 +161,11 @@ test("an index's off-exchange levels are its fund's, in the fund's prices, and s
 });
 
 test("the agreement check finds each kind of disagreement", () => {
-  const base: ShownLevel = { where: "Signals", symbol: "$SPX", set: "session", calc: "pin-near-price", name: "Pin level", value: 7000 };
+  const base: ShownLevel = { where: "Signals", symbol: "$SPX", set: "session", calc: "pin-near-price", name: "Close magnet", value: 7000 };
   assert.deepEqual(levelConflicts([base, { ...base, where: "Models" }]), []);
   // The owner's reported pair: the magnet 7,000 on Signals and 6,975 on Models.
-  assert.deepEqual(levelConflicts([base, { ...base, where: "Models", value: 6975 }]), [`"Pin level" (Session set, $SPX) is 7000 on Signals and 6975 on Models`]);
-  assert.deepEqual(levelConflicts([base, { ...base, where: "Into the close", name: "Magnet" }]), [`one calculation (pin-near-price) is called "Pin level" on Signals and "Magnet" on Into the close`]);
+  assert.deepEqual(levelConflicts([base, { ...base, where: "Models", value: 6975 }]), [`"Close magnet" (Session set, $SPX) is 7000 on Signals and 6975 on Models`]);
+  assert.deepEqual(levelConflicts([base, { ...base, where: "Into the close", name: "Pin level" }]), [`one calculation (pin-near-price) is called "Close magnet" on Signals and "Pin level" on Into the close`]);
   assert.deepEqual(levelConflicts([{ ...base, calc: "net-calming-below", name: "Floor", value: 6950 }, { ...base, where: "GEX heatmap", set: "exposureMap", calc: "map-swing-below", name: "Floor", value: 6975 }]),
     [`the name "Floor" is net-calming-below on Signals and map-swing-below on GEX heatmap`]);
   // The same name under another set, or on another ticker, is another level: no conflict.
@@ -194,8 +195,18 @@ test("sample edition, one instant: every tab that reads the nearest-expiry map s
   ];
   assert.deepEqual(levelConflicts(shown), []);
   // The reported pair as it was before phase 2, one calculation under two names: the check still catches it.
-  const magnet = [...shown, s("Signals Into the close", "pin-near-price", lm.pin, "session", "Magnet"), s("Models opening re-read", "pin-near-price", lm.pin, "session", "Magnet")];
-  assert.deepEqual(levelConflicts(magnet), [`one calculation (pin-near-price) is called "Pin level" on the level book and "Magnet" on Signals Into the close`, `one calculation (pin-near-price) is called "Pin level" on the level book and "Magnet" on Models opening re-read`]);
+  const magnet = [...shown, s("Signals Into the close", "pin-near-price", lm.pin, "session", "Pin level"), s("Models opening re-read", "pin-near-price", lm.pin, "session", "Pin level")];
+  assert.deepEqual(levelConflicts(magnet), [`one calculation (pin-near-price) is called "Close magnet" on the level book and "Pin level" on Signals Into the close`, `one calculation (pin-near-price) is called "Close magnet" on the level book and "Pin level" on Models opening re-read`]);
+  // The short form ("Magnet", where space is tight) is the same name; the same word on any other level is a fault.
+  assert.deepEqual([levelCalcShort("pin-near-price"), levelCalcShort("net-zero")], ["Magnet", "Turning point"]);
+  assert.deepEqual(levelConflicts([...shown, s("Signals Into the close", "pin-near-price", lm.pin, "session", "Magnet")]), []);
+  assert.equal(levelConflicts([...shown, s("Signals Into the close", "pin-near-price", 6940, "session", "Magnet")]).length, 1, "and its number is held to the full name's");
+  assert.equal(levelConflicts([...shown, s("a card", "stacked-readings", 6940, "month45", "Magnet")]).length, 1);
+  // It cannot be taken for the PIN band: neither name holds the other's word, and each definition says it is not the other.
+  for (const n of [levelCalcName("pin-near-price"), levelCalcShort("pin-near-price")]) assert.doesNotMatch(n, /\bpin\b/i);
+  assert.match(defineLevel(levelCalcName("pin-near-price"))!.not, /It is not the PIN band on Heatseeker/);
+  assert.match(defineLevel(levelCalcName("band-pin"))!.not, /It is not the close magnet, which is one strike/);
+  assert.match(levelOtherName(levelCalcName("pin-near-price"))!.value, /^pin \(/, "the trade's word is on the tap");
   // A tab that held its own number would fail here.
   assert.equal(levelConflicts([...shown, s("a tab with its own count", "net-calming-above", 7050)]).length, 1);
 });
@@ -241,9 +252,9 @@ const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = 
   "shared/gamePlan.ts": { why: "A key (where the hold line sits); the tile prints the plan's own level name in its place.", names: { "below floor": 5, "above ceiling": 3 } },
   "shared/horizonBoard.ts": { why: "Keys (where the hold line sits, a block of the picture); the faces print the plan's own level names.", names: { "below floor": 4, "above ceiling": 1, "walls": 1 } },
   "shared/levelConfluence.ts": { why: "The option map's stored labels, turned into the table's names by plainLevelName before they are drawn.", names: { "gamma flip": 1 } },
-  "shared/levelGlossary.ts": { why: "Earlier labels and stored names that still open the right definition, and the words inside a definition.", names: { "call wall": 1, "put wall": 1, "The turning point": 1, "CEILING ABOVE": 1, "FLOOR BELOW": 1, "MAGNET": 1, "CLOSE MAGNET": 1, "TURNING POINT (NO TIME-DECAY FLIP FOUND)": 1 } },
-  "shared/levelSheet.ts": { why: "A stored map label read as a key, and one sentence.", names: { "gamma flip": 1, "the pin level": 1 } },
-  "shared/odteLevelCheck.ts": { why: "The four levels the second calculation checks, as keys and in its sentence.", names: { "pin level": 2, "The ceiling": 1 } },
+  "shared/levelGlossary.ts": { why: "Earlier labels and stored names that still open the right definition, and the words inside a definition.", names: { "call wall": 1, "put wall": 1, "The turning point": 1, "CEILING ABOVE": 1, "FLOOR BELOW": 1, "MAGNET": 1, "CLOSE MAGNET": 1, "PIN LEVEL": 1, "TURNING POINT (NO TIME-DECAY FLIP FOUND)": 1 } },
+  "shared/levelSheet.ts": { why: "A stored map label read as a key, and one sentence.", names: { "gamma flip": 1 } },
+  "shared/odteLevelCheck.ts": { why: "The four levels the second calculation checks, as keys and in its sentence.", names: { "The ceiling": 1 } },
   "shared/odteMap.ts": { why: "The option map's stored label, turned into the table's name by plainLevelName before it is drawn.", names: { "gamma flip": 1 } },
   "shared/odteSettle.ts": { why: "Part of a stored sentence of the settled-map record.", names: { "the pin": 1 } },
   "shared/openingReadRules.ts": { why: "The start of the rule's sentence.", names: { "The ceiling": 1 } },
@@ -289,7 +300,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/levelSheet.ts": { "ceiling": 2, "floor": 2, "pin": 3 },
   "shared/modelLevelWords.ts": { "ceiling": 2, "floor": 2 },
   "shared/morningSheet.ts": { "ceiling": 5, "floor": 5, "turning point": 1 },
-  "shared/odteLevelCheck.ts": { "ceiling": 2, "floor": 4, "turning point": 2 },
+  "shared/odteLevelCheck.ts": { "pin": 2, "floor": 3, "turning point": 1, "ceiling": 1 },
   "shared/odteMap.ts": { "pin": 2, "flip": 1 },
   "shared/odteSettle.ts": { "pin": 1, "flip": 1 },
   "shared/openingRead.ts": { "ceiling": 9, "floor": 10, "turning point": 5 },
@@ -310,10 +321,11 @@ const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
   "client/src/components/FlowAlertsPanel.tsx": { why: "\"Strike magnet\", a kind of flow alert.", n: 1 },
   "client/src/components/OdteMapCard.tsx": { why: "The option map's stored label, read as a key.", n: 1 },
   "client/src/components/TradeDesk.tsx": { why: "The line that ties the brief's own trade words to the boxes.", n: 4 },
+  "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", n: 1 },
   "shared/flowAlerts.ts": { why: "A kind of flow alert, as stored.", n: 1 },
   "shared/gamePlanFixture.ts": { why: "An outside plan as the owner would paste it, for the tests and the sample.", n: 1 },
   "shared/levelConfluence.ts": { why: "The option map's stored labels.", n: 2 },
-  "shared/levelGlossary.ts": { why: "Earlier names that still open the right definition.", n: 5 },
+  "shared/levelGlossary.ts": { why: "Earlier names that still open the right definition.", n: 6 },
   "shared/levelSheet.ts": { why: "The option map's stored labels, read as keys.", n: 2 },
   "shared/liveVerify.ts": { why: "The option map's stored label in a self-check.", n: 1 },
   "shared/odteMap.ts": { why: "The option map's stored labels: records and tests are keyed on them.", n: 4 },
@@ -326,6 +338,7 @@ const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
   "server/discordBatcaveCard.ts": { why: "The Discord post, not a tab: its wording is not part of this change.", n: 7 },
   "server/discordScheduler.ts": { why: "A line of the server's log.", n: 1 },
   "server/eodEnhancer.ts": { why: "The closing brief's own trade words: its text is stored, graded and copied as written.", n: 6 },
+  "server/intoCloseRecord.ts": { why: "A comment inside the database table's text.", n: 1 },
   "server/levelPlaybook.ts": { why: "The Discord post's lines, not a tab.", n: 2 },
   "server/masterAlpha.ts": { why: "The instruction to the language model, not printed.", n: 1 },
   "server/masterAlphaFit.ts": { why: "A stand-in sentence of the stored model row.", n: 1 },
@@ -374,7 +387,7 @@ test("the strict gate catches a new name in every shape it can be written in", (
 });
 
 test("the open owner decisions are one switch each, and the shipped choices are the stated defaults", () => {
-  assert.deepEqual(LEVEL_NAME_CHOICES, { sideCounts: "wall", pin: "pin", bands: "short" });
+  assert.deepEqual(LEVEL_NAME_CHOICES, { sideCounts: "wall", pin: "magnet", bands: "short" });
   assert.equal(LEVEL_NAME_DEFAULT, "plain");
   const src = read("shared/levelPlainName.ts");
   // Each option of a switch names its level in one place, and no option calls a side count a floor or a ceiling.
@@ -412,7 +425,7 @@ test("the set chip is on the face of each tab's level group, from the one compon
 
 test("R-W13: the bands card says when the read was taken, how often bands are worked out, and what the PIN band is", () => {
   assert.match(BANDS_RECALC, /^The bands are not saved levels\. Worked out again each time the page reads it: every 5 seconds in the session, every 5 minutes when the market is closed\. The time on the chip is when the option data behind this read was produced\.$/);
-  assert.match(BANDS_PIN_NOTE, /^No band is set as the pin and kept\. A band is called PIN only while the price is within 0\.05% of its centre; when the price moves off it, the same band is named EXHAUST again\. It is not the pin level on the Signals card/);
+  assert.match(BANDS_PIN_NOTE, /^No band is set as the pin and kept\. A band is called PIN only while the price is within 0\.05% of its centre; when the price moves off it, the same band is named EXHAUST again\. It is not the close magnet on the Signals card/);
   assert.match(read("server/heatseeker.ts"), /else if \(side === "at"\) role = "pin";\n\s+else if \(side === "above"\) role = "exhaust-high";/, "the same band is an exhaust band once the price is off its centre");
   assert.doesNotMatch(`${BANDS_RECALC} ${BANDS_PIN_NOTE}`, BANNED);
   const h = read("client/src/components/Heatseeker.tsx");
@@ -429,7 +442,7 @@ test("R-W15: the Game plan 0DTE list is read-only from the book, grouped by set,
   // The index's list leaves out the 45-day group: that read is not built for the index, and "not read" would look like a fault.
   assert.deepEqual(g.map((x) => x.set), ["session", "week", "expiryMap", "offExchange"]);
   assert.doesNotMatch(levelsNearFaceText(b), /45-day/);
-  assert.deepEqual(g[0].rows.map((r) => [r.name, r.value]), [["Ceiling", 7000], ["Pin level", 7000], ["Turning point", i.map.landmarks.flip], ["Floor", 6950]].filter((x) => x[1] != null).sort((x: any, y: any) => y[1] - x[1]), "highest first");
+  assert.deepEqual(g[0].rows.map((r) => [r.name, r.value]), [["Ceiling", 7000], ["Close magnet", 7000], ["Turning point", i.map.landmarks.flip], ["Floor", 6950]].filter((x) => x[1] != null).sort((x: any, y: any) => y[1] - x[1]), "highest first");
   assert.equal(g[0].chip, "Session set · 9:35 AM ET, Dec 21, 2026");
   for (const grp of g) for (const r of grp.rows) assert.ok(r.awayPct == null || Math.abs(r.awayPct) <= NEAR_PRICE_PCT);
   assert.deepEqual([g[3].state, g[3].rows.length], ["not_read", 0]);
@@ -471,7 +484,7 @@ test("the server's book: each set through the tab's own read, a failed read is '
   };
   const b = await buildLevelBook("$spx", T, deps);
   assert.deepEqual(asked.sort(), ["heat $SPX", "off SPY", "shared today", "shared week"], "the 45-day read is not asked for the index");
-  assert.deepEqual(bookSet(b, "session")!.levels.map((l) => l.name), ["Ceiling", "Turning point", "Pin level", "Floor"].filter((n) => n !== "Turning point" || i.map.landmarks.flip != null));
+  assert.deepEqual(bookSet(b, "session")!.levels.map((l) => l.name), ["Ceiling", "Turning point", "Close magnet", "Floor"].filter((n) => n !== "Turning point" || i.map.landmarks.flip != null));
   assert.deepEqual([bookSet(b, "expiryMap")!.state, bookSet(b, "expiryMap")!.reason], ["not_read", "the chain read failed"]);
   assert.equal(b.vix.state, "ok");
   // A ticker: the nearest-expiry map is not asked, and says why.

@@ -36,7 +36,7 @@ import { pivotName } from "../../shared/pivotNames";
 import { CHART_LEVEL_WORDS } from "../../shared/chartBannerWords";
 import { EXPOSURE_MAP_DTE, keyLevel, MAP_LEVEL_WORDS } from "../../shared/tickerHeatmap";
 import { LEVEL_FACES, faceName } from "../../shared/levelFaces";
-import { LEVEL_SETS, levelCalcName, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
+import { LEVEL_SETS, levelCalcName, levelCalcShort, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
 
 const DAY = "2026-10-13";
 const T = etWallToEpochMs(DAY, 11 * 60);
@@ -228,10 +228,10 @@ test("one sample chain, every tab: where the name and the set are equal the numb
   assert.ok(seen.size >= 30, `${seen.size} cards read`);
 
   // Every name is the one table's name for its calculation, whatever case the card draws it in.
-  for (const c of cells) assert.equal(plain(c.name), plain(levelCalcName(c.calc)), `${c.where}: ${c.name}`);
+  for (const c of cells) assert.ok([levelCalcName(c.calc), levelCalcShort(c.calc)].some((n) => plain(n) === plain(c.name)), `${c.where}: ${c.name}`);
 
   // The same name, the same set, the same ticker (and expiry): one number.
-  const key = (c: Cell) => `${plain(c.name)}|${chipOf(c)}|${c.symbol}`;
+  const key = (c: Cell) => `${plain(levelCalcName(c.calc))}|${chipOf(c)}|${c.symbol}`;
   const groups = new Map<string, Cell[]>();
   for (const c of cells.filter((x) => !x.calc.startsWith("band-"))) groups.set(key(c), [...(groups.get(key(c)) ?? []), c]);
   const same = (a: number | null, b: number | null) => a === b || (a != null && b != null && Math.abs(a - b) < 0.5);

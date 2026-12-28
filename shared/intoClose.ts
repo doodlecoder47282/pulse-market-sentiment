@@ -18,7 +18,7 @@
 import { etDate, holidayName, isTradingDay, isWeekend, nextTradingDay, sessionCloseMs, type IsoDate } from "./exchangeCalendar";
 import { etTime } from "./etTime";
 import { PRICED_MOVE_LIMIT } from "./levelGlossary";
-import { levelCalcName, levelCalcTag, levelCalcWord } from "./levelPlainName";
+import { levelCalcName, levelCalcTag, levelCalcWord, levelCalcShort } from "./levelPlainName";
 import { AT_LEVEL_FRACTION, levelText, pointsText } from "./signalHeadline";
 
 export const INTO_CLOSE_RULES = 1;
@@ -32,11 +32,13 @@ export const INTO_CLOSE_MIN_SESSIONS = 30;
 /** "Closed near the magnet": within this fraction of the price (0.1%, the Signals headline's "at a level"). */
 export const INTO_CLOSE_NEAR_FRACTION = AT_LEVEL_FRACTION;
 /**
- * The level's name, from the one table (shared/levelPlainName.ts "pin-near-price"): "Pin level" on the Signals card, on
- * the Models opening re-read and here, so one level is not "Magnet" on one card and "Pin level" on the next (R-X1, R-S2).
- * "Close magnet" is one switch away (LEVEL_NAME_CHOICES.pin). PIN is the word inside a sentence.
+ * The level's name, from the one table (shared/levelPlainName.ts "pin-near-price"): "Close magnet" on the Signals card,
+ * on the Models opening re-read and here (R-X1, R-S2; the owner's word, December 20, 2026). Under this card's own title,
+ * where the poster line has little room, the table's short form stands: "Into the close", "Magnet". PIN is the word
+ * inside a sentence.
  */
 const PIN_NAME = levelCalcName("pin-near-price"), PIN = levelCalcWord("pin-near-price");
+const SHORT_NAME = levelCalcShort("pin-near-price"), SHORT = SHORT_NAME.toLowerCase();
 export const CLOSE_MAGNET_NAME = levelCalcTag("pin-near-price");
 /** What a magnet is, said where the card has no count to give yet (the glossary's CLOSE MAGNET, in short). */
 export const MAGNET_IS = `A ${PIN} is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price.`;
@@ -278,16 +280,16 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
       const closeText = levelText(t.close, t.price);
       const savedAt = `${etTime(t.savedMs)} ET`;
       if (t.pin == null) {
-        return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `no ${PIN} named at ${savedAt}`, caveat: "", read: `Closed ${closeText}. No ${PIN} was named at ${savedAt}, when the price was ${levelText(t.price, t.price)}.` };
+        return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `no ${SHORT} named at ${savedAt}`, caveat: "", read: `Closed ${closeText}. No ${PIN} was named at ${savedAt}, when the price was ${levelText(t.price, t.price)}.` };
       }
       const pinText = levelText(t.pin, t.price);
       const was = t.move == null ? "" : inMove(t) ? ` It was inside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).` : ` It was outside the move then priced (about ${pointsText(t.move, t.price) ?? "0 points"}).`;
-      return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `${PIN} ${pinText} at ${savedAt} · close ${away(t.close, t.pin, t.price)}`, read: `Closed ${closeText}. ${PIN_NAME} at ${savedAt} was ${pinText}; the close was ${away(t.close, t.pin, t.price)}.`, bandNote: `The ${PIN} is the one saved at ${savedAt}, when the price was ${levelText(t.price, t.price)}.${was}`, inside: t.move == null ? null : inMove(t) };
+      return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: closeText, sub: `${SHORT} ${pinText} at ${savedAt} · close ${away(t.close, t.pin, t.price)}`, read: `Closed ${closeText}. ${PIN_NAME} at ${savedAt} was ${pinText}; the close was ${away(t.close, t.pin, t.price)}.`, bandNote: `The ${PIN} is the one saved at ${savedAt}, when the price was ${levelText(t.price, t.price)}.${was}`, inside: t.move == null ? null : inMove(t) };
     }
     if (t) {
       return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: "", read: `The session has closed. The close is not saved yet; ${t.pin == null ? `no ${PIN} was named at ${etTime(t.savedMs)} ET` : `the ${PIN} at ${etTime(t.savedMs)} ET was ${levelText(t.pin, t.price)}`}.` };
     }
-    return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: "", read: `The session has closed. No row was saved ${INTO_CLOSE_SAVE_MINUTES} minutes before the close today, so this session is not in the record${price != null && pin != null ? `. The last option map names ${levelText(pin, price)} as the pin level, with the last price at ${levelText(price, price)}` : ""}.` };
+    return { ...none, state: "closed", show: "card", clock, headline: "Closed", number: "", read: `The session has closed. No row was saved ${INTO_CLOSE_SAVE_MINUTES} minutes before the close today, so this session is not in the record${price != null && pin != null ? `. The last option map names ${levelText(pin, price)} as the ${PIN}, with the last price at ${levelText(price, price)}` : ""}.` };
   }
 
   // Live: from the show time to the close.
@@ -313,16 +315,16 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
     : `This desk is counting how often the close ends near it: ${plural(counted, "session", "sessions")} so far.`}`;
 
   if (pin == null) {
-    return { ...none, state: "live", show: "card", clock, headline: `No ${PIN} in range`, sub: "no pin level within 1.5% of the price", band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced: today's expiry names no pin level within 1.5% of the price.` };
+    return { ...none, state: "live", show: "card", clock, headline: `No ${SHORT} in range`, sub: `no ${PIN} within 1.5% of the price`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced: today's expiry names no ${PIN} within 1.5% of the price.` };
   }
   const pinText = levelText(pin, price), where = underOver(pin, price);
   if (move == null) {
-    return { ...none, state: "live", show: "card", clock, headline: PIN_NAME, number: pinText, numberIsMagnet: true, sub: where, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: null, read: `${PIN_NAME} ${pinText}, ${where}. The move options price for the time left was not read, so the card cannot say whether it is in reach.` };
+    return { ...none, state: "live", show: "card", clock, headline: SHORT_NAME, number: pinText, numberIsMagnet: true, sub: where, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: null, read: `${PIN_NAME} ${pinText}, ${where}. The move options price for the time left was not read, so the card cannot say whether it is in reach.` };
   }
   if (Math.abs(pin - price) <= move) {
-    return { ...none, state: "live", show: "card", clock, headline: PIN_NAME, number: pinText, numberIsMagnet: true, sub: `${where} · inside the move still priced`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: true, read: `${PIN_NAME} ${pinText}, ${where}. Inside the move still priced. ${tendency}` };
+    return { ...none, state: "live", show: "card", clock, headline: SHORT_NAME, number: pinText, numberIsMagnet: true, sub: `${where} · inside the move still priced`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: true, read: `${PIN_NAME} ${pinText}, ${where}. Inside the move still priced. ${tendency}` };
   }
-  return { ...none, state: "live", show: "card", clock, headline: `No ${PIN} in range`, number: pinText, numberIsMagnet: true, sub: `nearest · ${where}`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
+  return { ...none, state: "live", show: "card", clock, headline: `No ${SHORT} in range`, number: pinText, numberIsMagnet: true, sub: `nearest · ${where}`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
 }
 
 /**

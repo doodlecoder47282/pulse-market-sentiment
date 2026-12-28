@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url),
 test("with option levels read, the line names SPX as the only row with them, and every name they carry", () => {
   for (const st of ["ok", "stale"] as const) {
     const l = boardScopeLine(st);
-    assert.match(l, /^Only the SPX row includes option levels \(pin level, ceiling, floor, turning point, and the top and bottom of the priced move\)/);
+    assert.match(l, /^Only the SPX row includes option levels \(close magnet, ceiling, floor, turning point, and the top and bottom of the priced move\)/);
     assert.match(l, /ES and NQ: only their quote's previous close and the day's open, high and low; VIX has no pivots/);
     assert.match(l, /Chart tab/);
   }

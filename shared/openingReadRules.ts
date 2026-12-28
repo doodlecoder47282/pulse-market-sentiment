@@ -13,6 +13,7 @@
 // score: nothing is weighted, added or turned into odds. Change a number here and bump the version.
 
 /** Bumped whenever a number or a rule below changes; every stored read carries the version it was taken under. */
+import { levelCalcWord } from "./levelPlainName";
 export const OPENING_READ_RULES_VERSION = "1 (2026-12-12)";
 
 /** The marks, in Eastern minutes after midnight: 9:35, 9:40, 9:45, 9:50, 9:55, 10:00. */
@@ -76,7 +77,7 @@ const pct = (x: number) => `${+(x * 100).toFixed(2)}%`;
 export interface OpeningRule { id: string; name: string; text: string }
 
 export const OPENING_READ_RULES: readonly OpeningRule[] = [
-  { id: "levels", name: "Levels", text: "The ceiling, floor, turning point and pin level are the 0DTE map's own, from the same SPX chain gamma Heatseeker and the Signals card read. The re-read uses them as they are; it never moves or recomputes them." },
+  { id: "levels", name: "Levels", text: `The ceiling, floor, turning point and ${levelCalcWord("pin-near-price")} are the 0DTE map's own, from the same SPX chain gamma Heatseeker and the Signals card read. The re-read uses them as they are; it never moves or recomputes them.` },
   { id: "marks", name: "Marks", text: `The map is read at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM Eastern on trading days (half days too). A mark not read within ${MARK_GRACE_MIN} minutes is missed and said so.` },
   { id: "lock", name: "Lock", text: "The 10:00 AM read is locked as the day's map. When 10:00 was not read, the last good read before it is locked and the card says which." },
   { id: "after-lock", name: "Wall-move threshold", text: `After the lock the map is read every ${WATCH_EVERY_MIN} minutes and is shown as moved only when the ceiling or the floor moves at least the wall-move threshold: the larger of ${WALL_MOVE_AFTER_LOCK.strikes} strikes and ${pct(WALL_MOVE_AFTER_LOCK.pctOfPrice)} of the price at the lock. Hand-set. A wall that appears or disappears also counts as moved. The moved read is then the map later reads are compared with.` },

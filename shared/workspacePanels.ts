@@ -206,7 +206,7 @@ export const PANELS: readonly PanelMeta[] = [
   // index; the edge record and the sizer read no ticker at all. So none reads an option chain of its own for a board
   // ticker (chain: false): what the server reads for the index does not grow with the tickers on a board, which is
   // what the 8-chain budget counts. On a board each says what it covers in a line.
-  P("desk-close", "Into the close", "market", false, [4, 4], [6, 6], 6, 58, ["tradedesk"], "Trade Desk", "the pin level and the priced band, S&P 500"),
+  P("desk-close", "Into the close", "market", false, [4, 4], [6, 6], 6, 58, ["tradedesk"], "Trade Desk", `the ${levelCalcWord("pin-near-price")} and the priced band, S&P 500`),
   P("desk-board", "Level board", "market", false, [4, 7], [12, 10], 12, 62, ["tradedesk"], "Trade Desk", "two cases and the nearest levels by ticker"),
   P("desk-playbook", "Playbook and squeeze", "market", false, [6, 8], [12, 12], 16, 40, ["tradedesk"], "Trade Desk", "the model's scenarios and the squeeze tally"),
   P("desk-intraday", "Intraday charts", "market", false, [6, 9], [12, 14], 18, 42, ["tradedesk"], "Trade Desk", "S&P 500 and SPY through the day, with pivots"),

@@ -94,7 +94,7 @@ function buildSide(side: "above" | "below", m: SheetInput): SheetSide {
     const onTheWay = rungs.filter((r) => Math.abs(r.level - spot) < Math.abs(main - spot) - SAME).slice(0, SHEET_ON_THE_WAY_MAX);
     const beyond = rungs.filter((r) => Math.abs(r.level - spot) > Math.abs(main - spot) + SAME).slice(0, SHEET_BEYOND_MAX);
     const lines = [isPin
-      ? `No ${word.toLowerCase()} stands out within 2%; the pin level ${n0(main)} is ${n0(Math.abs(main - spot))} points ${dir}. The record does not grade the pin level.`
+      ? `No ${word.toLowerCase()} stands out within 2%; the ${levelCalcWord("pin-near-price")} ${n0(main)} is ${n0(Math.abs(main - spot))} points ${dir}. The record does not grade the ${levelCalcWord("pin-near-price")}.`
       : `${word} ${n0(main)}, ${n0(Math.abs(main - spot))} points ${dir}.`];
     if (onTheWay.length) lines.push(`On the way to it: ${list(onTheWay)}.`);
     lines.push(beyond.length ? `Other levels beyond it, in order: ${list(beyond)}.`

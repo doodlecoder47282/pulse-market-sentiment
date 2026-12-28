@@ -87,7 +87,7 @@ export function deskSectionIdFor(order: readonly string[], card: string): string
 
 /** What each card holds, for the copied text when the card is hidden, collapsed or in a closed section. */
 export const DESK_AI_CARDS: Record<DeskCard, string> = {
-  "desk-close": "Into the close (the pin level and the priced band)",
+  "desk-close": `Into the close (the ${levelCalcWord("pin-near-price")} and the priced band)`,
   "desk-board": "Level board (the index's two cases and the nearest levels by ticker)",
   "desk-playbook": "Playbook and squeeze (the model's scenarios, key levels and the squeeze tally)",
   "desk-intraday": "Intraday charts (S&P 500 and SPY with pivots)",

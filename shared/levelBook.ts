@@ -128,7 +128,7 @@ export function levelSetChipTitle(set: LevelSetId, state: LevelSetState = "ok", 
 
 /** The level bands card (owner review, December 20, 2026, R-W13: "when was the pin set, how often are bands recalculated"). */
 export const BANDS_RECALC = `The bands are not saved levels. ${LEVEL_SETS.expiryMap.recalc} The time on the chip is when the option data behind this read was produced.`;
-export const BANDS_PIN_NOTE = "No band is set as the pin and kept. A band is called PIN only while the price is within 0.05% of its centre; when the price moves off it, the same band is named EXHAUST again. It is not the pin level on the Signals card, which is one strike of the Session set.";
+export const BANDS_PIN_NOTE = `No band is set as the pin and kept. A band is called PIN only while the price is within 0.05% of its centre; when the price moves off it, the same band is named EXHAUST again. It is not the ${LEVEL_CALCS["pin-near-price"].name.toLowerCase()} on the Signals card, which is one strike of the Session set.`;
 
 // ── Composing the book from the replies the tabs read ─────────────────────────────────────────────────────────────
 
@@ -428,19 +428,24 @@ const baseName = (name: string) => name.replace(/ \d+$/, "").trim().toLowerCase(
  *   3. one name on two different calculations (different measures get different names).
  * Empty when every place agrees. `tolerance` is in price units: the tabs round to the cent.
  */
+/** The full name behind a shown one: a level's short form ("Magnet") is its own name, not a second one. */
+const fullName = (s: ShownLevel): string => { const w = LEVEL_CALCS[s.calc]; return w.short && s.name.trim().toLowerCase() === w.short.toLowerCase() ? w.name : s.name; };
+const canon = (s: ShownLevel): string => baseName(fullName(s));
 export function levelConflicts(shown: readonly ShownLevel[], tolerance = 0.005): string[] {
   const out: string[] = [];
   const byKey = new Map<string, ShownLevel>(), nameOfCalc = new Map<LevelCalcId, ShownLevel>(), calcOfName = new Map<string, ShownLevel>();
   for (const s of shown) {
-    const nm = baseName(s.name);
-    const k = `${s.symbol}|${s.set}|${s.name.trim().toLowerCase()}`;
+    const own = fullName(s), nm = canon(s);
+    const k = `${s.symbol}|${s.set}|${own.trim().toLowerCase()}`;
     const first = byKey.get(k);
     if (!first) byKey.set(k, s);
     else if (first.value != null && s.value != null && Math.abs(first.value - s.value) > tolerance) out.push(`"${s.name}" (${LEVEL_SETS[s.set].label}, ${s.symbol}) is ${first.value} on ${first.where} and ${s.value} on ${s.where}`);
     else if ((first.value == null) !== (s.value == null)) out.push(`"${s.name}" (${LEVEL_SETS[s.set].label}, ${s.symbol}) is ${first.value ?? "not shown"} on ${first.where} and ${s.value ?? "not shown"} on ${s.where}`);
     const n = nameOfCalc.get(s.calc);
     if (!n) nameOfCalc.set(s.calc, s);
-    else if (baseName(n.name) !== nm) out.push(`one calculation (${s.calc}) is called "${n.name}" on ${n.where} and "${s.name}" on ${s.where}`);
+    else if (canon(n) !== nm) out.push(`one calculation (${s.calc}) is called "${n.name}" on ${n.where} and "${s.name}" on ${s.where}`);
+    const short = (Object.entries(LEVEL_CALCS) as Array<[LevelCalcId, { name: string; short?: string }]>).find(([id, w]) => id !== s.calc && w.short?.toLowerCase() === nm);
+    if (short) out.push(`the name "${s.name}" on ${s.where} is ${s.calc}, and it is the short form of "${short[1].name}"`);
     const c = calcOfName.get(nm);
     if (!c) calcOfName.set(nm, s);
     else if (c.calc !== s.calc) out.push(`the name "${s.name}" is ${c.calc} on ${c.where} and ${s.calc} on ${s.where}`);

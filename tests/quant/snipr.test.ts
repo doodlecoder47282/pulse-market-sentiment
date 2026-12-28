@@ -118,7 +118,7 @@ test("empty: no level read, or no price, shows nothing", () => {
 test("a pin standing in for a ceiling or floor is named as the pin, with the pin's words", () => {
   const r = snipr({ price: 7297, levels: [{ kind: "ceiling", price: 7300, isPin: true }], move: 68, current: true });
   assert.equal(r.shown[0].kind, "ceiling");
-  assert.equal(r.shown[0].name, "pin level");
+  assert.equal(r.shown[0].name, "close magnet");
   assert.equal(r.shown[0].note, "3 points above the price · modelled dealer hedging damps moves most near it");
 });
 

@@ -31,7 +31,7 @@ export interface SniprCandidate {
 
 export interface SniprLevel {
   kind: SniprKind;
-  /** The name to draw: the kind, or "pin level" when the pin stands in. */
+  /** The name to draw: the kind, or "close magnet" when the pin stands in. */
   name: string;
   price: number;
   /** Level minus price, in points (signed). */

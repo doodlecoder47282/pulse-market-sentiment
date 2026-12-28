@@ -48,7 +48,7 @@ test("R-S9: a ticker box that cannot be used says why", () => {
 });
 
 test("R-S8: the magnet's Details say it is the ceiling and floor's calculation, and claim a check only when one ran", () => {
-  const same = "The pin level comes from the same calculation as the ceiling and floor on the Today card, strike by strike.";
+  const same = "The close magnet comes from the same calculation as the ceiling and floor on the Today card, strike by strike.";
   assert.equal(magnetSourceLine({ state: "match", contracts: 1240 }, true), `${same} A second, separate calculation of this read agrees (1,240 contracts).`);
   assert.match(magnetSourceLine({ state: "differs", contracts: 9 }, true), /does not agree; the Today card's Details say which level differs\.$/);
   assert.match(magnetSourceLine(null, true), /did not run on this read\.$/);

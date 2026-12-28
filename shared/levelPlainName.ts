@@ -4,7 +4,7 @@
 // "MOPEX" and "T2 DOWN" or "LOWER VOMMA" were unexplained; wanted: plain names, with the technical name on tap).
 //
 //   - A pin-kind level (the max-pain strike, the charm, vanna, zomma and negative-gamma strikes) is a "Saved pin": it is a
-//     kept price, not the map's "Pin level" and not the "PIN band" (LEVEL_CALCS "saved-pin", below).
+//     kept price, not the map's "Close magnet" and not the "PIN band" (LEVEL_CALCS "saved-pin", below).
 //   - Every other level is named by where it sits now: above the price an "Upside pivot", at or below it a
 //     "Downside pivot". So a level saved as "T2 UP" that the price has since passed reads as a downside pivot.
 //   - Where a name is shared, a number follows, 1 the nearest the price: "Upside pivot 2" is the second above.
@@ -59,12 +59,13 @@ export function plainLevelNames<T extends PlainLevelInput>(levels: readonly T[],
  *   sideCounts (R-D7): the strike with the most call positioning above the price, and the most put positioning below it.
  *     "wall": Call wall and Put wall (shipped: only the calming calculation is a ceiling or a floor).
  *     "heaviest": Heaviest call strike and Heaviest put strike.
- *   pin: the largest calming strike within 1.5% of the price. "pin": Pin level (shipped). "magnet": Close magnet.
+ *   pin: the largest calming strike within 1.5% of the price. "magnet": Close magnet, "Magnet" where
+ *     space is tight (shipped; the owner's own word, December 20, 2026). "pin": Pin level.
  *   bands (R-D8): "short": PIN, EXHAUST, ACCEL, FLIP (shipped). "plain": Pin, Slow, Fast, Flip.
  * R-D1, the plain name or the trade's term on the face, is LEVEL_NAME_DEFAULT below.
  */
 export interface LevelNameChoices { sideCounts: "wall" | "heaviest"; pin: "pin" | "magnet"; bands: "short" | "plain" }
-export const LEVEL_NAME_CHOICES: Readonly<LevelNameChoices> = { sideCounts: "wall", pin: "pin", bands: "short" };
+export const LEVEL_NAME_CHOICES: Readonly<LevelNameChoices> = { sideCounts: "wall", pin: "magnet", bands: "short" };
 const pick = <K extends string>(key: K, words: Readonly<Record<K, string>>): string => words[key];
 
 export type LevelSetId = "session" | "week" | "month45" | "expiryMap" | "exposureMap" | "offExchange"
@@ -109,6 +110,8 @@ export type LevelCalcId =
 export interface LevelCalcWords {
   /** The plain name on a card's face. */
   name: string;
+  /** The same name cut short, where space is tight. It opens the same definition and is no other level's name. */
+  short?: string;
   /** The rule in a few words, for the row beside the number and the tap. */
   basis: string;
 }
@@ -117,7 +120,7 @@ export const LEVEL_CALCS: Readonly<Record<LevelCalcId, LevelCalcWords>> = {
   "net-calming-above": { name: "Ceiling", basis: "largest calming strike above the price" },
   "net-calming-below": { name: "Floor", basis: "largest calming strike below the price" },
   "net-zero": { name: "Turning point", basis: "where modelled hedging changes side" },
-  "pin-near-price": { name: pick(LEVEL_NAME_CHOICES.pin, { pin: "Pin level", magnet: "Close magnet" }), basis: "largest calming strike within 1.5% of the price" },
+  "pin-near-price": { name: pick(LEVEL_NAME_CHOICES.pin, { pin: "Pin level", magnet: "Close magnet" }), short: pick(LEVEL_NAME_CHOICES.pin, { pin: "Pin level", magnet: "Magnet" }), basis: "largest calming strike within 1.5% of the price" },
   "call-side-above": { name: pick(LEVEL_NAME_CHOICES.sideCounts, { wall: "Call wall", heaviest: "Heaviest call strike" }), basis: "strike at or above the price with the most call positioning; puts not counted against it" },
   "put-side-below": { name: pick(LEVEL_NAME_CHOICES.sideCounts, { wall: "Put wall", heaviest: "Heaviest put strike" }), basis: "strike below the price with the most put positioning; calls not counted against it" },
   "max-pain": { name: "Max pain", basis: "strike where every expiry within 45 days, counted together, pays out least" },
@@ -152,7 +155,9 @@ export const LEVEL_CALCS: Readonly<Record<LevelCalcId, LevelCalcWords>> = {
 };
 
 export const levelCalcName = (calc: LevelCalcId): string => LEVEL_CALCS[calc].name;
-/** Inside a sentence: "call wall", "pin level"; a band keeps its capitals ("PIN band"). */
+/** The short form where space is tight ("Magnet"); the full name when the level has none. */
+export const levelCalcShort = (calc: LevelCalcId): string => LEVEL_CALCS[calc].short ?? levelCalcName(calc);
+/** Inside a sentence: "call wall", "close magnet"; a band keeps its capitals ("PIN band"). */
 export const levelCalcWord = (calc: LevelCalcId): string => (calc.startsWith("band-") ? levelCalcName(calc) : levelCalcName(calc).toLowerCase());
 /** On a chart line or a poster row: "CALL WALL". */
 export const levelCalcTag = (calc: LevelCalcId): string => levelCalcName(calc).toUpperCase();
@@ -193,7 +198,7 @@ export const LEVEL_TERMS: readonly LevelTerm[] = [
   C("call-side-above", "largest call-gamma strike above", "words"),
   C("put-side-below", "largest put-gamma strike below", "words"),
   C("net-zero", "gamma flip (zero gamma)"),
-  C("pin-near-price", "0DTE pin strike"),
+  C("pin-near-price", "pin (0DTE pin strike)"),
   C("running-total-flip", "cumulative gamma flip"),
   C("model-strongest-pin", "largest positive-gamma strike"),
   C("model-second-pin", "second-largest positive-gamma strike"),

@@ -4166,8 +4166,8 @@ Objective: what #382 left on the Models tab (R-M2, R-M3, R-M5, R-M6, R-M7), and 
 
 Objective: the same level shows one name and one number on every tab, or the card says why it differs (R-X1 and its rows).
 - Done: the 21 open rows are closed; every printed level name comes from `shared/levelPlainName.ts`. Only the calming
-  calculation is "floor" or "ceiling"; side counts are "call wall" and "put wall"; the close's strike is "Pin level" on
-  every card. Every card that prints a level's number carries the set-and-time chip.
+  calculation is "floor" or "ceiling"; side counts are "call wall" and "put wall"; the close's strike is "Close magnet" on
+  every card ("Magnet" where space is tight), the owner's word. Every card that prints a level's number carries the set-and-time chip.
 - One source: every 12-expiry map asks 45 days (Regime asked 60). Edge Lab's SPY turning point is the Chart banner's.
   Labelled instead of forced: Models Month and 3 Months, Edge Lab for the S&P 500, Killbox (a 30-day set of its own).
 - Merged in: origin/main, `feat/signals-desk-tidy` (PR #404), `feat/models-leftovers` (PR #394).
@@ -4175,6 +4175,6 @@ Objective: the same level shows one name and one number on every tab, or the car
   `tests/quant/level-book.test.ts`, and the full quant suite: only the six files that need packages this machine lacks fail.
 - Known risks: nothing here was read on live Schwab data (the site is down), and no page was opened in a browser or run in
   CI yet. A ticker with fewer than 12 expiries inside 45 days can show different levels on Regime than before.
-- Owner decisions, each one switch: R-D7 (side counts), R-D1 (plain name or trade term), R-D8 (band names), "Pin level" or
-  "Close magnet"; and R-W12 ("Saved pin" on the Greek map).
+- Owner decisions, each one switch: R-D7 (side counts), R-D1 (plain name or trade term), R-D8 (band names);
+  and R-W12 ("Saved pin" on the Greek map).
 - Next step: push when told, read the sample-edition run (`tests/ux/level-agreement.mjs`, the 390 px scan), then review.

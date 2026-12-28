@@ -38,7 +38,7 @@ test("R-S3 / R-D1: one naming table, plain on the face and the other name one ta
   assert.equal(levelTerm("FAST-MOVE ZONE")?.trade, "largest negative-gamma strike");
   assert.deepEqual(levelOtherName("TURNING POINT"), { label: "The trade's term", value: "gamma flip (zero gamma)" });
   assert.deepEqual(levelOtherName("TURNING POINT", "trade"), { label: "In plain words", value: "turning point" });
-  assert.equal(levelTerm(levelCalcTag("pin-near-price"))?.trade, "0DTE pin strike");
+  assert.equal(levelTerm(levelCalcTag("pin-near-price"))?.trade, "pin (0DTE pin strike)");
   assert.equal(levelTerm("max pain"), null, "no entry where the trade's word is the desk's word");
   assert.equal(levelOtherName("KEY LEVEL"), null);
   // Each calculation has its own name, so the name alone finds the term: the net calculation's is never a wall's, and the

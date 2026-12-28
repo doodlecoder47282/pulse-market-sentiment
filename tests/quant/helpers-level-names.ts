@@ -78,7 +78,7 @@ export function writtenLevelNames(src: string): Found[] {
 }
 
 /** Phrases no string on the client side may say any more: a side count under a calming name, or a retired name for a level. */
-export const RETIRED = /\b45-day (?:ceiling|floor|turning point|put level|call level)\b|\bheaviest (?:call|put) strike\b|\bgamma[- ]flip\b|\bzero[- ]gamma\b|\bzero-γ\b|γ[- ]flip|\bmagnets?\b|\b0-[ΓG]\b|\b(?:call|put) wall\b/i;
+export const RETIRED = /\b45-day (?:ceiling|floor|turning point|put level|call level)\b|\bheaviest (?:call|put) strike\b|\bgamma[- ]flip\b|\bzero[- ]gamma\b|\bzero-γ\b|γ[- ]flip|\bmagnets?\b|\bpin level\b|\b0-[ΓG]\b|\b(?:call|put) wall\b/i;
 /** The strings and the text between tags that hold a retired phrase. */
 export function retiredPhrases(src: string): string[] {
   const { code, literals } = splitCode(src);
