@@ -24,6 +24,9 @@
 //   • Magnet Drift     — price grinding toward stacked level (≥3 confluence)
 //   • Stack Break      — clean break of 3+ confluence level on >1.5σ volume
 
+import { addDays, etDate, nextTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
+import { fullDate } from "../shared/fullDate";
+
 export type PivotSystem = "monthlyClassic" | "quarterlyFib";
 
 /** Local OHLC type for the prior aggregated period (no timestamp needed). */
@@ -57,12 +60,17 @@ export type PatternTag = {
   message: string;
 };
 
+export type PivotNotRead = { family: "monthly" | "quarterly"; reason: string };
+
 export type PivotProjectionResponse = {
   symbol: string;
   spot: number;
   asOf: string;
-  monthlyPriorOhlc: PeriodOHLC;
-  quarterlyPriorOhlc: PeriodOHLC;
+  /** The last finished month and quarter; null when the daily bars do not cover it (`notRead` says why). */
+  monthlyPriorOhlc: PeriodOHLC | null;
+  quarterlyPriorOhlc: PeriodOHLC | null;
+  /** The level families left out, each with its reason. */
+  notRead: PivotNotRead[];
   levels: PivotLevel[];
   // Historical reaction markers — for each level, how many times in last 90d
   // did price come within 0.3% of it and reverse 0.5%+ in the next 5 days?
@@ -132,39 +140,31 @@ function volumeNodes(
     .map(([price]) => price);
 }
 
+type DailyBar = { t: number; open?: number; high?: number; low?: number; close: number };
+/** First and last calendar day (New York) of the last finished month or quarter. */
+function priorPeriod(kind: "month" | "quarter", nowMs: number): { from: string; to: string } {
+  const [y, m] = etDate(nowMs).split("-").map(Number), span = kind === "month" ? 1 : 3;
+  const start = kind === "month" ? m - 1 : Math.floor((m - 1) / 3) * 3; // 0-based month this period began
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return { from: day(new Date(Date.UTC(y, start - span, 1))), to: day(new Date(Date.UTC(y, start, 0))) };
+}
 /**
- * Aggregate daily bars into a single OHLC for a calendar period.
- * `kind = "month"` aggregates the most recent COMPLETED calendar month.
- * `kind = "quarter"` aggregates the most recent COMPLETED quarter.
+ * The open, high, low and close of the last finished month or quarter, from the daily bars alone. The bars must hold it
+ * from its first session to its last: part of a period is not its range. Otherwise the reason, and no range.
  */
-function priorPeriodOhlc(
-  bars: Array<{ t: number; open?: number; high?: number; low?: number; close: number }>,
-  kind: "month" | "quarter",
-): PeriodOHLC | null {
-  if (bars.length === 0) return null;
-  const now = new Date();
-  let startMs: number;
-  let endMs: number;
-  if (kind === "month") {
-    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    startMs = start.getTime() / 1000;
-    endMs = end.getTime() / 1000;
-  } else {
-    const curQ = Math.floor(now.getMonth() / 3);
-    const startMonth = (curQ - 1) * 3;
-    const start = new Date(now.getFullYear(), startMonth, 1);
-    const end = new Date(now.getFullYear(), startMonth + 3, 0, 23, 59, 59);
-    startMs = start.getTime() / 1000;
-    endMs = end.getTime() / 1000;
-  }
-  const slice = bars.filter((b) => b.t >= startMs && b.t <= endMs);
-  if (slice.length === 0) return null;
-  const o = slice[0].open ?? slice[0].close;
-  const c = slice[slice.length - 1].close;
-  const h = Math.max(...slice.map((b) => b.high ?? b.close));
-  const l = Math.min(...slice.map((b) => b.low ?? b.close));
-  return { o, h, l, c };
+export function priorPeriodOhlc(bars: readonly DailyBar[], kind: "month" | "quarter", nowMs: number = Date.now()): { ohlc: PeriodOHLC; reason: null } | { ohlc: null; reason: string } {
+  const { from, to } = priorPeriod(kind, nowMs), dated = bars.map((b) => ({ b, d: etDate(b.t * 1000) }));
+  const slice = dated.filter((x) => x.d >= from && x.d <= to).map((x) => x.b);
+  const none = (why: string) => ({ ohlc: null, reason: `the ${kind} from ${fullDate(from)} to ${fullDate(to)} is not covered: ${why}` });
+  if (!dated.length) return none("no daily bars were read");
+  const first = dated[0].d, last = dated[dated.length - 1].d;
+  if (first > nextTradingDay(addDays(from, -1))) return none(`the daily bars start on ${fullDate(first)}`);
+  if (last < prevTradingDay(addDays(to, 1))) return none(`the daily bars end on ${fullDate(last)}`);
+  if (!slice.length) return none("the daily bars skip it");
+  return { reason: null, ohlc: {
+    o: slice[0].open ?? slice[0].close, c: slice[slice.length - 1].close,
+    h: Math.max(...slice.map((b) => b.high ?? b.close)), l: Math.min(...slice.map((b) => b.low ?? b.close)),
+  } };
 }
 
 function computeConfluence(
@@ -221,6 +221,8 @@ function countHistoricalReactions(
 export interface PivotProjectionInputs {
   symbol: string;
   spot: number;
+  /** The instant the read is for; now when left out. */
+  nowMs?: number;
   /** Last ~6 months of daily bars (need at least 130 for quarterly + SMA200) */
   bars: Array<{
     t: number;
@@ -251,31 +253,19 @@ export function buildPivotProjection(
       ? inp.spot
       : closes[closes.length - 1] ?? 0;
 
-  // Anchor OHLC: prior calendar month + prior quarter
-  const mOhlc =
-    priorPeriodOhlc(bars, "month") ?? {
-      o: last,
-      h: last * 1.05,
-      l: last * 0.95,
-      c: last,
-    };
-  const qOhlc =
-    priorPeriodOhlc(bars, "quarter") ?? {
-      o: last,
-      h: last * 1.1,
-      l: last * 0.9,
-      c: last,
-    };
-
-  const mc = classicPivots(mOhlc);
-  const qf = fibPivots(qOhlc);
+  // The last finished month and quarter. One the bars do not cover gives no levels, and the reply says why.
+  const nowMs = inp.nowMs ?? Date.now();
+  const month = priorPeriodOhlc(bars, "month", nowMs), quarter = priorPeriodOhlc(bars, "quarter", nowMs);
+  const mc = month.ohlc ? classicPivots(month.ohlc) : null, qf = quarter.ohlc ? fibPivots(quarter.ohlc) : null;
+  const notRead: PivotNotRead[] = [
+    ...(month.reason != null ? [{ family: "monthly" as const, reason: month.reason }] : []),
+    ...(quarter.reason != null ? [{ family: "quarterly" as const, reason: quarter.reason }] : []),
+  ];
 
   // Build raw candidate list
   type Candidate = { label: string; source: PivotLevel["source"]; price: number };
   const candidates: Candidate[] = [];
-
-  // Monthly classic
-  candidates.push(
+  if (mc) candidates.push(
     { label: "M-PP", source: "monthlyClassic", price: mc.pp },
     { label: "M-R1", source: "monthlyClassic", price: mc.r1 },
     { label: "M-R2", source: "monthlyClassic", price: mc.r2 },
@@ -284,8 +274,7 @@ export function buildPivotProjection(
     { label: "M-S2", source: "monthlyClassic", price: mc.s2 },
     { label: "M-S3", source: "monthlyClassic", price: mc.s3 },
   );
-  // Quarterly fib
-  candidates.push(
+  if (qf) candidates.push(
     { label: "Q-PP", source: "quarterlyFib", price: qf.pp },
     { label: "Q-R1", source: "quarterlyFib", price: qf.r1 },
     { label: "Q-R2", source: "quarterlyFib", price: qf.r2 },
@@ -343,8 +332,8 @@ export function buildPivotProjection(
 
   // Pivot Reclaim: M-PP — count sessions below in last 5 bars
   const recent5 = closes.slice(-6);
-  const mppBelows = recent5.slice(0, 5).filter((p) => p < mc.pp).length;
-  if (mppBelows >= 3 && last > mc.pp) {
+  const mppBelows = mc ? recent5.slice(0, 5).filter((p) => p < mc.pp).length : 0;
+  if (mc && mppBelows >= 3 && last > mc.pp) {
     patterns.push({
       setup: "pivot-reclaim",
       message: `M-PP reclaim — closed above ${mc.pp.toFixed(2)} after ${mppBelows} sessions below`,
@@ -354,7 +343,7 @@ export function buildPivotProjection(
   // Pivot Rejection: touched M-PP from below in last 3 bars, closed lower
   const recent3 = bars.slice(-3);
   if (
-    recent3.length === 3 &&
+    mc && recent3.length === 3 &&
     last < mc.pp &&
     recent3.some(
       (b) =>
@@ -406,8 +395,9 @@ export function buildPivotProjection(
     symbol,
     spot: last,
     asOf: new Date().toISOString(),
-    monthlyPriorOhlc: mOhlc,
-    quarterlyPriorOhlc: qOhlc,
+    monthlyPriorOhlc: month.ohlc,
+    quarterlyPriorOhlc: quarter.ohlc,
+    notRead,
     levels,
     historicalReactions: histReactions,
     patterns,

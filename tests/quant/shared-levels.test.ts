@@ -37,7 +37,7 @@ test("Models: daily reads Today, weekly reads This week, monthly keeps its own; 
   const m = read("server/models.ts");
   assert.match(m, /const sharedView = symbol === "\^GSPC" \? \(horizon === "daily" \? "today" : horizon === "weekly" \? "week" : null\) : null;/);
   // Month and 3 Months count S&P 500 options; Today and Week read the shared map whichever chain feeds their own count.
-  assert.match(m, /chainSymbol: viewChain\(primarySymbol, h\),/);
+  assert.match(m, /chainSymbol: input\.countOnSpy \? "SPY" : viewChain\(primarySymbol, h\),/);
   assert.match(m, /return symbol === "\^GSPC" && \(horizon === "monthly" \|\| horizon === "quarterly"\) \? "SPX" : "SPY";/);
   assert.doesNotMatch(m, /const sharedView = [^\n]*chainSymbol/);
   assert.match(m, /if \(shared\?\.turningPoint != null\) scaledProfile\.zeroGammaSpot = shared\.turningPoint/);

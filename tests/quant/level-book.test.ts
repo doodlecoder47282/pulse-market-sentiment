@@ -319,6 +319,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/optionLevelRecord.ts": { "ceiling": 2, "floor": 2 },
   "shared/outlook.ts": { "pin": 2, "flip": 2 },
   "shared/outlookFace.ts": { "floor": 2, "turning point": 1, "ceiling": 1 },
+  "shared/pivotFace.ts": { "magnet": 2 }, // the tier key of a stacked level
   "shared/playbookReach.ts": { "wall": 1 },
   "shared/protocols.ts": { "wall": 1, "pin": 1, "flip": 1 },
   "shared/signalHeadline.ts": { "ceiling": 5, "turning point": 4, "floor": 5 },

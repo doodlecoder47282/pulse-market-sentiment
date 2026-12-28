@@ -78,7 +78,7 @@ import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
-import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decaySlopeWords, hedgingWords, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
+import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decayChangeLine, decaySlopeWords, dollarBasis, hedgingSizeLine, hedgingWords, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, signedSize, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
 import { fullDate } from "@shared/fullDate";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -288,7 +288,7 @@ export interface ModelHorizon {
   audit: ModelAudit;
   vol: { vix: number | null; vixChangePct: number | null; termRatio: number | null; termLabel: string };
   vomma: "elevated" | "normal" | "unavailable";
-  confidence: "HIGH" | "MODERATE" | "LOW";
+  hedging?: { net: number; gross: number; chain: string };
   mmMatrix?: MMMatrix;
   weeklyTrajectory?: WeeklyTrajectory;
 }
@@ -603,7 +603,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
 function AuditBox({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
-  const spot = horizon.spot;
+  const spot = horizon.spot, basis = dollarBasis((horizon as any).chainSymbol);
   const odds = viewOdds(a), probs = odds.probs;
 
   const timeStr = etTime(a.asOf);
@@ -693,8 +693,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>
           <span title="A model figure from open interest, not a flow measure: how much stock dealers would need to trade.">If implied volatility rises one point, dealers' modelled position changes by</span>{" "}
           <span className={a.vannaM >= 0 ? "text-cyan-400" : "text-red-400"}>
-            {signedDollars(a.vannaM, "M")}
-          </span>
+            {signedSize(a.vannaM * 1e6)}
+          </span>{basis && ` (${basis})`}
         </span>
       </div>
 
@@ -705,8 +705,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
               point is the map's; this is the model's own sum over its window, so it carries no side colour then. */}
           If the price rises 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
-            {Math.abs(a.gexTotal) >= 1e9 ? signedDollars(a.gexTotal / 1e9, "B") : signedDollars(a.gexTotal / 1e6, "M")}
-          </span>{" "}({(horizon as any).chainSymbol === "$SPX" ? "S&P 500 options, " : (horizon as any).chainSymbol === "SPY" ? "SPY options, " : ""}every expiry in this view)
+            {signedSize(a.gexTotal)}
+          </span>{" "}({basis ? `${basis}, ` : ""}every expiry in this view)
         </span>
         <span>|</span>
         <span>
@@ -1873,6 +1873,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   const touches = useMemo(() => (touchQ.data?.state === "ok" ? touchQ.data.recent ?? [] : null), [touchQ.data]);
   const timeStr = etTime(a.asOf);
   const odds = viewOdds(a), probs = odds.probs;
+  const decayChange = decayChangeLine(a.termStructureDoD?.charmNow, a.termStructureDoD?.charmPrev, (horizon as any).chainSymbol);
 
   // The week board's slots (WeekFrame): on the Week view the side cards sit beside the chart block from 1024 px and the
   // VIX strip under it; the header and the audit above, and the level strips and the rail below, keep the full width.
@@ -1954,10 +1955,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <><span>·</span><span>VIX not read, so no word on volatility</span></>
         )}
         <span>·</span>
-        <span>modelled hedging at this price: <span className={
-          horizon.confidence === "HIGH" ? "text-green-400" :
-          horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
-        }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
+        <span data-testid="models-hedging-size">{hedgingSizeLine(horizon.hedging)}</span>
         <span>·</span>
         <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">{oddsTriple(odds)}{probs && a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
@@ -1973,6 +1971,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <span className="text-muted-foreground">
             <span title="The VIX turned into a one-day move, in percent; not read from an option chain">One-day move from the VIX:</span> <span className="text-foreground">{a.termStructureDoD.iv1d != null ? `${a.termStructureDoD.iv1d.toFixed(2)}%` : "not read"}</span>
             {sinceLastSessionWords(a.termStructureDoD.label) && <> · since the last session: <span className="text-foreground">{sinceLastSessionWords(a.termStructureDoD.label)}</span></>}
+            {decayChange && <> · since the last session: <span className="text-foreground" data-testid="models-decay-change">{decayChange}</span></>}
           </span>
         )}
       </div>

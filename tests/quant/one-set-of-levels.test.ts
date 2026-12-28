@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { closeOdds, ONE_ODDS_NOTE } from "../../shared/scenarioRegions";
 import { levelScopeText, MODEL_DTE_MAX } from "../../shared/levelScope";
+import { pivotDetails } from "../../shared/pivotFace";
 
 // 2026-12-07: this file used to pin two sets of odds told apart by name ("UPPER range 0%" beside "BULL 30%"), the
 // range that held the price, and a note explaining the two. The paths now end at the prices the headline odds are
@@ -69,5 +70,9 @@ test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range od
   }
   assert.match(read("ChainAudit.tsx"), /<LevelScopeNote panel="chainAudit" \/>/);
   assert.match(read("OdteMapCard.tsx"), /<LevelScopeNote panel="odteMap" \/>/);
-  assert.match(read("models/PivotProjection.tsx"), /symbol === "SPY" \|\| symbol === "\^GSPC"\) && <LevelScopeNote panel="pivotProjection"/);
+  // The pivot card's scope line is in its Details (40 words on its face), and only when it has option levels.
+  assert.match(read("models/PivotProjection.tsx"), /lines=\{pivotDetails\(data\)\}/);
+  const scope = levelScopeText("pivotProjection");
+  assert.ok(pivotDetails({ levels: [], patterns: [] }).includes(scope));
+  assert.ok(!pivotDetails({ levels: [], patterns: [], gammaWallsReason: "not read for QQQ" }).includes(scope));
 });

@@ -334,7 +334,11 @@ export interface ModelHorizon {
   };
   /** VIX above 20 = "elevated"; a missing VIX is "unavailable", never "normal". */
   vomma: "elevated" | "normal" | "unavailable";
-  confidence: "HIGH" | "MODERATE" | "LOW";
+  /**
+   * The view's modelled hedging for a 1% move at this price: the net dollars, and everything counted (calls plus puts), so
+   * the net can be read as a share of its own chain's total. No size word: the old ones used cut-offs set on SPY dollars.
+   */
+  hedging?: { net: number; gross: number; chain: "$SPX" | "SPY" };
   mmMatrix?: import("./mmMatrix").MMMatrix;
   /** Option chain provenance: Schwab symbol, when Schwab produced it (epoch ms), stale flag, strike coverage. */
   chainSource?: "schwab";
@@ -1190,8 +1194,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     : termRatio > 1 ? "contango (calm front-end)" : "backwardation (stress front-end)";
   const vixChangePct = vix && vixPrev ? ((vix - vixPrev) / vixPrev) * 100 : null;
   const vomma: "elevated" | "normal" | "unavailable" = vix == null ? "unavailable" : vix > 20 ? "elevated" : "normal";
-  const confidence: "HIGH" | "MODERATE" | "LOW" =
-    Math.abs(scaledProfile.current.gex) > 5e9 ? "HIGH" : Math.abs(scaledProfile.current.gex) > 1e9 ? "MODERATE" : "LOW";
+  const hedging = { net: spyBuckets.reduce((a, b) => a + b.callGex - b.putGex, 0), gross: spyBuckets.reduce((a, b) => a + b.callGex + b.putGex, 0), chain: chainSymbol === "SPX" ? "$SPX" as const : "SPY" as const };
 
   const horizonDays = horizon === "daily" ? 1 : horizon === "weekly" ? 5 : horizon === "monthly" ? 21 : 63;
 
@@ -1285,7 +1288,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
       termLabel,
     },
     vomma,
-    confidence,
+    hedging,
     chainSource: "schwab",
     chainSymbol: chainSymbol === "SPX" ? "$SPX" : "SPY",
     chainAsOfMs: chain.asOfMs,
@@ -1350,6 +1353,8 @@ export async function buildModelsSnapshot(input: {
   symbols?: Array<"^GSPC" | "SPY">;
   horizons?: Horizon[];
   experimental?: boolean;
+  /** Count every view on SPY's chain (converted for the S&P 500): for a score whose cut-offs were set on SPY dollars. */
+  countOnSpy?: boolean;
 }): Promise<ModelsResponse> {
   const warnings: string[] = [];
   const symbols = input.symbols ?? ["^GSPC", "SPY"];
@@ -1374,7 +1379,7 @@ export async function buildModelsSnapshot(input: {
         const mh = await buildHorizon({
           horizon: h,
           symbol: primarySymbol,
-          chainSymbol: viewChain(primarySymbol, h),
+          chainSymbol: input.countOnSpy ? "SPY" : viewChain(primarySymbol, h),
           vix: input.vix,
           vixPrev: input.vixPrev,
           vix3m: input.vix3m,

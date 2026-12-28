@@ -44,4 +44,4 @@ export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
 ];
 
 /** The pivot card holds no oversold read; the one with counted past cases is on Regime (shared/washout.ts). */
-export const PIVOT_WASHOUT_POINTER = "Oversold or not: see the washout check on the Regime tab, which counts past cases.";
+export const PIVOT_WASHOUT_POINTER = "Oversold or not: washout check, Regime tab";

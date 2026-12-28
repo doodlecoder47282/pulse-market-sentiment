@@ -32,7 +32,8 @@ test("a chart without its option levels says why", () => {
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason, gammaWallsState, gammaWallsAtMs: gammaWalls \? gammaWallsAtMs : null \}\)/);
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
-  assert.match(c, /pivot-option-levels-missing/);
+  assert.match(c, /data-testid="pivot-face-not-read"/);
+  assert.match(readFileSync(new URL("../../shared/pivotFace.ts", import.meta.url), "utf8"), /No 45-day option levels on this chart: \$\{d\.gammaWallsReason\}/);
 });
 
 test("the playbook and the quarterly trajectory take the paired ratio, and the dead fixed-10 helper is gone", () => {

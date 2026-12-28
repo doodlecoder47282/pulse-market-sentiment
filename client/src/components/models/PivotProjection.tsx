@@ -19,10 +19,9 @@
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { levelCalcWord } from "@shared/levelPlainName";
-import { pivotName, pivotWords, PIVOT_FAMILIES, PIVOT_WASHOUT_POINTER } from "@shared/pivotNames";
-import PlainRead from "@/components/PlainRead";
-import LevelScopeNote from "@/components/LevelScopeNote";
-import { READ_PIVOT_PROJECTION } from "@shared/plainReads";
+import { pivotName } from "@shared/pivotNames";
+import { pivotDetails, pivotFace, PIVOT_TITLE } from "@shared/pivotFace";
+import CardDetails from "@/components/CardDetails";
 import { refetchUntilReady } from "@/lib/retryUntilReady";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -65,6 +64,8 @@ type Resp = {
   historicalReactions: Record<string, number>;
   patterns: Pattern[];
   chartBars: Bar[];
+  /** Level families the daily bars do not cover, each with its reason. */
+  notRead?: Array<{ family: "monthly" | "quarterly"; reason: string }>;
   /** Why the chart has no 45-day option levels, when it has none. */
   gammaWallsReason?: string | null;
   /** The option chain behind those levels: its state and when it was read. */
@@ -100,24 +101,6 @@ function tierDash(tier: Level["tier"]): string {
   if (tier === "magnet") return "0";
   if (tier === "key") return "4,3";
   return "2,4";
-}
-
-function patternColor(s: Pattern["setup"]): string {
-  if (s === "pivot-reclaim") return "border-green-500/50 bg-green-500/10 text-green-300";
-  if (s === "pivot-rejection") return "border-red-500/50 bg-red-500/10 text-red-300";
-  if (s === "magnet-drift") return "border-amber-500/50 bg-amber-500/10 text-amber-300";
-  return "border-cyan-500/50 bg-cyan-500/10 text-cyan-300";
-}
-
-function patternLabel(s: Pattern["setup"]): string {
-  return (
-    {
-      "pivot-reclaim": "pivot reclaim",
-      "pivot-rejection": "pivot rejection",
-      "magnet-drift": "drift to a stacked level",
-      "stack-break": "stack break",
-    } as const
-  )[s];
 }
 
 // ─── Chart geometry ──────────────────────────────────────────────────────────
@@ -201,25 +184,15 @@ export default function PivotProjection({
     return { yMin, yMax, barPath, candles, projectionX, lineY: yOf };
   }, [data]);
 
+  const face = data ? pivotFace(data) : null;
+
   return (
-    <Card className="border-amber-500/20 bg-gradient-to-b from-amber-950/5 to-card">
+    <Card data-card="pivot-projection" className="border-amber-500/20 bg-gradient-to-b from-amber-950/5 to-card">
       <CardContent className="p-4">
-        <PlainRead read={READ_PIVOT_PROJECTION} testId="pivot-plain" className="mb-2" />
-        {(symbol === "SPY" || symbol === "^GSPC") && <div className="mb-2" data-testid="pivot-projection-set"><LevelSetChip set="month45" takenAtMs={data?.gammaWallsAtMs ?? null} state={data?.gammaWallsState ?? "not_read"} reason={data?.gammaWallsReason ?? null} testId="pivot-projection-set-chip" /></div>}
-        {(symbol === "SPY" || symbol === "^GSPC") && <LevelScopeNote panel="pivotProjection" className="mb-3" />}
-        {/* Owner review R-M5: what is in these levels, and what is not. */}
-        <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-projection-scope">From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. No record of past pivots is stored: the reaction counts lay today's levels over the last 90 closes, so they are not a test.</p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Activity className="h-4 w-4 text-amber-400" />
-          <div>
-            <div className="text-[11px] uppercase tracking-[0.2em] text-amber-300/80">
-              Pivot Point Projection
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              1-2 month pattern read · monthly classic + quarterly fib +
-              option levels + SMAs + volume nodes
-            </div>
-          </div>
+          <h3 className="text-[15px] font-semibold text-foreground">{PIVOT_TITLE}</h3>
+          {(symbol === "SPY" || symbol === "^GSPC") && <div data-testid="pivot-projection-set"><LevelSetChip set="month45" takenAtMs={data?.gammaWallsAtMs ?? null} state={data?.gammaWallsState ?? "not_read"} reason={data?.gammaWallsReason ?? null} testId="pivot-projection-set-chip" /></div>}
 
           <div className="ml-auto flex items-center gap-1 rounded border border-border/60 bg-black/30 p-0.5">
             {(["SPY", "^GSPC", "QQQ", "IWM"] as const).map((s) => (
@@ -256,27 +229,14 @@ export default function PivotProjection({
           </div>
         )}
 
-        {data && (
+        {data && face && (
           <>
-            {/* Pattern badges */}
-            {data.patterns.length > 0 && (
-              <div className="mb-3 flex flex-wrap gap-1.5">
-                {data.patterns.map((p, i) => (
-                  <Badge
-                    key={i}
-                    variant="outline"
-                    className={`max-w-full flex-wrap whitespace-normal break-words px-2 py-1 text-left text-[11px] 3xl:max-w-[66ch] ${patternColor(p.setup)}`}
-                    data-testid={`badge-pattern-${p.setup}`}
-                  >
-                    <span className="font-bold uppercase tracking-wider">{patternLabel(p.setup)}</span>
-                    <span className="ml-2 min-w-0 text-muted-foreground/80">{pivotWords(p.message, (code) => data.levels.find((l) => l.label === code)?.side)}</span>
-                  </Badge>
-                ))}
-              </div>
-            )}
-
-            {/* Oversold or not is the washout check's question, and it counts past cases (master list M6). */}
-            <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-washout-pointer">{PIVOT_WASHOUT_POINTER}</p>
+            {/* The face, 40 words or fewer with the title, the chip and the switches (shared/pivotFace.ts). */}
+            <div className="mb-3 space-y-0.5">
+              <p className="text-[15px] font-medium leading-snug text-foreground tabular-nums" data-testid="pivot-face-read">{face.read}</p>
+              {face.notRead && <p className="text-[13px] text-amber-300" data-testid="pivot-face-not-read">{face.notRead}</p>}
+              <p className="text-[13px] text-muted-foreground" data-testid="pivot-washout-pointer">{face.pointer}</p>
+            </div>
 
             {/* Chart. From 1920 px the frame stops with the chart (896 px, its labels at their size) and sits centred. */}
             <div className="hscroll-contain rounded border border-border/40 bg-black/40 3xl:mx-auto 3xl:max-w-4xl">
@@ -525,46 +485,8 @@ export default function PivotProjection({
               );
             })()}
 
-            {/* What the level names mean (shared/pivotNames.ts). */}
-            <details open className="mt-3 rounded border border-border/30 bg-muted/10 px-2 py-1.5 text-[12px]" data-testid="pivot-names-legend">
-              <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the level names mean</summary>
-              <dl className="mt-1.5 space-y-1 3xl:[&>div]:max-w-[66ch]">
-                {PIVOT_FAMILIES.map((f) => (
-                  <div key={f.name}><dt className="inline font-semibold text-foreground">{f.name}:</dt>{" "}<dd className="inline text-muted-foreground">{f.means}</dd></div>
-                ))}
-                <div><dt className="inline font-semibold text-foreground">×2, ×3:</dt>{" "}<dd className="inline text-muted-foreground">that many different kinds of level land on about the same price. A thicker line only means more kinds agree there.</dd></div>
-              </dl>
-              {data.gammaWallsReason && (
-                <p className="mt-1.5 text-amber-400" data-testid="pivot-option-levels-missing">No 45-day option levels on this chart: {data.gammaWallsReason}.</p>
-              )}
-            </details>
-
-            {/* Legend */}
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-0.5 w-6 bg-amber-500" />
-                strongest: three or more kinds of level on one price
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span
-                  className="inline-block h-0.5 w-6"
-                  style={{ background: "#fbbf24", backgroundImage: "repeating-linear-gradient(90deg,#fbbf24 0 4px,transparent 4px 7px)" }}
-                />
-                strong: two kinds of level on one price
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span
-                  className="inline-block h-0.5 w-6"
-                  style={{ background: "#60a5fa", backgroundImage: "repeating-linear-gradient(90deg,#60a5fa 0 2px,transparent 2px 6px)" }}
-                />
-                minor (1 source)
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-0.5 w-6 bg-cyan-400" />
-                spot
-              </span>
-              <span className="ml-auto text-muted-foreground">tap any line for detail</span>
-            </div>
+            {/* The patterns, what is and is not in these levels, the names and the line key (shared/pivotFace.ts). */}
+            <CardDetails id="pivot-projection" className="mt-3" lines={pivotDetails(data)} ai={{ title: `Pivot levels · ${symbol === "^GSPC" ? "SPX" : symbol}`, read: face.read, states: [face.notRead, face.pointer].filter((x): x is string => !!x), figures: data.levels.filter((l) => l.tier !== "minor").map((l) => ({ label: pivotName(l.label, l.side), value: l.price.toFixed(2) })) }} />
           </>
         )}
       </CardContent>

@@ -9,9 +9,13 @@ import { addDays, etDate, etWallToEpochMs } from "../../server/exchangeCalendar"
 import { buildLevelBook, _clearLevelBook, SESSION_ONLY_REASON } from "../../server/levelBook";
 import { createModelsRecord } from "../../server/modelsRecord";
 import { pivotLevelsFromChain, spxPivotLevels, _clearPivotLevels } from "../../server/pivotLevels";
-import { buildPivotProjection } from "../../server/pivotProjection";
+import { buildPivotProjection, priorPeriodOhlc } from "../../server/pivotProjection";
 import { bookLines, sessionBanner } from "../../shared/bookLines";
+import { pivotDetails, pivotFace, PIVOT_TITLE } from "../../shared/pivotFace";
 import { PIVOT_WASHOUT_POINTER } from "../../shared/pivotNames";
+import { hedgingSizeLine } from "../../shared/modelPlainWords";
+import { wordCount } from "../../shared/aiContext";
+import { buildMMMatrix } from "../../server/mmMatrix";
 
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const DAY = "2026-12-23", T = etWallToEpochMs(DAY, 11 * 60);
@@ -99,7 +103,7 @@ test("M1: Month and 3 Months levels saved on S&P 500 options never join the coun
 
 test("M1: which chain each view counts, and the day-over-day rows of the two chains are kept apart", () => {
   const m = src("server/models.ts");
-  assert.match(m, /chainSymbol: viewChain\(primarySymbol, h\),/);
+  assert.match(m, /chainSymbol: input\.countOnSpy \? "SPY" : viewChain\(primarySymbol, h\),/);
   assert.match(m, /const recalKey = symbol === "\^GSPC" && chainSymbol === "SPX" \? `\$\{horizon\}:SPX` : horizon;/);
   for (const f of ["getPrevTradeDayRecal", "getLatestRecal", "getTodayOpenRecal"]) assert.doesNotMatch(m, new RegExp(`storage\\.${f}\\(symbol, horizon`), f);
   assert.match(m, /horizon: recalKey, capturedAt/);
@@ -114,7 +118,82 @@ test("X8, M6: a pivot pattern says what the bars did; it has no score and no ove
   assert.doesNotMatch(src("server/pivotProjection.ts"), /rsi14|confidence:/);
   const card = src("client/src/components/models/PivotProjection.tsx");
   assert.doesNotMatch(card, /hand-set|\/100|RSI|confidence/);
-  assert.match(card, /data-testid="pivot-washout-pointer">\{PIVOT_WASHOUT_POINTER\}</);
-  assert.match(PIVOT_WASHOUT_POINTER, /washout check on the Regime tab, which counts past cases/);
+  assert.match(card, /data-testid="pivot-washout-pointer">\{face\.pointer\}</);
+  assert.match(PIVOT_WASHOUT_POINTER, /washout check, Regime tab/);
   assert.match(src("client/src/components/RegimePanel.tsx"), /<WashoutCard \/>/, "the card it points to is on that tab");
+});
+
+// ── A period the bars do not cover (December 28, 2026): no range is made up for it ────────────────────────────────
+const NOW = etWallToEpochMs("2026-12-28", 11 * 60);
+/** Weekday bars from one date to another, each day's range its own. */
+const barsFrom = (from: string, to: string) => { const out: any[] = []; for (let d = from, i = 0; d <= to; d = addDays(d, 1), i++) { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w && w < 6) out.push({ t: Math.floor(Date.parse(`${d}T05:00:00Z`) / 1000), open: 700, high: 710 + (i % 5), low: 690 - (i % 7), close: 700 + (i % 3), volume: 1e6 }); } return out; };
+
+test("a prior month or quarter the bars do not cover is not read, with the reason, and gives no level, line or pattern", () => {
+  const full = buildPivotProjection({ symbol: "SPY", spot: 701, nowMs: NOW, bars: barsFrom("2026-06-26", "2026-12-28") });
+  assert.deepEqual(full.notRead, []);
+  assert.deepEqual([full.monthlyPriorOhlc!.h, full.monthlyPriorOhlc!.l], [714, 684]);
+  assert.equal(full.levels.filter((l) => /^[MQ]-/.test(l.label)).length, 14);
+  // Listed in October: November is whole, the third quarter is not there.
+  const young = buildPivotProjection({ symbol: "NEW", spot: 701, nowMs: NOW, bars: barsFrom("2026-10-12", "2026-12-28") });
+  assert.deepEqual(young.notRead.map((x) => x.family), ["quarterly"]);
+  assert.match(young.notRead[0].reason, /quarter from Jul 1, 2026 to Sep 30, 2026 is not covered: the daily bars start on Oct 12, 2026/);
+  assert.equal(young.quarterlyPriorOhlc, null);
+  assert.ok(young.levels.some((l) => l.label === "M-PP") && !young.levels.some((l) => l.label.startsWith("Q-")));
+  // Listed in mid November: part of a month is not the month's range.
+  const newer = buildPivotProjection({ symbol: "NEW", spot: 701, nowMs: NOW, bars: barsFrom("2026-11-12", "2026-12-28") });
+  assert.deepEqual([newer.monthlyPriorOhlc, newer.quarterlyPriorOhlc, newer.notRead.map((x) => x.family)], [null, null, ["monthly", "quarterly"]]);
+  assert.ok(!newer.levels.some((l) => /^[MQ]-/.test(l.label)) && !newer.patterns.some((p) => /M-PP|[MQ]-/.test(p.message)));
+  assert.ok(newer.levels.length > 0, "what the bars do hold still shows");
+  // Bars that stop early, and none at all.
+  assert.match(priorPeriodOhlc(barsFrom("2026-06-26", "2026-11-20"), "month", NOW).reason!, /the daily bars end on Nov 20, 2026/);
+  assert.match(priorPeriodOhlc([], "quarter", NOW).reason!, /no daily bars were read/);
+  assert.doesNotMatch(src("server/pivotProjection.ts"), /last \* (1\.05|0\.95|1\.1|0\.9)/);
+  assert.doesNotMatch(src("server/tickerOutlook.ts"), /PriorOhlc: \{ o: 0/);
+});
+
+test("the prior period goes by the New York date, whatever the server's own clock says", () => {
+  const bars = barsFrom("2026-06-26", "2026-12-31");
+  // 9 PM Eastern on December 31 is already January in UTC: the last finished month is still November.
+  const late = priorPeriodOhlc(bars, "month", etWallToEpochMs("2026-12-31", 21 * 60)), nov = priorPeriodOhlc(bars, "month", NOW);
+  assert.deepEqual(late.ohlc, nov.ohlc);
+});
+
+test("the pivot card's readers follow it: the face, its Details and the Chart tab's outlook say what was not read", () => {
+  const newer = buildPivotProjection({ symbol: "NEW", spot: 701, nowMs: NOW, bars: barsFrom("2026-11-12", "2026-12-28") });
+  assert.equal(pivotFace({ ...newer, gammaWallsReason: "x" }).notRead, "Monthly, quarterly and option levels not read");
+  assert.ok(pivotDetails(newer).some((l) => /^Quarterly pivot, resistance and support: not read, so not drawn\. The quarter from Jul 1, 2026/.test(l)));
+  const o = src("client/src/components/TickerOutlookCard.tsx");
+  assert.match(o, /data-testid=\{`pivot-not-read-\$\{x\.family\}`\}/);
+  assert.match(o, /Levels not read: daily bars missing\./);
+});
+
+test("the pivot card's face is 40 words or fewer in every state", () => {
+  const codes = ["M-PP", "M-R3", "Q-R3", "Q-S1", "SMA200", "VN2", "callWall", "gammaFlip"];
+  const wide = "45-day set · 11:00 AM ET, Dec 23, 2026", buttons = "SPY SPX QQQ IWM", details = "Details";
+  let worst = 0;
+  for (const label of [null, ...codes]) for (const side of ["above", "below", "at"] as const) for (const notRead of [[], [{ family: "monthly", reason: "x" }, { family: "quarterly", reason: "x" }]] as any[]) for (const gammaWallsReason of [null, "x"]) {
+    const f = pivotFace({ levels: label ? [{ label, price: 7434.88, distPct: -0.38, side, tier: "magnet", confluence: 3, stackedWith: [] }] : [], patterns: [], notRead, gammaWallsReason });
+    const n = wordCount([PIVOT_TITLE, wide, buttons, f.read, f.notRead ?? "", f.pointer, details].join(" "));
+    worst = Math.max(worst, n); assert.ok(n <= 40, `${n}: ${f.read} ${f.notRead}`);
+  }
+  assert.ok(worst > 25, `the worst state is counted (${worst})`);
+});
+
+test("no size word on dollars: the figure, its share of its own chain's total, and whose options", () => {
+  assert.equal(hedgingSizeLine({ net: -22.2e9, gross: 2428e9, chain: "$SPX" }), "modelled hedging for a 1% move: -$22.20 billion, 0.9% of all calls and puts counted (S&P 500 options)");
+  assert.equal(hedgingSizeLine(null), "modelled hedging for a 1% move: not read");
+  assert.equal(hedgingSizeLine({ net: 0, gross: 0, chain: "SPY" }), "modelled hedging for a 1% move: not read");
+  const m = src("server/models.ts"), p = src("client/src/components/ModelsPanel.tsx");
+  assert.doesNotMatch(m, /"HIGH" \| "MODERATE"|> 5e9/);
+  assert.doesNotMatch(p, /"large"|"medium"|horizon\.confidence/);
+  assert.match(src("server/masterAlpha.ts"), /countOnSpy: true/);
+});
+
+test("the hand-set table's SPY dollar lines stay on 0DTE and Week, whose graded record was built with them; Month goes by the sign", () => {
+  const h = (horizon: string, gexTotal: number, zone: string, vannaM = 0, vixDeltaPts = 0): any => ({ horizon, spot: 7463, levels: [{ kind: "callWall", price: 7550 }, { kind: "putWall", price: 7300 }, { kind: "zeroGamma", price: 7400 }], vol: { vix: 16 }, levelSource: null,
+    audit: { spot: 7463, asOf: Math.floor(etWallToEpochMs("2026-12-22", 660) / 1000), gexTotal, gammaZone: zone, charmTightening: { rate: 1, chopFlag: false }, termStructureDoD: { vixDeltaPts }, vannaM, vannaBias: "positive", charmZero: null } });
+  const row = (...a: Parameters<typeof h>) => buildMMMatrix(h(...a), 21).currentRegime;
+  assert.deepEqual([row("daily", 9e8, "y+"), row("weekly", 9e8, "y+"), row("monthly", 9e8, "y+"), row("quarterly", -9e8, "y-")], ["NEUTRAL", "NEUTRAL", "LONG_GAMMA", "SHORT_GAMMA"]);
+  assert.deepEqual([row("weekly", 3e9, "y+", 90, 1.5), row("monthly", 3e9, "y+", 90, 1.5), row("monthly", 3e9, "y+", 90, 0.5)], ["LONG_GAMMA", "VANNA_DRIVEN", "LONG_GAMMA"]);
+  assert.equal(row("monthly", 3e9, "y?"), "NEUTRAL", "a total that was not read is no side");
 });
