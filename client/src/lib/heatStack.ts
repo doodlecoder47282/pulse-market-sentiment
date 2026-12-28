@@ -8,8 +8,8 @@
 //   - what "Copy for AI" says of a card that is hidden, collapsed, or inside a closed section;
 //   - the line a card shows when it is drawn off the Heatseeker tab.
 
-/** The Heatseeker tab's cards, in the order the tab always drew them. */
-export const HEAT_CARDS = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"] as const;
+/** The Heatseeker tab's cards, in the order the tab always drew them; the level odds stand under the strike map (H4). */
+export const HEAT_CARDS = ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"] as const;
 export type HeatCard = (typeof HEAT_CARDS)[number];
 
 /** The cards drawn from the tab's one map request (/api/heatseeker): with none of them drawn, it is not asked. */
@@ -41,6 +41,7 @@ export function heatSection(key: HeatSectionKey, ids: readonly string[]): { id: 
 export const HEAT_AI_CARDS: Record<HeatCard, string> = {
   "heat-header": "Map header (the price, the three levels and the four net totals)",
   "heat-grid": "Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike)",
+  "heat-odds": "Level odds (each level's distance, chance of a touch by the close, and record)",
   "heat-bands": "Level bands (weighted centres of gamma, volume, open interest and charm)",
   "depth-skew-flow": "Depth · Skew · Flow",
   "odte-tracker": "Live 0DTE tracker",

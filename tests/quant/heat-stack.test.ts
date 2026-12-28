@@ -14,7 +14,7 @@ const BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|tar
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 test("the Heatseeker cards are registered panels, in the tab's order, with the keys two of them already had", () => {
-  assert.deepEqual([...HEAT_CARDS], ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"]);
+  assert.deepEqual([...HEAT_CARDS], ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"]);
   for (const k of HEAT_CARDS) {
     const m = panelMeta(k);
     assert.ok(m, k);
@@ -74,10 +74,10 @@ test("sections: two cards share one More detail section while they sit together"
   assert.deepEqual(heatSection("live", ["odte-tracker"]), { id: "heat-live-odte-tracker", label: "the tracker" });
   assert.deepEqual(heatSection("live", ["depth-skew-flow"]), { id: "heat-live-depth-skew-flow", label: "depth, skew and flow" });
   assert.deepEqual(heatSection("profiles", ["heat-sticky"]), { id: "heat-profiles-heat-sticky", label: "sticky zones" });
-  // The stack draws the default as six blocks: three cards, the two sections, the path.
+  // The stack draws the default as seven blocks: four cards, the two sections, the path.
   const frames = [{ id: "heat-live", ids: HEAT_SECTIONS.live.cards }, { id: "heat-profiles", ids: HEAT_SECTIONS.profiles.cards }];
   const blocks = stackBlocks([...HEAT_CARDS], [], frames);
-  assert.deepEqual(blocks.map((b) => [b.frame, b.rows.flat().join("+")]), [[null, "heat-header"], [null, "heat-grid"], [null, "heat-bands"], ["heat-live", "depth-skew-flow+odte-tracker"], ["heat-profiles", "heat-profile+heat-sticky"], [null, "odte-forward"]]);
+  assert.deepEqual(blocks.map((b) => [b.frame, b.rows.flat().join("+")]), [[null, "heat-header"], [null, "heat-grid"], [null, "heat-odds"], [null, "heat-bands"], ["heat-live", "depth-skew-flow+odte-tracker"], ["heat-profiles", "heat-profile+heat-sticky"], [null, "odte-forward"]]);
   // A card moved between the two: each part of the section is its own block.
   const split = stackBlocks(["depth-skew-flow", "heat-grid", "odte-tracker"], [], frames);
   assert.deepEqual(split.map((b) => [b.frame, b.rows.flat().join("+")]), [["heat-live", "depth-skew-flow"], [null, "heat-grid"], ["heat-live", "odte-tracker"]]);

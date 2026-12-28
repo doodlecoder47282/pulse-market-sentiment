@@ -32,6 +32,8 @@ import { projectedClose } from "@shared/odteProjection";
 import { forwardFreshness } from "@shared/odteFreshness";
 import { etDate } from "@shared/exchangeCalendar";
 import { hourAxisLabels } from "@shared/chartLabels";
+import { ODDS_MIN_N, oddsLevelName as odteLevelName, oddsPct as pct } from "@shared/levelOdds";
+import { useHeatWhole } from "@/components/heatseeker/heatData";
 type BandKey = "p025" | "p10" | "p25" | "p50" | "p75" | "p90" | "p975";
 interface WienerBand { minute: number; et: string; q: Record<BandKey, number> }
 interface WienerLevel {
@@ -70,15 +72,11 @@ interface LedgerResp {
   wienerScorecard?: { days: number; minDays: number; tested: boolean; touch: { n: number; buckets: Calib[]; brier: number | null; brierBaseRate?: number | null }; close: { n: number; buckets: Calib[]; brier: number | null; brierBaseRate?: number | null } };
 }
 
-/** The four option levels by the one naming table; any other level keeps the server's label. */
-const KIND_NAME: Record<string, string> = { call_wall: levelCalcName("strongest-calming"), put_wall: levelCalcName("strongest-swing"), gamma_flip: levelCalcName("net-zero"), pin: levelCalcName("pin-near-price") };
-const odteLevelName = (l: { kind: string; label: string }) => KIND_NAME[l.kind] ?? l.label;
 const KIND_COLOR: Record<string, string> = {
   call_wall: "#7cf04b", put_wall: "#ff4d52", gamma_flip: "#a78bfa", pin: "#fbbf24",
   gex_peak: "#7c8ea8", prior_close: "#94a3b8", session_high: "#94a3b8", session_low: "#94a3b8",
   orb_high: "#c084fc", orb_low: "#c084fc", vwap: "#38bdf8",
 };
-const pct = (p: number) => (p >= 0.995 ? ">99%" : p <= 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
 // Minutes after midnight, New York, the normal way: 570 -> "9:30 AM".
 const hhmm = (m: number) => { const t = Math.round(m); const h = Math.floor(t / 60) % 24; return `${h % 12 === 0 ? 12 : h % 12}:${String(t % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const OPEN = 9 * 60 + 30;
@@ -148,7 +146,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
       : `Chain's own settle distribution not readable: ${ic?.reason ?? "no chain mids"}. Nothing is drawn in its place.`,
     !sc ? "Scorecard unavailable: the settle ledger did not answer."
       : sc.days === 0 ? `No scored days yet. Each session's morning map (the first map after the open) has its odds scored after the close; the odds stay untested until ${sc.minDays} days are scored.`
-      : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n > 0).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
+      : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n >= ODDS_MIN_N).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
   ]);
   const card: AiCardContext = {
     id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${fullDate(data.expiry)}`,
@@ -179,7 +177,9 @@ export default function OdteForward() {
   const [hoverMin, setHoverMin] = useState<number | null>(null);
   // The dealer-rule path is one of the three projected lines, so it is drawn unless switched off; it stays labelled a heuristic.
   const [showOverlay, setShowOverlay] = useState(true);
-  const [showLevels, setShowLevels] = useState(true);
+  // On the Heatseeker tab the odds have a card of their own under the strike map (LevelOddsCard), so here they start closed.
+  const whole = useHeatWhole();
+  const [showLevels, setShowLevels] = useState(!whole);
 
   const { data, isLoading, isError, isFetching, refetch, dataUpdatedAt } = useQuery<OdteResponse>({
     queryKey: ["/api/odte/forward"],

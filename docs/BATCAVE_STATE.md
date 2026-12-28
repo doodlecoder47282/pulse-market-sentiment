@@ -4230,3 +4230,14 @@ Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389
 - The sample's options are priced at their quotes' time; its open interest is held over weekends and holidays.
 - `tests/ux/level-agreement.mjs` is exact again and compares the map and the book on one chain (`pricedAtMs`).
 - Evidence: `tests/quant/one-pricing-clock.test.ts`. Measured on the sample chain, not read on live Schwab data.
+## 2026-12-28: Heatseeker and Workspace, Build H (PR #411, `feat/heat-workspace`)
+
+Built: H2, H4, H5, H7; the rest of R-W12, R-W15, R-W18 and R-W19. Rules and words: `shared/bandGroups.ts`,
+`shared/heatOverview.ts`, `shared/levelOdds.ts`, `shared/planBoard.ts`, `shared/bookLines.ts`. No level, odds or score
+changed. Tests: `tests/quant/heat-workspace.test.ts`. W8_REWORDED is empty again (#391 is on main).
+
+Evidence: the quant suite, and CI's phone checks of the tab and the boards (Parts C, H, W, W4, W7, W9) on `8ff5e355e`.
+
+Not verified: nothing was seen live. The site is down, so every figure looked at is the sample edition's.
+
+Next step: the owner's five choices in PR #411, then the merge is his.

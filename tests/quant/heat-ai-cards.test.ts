@@ -26,7 +26,7 @@ test("Depth · Skew · Flow: with a held reply on screen and a newer one fetched
   assert.equal(drawn.totalCallOI, 600);
   assert.equal(fig(copied, "Call OI"), "18K");
   assert.equal(fig(copied, "Put OI"), "21K");
-  assert.equal(fig(copied, "Spot"), "741.20");
+  assert.equal(fig(copied, "Price"), "741.20");
   assert.equal(fig(copied, "Net flow, $SPX 0DTE tracker ($, last poll)"), "260.0K");
   assert.match(copied.title, /Depth · SPY 0DTE/);
   assert.equal(copied.readAt, "12:30 PM ET");
@@ -40,7 +40,7 @@ test("the tracker: with a held snapshot drawn and a newer one fetched, Copy for 
   const live = { asOf: Date.parse("2026-12-14T17:30:00Z"), symbol: "$SPX", spot: 7412.5, expiry: "2026-12-14", dte: 0, tracked: [{ contractKey: "c", status: "active" as const }],
     contracts: [row("b", 7420, "put", 3, 7.5), row("c", 7410, "call", 6, -2.5, 900_000), row("d", 7415, "call", 4, 2.5)] };
   const card = trackerAiCard(live, { sizeMultiple: 5, side: "all", sort: { key: null, dir: "desc" } });
-  assert.equal(fig(card, "Spot"), "7412.50");
+  assert.equal(fig(card, "Price"), "7412.50");
   assert.equal(card.readAt, "12:30 PM ET");
   assert.deepEqual(card.figures!.slice(1).map((f) => f.label), ["7410C", "7415C", "7420P"], "nearest the price first, as the table");
   assert.match(card.read!, /^3 contracts tracked near the price; 1 at the ask at or over the flag size \(\$5\.0K notional\); 1 armed\.$/);
