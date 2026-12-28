@@ -618,6 +618,10 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   assert.equal(lock.line, "Models Today view: Ceiling (Session set, $SPX) is 6975 on the tab and 7000 in the book: two reads (the tab read 10:00 AM ET, Dec 21, 2026, the book 3:10 PM ET, Dec 21, 2026)");
   // One side names a level and the other does not, at one read time.
   const b2 = { ...b, sets: b.sets.map((s) => (s.set === "session" ? { ...s, levels: s.levels.filter((l) => l.calc !== "net-calming-below") } : s)) };
+  // The sample scan lets the turning point alone drift 0.05 between two replies of one chain; a strike never.
+  assert.equal(compareToBook(b, t(7000.011, T), 0.05).fault, false);
+  assert.equal(compareToBook(b, t(7000.06, T), 0.05).fault, true);
+  assert.equal(compareToBook(b, t(7000.011, T)).fault, true);
   assert.deepEqual([compareToBook(b2, t(6950, T, "net-calming-below")).verdict, compareToBook(b2, t(6950, T, "net-calming-below")).fault], ["not_in_book", true]);
   assert.deepEqual([compareToBook(b, t(null, T)).verdict, compareToBook(b, t(null, T)).fault], ["not_on_tab", true]);
   assert.equal(compareToBook(b2, t(null, T, "net-calming-below")).verdict, "same");
