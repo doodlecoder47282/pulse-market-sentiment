@@ -3,12 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { heldBuild } from "../../server/heldBuild";
+import { gatherInputs, heldPlans } from "../../server/gamePlan";
 import { keptRead } from "../../shared/keptRead";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { FIXTURE_STATES, fixtureDate, openingFixture } from "../../shared/openingReadFixture";
 import { faceText as openingText, openingFace } from "../../shared/openingRead";
 import { GAME_PLAN_FIXTURE_STATES, gamePlanFixture } from "../../shared/gamePlanFixture";
-import { faceText as planText, gamePlanFace } from "../../shared/gamePlan";
+import { buildGamePlan, faceText as planText, gamePlanFace } from "../../shared/gamePlan";
 
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const NOW = Date.parse("2026-12-28T00:00:00Z"); // 7:00 PM ET on December 27, 2026
@@ -16,7 +17,7 @@ const NOW = Date.parse("2026-12-28T00:00:00Z"); // 7:00 PM ET on December 27, 20
 test("a build longer than the hold is held from its finish, and overlapping requests share it", async () => {
   let now = 0, builds = 0;
   let finish: (v: string) => void = () => {};
-  const get = heldBuild<string, string>(60_000, () => now);
+  const get = heldBuild<string, string>({ holdMs: 60_000, deadlineMs: 120_000, clock: () => now });
   const build = () => { builds++; return new Promise<string>((r) => { finish = r; }); };
   const a = get("daily", build);
   now = 40_000;
@@ -28,16 +29,48 @@ test("a build longer than the hold is held from its finish, and overlapping requ
   assert.equal(await get("daily", build), "plan");
   assert.equal(builds, 1);
   now = 130_000;
-  void get("daily", build);
+  const c = get("daily", build);
   assert.equal(builds, 2);
+  finish("plan 2");
+  assert.equal(await c, "plan 2");
 });
 
 test("a failed build is not held, and each view has its own", async () => {
-  const get = heldBuild<string, string>(60_000, () => 0);
+  const get = heldBuild<string, string>({ holdMs: 60_000, deadlineMs: 120_000, clock: () => 0 });
   await assert.rejects(get("daily", async () => { throw new Error("no chain"); }), /no chain/);
   assert.equal(await get("daily", async () => "ok"), "ok");
   assert.equal(await get("weekly", async () => "week"), "week");
-  assert.match(src("server/gamePlan.ts"), /heldBuild<PlanView, GamePlan>\(PLAN_CACHE_MS\)/);
+});
+
+test("a build that never ends is given up at the deadline, and its late result does not replace a newer one", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const get = heldBuild<string, string>({ holdMs: 60_000, deadlineMs: 120_000, clock: () => 0 });
+  let late: (v: string) => void = () => {};
+  const stuck = () => new Promise<string>((r) => { late = r; });
+  const a = get("daily", stuck), b = get("daily", stuck);
+  const ended = Promise.allSettled([a, b]);
+  t.mock.timers.tick(119_999);
+  let builds = 0;
+  assert.equal(get("daily", async () => { builds++; return "x"; }), a, "still shared until the deadline");
+  assert.equal(builds, 0);
+  t.mock.timers.tick(1);
+  for (const r of await ended) { assert.equal(r.status, "rejected"); assert.match(String((r as PromiseRejectedResult).reason), /did not finish in 120 seconds/); }
+  assert.equal(await get("daily", async () => "new"), "new");
+  late("old");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(await get("daily", async () => "built again"), "new");
+});
+
+test("a Game plan that was not read is not held; a good one is", async () => {
+  const none = async () => { throw new Error("no chain"); };
+  const deps = { models: none, opening: none, fractal: none, record: none, heat: none, audit: none, timing: async () => null } as any;
+  const notRead = buildGamePlan(await gatherInputs("daily", NOW, deps));
+  assert.equal(notRead.state, "not_read", "every read failing gives a not_read plan, not an error");
+  const good = gamePlanFixture("daily", "ok");
+  const get = heldPlans({ clock: () => 0 });
+  assert.equal((await get("daily", async () => notRead)).state, "not_read");
+  assert.equal(await get("daily", async () => good), good, "asked again at once");
+  assert.equal(await get("daily", async () => notRead), good, "the good plan is held");
 });
 
 test("kept data says the update failed, the time of the data shown, and the reason", () => {
