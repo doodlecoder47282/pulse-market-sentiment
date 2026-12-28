@@ -22,7 +22,7 @@
 import DefineLevel from "@/components/DefineLevel";
 import { etClock, etDate } from "@shared/exchangeCalendar";
 import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelMeans, modelLevelTag, modelLevelTagFor, modelOwnWindowWords, modelSetGroups, modelWallWord } from "@shared/modelLevelWords";
-import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
+import { levelCalcName, levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
 import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
@@ -77,6 +77,8 @@ import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
+import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decaySlopeWords, hedgingWords, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, sinceLastSessionWords, vixTermWords, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
+import { fullDate } from "@shared/fullDate";
 
 import { livePoll } from "@/lib/pollInterval";
 import { FLIP_DISTANCE_STRONG_EM, dexSlopeSignFromAudit, flipDistanceText } from "@shared/gammaRegime";
@@ -119,13 +121,13 @@ interface ModelPath {
 }
 
 const DEX_SLOPE_TIP =
-  "Whether the model's dealer delta rises or falls as the price rises, at the current price. A sign only: it has no magnitude and it is not a flow measure.";
+  "Whether the position the model gives dealers grows or shrinks as the price rises, at the current price. A sign only: it has no magnitude and it is not a flow measure.";
 
 /** Small secondary fact: the sign of the DEX slope, in words. Never a number, never bullish / bearish. */
 function DexSlopeFact({ a }: { a: ModelAudit }) {
   return (
     <span className="text-muted-foreground" title={DEX_SLOPE_TIP} data-testid="text-dex-slope-sign">
-      slope of dealer delta at the price: {dexSlopeSignFromAudit(a)}
+      As the price rises, dealers' modelled position: {positionSlopeWords(dexSlopeSignFromAudit(a))}
     </span>
   );
 }
@@ -139,7 +141,7 @@ function FlipDistanceFact({ a }: { a: ModelAudit }) {
       title={`The regime reads strong at ${FLIP_DISTANCE_STRONG_EM} or more 1-day expected moves from the turning point and weak when closer or when the distance is not available. The ${FLIP_DISTANCE_STRONG_EM} line is hand-set, not fit to outcomes.`}
       data-testid="text-flip-distance"
     >
-      FLIP DIST: <span className={known ? "text-amber-400" : "text-muted-foreground"}>{flipDistanceText(d)}</span>
+      Distance: <span className={known ? "text-amber-400" : "text-muted-foreground"}>{flipDistanceText(d)}</span>
       {known && <span className="text-muted-foreground"> ({Math.abs(d as number) >= FLIP_DISTANCE_STRONG_EM ? "strong" : "weak"} side of the {FLIP_DISTANCE_STRONG_EM} line)</span>}
     </span>
   );
@@ -551,7 +553,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       <div className="mb-1"><LevelSetChips groups={viewSetGroups(horizon)} replyAtMs={horizon.audit.asOf != null ? horizon.audit.asOf * 1000 : null} expiry={horizon.levelSource?.expiry ?? null} nameOnly testId="models-rail-set-chip" /></div>
 
       {/* Upside */}
-      <RailDivider label="resistance" />
+      <RailDivider label="above the price" />
       <RailRow label={modelLevelTagFor("callWall", horizon.levelSource)} value={pFmt(callWall?.price)} sub={distPct(callWall?.price)} color={COLORS.bear} backtestKind="callWall" backtestHorizon={horizon.horizon as BacktestHorizon} />
       {upVomma && <RailRow label={modelLevelTag("upperVomma")} value={pFmt(upVomma?.price)} sub={distPct(upVomma?.price)} color={COLORS.bear} />}
       {/* The first row is this level; a second row at the same price was a duplicate. */}
@@ -565,7 +567,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       <RailRow label={zoneLabel(dzLow, dzHigh)} value={dzStr} color={COLORS.dz} highlight />
       {zeroGamma && <RailRow label={modelLevelTag("zeroGamma")} value={pFmt(zeroGamma.price)} sub={distPct(zeroGamma.price)} color={COLORS.zeroGamma} backtestKind="zeroGamma" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {charmPocketLow && <RailRow label={levelCalcTag("model-decay-pull")} value={charmPocketStr} color={COLORS.charm} />}
-      {domMag && <RailRow label={modelLevelTag("dominantMag")} value={pFmt(domMag.price)} sub={domMag.gex != null ? `${(domMag.gex/1e6).toFixed(1)}M` : undefined} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {domMag && <RailRow label={modelLevelTag("dominantMag")} value={pFmt(domMag.price)} sub={distPct(domMag.price)} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {a.mainPivot && <RailRow label="MAIN PIVOT" value={fmtK(a.mainPivot)} sub={distPct(a.mainPivot)} color={COLORS.amber} />}
 
       {/* Scenario projections */}
@@ -577,18 +579,17 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       <RailRow label={ro.bear.label} value={ro.bear.rangeText} sub={touchOddsText(horizon, "bear")} color={COLORS.bear} />
 
       {/* Downside */}
-      <RailDivider label="support" />
+      <RailDivider label="below the price" />
       {dnPivot  && <RailRow label={modelLevelTag("downsidePivot")} value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {putWall  && <RailRow label={modelLevelTagFor("putWall", horizon.levelSource)} value={pFmt(putWall.price)} sub={putWall.gex != null ? `${(Math.abs(putWall.gex)/1e6).toFixed(1)}M GEX` : undefined} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {putWall  && <RailRow label={modelLevelTagFor("putWall", horizon.levelSource)} value={pFmt(putWall.price)} sub={distPct(putWall.price)} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {loVomma  && <RailRow label={modelLevelTag("lowerVomma")} value={pFmt(loVomma.price)} sub={distPct(loVomma.price)} color={COLORS.negGamma} />}
       {extVac   && <RailRow label={modelLevelTag("extremeVac")} value={pFmt(extVac.price)} sub={distPct(extVac.price)} color={COLORS.bear} backtestKind="extremeVac" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {zomma    && <RailRow label={modelLevelTag("zommaBridge")} value={pFmt(zomma.price)} sub={distPct(zomma.price)} color={COLORS.dz} />}
       {byKind("mopexMaxPain") && <RailRow label={modelLevelTag("mopexMaxPain")} value={pFmt(byKind("mopexMaxPain")?.price)} color={COLORS.amber} backtestKind="mopexMaxPain" backtestHorizon={horizon.horizon as BacktestHorizon} />}
 
       <div className="mt-2 text-[11px] text-muted-foreground leading-tight [column-span:all]">
-        Red = resistance · Green = support<br />
-        Cyan = pivot/data · Yellow = turning point to time-decay flip<br />
-        Above the turning point hedging calms moves · below it hedging adds to them
+        Red: above the price. Green: below it. Yellow: turning point to time-decay flip.<br />
+        Above the turning point hedging calms moves; below it hedging adds to them.
       </div>
     </div>
   );
@@ -608,7 +609,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
   const zg = horizon.levels.find(l => l.kind === "zeroGamma")?.price;
   const zgDist = zg != null ? (zg - spot).toFixed(1) : null;
   const zgDistStr = zgDist != null
-    ? `${Math.abs(parseFloat(zgDist))} pt ${parseFloat(zgDist) >= 0 ? "above" : "below"} spot`
+    ? `${Math.abs(parseFloat(zgDist))} pt ${parseFloat(zgDist) >= 0 ? "above" : "below"} the price`
     : null;
 
   // Double zero zone text
@@ -619,11 +620,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
     : (zg != null ? `${fmtK(zg)}` : "—");
   // Both bounds are needed to place spot against the zone; with no charm zero there is no zone, and the line
   // used to read as a knife edge whatever the distance to the flip. The gamma sign comes from the audit's zone.
-  const zoneSign = a.gammaZone === "y+" ? "model gamma positive" : a.gammaZone === "y-" ? "model gamma negative" : "gamma sign unknown";
+  const zoneSign = a.gammaZone === "y+" ? hedgingWords("y+") : a.gammaZone === "y-" ? hedgingWords("y-") : hedgingWords(null);
   const aboveDz = dzLow == null || dzHigh == null ? `NO TIME-DECAY FLIP FOUND, so there is no zone to be inside or outside · ${zoneSign}`
-    : spot > dzHigh ? `SPOT ABOVE THE ZONE · ${zoneSign}`
-    : spot < dzLow ? `SPOT BELOW THE ZONE · ${zoneSign}`
-    : `SPOT INSIDE THE ZONE · ${zoneSign}`;
+    : spot > dzHigh ? `the price is above it · ${zoneSign}`
+    : spot < dzLow ? `the price is below it · ${zoneSign}`
+    : `the price is inside it · ${zoneSign}`;
 
   return (
     <div
@@ -632,7 +633,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
     >
       {/* Line 1: live stats */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className="font-bold text-foreground">SPOT {spotStr}</span>
+        <span className="font-bold text-foreground">Price {spotStr}</span>
         <span>|</span>
         <span>{horizon.spotAnchorDate}</span>
         <span>|</span>
@@ -682,13 +683,13 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>|</span>
         <span>
           <DexSlopeFact a={a} />
-          {a.dfiFlipped && <span className="ml-1 text-yellow-400" title="spot is within 0.3% of the charm zero">(NEAR TIME-DECAY FLIP)</span>}
+          {a.dfiFlipped && <span className="ml-1 text-yellow-400" title="the price is within 0.3% of the level where the model's time-decay pull changes side">near the time-decay flip</span>}
         </span>
         <span>|</span>
         <span>
-          <span title="The model's sum of vanna x open interest x 100 x price x 0.01 over its window, dealer-signed (calls +, puts -). A model figure, not a flow measure.">Change in dealer delta per 1 point of implied volatility (model):</span>{" "}
+          <span title="A model figure from open interest, not a flow measure: how much stock dealers would need to trade.">If implied volatility rises one point, dealers' modelled position changes by</span>{" "}
           <span className={a.vannaM >= 0 ? "text-cyan-400" : "text-red-400"}>
-            {a.vannaM >= 0 ? "+" : "-"}${Math.abs(a.vannaM).toFixed(1)}M
+            {signedDollars(a.vannaM, "M")}
           </span>
         </span>
       </div>
@@ -698,20 +699,18 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>
           {/* One figure, once (it was printed twice under two names). With shared levels the side of the turning
               point is the map's; this is the model's own sum over its window, so it carries no side colour then. */}
-          Dealer net gamma (model, all expiries in its window):{" "}
+          If the price moves 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
-            {a.gexTotal >= 0 ? "+" : "-"}${(Math.abs(a.gexTotal) / 1e6).toFixed(1)}M change in dealer delta per 1% move
-          </span>
+            {signedDollars(a.gexTotal / 1e6, "M")}
+          </span>{" "}(every expiry in this view)
         </span>
         <span>|</span>
         <span>
-          Dealer net delta in dollars (model): <span className="text-cyan-400">{Number.isFinite(a.dex) ? `${a.dex >= 0 ? "+" : "-"}$${Math.abs(a.dex).toFixed(2)}B` : "—"}</span>
+          Dealers' modelled position now: <span className="text-cyan-400">{signedDollars(a.dex, "B")}</span>
         </span>
         <span>|</span>
         <span>
-          Change in dealer delta from one day passing: <span className="text-cyan-400">
-            {a.charmPerDay >= 0 ? "+" : "-"}${Math.abs(a.charmPerDay).toFixed(2)}B
-          </span>
+          One day passing changes it by <span className="text-cyan-400">{signedDollars(a.charmPerDay, "B")}</span>
         </span>
       </div>
 
@@ -728,7 +727,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/20 pt-0.5">
           {a.charmZeros && a.charmZeros.length > 0 && (
             <span>
-              <span title="Prices within 3% of the current price where the model's change in dealer delta from time passing crosses zero.">{levelCalcTag("model-time-decay-flip")} LEVELS:</span>{" "}
+              <span title="Prices within 3% of the current price where the model's time-decay pull changes side.">Every {levelCalcWord("model-time-decay-flip")}:</span>{" "}
               <span className="text-purple-400">
                 {a.charmZeros.map((x) => fmtK(x)).join(" / ")}
               </span>
@@ -737,17 +736,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
           {a.charmZeros && a.charmZeros.length > 0 && a.charmTightening && <span>|</span>}
           {a.charmTightening && (
             <span>
-              SLOPE:{" "}
-              <span className={
-                a.charmTightening.label === "DECEL" ? "text-amber-400 font-semibold" :
-                a.charmTightening.label === "EXPANDING" ? "text-cyan-400" :
-                "text-muted-foreground"
-              }>
-                {a.charmTightening.label} {a.charmTightening.rate.toFixed(2)}
-              </span>
-              {a.charmTightening.chopFlag && (
-                <span className="ml-1 text-amber-400 font-semibold">• CHOP RISK</span>
-              )}
+              Time-decay pull: <span className={a.charmTightening.label === "DECEL" ? "text-amber-400" : "text-foreground"}>{decaySlopeWords(a.charmTightening.label, a.charmTightening.rate)}</span>
+              {a.charmTightening.chopFlag && <span className="ml-1 text-amber-400">· the model marks this as choppy</span>}
             </span>
           )}
         </div>
@@ -757,11 +747,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/30 pt-0.5">
         {probs ? (
           <>
-            <span className="text-green-400">UPPER {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
+            <span className="text-green-400">Upper {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close at {fmtK(a.scenarioTargets.bull)} or above</span> : null}</span>
             <span>·</span>
-            <span className="text-cyan-400">BASE {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
+            <span className="text-cyan-400">Middle {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
             <span>·</span>
-            <span className="text-red-400">LOWER {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
+            <span className="text-red-400">Lower {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close at {fmtK(a.scenarioTargets.bear)} or below</span> : null}</span>
             <span className="text-muted-foreground">({scenarioSourceLabel(a.scenarioProbSource)})</span>
           </>
         ) : <span className="text-muted-foreground">Odds not read: {odds.why}</span>}
@@ -770,14 +760,14 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
           <>
             <span>|</span>
             <span>
-              EM (expected move to {a.expectedMove.horizon && a.expectedMove.horizon !== "daily" ? `the ${a.expectedMove.horizon} close` : "the close"}) ±{a.expectedMove.oneSigma.toFixed(1)} ({a.expectedMove.source === "0dte-straddle" ? "0DTE straddle" : a.expectedMove.source === "implied-atm" ? `options-implied${a.expectedMove.expiry ? `, ${a.expectedMove.expiry} expiry` : ""}` : a.expectedMove.source === "vix-scaled" ? "VIX fallback" : "fixed fallback"})
+              Expected move to {a.expectedMove.horizon && a.expectedMove.horizon !== "daily" ? `the ${a.expectedMove.horizon} close` : "the close"}: ±{a.expectedMove.oneSigma.toFixed(1)} ({a.expectedMove.source === "0dte-straddle" ? "today's option prices" : a.expectedMove.source === "implied-atm" ? `option prices${a.expectedMove.expiry ? `, ${fullDate(a.expectedMove.expiry)} expiry` : ""}` : a.expectedMove.source === "vix-scaled" ? "the VIX, option prices not read" : "a fixed figure, option prices not read"})
             </span>
           </>
         )}
         <span>|</span>
-        <span>PATH: <span className="text-foreground">{a.path}</span></span>
+        <span>Rule of thumb, hand-set: <span className="text-foreground">{modelRulePath(a.path)}</span></span>
         <span>|</span>
-        <span>γ {a.gammaZone} {a.gammaZoneLabel}</span>
+        <span>{hedgingWords(a.gammaZone)} (model)</span>
       </div>
       {/* What the odds are, in plain words; the technical note is one tap away (owner, 2026-12-07). */}
       {(() => {
@@ -818,7 +808,7 @@ function touchOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefin
 }
 
 function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
-  return src === "risk-neutral-implied" ? "risk-neutral, options-implied" : "heuristic, hand-set";
+  return src === "risk-neutral-implied" ? "priced by options" : "hand-set, not priced";
 }
 
 function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
@@ -846,7 +836,7 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
   return (
     <div className="space-y-0.5 border-t border-border/40 pt-2 font-mono text-[11px]">
       <div className="text-[11px] uppercase tracking-widest text-muted-foreground" title={(probs && a.scenarioProbNote) || undefined}>
-        Scenario projections · {probs ? scenarioSourceLabel(a.scenarioProbSource) : "odds not read"}
+        Where the three paths end · {probs ? scenarioSourceLabel(a.scenarioProbSource) : "odds not read"}
       </div>
       {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
       {/* From 1920 px the three paths sit side by side, one column each (they ran as one thin column at the card's left). */}
@@ -865,15 +855,6 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── MM Probability Matrix — 5×5 regime × zone heatmap ─────────────────────
 
-const REGIME_LABEL: Record<MMRegime, string> = {
-  LONG_GAMMA:   "dealers hedge against moves · long gamma",
-  NEUTRAL:      "NEUTRAL",
-  SHORT_GAMMA:  "dealers hedge with moves · short gamma",
-  // server/mmMatrix.ts: VANNA_DRIVEN = VIX moved more than a point on the day and vanna exposure is material;
-  // CHARM_DRIVEN = Thursday or Friday (days to Friday <= 1) and the time-decay tightening flag set. Hand-set rules.
-  VANNA_DRIVEN: "volatility-led · VIX moved a point or more since the last session, and the model's volatility sensitivity is over $100M",
-  CHARM_DRIVEN: "time-decay-led · Thursday or Friday, with time-decay tightening near the price",
-};
 /** The five price zones, in the view's own level names (a call wall is not called a ceiling: shared/levelPlainName.ts). */
 const zoneLabels = (source: ModelHorizon["levelSource"]): Record<MMZone, string> => {
   const up = modelWallWord("callWall", source), down = modelWallWord("putWall", source), turn = levelCalcWord("net-zero");
@@ -886,14 +867,6 @@ const ACTION_COLOR: Record<DealerAction, string> = {
   pin:        "#06b6d4",
   capitulate: "#7f1d1d",
 };
-const ACTION_LABEL: Record<DealerAction, string> = {
-  defend:     "DEFEND",
-  accelerate: "CHASE",
-  fade:       "FADE",
-  pin:        "PIN",
-  capitulate: "STEP OUT",
-};
-
 function cellBg(c: MMCell): string {
   // Color by bias direction + intensity. Green/red for directional, cyan for pin-heavy.
   const pinDominant = c.pPin >= Math.max(c.pUp, c.pDown);
@@ -912,26 +885,27 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
 
   const byKey = new Map<string, MMCell>();
   for (const c of mm.cells) byKey.set(`${c.regime}:${c.zone}`, c);
+  const here = byKey.get(`${mm.currentRegime}:${mm.currentZone}`) ?? null;
 
   return (
     <div className="mt-3 border-t border-border/40 pt-2">
       <PlainRead read={READ_MM_MATRIX} testId="mm-matrix-plain" className="mb-2" />
       <div className="flex items-baseline justify-between mb-1.5">
         <div className="text-[11px] uppercase tracking-widest text-muted-foreground font-mono">
-          Market-maker matrix · hand-set priors (not fit to outcomes)
+          Rule-of-thumb table, set by hand
           <div className="mt-0.5 normal-case tracking-normal text-[10px] text-muted-foreground/80" data-testid="mm-matrix-note">
-            {mm.probabilityNote ?? "Hand-set priors tilted by live context; not fit to logged outcomes."}
+            Not fitted to, or tested against, what happened.
           </div>
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
-          <span className="text-amber-400">YOU ARE HERE:</span> {REGIME_LABEL[mm.currentRegime]} · {zoneWords[mm.currentZone]}
+          <span className="text-amber-400">Now:</span> {matrixHere(mm.currentRegime, zoneWords[mm.currentZone])}
         </div>
       </div>
 
       {/* The read, where the model places the price and the summary line stay in view; the table itself (721 px,
           a hand-set rule-of-thumb grid) opens on request. */}
       <details data-testid="mm-matrix-details">
-      <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-mono text-[11px] text-muted-foreground underline underline-offset-2 lg:min-h-[28px]">Show the full hand-set table</summary>
+      <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-mono text-[11px] text-muted-foreground underline underline-offset-2 lg:min-h-[28px]">Show the whole table</summary>
       <div className="hscroll-contain">
         <table className="font-mono text-[11px] border-separate" style={{ borderSpacing: 2 }} data-testid="mm-matrix">
           <thead>
@@ -948,14 +922,14 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
             {mm.regimes.map((r) => (
               <tr key={r}>
                 <td className="p-1 text-right text-muted-foreground/80 font-semibold uppercase tracking-wider">
-                  {REGIME_LABEL[r]}
+                  {MATRIX_ROW[r].name}
                 </td>
                 {mm.zones.map((z) => {
                   const c = byKey.get(`${r}:${z}`);
                   if (!c) return <td key={z} />;
                   const isCurrent = r === mm.currentRegime && z === mm.currentZone;
                   return (
-                    <td key={z} className="p-0" style={{ width: 80 }}>
+                    <td key={z} className="p-0" style={{ width: 132 }}>
                       <UITooltip>
                         <TooltipTrigger asChild>
                           <div
@@ -964,22 +938,23 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
                           >
                             <div className="flex items-center justify-between">
                               <span className="font-bold" style={{ color: ACTION_COLOR[c.action] }}>
-                                {ACTION_LABEL[c.action]}
+                                {MATRIX_ACTION[c.action]}
                               </span>
                               <span className="text-foreground/80 text-[11px]">{c.magnitude != null ? `±${c.magnitude}` : "—"}</span>
                             </div>
                             <div className="mt-0.5 flex items-center gap-1 text-[11px]">
-                              <span className="text-green-300">↑{c.pUp}</span>
-                              <span className="text-cyan-300">·{c.pPin}</span>
-                              <span className="text-red-300">↓{c.pDown}</span>
+                              <span className="text-green-300">up {c.pUp}</span>
+                              <span className="text-cyan-300">near {c.pPin}</span>
+                              <span className="text-red-300">down {c.pDown}</span>
                             </div>
                           </div>
                         </TooltipTrigger>
                         <TooltipContent side="top" className="font-mono text-[11px] max-w-xs">
-                          <div className="font-semibold mb-1">{REGIME_LABEL[r]} · {zoneWords[z]}</div>
-                          <div>Action: <span style={{ color: ACTION_COLOR[c.action] }}>{ACTION_LABEL[c.action]}</span></div>
-                          <div>P(up): {c.pUp}% · P(pin): {c.pPin}% · P(down): {c.pDown}%</div>
-                          <div>Expected move (model): {c.magnitude != null ? `±${c.magnitude}pt` : "not computed (VIX missing)"}</div>
+                          <div className="font-semibold mb-1">{MATRIX_ROW[r].name}, price {zoneWords[z]}</div>
+                          <div>Hedging: <span style={{ color: ACTION_COLOR[c.action] }}>{MATRIX_ACTION[c.action]}</span></div>
+                          <div>{MATRIX_ROW[r].means}</div>
+                          <div>Hand-set weights, out of 100: up {c.pUp}, near this price {c.pPin}, down {c.pDown}</div>
+                          <div>Typical move by the model: {c.magnitude != null ? `±${c.magnitude} points` : "not worked out, VIX not read"}</div>
                         </TooltipContent>
                       </UITooltip>
                     </td>
@@ -993,9 +968,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
       </details>
 
       <div className="mt-1.5 space-y-0.5 font-mono text-[11px] leading-tight">
-        <div className="text-muted-foreground"><span className="text-amber-400">Regime:</span> {mm.notes.regime}</div>
-        <div className="text-muted-foreground"><span className="text-amber-400">Zone:</span> {mm.notes.zone}</div>
-        <div className="text-foreground/90 font-semibold">→ {mm.notes.summary}</div>
+        {here && <div className="text-foreground/90" data-testid="mm-matrix-summary">{matrixSummary(here)}</div>}
       </div>
     </div>
   );
@@ -1264,11 +1237,10 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
   const byKind = (k: string) => levels.find(l => l.kind === k);
 
   const rows: Row[] = [];
-  const push = (kind: string, name: string, color: string, subKey?: "gex") => {
+  const push = (kind: string, name: string, color: string) => {
     const lv = byKind(kind);
     if (!lv) return;
-    const sub = subKey === "gex" && lv.gex != null ? `${(Math.abs(lv.gex)/1e6).toFixed(1)}M GEX` : undefined;
-    rows.push({ kind, name, price: lv.price, color, sub });
+    rows.push({ kind, name, price: lv.price, color });
   };
 
   // Include all key reference levels — directional pivots, walls, vol-structure anchors.
@@ -1276,7 +1248,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
   // having to cross-reference the chart.
   push("t2Up", modelLevelTag("t2Up"), "#ef4444");
   push("t1Up", modelLevelTag("t1Up"), "#f87171");
-  push("callWall", modelLevelTagFor("callWall", horizon.levelSource), "#dc2626", "gex");
+  push("callWall", modelLevelTagFor("callWall", horizon.levelSource), "#dc2626");
   push("upsidePivot", modelLevelTag("upsidePivot"), "#a855f7");
   push("strongMag", modelLevelTag("strongMag"), "#0ea5e9");
   push("vannaFlip", modelLevelTag("vannaFlip"), "#06b6d4");
@@ -1287,7 +1259,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
   push("dominantMag", modelLevelTag("dominantMag"), "#eab308");
   push("lowerVomma", modelLevelTag("lowerVomma"), "#f97316");
   push("negGammaEntry", modelLevelTag("negGammaEntry"), "#fb7185");
-  push("putWall", modelLevelTagFor("putWall", horizon.levelSource), "#16a34a", "gex");
+  push("putWall", modelLevelTagFor("putWall", horizon.levelSource), "#16a34a");
   push("downsidePivot", modelLevelTag("downsidePivot"), "#a855f7");
   push("t1Down", modelLevelTag("t1Down"), "#4ade80");
   push("t2Down", modelLevelTag("t2Down"), "#22c55e");
@@ -1354,7 +1326,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
         </span>
         <span className="text-border/60">·</span>
         <span className="text-amber-400">
-          Between floor and ceiling {zgPrice && callWallPrice && putWallPrice
+          {betweenWords(modelWallWord("putWall", horizon.levelSource), modelWallWord("callWall", horizon.levelSource))} {zgPrice && callWallPrice && putWallPrice
             ? `${fmtK(putWallPrice)}–${fmtK(callWallPrice)} (turning point ${fmtK(zgPrice)})`
             : "—"}
         </span>
@@ -1370,23 +1342,24 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-amber-400/80 w-16">Spot</span>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-amber-400/80 w-16">Now</span>
         <div className="inline-flex items-center gap-1.5 rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[11px]">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
-          <span className="font-bold text-amber-300">SPOT {fmtK(spot)}</span>
+          <span className="font-bold text-amber-300">Price {fmtK(spot)}</span>
         </div>
         {a.charmZero != null && (
           <div className="inline-flex items-center gap-1.5 rounded border border-purple-500/40 bg-purple-500/5 px-1.5 py-0.5 font-mono text-[11px]">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-purple-400" />
-            <span className="text-purple-300/80 uppercase tracking-wide">Charm 0</span>
+            <span className="text-purple-300/80 tracking-wide">{levelCalcName("model-time-decay-flip")}</span>
             <span className="font-semibold text-purple-200">{fmtK(a.charmZero)}</span>
             <span className="text-purple-400/60">{distPct(a.charmZero)}</span>
           </div>
         )}
-        {a.charmZeros && a.charmZeros.length > 0 && a.charmZeros.map((cz, i) => (
+        {/* Any other price where the time-decay pull changes side; the first one is the chip above. */}
+        {(a.charmZeros ?? []).filter((cz) => a.charmZero == null || Math.abs(cz - a.charmZero) > 0.5).map((cz, i) => (
           <div key={`cz-${i}`} className="inline-flex items-center gap-1.5 rounded border border-purple-500/30 bg-purple-500/5 px-1.5 py-0.5 font-mono text-[11px]">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-purple-400/70" />
-            <span className="text-purple-300/70 uppercase tracking-wide">Charm·0</span>
+            <span className="text-purple-300/70 tracking-wide">Another {levelCalcWord("model-time-decay-flip")}</span>
             <span className="font-semibold text-purple-200/90">{fmtK(cz)}</span>
           </div>
         ))}
@@ -1659,34 +1632,20 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
     return "#64748b";
   };
 
-  const driftDirLabel = traj.drivers.totalDriftPerWeek > 0.0005
-    ? "UPWARD TILT"
-    : traj.drivers.totalDriftPerWeek < -0.0005
-      ? "DOWNWARD TILT"
-      : "NEUTRAL";
-  const driftDirColor = traj.drivers.totalDriftPerWeek > 0.0005
-    ? "text-green-400"
-    : traj.drivers.totalDriftPerWeek < -0.0005
-      ? "text-red-400"
-      : "text-muted-foreground";
-
   const TooltipFmt = ({ active, payload, label }: any) => {
     if (!active || !payload || !payload.length) return null;
     const row = payload[0]?.payload;
     if (!row) return null;
     return (
       <div className="rounded border border-amber-500/40 bg-black/95 px-3 py-2 font-mono text-[11px] shadow-lg">
-        <div className="font-bold text-amber-400 mb-1">{label} · <span className="text-muted-foreground">{row.date}</span></div>
-        <div className="text-yellow-400">84% MARK {fmtPrice(row.bull)}</div>
-        <div className="text-foreground">MIDDLE {fmtPrice(row.base)}</div>
-        <div className="text-red-400">16% MARK {fmtPrice(row.bear)}</div>
+        <div className="font-bold text-amber-400 mb-1">{row.sigma > 0 ? `Week ${String(label).replace(/\D/g, "")}` : "Now"} · <span className="text-muted-foreground">{/^\d{4}-/.test(row.date) ? fullDate(row.date) : row.date}</span></div>
+        <div className="text-yellow-400">{WEEKS_LINES.upper} {fmtPrice(row.bull)}</div>
+        <div className="text-foreground">{WEEKS_LINES.middle} {fmtPrice(row.base)}</div>
+        <div className="text-red-400">{WEEKS_LINES.lower} {fmtPrice(row.bear)}</div>
         {row.sigma > 0 && (
           <div className="mt-1 text-[11px] text-muted-foreground">
-            ±1σ ±{fmtPrice(row.sigma)} · cum drift {(row.drift * 100).toFixed(2)}%
+            One typical move by then: ±{fmtPrice(row.sigma)}
           </div>
-        )}
-        {row.segment && (
-          <div className="text-[11px] text-cyan-400/70">σ source: {row.segment}</div>
         )}
         {row.events && (
           <div className="mt-1 inline-block rounded border border-amber-500/50 bg-amber-500/10 px-1 text-[11px] font-bold text-amber-400">
@@ -1702,19 +1661,8 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
       className="border-t border-amber-500/30 bg-black/40 p-3"
       data-testid="weekly-trajectory-panel"
     >
-      <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest">
-        <span className="text-amber-400 font-bold">13-WEEK TRAJECTORY</span>
-        <span className="text-border">|</span>
-        <span className="text-muted-foreground">84% MARK / MIDDLE / 16% MARK · WEEK BY WEEK</span>
-        <span className="text-border">|</span>
-        <span className={driftDirColor + " font-bold"}>{driftDirLabel}</span>
-        <span className="text-border">|</span>
-        <span className="text-cyan-400/80">
-          MIDDLE = SPOT (ZERO DRIFT) · SCENARIO TILT {(traj.drivers.annualizedDrift * 100).toFixed(1)}%/yr (HEURISTIC)
-        </span>
-        <span className="text-border">|</span>
-        <span className="text-muted-foreground">{traj.drivers.magnetCount} ANCHORS PULLING</span>
-      </div>
+      <h3 className="text-[14px] font-semibold text-foreground">Thirteen weeks ahead, week by week</h3>
+      <p className="mb-2 mt-1 max-w-[66ch] text-[13px] leading-snug text-muted-foreground" data-testid="weekly-trajectory-means">{weeksMeans(traj.sigmaSource)}</p>
 
       <div className="h-[280px] w-full" data-testid="weekly-trajectory-chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -1773,7 +1721,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bull"
-              name="84% MARK"
+              name={WEEKS_LINES.upper}
               stroke="#facc15"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#facc15" }}
@@ -1783,7 +1731,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="base"
-              name="MIDDLE"
+              name={WEEKS_LINES.middle}
               stroke="#f1f5f9"
               strokeWidth={2.5}
               dot={{ r: 3, fill: "#f1f5f9" }}
@@ -1793,7 +1741,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="scenario"
-              name="SCENARIO (heuristic tilt, not median)"
+              name={WEEKS_LINES.tilt}
               stroke="#22d3ee"
               strokeWidth={1}
               strokeDasharray="4 3"
@@ -1803,7 +1751,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bear"
-              name="16% MARK"
+              name={WEEKS_LINES.lower}
               stroke="#ef4444"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#ef4444" }}
@@ -1812,7 +1760,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             />
 
             <Legend
-              wrapperStyle={{ fontFamily: "monospace", fontSize: 10 }}
+              wrapperStyle={{ fontSize: 11 }}
               iconSize={8}
             />
           </ComposedChart>
@@ -1829,117 +1777,29 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
         </div>
       )}
 
-      {/* Endpoint summary + drivers footer */}
-      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-        {/* Endpoint */}
-        <div className="rounded border border-amber-500/20 bg-black/50 p-2 font-mono text-[11px]">
-          <div className="mb-1 text-[11px] uppercase tracking-widest text-amber-400/80">3-MONTH ENDPOINT (WK13 · {traj.weeks[12]?.weekEndDate})</div>
-          <div className="flex items-center gap-3">
-            <span className="text-yellow-400">84% MARK <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
-            <span className="text-foreground">MIDDLE <span className="font-bold">{fmtPrice(traj.endpoint.base)}</span></span>
-            <span className="text-red-400">16% MARK <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground">
-            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · the 84% and 16% marks are t(4) quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
-          </div>
-        </div>
-
-        {/* Drivers — v2 with 4 components */}
-        <div className="rounded border border-cyan-500/20 bg-black/50 p-2 font-mono text-[11px]">
-          <div className="mb-1 text-[11px] uppercase tracking-widest text-cyan-400/80">SCENARIO TILT DRIVERS (PER WEEK, HEURISTIC, NOT IN MIDDLE)</div>
-          <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
-            <div>
-              <div className="text-[11px] text-muted-foreground">COMPOSITE</div>
-              <div className={traj.drivers.compositeTilt >= 0 ? "text-green-400" : "text-red-400"}>
-                {(traj.drivers.compositeTilt * 100).toFixed(3)}%
-              </div>
-              <div className="text-[11px] text-muted-foreground">{traj.inputs.composite}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-muted-foreground">GEX</div>
-              <div className={traj.drivers.gexTilt >= 0 ? "text-green-400" : "text-red-400"}>
-                {(traj.drivers.gexTilt * 100).toFixed(3)}%
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                {traj.inputs.totalGex != null ? `${(traj.inputs.totalGex / 1e9).toFixed(1)}B` : "\u2014"}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-muted-foreground">VIX TERM</div>
-              <div className={traj.drivers.vixTermTilt >= 0 ? "text-green-400" : "text-red-400"}>
-                {(traj.drivers.vixTermTilt * 100).toFixed(3)}%
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                v {traj.inputs.vix?.toFixed(1) ?? "\u2014"}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-muted-foreground">SKEW</div>
-              <div className={(traj.drivers.skewTilt ?? 0) >= 0 ? "text-green-400" : "text-red-400"}>
-                {((traj.drivers.skewTilt ?? 0) * 100).toFixed(3)}%
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                {traj.inputs.skew?.toFixed(1) ?? "\u2014"}
-              </div>
-            </div>
-          </div>
-          <div className="mt-1 border-t border-cyan-500/15 pt-1 text-[11px]">
-            <span className="text-muted-foreground">TOTAL </span>
-            <span className={traj.drivers.totalDriftPerWeek >= 0 ? "text-green-400 font-bold" : "text-red-400 font-bold"}>
-              {(traj.drivers.totalDriftPerWeek * 100).toFixed(3)}%/wk
-            </span>
-            <span className="text-muted-foreground"> · {(traj.drivers.annualizedDrift * 100).toFixed(1)}%/yr</span>
-          </div>
+      {/* The last week's three prices on the face; how the band and the tilt are made, one tap away (R-M7). */}
+      <div className="mt-3 rounded-lg border border-border/40 bg-black/40 p-3" data-testid="weekly-trajectory-end">
+        <div className="text-[12px] text-muted-foreground">By {traj.weeks[12]?.weekEndDate ? fullDate(traj.weeks[12].weekEndDate) : "the last week"}</div>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {([[WEEKS_LINES.lower, traj.endpoint.bear, "text-red-400"], ["Today's price", traj.endpoint.base, "text-foreground"], [WEEKS_LINES.upper, traj.endpoint.bull, "text-yellow-400"]] as const).map(([name, v, ink]) => (
+            <div key={name} className="min-w-0"><div className="text-[11px] text-muted-foreground">{name}</div><div className={`font-mono text-[15px] font-semibold tabular-nums ${ink}`}>{fmtPrice(v)}</div></div>
+          ))}
         </div>
       </div>
-
-      {/* v2: σ scaling row — VRP + event weeks + segments */}
-      <div className="mt-2 rounded border border-purple-500/20 bg-black/50 p-2 font-mono text-[11px]">
-        <div className="mb-1 text-[11px] uppercase tracking-widest text-purple-400/80">CONE WIDTH ({traj.sigmaSource === "spx_atm_iv_term" ? "Schwab SPX ATM IV term, t(4) bands" : traj.sigmaSource === "realized_20d" ? "FALLBACK: 20d realized vol, unscaled" : "source unlabelled"})</div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 text-[11px]">
-          <div>
-            <div className="text-[11px] text-muted-foreground">VRP RATIO</div>
-            <div className={
-              (traj.drivers.vrpRatio ?? 1) < 0.85 ? "text-cyan-400" :
-              (traj.drivers.vrpRatio ?? 1) > 1.05 ? "text-amber-400" :
-              "text-foreground"
-            }>
-              {traj.drivers.vrpRatio != null ? traj.drivers.vrpRatio.toFixed(2) : "\u2014"}
-              <span className="text-[11px] text-muted-foreground"> RV/IV</span>
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              rv {traj.inputs.realizedVol20d != null ? (traj.inputs.realizedVol20d * 100).toFixed(1) + "%" : "\u2014"} / iv {traj.inputs.vix?.toFixed(1) ?? "\u2014"}%
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">CONE SOURCE</div>
-            <div className={traj.sigmaSource === "spx_atm_iv_term" ? "text-foreground" : "text-amber-400"}>
-              {traj.sigmaSource === "spx_atm_iv_term" ? "SPX ATM IV" : traj.sigmaSource === "realized_20d" ? "RV20 fallback" : "\u2014"}
-            </div>
-            <div className="text-[11px] text-muted-foreground">no VRP / damping multiplier</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">EVENT WEEKS</div>
-            <div className={(traj.drivers.eventWeeks ?? 0) > 0 ? "text-amber-400" : "text-foreground"}>
-              {traj.drivers.eventWeeks ?? 0}
-              <span className="text-[11px] text-muted-foreground"> /13</span>
-            </div>
-            <div className="text-[11px] text-muted-foreground">tagged; priced in option IV, no bump</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">VIX TERM (context)</div>
-            <div className="text-cyan-400 text-[11px]">VIX9D → VIX → VIX3M</div>
-            <div className="text-[11px] text-muted-foreground">
-              {traj.inputs.vix9d?.toFixed(1) ?? "\u2014"} → {traj.inputs.vix?.toFixed(1) ?? "\u2014"} → {traj.inputs.vix3m?.toFixed(1) ?? "\u2014"}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-2 text-[11px] text-muted-foreground font-mono" data-testid="quarterly-methodology">
-        {/* The server states its own method (quarterlyTrajectory.ts); the old hand-written text described a VRP scale and an event bump the server no longer applies. */}
-        {traj.methodology ?? "Method statement unavailable from the server."} NOT a forecast — a probability cone.
-      </div>
+      <details className="mt-2 text-[12px] text-muted-foreground" data-testid="weekly-trajectory-details">
+        <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[28px]">Details · {weeksSource(traj.sigmaSource)}</summary>
+        <ul className="max-w-[72ch] space-y-1 pb-1">
+          {weeksDetails({
+            sigmaSource: traj.sigmaSource, oneMove: (traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) : null,
+            inner: traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? [fmtPrice(traj.weeks[12].q10), fmtPrice(traj.weeks[12].q90)] : null,
+            tiltYear: traj.drivers.annualizedDrift, eventWeeks: traj.drivers.eventWeeks ?? null, realized: traj.inputs.realizedVol20d ?? null,
+            vix: traj.inputs.vix ?? null, vix9d: traj.inputs.vix9d ?? null, vix3m: traj.inputs.vix3m ?? null, skew: traj.inputs.skew ?? null,
+            tilts: { score: traj.drivers.compositeTilt, hedging: traj.drivers.gexTilt, vixTerm: traj.drivers.vixTermTilt, skew: traj.drivers.skewTilt ?? null, total: traj.drivers.totalDriftPerWeek },
+          }).map((l) => <li key={l}>{l}</li>)}
+        </ul>
+        {/* The server's own method statement (server/quarterlyTrajectory.ts), for a specialist. */}
+        <details data-testid="quarterly-methodology"><summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">The method in a specialist's words</summary><p className="font-mono text-[11px]">{traj.methodology ?? "Method not stated by the server."}</p></details>
+      </details>
     </div>
   );
 }
@@ -2020,8 +1880,6 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-black/70 px-3 py-2 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
           <BatmanLogo className="h-5 w-10 text-amber-500" />
-          <span className="font-bold text-amber-400 tracking-widest text-[11px]">BATCAVE</span>
-          <span className="text-border">|</span>
           <span className="font-bold text-foreground tracking-wider" data-testid="text-model-label">
             {horizon.label}
           </span>
@@ -2032,20 +1890,9 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
             {stale ? "STORED BUILD" : session === "live" ? "LIVE" : "LAST SESSION"} {timeStr} ET
           </span>
           <span className="text-border">|</span>
-          <span className="text-foreground font-bold">SPOT {fmtK(horizon.spot)}</span>
-          <span className="text-border">|</span>
-          <GammaBasisStamp oiBasis={(horizon as any).oiBasis ?? null} weighting={(horizon as any).weighting ?? null} testId="models-gamma-basis" />
+          <span className="text-foreground font-bold">Price {fmtK(horizon.spot)}</span>
           <span className="text-border">|</span>
           <DataAgeChip asOfMs={(horizon as any).chainAsOfMs ?? null} stale={(horizon as any).chainStale ?? null} lastSession={(horizon as any).chainLastSession ?? null} maxAgeMs={session === "live" ? ((horizon as any).chainMaxAgeMs ?? null) : null} label={`${(horizon as any).chainSymbol ?? "chain"} chain`} />
-          <span className="text-border">|</span>
-          <span>
-            <DexSlopeFact a={a} />
-            {a.dfiFlipped && <span className="ml-1 text-yellow-400 text-[11px]" title="the price is within 0.3% of the level where the model's change in dealer delta from time passing crosses zero">near the time-decay flip</span>}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 text-muted-foreground text-[11px]">
-          <BatmanLogo className="h-3 w-5 text-muted-foreground" />
-          <span>DATA: PULSE / BATCAVE MODEL</span>
         </div>
       </div>
 
@@ -2095,15 +1942,15 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/30 bg-black/40 px-3 py-1 font-mono text-[11px] text-muted-foreground">
         <span>VIX {horizon.vol.vix?.toFixed(2) ?? "—"} {fmtPct(horizon.vol.vixChangePct)}</span>
         <span>·</span>
-        <span>TERM VIX3M/VIX {horizon.vol.termRatio?.toFixed(3) ?? "—"} ({horizon.vol.termLabel})</span>
+        <span>{vixTermWords(horizon.vol.termRatio)}</span>
         {horizon.vomma === "elevated" && (
-          <><span>·</span><span className="text-amber-400">VOL ELEVATED (VIX above 20)</span></>
+          <><span>·</span><span className="text-amber-400">volatility is high (VIX above 20)</span></>
         )}
         {horizon.vomma === "unavailable" && (
-          <><span>·</span><span>VIX unavailable: vol level not read</span></>
+          <><span>·</span><span>VIX not read, so no word on volatility</span></>
         )}
         <span>·</span>
-        <span>dealer gamma at this price: <span className={
+        <span>modelled hedging at this price: <span className={
           horizon.confidence === "HIGH" ? "text-green-400" :
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
@@ -2111,60 +1958,19 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">{oddsTriple(odds)}{probs && a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
 
-      {/* Batcave #3 + #4 — recal tracking + DoD term structure strip */}
-      {(a.lastRecal || a.termStructureDoD) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/30 bg-black/50 px-3 py-1 font-mono text-[11px]" data-testid="recal-dod-strip">
-          {a.lastRecal && (
-            <>
-              <span className="text-muted-foreground">LAST RECAL</span>
-              <span className="text-foreground">{etTime(a.lastRecal.at)} ET</span>
-              <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground" title={DEX_SLOPE_TIP}>
-                slope of dealer delta at the price: {a.lastRecal.dfi > 0 ? "positive" : a.lastRecal.dfi < 0 ? "negative" : "flat or unavailable"}
-                {a.lastRecal.dfiDeltaSinceOpen != null && (
-                  <span className="ml-1">
-                    ({a.lastRecal.dfiDeltaSinceOpen !== 0 ? "sign changed since open" : "same sign as the open"})
-                  </span>
-                )}
-              </span>
-            </>
-          )}
-          {a.lastRecal && a.termStructureDoD && <span className="text-border/60">|</span>}
-          {a.termStructureDoD && (
-            <>
-              <span className="text-muted-foreground" title="VIX converted to a one-day sigma in percent (not a chain IV)">1D σ (from VIX)</span>
-              <span className="text-foreground">
-                {a.termStructureDoD.iv1d != null ? `${a.termStructureDoD.iv1d.toFixed(2)}%` : "—"}
-              </span>
-              {a.termStructureDoD.iv1dDelta != null && (
-                <span className={a.termStructureDoD.iv1dDelta >= 0 ? "text-amber-400" : "text-cyan-400"}>
-                  ({a.termStructureDoD.iv1dDelta >= 0 ? "+" : ""}{a.termStructureDoD.iv1dDelta.toFixed(2)}%)
-                </span>
-              )}
-              <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground" title="The model's change in dealer delta from one day passing, in $ billions.">dealer delta change from a day passing</span>
-              <span className={a.termStructureDoD.charmNow >= 0 ? "text-green-400" : "text-red-400"}>
-                {a.termStructureDoD.charmNow >= 0 ? "+" : ""}{a.termStructureDoD.charmNow.toFixed(2)}B
-              </span>
-              {a.termStructureDoD.charmPrev != null && (
-                <span className="text-muted-foreground">
-                  (was {a.termStructureDoD.charmPrev >= 0 ? "+" : ""}{a.termStructureDoD.charmPrev.toFixed(2)}B)
-                </span>
-              )}
-              <span className="text-muted-foreground">·</span>
-              <span className={
-                a.termStructureDoD.label === "Vol Bid Up" ? "text-amber-400 font-semibold" :
-                a.termStructureDoD.label === "Vol Offered" ? "text-cyan-400 font-semibold" :
-                a.termStructureDoD.label === "Charm Lifting" ? "text-green-400 font-semibold" :
-                a.termStructureDoD.label === "Charm Pressing" ? "text-red-400 font-semibold" :
-                "text-muted-foreground"
-              }>
-                {a.termStructureDoD.label}
-              </span>
-            </>
-          )}
-        </div>
-      )}
+      {/* When the build was worked out, its open interest and weighting, and what moved since the last session. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/30 bg-black/50 px-3 py-1 text-[11px]" data-testid="recal-dod-strip">
+        {a.lastRecal && <span className="text-muted-foreground">Worked out at <span className="text-foreground">{etTime(a.lastRecal.at)} ET</span></span>}
+          <span className="text-border">|</span>
+          <GammaBasisStamp oiBasis={(horizon as any).oiBasis ?? null} weighting={(horizon as any).weighting ?? null} testId="models-gamma-basis" />
+          <span className="text-border">|</span>
+        {a.termStructureDoD && (
+          <span className="text-muted-foreground">
+            <span title="The VIX turned into a one-day move, in percent; not read from an option chain">One-day move from the VIX:</span> <span className="text-foreground">{a.termStructureDoD.iv1d != null ? `${a.termStructureDoD.iv1d.toFixed(2)}%` : "not read"}</span>
+            {sinceLastSessionWords(a.termStructureDoD.label) && <> · since the last session: <span className="text-foreground">{sinceLastSessionWords(a.termStructureDoD.label)}</span></>}
+          </span>
+        )}
+      </div>
 
       {/* ── Schwab intraday tape (SPX only, daily/weekly views) ── */}
       {/* One chart per view (owner review, Sunday, December 20, 2026, R-M2): the 5-minute tape repeated the model chart
@@ -2351,7 +2157,7 @@ export function ModelsControlBar() {
             variant="outline"
             className="border-cyan-500/30 font-mono text-[11px] text-cyan-300/90"
             data-testid="badge-models-updated"
-            title="Bull / Base / Bear scenarios refresh every 30 minutes, and sooner whenever the Schwab chain behind them is older than its max age"
+            title="The upper, middle and lower paths are worked out again every 30 minutes, and sooner when the option data behind them is too old"
           >
             <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full bg-cyan-400 ${isFetching ? "animate-pulse" : ""}`} />
             UPDATED {updatedAgo} · NEXT 30M
@@ -2360,7 +2166,7 @@ export function ModelsControlBar() {
 
         {experimental && (
           <Badge variant="outline" className="border-violet-500/50 font-mono text-[11px] text-violet-300" data-testid="badge-experimental">
-            EXP · DEALER MAP
+            Experimental
           </Badge>
         )}
 
@@ -2533,7 +2339,21 @@ const FRAMES: StackFrameView[] = [
 ];
 
 /** The tab's head: the rotation chip and Copy for AI, the control bar and the build's state, above the cards. */
-function ModelsHead() {
+/**
+ * The way to the 0DTE random-walk map (owner review, December 20, 2026, R-M12: "the wiener map, I'm not sure exactly where
+ * that went"). It is a card on Heatseeker; the button opens that tab with the card open and scrolled to.
+ */
+function WalkMapLink({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} data-testid="models-open-walk-map"
+      className="flex min-h-[44px] w-full items-center gap-3 rounded-lg border border-sky-400/25 bg-sky-400/[0.06] px-3 py-2 text-left transition-colors hover:bg-sky-400/[0.12]">
+      <span className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground"><span className="font-semibold text-foreground">{WALK_MAP_NAME}</span> {WALK_MAP_LINE}</span>
+      <span className="shrink-0 text-[13px] font-semibold text-sky-200">Open <span aria-hidden="true">›</span></span>
+    </button>
+  );
+}
+
+function ModelsHead({ onOpenWalkMap }: { onOpenWalkMap?: () => void }) {
   return (
     <>
       {/* Cross-tab regime conditioning chip */}
@@ -2543,6 +2363,7 @@ function ModelsHead() {
       </div>
       {/* Control bar */}
       <ModelsControlBar />
+      {onOpenWalkMap && <WalkMapLink onOpen={onOpenWalkMap} />}
       <ModelsStatus />
     </>
   );
@@ -2556,7 +2377,7 @@ function ModelsHead() {
  * so the tab keeps the elements, and with them the look, it had. A collapsed or hidden card is not mounted and reads
  * nothing. "Copy for AI" holds every card drawn and names each hidden or collapsed card.
  */
-export default function ModelsPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
+export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void; /** Opens the 0DTE random-walk map on Heatseeker. */ onOpenWalkMap?: () => void }) {
   const { layout } = useWidgetLayout("models", DEFAULTS);
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
@@ -2569,7 +2390,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} imageLabel="One card" onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead onOpenWalkMap={onOpenWalkMap} />} imageLabel="One card" onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

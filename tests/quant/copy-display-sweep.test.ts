@@ -66,5 +66,5 @@ test("models: DEX flip fallback is named, max pain says its window, vomma on a m
   assert.match(m, /label: `WINDOW MAX PAIN \$\{fmtK\(mp\)\}`,/);
   assert.match(m, /kind: "mopexMaxPain",/, "the persistent kind id is unchanged");
   assert.match(m, /vomma: "elevated" \| "normal" \| "unavailable" = vix == null \? "unavailable" : vix > 20 \? "elevated" : "normal";/);
-  assert.match(read("client/src/components/ModelsPanel.tsx"), /VIX unavailable: vol level not read/);
+  assert.match(read("client/src/components/ModelsPanel.tsx"), /VIX not read, so no word on volatility/);
 });

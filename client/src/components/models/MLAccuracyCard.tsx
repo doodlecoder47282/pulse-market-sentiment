@@ -95,15 +95,15 @@ function pct(x: number | null): string {
 // (climatology = the realized base rate), with Diebold-Mariano significance,
 // on one call per session; not a fixed Brier cut-off.
 function skillBadge(skill: SkillTest | undefined): { label: string; cls: string } {
-  if (!skill || skill.n === 0) return { label: "skill untested", cls: "border-slate-500/40 text-slate-400" };
-  if (skill.verdict === "worse than climatology") return { label: "worse than base rate", cls: "border-red-500/50 bg-red-500/10 text-red-300" };
-  if (skill.verdict === "skill") return { label: "skill vs base rate", cls: "border-green-500/50 bg-green-500/10 text-green-300" };
+  if (!skill || skill.n === 0) return { label: "not tested yet", cls: "border-slate-500/40 text-slate-400" };
+  if (skill.verdict === "worse than climatology") return { label: "worse than the usual share", cls: "border-red-500/50 bg-red-500/10 text-red-300" };
+  if (skill.verdict === "skill") return { label: "better than the usual share", cls: "border-green-500/50 bg-green-500/10 text-green-300" };
   return { label: "no demonstrated skill", cls: "border-amber-500/40 bg-amber-500/5 text-amber-300" };
 }
 
 function dmText(skill: SkillTest): string {
-  if (skill.dm != null) return `DM ${skill.dm.toFixed(2)}, n=${skill.n} sessions`;
-  return skill.verdict === "no demonstrated skill" ? `n=${skill.n} sessions, too few to test` : `n=${skill.n} sessions, zero-variance difference`;
+  if (skill.dm != null) return `test figure ${skill.dm.toFixed(2)}, n=${skill.n} sessions`;
+  return skill.verdict === "no demonstrated skill" ? `n=${skill.n} sessions, too few to test` : `n=${skill.n} sessions, no difference to test`;
 }
 
 function calibrationPill(rel: Reliability | undefined): { label: string; cls: string; title: string } {
@@ -262,7 +262,7 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
                 significantly worse than the base rate
               </div>
               <div className="mt-0.5 text-[11px] leading-snug text-rose-100/90 3xl:max-w-[66ch]">
-                Brier {skill!.brier?.toFixed(3)} vs base rate {skill!.climatologyBrier?.toFixed(3)} (skill {skill!.bss != null ? `${(skill!.bss * 100).toFixed(0)}%` : "n/a"}; {dmText(skill!)}).
+                Error {skill!.brier?.toFixed(3)} against {skill!.climatologyBrier?.toFixed(3)} for always saying the base rate ({dmText(skill!)}).
                 On the graded sessions the matrix odds scored worse than always forecasting the base rate, and the gap is
                 statistically significant. The matrix keeps publishing; this is a test result, not a trade instruction.
               </div>
@@ -287,11 +287,11 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
           <Brain className="h-4 w-4 text-cyan-400" />
           <div>
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-cyan-300/80">
-              MM Matrix Scorecard
+              The rule-of-thumb table, graded
               <EdgeInfo id="ml-accuracy" className="h-6 w-6" />
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {data.modelKind ?? "MM matrix hand-set priors (not a trained ML model)"} · graded vs realized closes
+              Hand-set weights, not a trained model, graded against the closes that followed
             </div>
           </div>
           <Badge
@@ -307,27 +307,27 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
         {/* Top stat row */}
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <div className="rounded border border-border/40 bg-black/30 p-2">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">directional hit rate</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">calls that went the right way</div>
             <div className="font-mono text-xl text-foreground">
               {pct(data.directionalHitRate)}
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {data.directionalNCalls > 0 ? `over ${data.directionalNCalls} called predictions` : "no called predictions yet (abstains are not counted)"}
+              {data.directionalNCalls > 0 ? `n=${data.directionalNCalls} calls` : "no call graded yet"}
             </div>
           </div>
           <div className="rounded border border-border/40 bg-black/30 p-2">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">brier score</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">error of the odds</div>
             <div className="font-mono text-xl text-foreground">
               {data.brierScore != null ? data.brierScore.toFixed(3) : "—"}
             </div>
             <div className="text-[11px] text-muted-foreground">
-              all graded rows, n={data.brierN} · lower = better
+              n={data.brierN} graded; 0 is perfect, lower is better
               {skill && skill.n > 0 && skill.brier != null && (
                 <>
                   <br />
-                  one call/session, n={skill.n}: Brier {skill.brier.toFixed(3)}
-                  {skill.bss != null && <> · skill vs base rate {skill.bss >= 0 ? "+" : ""}{(skill.bss * 100).toFixed(0)}%</>}
-                  {" "}· {brier.label}{skill.dm != null ? ` (DM ${skill.dm.toFixed(2)})` : ""}
+                  one call a session, n={skill.n}: {skill.brier.toFixed(3)}
+                  {skill.bss != null && <> · {Math.abs(skill.bss * 100).toFixed(0)}% {skill.bss >= 0 ? "better" : "worse"} than always saying the usual share</>}
+                  {" "}· {brier.label}
                 </>
               )}
             </div>
@@ -338,7 +338,7 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
               {data.gradedPredictions}/{data.totalPredictions}
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {data.abstained} abstained (|bias|&lt;0.15)
+              {data.abstained} with no call: the weights were too close
             </div>
           </div>
           <div className="rounded border border-border/40 bg-black/30 p-2">

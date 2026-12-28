@@ -72,6 +72,7 @@ import {
 } from "lucide-react";
 import SchwabSettings, { SchwabStatusPill } from "@/components/SchwabSettings";
 import SchwabRequiredNotice from "@/components/SchwabRequiredNotice";
+import ModelsConnectNotice from "@/components/models/ModelsConnectNotice";
 import DemoStrip from "@/components/DemoStrip";
 import WhaleFlowPanel from "@/components/WhaleFlowPanel";
 import TodayCard from "@/components/TodayCard";
@@ -352,7 +353,7 @@ export default function Dashboard() {
   const [swipeDir, setSwipeDir] = useState<-1 | 0 | 1>(0);
   // The Workspace's phone "Arrange" mode and a fixed tab's Customize turn the tab swipe off (docs/HMDI_FRAMEWORK.md section 5.1).
   const [wsArranging, setWsArranging] = useState(false);
-  // The Signals links into a card on another tab (review of #377). The tab is opened and its Customize stack is asked
+  // The Signals and Models links into a card on another tab (review of #377). The tab is opened and its Customize stack is asked
   // to show the card (lib/stackReveal.ts): a collapsed card is expanded there and scrolled to; a hidden one stays
   // hidden and the tab says so in a line. The tab's stack decides first, and opens only the section that holds the
   // card: a hidden card's section is not opened (it would be saved open, and its other cards would start reading).
@@ -799,7 +800,7 @@ export default function Dashboard() {
           {/* ── Models tab (lazy) ── */}
           <TabsContent value="models" className="space-y-6">
             <Suspense fallback={null}><TabHeadline tab="models" /></Suspense>
-            <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="option-chain data" />
+            <ModelsConnectNotice onConnect={() => setSettingsOpen(true)} />
             <GlobalEdgeBanner
               vix={vol.vix.value}
               vix9d={vol.vix9d.value}
@@ -810,7 +811,7 @@ export default function Dashboard() {
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <ModelsPanel onCustomizingChange={setWsArranging} />
+                <ModelsPanel onCustomizingChange={setWsArranging} onOpenWalkMap={openHeatPath} />
               </Suspense>
             </ErrorBoundary>
             {/* The same kind of projection for any ticker (docs/MASTER_FIX_LIST.md, "Stock projections on the Models tab"). */}

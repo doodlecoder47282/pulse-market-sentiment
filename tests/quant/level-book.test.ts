@@ -249,7 +249,6 @@ const KEY_WORD = /^(?:ceiling|floor|pin|flip|wall|magnet|turning point|hvl)$/;
 // that is no longer needed. This is not a list of open renames: none of these prints a level's name on a card.
 const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = {
   "client/src/components/FlowAlertsPanel.tsx": { why: "The name of a kind of flow alert (a large open position at one strike), not of a level on a map.", names: { "WALL": 7 } },
-  "client/src/components/ModelsPanel.tsx": { why: "What modelled hedging does in a cell of the matrix (pin the price), beside FADE and CHASE; not a level.", names: { "PIN": 1 } },
   "client/src/components/TradeDesk.tsx": { why: "One line that ties the brief's own trade words to the boxes above it; the brief's text is graded and copied as written.", names: { "call wall": 1, "put wall": 1, "zero gamma": 1, "gamma flip": 1, "HVL": 1 } },
   "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", names: { "your pin level": 1 } },
   "client/src/pages/method.tsx": { why: "A sentence on the Method page that lists what the Signals card reads.", names: { "the ceiling": 1 } },
@@ -307,6 +306,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/levelGlossary.ts": { "ceiling": 2, "floor": 2 },
   "shared/levelSheet.ts": { "ceiling": 2, "floor": 2, "pin": 3 },
   "shared/modelLevelWords.ts": { "ceiling": 3, "floor": 3, "turning point": 1 },
+  "shared/modelPlainWords.ts": { "pin": 1 },
   "shared/modelsRecord.ts": { "ceiling": 1, "floor": 1 },
   "shared/morningSheet.ts": { "ceiling": 5, "floor": 5, "turning point": 1 },
   "shared/odteLevelCheck.ts": { "pin": 2, "floor": 3, "turning point": 1, "ceiling": 1 },
