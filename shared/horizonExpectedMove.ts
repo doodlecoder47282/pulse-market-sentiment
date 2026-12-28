@@ -16,12 +16,12 @@
 // Source preference per horizon, best first; every output names its source.
 //   daily      0DTE ATM straddle (prices the residual session exactly), else
 //              VIX-implied ATM vol x sqrt(1/252) x 0.55 (hand-set residual-
-//              session factor), else 1% x 0.55.
+//              session factor), else none.
 //   others     the SVI-smoothed implied distribution of the horizon's expiry
 //              (atmTotalVol = sigma_ATM sqrt(T): the SAME distribution the odds
 //              are read from), else VIX-implied ATM vol x sqrt(days/252)
 //              (weekly: VIX9D x sqrt(7/365) when available, the term-structure
-//              point nearest that horizon), else 1% x sqrt(days).
+//              point nearest that horizon), else none.
 //              The quarterly VIX fallback keeps the 0.85 mean-reversion damp the
 //              route used to apply (hand-set; stated in the note).
 
@@ -35,7 +35,7 @@ export const HORIZON_TRADING_DAYS: Record<EmHorizon, number> = { daily: 1, weekl
 export const RESIDUAL_SESSION_FACTOR = 0.55;
 export const QUARTERLY_MEAN_REVERSION_DAMP = 0.85;
 
-export type EmSource = "0dte-straddle" | "implied-atm" | "vix-scaled" | "fixed-fallback";
+export type EmSource = "0dte-straddle" | "implied-atm" | "vix-scaled";
 
 export interface HorizonExpectedMove {
   /** 1 standard deviation of the close at the horizon's end, index points. */
@@ -65,7 +65,8 @@ export interface HorizonEmInputs {
 
 const r2 = (x: number) => parseFloat(x.toFixed(2));
 
-export function horizonExpectedMove(i: HorizonEmInputs): HorizonExpectedMove {
+/** Null when neither the option prices nor the VIX was read: there is no move, and nothing stands in for it (a fixed 1% a day did). */
+export function horizonExpectedMove(i: HorizonEmInputs): HorizonExpectedMove | null {
   const { spot, horizon } = i;
   const days = HORIZON_TRADING_DAYS[horizon];
   const vix = i.vix != null && Number.isFinite(i.vix) && i.vix > 0 ? i.vix : null;
@@ -81,8 +82,7 @@ export function horizonExpectedMove(i: HorizonEmInputs): HorizonExpectedMove {
       return { ...base, oneSigma: r2(spot * (vixToAtmPct(vix) / 100) * Math.sqrt(1 / 252) * RESIDUAL_SESSION_FACTOR), source: "vix-scaled",
         note: `fallback: VIX-implied ATM vol x sqrt(1/252) x ${RESIDUAL_SESSION_FACTOR} (hand-set residual-session factor); no same-day straddle` };
     }
-    return { ...base, oneSigma: r2(spot * 0.01 * RESIDUAL_SESSION_FACTOR), source: "fixed-fallback",
-      note: `fallback: fixed 1% x ${RESIDUAL_SESSION_FACTOR} (VIX and same-day straddle unavailable)` };
+    return null;
   }
 
   const imp = i.implied;
@@ -101,6 +101,5 @@ export function horizonExpectedMove(i: HorizonEmInputs): HorizonExpectedMove {
     return { ...base, oneSigma: r2(spot * (vixToAtmPct(vix) / 100) * Math.sqrt(days / 252) * damp), source: "vix-scaled",
       note: `fallback: VIX-implied ATM vol x sqrt(${days}/252)${dampNote}; no accepted implied distribution for the ${horizon} expiry` };
   }
-  return { ...base, oneSigma: r2(spot * 0.01 * Math.sqrt(days) * damp), source: "fixed-fallback",
-    note: `fallback: fixed 1% x sqrt(${days})${dampNote} (VIX and implied distribution unavailable)` };
+  return null;
 }

@@ -116,8 +116,9 @@ test("daily card: observed values and the scenario source label are printed", ()
   assert.match(rn.description, /VIX 15\.31/);
   assert.match(rn.description, /term 1\.12 \(contango \(calm\)\)/);
   const hs = dailyCardHeader({ scenarioProb: { bull: 40, base: 35, bear: 25 }, scenarioProbSource: "hand-set-heuristic" }, null, null);
-  assert.match(hs.scenarioSourceLabel, /heuristic/);
-  assert.equal(hs.scenarioFieldName, "Scenarios (heuristic)");
+  assert.equal(hs.scen, null, "a hand-set split is not printed");
+  assert.match(hs.scenarioSourceLabel, /^odds not read: /);
+  assert.equal(hs.scenarioFieldName, "Scenarios (odds not read)");
   assert.doesNotMatch(src("server/discord.ts"), /fetchJSON\(`\/api\/sentiment`\)/);
 });
 

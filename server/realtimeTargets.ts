@@ -303,7 +303,7 @@ export interface RealtimeTargetsInput {
   /** Live spot price */
   spot: number;
   /** audit.scenarioTargets from /api/models */
-  scenarioTargets: { bull: number; base: number; bear: number; oneDayEM?: number };
+  scenarioTargets: { bull: number; base: number; bear: number; oneDayEM?: number | null };
   /** audit object (uses gammaZone, gammaFlip, spot and scenarioTargets.oneDayEM for regime detection) */
   audit: any;
   /** Override now (for testing) */

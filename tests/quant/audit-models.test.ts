@@ -48,7 +48,7 @@ test("labels: unknown gamma is not shown as positive, no knife edge without a zo
 
 test("scenario targets are spot +- 1 EM, as they always were, and the code now says so; canary compares a closed market with a full day's sigma", () => {
   const m = read("server/models.ts");
-  assert.match(m, /const bullTarget = spot \+ horizonEM;\s*const baseTarget = spot;\s*const bearTarget = spot - horizonEM;/);
+  assert.match(m, /bull: r2\(spot \+ horizonEM\),\s*base: r2\(spot\),\s*bear: r2\(spot - horizonEM\),/);
   assert.match(m, /\/\/ bull = spot \+ EM, base = spot, bear = spot - EM,/);
   const c = read("server/canary.ts");
   assert.match(c, /if \(!len0 \|\| c\.minutes >= REGULAR_OPEN_MIN \+ len0\) return 1;/);

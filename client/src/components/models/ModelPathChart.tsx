@@ -88,6 +88,10 @@ export interface ModelPathChartProps {
   viewEnd?: string | null;
   /** The odds printed for each path, in whole percent, and where they come from: said in the legend against each path's own end. */
   odds?: { bull: number; base: number; bear: number } | null;
+  /** Why there are none (shared/viewOdds.ts), said once in the legend. */
+  oddsWhy?: string | null;
+  /** Why the view has no expected move, so no path to draw. */
+  moveWhy?: string | null;
   oddsSource?: OddsSource | null;
   /** The level nearest the price, as the lead banner names it. Left out, the chart works it out from the price it draws. */
   nearestKind?: string | null;
@@ -192,7 +196,7 @@ function Swatch({ kind }: { kind: PathKind }) {
 
 const pctText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p) >= 10 ? Math.abs(p).toFixed(0) : Math.abs(p).toFixed(1)}%`;
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, moveWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal }: ModelPathChartProps) {
   // The price as drawn: the page's freshest when the tab passes one, else the model's own.
   const px = typeof livePrice === "number" && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : spot;
   const priceNote = livePriceNote(px, spot, livePriceAtMs, modelAtMs);
@@ -514,7 +518,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       <div ref={ref} data-bc-chart-host="" className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] lg:h-[820px] xl:h-[880px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
-            No paths to draw. The model sent no price or no path for this view.
+            {moveWhy ? `No paths drawn: the expected move was not read (${moveWhy}).` : "No paths to draw. The model sent no price or no path for this view."}
           </div>
         ) : box.w > 0 && (
           <>
@@ -838,6 +842,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               <span className="3xl:max-w-[66ch]"><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
             </div>
           ))}
+          {!odds && oddsWhy && <p data-testid="batcave-chart-odds-why">Odds not read: {oddsWhy}.</p>}
           {fractal ? (
             <>
               <p data-testid="batcave-chart-route-note"><span className="text-foreground" data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span> Each arrow runs from the price to the nearest level drawn on the chart (an unusual-volume area at its edge nearest the price), on through levels at least a quarter of the move apart, to the end the odds are for. The base route visits the nearest level above and below and comes back to the price; the shaded box between those two levels is the middle range.{boxTag ? ` Middle range ${chartPrice(box3!.lo)} to ${chartPrice(box3!.hi)} · ${box3!.widthPct.toFixed(1)}% wide · ${boxOdds != null ? `${boxOdds}% implied for a close inside it${oddsByFull ? ` ${oddsByFull}` : ""}${oddsDate && viewEndIso ? ` (the expiry those prices are for; the chart runs to ${fullDay(viewEndIso)})` : ""}, read from the same option-implied distribution as the base odds and checked against them${boxRead.excess != null ? `; it reads above them, a fault in the distribution that is flagged, not hidden` : boxRead.overShown != null ? `; it prints ${boxRead.overShown} points above the base odds shown, though a range inside the move cannot hold more, so the two figures do not agree: flagged, not hidden` : ""}` : `close odds not read: ${oddsSource === "risk-neutral-implied" ? "the option-implied distribution behind this view's odds was not sent with this build, or does not reach the box" : "this view's odds are not priced by options"}`}.` : ""} Routes and the middle range use every level drawn, so they are the same on every screen; {droppedTurns ? "turns are labelled where they fit, each" : "each turn is labelled"} with its level{phone ? "" : ", its price and the leg's change"}. Turns: {turnWords.join("; ")}.{droppedTurns ? ` ${droppedTurns} turn label${droppedTurns === 1 ? "" : "s"} did not fit on the chart at this width; ${droppedTurns === 1 ? "it is" : "they are"} named in this list.` : ""} Arrows are spread evenly in time; the spacing says nothing about when.</p>

@@ -207,16 +207,10 @@ test("predictor: candidate weights sum to 1 with no NaN across missing flip, mis
   _resetPredictorHistory();
 });
 
-test("computeScenarioProb: no slope-sign input, and the fallback is only used when implied odds are missing", async () => {
+test("scenario odds are read from option prices or not given: no hand-set split is left to tilt", () => {
   const m = src("server/models.ts");
-  const fn = m.slice(m.indexOf("export function computeScenarioProb("), m.indexOf("// Normalise", m.indexOf("export function computeScenarioProb(")));
-  assert.doesNotMatch(fn, /dfi|bullBoost|bearBoost|tanh|dexSlope/);
-  assert.match(m, /computeScenarioProb\(gammaZone, \{/);
-  // The heuristic is a fallback: the implied odds overwrite it whenever they exist.
-  assert.match(m, /let scenarioProb = extras\.scenarioProbIn \?\? computeScenarioProb\(/);
-  assert.match(m, /if \(g\) \{\s*scenarioProb = toPercentTriple\(g\);\s*scenarioProbSource = "risk-neutral-implied";/);
-  // The removed boost was a constant: 0.10 * tanh(5 / 3) = 0.093 before normalisation.
-  assert.ok(Math.abs(0.10 * Math.tanh(5 / 3) - 0.0931) < 1e-4);
+  assert.doesNotMatch(m, /computeScenarioProb|"hand-set-heuristic"|bullBoost|bearBoost/);
+  assert.match(m, /const scenarioProb = graded \? toPercentTriple\(graded\) : null;/);
 });
 
 test("mmMatrix: no DFI tilt; the matrix does not read the slope sign", () => {

@@ -23,6 +23,7 @@ import {
 } from "./discord";
 import { evaluateOdte, diagnoseOdte, applyFireLimits, setTenAmRegime, seedSpotHistory, type EvalArgs } from "./odteAlertEngine";
 import { postBatcaveDailyCard } from "./discordBatcaveCard";
+import { postInSlot } from "./cardSlot";
 import { settleDay } from "./calibration";
 import { postCalibrationCard } from "./calibrationCard";
 import { getTodayEventContext } from "./volCalendar";
@@ -242,10 +243,8 @@ async function maybeFireDaily(): Promise<void> {
   const tgtMin = tH * 60 + tM;
   if (nowMin < tgtMin) return;
   if (nowMin > tgtMin + 15) return;
-  dailyFired.add(date);
-  saveSchedulerState();
   console.log(`[discordScheduler] firing daily SPX card (Batcave format) at ${date} ${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")} ET (target ${DAILY_HHMM})`);
-  await postBatcaveDailyCard();
+  await postInSlot({ fired: dailyFired, key: date, minutesIn: nowMin - tgtMin, label: "[discordScheduler] daily card", post: () => postBatcaveDailyCard(), save: saveSchedulerState, log: (l) => console.warn(l) });
 }
 
 // ─── 1b. 30-min Batcave cadence ────────────────────────────────────────────
@@ -273,10 +272,8 @@ async function maybeFireHalfHour(): Promise<void> {
   const slotMM = mm < 30 ? 0 : 30;
   const key = `${date} ${String(hh).padStart(2, "0")}:${String(slotMM).padStart(2, "0")}`;
   if (HALFHOUR_FIRED.has(key)) return;
-  HALFHOUR_FIRED.add(key);
-  saveSchedulerState();
   console.log(`[discordScheduler] firing 30-min Batcave card for slot ${key} ET (tick at ${hh}:${String(mm).padStart(2,"0")})`);
-  await postBatcaveDailyCard().catch((e) => {
+  await postInSlot({ fired: HALFHOUR_FIRED, key, minutesIn: mm - slotMM, label: "[discordScheduler] half-hour card", post: () => postBatcaveDailyCard(), save: saveSchedulerState, log: (l) => console.warn(l) }).catch((e) => {
     console.error(`[discordScheduler] half-hour fire failed: ${e}`);
   });
 }

@@ -111,6 +111,7 @@ import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models
 import type { Snapshot_Public } from "@shared/schema";
 import { readCacheEntry, writeCache, rthSessionKey } from "./sessionCache";
 import { upgradeLegacyPaths } from "../shared/modelPathEnds";
+import { dropStandIns } from "../shared/modelStandIns";
 import { lastSettledCloseMs, maxServeAgeMs, modelsFallbackDecision, oldestChainAsOf, strikeSpacingFor } from "./schwabDataPolicy";
 import { buildSeasonalitySnapshot, fetchBars, computeSeasonality, generateAnalysisText } from "./seasonality";
 import Anthropic from "@anthropic-ai/sdk";
@@ -921,6 +922,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           for (const k of Object.keys(entry.data.horizons ?? {}) as Horizon[]) {
             const h = entry.data.horizons[k];
             if (h) entry.data.horizons[k] = upgradeLegacyPaths(h as any) as any;
+            // And with nothing on it that was not read (shared/modelStandIns.ts).
+            if (h) entry.data.horizons[k] = dropStandIns(entry.data.horizons[k] as any) as any;
           }
           // "last-close" only for a copy built at or after its session close,
           // served outside the session; otherwise only within the chain max
@@ -5204,9 +5207,11 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       const data: any = (await callInternal(`/api/models?symbol=${encodeURIComponent(symbol)}&experimental=1`)).body;
       const daily = data?.horizons?.daily;
       if (!daily) return res.status(503).json({ dataState: "unavailable", reason: "no daily horizon from /api/models (Schwab chain or spot unavailable)", error: "no_daily_horizon" });
+      // No expected move, no close levels: the price itself does not stand in for them.
+      if (!daily.audit?.scenarioTargets) return res.status(503).json({ dataState: "unavailable", reason: `expected move not read: ${daily.audit?.moveNotRead ?? "no reason given"}`, error: "move_not_read" });
       const out = await computeRealtimeTargets({
         spot: daily.spot,
-        scenarioTargets: daily.audit?.scenarioTargets ?? { bull: daily.spot, base: daily.spot, bear: daily.spot, oneDayEM: 0 },
+        scenarioTargets: daily.audit.scenarioTargets,
         audit: daily.audit ?? {},
         symbol,
       });

@@ -59,15 +59,15 @@ test("magnet outside the bull/bear range: flagged, middle region centred on spot
 // range is the graded event at its own end and no path is a magnet path.
 test("models and card: each path's close range is the graded event at its own end; no path is called MAGNET", () => {
   const m = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(m, /const paths = generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\);/);
-  assert.match(m, /const pathTargets = \{ bull: st\.bull, base: st\.base, bear: st\.bear \};/);
+  assert.match(m, /generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\) : \[\];/);
+  assert.match(m, /const pathTargets = st \? \{ bull: st\.bull, base: st\.base, bear: st\.bear \} : null;/);
   assert.match(m, /pathEnds: pathEndRule\(\),/);
   assert.doesNotMatch(m, /"MAGNET"|baseOutsideRange|odds\.upper|odds\.lower/);
   const c = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(c, /const bullRange = `\$\{fmtK\(bullTgt \* 0\.998\)\}/, "no +-0.2% band presented as the region");
   assert.match(c, /touch not stated: \$\{p\.touchWithheld\}/);
   assert.match(c, /<RailRow label=\{ro\.base\.label\} value=\{ro\.base\.rangeText\} sub="the base path is drawn flat at the price now"/);
-  assert.match(c, /p\.pTouch != null \? touchOddsWords\(h\.audit\.scenarioProb\[kind\]\)/, "the rail's touch figure is labelled a rule of thumb and worked from the printed odds");
+  assert.match(c, /p\.pTouch != null \? touchOddsWords\(probs\[kind\]\)/, "the rail's touch figure is labelled a rule of thumb and worked from the printed odds");
   assert.doesNotMatch(c, /MAGNET|magnet path|Magnet/);
 });
 

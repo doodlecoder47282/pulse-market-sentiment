@@ -92,13 +92,13 @@ test("a build stored before the rule is redrawn on it from figures it already ho
 
 test("the server draws the paths to the audit's targets with the audit's odds, marks the build, and the record is untouched", () => {
   const m = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(m, /const audit = auditOf\(scaledProfile, levels,[^\n]*\n\s*const own = [^\n]*\n[\s\S]{0,200}const st = audit\.scenarioTargets;\s*const pathTargets = \{ bull: st\.bull, base: st\.base, bear: st\.bear \};\s*const paths = generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\);/);
+  assert.match(m, /const audit = auditOf\(scaledProfile, levels,[^\n]*\n\s*const own = [^\n]*\n[\s\S]{0,200}const st = audit\.scenarioTargets;\s*[^\n]*\n\s*const pathTargets = st \? \{ bull: st\.bull, base: st\.base, bear: st\.bear \} : null;\s*const paths = pathTargets \? generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\) : \[\];/);
   assert.match(m, /return pathsAtPricedMove\(\{ spot, targets, labels: waypointDates, probs \}\)/);
   assert.doesNotMatch(m, /upsidePivot\?\.price \?\? callWall\?\.price \?\? spot \* 1\.01|dominantMag\?\.price \?\? zeroGamma\?\.price \?\? spot|maxDropPct/, "no path end is a level, a set distance or a cap");
-  assert.match(m, /bull: \{ price: scenarioTargets\.bull, prob: scenarioProb\.bull \},/, "the PATH ENDS row reads the same targets and odds");
+  assert.match(m, /bull: \{ price: scenarioTargets\.bull, prob: scenarioProb\?\.bull \?\? null \},/, "the PATH ENDS row reads the same targets and odds");
   assert.match(m, /paths,\s*pathEnds: pathEndRule\(\),\s*audit,/);
   // What is graded: audit.scenarioTargets and audit.scenarioProb (server/calibration.ts). Neither moved.
-  assert.match(m, /const bullTarget = spot \+ horizonEM;\s*const baseTarget = spot;\s*const bearTarget = spot - horizonEM;/);
+  assert.match(m, /bull: r2\(spot \+ horizonEM\),\s*base: r2\(spot\),\s*bear: r2\(spot - horizonEM\),/);
   const cal = readFileSync(new URL("../../server/calibration.ts", import.meta.url), "utf8");
   assert.doesNotMatch(cal, /closeTargets|\.paths\b|waypoints/, "the calibration table never stored a path end");
   const routes = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");

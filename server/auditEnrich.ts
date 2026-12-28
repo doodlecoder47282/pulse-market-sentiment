@@ -995,6 +995,7 @@ export async function enrichAudit(
       realizedSigma20d: realizedSigma20d != null ? parseFloat(realizedSigma20d.toFixed(4)) : null,
       intradayPivot: wickZone ? wickZone.pivot : (audit.mainPivot ?? null),
       wickZones: wickZone,
+      wickZonesNotRead: wickZone ? null : dailyEM > 0 ? "the price was not read" : `the 1-day expected move was not read${audit.moveNotRead ? ` (${audit.moveNotRead})` : ""}`,
       gex,
       sessionOpen,
       atmIV,

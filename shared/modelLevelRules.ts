@@ -43,9 +43,11 @@ export function viewSigma(spot: number, vix: number | null | undefined, horizon:
 }
 
 /** Which levels a view leaves out, and why: one sentence each, or null when none is left out for a missing read. */
-export function levelsNotRead(i: { vix: number | null | undefined; ceiling: boolean; floor: boolean }): string | null {
+export function levelsNotRead(i: { vix: number | null | undefined; ceiling: boolean; floor: boolean; /** The dealer-map levels are part of this build (?experimental=0 leaves them out). */ experimental: boolean }): string | null {
   const out: string[] = [];
-  if (!vixRead(i.vix)) out.push("Fast-move zone, below floor, faster above, volatility flip, shelf below, top level above and the far levels: not read, because the VIX that sets their search range was not read.");
+  // Only levels this build would have shown: the dealer-map ones when it carries them, "below floor" when there is a floor.
+  const names = ["fast-move zone", ...(i.floor ? ["below floor"] : []), ...(i.experimental ? ["faster above", "volatility flip", "shelf below", "top level above", "far levels"] : [])];
+  if (!vixRead(i.vix)) out.push(`Not read, because the VIX that sets their search range was not read: ${names.join(", ")}.`);
   if (!i.ceiling || !i.floor) out.push(`Stretch levels: not read, because there is no ${!i.ceiling && !i.floor ? "ceiling or floor" : !i.ceiling ? "ceiling" : "floor"} to measure from.`);
   return out.length ? out.join(" ") : null;
 }

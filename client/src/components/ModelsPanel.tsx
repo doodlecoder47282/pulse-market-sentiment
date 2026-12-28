@@ -51,6 +51,7 @@ import { BatmanLogo } from "./BatmanLogo";
 import { apiRequest } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import DataAgeChip from "@/components/DataAgeChip";
+import { oddsTriple, viewOdds } from "@shared/viewOdds";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
 import { BacktestBadge, type BacktestHorizon } from "@/components/BacktestOverlay";
 import ModelPathChart from "@/components/models/ModelPathChart";
@@ -98,7 +99,7 @@ interface ModelPathWaypoint {
 interface ModelPath {
   kind: "base" | "bull" | "bear";
   name: string;
-  probability: number;
+  probability: number | null;
   probabilitySource?: "risk-neutral-implied" | "hand-set-heuristic";
   probabilityEvent?: string;
   /** Risk-neutral P(close at or beyond the target) (bull/bear, implied only). */
@@ -180,30 +181,33 @@ interface ModelAudit {
   };
   doubleZeroLow: number | null;
   doubleZeroHigh: number | null;
-  scenarioProb: { bull: number; base: number; bear: number };
-  scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic";
-  scenarioProbNote?: string;
+  scenarioProb: { bull: number; base: number; bear: number } | null;
+  scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic" | null;
+  /** Why there are no odds, and why there is no expected move; null when there are. */
+  oddsNotRead?: string | null;
+  moveNotRead?: string | null;
+  scenarioProbNote?: string | null;
   /** The option expiry the odds' distribution is for (server/models.ts audit.impliedDistribution). */
   impliedDistribution?: { expiry: string } | null;
   /** P(close <= k) from the distribution the odds above were read from (server/models.ts); null when they are not option-priced. */
   impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   /** Price thresholds the audit odds refer to: bull = close >= bull, bear = close <= bear, base = neither. */
-  scenarioTargets?: { bull: number; base: number; bear: number; oneDayEM: number; horizonEM?: number; horizonDays?: number };
+  scenarioTargets?: { bull: number; base: number; bear: number; oneDayEM: number | null; horizonEM?: number; horizonDays?: number } | null;
   expectedMove?: {
     oneSigma: number;
-    source: "0dte-straddle" | "implied-atm" | "vix-scaled" | "fixed-fallback";
+    source: "0dte-straddle" | "implied-atm" | "vix-scaled";
     horizon?: "daily" | "weekly" | "monthly" | "quarterly";
     days?: number;
     expiry?: string | null;
     straddleMid: number | null;
     strike: number | null;
     note: string;
-  };
+  } | null;
   closeTargets?: {
-    bull: { price: number; prob: number } | null;
-    base: { price: number; prob: number } | null;
-    bear: { price: number; prob: number } | null;
-  };
+    bull: { price: number; prob: number | null } | null;
+    base: { price: number; prob: number | null } | null;
+    bear: { price: number; prob: number | null } | null;
+  } | null;
   lastRecal?: {
     at: number;
     dfi: number;
@@ -269,6 +273,8 @@ export interface ModelHorizon {
   targetIso?: string;
   priceRange: [number, number];
   levels: ModelLevel[];
+  /** The view's time steps (server/models.ts): the event band's days when no path is drawn. */
+  waypointLabels?: string[];
   /** Levels left out because a figure they need was not read, and why (server/models.ts). */
   levelsNotRead?: string | null;
   paths: ModelPath[];
@@ -510,7 +516,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
     return `${d >= 0 ? "+" : ""}${d.toFixed(2)}%`;
   };
 
-  const probs = a.scenarioProb;
+  const odds = viewOdds(a), probs = odds.probs;
 
   // Double zero zone
   const dzLow  = a.doubleZeroLow;
@@ -556,7 +562,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {a.mainPivot && <RailRow label="MAIN PIVOT" value={fmtK(a.mainPivot)} sub={distPct(a.mainPivot)} color={COLORS.amber} />}
 
       {/* Scenario projections */}
-      <RailDivider label={a.scenarioProbSource === "risk-neutral-implied" ? "odds of the close (priced by options)" : "odds of the close (hand-set, not priced)"} />
+      <RailDivider label={odds.why ? "path ends (odds not read)" : odds.source === "risk-neutral-implied" ? "odds of the close (priced by options)" : "odds of the close (hand-set, not priced)"} />
       {/* One set of odds: each is for the price its path ends at (bull: that price or higher; bear: that price or
           lower; base: between the two). Under bull and bear, the odds of touching that price before the view ends. */}
       <RailRow label={ro.bull.label} value={ro.bull.rangeText} sub={touchOddsText(horizon, "bull")} color={COLORS.bull} />
@@ -586,7 +592,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 function AuditBox({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
   const spot = horizon.spot;
-  const probs = a.scenarioProb;
+  const odds = viewOdds(a), probs = odds.probs;
 
   const timeStr = etTime(a.asOf);
   const spotStr = fmtK(spot);
@@ -742,14 +748,17 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Line 7: Scenario probabilities */}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/30 pt-0.5">
-        <span className="text-green-400">UPPER {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
-        <span>·</span>
-        <span className="text-cyan-400">BASE {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
-        <span>·</span>
-        <span className="text-red-400">LOWER {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
-        <span className="text-muted-foreground">
-          ({scenarioSourceLabel(a.scenarioProbSource)})
-        </span>
+        {probs ? (
+          <>
+            <span className="text-green-400">UPPER {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
+            <span>·</span>
+            <span className="text-cyan-400">BASE {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
+            <span>·</span>
+            <span className="text-red-400">LOWER {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
+            <span className="text-muted-foreground">({scenarioSourceLabel(a.scenarioProbSource)})</span>
+          </>
+        ) : <span className="text-muted-foreground">Odds not read: {odds.why}</span>}
+        {!a.expectedMove && a.moveNotRead && <><span>|</span><span data-testid="models-move-not-read">Expected move not read: {a.moveNotRead}</span></>}
         {a.expectedMove && (
           <>
             <span>|</span>
@@ -766,10 +775,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       {/* What the odds are, in plain words; the technical note is one tap away (owner, 2026-12-07). */}
       {(() => {
         const note = oddsPlainNote({
-          source: a.scenarioProbSource ?? null,
+          source: odds.source,
+          why: odds.why,
           targets: a.scenarioTargets ? { bull: a.scenarioTargets.bull, bear: a.scenarioTargets.bear } : null,
           move: a.expectedMove ?? null,
-          technical: [a.scenarioProbNote, a.expectedMove?.note],
+          technical: [probs ? a.scenarioProbNote : null, a.expectedMove?.note],
           viewEnd: horizon.targetIso ?? null,
         });
         return (
@@ -794,24 +804,19 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 // the view ends. Risk-neutral, and only where the server states them (it withholds them with the reason when
 // its rule of thumb does not apply).
 function touchOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefined {
-  const p = h.paths.find((x) => x.kind === kind);
-  if (!p || p.probabilitySource !== "risk-neutral-implied") return undefined;
+  const p = h.paths.find((x) => x.kind === kind), probs = viewOdds(h.audit).probs;
+  if (!p || !probs || p.probabilitySource !== "risk-neutral-implied") return undefined;
   // The figure is twice the printed close odds, with "about" and the rule named (shared/modelChartWords.ts touchOddsWords).
-  return p.pTouch != null ? touchOddsWords(h.audit.scenarioProb[kind]) ?? undefined : p.touchWithheld ? `touch not stated: ${p.touchWithheld}` : undefined;
+  return p.pTouch != null ? touchOddsWords(probs[kind]) ?? undefined : p.touchWithheld ? `touch not stated: ${p.touchWithheld}` : undefined;
 }
 
 function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
   return src === "risk-neutral-implied" ? "risk-neutral, options-implied" : "heuristic, hand-set";
 }
 
-/** Short tag after BEAR/BASE/BULL odds: "(priced by options)" when options-implied, "(hand-set)" otherwise. */
-function probSourceTag(src: ModelAudit["scenarioProbSource"]): string {
-  return src === "risk-neutral-implied" ? "(priced by options)" : "(hand-set)";
-}
-
 function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
-  const probs = a.scenarioProb;
+  const odds = viewOdds(a), probs = odds.probs;
   const spot = horizon.spot;
   const t = a.scenarioTargets;
   const move = t?.horizonEM ?? a.expectedMove?.oneSigma ?? null;
@@ -825,7 +830,7 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
     if (!p) return null;
     return scenarioLine({
       kind, spot, target: p.target, bullEnd: t?.bull ?? null, bearEnd: t?.bear ?? null, move, moveSource: a.expectedMove?.source ?? null,
-      horizon: horizon.horizon, pct: probs[kind], oddsSource: a.scenarioProbSource ?? "hand-set-heuristic",
+      horizon: horizon.horizon, pct: probs ? probs[kind] : null, oddsSource: odds.source,
       pTouch: p.pTouch ?? null, touchWithheld: p.touchWithheld ?? null, past: kind === "base" ? [] : pastOf(kind, p.target),
     });
   };
@@ -834,7 +839,7 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
   return (
     <div className="space-y-0.5 border-t border-border/40 pt-2 font-mono text-[11px]">
       <div className="text-[11px] uppercase tracking-widest text-muted-foreground" title={a.scenarioProbNote}>
-        Scenario projections · {scenarioSourceLabel(a.scenarioProbSource)}
+        Scenario projections · {probs ? scenarioSourceLabel(a.scenarioProbSource) : "odds not read"}
       </div>
       {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
       {/* From 1920 px the three paths sit side by side, one column each (they ran as one thin column at the card's left). */}
@@ -995,7 +1000,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
 function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
   const spot = horizon.spot;
-  const probs = a.scenarioProb;
+  const odds = viewOdds(a), probs = odds.probs;
   const zg = horizon.levels.find(l => l.kind === "zeroGamma")?.price;
   const timeStr = etTime(a.asOf);
   const dateStr = horizon.targetDateLong ?? horizon.spotAnchorDate;
@@ -1032,12 +1037,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       )}
       <span>{zoneLabel(a.doubleZeroLow, a.doubleZeroHigh)} {dzStr}</span>
       <span>|</span>
-      <span className="text-red-400">LOWER {probs.bear}%</span>
-      <span>/</span>
-      <span className="text-cyan-400">BASE {probs.base}%</span>
-      <span>/</span>
-      <span className="text-green-400">UPPER {probs.bull}%</span>
-      <span className="text-muted-foreground">{probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
+      <span>{oddsTriple(odds)}{probs && a.scenarioTargets ? " · one expected move either way" : ""}</span>
       <span>|</span>
       <span>{dateStr}</span>
     </div>
@@ -1110,12 +1110,13 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   }).filter((x): x is TurnMark => !!x && past.some((c) => c.key === x.candleKey));
   // The middle range's chance comes from this view's own odds distribution (/api/models), or is not read.
   const a = horizon.audit;
-  const cdf = a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.points ?? null : null;
+  const cdf = viewOdds(a).source === "risk-neutral-implied" ? a.impliedCdfGrid?.points ?? null : null;
   return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes, merged };
 }
 
 function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHorizon; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; fractal?: FractalReply | null; touches?: RecentTouch[] | null }) {
   const a = horizon.audit;
+  const odds = viewOdds(a);
   // The move band is one expected move of THIS view either side of the price: the same figure the
   // BULL / BASE / BEAR targets are built from (server/models.ts scenarioTargets).
   const move = a.scenarioTargets?.horizonEM ?? a.expectedMove?.oneSigma ?? null;
@@ -1137,10 +1138,12 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
         move={move}
         moveSource={a.expectedMove?.source ?? null}
         moveExpiry={a.expectedMove?.expiry ?? null}
-        oddsExpiry={a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.expiry ?? a.impliedDistribution?.expiry ?? null : null}
+        oddsExpiry={odds.source === "risk-neutral-implied" ? a.impliedCdfGrid?.expiry ?? a.impliedDistribution?.expiry ?? null : null}
         viewEnd={horizon.targetIso ?? null}
-        odds={a.scenarioProb}
-        oddsSource={a.scenarioProbSource ?? "hand-set-heuristic"}
+        odds={odds.probs}
+        oddsWhy={odds.why}
+        moveWhy={a.moveNotRead ?? null}
+        oddsSource={odds.source ?? "hand-set-heuristic"}
         nearestKind={lead ? lead.nearestKind : undefined}
         livePrice={lead?.price ?? null}
         livePriceAtMs={lead?.atMs ?? null}
@@ -1199,7 +1202,8 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
   // (e.g. "FRI 5/1 7,176"). Strip everything after the date so it matches
   // the day labels returned by /api/econ-week ("FRI 5/1").
   const dayLabels = useMemo(() => {
-    const longest = horizon.paths.reduce((a, b) => a.waypoints.length >= b.waypoints.length ? a : b);
+    // With no path drawn (the expected move was not read) the days come from the view's own time steps.
+    const longest = horizon.paths.length ? horizon.paths.reduce((a, b) => a.waypoints.length >= b.waypoints.length ? a : b) : { waypoints: (horizon.waypointLabels ?? []).map((label) => ({ label })) };
     return longest.waypoints.map(w => {
       const m = w.label.match(/^([A-Z]{3}\s+\d{1,2}\/\d{1,2})/);
       return m ? m[1] : w.label;
@@ -1287,7 +1291,7 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
 function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: Array<{ kind: string; price: number; band?: { low: number; high: number } }> }) {
   const spot = horizon.spot;
   // The percentage beside a path end is the odds of a close at or beyond that same price (in between, for the base path).
-  const chipOdds = (kind: "bull" | "base" | "bear") => closeOdds(kind, horizon.audit.scenarioProb, horizon.audit.scenarioTargets).chip;
+  const chipOdds = (kind: "bull" | "base" | "bear") => closeOdds(kind, viewOdds(horizon.audit).probs, horizon.audit.scenarioTargets).chip;
   const a = horizon.audit;
   const levels = horizon.levels;
 
@@ -2041,7 +2045,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   // Stable between price ticks, so the chart's drawing is not worked out again on every tick.
   const touches = useMemo(() => (touchQ.data?.state === "ok" ? touchQ.data.recent ?? [] : null), [touchQ.data]);
   const timeStr = etTime(a.asOf);
-  const probs = a.scenarioProb;
+  const odds = viewOdds(a), probs = odds.probs;
 
   // The week board's slots (WeekFrame): on the Week view the side cards sit beside the chart block from 1024 px and the
   // VIX strip under it; the header and the audit above, and the level strips and the rail below, keep the full width.
@@ -2090,6 +2094,12 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
           putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
         })} />
+        {horizon.levelsNotRead && (
+          <details className="px-1 text-[13px] text-amber-300" data-testid="models-levels-not-read">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">Some levels not read</summary>
+            <p className="text-muted-foreground">{horizon.levelsNotRead}</p>
+          </details>
+        )}
         <PlainRead testId="models-vix-plain" read={readVixTerm(horizon.vol.vix, horizon.vol.termRatio)} />
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {horizon.levelSource
@@ -2121,7 +2131,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
         <span>·</span>
-        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">LOWER {probs.bear}% / BASE {probs.base}% / UPPER {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
+        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">{oddsTriple(odds)}{probs && a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
 
       {/* Batcave #3 + #4 — recal tracking + DoD term structure strip */}
