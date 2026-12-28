@@ -21,6 +21,7 @@ import { livePoll } from "@/lib/pollInterval";
 import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
 import type { ScorecardView } from "@shared/planScorecard";
 import { modelLead } from "@shared/modelLead";
+import { paceOrRetry, readModelsCard } from "@/components/models/modelsReads";
 import { useGamePlanQuery } from "@/components/models/useGamePlan";
 import type { Horizon, ModelsResponse } from "@/components/ModelsPanel";
 
@@ -146,10 +147,10 @@ function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
   const openingShown = symbol === "^GSPC" && horizon === "daily" && !years;
   const openingQ = useQuery<OpeningView>({
     queryKey: ["/api/models/opening-read"],
-    queryFn: async () => (await apiRequest("GET", "/api/models/opening-read")).json(),
+    queryFn: readModelsCard<OpeningView>("/api/models/opening-read"),
     // Read while a card that shows it, or the levels it lays over, is drawn.
     enabled: symbol === "^GSPC" && need("models-lead", "models-opening", "models-view"),
-    refetchInterval: livePoll(60_000),
+    refetchInterval: paceOrRetry(60_000),
     staleTime: 20_000,
     retry: false,
   });
@@ -159,9 +160,9 @@ function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
   const planQ = useGamePlanQuery(horizon, planShown && need("models-game-plan"));
   const scoreQ = useQuery<ScorecardView>({
     queryKey: ["/api/models/plan-scorecard", horizon],
-    queryFn: async () => (await apiRequest("GET", `/api/models/plan-scorecard?view=${horizon}`)).json(),
+    queryFn: readModelsCard<ScorecardView>(`/api/models/plan-scorecard?view=${horizon}`),
     enabled: planShown && need("models-scorecard"),
-    refetchInterval: livePoll(10 * 60_000),
+    refetchInterval: paceOrRetry(10 * 60_000),
     staleTime: 60_000,
     retry: false,
   });

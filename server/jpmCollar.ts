@@ -139,7 +139,7 @@ export async function buildJPMCollarSnapshot(): Promise<JPMCollarResponse> {
   const todayEt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const expired = todayEt > current.rollDate;
   const staleNote = expired
-    ? `Strikes on file expired at the ${current.rollDate} roll. The resets of 2026-06-30 and 2026-09-30 are not entered: no reputable source for their strikes was found (only unsourced estimates). Shown as historical reference only.`
+    ? `Strikes on file expired at the ${current.rollDate} roll. The strikes set at that roll and at any roll since are not known: no reputable source for them was found (only unsourced estimates). Shown as historical reference only.`
     : null;
 
   const distToLongPut = spxNow != null ? spxNow - current.longPut : null;

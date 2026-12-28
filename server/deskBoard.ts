@@ -58,6 +58,8 @@ export interface DeskBoard {
   tech: RelRead;
   vix: VixRead;
   cases: { symbol: string; price: number | null; bull: DeskCase; bear: DeskCase; optionsState: "ok" | "stale" | "unavailable"; optionsReason: string | null; optionsAsOfMs: number | null;
+    /** The one expiry the option landmarks were worked out from (ISO date); null when there is no map. */
+    optionsExpiry: string | null;
     /**
      * The index's level lines merged WITHOUT the option landmarks. A merged line takes the group of its highest
      * member, so "prior-day low + magnet below" is not an "options" line and a group filter cannot take the
@@ -87,7 +89,7 @@ export interface DeskBoardDeps {
   loadDaily?(symbol: string): Promise<{ bars: DayBar[]; asOfMs: number | null } | null>;
   saveDaily?(symbol: string, bars: DayBar[], asOfMs: number | null): Promise<void>;
 }
-export interface OptionLevels { levels: BoardLevel[]; state: "ok" | "stale" | "unavailable"; reason: string | null; asOfMs: number | null }
+export interface OptionLevels { levels: BoardLevel[]; state: "ok" | "stale" | "unavailable"; reason: string | null; asOfMs: number | null; /** The expiry the option map was read from (ISO date), as the map says it. */ expiry?: string | null }
 
 interface DailyRead { bars: DayBar[]; reason: string | null; asOfMs: number | null; /** Set when the bars are the kept copy: why the fresh read failed. */ storedBecause?: string | null }
 const dailyCache = new Map<string, { at: number; forSession: string; read: DailyRead }>();
@@ -182,7 +184,7 @@ async function liveOptionLevels(nowMs: number): Promise<OptionLevels> {
     add("pin", "pin", lm.pin); add("wallAbove", "wall above", lm.wallAbove); add("magnetBelow", "magnet below", lm.magnetBelow); add("flip", "gamma flip", lm.flip);
     add("straddleHigh", "straddle high", map.range.high); add("straddleLow", "straddle low", map.range.low);
     const okMap = map.dataState === "ok";
-    return { levels, state: okMap ? "ok" : "stale", reason: okMap ? null : (map.reason ?? "from the last chain read"), asOfMs: map.chainAsOfMs ?? null };
+    return { levels, state: okMap ? "ok" : "stale", reason: okMap ? null : (map.reason ?? "from the last chain read"), asOfMs: map.chainAsOfMs ?? null, expiry: map.expiry ?? null };
   } catch (e: any) {
     return { levels: [], state: "unavailable", reason: String(e?.message ?? e).slice(0, 120), asOfMs: null };
   }
@@ -367,7 +369,7 @@ async function compose(nowMs: number, deps: DeskBoardDeps): Promise<DeskBoard> {
       symbol: "$SPX", price: spx.price,
       bull: deskCase(spxRaw, spx.price, "bull"),
       bear: deskCase(spxRaw, spx.price, "bear"),
-      optionsState: opt.state, optionsReason: opt.reason, optionsAsOfMs: opt.asOfMs, levelsWithoutOptions: spxNoOptions,
+      optionsState: opt.state, optionsReason: opt.reason, optionsAsOfMs: opt.asOfMs, optionsExpiry: opt.expiry ?? null, levelsWithoutOptions: spxNoOptions,
     },
     note: "Prior-day, prior-week and prior-month levels and the pivots come from completed daily bars, as do the 20-session high and low and the high and low of every daily bar read (about three months; the label carries the count); the week, month and today's open and the opening range come from the session in progress; the option landmarks come from the nearest-expiry map and move with it. ES and NQ have no bars read: their levels are the previous close and the day's open, high and low carried by the futures quote itself. A case lists the levels on one side of the price in order; it is not a forecast and carries no odds.",
   };

@@ -11,7 +11,7 @@ import type { Express } from "express";
 import { etDate } from "../shared/exchangeCalendar";
 import { windowStartFor, type InsiderResponse } from "../shared/insiders";
 import { editionFromEnv } from "../shared/edition";
-import { createInsiderReader, secContact, type FetchLike } from "./secEdgar";
+import { createInsiderReader, secContact, secContactGap, type FetchLike } from "./secEdgar";
 import { readSample } from "./insiderSample";
 import { notableRead } from "../shared/insiderNotable";
 import { factSummary, insiderFacts, type AiSummaryView, type InsiderFacts } from "../shared/insiderSummary";
@@ -40,7 +40,7 @@ let liveReader: ReturnType<typeof createInsiderReader> | null = null;
 async function reader() {
   if (liveReader) return liveReader;
   const { sqliteInsiderStore } = await import("./insiderStore");
-  liveReader = createInsiderReader({ fetch: fetch as unknown as FetchLike, contact: () => secContact(), store: sqliteInsiderStore() });
+  liveReader = createInsiderReader({ fetch: fetch as unknown as FetchLike, contact: () => secContact(), contactGap: () => secContactGap(), store: sqliteInsiderStore() });
   return liveReader;
 }
 

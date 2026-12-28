@@ -1,4 +1,4 @@
-import { emptyListLine, dollarsPerDay, type BounceCounts } from "@shared/bounceList";
+import { setupBadges, type Setup, type SetupBadge, emptyListLine, dollarsPerDay, type BounceCounts } from "@shared/bounceList";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -26,7 +26,8 @@ type Row = {
   rsi2: number | null;
   advUsd: number | null;
   bounceRR: number | null;
-  setup: "pullback-in-uptrend" | "stretched-below" | "falling-knife";
+  setup: Setup;
+  stretched: boolean;
 };
 
 type Resp = {
@@ -38,17 +39,12 @@ type Resp = {
   counts?: BounceCounts;
 };
 
-function setupColor(s: Row["setup"]) {
-  if (s === "pullback-in-uptrend") return "border-green-500/40 text-green-300 bg-green-500/10";
-  if (s === "stretched-below") return "border-amber-500/40 text-amber-300 bg-amber-500/10";
-  return "border-red-500/40 text-red-300 bg-red-500/10";
-}
-
-function setupLabel(s: Row["setup"]) {
-  if (s === "pullback-in-uptrend") return "pullback / uptrend";
-  if (s === "stretched-below") return "stretched";
-  return "falling knife";
-}
+const BADGE_TONE: Record<SetupBadge["tone"], string> = {
+  green: "border-green-500/40 text-green-300 bg-green-500/10",
+  amber: "border-amber-500/40 text-amber-300 bg-amber-500/10",
+  red: "border-red-500/40 text-red-300 bg-red-500/10",
+  grey: "border-border/60 text-muted-foreground bg-muted/10",
+};
 
 function rrColor(rr: number | null) {
   if (rr == null) return "text-muted-foreground";
@@ -205,12 +201,11 @@ export default function UnderperformerWatcher() {
                       {dollarsPerDay(r.advUsd)}
                     </td>
                     <td className="px-2 py-1.5">
-                      <Badge
-                        variant="outline"
-                        className={`px-1 py-0 text-[11px] uppercase ${setupColor(r.setup)}`}
-                      >
-                        {setupLabel(r.setup)}
-                      </Badge>
+                      <span className="flex gap-1">
+                        {setupBadges(r).map((b) => (
+                          <Badge key={b.text} variant="outline" className={`whitespace-nowrap px-1 py-0 text-[11px] uppercase ${BADGE_TONE[b.tone]}`}>{b.text}</Badge>
+                        ))}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -218,7 +213,7 @@ export default function UnderperformerWatcher() {
             </table>
             <div className="mt-2 text-[11px] text-muted-foreground 3xl:max-w-[66ch]">
               setups: <span className="text-green-300">pullback / uptrend</span> = price &gt; 50d SMA but below 5d ·{" "}
-              <span className="text-amber-300">stretched</span> = down &gt;1.5σ below mean ·{" "}
+              <span className="text-amber-300">stretched</span> = down at least 1.5σ below its own 60-day average day, shown beside the trend ·{" "}
               <span className="text-red-300">falling knife</span> = below 20d AND 50d (left out of this list; "all dumps" shows them). R:R = distance up to the 5d average divided by distance down to the 20d average. $/day = average of close × volume over the last 30 completed sessions (at least 20 needed).
             </div>
           </div>

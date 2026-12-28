@@ -8,7 +8,9 @@
 // out, EPS estimate, timing, IV expected move if available) + up to 3 closest
 // macro events in the next 30 days.
 
-import { etDate } from "../shared/exchangeCalendar";
+import { addDays, etDate } from "../shared/exchangeCalendar";
+import { BEA_MONTHLY, lastDate, listsEndedBefore } from "../shared/releaseDates";
+import { buildVolCalendar, type EventType } from "./volCalendar";
 import { getEarnings, type EarningsRow } from "./earnings";
 
 export type TickerCatalystEarnings = {
@@ -51,21 +53,30 @@ function todayIsoUtc(): string {
   return etDate(Date.now());
 }
 
-// Hard-coded macro calendar — known FOMC / CPI / NFP / OPEX prints for 2026.
-// Pull-from-FRED is a future improvement; for now this gives the Outlook card
-// real anchors so users see "FOMC in 3 days" instead of nothing.
-const MACRO_2026: MacroCatalyst[] = [
-  { date: "2026-05-21", daysOut: 0, label: "FOMC Minutes (Apr)",          importance: "MED",  category: "fed" },
-  { date: "2026-06-03", daysOut: 0, label: "ISM Services (May)",          importance: "MED",  category: "macro" },
-  { date: "2026-06-06", daysOut: 0, label: "NFP (May)",                   importance: "HIGH", category: "macro" },
-  { date: "2026-06-11", daysOut: 0, label: "CPI (May)",                   importance: "HIGH", category: "macro" },
-  { date: "2026-06-17", daysOut: 0, label: "FOMC Decision (June)",        importance: "HIGH", category: "fed" },
-  { date: "2026-06-20", daysOut: 0, label: "Quad OPEX (Jun)",             importance: "HIGH", category: "opex" },
-  { date: "2026-06-27", daysOut: 0, label: "Core PCE (May)",              importance: "HIGH", category: "macro" },
-  { date: "2026-07-03", daysOut: 0, label: "NFP (Jun)",                   importance: "HIGH", category: "macro" },
-  { date: "2026-07-15", daysOut: 0, label: "CPI (Jun)",                   importance: "HIGH", category: "macro" },
-  { date: "2026-07-29", daysOut: 0, label: "FOMC Decision (Jul)",         importance: "HIGH", category: "fed" },
-];
+const VOL_CATEGORY: Partial<Record<EventType, MacroCatalyst["category"]>> = { fomc: "fed", cpi: "macro", nfp: "macro", monthly_opex: "opex", quad_witching: "opex" };
+
+/**
+ * The closest three market dates in the next 30 days, from the desk's published lists (server/volCalendar.ts and
+ * shared/releaseDates.ts). The table that stood here was typed by hand, ended on July 29, 2026 and had some days wrong
+ * (the May jobs report on a Saturday). A list that ends inside the window is named in `warnings`.
+ */
+export function macroCatalysts(nowMs: number = Date.now()): { macro: MacroCatalyst[]; warnings: string[] } {
+  const today = etDate(nowMs);
+  const cap = addDays(today, 30);
+  const rows: Array<Omit<MacroCatalyst, "daysOut">> = [];
+  for (const e of buildVolCalendar(nowMs).events) {
+    const category = VOL_CATEGORY[e.type];
+    if (category) rows.push({ date: e.date, label: e.label, importance: e.type === "monthly_opex" ? "MED" : "HIGH", category });
+  }
+  for (const date of BEA_MONTHLY.dates) rows.push({ date, label: "PCE and GDP", importance: "HIGH", category: "macro" });
+  return {
+    macro: rows.filter((r) => r.date >= today && r.date <= cap)
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .slice(0, 3)
+      .map((r) => ({ ...r, daysOut: daysBetween(today, r.date) })),
+    warnings: listsEndedBefore(cap).map((l) => `${l.name}: dates after ${lastDate(l)} are not known`),
+  };
+}
 
 export async function buildTickerCalendar(ticker: string): Promise<TickerCalendarResp> {
   const t = ticker.trim().toUpperCase();
@@ -112,16 +123,9 @@ export async function buildTickerCalendar(ticker: string): Promise<TickerCalenda
     warnings.push(`earnings lookup failed: ${e?.message ?? "unknown"}`);
   }
 
-  // ── Macro: closest 3 in next 30d ────────────────────────────────────────
-  const todayMs = new Date(today + "T00:00:00Z").getTime();
-  const cap = todayMs + 30 * 86400000;
-  const macro = MACRO_2026.filter((m) => {
-    const ms = new Date(m.date + "T00:00:00Z").getTime();
-    return ms >= todayMs && ms <= cap;
-  })
-    .map((m) => ({ ...m, daysOut: daysBetween(today, m.date) }))
-    .sort((a, b) => a.daysOut - b.daysOut)
-    .slice(0, 3);
+  const m = macroCatalysts();
+  const macro = m.macro;
+  warnings.push(...m.warnings);
 
   return {
     ticker: t,

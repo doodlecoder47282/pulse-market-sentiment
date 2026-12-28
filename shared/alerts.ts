@@ -9,6 +9,8 @@
 // read. A joined line's first time and its "from before" mark both move as old rows slide out of the read
 // window, so an identity built on them made one long run of crossings look new every minute.
 
+import { etTime } from "./etTime";
+
 export type AlertKind = "rule_armed" | "level_cross";
 export interface AlertItem {
   /** For list rendering only. */
@@ -31,7 +33,6 @@ export interface AlertHit { at: number; firstAt: number; count: number; fromBefo
 export interface AlertSeen { arm: number; hit: number }
 
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : 2 });
-const hhmm = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const bare = (sym: string) => sym.replace(/^[$/]/, "");
 /** What became of an armed rule, in the log's own words. */
 export const ARM_STATUS_TEXT: Record<string, string> = {
@@ -54,7 +55,7 @@ export function buildAlerts(input: { arms: AlertArm[]; hits: AlertHit[]; names: 
     out.push({
       id: `arm-${a.id}`, at: a.armedAt, kind: "rule_armed", seq: a.id, subject: `arm|${a.id}`, loud: true,
       title: `Rule armed: ${name}`,
-      text: `All of its conditions were met at ${hhmm(a.armedAt)} ET${where}.${then ? ` Status: ${then}.` : ""}`,
+      text: `All of its conditions were met at ${etTime(a.armedAt)} ET${where}.${then ? ` Status: ${then}.` : ""}`,
     });
   }
   for (const h of input.hits) {
@@ -62,7 +63,7 @@ export function buildAlerts(input: { arms: AlertArm[]; hits: AlertHit[]; names: 
     const sym = bare(h.symbol);
     const many = (h.count ?? 1) > 1;
     const text = many
-      ? `Crossed ${px(h.levelPrice)} (${h.label}) ${h.fromBefore ? `at least ${h.count} times, from before ${hhmm(h.firstAt)}` : `${h.count} times from ${hhmm(h.firstAt)}`}, last ${h.direction}.`
+      ? `Crossed ${px(h.levelPrice)} (${h.label}) ${h.fromBefore ? `at least ${h.count} times, from before ${etTime(h.firstAt)} ET` : `${h.count} times from ${etTime(h.firstAt)} ET`}, last ${h.direction}.`
       : `Crossed ${h.direction} through ${px(h.levelPrice)} (${h.label})${h.fromBefore ? "; earlier crossings may precede the log" : ""}.`;
     out.push({
       id: `hit-${h.symbol}-${h.levelKey}-${h.levelPrice}-${h.lastRowId}`, at: h.at, kind: "level_cross", seq: h.lastRowId,

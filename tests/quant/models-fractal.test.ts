@@ -452,6 +452,64 @@ test("arrowheads of two routes turning at the same spot are kept apart; route en
   for (const p of [...b1.slice(1), ...b2.slice(1)]) for (const q of [...b1.slice(1), ...b2.slice(1)]) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 16 || (p.x === q.x && p.y === q.y));
 });
 
+// Dec 28, 2026 sample, 3-month view at 320 px (CI run 52200033137 on main): the first level above (7,477) and the first
+// below (7,421) are both close to the price (7,456). Pixels right of NOW and down the plot as that picture draws them.
+const headsOf = (routes: Array<Array<{ x: number; y: number }>>) => routes.flatMap((r) => r.slice(1));
+const closestHeads = (routes: Array<Array<{ x: number; y: number }>>) => { const h = headsOf(routes); let m = Infinity; for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) m = Math.min(m, Math.hypot(h[i].x - h[j].x, h[i].y - h[j].y)); return m; };
+const drawn = (stops: number[][], width: number, y: (p: number) => number) => stops.map((r) => r.map((p, i) => ({ x: (width * i) / (r.length - 1), y: y(p) })));
+
+test("arrowheads stay apart on Dec 28, 2026 at 320 px, where the first levels above and below are both by the price", () => {
+  const stops = [[7456, 7477, 7622, 7822, 7865], [7456, 7477, 7421, 7456], [7456, 7421, 7279, 7120, 7047]];
+  const raw = drawn(stops, 104, (p) => 591 - (p - 6000) * 0.1864);
+  const out = separateTurns(raw, 16, 16, 104 - 16);
+  assert.ok(closestHeads(out) >= 12, `closest two heads ${closestHeads(out).toFixed(1)} px apart`);
+  out.forEach((r, k) => {
+    assert.deepEqual(r.map((p) => p.y), raw[k].map((p) => p.y), "every turn stays on its level");
+    assert.deepEqual([r[0], r[r.length - 1]], [raw[k][0], raw[k][raw[k].length - 1]], "the start and the end do not move");
+    assert.ok(r.every((p, i) => i === 0 || p.x > r[i - 1].x), "each route still runs left to right");
+  });
+});
+
+test("arrowheads stay apart for any levels on a small phone, not only that date's", () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const spot = 7456, move = 409, ends = { bull: spot + move, base: spot, bear: spot - move };
+  let worst = Infinity;
+  for (let t = 0; t < 10_000; t++) {
+    const width = 85 + rnd() * 60, half = 75 + rnd() * 75;
+    const levels = Array.from({ length: 12 }, (_, i) => ({ price: spot + (rnd() * 2 - 1) * move, kind: `k${i}` }));
+    const raw = drawn(pivotRoutes(spot, levels, ends).map((r) => r.stops.map((s) => s.price)), width, (p) => half - ((p - spot) / (move * 1.1)) * half);
+    worst = Math.min(worst, closestHeads(separateTurns(raw, 16, 16, width - 16)));
+  }
+  assert.ok(worst >= 12, `closest two heads ${worst.toFixed(1)} px apart`);
+});
+
+test("arrowheads stay apart on every trading day of a year of the sample, in all four views, on a small phone", async () => {
+  // Each day's sample price and its own pivots and recent highs and lows, with an option level close by on each side and
+  // one further out (the sample's option chain is not read here: those four are placed by share of the move).
+  const { demoQuote, demoPriceHistory } = await import("../../server/demoMarket");
+  const { etDate, isTradingDay } = await import("../../shared/exchangeCalendar");
+  const DAYS = { daily: 1, weekly: 5, monthly: 21, quarterly: 58 } as const;
+  let charts = 0, worst = Infinity, at = "";
+  for (let ms = Date.parse("2026-12-28T12:00:00Z"); ms <= Date.parse("2027-12-31T12:00:00Z"); ms += 86_400_000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    if (!isTradingDay(day)) continue;
+    const now = etWallToEpochMs(day, 13 * 60), q = demoQuote("$SPX", now), spot = q.quote?.lastPrice ?? q.lastPrice;
+    assert.ok(spot > 0, `no sample price on ${day}`);
+    const daily = demoPriceHistory({ symbol: "$SPX", periodType: "year", period: 1, frequencyType: "daily", frequency: 1 }, now).candles.map((c: any) => ({ date: etDate(c.datetime), high: c.high, low: c.low, close: c.close }));
+    for (const view of ["daily", "weekly", "monthly", "quarterly"] as const) {
+      const move = spot * 0.17 * Math.sqrt(DAYS[view] / 252);
+      const near = [0.06, -0.08, 0.4, -0.5].map((f) => ({ kind: `option${f}`, price: Math.round((spot + f * move) / 5) * 5 }));
+      const routes = pivotRoutes(spot, routeLevels([...fractalLevels(view, { daily, nowMs: now }).levels, ...near], spot), { bull: spot + move, base: spot, bear: spot - move });
+      const raw = drawn(routes.map((r) => r.stops.map((s) => s.price)), 104, (p) => 320 - ((p - spot) / move) * 76);
+      const d = closestHeads(separateTurns(raw, 16, 16, 88));
+      charts++;
+      if (d < worst) { worst = d; at = `${day} ${view}`; }
+    }
+  }
+  assert.ok(charts > 1000, `${charts} charts`);
+  assert.ok(worst >= 12, `closest two heads ${worst.toFixed(1)} px apart (${at})`);
+});
+
 test("envelopes are engine-ready: uneven edges, end at their own date, coverage stated, secondary sets not fitted", () => {
   // An engine-like range: 10th to 90th percentile at a date, anchored on the settled close, uneven.
   const r = { seg: "week" as const, endIso: "2026-12-11", anchor: 7300, lo: 7180, hi: 7360, sizeFrom: "physics engine" };

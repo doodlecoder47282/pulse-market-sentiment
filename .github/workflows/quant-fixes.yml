@@ -1,7 +1,7 @@
 name: Batcave quant fixes check
 
 # Type-check, build, quant tests, and a route-by-route regression comparison
-# between origin/main (base) and this branch (head). The report is pushed to
+# between the commit of main this branch is built on (base) and this branch (head). The report is pushed to
 # the ci-reports-quant branch because agent sessions cannot read Actions logs.
 #
 # The work runs as parallel jobs (2026-12-08; one serial job took 35 to 45 minutes):
@@ -61,9 +61,12 @@ jobs:
           cache: npm
       - name: Install head
         run: npm ci --no-audit --no-fund
-      - name: Prepare base (origin/main)
+      # The main this branch holds, not main's tip (.github/ci/base-sha.sh says why).
+      - name: Prepare base (the commit of main this branch is built on)
         run: |
-          git worktree add ../base origin/main
+          BASE="$(bash .github/ci/base-sha.sh origin/main)"
+          echo "base $BASE, main's tip $(git rev-parse origin/main)"
+          git worktree add ../base "$BASE"
           cd ../base && npm ci --no-audit --no-fund
       - name: Base sha
         id: basesha
@@ -193,7 +196,7 @@ jobs:
           retention-days: 7
 
   types:
-    # The base is the commit the build job checked out, so both compare against one origin/main.
+    # The base is the commit the build job checked out, so both compare against one commit.
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.base_sha != '' }}
     runs-on: ubuntu-latest
@@ -581,8 +584,8 @@ jobs:
               const rows = e.rows || [];
               const past = rows.filter((r) => r.state !== "future");
               const priced = past.filter((r) => r.state === "ok" || r.state === "partial");
-              const nfp = rows.filter((r) => r.name === "NFP").length;
-              const eOk = ["ok","partial","unavailable","no_data"].includes(e.dataState) && nfp === 12 && e.coverage && /November 2026/.test(e.coverage.CPI) && /does not forecast/.test(e.note)
+              const nfpIn = (y) => rows.filter((r) => r.name === "NFP" && r.date.startsWith(y)).length; // the BLS schedule has 12 a year
+              const eOk = ["ok","partial","unavailable","no_data"].includes(e.dataState) && nfpIn("2026") === 12 && nfpIn("2027") === 12 && e.coverage && /November 2026/.test(e.coverage.CPI) && /does not forecast/.test(e.note)
                 && (e.dataState === "unavailable" || e.dataState === "no_data" || (e.bars > 0 && priced.length > 0 && priced.every((r) => r.closeMovePct == null || Math.abs(r.closeMovePct) < 0.2)));
               const sOk = s.edition === "demo" && s.dataState === "no_data" && s.days === 0 && /Sample edition/.test(s.note);
               console.log(((eOk && sOk) ? "PASS" : "FAIL") + " research: events state " + e.dataState + ", " + e.bars + " bars, " + priced.length + "/" + past.length + " past sessions priced, " + (e.summary || []).map((x) => x.name + " n=" + x.n).join(" ") + "; snapshots " + s.dataState);
@@ -1539,6 +1542,8 @@ jobs:
           grep -q 'models opening re-read Copy for AI at 390px (rereading)' "$SCAN_LOG" || { echo "FAIL models opening re-read Copy for AI did not run"; fail=1; }
           # The priced paths card, and one odds rule with the model view's repeats folded: three widths each.
           for w in 390 820 1440; do for t in "models priced paths at ${w}px" "models one odds rule and the fold at ${w}px" "models 3 Months charts drawn at ${w}px"; do grep -q "$t" "$SCAN_LOG" || { echo "FAIL $t did not run"; fail=1; }; done; done
+          grep -q 'models card reads over reset connections:' "$SCAN_LOG" || { echo "FAIL models card reads over reset connections did not run"; fail=1; }
+          grep -q 'models opening re-read with no answer at 390px:' "$SCAN_LOG" || { echo "FAIL models opening re-read with no answer did not run"; fail=1; }
           # The room the opening re-read, the Game plan and the scorecard keep while they read: eight states at three widths.
           for w in 390 820 1280; do [ "$(grep -c "models cards keep their room at ${w}px (" "$SCAN_LOG")" -ge 8 ] || { echo "FAIL models cards keep their room at ${w}px did not all run (8 expected)"; fail=1; }; done
           ;; esac
@@ -1721,6 +1726,14 @@ jobs:
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
           grep -q 'flow read options flow rows at 390px:' "$SCAN_LOG" || { echo "FAIL flow read options flow rows at 390px: did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,R,*)
+          # The range picture (Part R): the Outlook picture at five widths and the Chart tab's range by date at two.
+          for w in 390 768 834 1024 1440 1920; do
+            grep -q "range picture outlook at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture outlook at ${w}px did not run"; fail=1; }
+          done
+          for w in 390 1440; do
+            grep -q "range picture chart at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture chart at ${w}px did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
@@ -1738,6 +1751,15 @@ jobs:
           done
           for w in 390 1440; do
             grep -qE "^(PASS|FAIL|NOTE) review level terms at ${w}px:" "$SCAN_LOG" || { echo "FAIL review level terms at ${w}px: did not run"; fail=1; }
+          done ;; esac
+          case ",$SCAN_PARTS," in *,R2,*)
+          # The rule labels on the Game plan's levels (Part R2, review item R-M10): each case at three widths, the sample
+          # edition's own reply without them, Copy for AI and the Copy image picture; each prints one line.
+          for w in 390 768 1440; do for k in today-long today-pocket today-short week-long week-short week-none; do
+            grep -q "rule labels at ${w}px ($k):" "$SCAN_LOG" || { echo "FAIL rule labels at ${w}px ($k) did not run"; fail=1; }
+          done; done
+          for l in 'rule labels sample edition:' 'rule labels Copy for AI at 390px:' 'rule labels Copy image at 390px:'; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390

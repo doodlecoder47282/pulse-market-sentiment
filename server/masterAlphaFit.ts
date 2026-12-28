@@ -263,3 +263,37 @@ export function atmContractFrom(strikes: Record<string, any[]> | null | undefine
   }
   return best;
 }
+
+export interface SavedSpxLevels { upside: number | null; downside: number | null; t2Down: number | null; vanna: number | null; charm: number | null }
+
+/** `t`: the owner's saved SPX levels (server/gammaLevels.ts userTargets). One that is not saved is null: no fixed price stands in. */
+export function lockedTargetAlignment(
+  compositeSignal: string, spot: number, symbol: string, t: SavedSpxLevels
+): { bias: "confirms_upside" | "confirms_downside" | "mixed" | "n/a"; note: string } {
+  if (compositeSignal === "UNRATED") {
+    return { bias: "n/a", note: "Direction not rated (no promoted fit): no alignment claim." };
+  }
+  // Only meaningful for SPX
+  if (!symbol.includes("GSPC") && symbol !== "SPX") {
+    return { bias: "n/a", note: "Locked targets are SPX-scale only." };
+  }
+  if (t.vanna == null || t.charm == null || t.upside == null || t.downside == null || t.t2Down == null) {
+    const missing = ([["UPSIDE", t.upside], ["DOWNSIDE", t.downside], ["T2 DOWN", t.t2Down], ["VANNA", t.vanna], ["CHARM", t.charm]] as const).filter(([, v]) => v == null).map(([n]) => n);
+    return { bias: "n/a", note: `Saved levels not read: ${missing.join(", ")} not saved in Heatseeker. No alignment claim.` };
+  }
+  const aboveVanna   = spot >= t.vanna;
+  const nearCharm    = Math.abs(spot - t.charm) / spot < 0.003;
+  const atUpsideZone = spot >= t.upside;
+  const atDownsideZone = spot <= t.downside;
+  if (compositeSignal === "STRONG_LONG" || compositeSignal === "LONG") {
+    if (atUpsideZone)   return { bias: "mixed", note: `At saved UPSIDE ${t.upside} — edge is chasing.` };
+    if (aboveVanna)     return { bias: "confirms_upside", note: `Above saved VANNA ${t.vanna}, long signal aligns with drift to UPSIDE ${t.upside} / CHARM ${t.charm}.` };
+    return { bias: "confirms_upside", note: `Below VANNA ${t.vanna} but signal long — reclaim vanna is the trigger.` };
+  }
+  if (compositeSignal === "STRONG_SHORT" || compositeSignal === "SHORT") {
+    if (atDownsideZone) return { bias: "mixed", note: `At saved DOWNSIDE ${t.downside} — edge is chasing.` };
+    if (!aboveVanna)    return { bias: "confirms_downside", note: `Below VANNA ${t.vanna}, short signal aligns with drift to DOWNSIDE ${t.downside} / T2 DOWN ${t.t2Down}.` };
+    return { bias: "confirms_downside", note: `Above VANNA ${t.vanna} but signal short — lose vanna is the trigger.` };
+  }
+  return { bias: "mixed", note: `Neutral signal. Watch VANNA ${t.vanna} as regime pivot; CHARM ${t.charm} as upside magnet.` };
+}

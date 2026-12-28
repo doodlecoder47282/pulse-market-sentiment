@@ -311,10 +311,10 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
 
           {/* Single-name outlook — news + social + positioning fusion w/ LLM verdict */}
           {/* One outlook per ticker (owner, 2026-12-01): the read and the play card under the chart are it. This
-              older card (news and social tone, pivot magnets, the projection cone) stays one tap away; its
+              older card (news and social tone, pivot magnets, the range by date) stays one tap away; its
               verdict is tone only and is no longer shown beside the read. */}
           {activeChart && (
-            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivot magnets and the projection cone`}>
+            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivot magnets and the range by date`}>
               <TickerOutlookCard ticker={activeChart} />
             </QuickDetails>
           )}

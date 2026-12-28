@@ -1,5 +1,6 @@
 import { vixToAtmPct } from "@shared/vol";
 import { studentTSumQuantileFft, totalVarianceAt, type AtmIvPoint } from "./tickerConeMath";
+import { FED_DECISIONS } from "../shared/releaseDates";
 import { addDays, dayOfWeek, etDate, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs } from "./exchangeCalendar";
 /**
  * quarterlyTrajectory.ts  —  v2 (precision pass)
@@ -215,34 +216,13 @@ function isOpexWeek(weekEndISO: string): boolean {
 }
 
 /**
- * Hardcoded FOMC meeting schedule for next ~12 months from May 2026 baseline.
- * Source: Fed published calendar. Two-day meetings; we tag the WEEK containing
- * the announcement Wednesday.
- *
- * As of May 2026, remaining FY26 meetings: Jun 16-17, Jul 28-29, Sep 15-16,
- * Oct 27-28, Dec 8-9. FY27: Jan 26-27, Mar 16-17, Apr 27-28, Jun 15-16, Jul 27-28.
- *
- * We list the Wednesday announcement date (the day market reacts).
- */
-const FOMC_DATES_ET = [
-  "2026-06-17",
-  "2026-07-29",
-  "2026-09-16",
-  "2026-10-28",
-  "2026-12-09",
-  "2027-01-27",
-  "2027-03-17",
-  "2027-04-28",
-];
-
-/**
  * Is this week-ending Friday in a week that contains an FOMC announcement?
  * Friday ISO covers the work week Mon-Fri ending on that Friday.
  */
 function isFomcWeek(weekEndISO: string): boolean {
   const friday = parseISO(weekEndISO);
   const monday = new Date(friday); monday.setUTCDate(friday.getUTCDate() - 4);
-  return FOMC_DATES_ET.some((iso) => {
+  return FED_DECISIONS.dates.some((iso) => {
     const fomc = parseISO(iso);
     return fomc >= monday && fomc <= friday;
   });

@@ -58,7 +58,7 @@ async function defaultDeps(): Promise<GamePlanDeps> {
 }
 
 /** Where the ceiling, floor and turning point come from, in words. */
-function levelsFromWords(ls: any, openingLine: string | null): string {
+export function levelsFromWords(ls: any, openingLine: string | null): string {
   if (openingLine) return `the 0DTE opening re-read (${openingLine.replace(/\.$/, "")})`;
   if (!ls || !Array.isArray(ls.shared) || !ls.shared.length) return "the model's own count over the view's expiries";
   const own = Array.isArray(ls.own) && ls.own.length ? `; ${ls.own.join(" and ")}: the model's own count` : "";
@@ -254,7 +254,7 @@ export interface GradeDeps {
   minuteBars: (dateEt: string) => Promise<Array<{ t: number; open: number; high: number; low: number; close: number }>>;
 }
 
-async function defaultGradeDeps(): Promise<GradeDeps> {
+export async function defaultGradeDeps(): Promise<GradeDeps> {
   return {
     dailyBars: async () => {
       const { getPriceHistory } = await import("./schwab");
@@ -418,6 +418,8 @@ export async function planTick(nowMs: number = Date.now()): Promise<void> {
       } else rebuildState = { at: nowMs, rebuilt: 0, skipped: 0, why: "the demo edition keeps no stored rows" };
     }
     await gradeDuePlans(nowMs, st, await defaultGradeDeps()).catch((e: any) => console.warn(`[game-plan] grading failed: ${e?.message ?? e}`));
+    // The rule labels' own counts (server/levelActions.ts): personal edition only.
+    await import("./levelActions").then((m) => m.levelActionTick(nowMs)).catch((e: any) => console.warn(`[level-actions] tick failed: ${e?.message ?? e}`));
   })().finally(() => { ticking = null; });
   return ticking;
 }

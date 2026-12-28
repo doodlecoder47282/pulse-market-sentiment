@@ -35,6 +35,7 @@ import { recordPrediction } from "./calibration";
 import { viewOdds } from "../shared/viewOdds";
 import { chainAbove, chainBelow, playbookCopy } from "./levelPlaybook";
 import { computeRealtimeTargets } from "./realtimeTargets";
+import { etTimeLabel } from "@shared/etTime";
 import { dexSlopeSignFromAudit } from "@shared/gammaRegime";
 import { getTodayEventContext } from "./volCalendar";
 import { webhookOrWarn, safeErrorSummary } from "./webhookConfig";
@@ -251,16 +252,6 @@ function etDate(): string {
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}`;
-}
-function etTime(): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("hour")}:${get("minute")} ET`;
 }
 
 // ─── main poster ─────────────────────────────────────────────────────────
@@ -488,7 +479,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
 
   // ─── format the print ────────────────────────────────────────────────
   const header =
-    `**SPX DAILY MODEL  |  ${etDate()}  |  ${etTime()}  |  SPOT ${fmt0(spot)}  |  DEX slope: ${dexSlope}**`;
+    `**SPX DAILY MODEL  |  ${etDate()}  |  ${etTimeLabel(Date.now())}  |  SPOT ${fmt0(spot)}  |  DEX slope: ${dexSlope}**`;
 
   // Real-time CLOSE TARGETS compression — collapses bull/bear toward base as
   // session ages. Blended (sqrt-time decay + spot reanchor + range-aware HOD/LOD),
