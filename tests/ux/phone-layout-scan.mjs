@@ -7413,42 +7413,28 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 }
 // The parts whose height differs from the base build by design on the branch that reworded them. The list is here, in the
 // scan, and nowhere in the product. It is used only where every section is open (the cards are not on screen in the tab as
-// it opens, so there nothing may move by 0.5 px); a part or a width not named here is held to 0.5 px. by: at each width, a
-// floor and a ceiling on the change in px. A branch that changes how a card is drawn names it here, and the next pull
-// request after it merges EMPTIES THE LIST AGAIN: the base build then draws those cards too.
-// This list: feat/signals-desk-tidy on top of batch 2. Both builds get one server's replies (W8_SHARED), so only the drawing
-// is compared. Measured in CI on 2026-12-28 (run 52244626567, full builds): the changes below. Bounds: about 5 px either
-// way; the playbook's row, whose text wraps differently with the day's figures, 20 px at 1024 px and 0 to 30 at 390 px.
-//             390 px   1024 px   1920 px
-//   odte      -54      -69.12    -92.37    the settle record, units and notes behind one tap
-//   sizer     -229     -98.9     -107.75   six inputs with working values behind one tap
-//   playbook  +10      -6.88     0         a scenario's weight on its own line, a wider label column
-//   squeeze   0        the playbook's row  0
-// Protocols, the regime read and the squeeze dial's own drawing measured 0. A section moves with the card it holds, but at
-// 1920 px, where two cards share a row, the row stops at its neighbour: the map's at the chart levels (914 to 823.75, -90.25)
-// and the sizer's at the edge loop (435.75 to 415.5, -20.25).
-const W8_REWORDED = {
-  odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-97, -87] } },
-  map: { why: "holds odte", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-95, -85] } },
-  sizer: { why: "X14", inside: "research", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-113, -103] } },
-  research: { why: "holds the sizer", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-22, -18] } },
-  playbook: { why: "colliding columns", inside: "charts", by: { 390: [0, 30], 1024: [-17, 23] } },
-  squeeze: { why: "the playbook's row", inside: "charts", by: { 1024: [-17, 23] } },
-  charts: { why: "holds the playbook", by: { 390: [0, 30], 1024: [-17, 23] } },
-};
+// it opens, so there nothing may move by 0.5 px); a part or a width not named here is held to 0.5 px. A branch that changes
+// how a card is drawn names it here with a floor and a ceiling on the change in px at each width, as CI measured it, and
+// names the section that holds it too:
+//   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
+// Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
+// log asks for this list to be emptied. Empty it in the next pull request. Empty now: every part is held to 0.5 px.
+const W8_REWORDED = {};
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
 // Head against the base build. Differences are taken on the measured boxes; each must be under 0.5 px, but, with every
-// section open, for the heights of the parts in W8_REWORDED, whose change must lie inside its two bounds.
+// section open, for the heights of the parts in W8_REWORDED: such a part is the same height in both builds (under 0.5 px, as
+// any other part: its change is then in both), or its change lies inside its two bounds.
 //   every part         its left, width and height
 //   a stacked part     its gap from the bottom of the stacked part before it
 //   a card             its place after the part before it
 //   an open section    the space from its lowest card to its own bottom: two cards can share a row (from 1920 px), so the
 //                      lowest one is not always the last, and the section must follow whichever it is
 //   the span           from the first part's top to the last stacked part's bottom: it moves by the listed changes only
-function w8Compare(anchors, h, bs, width, { open = false } = {}) {
+function w8Compare(anchors, h, bs, width, { open = false, list = W8_REWORDED } = {}) {
   const diffs = [];
   const reworded = [];
+  const alike = []; // listed parts that are the same height in both builds
   let prevMoved = false;
   let allowed = 0;
   let max = 0;
@@ -7461,14 +7447,15 @@ function w8Compare(anchors, h, bs, width, { open = false } = {}) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    const rule = open ? W8_REWORDED[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
+    const rule = open ? list[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
     let moved = false;
-    if (!by) note(k, "height", y.height, x.height);
+    if (by && Math.abs(delta) < 0.5) alike.push(k);
+    if (!by || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);
     else {
-      moved = Math.abs(delta) >= 0.5;
+      moved = true;
       if (delta < by[0] - 0.01 || delta > by[1] + 0.01) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px (reworded, ${rule.why}: from ${by[0]} to ${by[1]} px at ${width}px)`);
       // A part inside another listed part moves that part with it: counted once, on the outer one.
-      if (!(rule.inside && W8_REWORDED[rule.inside]?.by[width] && anchors.some(([a]) => a === rule.inside))) allowed += delta;
+      if (!(rule.inside && list[rule.inside]?.by[width] && anchors.some(([a]) => a === rule.inside))) allowed += delta;
       reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px, allowed ${by[0]} to ${by[1]}`);
     }
     if (W8_STACKED.has(k)) {
@@ -7494,6 +7481,8 @@ function w8Compare(anchors, h, bs, width, { open = false } = {}) {
   const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now${allowed ? `, of which ${f(allowed)} px is the reworded parts'` : ""}`);
   for (const r of reworded) console.log(`  customize tradedesk at ${width}px: reworded part, height bounded and not compared with the base: ${r}`);
+  if (alike.length) console.log(`  customize tradedesk at ${width}px: listed in W8_REWORDED but the same height in both builds: ${alike.join(", ")}`);
+  if (alike.length && !reworded.length) console.log(`  EMPTY THE LIST: at ${width}px no part in W8_REWORDED differs from the base build any more, so the change it allowed is in both. Set W8_REWORDED to {} in tests/ux/phone-layout-scan.mjs.`);
   // Not compared: how far the whole tab moved down under the Customize row (taken on the first part both builds draw).
   const first = anchors.map(([k]) => k).find((k) => h[k] && bs[k]);
   const shift = first ? f(h[first].top - bs[first].top) : null;
