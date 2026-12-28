@@ -14,7 +14,9 @@
 import { CRYPTO_RULES, type CryptoRules } from "./cryptoRules";
 import { capOf } from "./cryptoCap";
 import { pairDataStale, ageMinutesCeil1 } from "./cryptoVerdict";
-import { planLevels, type PlanSummary } from "./exitPlan";
+import { planEntryCap, planLevels, sizeFromBankroll, type PlanSummary } from "./exitPlan";
+
+export { planEntryCap };
 
 export interface StepCoin {
   verdict: "ENTER" | "WATCH" | "PASS" | null;
@@ -64,11 +66,12 @@ const down1 = (n: number) => (Math.floor(n * 10 + 1e-9) / 10).toFixed(1);
 const up1 = (n: number) => (Math.ceil(n * 10 - 1e-9) / 10).toFixed(1);
 const shareWord = (s: number) => (s === 0.5 ? "half" : s === 0.25 ? "quarter" : `${Math.round(s * 100)}%`);
 
-/** The market cap the plan counts from: the cap now, or the entry ceiling when the coin is above it. */
-export function planEntryCap(c: { marketCap: number | null; fdv?: number | null }, rules: CryptoRules = CRYPTO_RULES): number | null {
-  const cap = capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null }).cap;
-  return cap != null && cap > 0 ? Math.min(cap, rules.universe.enterMcapMaxUsd) : null;
+/** A cap over its limit, printed so that it never reads as the limit itself: $1,000,400 is "$1.01M" beside "$1M". */
+function overCap(cap: number, limit: number): string {
+  return capShort(cap) === capShort(limit) ? capShort(limit + limit / 100) : capShort(cap);
 }
+/** A pool under a limit, rounded down so that it never reads as the limit: $40, $950, $7.9K. */
+const poolUnder = (n: number): string => (n < 1 ? "under $1" : n < 1_000 ? `$${Math.floor(n)}` : `$${trim0((Math.floor(n / 100) / 10).toFixed(1))}K`);
 
 /** Every entry rule with its reading, in the order a reader checks them. */
 export function entryChecks(c: StepCoin, desk: StepDesk | null, nowMs: number, rules: CryptoRules = CRYPTO_RULES): EntryCheck[] {
@@ -79,18 +82,18 @@ export function entryChecks(c: StepCoin, desk: StepDesk | null, nowMs: number, r
 
   if (!ok(cap) || cap <= 0) add("cap", `market cap at most ${ceilT}`, "not read", "no market cap reported", `a market cap, none reported`);
   else {
-    const over = cap > ceil, shown = over && capShort(cap) === ceilT ? capShort(ceil + 10_000) : capShort(cap);
-    add("cap", `market cap at most ${ceilT}`, over ? "not met" : "met", shown, `a cap under ${ceilT}, now ${shown}`);
+    const over = cap > ceil, shown = over ? overCap(cap, ceil) : capShort(cap);
+    add("cap", `market cap at most ${ceilT}`, over ? "not met" : "met", shown, `cap <${ceilT}, now ${shown}`);
   }
 
   const paceRule = `volume pace at least ${e.minVolAccel}x its last hour`;
   if (!ok(c.volAccel)) {
     const young = ok(c.ageMinutes) && c.ageMinutes < rules.flow.accelMinAgeMinutes;
     add("pace", paceRule, "not read", young ? `not read: the coin is under ${rules.flow.accelMinAgeMinutes} minutes old` : "not read: volume not reported",
-      young ? `volume pace, not read under ${rules.flow.accelMinAgeMinutes}min` : "volume pace, not reported");
+      young ? `pace, not read under ${rules.flow.accelMinAgeMinutes}min` : "pace, not reported");
   } else {
     const met = c.volAccel >= e.minVolAccel;
-    add("pace", paceRule, met ? "met" : "not met", `${down1(c.volAccel)}x`, `volume pace ${e.minVolAccel}x, now ${down1(c.volAccel)}x`);
+    add("pace", paceRule, met ? "met" : "not met", `${down1(c.volAccel)}x`, `pace ${e.minVolAccel}x, now ${down1(c.volAccel)}x`);
   }
 
   const needShare = Math.round(e.minNetBuyRatio5m * 100);
@@ -110,27 +113,27 @@ export function entryChecks(c: StepCoin, desk: StepDesk | null, nowMs: number, r
   const reads = c.gatesAtScore?.flowReadings?.slice(-win) ?? null;
   const hot = reads ? reads.filter((x) => ok(x) && x >= e.minVolAccel).length : null;
   add("sustained", `that pace on ${need} of the last ${win} reads`, hot == null ? "not read" : hot >= need ? "met" : "not met", hot == null ? "not read: earlier reads not kept" : `${hot} of ${win}`,
-    `that pace, ${need} of ${win} reads`);
+    hot == null ? `pace ${need}/${win}, reads not kept` : `pace held ${hot}/${win}, needs ${need}/${win}`);
 
   const sec = c.securityCheckedAt == null || c.mintAuthorityActive == null || c.freezeAuthorityActive == null;
   const open = c.mintAuthorityActive === true || c.freezeAuthorityActive === true;
   add("security", "nobody can make more coins or lock wallets", open ? "not met" : sec ? "not read" : "met", open ? "still open" : sec ? "not read: the chain check is still to come" : "both switched off",
-    "mint and freeze locks, not read yet");
+    "safety locks, not read yet");
 
   const lim = rules.jupiter.divergePct, js = c.jupState ?? "unchecked";
   const agree = js === "agree" || js === "watch";
   const gap = ok(c.jupGapPct) ? `${up1(Math.abs(c.jupGapPct))}%` : null;
   const why = js === "diverge" ? (gap ?? "further apart") : js === "no-reliable-price" ? "Jupiter has none" : js === "failed" ? "check failed" : "not checked yet";
   add("price", `a second price (Jupiter) within ${lim}%`, agree ? "met" : js === "diverge" ? "not met" : "not read", agree ? `${gap ?? js} apart` : js === "diverge" ? `${why} apart` : `not read: ${why}`,
-    js === "diverge" ? `second price within ${lim}%, now ${why}` : `second price, ${why}`);
+    js === "diverge" ? `price gap ${lim}%, now ${gap ?? "wider"}` : `second price, ${why}`);
 
   add("sales", "at least one sale in the last hour", c.sells1h == null ? "not read" : c.sells1h > 0 ? "met" : "not met", c.sells1h == null ? "not read: sale count not reported" : String(c.sells1h),
-    `one sale this hour, ${c.sells1h == null ? "count not reported" : "none seen"}`);
+    `a sale, ${c.sells1h == null ? "count not reported" : "none this hour"}`);
 
-  add("top10", "the ten largest holders' share was read", c.top10Pct == null ? "not read" : "met", c.top10Pct == null ? "not read: the holder list did not answer" : `${c.top10Pct}%`, "top ten holders' share, not read");
+  add("top10", "the ten largest holders' share was read", c.top10Pct == null ? "not read" : "met", c.top10Pct == null ? "not read: the holder list did not answer" : `${c.top10Pct}%`, "top-10 holders, not read");
 
   const fr = pairDataStale(c.lastRefreshAt, nowMs), maxAge = rules.freshness.enterMaxAgeMinutes;
-  add("fresh", `prices read in the last ${maxAge} minutes`, fr.ageMs == null ? "not read" : fr.stale ? "not met" : "met", fr.ageMs == null ? "not read: no read time" : `${ageMinutesCeil1(fr.ageMs)} minutes ago`, `a read under ${maxAge} minutes old`);
+  add("fresh", `prices read in the last ${maxAge} minutes`, fr.ageMs == null ? "not read" : fr.stale ? "not met" : "met", fr.ageMs == null ? "not read: no read time" : `${ageMinutesCeil1(fr.ageMs)} minutes ago`, `a read under ${maxAge}min old`);
 
   const off = rules.deskRisk.offBelowPct, p = desk?.btcVsVwap24hPct;
   add("desk", `Bitcoin above ${off}% against its 24-hour average`, !desk || desk.state === "unknown" ? "not read" : desk.state === "off" ? "not met" : "met",
@@ -146,7 +149,7 @@ const CODE_CHECKS: Record<string, EntryCheck["id"][]> = {
 
 /** What has to be seen first: the rule the served verdict is waiting on. */
 export function firstToSee(c: StepCoin, desk: StepDesk | null, nowMs: number, rules: CryptoRules = CRYPTO_RULES): string {
-  if (c.verdict === "ENTER") return `still under ${capShort(rules.universe.enterMcapMaxUsd)} at entry`;
+  if (c.verdict === "ENTER") return `still under ${capShort(rules.universe.enterMcapMaxUsd)}`;
   const checks = entryChecks(c, desk, nowMs, rules);
   const ids = CODE_CHECKS[c.verdictCode ?? ""] ?? [];
   const code = c.verdictCode;
@@ -163,7 +166,7 @@ export function recordLine(rec: PlanSummary | null | undefined, state: "ok" | "l
   if (state === "loading") return "reading";
   if (state === "error") return "not read, server silent";
   if (!rec) return "not read, load failed";
-  if (rec.closed === 0) return "no record yet, n=0";
+  if (rec.closed === 0) return rec.noData > 0 ? `${rec.noData} unpriced, n=0` : "no record yet, n=0";
   if (!rec.ready) return rec.closed < rec.minSample ? `no rate yet, n=${rec.closed}/${rec.minSample}` : `${Math.round((rec.noDataShare ?? 0) * 100)}% unpriced, n=${rec.closed}`;
   return ok(rec.medianPct) ? `middle result ${rec.medianPct >= 0 ? "+" : ""}${rec.medianPct.toFixed(1)}%, n=${rec.closed}` : `not read, n=${rec.closed}`;
 }
@@ -185,12 +188,12 @@ export function coinSteps(c: StepCoin, desk: StepDesk | null, record: string, no
   const at = planEntryCap(c, rules), first = firstToSee(c, desk, nowMs, rules);
   if (at == null) return { entry: "not read, no cap reported", first, trims: "not read", exit: "not read", record };
   const lv = planLevels(at, rules), trims = lv.filter((l) => l.kind === "trim"), stop = lv.find((l) => l.kind === "stop"), rest = lv.find((l) => l.kind === "target");
-  const over = (capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null }).cap ?? 0) > rules.universe.enterMcapMaxUsd;
   return {
-    entry: c.verdict === "ENTER" ? `every rule, at ${capShort(at)}` : over ? `every rule, from ${capShort(at)}` : `every rule, under ${capShort(rules.universe.enterMcapMaxUsd)}`,
+    entry: c.verdict === "ENTER" ? `every rule, at ${capShort(at)}` : `every rule, <${capShort(rules.universe.enterMcapMaxUsd)}`,
     first,
-    trims: trims.length ? trims.map((t) => `${shareWord(t.sellShare ?? 0)} ${capShort(t.mcap)}`).join(", ") : "none before the exit",
-    exit: `${capShort(stop?.mcap)}, pool down ${Math.abs(rules.sizing.liquidityExitStopPct)}%, ${rules.sizing.holdHorizonHours}h; ${rest ? `rest ${capShort(rest.mcap)}` : ""}`,
+    trims: [...trims.map((t) => `${shareWord(t.sellShare ?? 0)} ${capShort(t.mcap)}`), ...(rest ? [`rest ${capShort(rest.mcap)}`] : [])].join(", "),
+    // After the first trim the exit moves up to the entry cap (rule book exitPlan.breakevenAfterFirstTrim).
+    exit: `${capShort(stop?.mcap)}, ${trims.length && rules.exitPlan.breakevenAfterFirstTrim ? `${capShort(at)} after trim, ` : ""}pool -${Math.abs(rules.sizing.liquidityExitStopPct)}%, ${rules.sizing.holdHorizonHours}h`,
     record,
   };
 }
@@ -206,11 +209,20 @@ export function planLines(entryCap: number | null, rules: CryptoRules = CRYPTO_R
     : `All out after ${rules.sizing.holdHorizonHours} hours` }));
 }
 
-/** The size with nothing typed in: the engine's pool-based maximum, or less when a saved bankroll asks for less. */
-export function ruleSize(bankroll: { sizeUsd: number | null; bound: "risk" | "pool" | null } | null, poolMaxUsd: number | null | undefined, rules: CryptoRules = CRYPTO_RULES): { sizeUsd: number | null; why: string } {
-  if (!ok(poolMaxUsd) || !(poolMaxUsd > 0)) return { sizeUsd: null, why: "not read: no pool size to work from" };
-  if (bankroll?.sizeUsd != null && bankroll.bound === "risk") return { sizeUsd: bankroll.sizeUsd, why: `the ${Math.abs(rules.sizing.suggestedStopPct)}% exit would cost ${rules.exitPlan.riskPerTradePct}% of the saved bankroll` };
-  return { sizeUsd: Math.floor(poolMaxUsd), why: `the rule book's limit: ${trim0((rules.sizing.poolShare * 100).toFixed(2))}% of the pool, at most $${rules.sizing.maxPositionUsd}` };
+/** The most the rule book puts in this pool: the engine's figure, or less when the pool has shrunk since that was worked out. */
+export function poolLimit(engineMaxUsd: number | null | undefined, poolNowUsd: number | null | undefined, rules: CryptoRules = CRYPTO_RULES): number | null {
+  if (!ok(engineMaxUsd) || !ok(poolNowUsd)) return null;
+  return Math.max(0, Math.floor(Math.min(engineMaxUsd, poolNowUsd * rules.sizing.poolShare, rules.sizing.maxPositionUsd)));
+}
+
+/** The one size on a card, with nothing typed in: the pool's limit, or less when a saved bankroll asks for less. */
+export function ruleSize(bankroll: number | null, poolMaxUsd: number | null, rules: CryptoRules = CRYPTO_RULES): { sizeUsd: number | null; why: string } {
+  if (poolMaxUsd == null) return { sizeUsd: null, why: "not read: no pool size to work from" };
+  if (poolMaxUsd < 1) return { sizeUsd: null, why: "none: the pool is too small for even a dollar by the rule book" };
+  const b = sizeFromBankroll(bankroll, poolMaxUsd, rules);
+  if (b.sizeUsd != null && b.bound === "risk") return b.sizeUsd < 1 ? { sizeUsd: null, why: "none: the saved bankroll is too small for even a dollar" }
+    : { sizeUsd: b.sizeUsd, why: `the ${Math.abs(rules.sizing.suggestedStopPct)}% exit would cost ${rules.exitPlan.riskPerTradePct}% of the saved bankroll` };
+  return { sizeUsd: poolMaxUsd, why: `the rule book's limit: ${trim0((rules.sizing.poolShare * 100).toFixed(2))}% of the pool, at most $${rules.sizing.maxPositionUsd}` };
 }
 
 // ─── intake: why a coin was cut ──────────────────────────────────────────
@@ -228,7 +240,7 @@ export function cutReason(c: StepCoin, rules: CryptoRules = CRYPTO_RULES): Cut |
       const floor = rules.universe.liquidityFloorUsd;
       if (liq == null) return cut("thin pool", "pool size not read, so the way out is unknown");
       if (liq === 0) return cut("thin pool", "pool is empty, $0 read");
-      if (liq < floor) return cut("thin pool", `pool $${(Math.floor(liq / 100) / 10).toFixed(1)}K, under the ${capShort(floor)} floor`);
+      if (liq < floor) return cut("thin pool", `pool ${poolUnder(liq)}, under the ${capShort(floor)} floor`);
       if (ok(cap) && cap > 0 && liq / cap < k.exitDoorMinLiqToMcap) return cut("thin pool", `pool is ${down1((100 * liq) / cap)}% of the cap, under ${k.exitDoorMinLiqToMcap * 100}%`);
       if (c.mintAuthorityActive === true) return cut("open safety lock", "the maker can still create more coins");
       if (c.freezeAuthorityActive === true) return cut("open safety lock", "the maker can still lock wallets");
@@ -237,7 +249,11 @@ export function cutReason(c: StepCoin, rules: CryptoRules = CRYPTO_RULES): Cut |
       return cut("other safety rule", "failed a safety rule on its last read");
     }
     case "no_price": return cut("no price", "no price or market cap reported");
-    case "mcap_ceiling": return cut("too large", `cap ${capShort(cap)}, over ${capShort(rules.universe.enterMcapMaxUsd)}, and score ${c.score ?? "not read"}, under ${rules.mcapCeiling.watchMinScore}`);
+    case "mcap_ceiling": {
+      const lim = rules.universe.enterMcapMaxUsd, tail = `score ${c.score ?? "not read"}, under ${rules.mcapCeiling.watchMinScore}`;
+      // The cap can be read again after the verdict was given: one that is no longer over the limit is not printed as over it.
+      return cut("too large", !ok(cap) || cap <= lim ? `cap was over ${capShort(lim)} when scored, now ${capShort(cap)}; ${tail}` : `cap ${overCap(cap, lim)}, over ${capShort(lim)}, and ${tail}`);
+    }
     case "watch_faded": return cut("slowing", `volume pace under ${rules.watch.fade.belowVolAccel}x on ${rules.watch.fade.polls} reads in a row`);
     case "score_low": return cut("low score", `score ${c.score ?? "not read"}, under ${rules.watch.minScore}`);
     default: return cut("not scored", "not scored yet");
@@ -258,13 +274,20 @@ export function cutTally(list: ReadonlyArray<StepCoin>, rules: CryptoRules = CRY
 
 const ageShort = (m: number | null) => (!ok(m) ? "age not read" : m < 60 ? `${Math.round(m)}m` : m < 1440 ? `${(m / 60).toFixed(1)}h` : `${(m / 1440).toFixed(1)}d`);
 
+/** A symbol as one short word: a coin can name itself anything. The opened card has it in full. */
+export function symbolShort(sym: string): string {
+  const [first = "", ...more] = String(sym ?? "").trim().split(/\s+/);
+  const chars = [...first];
+  return !first ? "unnamed" : chars.length > 14 ? `${chars.slice(0, 13).join("")}…` : more.length ? `${first}…` : first;
+}
+
 export interface CoinFace { score: string; symbol: string; age: string; cap: string; change: string; steps: CoinSteps | null; cut: string | null }
 
 /** Everything a closed card says, and nothing else: the component draws this object, and the word limit is tested on it. */
 export function coinFace(c: StepCoin, desk: StepDesk | null, record: string, nowMs: number, rules: CryptoRules = CRYPTO_RULES): CoinFace {
   const cap = capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null });
   return {
-    score: ok(c.score) ? String(c.score) : "–", symbol: c.symbol, age: ageShort(c.ageMinutes),
+    score: ok(c.score) ? String(c.score) : "–", symbol: symbolShort(c.symbol), age: ageShort(c.ageMinutes),
     cap: cap.cap == null ? "cap not read" : `${capShort(cap.cap)} ${cap.basis === "fdv" ? "FDV" : "cap"}`,
     change: ok(c.chg1h) ? `${c.chg1h >= 0 ? "+" : ""}${c.chg1h.toFixed(0)}% 1h` : "1h not read",
     steps: coinSteps(c, desk, record, nowMs, rules), cut: cutReason(c, rules)?.line ?? null,

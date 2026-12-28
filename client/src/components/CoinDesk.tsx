@@ -7,9 +7,13 @@ import { Copy, Check, Target, ExternalLink } from "lucide-react";
 import type { CardBundle } from "@shared/cryptoBundle";
 import { bundleLine } from "@shared/cryptoBundle";
 import { CRYPTO_RULES } from "@shared/cryptoRules";
-import { sizeFromBankroll, buildTradePrompt, type PlanSummary, type PromptCoin } from "@shared/exitPlan";
+import { buildTradePrompt, type PlanSummary, type PromptCoin } from "@shared/exitPlan";
 import { capOf } from "@shared/cryptoCap";
-import { planEntryCap, planLines, ruleSize } from "@shared/cryptoSteps";
+import { planEntryCap, planLines, poolLimit, ruleSize } from "@shared/cryptoSteps";
+import { cryptoPlan, EXAMPLE_HEADING } from "@shared/cryptoPlan";
+import { tierOddsLine, type TierId } from "@shared/cryptoTiers";
+import { VERDICT_CODE_TEXT } from "@shared/cryptoVerdict";
+import type { CryptoReplay } from "@shared/cryptoReplay";
 import { fomoTokenUrl, FOMO_TOKEN_LINK_STATUS } from "@shared/fomoLink";
 
 export type DeskCoin = PromptCoin & {
@@ -19,6 +23,7 @@ export type DeskCoin = PromptCoin & {
   bskyMentions1h?: number | null;
   pumpReplies?: number | null;
   risk: { maxPositionUsd: number } | null;
+  verdictCode?: string | null;
 };
 
 const BANKROLL_KEY = "batcave.crypto.bankroll";
@@ -86,9 +91,9 @@ export default function CoinDesk({ c }: { c: DeskCoin }) {
   const cap = capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null });
   const liqToCap = c.liquidityUsd != null && cap.cap ? (c.liquidityUsd / cap.cap) * 100 : null;
   // Counted from the same entry cap as the card's face (the entry ceiling when the coin is above it).
-  const levels = planLines(planEntryCap({ marketCap: c.marketCap, fdv: c.fdv ?? null }));
+  const levels = planLines(planEntryCap(c));
   // The rules give the size; a saved bankroll can only make it smaller. Nothing has to be typed (Build K, K1).
-  const size = ruleSize(sizeFromBankroll(bankroll, c.risk?.maxPositionUsd), c.risk?.maxPositionUsd);
+  const size = ruleSize(bankroll, poolLimit(c.risk?.maxPositionUsd, c.liquidityUsd));
   const sizeText = size.sizeUsd != null ? `$${size.sizeUsd.toLocaleString("en-US")} (${size.why})` : size.why;
   const showPlan = c.verdict === "ENTER" || c.verdict === "WATCH";
   const bLine = b ? bundleLine(b) : null;
@@ -106,7 +111,7 @@ export default function CoinDesk({ c }: { c: DeskCoin }) {
         <div className="space-y-1" data-testid="crypto-exit-plan">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold">
             <Target className="h-3.5 w-3.5 text-lime-300" />
-            Exit plan {c.verdict === "WATCH" ? "(if it clears ENTER)" : ""}
+            The plan{c.verdict === "WATCH" ? ", if it clears every rule" : ""}
           </div>
           <ul className="space-y-0.5 text-[12px] leading-snug">
             {levels.map((l) => (
@@ -137,8 +142,10 @@ export default function CoinDesk({ c }: { c: DeskCoin }) {
           )}
         </div>
       ) : (
-        <div className="text-[12px] text-muted-foreground">No exit plan: the desk reads this as PASS.</div>
+        <div className="text-[12px] text-muted-foreground">No plan: the desk reads this as PASS.</div>
       )}
+
+      {showPlan && <LossLimitExample c={c} size={size} />}
 
       <button onClick={onCopy} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-lime-400/40 bg-lime-400/10 text-[13px] font-semibold text-lime-200" data-testid="crypto-copy-prompt">
         {copied === "ok" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -178,6 +185,31 @@ export default function CoinDesk({ c }: { c: DeskCoin }) {
         <Fact k="jupiter" v={c.jupState ?? "unchecked"} tone={c.jupState === "agree" ? "good" : c.jupState === "diverge" || c.jupState === "no-reliable-price" ? "bad" : "warn"} />
         <Fact k="boost" v={c.boosted ? "paid" : "none"} tone={c.boosted ? "warn" : undefined} />
       </div>
+    </div>
+  );
+}
+
+/** The owner's example at the plan's own size (shared/cryptoPlan.ts). Below the plan, and never called the plan. */
+function LossLimitExample({ c, size }: { c: DeskCoin; size: { sizeUsd: number | null; why: string } }) {
+  const code = c.verdictCode ? VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] : null;
+  const p = cryptoPlan(c, c.symbol, { cleared: c.verdict === "ENTER", heldWhy: c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${code ? `: ${code}` : ""}`, size });
+  // The graded record for coins with this much attention (the same read the record section makes; held five minutes).
+  const rec = useQuery<CryptoReplay>({ queryKey: ["/api/crypto/replay"], staleTime: 5 * 60_000, retry: false });
+  const odds = tierOddsLine(((rec.data as any)?.tiers?.tiers ?? null) as Array<{ id: TierId; line: string }> | null, c);
+  return (
+    <div data-testid="crypto-card-plan" className="rounded-md border border-border/50 bg-muted/20 p-2">
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{EXAMPLE_HEADING}</div>
+      <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-plan-summary">{p.summary}</p>
+      {p.state === "ok" && (
+        <div className="mt-1.5 space-y-1 text-[11px] leading-snug text-muted-foreground">
+          <p><span className="text-foreground">Size.</span> {p.sizeLine}</p>
+          <p><span className="text-foreground">Risk.</span> {p.riskLine}</p>
+          <p><span className="text-foreground">Exit.</span> {p.exitLine}</p>
+          {p.warnings.map((w) => <p key={w} className="text-amber-300" data-testid="crypto-card-plan-warning">{w}</p>)}
+          {odds && <p data-testid="crypto-card-plan-odds"><span className="text-foreground">Coins like this one.</span> {odds}</p>}
+          <p>Arithmetic on this coin's live numbers. Not a forecast; the desk places no orders.</p>
+        </div>
+      )}
     </div>
   );
 }

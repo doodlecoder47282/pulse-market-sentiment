@@ -283,9 +283,10 @@ desk sends FOMO nothing and places no order.
 
 ### The 1-minute tape (measurements, no rule)
 `shared/cryptoCandles.ts` reads GeckoTerminal's keyless 1-minute OHLCV for
-ENTER and WATCH pairs (8 pairs a minute, each attempted at most every 5 min
-whether the read succeeds or fails, a 429 ends the tick, inside the 30/min
-budget the scanner shares) and measures what the desk's ~4-minute refresh
+ENTER and WATCH pairs, in two cases only (since 2026-12-28): a person opens the
+coin's tape, or the coin's first signal row is owed its one tape (from 11
+minutes of life, up to 15 minutes after the signal, a second try after 5).
+Every call shares one allowance of 5 a minute (section 12). It measures what the desk's ~4-minute refresh
 never saw: the window high (the launch high only when the window reaches the
 launch), the FIRST local dip after it and the DEEPEST low after it (two
 different things, both recorded), whether 90% of the high was reclaimed and
@@ -314,9 +315,13 @@ losers, as a versioned threshold with its own review.
   record of the current rule version with its n, "no record yet, n=0" when empty, no rate under the gate).
 - Caps count from the cap now, or from the entry ceiling when the coin is above it. They are not the caps an
   earlier Enter row is graded on (that row keeps its own entry cap).
+- After the first trim the exit moves up to the entry cap; the face says so ("$273K, $420K after trim").
+- The copied AI prompt, the face and the plan's lines count from the same entry cap (`planEntryCap`).
+- An opened card gives the graded plan first; it is the only one called "The plan". Below it is the owner's
+  "Example with a 10% loss limit, not the graded plan", at the plan's own final size.
 - Cut coin, one line: the first rule it failed, with the number and the limit. The Pass section shows the
   count by reason without a tap; it covers the coins the feed serves (at most 80), not every tracked pool.
-- Size comes from the pool. A saved bankroll can only make it smaller; no read waits for it.
+- Size comes from the pool as it is now, never above the engine's figure. A saved bankroll can only make it smaller; no read waits for it.
 - Kept, each behind a tap, 13 boxes: contract address (1); bankroll (1); community token address and label
   (2); cost of a round trip: size, pool, fees, trades (4); hold-or-rotate: step multiple, dip, other coin's
   multiple, timing slider, cost (5 kinds; the step boxes repeat for each step).
@@ -360,7 +365,7 @@ Limits are the ones recorded in server/sources/registry.ts; Jupiter and GeckoTer
 | Source | Gives | Limits | Recommendation |
 |---|---|---|---|
 | DexScreener | price, cap, pool, volume, trade counts: the main input | third party; fields can be missing; cap can be FDV only | keep |
-| GeckoTerminal | new pools, 1-minute candles, fallback pool read | keyless page now says about 5 calls a minute, shared by address, not for scheduled polling; the desk plans about 10 (2 for pools, up to 8 for candles) | change first: fewer candle reads, or a free Demo key (owner) |
+| GeckoTerminal | new pools, 1-minute candles, daily closes of watched tokens | keyless page: about 5 calls a minute, shared by address, lower when busy, not for scheduled polling | now held to 5 a minute (below); a free Demo key is the owner's choice |
 | Jupiter price | the second price | keyless 0.5 requests a second; no price for some coins | keep |
 | Solana public RPC | mint and freeze locks, top-10 holders | rate limited, not meant for production; holder read often missing | change second: a keyed RPC such as Helius (owner) |
 | rugcheck | locked pool share, named risks | cached; terms not published | keep as a flag only |
@@ -373,4 +378,18 @@ Limits are the ones recorded in server/sources/registry.ts; Jupiter and GeckoTer
 | CoinGecko | a reference price | read only with a free key; off otherwise | leave off |
 
 Are they the best available? For free, keyless data, close to it: every needed fact has a reader and the price
-has a second source. The two weak points are GeckoTerminal's budget and the holder read; each needs the owner.
+has a second source. The two weak points are GeckoTerminal's terms and the holder read; each needs the owner.
+
+GeckoTerminal, since 2026-12-28 (`shared/geckoBudget.ts`, `server/geckoTerminal.ts`): one allowance for the whole
+server, 5 calls in any rolling minute. The pool search keeps 2. Opened coins, owed signal-row tapes and watched
+tokens' daily closes (read only while their card is open) share the other 3; the last two get 2 at most. A 429
+pauses everyone for 1 minute, then 2, 4, up to 30. When the allowance is used up the card reads "not read" with
+that reason and when to try again. The count is kept in memory, so a restart starts it afresh.
+
+- Grading outcomes works within this: it reads DexScreener only.
+- The tape on the signal row should fit: one or two calls a coin, 2 a minute allowed, against about 70 new
+  signal coins a day (3,154 on file 2026-11-17, 4,519 on 2026-12-06). In a burst some miss their 15-minute window
+  and stay "not recorded". Later signal rows of the same coin, second looks included, usually hold no tape now.
+- Not solved: the pool search is itself a scheduled poll, 2 a minute. It is inside the rate, but the page calls the
+  keyless service "not suitable" for scheduled polling. Finding new pools cannot work without it today, so full
+  compliance needs a free key or another source. That is the owner's choice.

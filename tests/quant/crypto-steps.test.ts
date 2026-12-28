@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CRYPTO_RULES } from "../../shared/cryptoRules";
 import { VERDICT_CODE_TEXT } from "../../shared/cryptoVerdict";
-import { advancePlan, newPlanState, planReturnPct, planSummary, sizeFromBankroll, type PlanState, type PlanSummary } from "../../shared/exitPlan";
-import { capShort, coinFace, coinSteps, cutReason, cutTally, entryChecks, faceText, firstToSee, planLines, recordDetail, recordLine, ruleSize, STEPS_NOTE, type StepCoin, type StepDesk } from "../../shared/cryptoSteps";
+import { advancePlan, buildTradePrompt, newPlanState, planReturnPct, planSummary, type PlanState, type PlanSummary } from "../../shared/exitPlan";
+import { capShort, coinFace, coinSteps, cutReason, cutTally, entryChecks, faceText, firstToSee, planEntryCap, planLines, poolLimit, recordDetail, recordLine, ruleSize, STEPS_NOTE, symbolShort, type StepCoin, type StepDesk } from "../../shared/cryptoSteps";
 
 const NOW = 1_800_000_000_000;
 const ON: StepDesk = { state: "on", btcVsVwap24hPct: 0.8 };
@@ -21,34 +21,35 @@ const rec = (o: Partial<PlanSummary>): PlanSummary => ({ ...planSummary([]), ...
 
 test("the five lines of a listed coin: caps are the rule book's own levels on the coin's cap", () => {
   const s = coinSteps(coin(), ON, recordLine(rec({}), "ok"), NOW)!;
-  assert.deepEqual(s, { entry: "every rule, under $1M", first: "volume pace 1.5x, now 0.9x", trims: "half $840K, quarter $1.68M", exit: "$273K, pool down 30%, 24h; rest $5M", record: "no record yet, n=0" });
+  assert.deepEqual(s, { entry: "every rule, <$1M", first: "pace 1.5x, now 0.9x", trims: "half $840K, quarter $1.68M, rest $5M", exit: "$273K, $420K after trim, pool -30%, 24h", record: "no record yet, n=0" });
   assert.equal(coinSteps(coin({ verdict: "ENTER", verdictCode: "enter" }), ON, "x", NOW)!.entry, "every rule, at $420K");
   // Above the entry ceiling the plan counts from the ceiling, never from a cap the rules do not allow.
   const big = coinSteps(coin({ marketCap: 1_200_400, verdictCode: "mcap_ceiling" }), ON, "x", NOW)!;
-  assert.equal(big.first, "a cap under $1M, now $1.2M");
-  assert.equal(coinSteps(coin({ marketCap: 1_000_400, verdictCode: "mcap_ceiling" }), ON, "x", NOW)!.first, "a cap under $1M, now $1.01M", "a miss never prints as its limit");
-  assert.equal(big.trims, "half $2M, quarter $4M");
-  assert.equal(big.exit, "$650K, pool down 30%, 24h; rest $5M");
+  assert.equal(big.first, "cap <$1M, now $1.2M");
+  assert.equal(coinSteps(coin({ marketCap: 1_000_400, verdictCode: "mcap_ceiling" }), ON, "x", NOW)!.first, "cap <$1M, now $1.01M", "a miss never prints as its limit");
+  assert.equal(big.trims, "half $2M, quarter $4M, rest $5M");
+  assert.equal(big.exit, "$650K, $1M after trim, pool -30%, 24h");
   assert.equal(coinSteps(coin({ verdict: "PASS", verdictCode: "score_low" }), ON, "x", NOW), null);
 });
 
 test("what to see first follows the served verdict code; an unread value says so with its reason; a miss never rounds up to its limit", () => {
   const f = (o: Partial<StepCoin>, d: StepDesk | null = ON) => firstToSee(coin(o), d, NOW);
-  assert.equal(f({ volAccel: 1.4999 }), "volume pace 1.5x, now 1.4x");
-  assert.equal(f({ volAccel: null, ageMinutes: 4 }), "volume pace, not read under 10min");
-  assert.equal(f({ volAccel: null, ageMinutes: 40 }), "volume pace, not reported");
+  assert.equal(f({ volAccel: 1.4999 }), "pace 1.5x, now 1.4x");
+  assert.equal(f({ volAccel: null, ageMinutes: 4 }), "pace, not read under 10min");
+  assert.equal(f({ volAccel: null, ageMinutes: 40 }), "pace, not reported");
   assert.equal(f({ volAccel: 2, netBuyRatio5m: 0.5799 }), "58% purchases, now 57%");
   assert.equal(f({ volAccel: 2, netBuyRatio5m: null, buys5m: null }), "58% purchases, not reported");
   assert.equal(f({ volAccel: 2, netBuyRatio5m: null, buys5m: 0, sells5m: 0 }), "58% purchases, no trades now");
   assert.equal(f({ volAccel: 2 }), "score 70, now 62");
-  assert.equal(f({ verdictCode: "flow_not_sustained" }), "that pace, 2 of 3 reads");
-  assert.equal(f({ verdictCode: "security_unread", securityCheckedAt: null, mintAuthorityActive: null }), "mint and freeze locks, not read yet");
-  assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "diverge", jupGapPct: 15.02 }), "second price within 15%, now 15.1%");
+  assert.equal(f({ verdictCode: "flow_not_sustained" }), "pace held 1/3, needs 2/3", "the reading and the requirement");
+  assert.equal(f({ verdictCode: "flow_not_sustained", gatesAtScore: null }), "pace 2/3, reads not kept");
+  assert.equal(f({ verdictCode: "security_unread", securityCheckedAt: null, mintAuthorityActive: null }), "safety locks, not read yet");
+  assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "diverge", jupGapPct: 15.02 }), "price gap 15%, now 15.1%");
   assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "failed" }), "second price, check failed");
-  assert.equal(f({ verdictCode: "no_sells", sells1h: 0 }), "one sale this hour, none seen");
-  assert.equal(f({ verdictCode: "sells_missing", sells1h: null }), "one sale this hour, count not reported");
-  assert.equal(f({ verdictCode: "top10_unread", top10Pct: null }), "top ten holders' share, not read");
-  assert.equal(f({ verdictCode: "stale_data", lastRefreshAt: NOW - 11 * 60_000 }), "a read under 10 minutes old");
+  assert.equal(f({ verdictCode: "no_sells", sells1h: 0 }), "a sale, none this hour");
+  assert.equal(f({ verdictCode: "sells_missing", sells1h: null }), "a sale, count not reported");
+  assert.equal(f({ verdictCode: "top10_unread", top10Pct: null }), "top-10 holders, not read");
+  assert.equal(f({ verdictCode: "stale_data", lastRefreshAt: NOW - 11 * 60_000 }), "a read under 10min old");
   assert.equal(f({ verdictCode: "risk_off" }, { state: "off", btcVsVwap24hPct: -6.21 }), "Bitcoin above -5%, now -6.2%");
   assert.equal(f({ verdictCode: "risk_unknown" }, null), "Bitcoin's day average, not read");
 });
@@ -64,6 +65,7 @@ test("the opened card lists every entry rule with met, not met or not read", () 
 
 test("the record is never a rate under its gate, and always carries n", () => {
   assert.equal(recordLine(rec({}), "ok"), "no record yet, n=0");
+  assert.equal(recordLine(rec({ noData: 3 }), "ok"), "3 unpriced, n=0", "plans that could not be priced are not nothing");
   assert.equal(recordLine(rec({ closed: 12, medianPct: 40 }), "ok"), "no rate yet, n=12/50");
   assert.equal(recordLine(rec({ closed: 70, noDataShare: 0.3, medianPct: 40 }), "ok"), "30% unpriced, n=70");
   assert.equal(recordLine(rec({ closed: 56, ready: true, medianPct: -12.44 }), "ok"), "middle result -12.4%, n=56");
@@ -79,6 +81,9 @@ test("each cut has one line with the number read and the limit, in the engine's 
   assert.equal(cut({ liquidityUsd: null }), "pool size not read, so the way out is unknown");
   assert.equal(cut({ liquidityUsd: 0 }), "pool is empty, $0 read");
   assert.equal(cut({ liquidityUsd: 7_990 }), "pool $7.9K, under the $8K floor");
+  assert.equal(cut({ liquidityUsd: 40 }), "pool $40, under the $8K floor");
+  assert.equal(cut({ liquidityUsd: 0.4 }), "pool under $1, under the $8K floor");
+  assert.equal(cut({ liquidityUsd: 999.6 }), "pool $999, under the $8K floor");
   assert.equal(cut({ marketCap: 420_000, liquidityUsd: 12_000 }), "pool is 2.8% of the cap, under 3%");
   assert.equal(cut({ mintAuthorityActive: true }), "the maker can still create more coins");
   assert.equal(cut({ freezeAuthorityActive: true }), "the maker can still lock wallets");
@@ -88,6 +93,8 @@ test("each cut has one line with the number read and the limit, in the engine's 
   assert.equal(cut({ verdictCode: "score_low", score: 41 }), "score 41, under 50");
   assert.equal(cut({ verdictCode: "watch_faded" }), "volume pace under 1x on 3 reads in a row");
   assert.equal(cut({ verdictCode: "mcap_ceiling", marketCap: 1_300_000, score: 48 }), "cap $1.3M, over $1M, and score 48, under 55");
+  assert.equal(cut({ verdictCode: "mcap_ceiling", marketCap: 1_000_400, score: 48 }), "cap $1.01M, over $1M, and score 48, under 55");
+  assert.equal(cut({ verdictCode: "mcap_ceiling", marketCap: 940_000, score: 48 }), "cap was over $1M when scored, now $940K; score 48, under 55");
   assert.equal(cut({ verdictCode: "no_price" }), "no price or market cap reported");
   assert.equal(cut({ verdict: null, verdictCode: null }), "not scored yet");
   assert.equal(cutReason(coin()), null);
@@ -97,7 +104,7 @@ test("each cut has one line with the number read and the limit, in the engine's 
 });
 
 test("every face, in every state, is at most 40 words, with no banned word and no emoji", () => {
-  const records = [rec({}), rec({ closed: 49 }), rec({ closed: 1200, noDataShare: 0.59 }), rec({ closed: 1200, ready: true, medianPct: -100 })].map((r) => recordLine(r, "ok")).concat(recordLine(null, "loading"), recordLine(null, "error"), recordLine(null, "ok"));
+  const records = [rec({}), rec({ closed: 49 }), rec({ noData: 1200 }), rec({ closed: 1200, noDataShare: 0.59 }), rec({ closed: 1200, ready: true, medianPct: -100 })].map((r) => recordLine(r, "ok")).concat(recordLine(null, "loading"), recordLine(null, "error"), recordLine(null, "ok"));
   const reads: Array<Partial<StepCoin>> = [{}, { volAccel: null, ageMinutes: 4 }, { volAccel: null }, { volAccel: 9, netBuyRatio5m: null }, { volAccel: 9, netBuyRatio5m: null, buys5m: null }, { volAccel: 9, netBuyRatio5m: 0.1 }, { volAccel: 9, netBuyRatio5m: 0.9 }, { volAccel: 9, netBuyRatio5m: 0.9, score: null },
     { marketCap: null, fdv: null }, { marketCap: null, fdv: 730_000 }, { marketCap: 1_499_999 }, { liquidityUsd: null }, { liquidityUsd: 0 }, { liquidityUsd: 6_400 }, { liquidityUsd: 9_000 }, { chg1h: null, ageMinutes: null }, { chg1h: -88 }, { jupState: "diverge", jupGapPct: 140.2 }, { jupState: "no-reliable-price" }, { jupState: "failed" }, { jupState: "unchecked" },
     { sells1h: null }, { sells1h: 0 }, { mintAuthorityActive: true }, { freezeAuthorityActive: true }, { securityCheckedAt: null, mintAuthorityActive: null, freezeAuthorityActive: null }, { top10Pct: null }, { lastRefreshAt: null }];
@@ -114,12 +121,37 @@ test("every face, in every state, is at most 40 words, with no banned word and n
   assert.ok(words(STEPS_NOTE) <= 40 && !BANNED.test(STEPS_NOTE));
 });
 
-test("nothing has to be typed: the size comes from the pool, and a saved bankroll can only make it smaller", () => {
-  assert.deepEqual(ruleSize(sizeFromBankroll(null, 300), 300), { sizeUsd: 300, why: "the rule book's limit: 0.5% of the pool, at most $400" });
-  assert.equal(ruleSize(sizeFromBankroll(1_000, 300), 300).sizeUsd, 28); // 1% of $1,000 over a 35% exit
-  assert.equal(ruleSize(sizeFromBankroll(1_000_000, 300), 300).sizeUsd, 300);
-  assert.equal(ruleSize(null, null).sizeUsd, null);
+test("a symbol is one short word on the face, whatever the coin calls itself", () => {
+  assert.deepEqual(["WIFX", "BABY DOGE COIN TO THE MOON", "ABCDEFGHIJKLMNOPQRS", "", "  "].map(symbolShort), ["WIFX", "BABY…", "ABCDEFGHIJKLM…", "unnamed", "unnamed"]);
+  const t = faceText(coinFace(coin({ symbol: "a b c d e f g h i j k l m n o p q r s t" }), ON, "x", NOW));
+  assert.ok(words(t) <= 40, t);
+});
+
+test("nothing has to be typed: the size comes from the pool as it is now, and a saved bankroll can only make it smaller", () => {
+  assert.deepEqual(ruleSize(null, poolLimit(300, 60_000)), { sizeUsd: 300, why: "the rule book's limit: 0.5% of the pool, at most $400" });
+  assert.equal(poolLimit(300, 20_000), 100, "the pool shrank after the engine sized it");
+  assert.equal(poolLimit(300, 200_000), 300, "a pool that grew waits for the engine");
+  assert.equal(poolLimit(300, null), null);
+  assert.equal(ruleSize(1_000, 300).sizeUsd, 28); // 1% of $1,000 over a 35% exit
+  assert.equal(ruleSize(1_000_000, 300).sizeUsd, 300);
   assert.match(ruleSize(null, null).why, /^not read/);
+  assert.match(ruleSize(null, poolLimit(300, 0)).why, /^none: the pool is too small/);
+});
+
+test("the copied prompt and the card count from one entry cap, also for a coin above the ceiling", () => {
+  const big = coin({ marketCap: 1_300_000, fdv: 1_300_000 });
+  const p = buildTradePrompt({ ...big, name: "Big", chain: "solana", tokenAddress: "m", pairAddress: "p", dexId: "d", vol5m: 1, vol1h: 1, vol24h: 1, chg5m: 1, chg24h: 1, rcLpLockedPct: null, rcRisks: [], rugFlags: [], boosted: false, pumpfunGraduate: false, pumpLive: false, narrativeHits: [], verdictReasons: [] }, "$300", CRYPTO_RULES, NOW);
+  assert.match(p, /from entry at the \$1\.00M entry ceiling; the coin is above it now/);
+  assert.match(p, /at 2x \(\$2\.00M cap\)/); assert.match(p, /at 4x \(\$4\.00M cap\)/); assert.match(p, /at -35% \(\$650K cap\)/);
+  assert.match(p, /market cap \$1,300,000/, "the cap now is still told as it is");
+  assert.equal(coinSteps(big, ON, "x", NOW)!.exit.split(",")[0], "$650K");
+  assert.match(planLines(planEntryCap(big))[0].text, /\$2M cap/);
+});
+
+test("the exit moves up to the entry after the first trim: on the face, in the plan's lines and in the how-to", () => {
+  assert.match(coinSteps(coin(), ON, "x", NOW)!.exit, /\$420K after trim/);
+  assert.match(planLines(420_000).find((l) => l.kind === "stop")!.text, /after the first trim, all out back at the entry cap/);
+  assert.match(readFileSync(new URL("../../client/src/components/CryptoHowTo.tsx", import.meta.url), "utf8"), /After the first trim that moves up to the cap at entry/);
 });
 
 test("every typed box on the Crypto tab is kept, and sits behind a tap", () => {

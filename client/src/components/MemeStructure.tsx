@@ -124,7 +124,7 @@ export default function MemeStructureSection() {
   const pickedEntry = entries.find((e) => e.tokenAddress === picked) ?? entries.find((e) => e.liquidityUsd != null) ?? null;
   // With no settled token on the watch, the cost card reads the first listed coin's pool (the feed the tab already loads),
   // so it never waits for a typed number.
-  const feedQ = useQuery<{ candidates: Array<{ symbol: string; verdict: string | null; liquidityUsd: number | null }> }>({ queryKey: ["/api/crypto/feed"] });
+  const feedQ = useQuery<{ candidates: Array<{ symbol: string; tokenAddress: string; verdict: string | null; liquidityUsd: number | null }> }>({ queryKey: ["/api/crypto/feed"] });
   const listed = feedQ.data?.candidates.find((c) => (c.verdict === "ENTER" || c.verdict === "WATCH") && c.liquidityUsd != null) ?? null;
 
   return (
@@ -142,7 +142,7 @@ export default function MemeStructureSection() {
           <CommunityWatchCard watch={watchQ.data} loading={watchQ.isLoading} error={watchQ.isError} picked={pickedEntry?.tokenAddress ?? null} onPick={setPicked} />
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {/* keyed by token so a typed depth or cost does not carry over to another pool */}
-            <CostCard key={`cost-${pickedEntry?.tokenAddress ?? "none"}`} entry={pickedEntry} listed={pickedEntry ? null : listed} />
+            <CostCard key={`cost-${pickedEntry?.tokenAddress ?? listed?.tokenAddress ?? "none"}`} entry={pickedEntry} listed={pickedEntry ? null : listed} />
             <RotationCard key={`rot-${pickedEntry?.tokenAddress ?? "none"}`} entry={pickedEntry} />
           </div>
         </div>
@@ -219,7 +219,7 @@ function CommunityWatchCard({ watch, loading, error, picked, onPick }: {
                 )}
                 {e.historyState !== "ok" && (
                   <span className="rounded bg-muted/40 px-1 py-px text-[11px] text-muted-foreground" title={e.historyError ?? undefined}>
-                    history {e.historyState.replace("_", " ")}{e.historyState === "partial" && r ? ` (${r.bars} bars)` : ""}
+                    history {e.historyState === "pending" && e.historyError ? e.historyError : e.historyState.replace("_", " ")}{e.historyState === "partial" && r ? ` (${r.bars} bars)` : ""}
                   </span>
                 )}
                 <span className="ml-auto font-mono text-xs tabular-nums">{fmtUsd(e.marketCap)}</span>

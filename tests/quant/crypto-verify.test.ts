@@ -98,7 +98,7 @@ test("card states the sizing basis when its liquidity moved more than 1% from it
   const { readFileSync } = await import("node:fs");
   const p = readFileSync(new URL("../../client/src/components/CryptoPanel.tsx", import.meta.url), "utf8");
   assert.match(p, /sizingBasisDrift\(c\.liquidityUsd, c\.risk\.sizedOnLiquidityUsd\)/);
-  assert.match(p, /size and round trip from the earlier read at/);
+  assert.match(p, /round trip worked out on the earlier/);
 });
 
 test("ENTER gates: an ENTER on pair data older than the freshness limit, or with no read time, fails", async () => {

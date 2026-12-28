@@ -4150,4 +4150,6 @@ face is five lines from the rule book (entry, first, trim, exit, record with n),
 (`shared/cryptoSteps.ts`); each cut coin says why in one line and the Pass heading counts the cuts by reason. All 13
 typed boxes are kept behind taps; the size comes from the pool. No threshold, verdict, score or grade changed. The
 exit arithmetic was checked by hand on three coins. Intake proposals and the source review: docs/CRYPTO_DESK.md 10
-to 12. Sample data only: the site was down.
+to 12. Sample data only: the site was down. After the review: the exit's move to the entry after the first trim is on
+the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
+plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
