@@ -438,21 +438,18 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // The ticker box is a Chart card now: a change to it runs the Chart tab's checks, and Signals no longer requires it.
   assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
-  // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
-  // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
-  const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
-  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
-  // Every entry has a floor and a ceiling at each width it names, about 5 px either way of the change CI measured, and
-  // one text line for the playbook's row; no open-ended "shorter only".
-  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) {
-    const by = [...l.matchAll(/(390|1024|1920): \[(-?\d+), (-?\d+)\]/g)].map((m) => [Number(m[2]), Number(m[3])]);
-    assert.ok(by.length >= 1, l);
-    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= (/^  (playbook|squeeze|charts)/.test(l) ? 40 : 10), l);
-  }
-  assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:|regime:/);
-  // The function itself, on boxes: with sections closed the list does nothing; open, a change outside its bounds fails.
+  // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
+  // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
+  assert.ok(scan.includes("\nconst W8_REWORDED = {};\n"), "no part is let off");
+  // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
-  const cmp = new Function("console", `${fn}\nreturn w8Compare;`)({ log() {} });
+  const said: string[] = [];
+  const compare = new Function("console", `${fn}\nreturn w8Compare;`)({ log: (x: string) => said.push(x) });
+  const list = {
+    odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1920: [-97, -87] } }, map: { why: "holds odte", by: { 390: [-59, -49], 1920: [-95, -85] } },
+    sizer: { why: "X14", inside: "research", by: { 390: [-234, -224], 1920: [-113, -103] } }, research: { why: "holds the sizer", by: { 390: [-234, -224], 1920: [-22, -18] } },
+  };
+  const cmp = (a: string[][], h: object, b: object, w: number, o: object) => compare(a, h, b, w, { list, ...o });
   const box = (top: number, height: number) => ({ top, left: 0, width: 366, height });
   const at = (map: number, odte: number) => ({ close: box(0, 44), map: box(60, map), odte: box(100, odte), research: box(76 + map, 900) });
   const A = [["close"], ["map"], ["odte"], ["research"]], base = at(2427.52, 1160.27);
@@ -462,6 +459,26 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(diffs(-1100, { open: true }).some((x: string) => /^odte: .*from -59 to -49 px/.test(x)), "a collapsed card fails");
   assert.ok(diffs(5, { open: true }).length > 0, "a taller card fails");
   assert.ok(diffs(-54, { open: true }, -400).some((x: string) => /^research/.test(x)));
+  // After the branch merges, both builds hold its change: the same height passes, and the log asks for an empty list.
+  said.length = 0;
+  assert.deepEqual(diffs(0, { open: true }, 0), []); assert.ok(said.some((x) => /EMPTY THE LIST: at 390px/.test(x)));
+  assert.deepEqual(diffs(0.4, { open: true }, 0), [], "the same height to 0.5 px");
+  said.length = 0;
+  assert.deepEqual(diffs(-54, { open: true }, 0), [], "one part alike, the others inside their bounds");
+  assert.ok(said.some((x) => /same height in both builds: research/.test(x)) && !said.some((x) => /EMPTY THE LIST/.test(x)), "still in use, so not asked for");
+  for (const d of [-0.6, -48, -60, 0.6]) assert.ok(diffs(d, { open: true }, 0).some((x: string) => /^odte: height/.test(x)), `${d} px is neither the same nor inside the bounds`);
+  // With the empty list, as on main, every part is held to 0.5 px and nothing is asked for.
+  said.length = 0;
+  assert.ok(diffs(-54, { open: true, list: {} }).some((x: string) => /^odte: height/.test(x))); assert.deepEqual(diffs(0, { open: true, list: {} }, 0), []);
+  assert.ok(diffs(-54, { open: true, list: { odte: list.odte } }, 0).some((x: string) => /^map: height/.test(x)), "a part not listed is held even beside one that is");
+  assert.equal(said.filter((x) => /EMPTY THE LIST/.test(x)).length, 0);
+  // Part W5 (Models) takes a change out of the span only when there is one, so it has no floor that outlives its branch.
+  const w5a = scan.indexOf("const W5_ANCHORS = ["), w5b = scan.indexOf("const w5Rows"), w5c = scan.indexOf("const W5_VIEW_MAX"), w5d = scan.indexOf("\nasync function w5Copy", w5c);
+  const w5 = new Function(`${scan.slice(w5a, w5b)}${scan.slice(w5c, w5d)}\nreturn (boxes) => w5Compare(boxes(W5_ANCHORS), boxes(W5_ANCHORS), 390);`)();
+  for (const folded of [false, true]) {
+    const same = w5((an: string[][]) => Object.fromEntries(an.map(([k], i) => [k, { top: i * 320, left: 0, width: 366, height: 300, ...(k === "view" ? { topPart: 200, folded, legend: 40, chartH: 100, sideH: 50, stripH: 30, legendPaths: 2, notesFolded: folded, notes: [] } : {}), ...(k === "plan" ? { holdPlace: true, setWord: true } : {}), ...(k === "opening" ? { levelsRead: true } : {}) }])));
+    assert.deepEqual([same.diffs, same.parts, same.span], [[], [], 0], "two builds alike, with every state its bounds are for");
+  }
   // Two cards side by side at 1920 px (CI's own heights, run 52244626567): the taller one shrinks under its neighbour, and
   // the section stops at the neighbour. The sizer beside the edge loop is the same case in the last section.
   const wide = (o: { odte: number; map: number; sizer: number; research: number; push?: number; gap?: number }) => {
@@ -479,7 +496,7 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(at1920({ research: 1245 }).diffs.some((x: string) => /^research: space under/.test(x)), "the last section too");
   assert.ok(at1920({}, false).diffs.length > 0, "no list, no room");
   assert.ok(scan.includes("w8Compare(W8_ANCHORS, now.boxes, before.boxes, width) :"), "the tab as it opens gets no list");
-  assert.ok(scan.includes('if (!by) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
+  assert.ok(scan.includes('if (!by || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   // Cards that print figures from the sample's prices get one server's replies on both builds, never a looser bound.
   assert.ok(scan.includes('const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);') && scan.includes("W8_SHARED.has(new URL(u).pathname)"));
   assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
