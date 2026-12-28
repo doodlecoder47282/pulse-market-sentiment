@@ -9453,10 +9453,12 @@ async function w4Strip() {
       return st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) > 0.5 && r.width >= 8 && r.height >= 8 && st.backgroundImage !== "none";
     };
     const was = box.scrollLeft;
-    box.scrollTo({ left: 0, behavior: "instant" }); await wait();
-    const atStart = fade("right");
-    box.scrollTo({ left: box.scrollWidth, behavior: "instant" }); await wait();
-    const atEnd = fade("left");
+    // The fade follows the scroll event, which a busy page can answer late: up to 2 s for it, then it is missing.
+    const until = async (side) => { for (let k = 0; k < 8; k++) { await wait(); if (fade(side)) return true; } return false; };
+    box.scrollTo({ left: 0, behavior: "instant" });
+    const atStart = await until("right");
+    box.scrollTo({ left: box.scrollWidth, behavior: "instant" });
+    const atEnd = await until("left");
     const endAt = { scrollLeft: box.scrollLeft, more: box.scrollWidth - box.clientWidth, mark: box.getAttribute("data-more") };
     box.scrollTo({ left: was, behavior: "instant" });
     fades = { atStart, atEnd };
@@ -9537,6 +9539,10 @@ async function w4Width([width, height, touch]) {
       try {
         if (view === "models-week") await p.locator('[data-testid="btn-horizon-weekly"]').first().click({ timeout: 8000 });
         else { await gotoTab(p, view); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), view, { timeout: 25000, polling: 100 }); }
+        // The Workspace asks the server for its boards first: until they come the page is still and empty, and "settled" was
+        // measured there (768 and 834 px, December 28, 2026: 0 texts, the window's own height). A board that never comes
+        // still fails below, as no width used.
+        if (view === "workspace") await p.locator('[data-testid="ws-panel"]').first().waitFor({ timeout: 25000 }).catch(() => {});
         await p.waitForTimeout(1500);
         await w4Settle(p);
         // Panels built when they come near the screen are brought into view once, then the page is measured from the top.
