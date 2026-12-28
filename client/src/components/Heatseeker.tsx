@@ -206,7 +206,7 @@ function HeatStatusBlock({ gap = "" }: { gap?: string }) {
  * `symbol` given from outside (a Workspace panel): no ticker picker. `embedded`: the board's header holds the one
  * "Copy for AI". `inStack`: drawn as the stack's head, where each row keeps the 16 px the tab always had.
  */
-function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; inStack?: boolean }) {
+function HeatHead({ embedded = false, inStack = false, compact = false }: { embedded?: boolean; inStack?: boolean; /** A narrow panel: one line, the expiries in one menu; the open-interest state goes under the map. */ compact?: boolean }) {
   const h = useHeat();
   const { symbol, setSymbol, controlled, pickedExpiry, setPickedExpiry, view, setView, data, status } = h;
   const [draft, setDraft] = useState("");
@@ -316,8 +316,21 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
     </div>
   );
 
+  // The same choices in one menu: the quick picks first, then the chain's other expiries, each with its full date.
+  const others = availableExpiries.filter((e) => !quickPicks.some((q) => q.date === e.date));
+  const known = pickedExpiry === null || quickPicks.some((q) => q.date === pickedExpiry) || others.some((e) => e.date === pickedExpiry);
+  const expiryMenu = (
+    <select value={pickedExpiry ?? ""} onChange={(e) => setPickedExpiry(e.target.value || null)} aria-label="Expiry" data-testid="select-expiry-menu" data-word-budget="data"
+      className="h-11 min-w-0 flex-1 truncate rounded-lg border border-border/60 bg-background px-2 text-[16px] text-foreground">
+      <option value="">Nearest expiry</option>
+      {quickPicks.map((q) => <option key={q.date} value={q.date}>{q.label}</option>)}
+      {others.map((e) => <option key={e.date} value={e.date}>{fullDate(e.date)} · {e.dte}DTE</option>)}
+      {!known && <option value={pickedExpiry!}>{fullDate(pickedExpiry!)}</option>}
+    </select>
+  );
+
   const viewToggle = (
-    <div className="inline-flex rounded-lg border border-border/40 bg-card/40 overflow-hidden">
+    <div className="inline-flex shrink-0 rounded-lg border border-border/40 bg-card/40 overflow-hidden">
       <button
         data-testid="heatseeker-view-live"
         onClick={() => setView("live")}
@@ -346,7 +359,12 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
   const gap = inStack ? " !mt-4" : "";
   const tail = inStack && h.map ? " !-mb-1" : "";
 
-  const header = (
+  const header = compact ? (
+    <div className="flex items-center gap-2 px-2 pt-2" data-testid="heat-head-line">
+      {view === "live" && expiryMenu}
+      <div className="ml-auto">{viewToggle}</div>
+    </div>
+  ) : (
     <div className={`flex flex-wrap items-center gap-2${banner ? "" : tail}`}>
       {!controlled && picker}
       {view === "live" && expiryPicker}
@@ -362,7 +380,7 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
     <>
       {header}
       {status !== "killbox" ? <HeatStatusBlock gap={gap} /> : inStack ? <div className="!mt-4"><Killbox symbol={symbol} /></div> : <Killbox symbol={symbol} />}
-      {h.map && <OiStateBanner oiState={oiState} symbol={symbol} onSwitch={!controlled ? (sym) => setSymbol(sym) : undefined} className={`${gap}${tail}`} />}
+      {h.map && !compact && <OiStateBanner oiState={oiState} symbol={symbol} onSwitch={!controlled ? (sym) => setSymbol(sym) : undefined} className={`${gap}${tail}`} />}
     </>
   );
 }
@@ -1345,15 +1363,23 @@ function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boo
  * least 1,100 px wide (owner review 2026-12-20, R-W12: "too wide; stack it so more levels show at once") the price, its
  * three levels and the totals stack in a column on the left, with the level bands under them, and the strike grid
  * takes the rest beside them, so a screenful holds more strikes and their levels; the live and profile sections follow.
+ * In a panel under 560 px (a phone's board): one line of controls, then the map, so the row at the price shows when the
+ * panel opens; the header card follows it.
  */
 function HeatWhole({ embedded }: { embedded: boolean }) {
-  const { map } = useHeat();
+  const { map, symbol } = useHeat();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [split, setSplit] = useState(false);
-  useEffect(() => {
+  const [narrow, setNarrow] = useState(false);
+  // The panel is measured before its map is drawn (in the same frame): the map centres on the price once, in its final box.
+  const [measured, setMeasured] = useState(false);
+  useLayoutEffect(() => {
     const el = boxRef.current;
+    setMeasured(true);
     if (!el || !embedded || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => { const on = el.clientWidth >= 1100; setSplit((v) => (v === on ? v : on)); });
+    const measure = () => { const w = el.clientWidth; if (w > 0) { setSplit(w >= 1100); setNarrow(w < 560); } };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [embedded]);
@@ -1362,9 +1388,9 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
   const traded = (map?.strikes ?? []).filter((st) => (st.callVol ?? 0) + (st.putVol ?? 0) > 0 || (st.totalVol ?? 0) > 0).length;
   const useSplit = split && traded >= 10;
   return (
-    <div ref={boxRef} className="space-y-4" data-heat-whole={useSplit ? "split" : "stack"}>
-      <HeatHead embedded={embedded} />
-      {map && useSplit && (
+    <div ref={boxRef} className="space-y-4" data-heat-whole={useSplit ? "split" : narrow ? "narrow" : "stack"}>
+      <HeatHead embedded={embedded} compact={narrow} />
+      {map && measured && useSplit && (
         <div className="space-y-5">
           <div className="grid grid-cols-[minmax(300px,360px)_minmax(0,1fr)] items-start gap-4" data-heat-split="1" data-testid="heat-whole-split">
             <div className="min-w-0 space-y-4">
@@ -1385,10 +1411,12 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
           </HeatSection>
         </div>
       )}
-      {map && !useSplit && (
+      {map && measured && !useSplit && (
         <div className="space-y-5">
-          <HeatHeaderCard />
+          {!narrow && <HeatHeaderCard />}
           <HeatGridCard />
+          {narrow && <OiStateBanner oiState={(map.data as any).oiState ?? null} symbol={symbol} />}
+          {narrow && <HeatHeaderCard />}
           <HeatBandsCard />
           <HeatSection group="live" ids={HEAT_SECTIONS.live.cards}>
             <HeatDsfCard />

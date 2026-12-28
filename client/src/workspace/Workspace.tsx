@@ -788,11 +788,12 @@ function PanelCard(props: {
           role="button" tabIndex={0} aria-roledescription="movable panel" aria-pressed={props.grabbed}
           aria-label={`${meta.title}. Enter to pick up and move with the arrow keys.`}
           data-testid={`ws-panel-handle-${panel.id}`}
-          className={`bc-poster min-w-0 flex-1 select-none truncate text-[15px] uppercase tracking-wide text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 lg:text-[16px] ${phone || readOnly ? "" : "cursor-grab touch-none active:cursor-grabbing"}`}
+          className={`bc-poster flex min-w-0 flex-1 select-none items-center self-stretch text-[15px] uppercase tracking-wide text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 lg:text-[16px] ${phone || readOnly ? "" : "cursor-grab touch-none active:cursor-grabbing"}`}
           onPointerDown={(e) => props.onDown(e, panel.id, "move")}
           onKeyDown={(e) => props.onKey(e, panel.id, meta.title)}
         >
-          {meta.title}
+          {/* In the middle of the row, in line with the buttons: the handle is as tall as they are (44 px on a phone). */}
+          <span className="min-w-0 truncate py-1">{meta.title}</span>
         </div>
         {meta.ticker === "board" && (
           editPin ? (

@@ -169,7 +169,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
           // Keyed by its height: the chart library builds a new chart when the height changes, and the new one must be
           // given the candles again (Fit height drew empty charts before this).
           <LightweightCandlestick key={`${chartH}-${view.tf}-${view.interval}`} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume
-            flowMarkers={ov.markers} levelLines={ov.lines} bookLines={ownLines} onOverlayReport={setOvReport} />
+            flowMarkers={ov.markers} levelLines={ov.lines} bookLines={ownLines} levelNames={size?.cls === "phone" ? "key" : "plot"} onOverlayReport={setOvReport} />
         )}
       </div>
       <div ref={detailsRef} data-testid={`ws-chart-details-${instanceId}`}>

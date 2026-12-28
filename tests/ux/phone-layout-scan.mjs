@@ -3730,6 +3730,37 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
       } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
     }
 
+    // The GEX Sniper board on a phone, as a reader opens it: the Greek map's price row is in the panel with no scroll
+    // inside it, under one line of controls; every panel's name is level with its buttons; the price charts carry their
+    // level names in the key under the plot, one row a price, none written over the candles.
+    if (width < 600) try {
+      await wsPick(p, "preset-gex-sniper");
+      const at = [];
+      for (const key of ["price-chart", "greek-map"]) {
+        const el = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).first();
+        await el.scrollIntoViewIfNeeded().catch(() => {});
+        await el.locator(key === "greek-map" ? '[data-spot-row="1"]' : '[data-testid="chart-level-key"]').first().waitFor({ state: "attached", timeout: 45000 }).catch(() => {});
+        await p.waitForTimeout(2500);
+        await el.evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 170));
+        await p.waitForTimeout(400);
+        at.push(await el.evaluate((e) => {
+          const r = e.getBoundingClientRect(), q = (s) => e.querySelector(s)?.getBoundingClientRect(), mid = (x) => x.top + x.height / 2;
+          const name = q('header [data-testid^="ws-panel-handle-"] > span'), close = q('header [data-testid^="ws-panel-close-"]');
+          const row = q('[data-spot-row="1"]'), box = q('[data-testid="heatseeker-grid-box"]'), line = q('[data-testid="heat-head-line"]');
+          const names = Array.from(e.querySelectorAll('[data-testid="chart-level-key"] li')).map((x) => x.lastElementChild.textContent);
+          const lw = e.querySelector('[data-chart-engine="lightweight"]');
+          return { off: name && close ? Math.round((mid(name) - mid(close)) * 10) / 10 : null, h: Math.round(r.height), row: row ? [Math.round(row.top - r.top), Math.round(row.bottom - r.top)] : null, box: box ? [Math.round(box.top - r.top), Math.round(box.bottom - r.top)] : null, line: line ? Math.round(line.height) : null, scrolled: e.querySelector('[data-testid^="ws-panel-body-"]').scrollTop, keys: names, onPlot: lw ? JSON.parse(lw.getAttribute("data-level-label-boxes") || "[]").length : null };
+        }));
+        await shoot(p, el, `${OUT}/31-workspace-phone-open-${key}.png`).catch(() => {});
+      }
+      const [c, g] = at;
+      const okC = c.keys.length > 0 && new Set(c.keys).size === c.keys.length && c.onPlot === 0;
+      const okG = !!g.row && !!g.box && g.scrolled === 0 && g.row[0] >= g.box[0] && g.row[1] <= Math.min(g.box[1], g.h) && g.line != null && g.line <= 60;
+      const okT = at.every((x) => x.off != null && Math.abs(x.off) <= 1.5);
+      console.log(`${okC && okG && okT ? "PASS" : "FAIL"} workspace GEX Sniper as opened at ${width}px: price row at ${g.row} in a ${g.h} px panel (map box ${g.box}, controls ${g.line} px); chart key ${c.keys.join(", ") || "none"}, names on the plot ${c.onPlot}; panel names off their buttons' middle by ${at.map((x) => x.off).join(" and ")} px`);
+      if (!(okC && okG && okT)) failed = true;
+    } catch (e) { failed = true; console.log(`FAIL workspace GEX Sniper as opened at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+
     // Ticker linking on GEX Sniper: unpinned board panels follow the box, pinned ones keep their ticker.
     try {
       await wsPick(p, "preset-gex-sniper");

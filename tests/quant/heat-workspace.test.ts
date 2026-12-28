@@ -12,6 +12,7 @@ import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines"
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
 import { wienerScorecard } from "../../shared/odteWiener";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
+import { levelKey, levelTagRoom } from "../../shared/chartOverlays";
 import { contrastRatio, glassAlphas, over, type Rgb } from "../../shared/glass";
 import { THEME, THEMES, backdrops } from "./glass-pairs";
 import { cardImageSource } from "../../shared/cardImage";
@@ -252,6 +253,39 @@ test("the odds table is full width with no Record column until a level is scored
   assert.match(c, /const scored = rows\.some\(\(r\) => \(r\.n \?\? 0\) > 0\);/);
   assert.match(c, /\{scored && <th [^\n]*>Record<\/th>\}/);
   assert.match(c, /buckets\.length > 0 \? "lg:grid-cols-/);
-  assert.match(src("client/src/screens.css"), /\[data-heat-whole="stack"\] \.bc-heat-box \{ max-height: min\(70vh, 480px\); \}/);
+  assert.match(src("client/src/screens.css"), /:is\(\[data-heat-whole="stack"\], \[data-heat-whole="narrow"\]\) \.bc-heat-box \{ max-height: min\(70vh, 480px\); \}/);
   assert.match(src("client/src/screens.css"), /\[data-testid="ws-panel"\] \.bc-heat-box \{ max-height: min\(70vh, 640px\); \}/);
+});
+
+test("a phone's chart key: highest first, one row a price, both names on it", () => {
+  const rows = levelKey([
+    { price: 7430.6, name: "ACCEL band 1", color: "#a78bfa", dash: "price" }, { price: 7465, name: "Ceiling", color: "#f43f5e", dash: "price" },
+    { price: 7465, name: "Close magnet", color: "#38bdf8", dash: "price" }, { price: 7466, name: "Turning point", color: "#f59e0b", dash: "price" }]);
+  assert.deepEqual(rows.map((r) => `${r.names} ${r.price}`), ["Turning point 7,466", "Ceiling · Close magnet 7,465", "ACCEL band 1 7,430.6"]);
+  assert.equal(rows[1].marks.length, 2);
+  assert.deepEqual(levelKey([]), []);
+});
+
+test("no level's price tag is cut by the plot's edge, however close the levels stand", () => {
+  const m = { top: 0.08, bottom: 0.25 }, tagH = 18;
+  for (const h of [140, 174, 215, 320]) for (let gap = -10; gap <= 60; gap++) for (const near of [0.5, 1, 6]) {
+    const lo = 7400, hi = 7450, levels = [hi + gap, hi + gap - near, hi + gap - 2 * near, lo - gap], last = 7447;
+    const r = levelTagRoom(levels, [last], lo, hi, h, m, tagH);
+    const inner = 1 - m.top - m.bottom, y = (p: number) => h * m.top + r.above + ((r.max - p) / (r.max - r.min)) * (h * inner - r.above);
+    const on = [...levels, last].map(y).filter((v) => v >= 0 && v <= h);
+    // The chart library pushes tags that would touch apart, away from the middle.
+    let q = Infinity;
+    for (const v of on.filter((v) => v <= h / 2).sort((a, b) => b - a)) { q = Math.min(v, q - tagH); assert.ok(q - tagH / 2 >= 0, `top tag cut: h ${h}, gap ${gap}, near ${near}, at ${q.toFixed(1)}`); }
+    for (const v of on.filter((v) => v > h / 2)) assert.ok(v + tagH / 2 <= h, `bottom tag cut: h ${h}, gap ${gap}, at ${v.toFixed(1)}`);
+    assert.ok(r.min <= lo && r.max >= hi, "never less than the candles");
+  }
+});
+
+test("a phone's board: the map before its header card, one line of controls, names in the chart's key", () => {
+  const h = src("client/src/components/Heatseeker.tsx"), whole = h.slice(h.indexOf("function HeatWhole("), h.indexOf("export default function Heatseeker("));
+  assert.match(whole, /\{!narrow && <HeatHeaderCard \/>\}\s*<HeatGridCard \/>\s*\{narrow && <OiStateBanner [^\n]*\}\s*\{narrow && <HeatHeaderCard \/>\}/);
+  assert.match(whole, /map && measured && !useSplit/);
+  assert.match(h, /fullDate\(e\.date\)\} · \{e\.dte\}DTE/);
+  assert.match(src("client/src/workspace/panels/PriceChartPanel.tsx"), /levelNames=\{size\?\.cls === "phone" \? "key" : "plot"\}/);
+  assert.match(src("client/src/workspace/Workspace.tsx"), /bc-poster flex min-w-0 flex-1 select-none items-center self-stretch/);
 });

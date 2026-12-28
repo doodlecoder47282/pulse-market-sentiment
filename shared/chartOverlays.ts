@@ -241,6 +241,52 @@ export interface Box { key: string; x: number; y: number; w: number; h: number }
 const hits = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, gap = 0) =>
   a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
+/** A level as the key under a phone's chart lists it. */
+export interface KeyLevel { price: number; name: string; color: string; dash: "price" | "finra" | "schwab" }
+export interface KeyRow { price: string; names: string; marks: Array<{ color: string; dash: KeyLevel["dash"] }> }
+
+/** The key's rows, highest price first; levels at one price (as shown, to the cent) share a row. */
+export function levelKey(levels: readonly KeyLevel[]): KeyRow[] {
+  const rows = new Map<string, KeyRow>();
+  for (const l of [...levels].sort((a, b) => b.price - a.price)) {
+    const price = l.price.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const row = rows.get(price) ?? { price, names: "", marks: [] };
+    if (!row.names.split(" · ").includes(l.name)) row.names = row.names ? `${row.names} · ${l.name}` : l.name;
+    if (!row.marks.some((m) => m.color === l.color && m.dash === l.dash)) row.marks.push({ color: l.color, dash: l.dash });
+    rows.set(price, row);
+  }
+  return [...rows.values()];
+}
+
+/**
+ * Room on the price scale so no level's price tag is cut by the plot's edge. A level whose tag the edge would cut joins
+ * the scale's range (one further out stays off the plot, whole); `above` is the px the tags at the top still need when
+ * they stack: tags that would touch are pushed apart, away from the middle. `tags`: every other tag's price (the last).
+ */
+export function levelTagRoom(
+  levels: readonly number[], tags: readonly number[], lo: number, hi: number, paneH: number,
+  m: { top: number; bottom: number }, tagH = 18,
+): { min: number; max: number; above: number } {
+  const inner = 1 - m.top - m.bottom, half = (tagH / 2 + 3) / Math.max(1, paneH * inner);
+  let min = lo, max = hi;
+  for (const p of [...levels].filter((x) => x > hi).sort((a, b) => a - b)) if (p - max <= (max - min) * (m.top / inner + half)) max = p;
+  for (const p of [...levels].filter((x) => x < lo).sort((a, b) => b - a)) {
+    const out = (min - p) / (max - min || 1), edge = m.bottom / inner;
+    if (out >= edge - half && out <= edge + half) min = p;
+  }
+  // The room asked for makes the scale smaller, which brings the tags closer: worked out again until it holds.
+  let above = 0;
+  for (let k = 0; k < 40; k++) {
+    const px = (p: number) => paneH * m.top + above + ((max - p) / (max - min || 1)) * (paneH * inner - above);
+    let y = Infinity;
+    for (const v of [...levels, ...tags].map(px).filter((v) => v >= 0 && v <= paneH / 2).sort((a, b) => b - a)) y = Math.min(v, y - tagH);
+    const more = Number.isFinite(y) ? Math.ceil(tagH / 2 + 2 - y) : 0;
+    if (more <= 0) break;
+    above = Math.min(above + more, paneH * inner * 0.7);
+  }
+  return { min, max, above };
+}
+
 /**
  * Markers stacked by collision, as the insider markers are: in order across the chart, each starts `pad` px above
  * its bar's high (`edge`, px) and is pushed further up past any marker already placed, or any obstacle (another

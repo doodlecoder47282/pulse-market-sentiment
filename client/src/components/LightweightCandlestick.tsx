@@ -8,7 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
 import { layoutLabels, type LabelBox, type LabelledMarker } from "@shared/insiderNotable";
-import { placeLevelLabels, stackMarkers, type Box, type LevelSource } from "@shared/chartOverlays";
+import { OVERLAY_NAMES, levelKey, levelTagRoom, placeLevelLabels, stackMarkers, type Box, type KeyLevel, type KeyRow, type LevelSource } from "@shared/chartOverlays";
 import {
   createChart,
   CandlestickSeries,
@@ -284,6 +284,10 @@ const LEVEL_STYLE: Record<LevelSource, { color: string; dash: number[] }> = {
   finra: { color: "#cbd5e1", dash: [7, 4] },
   schwab: { color: "#f0abfc", dash: [2, 3] },
 };
+/** The off-exchange levels' names in the key, as their labels on a plot say them. */
+const LEVEL_KEY_NAME: Record<LevelSource, string> = { finra: OVERLAY_NAMES.finra, schwab: OVERLAY_NAMES.schwab };
+/** The candles' share of the plot: 8% clear above, the volume bars below. */
+const SCALE_MARGINS = { top: 0.08, bottom: 0.25 } as const;
 /** The call and put tokens (client/src/index.css --bc-call, --bc-put) as canvas colours, with the dark theme's as fallback. */
 function tokenRgb(name: string, fallback: string): string {
   try {
@@ -308,6 +312,10 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
   onReport: ((r: OverlayReport & { pane: { width: number; height: number }; markers: Array<{ x: number; y: number; r: number; type: string }>; flowLabels: Array<Box & { text: string }>; levelLabels: Array<Box & { text: string; source: string }>; lines: Array<{ key: string; source: string; y: number | null }> }) => void) | null = null;
 
   setLevels(levels: Array<{ price: number; title: string }>) { this.gammaLevels = levels; this.updateAllViews(); this.param?.requestUpdate(); }
+  /** With a key under the chart (a phone's board): the named levels, whose names are written there and not on the plot. */
+  private keyLevels: KeyLevel[] | null = null;
+  onKey: ((rows: KeyRow[]) => void) | null = null;
+  setKeyLevels(levels: KeyLevel[] | null) { this.keyLevels = levels; this.updateAllViews(); this.param?.requestUpdate(); }
   set(markers: OverlayMarker[], lines: OverlayLine[], bars: Map<number, { h: number; l: number }>) {
     this.markers = markers; this.lines = lines; this.bars = bars;
     this.updateAllViews();
@@ -319,7 +327,9 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
   /** Room above the candles that carry a marker for the tallest stack and a label, so no marker is clipped. */
   autoscaleInfo(start: number, end: number) {
     const p = this.param;
-    if (!p || !this.markers.length) return null;
+    if (!p) return null;
+    const room = this.tagRoom(start, end);
+    if (!this.markers.length) return room;
     const times = new Set(this.markers.map((m) => m.t));
     const series = p.series as any;
     let lo = Infinity, hi = -Infinity, above = 0;
@@ -330,8 +340,27 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
       if (Number.isFinite(b.high)) hi = Math.max(hi, b.high);
       for (const pt of this.points) if (pt.t === b.time) above = Math.max(above, pt.extent);
     }
-    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
-    return { priceRange: { minValue: lo, maxValue: hi }, margins: { above: Math.max(above, 6 + 2 * FLOW_R) + OVERLAY_LABEL_H + 4, below: 0 } };
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return room;
+    const top = Math.max(above, 6 + 2 * FLOW_R) + OVERLAY_LABEL_H + 4;
+    if (room) return { priceRange: { minValue: Math.min(lo, room.priceRange.minValue), maxValue: Math.max(hi, room.priceRange.maxValue) }, margins: { above: Math.max(top, room.margins.above), below: 0 } };
+    return { priceRange: { minValue: lo, maxValue: hi }, margins: { above: top, below: 0 } };
+  }
+
+  /** With a key: the price range that keeps every level's price tag whole (shared/chartOverlays.ts levelTagRoom). */
+  private tagRoom(start: number, end: number) {
+    const p = this.param, levels = this.keyLevels?.filter((l) => l.dash === "price").map((l) => l.price) ?? [];
+    if (!p || !levels.length) return null;
+    const series = p.series as any;
+    let lo = Infinity, hi = -Infinity, last = NaN;
+    for (let i = Math.max(0, Math.ceil(start)); i <= Math.floor(end); i++) {
+      const b = series.dataByIndex?.(i);
+      if (!b || !Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
+      lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); last = b.close;
+    }
+    const h = ((p.chart as any).chartElement?.()?.clientHeight ?? 0) - p.chart.timeScale().height();
+    if (!(hi > lo) || !(h > 0)) return null;
+    const r = levelTagRoom(levels, Number.isFinite(last) ? [last] : [], lo, hi, h, SCALE_MARGINS);
+    return { priceRange: { minValue: r.min, maxValue: r.max }, margins: { above: r.above, below: 0 } };
   }
 
   private readonly lineView: IPrimitivePaneView = { zOrder: () => "bottom", renderer: () => ({ draw: (target: any) => this.drawLines(target) }) };
@@ -385,12 +414,17 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
       if (y >= 0 && y <= height) this.lineDraw.push({ key: l.key, source: l.source, y });
       lineItems.push({ key: l.key, y, w: textW(l.label, OVERLAY_FONT) + 2 * LABEL_PAD, h: OVERLAY_LABEL_H });
     }
+    if (this.keyLevels) {
+      // The names are in the key under the chart: here only the lines, and the key lists those on the plot now.
+      const on = (price: number) => { const y = p.series.priceToCoordinate(price); return y != null && y >= 0 && y <= height; };
+      this.onKey?.(levelKey([...this.keyLevels, ...this.lines.map((l): KeyLevel => ({ price: l.price, name: LEVEL_KEY_NAME[l.source], color: LEVEL_STYLE[l.source].color, dash: l.source }))].filter((l) => on(l.price))));
+    }
     const markerBlocks = this.points.map((pt) => ({ x: pt.x - pt.r, y: pt.y - pt.r, w: 2 * pt.r, h: 2 * pt.r }));
     // The chart library's own mark sits at the pane's bottom left, where level labels are placed (review of #380: an
     // off-exchange label was drawn over it): its box is reserved, so a label there steps away from its line instead.
     const logoBlock = height > LOGO_BOX.h ? [{ x: 0, y: height - LOGO_BOX.h, w: LOGO_BOX.w, h: LOGO_BOX.h }] : [];
     const lv = placeLevelLabels(lineItems, { width, height }, [...gammaBlocks, ...insiderBlocks, ...markerBlocks, ...logoBlock]);
-    this.lineLabels = lv.placed.map((b) => { const l = lineByKey.get(b.key)!; return { ...b, text: l.label, source: l.source }; });
+    this.lineLabels = (this.keyLevels ? [] : lv.placed).map((b) => { const l = lineByKey.get(b.key)!; return { ...b, text: l.label, source: l.source }; });
     // Large-print labels beside their markers, clear of everything above.
     const items = this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => {
       const text = pt.label[mode];
@@ -400,7 +434,7 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
     const fl = layoutLabels(items, { width, height: height || 10_000 }, { obstacles: insiderDots, blocks: [...gammaBlocks, ...insiderBlocks, ...this.lineLabels] });
     this.flowLabels = fl.placed.map((b) => { const it = itemByKey.get(b.key)!; return { ...b, text: it.text, type: it.type, mx: it.x, my: it.y, mr: it.r }; });
     this.onReport?.({
-      droppedMarkerLabels: fl.dropped, droppedLevelLabels: lv.dropped, offChart: lv.offChart, pane: { width, height },
+      droppedMarkerLabels: fl.dropped, droppedLevelLabels: this.keyLevels ? [] : lv.dropped, offChart: lv.offChart, pane: { width, height },
       markers: this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10, r: pt.r, type: pt.type })),
       flowLabels: this.flowLabels.map((b) => ({ key: b.key, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text })),
       levelLabels: this.lineLabels.map((b) => ({ key: b.key, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, source: b.source })),
@@ -506,6 +540,7 @@ export default function LightweightCandlestick({
   flowMarkers,
   levelLines,
   bookLines,
+  levelNames = "plot",
   onOverlayReport,
 }: {
   candles: Candle[];
@@ -525,7 +560,9 @@ export default function LightweightCandlestick({
   /** Off-exchange levels, each labelled by its source (shared/chartOverlays.ts finraLines, schwabLines). */
   levelLines?: OverlayLine[];
   /** Named levels from the level book, in this chart's own prices (shared/bookLines.ts; the Workspace's price chart). */
-  bookLines?: ReadonlyArray<{ price: number; title: string; color: string; width: 1 | 2 }>;
+  bookLines?: ReadonlyArray<{ price: number; title: string; color: string; width: 1 | 2; levels?: ReadonlyArray<{ name: string }> }>;
+  /** Where the levels' names go: on the plot at their lines, or in a key under the chart (a phone's board, where a name on the plot covers candles). */
+  levelNames?: "plot" | "key";
   /** The overlay labels the chart had no room for and the levels outside its price range, each time they change. */
   onOverlayReport?: (r: OverlayReport) => void;
 }) {
@@ -544,6 +581,7 @@ export default function LightweightCandlestick({
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [insiderTip, setInsiderTip] = useState<{ t: number; x: number; items: InsiderMarker[] } | null>(null);
   const [insiderPlaced, setInsiderPlaced] = useState(0);
+  const [keyRows, setKeyRows] = useState<KeyRow[]>([]);
   // The newest insider marker's candle time, and a function that writes where it sits across the chart now.
   const lastInsiderTimeRef = useRef<number | null>(null);
   // The outer box carries the label layout for the CI scan (data-insider-label-*); the dropped list goes up once per change.
@@ -577,7 +615,7 @@ export default function LightweightCandlestick({
       },
       rightPriceScale: {
         borderColor: "rgba(255,255,255,0.15)",
-        scaleMargins: { top: 0.08, bottom: showVolume ? 0.25 : 0.08 },
+        scaleMargins: { top: SCALE_MARGINS.top, bottom: showVolume ? SCALE_MARGINS.bottom : SCALE_MARGINS.top },
       },
       timeScale: {
         borderColor: "rgba(255,255,255,0.15)",
@@ -669,6 +707,7 @@ export default function LightweightCandlestick({
       const key = `${rep.droppedMarkerLabels.join("|")}#${rep.droppedLevelLabels.join("|")}#${rep.offChart.join("|")}`;
       if (key !== overlayKeyRef.current) { overlayKeyRef.current = key; onOverlayReportRef.current?.({ droppedMarkerLabels: rep.droppedMarkerLabels, droppedLevelLabels: rep.droppedLevelLabels, offChart: rep.offChart }); }
     };
+    overlayLayer.onKey = (rows) => setKeyRows((cur) => (JSON.stringify(cur) === JSON.stringify(rows) ? cur : rows));
     candle.attachPrimitive(overlayLayer);
     overlayLayerRef.current = overlayLayer;
 
@@ -677,6 +716,8 @@ export default function LightweightCandlestick({
         priceFormat: { type: "volume" },
         priceScaleId: "vol",
         color: "rgba(148,163,184,0.5)",
+        // With a key the scale holds prices only: the last bar's volume had a tag of its own there ("0" on an index).
+        ...(levelNames === "key" ? { lastValueVisible: false, priceLineVisible: false } : {}),
       });
       chart.priceScale("vol").applyOptions({
         scaleMargins: { top: 0.8, bottom: 0 },
@@ -745,7 +786,7 @@ export default function LightweightCandlestick({
       insiderByTimeRef.current.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, showVolume]);
+  }, [height, showVolume, levelNames]);
 
   // Push candle data whenever it changes
   useEffect(() => {
@@ -799,29 +840,36 @@ export default function LightweightCandlestick({
     const levels: Array<{ price: number; title: string }> = [];
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
-    const add = (price: number, color: string, title: string, width = 2) => {
+    const named: KeyLevel[] = [];
+    const inKey = levelNames === "key";
+    const add = (price: number, color: string, title: string, width = 2, name = title.replace(/ [\d,.]+$/, "")) => {
+      // Two levels at one price share one line and one tag; the key names both.
+      const drawn = inKey && named.some((l) => l.price === price);
+      if (inKey) named.push({ price, name, color, dash: "price" });
+      if (drawn) return;
       const line = candleRef.current!.createPriceLine({
         price,
         color,
         lineWidth: width as any,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title,
+        title: inKey ? "" : title,
       });
       gammaLinesRef.current.push(line);
-      levels.push({ price, title });
+      if (!inKey) levels.push({ price, title });
     };
     // A wall can be missing (no positive/negative strike): skip it, never call .toFixed on null.
     if (showGamma && gamma) {
       if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `${CHART_LEVEL_WORDS.callWall.label} ${gamma.callWall.toFixed(0)}`);
       if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `${CHART_LEVEL_WORDS.putWall.label} ${gamma.putWall.toFixed(0)}`);
       if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `${CHART_LEVEL_WORDS.zeroGamma.label} ${gamma.zeroGamma.toFixed(0)}`);
-      if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `${maxPainName(gamma.maxPainScope)} ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
+      if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `${maxPainName(gamma.maxPainScope)} ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1, `${maxPainName(gamma.maxPainScope)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`);
     }
-    for (const l of bookLines ?? []) add(l.price, l.color, l.title, l.width);
+    for (const l of bookLines ?? []) add(l.price, l.color, l.title, l.width, l.levels?.map((x) => x.name).join(" · "));
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
-  }, [gamma, showGamma, bookLines]);
+    overlayLayerRef.current?.setKeyLevels(inKey ? named : null);
+  }, [gamma, showGamma, bookLines, levelNames]);
 
   // Whale alert markers and off-exchange levels (OverlayLayer, above). A marker whose candle is not in the data is not drawn.
   useEffect(() => {
@@ -1026,6 +1074,17 @@ export default function LightweightCandlestick({
           })}
           {insiderTip.items.length > 3 && <div className="text-muted-foreground">and {insiderTip.items.length - 3} more on this candle</div>}
         </div>
+      )}
+      {levelNames === "key" && keyRows.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-5 text-foreground" aria-label="Levels on the chart, highest first" data-testid="chart-level-key" data-word-budget="data">
+          {keyRows.map((r) => (
+            <li key={r.price} className="flex min-w-0 items-center gap-1.5">
+              {r.marks.map((k) => <span key={`${k.color}${k.dash}`} aria-hidden="true" className={`w-3.5 shrink-0 border-t-2 ${k.dash === "schwab" ? "border-dotted" : "border-dashed"}`} style={{ borderColor: k.color }} />)}
+              <span className="min-w-0">{r.names}</span>
+              <span className="font-mono tabular-nums text-muted-foreground">{r.price}</span>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-[11px] text-muted-foreground">
         <span>Lightweight Charts · TradingView open-source</span>
