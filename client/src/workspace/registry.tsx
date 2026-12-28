@@ -62,6 +62,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "chart-insiders": panel(() => import("@/components/chart/ChartCards"), (p) => ({ ...p }), "ChartInsidersCard"),
   "chart-market": panel(() => import("@/components/chart/ChartCards"), () => ({}), "ChartMarketCard"),
   "chart-ticker": panel(() => import("@/components/TickerDesk"), (p) => ({ ...p })),
+  // The ticker box: the Chart tab's first card (it shows a typed ticker on the chart, or scans it).
+  "ticker-scan": panel(() => import("@/components/TickerScanCard"), () => ({})),
   // The Models tab's cards (HMDI-3 part 3): on the tab they follow its view; elsewhere each brings its own reads and
   // says it covers the S&P 500 only (models/modelsData.tsx ModelsCardShell). The model view is the tab's own module.
   "models-lead": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLeadCard"),

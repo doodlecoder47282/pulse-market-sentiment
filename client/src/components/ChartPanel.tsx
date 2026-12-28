@@ -30,12 +30,15 @@ import { scrollWhenReady } from "@/lib/contractIntent";
 
 /** The card ids, which are also the registry keys: the default order is the order the tab always drew them in. */
 export const CHART_CARDS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"] as const;
-const DEFAULTS: string[] = [...CHART_CARDS];
+/** The ticker box (registry key "ticker-scan"): first on the tab, above the chart it opens (owner review, December 20, 2026, R-S4). */
+export const CHART_LOOKUP = "ticker-scan";
+const DEFAULTS: string[] = [CHART_LOOKUP, ...CHART_CARDS];
 // Net premium and the Contract chart side by side from 1280 px, as under the flow cards before.
 const PAIRS: ReadonlyArray<StackPair> = [["net-premium", "contract-chart", "grid grid-cols-1 gap-4 xl:grid-cols-2"]];
 
 // What each card holds, for the copied text when it is hidden or collapsed (its own cards are then not read).
 const CHART_AI_CARDS: Record<string, string> = {
+  [CHART_LOOKUP]: "Look up a ticker",
   watchlist: "Watchlist rail",
   "chart-price": "Price chart with its overlays",
   "chart-active-flow": "Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels)",

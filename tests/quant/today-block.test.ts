@@ -85,8 +85,8 @@ test("the card opens with the read, closes with the path, sits above the stock s
   // 2026-12-01 (V26): the position bar repeated the tiles and the morning sheet; it is gone at every width.
   assert.doesNotMatch(card, /<div className="hidden space-y-1 sm:block">/, "the position bar is gone");
   const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
-  assert.ok(dash.indexOf('data-testid="today-block"') < dash.indexOf('data-testid="stock-research-workspace"'));
-  assert.match(dash, /className="mb-4" data-testid="today-block"/, "a gap before the stock search");
+  assert.ok(dash.indexOf('data-testid="today-block"') < dash.indexOf('<TabsContent value="signals"'));
+  assert.match(dash, /className="mb-4" data-testid="today-block"/, "a gap before the tab's own cards");
   assert.match(dash, /<TodayCard active=\{activeTab === "signals"\}/);
   assert.equal(dash.split("<TodayCard").length - 1, 1, "rendered once");
 });
