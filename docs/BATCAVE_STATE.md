@@ -4206,3 +4206,21 @@ Objective: Builds C, J and M (R-C18, R-C23, V3, V17; O2, O5, R-O6, R-O7; M3, M12
 - Known risks: nothing read on live Schwab data; the phone scan and the real build run only in CI, which has not run. The
   2,000-contract "read these as weak" line is hand-set.
 - Next step: push when the owner says so and read the first CI run, the phone scan above all.
+
+## 2026-12-28: long-dated flow followed day to day, and flow lists read at a glance (feat/flow-longdated, Build G)
+
+Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389 and #392 left.
+- Long-dated positions (`shared/longFlow.ts`, `server/longFlow.ts`, `server/longFlowStore.ts`, `/api/flow/long-dated`): a
+  contract 60 days or more out with $1M or more in a day ($5M on an index product), and inferred spreads of two or three
+  such legs, kept in SQLite until they expire: still open, smaller, closed or not known, from the open interest posted each
+  morning. Fed by the chain observer: 0 extra Schwab requests. Splits are settled on open interest before anything is
+  recorded. Thresholds are set by hand.
+- One "worth a look" list (`shared/worthALook.ts`) in place of fresh whales, repeat-volume clusters and tracking. This opens
+  a list that was folded shut on 2026-11-30 because of its record; the record table stays above it.
+- After the review of PR #408: each busy day is judged alone and never un-opens an earlier rise; busy days with no posting
+  between them share one rise; a price jump not settled in 3 sessions stops the old position and never blocks a new order;
+  a spread's net keeps its sign; a spread with an expired leg shows the leg that is left; the words describe the net rise.
+- Evidence: made-up multi-day chains (`tests/quant/long-dated.test.ts`, `tests/quant/long-dated-review.test.ts`), `tests/quant/flow-glance.test.ts`, pictures from a
+  local harness at 390, 768 and 1440 px.
+- Known risks: no live data has been read.
+- Next step: watch one live session's list against a chain by hand.

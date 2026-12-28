@@ -1377,12 +1377,12 @@ seen yet); the page reloads to the new version after a deploy.
 | S3 | Hold levels still without new data (X2). | OPEN |
 | S4 | Remove "Why levels differ" and the "Projected path · three reads of the centre" card (it ends "None of these lines is a forecast"). | PART: path card removed (live); "Why levels differ" stays until the other tabs read the shared source (X1) |
 | S5 | A plain line for the case where the week's ceiling sits below its turning point (seen: 7,250 under 7,278). | Merged (#161); not yet seen live because the case has not recurred |
-| S6 | One "worth a look" flow list in place of Fresh whales, UOA clusters and Tracking. Plain words for "CONFLUX", "vol/OI", "gate: $2.5M • 15x • 1-3DTE • AT_ASK", "BURN". | OPEN |
+| S6 | One "worth a look" flow list in place of Fresh whales, UOA clusters and Tracking. Plain words for "CONFLUX", "vol/OI", "gate: $2.5M • 15x • 1-3DTE • AT_ASK", "BURN". | BUILT 2026-12-28 (feat/flow-longdated, not merged): one list, one row a contract with why it is listed; code words gone from the panel |
 | S7 | Decide the whale list: its record is 1 of 5 after costs, average -76%, all from one day. Fix the rule or remove the list. | DONE in code: owner 2026-11-30 "do what is best". The list is closed by default behind a line that states its record (1 of 5 ahead after costs when last counted); it returns to the front only if a rule earns a better one |
-| S8 | Flow alerts: the remaining kinds (heavy strike, put/call shift, wall) still repeat one line per strike. Group them. | OPEN |
+| S8 | Flow alerts: the remaining kinds (heavy strike, put/call shift, wall) still repeat one line per strike. Group them. | BUILT 2026-12-28 (feat/flow-longdated): one row a contract with its expiry; strikes that only count with every expiry added are folded in one group |
 | S9 | Put/call table says "NO BASELINE YET 5/20 sessions" on every row: show it once, not per row. | DONE: seen live ("No baseline yet for these symbols: 6 of the 20 sessions needed are recorded ...") |
-| S10 | Call/put flow chart redrawn: labelled series, stops at the close, readable at a glance. | OPEN |
-| S11 | Chain table at a readable size. | OPEN |
+| S10 | Call/put flow chart redrawn: labelled series, stops at the close, readable at a glance. | BUILT 2026-12-28 (feat/flow-longdated): thirteen half hours, calls up, puts down, ends at the close; the four older views are behind Details |
+| S11 | Chain table at a readable size. | BUILT 2026-12-28 (feat/flow-longdated): the Options flow tables are 13 px and nothing on the put/call card is under 12 px |
 | S12 | Trade-level row: empty until the stream works (X12). | OWNER |
 | S13 | Move stock search and "scan any ticker" below the reads. | OPEN |
 | S14 | "STALE · 11.3H" on tracked positions overnight: say "last price from yesterday's close". | DONE in code (#178); not seen live (no tracked positions on screen at the time) |
@@ -2585,7 +2585,7 @@ much of each screen is reading; he wants one set of levels, said plainly, drawn 
 | R-S3 | OWNER | "Use more professional terminology" for the level list. The framework's reader does not know the Greeks, and the names were made plain on purpose (ceiling, floor, turning point). The owner picks: keep the plain names, or show the trade's names with the plain ones on tap. |
 | R-S4 | LOOK | "Look up a ticker" jumps straight to Chart, so it does not need to live on Signals. |
 | R-S5 | WORDS | Whale flow table: "unscored" should be scored or explained (code: no logged entry ask or exit bid); "burn" and "W / L" mean nothing to the reader (code: burn = peak at least +50%, then closed flat or red). Define on tap or remove. |
-| R-S6 | NEW | Is notable long-dated flow tracked (his example: $300M a year out)? The whale gate is 1 to 3 days to expiry. Following large long-dated positions for months is new work and is limited by chain-total data. |
+| R-S6 | NEW | Is notable long-dated flow tracked (his example: $300M a year out)? The whale gate is 1 to 3 days to expiry. Following large long-dated positions for months is new work and is limited by chain-total data. BUILT 2026-12-28 (feat/flow-longdated): positions 60 days or more out followed day by day until they expire, butterflies included. Not built: the Models range beside a horizon, any feed into Models (R-M14). |
 | R-S7 | LOOK | Flow alerts are mostly same-day and not useful to look at. Needs a point of focus or a tighter gate (see R-W3). |
 
 ### Chart (reached from the NVDA lookup)

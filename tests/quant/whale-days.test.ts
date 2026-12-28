@@ -56,5 +56,5 @@ test("wiring: keyed on the day flagged, over the scored set; the route passes it
   assert.match(ui, /performance-day-spread/);
   assert.match(ui, /performance-failed/);
   assert.ok(ui.indexOf("perfQuery.isError ? (") < ui.indexOf("showRows.length === 0 ? ("), "the failed state is checked before the empty one");
-  assert.ok(ui.indexOf("<PerformanceCard />") > 0 && ui.indexOf("<PerformanceCard />") < ui.indexOf('data-testid="section-fresh-whales"'));
+  assert.ok(ui.indexOf("<PerformanceCard />") > 0 && ui.indexOf("<PerformanceCard />") < ui.indexOf("<WorthALook rows={lookRows}"));
 });

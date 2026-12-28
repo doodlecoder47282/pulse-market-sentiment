@@ -35,6 +35,8 @@ export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   // PR #384: Mag 7 flow (/api/flow-tide?set=mag7), Structures (/api/flow/structures, the stored Schwab chain reads) and
   // Big orders (the Schwab flow record).
   "mag7-flow", "flow-structures", "flow-big-orders",
+  // Long-dated positions (/api/flow/long-dated): the same Schwab chain reads, kept day by day.
+  "flow-long-dated",
   // PR #382: the 0DTE, Month and 3 Months boards' Schwab-only cards (trend, levels and odds, range, expiries' walls and
   // max pain, the VIX strip and the years zoom from Schwab's daily closes), the ML lab and the forward cone.
   ...["today", "month", "quarter"].flatMap((h) => ["trend", "levels", "range", "expiries", "strip"].map((k) => `models-${h}-${k}`)),

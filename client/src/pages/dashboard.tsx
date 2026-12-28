@@ -952,7 +952,7 @@ export default function Dashboard() {
               {/* Flow Tide (HMDI-2): net call and net put premium across the index and mega-cap set, through the session. */}
               <FlowTidePanel ticker={null} instanceId="signals-tide" aiTab="Signals" />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
-              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} onEditingChange={setWsArranging} />
+              <WidgetStack tab="signals" defaults={["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"]} onEditingChange={setWsArranging} />
             </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}

@@ -20,7 +20,7 @@ import {
   ageText, alertLine, closedText, compactUsd, darkBasisLine, darkStateChip, detailLines, headerLine, leftCell, levelDays, markCell,
   oiCell, pnlCell, price2, ruleLine, sideText,
   darkStateText, weeklyChip, whaleLine, whaleStateLine, whalesCardChips, whenText, DARK_AI_TITLE, DARK_FACE_NOTE, DARK_LEVELS, DARK_WINDOW_DAYS,
-  FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE, spikesLine, DARK_YEAR_NOT_READ,
+  FACE_ROWS, LEGEND_FACE, levelDistance, WHALE_LEGEND_FACE, spikesLine, DARK_YEAR_NOT_READ,
   type DarkDaily, type ActiveFlowResponse, type AlertRow, type OptType, type WhaleRow,
 } from "@shared/activeFlow";
 import { structureLine, structuresStateLine, STRUCTURE_RULES } from "@shared/structures";
@@ -325,7 +325,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-whale-state-text">{ws.text}</p>
         ) : (
           <>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Latest alerts</div>
+            <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-[13px] font-medium text-foreground/90">Latest alerts</span>{r.whales.gateShort && <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="flow-alerts-gate">{r.whales.gateShort}</span>}</div>
             <IsolatedNote row={isoAlertRow ? { ...isoAlertRow, symbol: r.symbol } : null} onClear={isoAlerts.clear} testId="flow-alerts-isolated" />
             {alerts.length > 0
               ? <DataTable testId="flow-alerts-table" heads={ALERT_HEADS} phoneHide={[1, 2, 3, 4]}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
@@ -456,13 +456,14 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             <>
               <p className="text-[12px] leading-snug text-muted-foreground tabular-nums" data-testid="flow-dark-note">{darkBasisLine(d) ?? DARK_FACE_NOTE}</p>
               <div className="grid grid-cols-3 gap-2" data-word-budget="data" data-testid="flow-dark-levels">
-                {d.levels.map((l, i) => (
-                  <div key={i} className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2 py-2 text-center" data-testid="flow-dark-level">
+                {d.levels.map((l, i) => { const away = levelDistance(l.price, d.lastClose); return (
+                  <div key={i} className={`min-w-0 rounded-lg border border-border/50 bg-background/40 px-2 py-2 text-center ${away?.far ? "opacity-60" : ""}`} data-testid="flow-dark-level" data-far={away?.far ? "1" : "0"}>
                     <div className="bc-poster truncate text-[1.25rem] leading-none text-foreground sm:text-[1.5rem]">{price2(l.price)}</div>
                     <div className={`mt-1 ${NUM} text-[12px] text-muted-foreground`}>{compactUsd(l.dollars)}</div>
                     <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground tabular-nums" data-testid="flow-dark-level-days" title={levelDays(l)}>{l.days.length} day{l.days.length === 1 ? "" : "s"}, last {fullDate(l.days.slice().sort().pop()!)}</div>
+                    {away && <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground tabular-nums" data-testid="flow-dark-level-away">{away.text}{away.far ? ", old" : ""}</div>}
                   </div>
-                ))}
+                ); })}
               </div>
               {d.daily && d.daily.length > 1 && <DarkByDay daily={d.daily} />}
             </>

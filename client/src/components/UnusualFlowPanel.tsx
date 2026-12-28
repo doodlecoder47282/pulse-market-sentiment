@@ -358,9 +358,9 @@ function BuildTable({ rows, onRowClick, symbol, spot }: {
   const watched = useWatched();
   return (
     <div className="hscroll-contain rounded-md border border-border/40">
-      <table className="w-full text-[12px]">
+      <table className="w-full text-[13px]">
         <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+          <tr className="text-left text-[12px] uppercase tracking-wider text-muted-foreground">
             <th className="px-1.5 py-1.5">Contract</th>
             <th className="px-1.5 py-1.5 text-right">
               <MathTip content="Dollars on this contract in the latest chain read: volume x mid x 100. Where size is loading.">Built $</MathTip>
@@ -611,7 +611,7 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
   };
   return (
     <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
-      <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+      <tr className="text-left text-[12px] uppercase tracking-wider text-muted-foreground">
         {menus && <th className="px-1 py-1.5" aria-label="Row actions" />}
         <th className="px-2 py-1.5 whitespace-nowrap">
           <MathTip content="The time of the contract's last trade, Eastern, from Schwab's chain at the read. One trade, not a tape: Schwab gives no option trade-by-trade record.">Last trade</MathTip>
@@ -661,7 +661,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
 
   return (
     <div className="hscroll-contain rounded-md border border-border/40">
-      <table className="w-full text-[11px]">
+      <table className="w-full text-[13px]">
         <TableHead sortKey={sortKey} onSort={onSort} menus />
         <tbody className="font-mono tabular-nums">
           {groups.map((g) => {
@@ -684,17 +684,17 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
                         ) : (
                           <ChevronRight className="h-3 w-3 text-muted-foreground" />
                         )}
-                        <span className="font-semibold text-foreground text-[11px]">
+                        <span className="font-semibold text-foreground text-[13px]">
                           {fmtExpiryLong(g.expiration)}
                         </span>
-                        <span className="inline-block rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        <span className="inline-block rounded bg-muted/60 px-1.5 py-0.5 text-[13px] text-muted-foreground">
                           {g.dte}d
                         </span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[13px] text-muted-foreground">
                           {g.contracts.length} contract{g.contracts.length !== 1 ? "s" : ""}
                         </span>
                       </div>
-                      <div className="flex items-center gap-4 text-[11px]">
+                      <div className="flex items-center gap-4 text-[13px]">
                         <span className="text-muted-foreground">
                           Total <span className="font-semibold text-foreground">{fmtMoney(g.totalNotional)}</span>
                         </span>
@@ -743,7 +743,7 @@ function FlatTable({ contracts, sortKey, onSort, onRowClick, symbol, trackedIds,
         </ul>
       ) : (
         <div className="hscroll-contain rounded-md border border-border/40" data-testid="flow-table">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[13px]">
             <TableHead sortKey={sortKey} onSort={onSort} menus />
             <tbody className="font-mono tabular-nums">
               {contracts.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} ctx={ctx} />)}
@@ -807,9 +807,9 @@ function UnusualFlowModal({
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[70vh]">
-          <table className="w-full text-[11px]">
+          <div className="hscroll-contain"><table className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border/40">
-              <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="text-left text-[12px] uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-1.5">Last trade</th>
                 <th className="px-2 py-1.5">Contract</th>
                 <th className="px-2 py-1.5">Side</th>
@@ -830,7 +830,7 @@ function UnusualFlowModal({
                     className={`cursor-pointer border-b border-border/20 hover:bg-muted/30 ${isClicked ? "[&>*]:bg-foreground/[0.06] ring-1 ring-inset ring-foreground/20" : ""}`}
                     data-testid={`flow-modal-row-${c.occ}`}
                   >
-                    <td className="px-3 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">{lastTradeText(c.tradeTimeMs, asOfMs)}</td>
+                    <td className="px-3 py-1.5 text-[13px] text-muted-foreground whitespace-nowrap">{lastTradeText(c.tradeTimeMs, asOfMs)}</td>
                     <td className="px-2 py-1.5 font-sans"><ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={spot} watched={watched} /></td>
                     <td className="px-2 py-1.5 font-sans"><SideTag side={side} label={sideTypeLabel(c.type, side)} /></td>
                     <td className="px-2 py-1.5 text-right">{fmtNum(c.volume)}</td>
@@ -841,7 +841,7 @@ function UnusualFlowModal({
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         </ScrollArea>
         <div className="border-t border-border/40 px-4 py-2 text-[11px] text-muted-foreground">
           click a row to see that contract · premium = volume × mid × 100 · last trade: Schwab's chain at the read, Eastern

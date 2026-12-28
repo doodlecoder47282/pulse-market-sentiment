@@ -53,6 +53,9 @@ export type FlowTicker = {
   asOf: number;
   /** "ok" = Schwab chain read (zeros are observed zeros); "unavailable" = no chain: volumes are not observed. */
   dataState?: "ok" | "unavailable";
+  /** Why the chain was not read, as the Schwab client gave it (shared/flowFeed.ts); null when it was. */
+  chainError?: string | null;
+  chainReason?: string | null;
   /** When Schwab produced the chain, epoch ms. */
   chainAsOfMs?: number | null;
   chainStale?: boolean;
@@ -109,10 +112,11 @@ export const FLOW_TIDE_SYMBOLS: readonly string[] = [...INDEX_SYMBOLS, ...MAG7_S
 export const MAG7_TIDE_SYMBOLS: readonly string[] = MAG7_SYMBOLS.map((s) => s.chainSymbol);
 
 /** Schwab chain for flow (0-FLOW_DTE). null when Schwab cannot answer. */
-async function flowChain(chainSymbol: string) {
+async function flowChain(chainSymbol: string, why?: (error: string, reason: string | null) => void) {
   const { getOptionChain } = await import("./schwab");
   const chain = await getOptionChain(chainSymbol, FLOW_DTE);
-  return "error" in chain ? null : chain;
+  if ("error" in chain) { why?.(chain.error, chain.reason ?? null); return null; }
+  return chain;
 }
 
 // Placeholder until attachPcrHistory z-scores the ratio against the symbol's
@@ -133,9 +137,10 @@ async function fetchTickerFlow(
   let chainStale = false;
   let chainLastSession = false;
   let ok = false;
+  let chainError: string | null = null, chainReason: string | null = null;
 
   try {
-    const chain = await flowChain(chainSymbol);
+    const chain = await flowChain(chainSymbol, (e, r) => { chainError = e; chainReason = r; });
     if (chain) {
       ok = true;
       chainAsOfMs = chain.asOfMs;
@@ -151,8 +156,8 @@ async function fetchTickerFlow(
         if (pc?.prevClose) changeFromOpen = ((spot - pc.prevClose) / pc.prevClose) * 100;
       }
     }
-  } catch (_) {
-    ok = false;
+  } catch (e) {
+    ok = false; chainError = "schwab_unavailable"; chainReason = String((e as Error)?.message ?? e).slice(0, 160);
   }
 
   const pcrVolume = ok && callVol > 0 ? putVol / callVol : null;
@@ -172,6 +177,8 @@ async function fetchTickerFlow(
     zone: zoneFor(pcrVolume),
     asOf: Math.floor((chainAsOfMs ?? Date.now()) / 1000),
     dataState: ok ? "ok" : "unavailable",
+    chainError: ok ? null : chainError,
+    chainReason: ok ? null : chainReason,
     chainAsOfMs,
     chainStale,
     chainLastSession,

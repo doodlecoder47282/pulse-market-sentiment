@@ -95,8 +95,12 @@ test("the card separates when the index last traded from when the option quotes 
 
 test("a list without a record is not put in front of the reader as a signal", () => {
   const w = read("client/src/components/WhaleFlowPanel.tsx");
-  assert.match(w, /<details className="rounded border border-border\/40 px-3 py-2" data-testid="fresh-whales-details">/);
-  assert.match(w, /Not a signal: of the 5 positions from this list that had closed when last counted \(Nov 24\), 1 finished ahead after costs/);
+  // Master list S6 (one "worth a look" list): it opens saying it is not a signal, and its record is in the same card.
+  assert.match(w, /data-testid="look-note">\{LOOK_NOTE\}</);
+  assert.match(w, /lines=\{\[LOOK_RECORD, REPEAT_LIMIT,/);
+  assert.ok(w.indexOf("<PerformanceCard />") < w.indexOf("<WorthALook rows={lookRows}"), "the record of past alerts comes first");
+  assert.match(read("shared/worthALook.ts"), /Not a signal\./);
+  assert.match(read("shared/worthALook.ts"), /Of the 5 of these that had closed when last counted \(Nov 24, 2026\), 1 finished ahead after costs/);
   const n = read("client/src/components/NewsPanel.tsx");
   assert.match(n, /const \[showOther, setShowOther\] = useState\(false\);/);
   assert.match(n, /data-testid="news-toggle-other"/);
