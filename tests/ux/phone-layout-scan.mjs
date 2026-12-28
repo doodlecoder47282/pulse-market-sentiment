@@ -7620,8 +7620,10 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // in the card at each width before the first CI run (103.0, 69.8 and 71.3 px), 5 px either way. From 1920 px the taller Levels
 // card stands beside the map, so the section keeps its height there.
 const W8_REWORDED = {
-  odte: { why: "S4", inside: "map", by: { 390: [-108, -98], 1024: [-75, -65], 1920: [-76, -66] } },
-  map: { why: "holds odte", by: { 390: [-108, -98], 1024: [-75, -65], 1920: [-1, 0] } },
+  // CI measured -122.14, -69.75 and -90.75 px (run on d81e161b): in its fonts the note is one row longer at 390 and
+  // 1920 than in the local harness these were first taken from. The only text that differs is S4's line and its "(differs by tab)" note.
+  odte: { why: "S4", inside: "map", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-96, -86] } },
+  map: { why: "holds odte", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-1, 0] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -9814,6 +9816,13 @@ async function w4Width([width, height, touch]) {
       try {
         await gotoTab(p, "models");
         await p.waitForTimeout(1500);
+        // The two share a row while closed; an open one takes the whole row (QuickDetails `ownRowOpen`), and the pass above
+        // left every section open.
+        for (const id of ["models-record", "models-longer"]) {
+          const t = p.locator(`[data-testid="quick-details-toggle-${id}"]`).first();
+          if ((await t.getAttribute("aria-expanded", { timeout: 8000 })) === "true") await t.click({ timeout: 8000 });
+        }
+        await p.waitForTimeout(500);
         const box = (sel) => p.evaluate((q) => { const el = document.querySelector(q); if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }; }, sel);
         const stack = await box('[data-testid="widgets-models"]');
         const before = { record: await box('[data-testid="quick-details-models-record"]'), longer: await box('[data-testid="quick-details-models-longer"]') };
