@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { leanCacheAgeWorstMs, leanDisplay, leanLive, leanPlain, leanSession, leanShareHead, LEAN_LATENCY_ALLOWANCE_MS, LEAN_LIVE_MAX_AGE_MS, LEAN_PRICE_FETCH_MAX_MS, LEAN_REFETCH_LIVE_MS, LEAN_SERVER_CACHE_MS, LEAN_POSTER_MIN_READ, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen } from "../../shared/tickerLean";
 import { etFullLabel } from "../../shared/etTime";
 
-const lean = (o: Partial<Lean>): Lean => ({ score: 50, direction: "none", grade: null, agreement: null, votes: [], read: 11, total: 14, headline: "", note: "", ...o });
+const lean = (o: Partial<Lean>): Lean => ({ score: 50, direction: "none", grade: null, agreement: null, votes: [], read: 11, total: 12, headline: "", note: "", ...o });
 const at = (iso: string) => Date.parse(iso);
 // Monday, December 7, 2026, 10:30 AM Eastern (EST is UTC-5); the price read a minute before.
 const NOW = at("2026-12-07T15:30:00Z");
@@ -21,7 +21,7 @@ test("the full Eastern date and time of a read", () => {
 
 test("a strong grade A lean on a live read is the only one that gets the headline look and the badge", () => {
   assert.deepEqual(leanDisplay(strongDown, "NVDA", LIVE), {
-    tier: "strong", poster: "NVDA leans down", badge: "Strong lean down · grade A", counts: "82% of the read weight agrees; 11 of 14 inputs read",
+    tier: "strong", poster: "NVDA leans down", badge: "Strong lean down · grade A", counts: "82% of the read weight agrees; 11 of 12 inputs read",
     live: true, readAt: "Read at 10:29 AM Eastern, Monday, December 7, 2026", stale: null, held: null, thin: null,
   });
   assert.equal(leanDisplay(lean({ score: 80, direction: "up", grade: "A", agreement: 0.9 }), "SPY", LIVE).badge, "Strong lean up · grade A");
@@ -88,25 +88,25 @@ test("a failed later request: the earlier call is held, says so with its time, a
   assert.match(wk.stale!, /market is closed today/); assert.match(wk.held!, /9:55 AM Eastern, Saturday, December 12, 2026/);
 });
 
-test(`too few inputs read for the strong look (under ${LEAN_POSTER_MIN_READ} of 14): moderate, with the count`, () => {
+test(`too few inputs read for the strong look (under ${LEAN_POSTER_MIN_READ} of 12): moderate, with the count`, () => {
   assert.equal(LEAN_POSTER_MIN_READ, 8);
   const thin = leanDisplay(lean({ score: 18, direction: "down", grade: "A", agreement: 0.9, read: 4 }), "NVDA", LIVE);
   assert.equal(thin.tier, "moderate"); assert.equal(thin.badge, null);
-  assert.equal(thin.thin, "Only 4 of 14 inputs were read; the strong look needs at least 8 (a hand-set minimum).");
-  assert.equal(thin.counts, "90% of the read weight agrees; 4 of 14 inputs read");
+  assert.equal(thin.thin, "Only 4 of 12 inputs were read; the strong look needs at least 8 (a hand-set minimum).");
+  assert.equal(thin.counts, "90% of the read weight agrees; 4 of 12 inputs read");
   assert.equal(leanDisplay(lean({ score: 18, direction: "down", grade: "A", agreement: 0.9, read: 8 }), "NVDA", LIVE).tier, "strong");
   assert.equal(leanDisplay(lean({ score: 18, direction: "down", grade: "A", agreement: 0.9, read: 7 }), "NVDA", LIVE).tier, "moderate");
 });
 
 test("the tap definition says what the strong look needs and which numbers are hand-set", () => {
-  for (const re of [/30 points or more from 50/, /grade A/, /at least 8 of the 14 inputs read/, /no more than 2 minutes old/, /hand-set, not fitted to data/, /a score from stated rules, not a probability/]) assert.match(LEAN_STRONG_DEFINITION, re);
+  for (const re of [/30 points or more from 50/, /grade A/, /at least 8 of the 12 voting inputs read/, /no more than 2 minutes old/, /hand-set, not fitted to data/, /a score from stated rules, not a probability/]) assert.match(LEAN_STRONG_DEFINITION, re);
 });
 
 test("no lean and too few inputs are quiet, the counts are always given, and no word says buy or sell", () => {
   const a = leanDisplay(lean({ score: 52 }), "SPY", LIVE);
-  assert.equal(a.tier, "quiet"); assert.equal(a.poster, "No lean"); assert.equal(a.counts, "11 of 14 inputs read");
+  assert.equal(a.tier, "quiet"); assert.equal(a.poster, "No lean"); assert.equal(a.counts, "11 of 12 inputs read");
   const b = leanDisplay(lean({ read: 3 }), "SPY", LIVE);
-  assert.equal(b.tier, "quiet"); assert.equal(b.poster, "No call: too few inputs"); assert.equal(b.counts, "3 of 14 inputs read");
+  assert.equal(b.tier, "quiet"); assert.equal(b.poster, "No call: too few inputs"); assert.equal(b.counts, "3 of 12 inputs read");
   assert.equal(leanPlain(lean({ read: 3 }), "SPY", false).sentence, "No call on SPY at the last read: too few inputs could be read.");
   const wk: LeanWhen = { priceTimeMs: at("2026-12-11T20:59:00Z"), nowMs: at("2026-12-12T15:00:00Z"), heldFromMs: at("2026-12-12T14:55:00Z") };
   for (const d of [leanDisplay(strongDown, "NVDA", LIVE), leanDisplay(lean({}), "SPY", LIVE), leanDisplay(strongDown, "NVDA", wk), leanDisplay(lean({ score: 18, direction: "down", grade: "A", read: 4 }), "NVDA", LIVE)]) {
