@@ -56,8 +56,11 @@ test("O2: the next level is the nearest of all the lists together, and a list th
     for (const ls of [[], [L("at", 7486, "gamma flip")]]) assert.doesNotMatch(outlookLead(ls, 0, null, [], missing).read, /\bno\b/i);
     for (const used of [14, 20, USED_MAX]) for (const ls of [FULL, one, FULL.slice(1, 3), []]) { const w = outlookLead(ls, used, null, [], missing); assert.ok(used + w.words <= CARD_WORD_BUDGET, `${used} + ${w.words}: ${leadText(w)}`); if (ls === FULL) assert.match(leadText(w), /of those read/); }
   }
+  // A hole in the prior year's bars alone: "no level" is not said, and the levels that were read keep their names.
+  assert.equal(outlookLead(one, 0, null, [], null, "not read").paths[0].then, "next level not read");
+  assert.deepEqual(outlookLead(FULL, 19, null, [], null, "not read"), outlookLead(FULL, 19)); assert.match(outlookLead(FULL, 19).read, /floor 7,460 and ceiling 7,500/);
   const d = read("client/src/components/outlook/outlookData.tsx");
-  assert.match(d, /levelsFailed = board\.isError \|\| collar\.isError \|\| bars\.isError/); assert.match(d, /\], levelsMissing\);/);
+  assert.match(d, /levelsFailed = board\.isError \|\| collar\.isError \|\| bars\.isError/); assert.match(d, /\], levelsMissing, longHole \? "not read" : null\);/);
 });
 
 test("O2: a weekend, a quote that was not read and one level a side still fit: 40 words at the most", () => {

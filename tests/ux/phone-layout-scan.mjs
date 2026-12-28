@@ -6051,6 +6051,8 @@ function w5Measure(anchors) {
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
     // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
     // fold may take off the view is what the base build drew under that top, measured on the base build itself.
+    // The model's header strip by itself, and whether it still holds the method stamp and the source line that R-M7 took off it.
+    if (k === "view") { const s = el.querySelector('[data-testid="text-model-label"]')?.closest(".border-b"); boxes[k].strip = s ? { height: c(s.getBoundingClientRect().height), method: /DATA: PULSE/.test(s.textContent), price: /(SPOT|Price)\s*[\d,]+/.test(s.textContent) } : null; }
     if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => { const x = el.querySelector(`[data-testid="${t}"]`); return x && !x.parentElement.closest('[data-testid="models-board-top"]') ? x.getBoundingClientRect().height : 0; }); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
       // The chart's notes, folded under "How to read this chart" in that top: the legend's height, its path lines, and the
       // notes it holds (in the page whether or not the fold is open).
@@ -6116,11 +6118,13 @@ const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 // The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
 // 161604786184), half a pixel either way. A base that has the card too takes nothing out.
 const W5_WEEKLY = { 390: 221.5, 1024: 183.85, 1920: 207.85 };
-// The Models words and the map button (R-M7, R-M12), against a base build without the button: the button's room, and what
-// the shorter header strip took off the model view, each as CI measured it (run 52312997055, job 161790633088: 83.63 /
-// 48.54 / 60.55 px and -156 / -83 / -85.75 px). Half a line either way. A base that has the button allows neither.
+// The Models words and the map button (R-M7, R-M12), against a base build without the button: the button's room as CI
+// measured it (run 52312997055, job 161790633088: 83.63 / 48.54 / 60.55 px), half a line either way. What the shorter
+// header strip took off the model view has no number of its own: the base strip's method stamp is one to two lines longer
+// until the day's open interest is posted ("today's posting may not be in yet": -156 / -83 / -85.75 px at 9:21 AM, -140.87
+// and -56 px at noon), so the view may shrink by exactly what the strip did, measured on both pages, and by nothing else.
+// A base that has the button allows neither.
 const W5_WALK = { 390: [82, 85.5], 1024: [47, 50], 1920: [59, 62] };
-const W5_VIEW_CUT = { 390: [-165, -147], 1024: [-92, -74], 1920: [-95, -76.5] };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
@@ -6168,7 +6172,9 @@ function w5Compare(h, bs, width = 1024) {
   // the side cards and the strip each holding what they held (one line of live words allowed); anything else lost fails.
   const foldNew = !!h.view?.folded && !bs.view?.folded;
   if (walkNew) parts.push(["button to the random-walk map", walk, walk >= (W5_WALK[width] ?? [0, 0])[0] && walk <= (W5_WALK[width] ?? [0, 0])[1]]);
-  if (dView !== 0 && walkNew && !foldNew) parts.push(["model view, its header strip in fewer words", dView, dView >= (W5_VIEW_CUT[width] ?? [0, 0])[0] && dView <= (W5_VIEW_CUT[width] ?? [0, 0])[1]]);
+  const sh = h.view?.strip, sb = bs.view?.strip;
+  const stripShorter = !!sh && !!sb && sb.method && !sh.method && sh.price && sb.price && sh.height >= 20 && dView < 0 && Math.abs(dView - (sh.height - sb.height)) < 0.5;
+  if (dView !== 0 && walkNew && !foldNew) parts.push(["model view, its header strip in fewer words", dView, stripShorter]);
   else if (dView !== 0 && foldNew) {
     const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
     const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
@@ -9291,6 +9297,7 @@ if (PARTS.has("X")) {
 // in SCAN_OUT/39-wide.json; the table at the end of the log.
 const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];
 const W4_TABS = ["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const W4_FIRST = { workspace: '[data-testid="ws-panel"]', outlook: '[data-testid="outlook-header"]', chart: '[data-testid="card-ticker-outlook"]', models: '[data-testid="batcave-model-view"]' };
 const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime"]);
 const W4_SHOTS = new Set([768, 834, 1366, 2560]);
 const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
@@ -9609,9 +9616,13 @@ async function w4Width([width, height, touch]) {
         // The Workspace asks the server for its boards first: until they come the page is still and empty, and "settled" was
         // measured there (768 and 834 px, December 28, 2026: 0 texts, the window's own height). A board that never comes
         // still fails below, as no width used.
-        if (view === "workspace") {
-          const t0 = Date.now(), came = await p.locator('[data-testid="ws-panel"]').first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false);
-          log.push(`INFO wide fit workspace at ${width}px: ${came ? `its first panel was drawn ${Date.now() - t0} ms after the tab opened` : "no panel was drawn in 25 s"}`);
+        // The same holds for the tabs whose cards come in a file of their own: Outlook was measured blank at 1440 px, and Models
+        // with 4 texts at 1280 px (run 52349306818), because a blank page is still too. Their own first card must come.
+        if (W4_FIRST[view]) {
+          const what = view === "workspace" ? "panel" : "card";
+          const t0 = Date.now(), came = await p.locator(W4_FIRST[view]).first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false);
+          log.push(`INFO wide fit ${view} at ${width}px: ${came ? `its first ${what} was drawn ${Date.now() - t0} ms after the tab opened` : `no ${what} was drawn in 25 s`}`);
+          if (!came && view !== "workspace") throw new Error(`no ${what} was drawn in 25 s`);
         }
         await p.waitForTimeout(1500);
         await w4Settle(p);

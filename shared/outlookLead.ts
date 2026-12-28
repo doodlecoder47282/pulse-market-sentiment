@@ -49,26 +49,29 @@ function linesOn(side: "above" | "below", drawn: readonly Lv[], further: readonl
  * the card already shows (its chips and controls); over the budget the names shorten, then leave the path, then the read.
  * `further` is every other level the tab maps (the full list, the prior quarter and year). `missing` says that one of the
  * lists was not read or is being read: then nothing says "no level", and a next level is the next of those read.
+ * `farMissing` is the same for the prior quarter and year alone, which bear only on "no level".
  */
-export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null, further: readonly Lv[] = [], missing: LevelsMissing = null): OutlookLead {
+export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null, further: readonly Lv[] = [], missing: LevelsMissing = null, farMissing: LevelsMissing = null): OutlookLead {
+  // Where nothing was found, any list not read counts; where something was, only the lists that hold the near levels do.
+  const gap = missing ?? farMissing;
   if (notRead) return { read: notRead, paths: [], words: wordCount(notRead) };
   const up = linesOn("above", levels, further), dn = linesOn("below", levels, further), on = levels.find((l) => l.side === "at") ?? further.find((l) => l.side === "at") ?? null;
-  const none = (side: string) => (missing === "reading" ? `reading the levels ${side}` : missing ? `the levels ${side} not all read` : `no mapped level ${side}`);
+  const none = (side: string) => (gap === "reading" ? `reading the levels ${side}` : gap ? `the levels ${side} not all read` : `no mapped level ${side}`);
   const build = (readNames: Named, pathNames: Named, long: boolean, once = false): OutlookLead => {
     const u = up[0], d = dn[0];
     const read = u && d ? `Between ${named(d, readNames)} and ${named(u, readNames)}${once && missing ? ", of those read" : ""}.`
-      : u ? `Under ${named(u, readNames)}, ${missing === "reading" ? "" : "with "}${none("below")}.`
-      : d ? `Over ${named(d, readNames)}, ${missing === "reading" ? "" : "with "}${none("above")}.`
-      : on ? `On ${named(on, readNames)}, ${missing === "reading" ? "reading the others" : missing ? "with the others not all read" : "with no other level near"}.`
-      : missing === "reading" ? "Reading the levels." : missing ? "Levels near the price not read." : "No mapped level near the price.";
+      : u ? `Under ${named(u, readNames)}, ${gap === "reading" ? "" : "with "}${none("below")}.`
+      : d ? `Over ${named(d, readNames)}, ${gap === "reading" ? "" : "with "}${none("above")}.`
+      : on ? `On ${named(on, readNames)}, ${gap === "reading" ? "reading the others" : gap ? "with the others not all read" : "with no other level near"}.`
+      : gap === "reading" ? "Reading the levels." : gap ? "Levels near the price not read." : "No mapped level near the price.";
     const path = (dir: "up" | "down", ls: Lv[]): LeadPath | null => (ls[0] ? {
       dir, when: `${long ? "If it closes" : "If"} ${dir === "up" ? "above" : "below"} ${px(ls[0].price)}`,
-      then: ls[1] ? `${named(ls[1], pathNames)} is next${missing && !(once && u && d) ? " of those read" : ""}` : missing === "reading" ? "reading the next level" : missing ? "next level not read" : "none mapped past it",
+      then: ls[1] ? `${named(ls[1], pathNames)} is next${missing && !(once && u && d) ? " of those read" : ""}` : gap === "reading" ? "reading the next level" : gap ? "next level not read" : "none mapped past it",
     } : null);
     const paths = [path("up", up), path("down", dn)].filter((x): x is LeadPath => !!x);
     return { read, paths, words: wordCount([read, ...paths.flatMap((x) => [x.when, x.then])].join(" ")) };
   };
-  const forms = [build("full", "full", true), build("full", "full", false), build("tag", "tag", true), build("tag", "tag", false), build("tag", "none", false), build("none", "none", false), build("none", "none", false, true)];
+  const forms = [build("full", "full", true), build("full", "full", false), build("tag", "tag", true), build("tag", "tag", false), build("tag", "tag", false, true), build("tag", "none", false), build("tag", "none", false, true), build("none", "none", false), build("none", "none", false, true)];
   return forms.find((f) => usedWords + f.words <= CARD_WORD_BUDGET) ?? forms[forms.length - 1];
 }
 /** The lead as one string, for the copied text. */

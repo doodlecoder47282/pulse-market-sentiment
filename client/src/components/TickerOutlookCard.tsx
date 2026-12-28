@@ -269,7 +269,7 @@ function OutlookFaceCard({ ticker }: { ticker: string }) {
   const { lean, leanWhen } = useTickerLean(symbol, now);
   const cal = useCalendar(ticker), proj = useProjection(ticker);
   const [shown, setShown] = useState<ShownLevels | null>(null);
-  const call = oneCall({ name, lean: lean.data?.lean ?? null, when: leanWhen, loading: lean.isLoading });
+  const call = oneCall({ name, lean: lean.data?.lean ?? null, when: leanWhen, loading: lean.isLoading, reason: lean.data?.reason ?? (lean.isError ? "the request failed" : null) });
   const p = proj.data, spot = shown?.spot ?? p?.spot ?? null;
   const levels: BarLevel[] = [
     ...(shown?.below != null ? [{ key: "below" as const, name: levelCalcName("put-side-below"), price: shown.below }] : []),
@@ -302,6 +302,7 @@ function OutlookFaceCard({ ticker }: { ticker: string }) {
 
       <CardDetails id="ticker-outlook" className="mt-3" lines={[
         call.line !== face.call.line ? call.line : null,
+        call.why,
         call.change && !face.call.change ? call.change : null,
         "The direction call is one score for this ticker, the same on every card. What is behind it, what is against it and its record are in the read, below the chart.",
         bar ? rangeBarWords(bar, rangeMoney) : null,

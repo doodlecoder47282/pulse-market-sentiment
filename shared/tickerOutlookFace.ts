@@ -16,17 +16,20 @@ export interface OneCall {
   kind: CallKind;
   /** The verdict, one sentence. */
   line: string;
-  /** What would change it, or why there is no call; null when there is nothing to add. */
+  /** What would change it; null when there is nothing to add. */
   change: string | null;
+  /** Why there is no call, for Details: the sentence above already says that there is none. */
+  why?: string | null;
 }
 
 const lowerFirst = (s: string) => (s.length > 1 && s[1] === s[1].toUpperCase() ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
+const MISSING = "Missing data, not a flat market.";
 /** The ticker's one call, in the outlook card's words. `reason`: why it was not read, when it was not. */
 export function oneCall(i: { name: string; lean: Lean | null; when: LeanWhen; loading: boolean; reason?: string | null }): OneCall {
   const l = i.lean;
-  if (!l) return i.loading ? { kind: "reading", line: `Reading ${i.name}.`, change: null } : { kind: "not_read", line: `Direction not read for ${i.name}.`, change: "Missing data, not a flat market." };
-  if (!leanMade(l)) return { kind: "no_call", line: `No call on ${i.name}: ${l.read} of ${l.total} inputs read, ${LEAN_MIN_READ} needed.`, change: "Missing data, not a flat market." };
+  if (!l) return i.loading ? { kind: "reading", line: `Reading ${i.name}.`, change: null } : { kind: "not_read", line: `Direction not read for ${i.name}.`, change: null, why: `${i.reason ? `Not read: ${i.reason.replace(/\.$/, "")}. ` : ""}${MISSING}` };
+  if (!leanMade(l)) return { kind: "no_call", line: `No call on ${i.name}: ${l.read} of ${l.total} inputs read, ${LEAN_MIN_READ} needed.`, change: null, why: MISSING };
   const live = leanLive(i.when), at = live ? "" : " at the last read";
   if (l.direction === "none") return { kind: "none", line: `${i.name} ${live ? "has" : "had"} no lean${at}: ${l.score} of 100.`, change: `A lean needs ${50 + LEAN_BAND} or more, or ${50 - LEAN_BAND} or less.` };
   return { kind: l.direction, line: `${i.name} ${live ? "leans" : "leaned"} ${l.direction}${at}: ${l.score} of 100, grade ${l.grade}.`, change: whatChanges(l) };

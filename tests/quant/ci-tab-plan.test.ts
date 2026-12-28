@@ -493,6 +493,27 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
       assert.ok(run(-10, [30], [], key).diffs.length > 0, `${key}: a shorter card is not the chip's doing`);
     }
   }
+  // The Models header strip in fewer words (R-M7): the view may shrink by what the strip did, whatever that is on the day,
+  // and only while the base build still has the method stamp and no button; the button itself is held to its measured room.
+  {
+    const run = (o: { view: number; strip: number; walk?: number; baseWalk?: number | null; method?: boolean }) => {
+      const mk = (head: boolean) => (an: string[][]) => { let off = 0; return Object.fromEntries(an.map(([k]) => { const height = 900 + (head && k === "view" ? o.view : 0), top = off + (head && k !== "copy" && k !== "bar" ? o.walk ?? 83.63 : 0); off += height + 20;
+        return [k, { top, left: 0, width: 366, height, ...(k === "bar" ? { walk: head ? o.walk ?? 83.63 : o.baseWalk ?? null } : {}), ...(k === "view" ? { strip: { height: head ? 200 + o.strip : 200, method: head ? !!o.method : true, price: true } } : {}) }]; })); };
+      return new Function("H", "B", `${scan.slice(scan.indexOf("const chipRoom ="), w5c)}${scan.slice(w5a, w5b)}${scan.slice(w5c, w5d)}\nreturn w5Compare(H(W5_ANCHORS), B(W5_ANCHORS), 390);`)(mk(true), mk(false));
+    };
+    for (const d of [-156, -140.87, -56]) assert.deepEqual([run({ view: d, strip: d }).diffs, run({ view: d, strip: d }).span], [[], 0], `${d} px, all of it the strip's`);
+    for (const [n, o] of [["the view lost more than its strip", { view: -160, strip: -140 }], ["the view grew", { view: 20, strip: 20 }], ["the stamp is still there", { view: -56, strip: -56, method: true }], ["the button is taller than measured", { view: -56, strip: -56, walk: 90 }], ["the base has the button", { view: -56, strip: -56, baseWalk: 83.63 }]] as const) assert.ok(run(o).diffs.length > 0, n);
+  }
+  // The outlook card open under the chart (V17): Copy for AI moves by the card and nothing else, inside the card's own bounds.
+  {
+    const a = scan.indexOf("const W3_ANCHORS = ["), b = scan.indexOf("];", a) + 2, c = scan.indexOf("const W3_OUTLOOK ="), d = scan.indexOf("\n}\n", c) + 2;
+    const run = (h: number, o: { extra?: number; baseFolded?: boolean } = {}) => {
+      const mk = (card: number, folded: boolean, extra: number) => { const m: Record<string, unknown> = {}; let off = 0; for (const [k] of new Function(`${scan.slice(a, b)} return W3_ANCHORS;`)() as string[][]) { m[k] = { top: off, left: 0, width: 366, height: 100 }; off += 120; if (k === "chart") { m.__outlook = { folded, top: off, height: card }; off += card + 20 + extra; } } return m; };
+      return new Function("console", "H", "B", `${scan.slice(c, d)}\n${scan.slice(a, b)}\nreturn w3Compare(H, B, 1024);`)({ log() {} }, mk(h, false, o.extra ?? 0), mk(39, o.baseFolded ?? true, 0)) as string[];
+    };
+    assert.deepEqual(run(433), []);
+    for (const [n, x] of [["taller than measured", run(460)], ["something else under it", run(433, { extra: 12 })], ["the base has it open too", run(433, { baseFolded: false })]] as const) assert.ok(x.length > 0, n);
+  }
   // Part W7 (Heatseeker): the same allowance for the header's chip alone, and it ends once both builds hold it.
   {
     const a = scan.indexOf("const W7_ANCHORS = ["), b = scan.indexOf("const w7Rows", a), c = scan.indexOf("const w7Notes ="), d = scan.indexOf("\nasync function w7Copy", c);

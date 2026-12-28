@@ -22,6 +22,9 @@ const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
 const U = (f: number) => (f * 1000).toFixed(1);
 const NUM: CSSProperties = { fontVariantNumeric: "tabular-nums", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" };
 
+/** The words for a high or low past the scale stand on a plate of their own: the candles that run off there are behind them. */
+const CLIP: CSSProperties = { color: "rgba(203,213,225,0.95)", background: "rgba(2,6,23,0.82)", borderRadius: 4, padding: "2px 4px" };
+
 /** The box heights the two pictures are drawn at (px): shared/rangeChart.ts pillGap takes them. */
 export const RANGE_BOX = { narrow: 340, wide: 380 } as const;
 
@@ -152,8 +155,8 @@ function Picture({ chart, px, className, tagRight = false, hit, onHit, ariaLabel
         <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: pct(c.nowX), top: pct(c.ySpot), background: "#fff", boxShadow: "0 0 0 3px rgba(255,255,255,0.16), 0 0 14px rgba(255,255,255,0.55)" }} />
         <span className="absolute whitespace-nowrap text-[11px] font-semibold leading-none" data-range-now=""
           style={{ ...NUM, left: tagRight ? `calc(${pct(c.nowX)} + 7px)` : `calc(${pct(c.nowX)} - 9px)`, top: pct(c.ySpot), transform: tagRight ? "translate(0, -150%)" : "translate(-100%, -135%)", color: "#f8fafc", background: "rgba(2,6,23,0.8)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: 6, padding: "3px 6px" }}>now {px(c.spot)}</span>
-        {c.clipped.high && <span className="absolute left-1.5 top-0.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("high", c.clipped.high, px)}</span>}
-        {c.clipped.low && <span className="absolute bottom-0.5 left-1.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("low", c.clipped.low, px)}</span>}
+        {c.clipped.high && <span className="absolute left-1.5 top-0.5 text-[10px] leading-none" style={CLIP}>{clipMark("high", c.clipped.high, px)}</span>}
+        {c.clipped.low && <span className="absolute bottom-0.5 left-1.5 text-[10px] leading-none" style={CLIP}>{clipMark("low", c.clipped.low, px)}</span>}
       </div>
       {/* the price scale, in its own gutter on the left, so no candle prints on a number */}
       <div className={`absolute left-0 top-2 bottom-6 ${tagRight ? "w-11" : "w-12"}`}>

@@ -55,6 +55,10 @@ test("missing is never neutral: too few inputs, a failed read and a call being r
   assert.deepEqual(cases.map((c) => c.kind), ["no_call", "not_read", "reading"]);
   for (const c of cases) assert.doesNotMatch(`${c.line} ${c.change ?? ""}`, /\b50\b|no lean|neutral|even/i, c.line);
   assert.match(cases[0].line, /inputs read, 4 needed/);
+  // The reason is in Details, not a second line under the verdict (run 52349306818: 27 px at 1024 and 1920 in the sample edition).
+  assert.deepEqual(cases.map((c) => c.change), [null, null, null]);
+  assert.equal(oneCall({ name: "SPY", lean: null, when: LIVE, loading: false, reason: "the demo edition's prices are made up" }).why, "Not read: the demo edition's prices are made up. Missing data, not a flat market.");
+  assert.match(cases[0].why!, /^Missing data/); assert.match(read("client/src/components/TickerOutlookCard.tsx"), /\n        call\.why,\n/);
   const step = readSteps({ name: "XYZ", lean: { direction: "none", score: 50, made: false }, up: null, down: null, band: null }).steps[0];
   assert.equal(step, "Direction: no call, too few inputs read.");
   const pic = JSON.stringify(tickerReadShareCard("XYZ", { price: 1, readLabel: "x", priceNote: null, call: null, lines: ["A level sits above."], record: null } as any));
