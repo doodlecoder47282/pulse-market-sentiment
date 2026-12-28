@@ -39,7 +39,7 @@ export function pivotDetails(d: PivotFaceInput): string[] {
     ...(d.gammaWallsReason ? [`No 45-day option levels on this chart: ${d.gammaWallsReason}.`] : []),
     // Only over a chart that has the option levels the line is about.
     ...(d.gammaWallsReason ? [] : [PIVOT_SCOPE]),
-    "From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. No record of past pivots is stored: the reaction counts lay today's levels over the last 90 closes, so they are not a test.",
+    "From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. The morning record, below, is saved before the fact; the reaction counts are not: they lay today's levels over the last 90 closes, so they are not a test.",
     ...PIVOT_FAMILIES.map((f) => `${f.name}: ${f.means}`),
     "×2, ×3: that many different kinds of level land on about the same price. A thicker line only means more kinds agree there. Thick orange: three or more kinds; dashed yellow: two; dashed blue: one; cyan: the price. Tap a line for what sits on it.",
   ];

@@ -3,6 +3,7 @@ import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { GREEK_PLAIN, MAP_VIEWS, SCALE_WORDS, greekWords, mapTapWords, type GreekKey } from "@shared/greekPlain";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalCellWidth, thermalOiChip, thermalPartialChip, thermalSymbolChip } from "@shared/regimeCompact";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -131,6 +132,7 @@ export default function ThermalHeatmap() {
   const [showTable, setShowTable] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const record = useMorningRecord("map12", symbol);
   const { data: raw, isLoading, error } = useQuery<ThermalResp>({
     queryKey: ["/api/heatmap/thermal", symbol, greek, EXPOSURE_MAP_DTE],
     queryFn: async () => {
@@ -595,7 +597,7 @@ export default function ThermalHeatmap() {
       <CardDetails
         id="regime-thermal"
         className="mt-3"
-        lines={details}
+        lines={[...details, ...record]}
         aiExtra={[legendText, methodLine, `Read at ${readText ?? "time not stated"}; chain ${chainChip ?? "state not stated"}.`].filter((x): x is string => !!x)}
         ai={{
           title: "Thermal dealer exposure map", order: 40, read: aiRead, readAt: readText,

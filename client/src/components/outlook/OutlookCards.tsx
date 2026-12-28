@@ -1,6 +1,6 @@
 // client/src/components/outlook/OutlookCards.tsx
 //
-// The Outlook tab's five cards, each a registered panel (client/src/workspace/registry.tsx; HMDI-3), so the tab's
+// The Outlook tab's cards (the stretch check is StretchCard.tsx), each a registered panel (client/src/workspace/registry.tsx; HMDI-3), so the tab's
 // Customize stack can move, hide and collapse them and a Workspace board can hold them. Their faces, Details, Copy for
 // AI text and card ids are the ones Outlook.tsx drew before the split, word for word; every number comes from
 // outlookData.tsx, which computes it once.
@@ -31,7 +31,7 @@ const CHIP_QUIET = `${CHIP} border-border/50 text-muted-foreground`;
 const CHIP_WARN = `${CHIP} border-amber-500/40 text-amber-300`;
 
 /** The card ids, which are also the registry keys: the default order is the order the tab always drew them in. */
-export const OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] as const;
+export const OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"] as const;
 
 // ── header: the index, its price, the chain's state and read time ──
 function HeaderCard() {

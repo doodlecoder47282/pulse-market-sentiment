@@ -18,6 +18,7 @@
 // historical reactions it has triggered in the last 90 days.
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { levelCalcWord } from "@shared/levelPlainName";
 import { pivotName } from "@shared/pivotNames";
 import { pivotDetails, pivotFace, PIVOT_TITLE } from "@shared/pivotFace";
@@ -120,6 +121,8 @@ export default function PivotProjection({
 }) {
   const [symbol, setSymbol] = useState<string>(defaultSymbol);
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
+  // The morning record, in Details with the rest: the card keeps its height.
+  const record = useMorningRecord("pivot", symbol);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery<Resp>({
     queryKey: ["/api/pivot-projection", symbol],
@@ -486,7 +489,7 @@ export default function PivotProjection({
             })()}
 
             {/* The patterns, what is and is not in these levels, the names and the line key (shared/pivotFace.ts). */}
-            <CardDetails id="pivot-projection" className="mt-3" lines={pivotDetails(data)} ai={{ title: `Pivot levels · ${symbol === "^GSPC" ? "SPX" : symbol}`, read: face.read, states: [face.notRead, face.pointer].filter((x): x is string => !!x), figures: data.levels.filter((l) => l.tier !== "minor").map((l) => ({ label: pivotName(l.label, l.side), value: l.price.toFixed(2) })) }} />
+            <CardDetails id="pivot-projection" className="mt-3" lines={[...pivotDetails(data), ...record]} ai={{ title: `Pivot levels · ${symbol === "^GSPC" ? "SPX" : symbol}`, read: face.read, states: [face.notRead, face.pointer].filter((x): x is string => !!x), figures: data.levels.filter((l) => l.tier !== "minor").map((l) => ({ label: pivotName(l.label, l.side), value: l.price.toFixed(2) })) }} />
           </>
         )}
       </CardContent>

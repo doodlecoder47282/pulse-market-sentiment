@@ -81,7 +81,7 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
   when: LeanWhen;
   history: { lines: string[] } | null;
   saved: { readMs: number; score: number; direction: string; outcome: string | null } | null;
-  record: { ticker: string; all: string } | null;
+  record: { ticker: string; all: string; counts?: string } | null;
 }) {
   const show = leanDisplay(lean, name, when);
   // "Right now" only on a live read; otherwise the sentence is in the past and the read's full date and time is shown.
@@ -174,6 +174,7 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
         </ul>
         <div className="mt-3 space-y-1" data-testid="ticker-lean-record">
           {saved && <p>Saved for the record today at {etDayTimeLabel(saved.readMs)}: {saved.direction === "none" ? "no lean" : `leans ${saved.direction}`}, {saved.score} of 100{saved.outcome ? ` (${saved.outcome})` : ""}. The saved call is what gets graded against the next session's close.</p>}
+          {record?.counts && <p data-testid="ticker-lean-counts">{record.counts}</p>}
           {record && <p>{record.ticker}</p>}
           {record && record.all !== record.ticker && <p>{record.all}</p>}
         </div>

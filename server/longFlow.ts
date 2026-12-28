@@ -13,8 +13,11 @@ import type { Express } from "express";
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
-import { longResponse, newLongBook, observeLong, settleLong, type LongBook, type LongFlowResponse, type LongItem, type LongRow } from "../shared/longFlow";
-import { initLongFlow, loadLong, pruneLong, saveLong, type LongDb } from "./longFlowStore";
+import { bare } from "../shared/bigOrders";
+import { longResponse, newLongBook, observeLong, rangeKey, settleLong, type LongBook, type LongFlowResponse, type LongItem, type LongRow } from "../shared/longFlow";
+import { longRange } from "./longRange";
+import { initLongFlow, loadLong, loadRanges, pruneLong, saveLong, saveRange, type KeptRange, type LongDb } from "./longFlowStore";
+import type { SettlementStyle } from "./timeToExpiry";
 
 export const WRITE_EVERY_MS = 10 * 60_000;
 
@@ -55,7 +58,35 @@ export function flushLong(): number {
   catch (e) { console.warn("[longFlow] not kept:", (e as Error).message); return 0; }
 }
 
-export interface LongObserved { occ: string; side: "C" | "P"; strike: number; expiry: string; volume: number | null; openInterest: number | null; oiHeld: boolean; bid: number | null; ask: number | null; last: number | null; tradeTimeMs: number | null }
+export interface LongObserved { occ: string; side: "C" | "P"; strike: number; expiry: string; volume: number | null; openInterest: number | null; oiHeld: boolean; bid: number | null; ask: number | null; last: number | null; tradeTimeMs: number | null; style?: SettlementStyle }
+
+// The range options price to each followed expiry (server/longRange.ts), from the same chains. Kept until read again.
+let ranges: Map<string, KeptRange> | null = null;
+const rangedAt = new Map<string, number>();
+function theRanges(day: string): Map<string, KeptRange> {
+  if (!ranges) { try { ranges = ready ? loadRanges(sqlite as unknown as LongDb, day) : new Map(); } catch (e) { console.warn("[longFlow] ranges not loaded:", (e as Error).message); ranges = new Map(); } }
+  return ranges;
+}
+/** Prices the expiries of the followed positions this chain holds, at most every WRITE_EVERY_MS each. Returns how many. */
+function observeRanges(b: LongBook, symbol: string, asOfMs: number, flat: readonly LongObserved[], spot: number | null): number {
+  const sym = bare(symbol), want = new Set<string>(), held = theRanges(etDate(asOfMs));
+  for (const it of b.items.values()) if (it.symbol === sym && !it.done) want.add(it.legs.reduce((m, l) => (l.expiry > m ? l.expiry : m), ""));
+  let n = 0;
+  for (const expiry of want) {
+    const k = rangeKey(sym, expiry);
+    if (asOfMs - (rangedAt.get(k) ?? 0) < WRITE_EVERY_MS) continue;
+    const rows = flat.filter((c) => c.expiry === expiry);
+    if (!rows.length) continue; // this chain does not reach that expiry
+    rangedAt.set(k, asOfMs);
+    const t = longRange(expiry, rows, spot, asOfMs, Date.now());
+    if (!t.ok && held.get(k)?.range) continue;
+    const kept: KeptRange = t.ok ? { range: t.range, why: null } : { range: null, why: t.why };
+    held.set(k, kept); n++;
+    if (ready) { try { saveRange(sqlite as unknown as LongDb, sym, expiry, kept, asOfMs); } catch (e) { console.warn("[longFlow] range not kept:", (e as Error).message); } }
+  }
+  return n;
+}
+
 let worstMs = 0;
 /** One fresh chain, from the chain observer (trading days, the regular session and half an hour after). */
 export function observeLongFlow(symbol: string, asOfMs: number, flat: readonly LongObserved[], spot: number | null, oiPosted: boolean): number {
@@ -64,6 +95,7 @@ export function observeLongFlow(symbol: string, asOfMs: number, flat: readonly L
   const rows: LongRow[] = flat.map((c) => ({ occ: c.occ, type: c.side, strike: c.strike, expiry: c.expiry, volume: c.volume, oi: c.oiHeld || c.openInterest == null || c.openInterest < 0 ? null : c.openInterest, bid: c.bid, ask: c.ask, last: c.last, tradeMs: c.tradeTimeMs }));
   const changed = observeLong(b, { symbol, day, readMs: asOfMs, spot, oiPosted, rows });
   queue(changed);
+  try { observeRanges(b, symbol, asOfMs, flat, spot); } catch (e) { console.warn("[longFlow] ranges not read:", (e as Error).message); }
   worstMs = Math.max(worstMs, performance.now() - t0);
   return changed.length;
 }
@@ -73,7 +105,7 @@ export function buildLongFlow(symbol: string | null, nowMs = Date.now()): LongFl
   if (!ready) return { ...longResponse(b, { symbol, day, nowMs }), state: "not_read", reason: "the record could not be opened on this server" };
   let since: string | null = null;
   try { since = (sqlite.prepare(`SELECT MIN(seen_day) AS d FROM long_flow`).get() as { d: string | null } | undefined)?.d ?? null; } catch { /* said as nothing followed */ }
-  return longResponse(b, { symbol, day, nowMs, since });
+  return longResponse(b, { symbol, day, nowMs, since, ranges: theRanges(day) });
 }
 
 export function registerLongFlowRoutes(app: Express): void {
