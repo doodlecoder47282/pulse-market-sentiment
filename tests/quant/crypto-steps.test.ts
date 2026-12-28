@@ -44,7 +44,7 @@ test("what to see first follows the served verdict code; an unread value says so
   assert.equal(f({ verdictCode: "flow_not_sustained" }), "pace held 1/3, needs 2/3", "the reading and the requirement");
   assert.equal(f({ verdictCode: "flow_not_sustained", gatesAtScore: null }), "pace 2/3, reads not kept");
   assert.equal(f({ verdictCode: "security_unread", securityCheckedAt: null, mintAuthorityActive: null }), "safety locks, not read yet");
-  assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "diverge", jupGapPct: 15.02 }), "price gap 15%, now 15.1%");
+  assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "diverge", jupGapPct: 15.02 }), "price gap <15%, now 15.1%");
   assert.equal(f({ verdictCode: "price_unconfirmed", jupState: "failed" }), "second price, check failed");
   assert.equal(f({ verdictCode: "no_sells", sells1h: 0 }), "a sale, none this hour");
   assert.equal(f({ verdictCode: "sells_missing", sells1h: null }), "a sale, count not reported");

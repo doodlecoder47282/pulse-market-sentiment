@@ -125,7 +125,7 @@ export function entryChecks(c: StepCoin, desk: StepDesk | null, nowMs: number, r
   const gap = ok(c.jupGapPct) ? `${up1(Math.abs(c.jupGapPct))}%` : null;
   const why = js === "diverge" ? (gap ?? "further apart") : js === "no-reliable-price" ? "Jupiter has none" : js === "failed" ? "check failed" : "not checked yet";
   add("price", `a second price (Jupiter) within ${lim}%`, agree ? "met" : js === "diverge" ? "not met" : "not read", agree ? `${gap ?? js} apart` : js === "diverge" ? `${why} apart` : `not read: ${why}`,
-    js === "diverge" ? `price gap ${lim}%, now ${gap ?? "wider"}` : `second price, ${why}`);
+    js === "diverge" ? `price gap <${lim}%, now ${gap ?? "wider"}` : `second price, ${why}`);
 
   add("sales", "at least one sale in the last hour", c.sells1h == null ? "not read" : c.sells1h > 0 ? "met" : "not met", c.sells1h == null ? "not read: sale count not reported" : String(c.sells1h),
     `a sale, ${c.sells1h == null ? "count not reported" : "none this hour"}`);
@@ -300,4 +300,4 @@ export function faceText(f: CoinFace): string {
 }
 
 /** The one line above the lists that says how to read the caps. */
-export const STEPS_NOTE = "Dollar figures are market caps, counted from an entry now. Rule-book arithmetic, not a forecast; the desk places no orders.";
+export const STEPS_NOTE = "Dollar figures are market caps, counted from an entry now. Rule-book arithmetic, not a forecast; the desk places no orders. Pace: the last 5 minutes of trading against the last hour (or the coin's life, if shorter).";
