@@ -100,7 +100,7 @@ export async function buildGammaCurve(symbol: string): Promise<GammaCurveResult 
     };
   });
 
-  // ----- Vacuum zones (3 thinnest contiguous regions within ±5% of spot) -----
+  // ----- Vacuum zones (up to 3 thinnest five-strike stretches within 6% of spot, none sharing a strike) -----
   // Slide a 5-strike window, total |netGex| inside, lowest = vacuum.
   const near = strikes.filter(s => Math.abs((s.strike - spot) / spot) <= 0.06);
   const vacuums: VacuumZone[] = [];
@@ -122,7 +122,11 @@ export async function buildGammaCurve(symbol: string): Promise<GammaCurveResult 
     }
     // pick 3 lowest-density
     candidates.sort((a, b) => a.totalAbsGex - b.totalAbsGex);
-    vacuums.push(...candidates.slice(0, 3));
+    // Neighbouring windows share four of five strikes: without this the three "gaps" were usually one gap listed three times.
+    for (const c of candidates) {
+      if (vacuums.length === 3) break;
+      if (!vacuums.some((v) => c.loStrike <= v.hiStrike && v.loStrike <= c.hiStrike)) vacuums.push(c);
+    }
   }
 
   // ----- Asymmetry -----

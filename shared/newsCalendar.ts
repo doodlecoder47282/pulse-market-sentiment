@@ -1,0 +1,37 @@
+// The first lines of the News tab's event calendar: what is next, with its full date (owner's list N3: the calendar is
+// the part of News he uses most, so it stands first). Pure: the face is built here so its words can be counted.
+import { CARD_WORD_BUDGET, wordCount } from "./aiContext";
+
+export interface CalendarRowIn { id: string; title: string; when: number; whenLabel: string; importance: "HIGH" | "MED" | "LOW" }
+export interface NextEventRow { id: string; title: string; when: string }
+export const NEXT_EVENTS_MAX = 5;
+/** Weeks open when the tab loads; the rest are one tap away. */
+export const WEEKS_OPEN = 2;
+const HEAD_WORDS = 3; // "Next events" and its badge
+
+const cut = (s: string, n: number) => { const w = s.trim().split(/\s+/); return w.length > n ? `${w.slice(0, n).join(" ")}…` : w.join(" "); };
+
+/** How far ahead a high-importance release pushes a medium one off the face. */
+export const NEAR_DAYS = 14;
+
+/**
+ * The next releases, soonest first, as many as fit the 40-word face. High-importance ones in the next two weeks are
+ * placed first, so a jobs report is never crowded off by three smaller releases before it; then medium ones in the same
+ * two weeks; then whatever is next after that. Low-importance rows are in the calendar below, not here.
+ */
+export function nextEvents(events: readonly CalendarRowIn[], nowSec: number, max = NEXT_EVENTS_MAX): NextEventRow[] {
+  const near = nowSec + NEAR_DAYS * 86_400;
+  const rank = (e: CalendarRowIn) => (e.when <= near ? (e.importance === "HIGH" ? 0 : 1) : 2);
+  const ahead = events.filter((e) => e.when >= nowSec && e.importance !== "LOW").sort((a, b) => rank(a) - rank(b) || a.when - b.when);
+  const rows: Array<NextEventRow & { at: number }> = [];
+  let words = HEAD_WORDS;
+  for (const e of ahead) {
+    if (rows.length >= max) break;
+    const row = { id: e.id, title: cut(e.title, 7), when: e.whenLabel, at: e.when };
+    const w = wordCount(`${row.title} ${row.when}`);
+    if (words + w > CARD_WORD_BUDGET) break;
+    words += w;
+    rows.push(row);
+  }
+  return rows.sort((a, b) => a.at - b.at).map(({ at: _at, ...r }) => r);
+}

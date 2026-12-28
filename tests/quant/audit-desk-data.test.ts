@@ -12,7 +12,9 @@ test("T9: the IV/RV daily row is written on trading days only, and a missing val
   assert.match(src, /function persist\(symbol: string, snap: IvRvSnapshot\): void \{\s*if \(!tradingDate\(snap\.asOf\)\) return;/);
   // Readers drop rows stored on non-trading dates by the old code.
   assert.match(src, /r\.iv30 > 0 && tradingDate\(r\.date\)/);
-  assert.match(src, /rows\.filter\(\(r\) => tradingDate\(r\.date\)\)\.map\(r => r\.v\)/);
+  // The past-year range is worked out from the stored closes, so no saved row enters it at all.
+  assert.match(src, /rvCone\(dated\./);
+  assert.doesNotMatch(src, /SELECT date, \$\{col\} as v FROM iv_rv_daily/);
   // The statement itself, run against SQLite.
   const sql = /export const IV_RV_UPSERT_SQL = `([\s\S]*?)`;/.exec(src)![1];
   const db = new DatabaseSync(":memory:");

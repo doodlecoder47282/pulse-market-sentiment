@@ -22,8 +22,7 @@ export default function EdgeLabPanel({ imageButton }: { imageButton?: ReactNode 
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold tracking-tight">Edge Lab · panels</CardTitle>
           <p className="text-xs text-muted-foreground leading-snug">
-            price options vs realized, see dealer walls and vacuum, watch macro/cot flow,
-            flag anomaly days, and backtest signals before sizing. brief above fuses all panels into one read.
+            Eight checks behind the read above: option prices against past movement, gamma by strike, links between markets, and how the desk's own rules have done.
           </p>
         </CardHeader>
         <CardContent className="pt-0">

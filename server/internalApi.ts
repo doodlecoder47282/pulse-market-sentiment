@@ -50,6 +50,8 @@ export const INTERNAL_ROUTES = [
   "/api/gamma-levels-enhanced",
   // Quick view: the tab headlines lead with today's dealer levels (server/headline.ts).
   "/api/odte/map",
+  // The Alpha run states the desk's one market-state label (shared/alphaMarket.ts).
+  "/api/regime/headline",
   "/api/alpha-brief",
   "/api/mm-snapshot",
   "/api/mm-grade",

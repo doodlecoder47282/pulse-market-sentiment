@@ -71,7 +71,7 @@ export interface CalendarEvent {
   kind: CalendarKind;
   title: string;
   when: number;   // epoch seconds (UTC)
-  whenLabel: string; // e.g. "Tue 4/22 · 8:30 AM ET"
+  whenLabel: string; // e.g. "Wed, Dec 30, 2026, 8:30 AM ET"
   importance: "HIGH" | "MED" | "LOW";
   previous?: string;
   forecast?: string;
@@ -509,24 +509,17 @@ function buildMarketStructureEvents(from: Date, monthsAhead: number): CalendarEv
   return out;
 }
 
-function formatEtLabel(whenSec: number): string {
-  const d = new Date(whenSec * 1000);
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "Wed, Dec 30, 2026, 8:30 AM ET": the full date, with the year (the calendar runs past New Year). */
+export function formatEtLabel(whenSec: number): string {
   const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
+    timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
   });
-  return `${fmt.format(d)} ET`;
+  return `${fmt.format(new Date(whenSec * 1000)).replace(/\s/g, " ").replace(" at ", ", ")} ET`;
 }
 
-function formatEtDateLabel(whenSec: number): string {
-  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "numeric", day: "numeric" });
-  return `${fmt.format(new Date(whenSec * 1000))} (time TBA)`;
+export function formatEtDateLabel(whenSec: number): string {
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return `${fmt.format(new Date(whenSec * 1000))} (time not given)`;
 }
 
 // ---- Aggregator ----

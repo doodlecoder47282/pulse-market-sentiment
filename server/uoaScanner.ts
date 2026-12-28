@@ -3,74 +3,42 @@
 //
 // Purpose:
 //   - Whale engine = surgical 1–3DTE / $2.5M+ / 15x / ABOVE_ASK only, watchlist
-//   - UOA scanner  = any-ticker / any-DTE / market-cap-tiered thresholds,
+//   - UOA scanner  = any-ticker / any-DTE / thresholds by company size,
 //                    requires CLUSTERING (N hits on same contract surface)
 //                    before firing. Catches sustained accumulation that the
 //                    single-print whale gate would miss.
 //
-// Spec (locked 2026-05-08):
-//   - Universe: priority + watchlist + auto-discovery from incoming chain pulls
-//     (read-through cache; no extra Schwab calls — reuses what whale already pulled)
-//   - Market-cap tier thresholds (premiumFloor / volOiRatio / minHits):
-//       MEGA   ($500B+):  $5.0M / 12x / 2 hits
-//       LARGE  ($50B+):   $2.0M / 12x / 2 hits
-//       MID    ($5B+):    $750K / 15x / 3 hits
-//       SMALL  ($500M+):  $250K / 20x / 3 hits
-//       MICRO  (<$500M):  $100K / 25x / 4 hits   (informational only — Discord OFF)
-//   - Aggressor: ABOVE_ASK or AT_ASK accepted (UOA is broader than whale)
-//   - DTE: 1–60 (no 0DTE — handled by BANGERS engine)
-//   - Delta: |Δ| in [0.15, 0.85]
-//   - Clustering: hits keyed by (symbol|type|strike|expiration). Accumulator
-//     persists 4h. UOA fires when count >= minHits AND total premium >= floor.
-//   - Cadence: piggybacks on whale eval cycle — no separate timer.
+// Company size: the thresholds step with company size, and no source the desk is allowed to use for equities gives it
+// (Schwab's quotes and chains carry no market value). The sizes used to be typed in by hand here, and a company that was
+// not on the list was treated as mid-size. Neither is a reading, so size is now "not read" for every company, and a
+// cluster is tested against the rule for EACH size:
+//   - it passes at every size: the flag does not depend on the size, so the cluster fires;
+//   - it passes at some sizes only: it is listed with the sizes it would be flagged at, and it does not fire;
+//   - it passes at none: no flag.
+// Index options (SPX, SPY and the like) are not companies: they have one rule, the largest thresholds.
+//
+// Rules (hand-set 2026-05-08, not fitted): one print's premium / volume over open interest / prints / total premium.
+//   MEGA  ($500B and up)     $500K / 12x / 2 / $5M
+//   LARGE ($50B to $500B)    $300K / 12x / 2 / $2M
+//   MID   ($5B to $50B)      $150K / 15x / 3 / $750K
+//   SMALL ($500M to $5B)     $50K  / 20x / 3 / $250K
+//   MICRO (under $500M)      $25K  / 25x / 4 / $100K
+// Common gates: last trade at or above the ask; 1 to 60 days to expiry; absolute delta 0.15 to 0.85. A cluster is one
+// contract (symbol, side, strike, expiry) and is kept 4 hours. It runs on the whale scan's own chain reads.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { SchwabFlowContract } from "./schwabFlow";
 
-// ─── Market-cap registry (USD) — covers liquid options names ─────────────────
-// MEGA / LARGE / MID / SMALL / MICRO buckets derived at lookup time.
-// Unknown symbols fall through to MID-cap defaults (conservative).
-const MARKET_CAP: Record<string, number> = {
-  // Mega cap (>$500B)
-  AAPL: 3_400e9, MSFT: 3_100e9, NVDA: 3_300e9, GOOGL: 2_200e9, AMZN: 2_000e9,
-  META: 1_500e9, BRK_B: 950e9, TSLA: 850e9, LLY: 720e9, AVGO: 700e9,
-  WMT: 650e9, JPM: 620e9, V: 580e9,
-  // Large cap ($50B–$500B)
-  XOM: 480e9, MA: 450e9, UNH: 480e9, JNJ: 380e9, PG: 380e9, HD: 380e9,
-  COST: 380e9, ORCL: 480e9, ABBV: 320e9, CVX: 290e9, BAC: 280e9, KO: 270e9,
-  AMD: 240e9, NFLX: 290e9, ADBE: 230e9, CRM: 290e9, MRK: 250e9, PEP: 220e9,
-  TMO: 200e9, ACN: 220e9, LIN: 220e9, CSCO: 240e9, MCD: 200e9, WFC: 220e9,
-  ABT: 200e9, IBM: 200e9, DIS: 200e9, GE: 200e9, NOW: 180e9, INTC: 130e9,
-  GS: 160e9, MS: 150e9, AXP: 200e9, BLK: 160e9, T: 170e9, CAT: 180e9,
-  SBUX: 100e9, NKE: 110e9, BA: 120e9, MMM: 70e9, F: 50e9,
-  COIN: 80e9, MSTR: 90e9, PLTR: 130e9, SHOP: 120e9, UBER: 170e9, SNOW: 50e9,
-  // Mid cap ($5B–$50B)
-  AAL: 12e9, DAL: 30e9, UAL: 18e9, RIVN: 12e9, LCID: 8e9, ROKU: 10e9,
-  CHWY: 10e9, DASH: 50e9, ABNB: 90e9, RBLX: 30e9, CRWD: 80e9, NET: 40e9,
-  ZM: 20e9, DOCU: 12e9, SNAP: 20e9, PINS: 25e9, HOOD: 30e9, SOFI: 15e9,
-  AFRM: 15e9, RKT: 30e9, MARA: 8e9, RIOT: 4e9, CLSK: 4e9, IONQ: 5e9,
-  RGTI: 3e9, QBTS: 2e9, LAES: 200e6, // "SEALSQ" is the company name, LAES is its ticker (dup entry removed)
-  // Index proxies — treat as MEGA (no per-name mcap)
-  SPX: 1e15, SPY: 1e15, QQQ: 1e15, IWM: 1e15, NDX: 1e15, RUT: 1e15,
-  DIA: 1e15, VIX: 1e15,
-};
-
 export type McapBucket = "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO";
+export const SIZE_ORDER: readonly McapBucket[] = ["MEGA", "LARGE", "MID", "SMALL", "MICRO"];
+export const SIZE_WORD: Readonly<Record<McapBucket, string>> = { MEGA: "mega", LARGE: "large", MID: "mid", SMALL: "small", MICRO: "micro" };
 
-export function getMcap(symbol: string): number | null {
-  const s = symbol.toUpperCase().replace(/[.]/g, "_");
-  return MARKET_CAP[s] ?? null;
-}
-
-export function getMcapBucket(symbol: string): McapBucket {
-  const m = getMcap(symbol);
-  if (m === null) return "MID"; // unknown → conservative MID default
-  if (m >= 500e9) return "MEGA";
-  if (m >= 50e9)  return "LARGE";
-  if (m >= 5e9)   return "MID";
-  if (m >= 500e6) return "SMALL";
-  return "MICRO";
-}
+/** Index options and index funds: not companies, so no company size is asked for. */
+const INDEX_PRODUCTS = new Set(["SPX", "SPY", "QQQ", "IWM", "NDX", "RUT", "DIA", "VIX"]);
+export type SizeBasis = "index" | "not_read";
+export const sizeBasisOf = (symbol: string): SizeBasis => (INDEX_PRODUCTS.has(symbol.toUpperCase().replace(/^\$/, "")) ? "index" : "not_read");
+/** The size rules a symbol is tested against: one for an index product, every one for a company whose size is not read. */
+export const rulesFor = (basis: SizeBasis): readonly McapBucket[] => (basis === "index" ? ["MEGA"] : SIZE_ORDER);
 
 // ─── Tier thresholds ─────────────────────────────────────────────────────────
 export interface UoaTier {
@@ -78,15 +46,14 @@ export interface UoaTier {
   volOiRatio: number;
   minHits: number;        // distinct prints needed to fire
   totalPremiumFloor: number; // cumulative $ across all hits
-  discordEnabled: boolean;
 }
 
 export const UOA_TIERS: Record<McapBucket, UoaTier> = {
-  MEGA:  { premiumFloor:  500_000, volOiRatio: 12, minHits: 2, totalPremiumFloor:  5_000_000, discordEnabled: true  },
-  LARGE: { premiumFloor:  300_000, volOiRatio: 12, minHits: 2, totalPremiumFloor:  2_000_000, discordEnabled: true  },
-  MID:   { premiumFloor:  150_000, volOiRatio: 15, minHits: 3, totalPremiumFloor:    750_000, discordEnabled: true  },
-  SMALL: { premiumFloor:   50_000, volOiRatio: 20, minHits: 3, totalPremiumFloor:    250_000, discordEnabled: true  },
-  MICRO: { premiumFloor:   25_000, volOiRatio: 25, minHits: 4, totalPremiumFloor:    100_000, discordEnabled: false },
+  MEGA:  { premiumFloor:  500_000, volOiRatio: 12, minHits: 2, totalPremiumFloor:  5_000_000 },
+  LARGE: { premiumFloor:  300_000, volOiRatio: 12, minHits: 2, totalPremiumFloor:  2_000_000 },
+  MID:   { premiumFloor:  150_000, volOiRatio: 15, minHits: 3, totalPremiumFloor:    750_000 },
+  SMALL: { premiumFloor:   50_000, volOiRatio: 20, minHits: 3, totalPremiumFloor:    250_000 },
+  MICRO: { premiumFloor:   25_000, volOiRatio: 25, minHits: 4, totalPremiumFloor:    100_000 },
 };
 
 // ─── Common gates ────────────────────────────────────────────────────────────
@@ -105,13 +72,15 @@ export interface ClusterEntry {
   strike: number;
   expiration: string;
   dte: number;
-  bucket: McapBucket;
+  sizeBasis: SizeBasis;
   hits: Array<{
     occ: string;
     notional: number;
     volume: number;
     volOiRatio: number;
     isNewStrike: boolean;
+    /** A new strike with no open interest: the volume over open interest test does not apply. */
+    noOpenInterest: boolean;
     delta: number;
     iv: number;
     bid: number;
@@ -152,32 +121,50 @@ function pruneStale(now: number): void {
   }
 }
 
-// ─── Single-contract qualifier — applies tier + common gates ────────────────
-export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: boolean; reason: string; bucket: McapBucket; tier: UoaTier } {
-  const bucket = getMcapBucket(symbol);
-  const tier = UOA_TIERS[bucket];
+type PrintSize = { notional: number; volOiRatio: number; noOpenInterest: boolean };
+/** Whether one print passes one size's per-print test. */
+const printPasses = (h: PrintSize, b: McapBucket): boolean =>
+  h.notional >= UOA_TIERS[b].premiumFloor && (h.noOpenInterest || h.volOiRatio >= UOA_TIERS[b].volOiRatio);
 
+export interface SizeCheck { bucket: McapBucket; hits: number; premium: number; flagged: boolean; progress: number }
+/** The cluster against each size's rule, counting only the prints that pass that size's own per-print test. */
+export function sizeChecks(cl: Pick<ClusterEntry, "sizeBasis" | "hits">): SizeCheck[] {
+  return rulesFor(cl.sizeBasis).map((bucket) => {
+    const t = UOA_TIERS[bucket], mine = cl.hits.filter((h) => printPasses(h, bucket));
+    const premium = mine.reduce((s, h) => s + h.notional, 0);
+    return { bucket, hits: mine.length, premium, flagged: mine.length >= t.minHits && premium >= t.totalPremiumFloor, progress: Math.min(mine.length / t.minHits, premium / t.totalPremiumFloor) };
+  });
+}
+export type FlagState = "flagged" | "depends_on_size" | "not_flagged";
+/** Flagged only when no size would change the answer. */
+export function flagState(checks: readonly SizeCheck[]): FlagState {
+  const n = checks.filter((c) => c.flagged).length;
+  return n === 0 ? "not_flagged" : n === checks.length ? "flagged" : "depends_on_size";
+}
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
+/** What the unread size does to this cluster's flag, in one sentence. */
+export function sizeNote(basis: SizeBasis, checks: readonly SizeCheck[]): string {
+  if (basis === "index") return "Index product: it has one rule, so no company size is needed.";
+  const yes = checks.filter((c) => c.flagged).map((c) => SIZE_WORD[c.bucket]), no = checks.filter((c) => !c.flagged).map((c) => SIZE_WORD[c.bucket]);
+  if (!no.length) return "Company size not read. The flag stands at every size.";
+  if (!yes.length) return "Company size not read. No size's rule is met yet.";
+  return `Company size not read. This would be flagged for a ${listed(yes)} size company, and not for a ${listed(no)} size one.`;
+}
+
+// ─── Single-contract qualifier: the common gates, then at least one size's per-print test ────────────────
+export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: boolean; reason: string; basis: SizeBasis; sizes: McapBucket[] } {
+  const basis = sizeBasisOf(symbol);
+  const no = (reason: string) => ({ ok: false, reason, basis, sizes: [] as McapBucket[] });
   // Tag — ABOVE_ASK / AT_ASK only (UOA is broader than whale's strict ABOVE_ASK)
-  if (!UOA_ALLOWED_TAGS.has(c.tag)) return { ok: false, reason: `tag=${c.tag}`, bucket, tier };
-  // DTE
-  if (c.dte < UOA_MIN_DTE) return { ok: false, reason: `dte=${c.dte}<${UOA_MIN_DTE}`, bucket, tier };
-  if (c.dte > UOA_MAX_DTE) return { ok: false, reason: `dte=${c.dte}>${UOA_MAX_DTE}`, bucket, tier };
-  // Delta
+  if (!UOA_ALLOWED_TAGS.has(c.tag)) return no(`tag=${c.tag}`);
+  if (c.dte < UOA_MIN_DTE) return no(`dte=${c.dte}<${UOA_MIN_DTE}`);
+  if (c.dte > UOA_MAX_DTE) return no(`dte=${c.dte}>${UOA_MAX_DTE}`);
   const ad = Math.abs(c.delta ?? 0);
-  if (ad > 0 && (ad < UOA_DELTA_MIN || ad > UOA_DELTA_MAX)) {
-    return { ok: false, reason: `|Δ|=${ad.toFixed(2)} outside [${UOA_DELTA_MIN},${UOA_DELTA_MAX}]`, bucket, tier };
-  }
-  // Premium floor (per-print)
-  if (c.notional < tier.premiumFloor) {
-    return { ok: false, reason: `prem $${(c.notional / 1000).toFixed(0)}K < $${(tier.premiumFloor / 1000).toFixed(0)}K [${bucket}]`, bucket, tier };
-  }
-  // Vol/OI OR new strike
-  const ratioOk = c.volOiRatio >= tier.volOiRatio;
-  const newStrikeOk = c.isNewStrike && c.openInterest === 0;
-  if (!ratioOk && !newStrikeOk) {
-    return { ok: false, reason: `vol/OI=${c.volOiRatio.toFixed(1)}x < ${tier.volOiRatio}x [${bucket}]`, bucket, tier };
-  }
-  return { ok: true, reason: "qualifies", bucket, tier };
+  if (ad > 0 && (ad < UOA_DELTA_MIN || ad > UOA_DELTA_MAX)) return no(`|Δ|=${ad.toFixed(2)} outside [${UOA_DELTA_MIN},${UOA_DELTA_MAX}]`);
+  const print: PrintSize = { notional: c.notional, volOiRatio: c.volOiRatio, noOpenInterest: c.isNewStrike && c.openInterest === 0 };
+  const sizes = rulesFor(basis).filter((b) => printPasses(print, b));
+  return sizes.length ? { ok: true, reason: "qualifies", basis, sizes }
+    : no(`prem $${(c.notional / 1000).toFixed(0)}K, vol/OI ${c.volOiRatio.toFixed(1)}x: under every size's rule`);
 }
 
 // ─── Ingest — call once per contract from the whale scan loop ────────────────
@@ -207,7 +194,8 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
         if (lastHit) { lastHit.bid = c.bid; lastHit.ask = c.ask; lastHit.mid = mid; }
       }
       // Follow-on print must itself be a qualifying-size print to count as a hit
-      if (deltaVol <= 0 || hitNotional < q.tier.premiumFloor) return { fired: false, cluster: null };
+      const follow: PrintSize = { notional: hitNotional, volOiRatio: c.volOiRatio, noOpenInterest: c.isNewStrike && c.openInterest === 0 };
+      if (deltaVol <= 0 || !rulesFor(q.basis).some((b) => printPasses(follow, b))) return { fired: false, cluster: null };
     }
 
     const key = clusterKey(c, symbol);
@@ -219,7 +207,7 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
         strike: c.strike,
         expiration: c.expiration,
         dte: c.dte,
-        bucket: q.bucket,
+        sizeBasis: q.basis,
         hits: [],
         firstSeenAt: now,
         lastSeenAt: now,
@@ -236,6 +224,7 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
       volume: prev ? deltaVol : c.volume,
       volOiRatio: c.volOiRatio,
       isNewStrike: c.isNewStrike,
+      noOpenInterest: c.isNewStrike && c.openInterest === 0,
       delta: c.delta,
       iv: c.iv,
       bid: c.bid,
@@ -247,11 +236,9 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
     });
     cl.lastSeenAt = now;
 
-    // Fire test
-    const totalPrem = cl.hits.reduce((s, h) => s + h.notional, 0);
-    const eligible = cl.hits.length >= q.tier.minHits && totalPrem >= q.tier.totalPremiumFloor;
+    // It fires when the flag does not depend on the size that was not read.
     let fired = false;
-    if (eligible && !cl.fired) {
+    if (!cl.fired && flagState(sizeChecks(cl)) === "flagged") {
       cl.fired = true;
       cl.firedAt = now;
       fired = true;
@@ -270,7 +257,11 @@ export interface UoaCluster {
   strike: number;
   expiration: string;
   dte: number;
-  bucket: McapBucket;
+  sizeBasis: SizeBasis;
+  /** "flagged": at every size its rules could be read at. "depends_on_size": at some sizes only, so it did not fire. */
+  flag: FlagState;
+  sizes: SizeCheck[];
+  sizeNote: string;
   hitCount: number;
   totalPremium: number;
   totalVolume: number;
@@ -291,7 +282,6 @@ export interface UoaCluster {
   lastSeenAt: number;
   firedAt?: number;
   reason: string;     // human-readable why-this-cluster
-  tier: UoaTier;
 }
 
 export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, number | null>): UoaCluster {
@@ -315,8 +305,8 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
   const bear = cl.hits.filter(h => h.sentiment === "BEARISH").length;
   const sentiment = bull > bear ? "BULLISH" : bear > bull ? "BEARISH" : "NEUTRAL";
 
-  const tier = UOA_TIERS[cl.bucket];
-  const reason = `${cl.hits.length} hits • $${(totalPremium / 1_000_000).toFixed(2)}M total • ${cl.bucket} tier • avg vol/OI ${avgVolOi.toFixed(1)}x`;
+  const sizes = sizeChecks(cl), flag = flagState(sizes), note = sizeNote(cl.sizeBasis, sizes);
+  const reason = `${cl.hits.length} hits • $${(totalPremium / 1_000_000).toFixed(2)}M total • avg vol/OI ${avgVolOi.toFixed(1)}x. ${note}`;
 
   return {
     key: clusterKey({ type: cl.type, strike: cl.strike, expiration: cl.expiration } as any, cl.symbol),
@@ -325,7 +315,10 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
     strike: cl.strike,
     expiration: cl.expiration,
     dte: cl.dte,
-    bucket: cl.bucket,
+    sizeBasis: cl.sizeBasis,
+    flag,
+    sizes,
+    sizeNote: note,
     hitCount: cl.hits.length,
     totalPremium,
     totalVolume,
@@ -346,7 +339,6 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
     lastSeenAt: cl.lastSeenAt,
     firedAt: cl.firedAt,
     reason,
-    tier,
   };
 }
 
@@ -373,10 +365,8 @@ export function getUoaSnapshot(spotByTicker?: Map<string, number | null>): UoaSn
   const byTicker: Record<string, UoaCluster[]> = {};
   let total = 0, fired = 0;
   for (const cl of clusters.values()) {
-    // UI only shows FIRED clusters or ones at >=50% of fire threshold
-    const tier = UOA_TIERS[cl.bucket];
-    const totalPrem = cl.hits.reduce((s, h) => s + h.notional, 0);
-    const progress = Math.min(cl.hits.length / tier.minHits, totalPrem / tier.totalPremiumFloor);
+    // Shown once fired, or at half or more of the nearest size's rule.
+    const progress = Math.max(...sizeChecks(cl).map((c) => c.progress));
     if (!cl.fired && progress < 0.5) continue;
 
     const pub = clusterToPublic(cl, map);

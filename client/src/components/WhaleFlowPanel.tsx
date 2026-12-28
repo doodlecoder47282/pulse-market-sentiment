@@ -125,7 +125,10 @@ interface UoaCluster {
   strike: number;
   expiration: string;
   dte: number;
-  bucket: "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO";
+  sizeBasis: "index" | "not_read";
+  /** Flagged at every company size, at some sizes only, or at none. */
+  flag: "flagged" | "depends_on_size" | "not_flagged";
+  sizeNote: string;
   hitCount: number;
   totalPremium: number;
   totalVolume: number;
@@ -251,14 +254,6 @@ function statusBadgeClass(status: string): string {
   if (status === "CLOSING") return "border-orange-500/50 bg-orange-500/10 text-orange-400";
   return "border-muted-foreground/40 bg-muted/30 text-muted-foreground";
 }
-function bucketBadge(b: string): string {
-  if (b === "MEGA")  return "border-violet-500/50 bg-violet-500/10 text-violet-300";
-  if (b === "LARGE") return "border-cyan-500/50 bg-cyan-500/10 text-cyan-300";
-  if (b === "MID")   return "border-amber-500/50 bg-amber-500/10 text-amber-300";
-  if (b === "SMALL") return "border-orange-500/50 bg-orange-500/10 text-orange-300";
-  return "border-muted-foreground/40 bg-muted/30 text-muted-foreground";
-}
-
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
 function SectionHeader({ icon, label, count }: { icon: React.ReactNode; label: string; count?: number }) {
@@ -681,8 +676,8 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
         <span data-testid={`uoa-contract-${cl.key}`}>
           <ContractChip symbol={cl.symbol} type={cl.type} strike={cl.strike} expiry={cl.expiration} spot={cl.spot ?? null} />
         </span>
-        <Badge variant="outline" className={`text-[11px] ${bucketBadge(cl.bucket)}`} data-testid={`uoa-bucket-${cl.key}`}>
-          {cl.bucket}
+        <Badge variant="outline" className="border-muted-foreground/40 bg-muted/30 text-[11px] text-muted-foreground" title={cl.sizeNote} data-testid={`uoa-size-${cl.key}`}>
+          {cl.sizeBasis === "index" ? "index" : "size not read"}
         </Badge>
         <LeanTag type={cl.type} lean={cl.sentiment} testId={`uoa-sentiment-${cl.key}`} />
         <span className="font-mono text-muted-foreground/80" data-testid={`uoa-hits-${cl.key}`}>
@@ -691,6 +686,11 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
         {cl.fired && (
           <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-400 text-[11px]" data-testid={`uoa-fired-${cl.key}`}>
             FIRED
+          </Badge>
+        )}
+        {!cl.fired && cl.flag === "depends_on_size" && (
+          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-300 text-[11px]" title={cl.sizeNote} data-testid={`uoa-depends-${cl.key}`}>
+            flag depends on size
           </Badge>
         )}
         <span className="ml-auto font-mono font-semibold tabular-nums text-foreground" data-testid={`uoa-totalprem-${cl.key}`}>
@@ -1184,7 +1184,7 @@ export default function WhaleFlowPanel() {
 
         {/* ── UOA CLUSTERS ── */}
         <section data-testid="section-uoa">
-          <SectionHeader icon={<Zap className="h-3.5 w-3.5" />} label="UOA Clusters · any ticker · cap-tiered" count={uoaQuery.data?.totalClusters ?? 0} />
+          <SectionHeader icon={<Zap className="h-3.5 w-3.5" />} label="UOA Clusters · any ticker" count={uoaQuery.data?.totalClusters ?? 0} />
           {uoaQuery.isLoading ? (
             <div className="space-y-2">
               {[1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
@@ -1195,7 +1195,7 @@ export default function WhaleFlowPanel() {
             </div>
           ) : uoaGroups.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/30 py-4 text-center text-xs text-muted-foreground" data-testid="uoa-empty">
-              no UOA clusters near fire threshold — needs N hits + cumulative $ floor per cap tier
+              No unusual cluster is near a flag. Company sizes are not read, so a cluster fires only when it passes the rule for every size.
             </div>
           ) : (
             <div className="space-y-2" data-testid="uoa-list">

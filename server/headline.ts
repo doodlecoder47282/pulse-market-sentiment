@@ -121,7 +121,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
             : regimeMissing,
         ],
         asOf: Date.now(),
-        whatThisIs: "Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.",
+        whatThisIs: "Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner for repeated heavy trading in any one contract.",
       };
 
     case "chart":

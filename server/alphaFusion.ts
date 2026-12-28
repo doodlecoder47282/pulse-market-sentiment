@@ -3,7 +3,9 @@
 // Pulls Batcave internal state + cross-asset tape + options positioning + ML state + historical analogs.
 // Returns a single JSON blob the prompt builder serializes. NEVER throws — graceful nulls on any failure.
 
-import { internalJson } from "./internalApi";
+import { callInternal, internalJson } from "./internalApi";
+import { alphaMarketText, buildAlphaMarket, type AlphaMarket, type MapReply, type Read, type RecordReply } from "../shared/alphaMarket";
+import type { MarketStateReply } from "../shared/stripRead";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AlphaNewsItem } from "./alphaEngine";
@@ -11,25 +13,11 @@ import type { AlphaNewsItem } from "./alphaEngine";
 export interface FusionContext {
   asOf: string; // ISO UTC
   asOfET: string; // human-readable ET
-  // 1. Batcave internal state
-  regime: {
-    label?: string;
-    gammaPosture?: "long" | "short" | "neutral" | null;
-    vixTermStructure?: string | null;
-    riskAxis?: "on" | "off" | "mixed" | null;
-    summary?: string | null;
-  };
-  levels: {
-    spot?: number;
-    zeroGamma?: number;
-    callWall?: number;
-    putWall?: number;
-    upside?: number;
-    downside?: number;
-    vomma?: { up?: number; down?: number };
-    charm?: number;
-    note?: string | null;
-  };
+  // 1. The desk's one market-state label, today's and the week's levels, path and record (shared/alphaMarket.ts).
+  //    No second label and no second set of levels is carried beside it.
+  market: AlphaMarket;
+  /** SPY's price, for the email's subject line. */
+  levels: { spot?: number | null };
   // 2. Cross-asset tape
   crossAsset: Array<{ symbol: string; last: number | null; d1Pct: number | null; w1Pct: number | null; m1Pct: number | null }>;
   vix: { last: number | null; changePct: number | null };
@@ -38,13 +26,12 @@ export interface FusionContext {
     gex?: number | null;
     dex?: number | null;
     ivRv?: { iv30: number | null; rv30: number | null; spread: number | null };
-    skew?: { put25Delta: number | null; call25Delta: number | null; riskReversal: number | null };
-    flipLevel?: number | null;
+    skew?: { put25Delta: number | null; call25Delta: number | null; riskReversal: number | null; tenorDays?: number | null };
   };
   // 4. ML model state
   mlState: {
-    recentPredictions: Array<{ ts: string; horizon: string; pUp: number; pDown: number; pPin: number; bias: string; action: string; spot: number }>;
-    accuracy30d?: { graded: number; total: number; hitRate: number | null } | null;
+    /** Counts only: how many saved model calls there are and how many have been graded. */
+    counts?: { graded: number; total: number } | null;
   };
   // 5. Historical analogs (matched against catalysts)
   analogs: Array<{
@@ -68,7 +55,6 @@ export interface FusionContext {
     verdict?: string | null;
     confidence?: number | null;
     oneLiner?: string | null;
-    paths?: any | null; // { bull, base, bear } from edgelab playbook
   };
   warnings: string[];
 }
@@ -197,8 +183,9 @@ async function gatherCrossAsset(base: string, warnings: string[]): Promise<{ row
     const candles = data.candles;
     const last = candles[candles.length - 1]?.c ?? null;
     const prev = candles[candles.length - 2]?.c ?? null;
-    const week = candles[Math.max(0, candles.length - 6)]?.c ?? null;
-    const month = candles[Math.max(0, candles.length - 22)]?.c ?? null;
+    // A history too short for the window has no week or month change: the oldest bar is not a stand-in for it.
+    const week = candles.length > 5 ? candles[candles.length - 6]?.c ?? null : null;
+    const month = candles.length > 21 ? candles[candles.length - 22]?.c ?? null : null;
     const pct = (a: number | null, b: number | null) => (a == null || b == null || b === 0 ? null : ((a - b) / b) * 100);
     if (sym === "VIX") {
       vixLast = last;
@@ -211,20 +198,39 @@ async function gatherCrossAsset(base: string, warnings: string[]): Promise<{ row
   return { rows, vix: { last: vixLast, changePct: vixChangePct } };
 }
 
+/** The three replies the Signals tab and the strip print, asked in-process, and today's record. */
+export async function readAlphaMarket(timeoutMs = 12_000): Promise<AlphaMarket> {
+  const ask = async <T,>(p: string): Promise<Read<T>> => {
+    const r = await callInternal<any>(p, { timeoutMs });
+    if (r.ok && r.body) return { ok: true, body: r.body as T };
+    return { ok: false, why: r.error === "timeout" ? `the server did not answer within ${Math.round(timeoutMs / 1000)} seconds` : String(r.body?.reason ?? r.body?.message ?? r.error ?? "the request failed") };
+  };
+  const record = async (): Promise<Read<RecordReply>> => {
+    try { const { getOptionLevelRecord } = await import("./optionLevelRecord"); return { ok: true, body: (await getOptionLevelRecord()) as unknown as RecordReply }; }
+    catch (e: any) { return { ok: false, why: e?.message ?? "the record could not be read" }; }
+  };
+  const [state, today, week, rec] = await Promise.all([
+    ask<MarketStateReply>("/api/regime/headline"),
+    ask<MapReply>("/api/odte/map?symbol=%24SPX"),
+    ask<MapReply>("/api/odte/map?symbol=%24SPX&expiry=week"),
+    record(),
+  ]);
+  return buildAlphaMarket({ state, today, week, record: rec });
+}
+
 export async function buildFusionContext(items: AlphaNewsItem[]): Promise<FusionContext> {
   const warnings: string[] = [];
   const base = ""; // in-process: paths only (internalApi.ts)
   const now = new Date();
 
   // All parallel — never let one slow source block the others.
-  const [briefing, regime, exposures, ivRv, skew, mlStats, predictionsFile] = await Promise.all([
+  const [briefing, market, exposures, ivRv, skew, mlStats] = await Promise.all([
     localFetch(`${base}/api/edgelab/briefing?symbol=SPY`),
-    localFetch(`${base}/api/regime`),
+    readAlphaMarket(),
     localFetch(`${base}/api/exposures?symbol=SPY`),
     localFetch(`${base}/api/iv-rv?symbol=SPY`),
     localFetch(`${base}/api/skew?symbol=SPY`),
     localFetch(`${base}/api/mm-stats`),
-    fs.readFile(path.join(process.cwd(), "data", "mm-predictions", "predictions.jsonl"), "utf-8").catch(() => ""),
   ]);
 
   const catalystTags = extractCatalystTags(items);
@@ -233,91 +239,9 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
     gatherCrossAsset(base, warnings),
   ]);
 
-  // Parse predictions file — last 5 entries with full schema.
-  // pUp/pDown/pPin in this log are stored as integers 0..100 (probabilities scaled to percent).
-  // Normalize to 0..1 floats so downstream code can multiply by 100 once and only once.
-  const recentPredictions: FusionContext["mlState"]["recentPredictions"] = [];
-  if (predictionsFile) {
-    const lines = predictionsFile.split("\n").filter(Boolean).slice(-20);
-    for (const ln of lines) {
-      try {
-        const p = JSON.parse(ln);
-        if (p.pUp != null && p.spot != null) {
-          const norm = (v: any) => {
-            if (v == null) return null;
-            const n = Number(v);
-            if (!isFinite(n)) return null;
-            return n > 1 ? n / 100 : n; // already 0..1 if ≤ 1
-          };
-          recentPredictions.push({
-            ts: p.ts ?? p.sessionDate ?? "",
-            horizon: p.horizon ?? "daily",
-            pUp: norm(p.pUp) ?? 0,
-            pDown: norm(p.pDown) ?? 0,
-            pPin: norm(p.pPin) ?? 0,
-            bias: String(p.bias ?? ""),
-            action: p.action ?? "",
-            spot: p.spot,
-          });
-        }
-      } catch { /* skip malformed */ }
-    }
-  }
-  const recent5 = recentPredictions.slice(-5);
-
-  // Compute directional hit rate from the mm-stats cells.
-  // Each cell has empUp/empDown/empPin (empirical %) and a count n. Use the dominant
-  // empirical bin per cell as the realized direction, then check if that matches the
-  // bias the prior would have called. For simplicity here, surface the cell
-  // empirical agreement — "how often did the dominant empirical direction line up
-  // with prior expectations". Falls back to raw graded/total ratio if no cells.
-  let hitRate: number | null = null;
-  if (mlStats?.cells?.length) {
-    let nMatch = 0;
-    let nTotal = 0;
-    for (const c of mlStats.cells) {
-      if (!c?.n) continue;
-      // dominant prior
-      const priorMax = Math.max(c.priorUp ?? 0, c.priorDown ?? 0, c.priorPin ?? 0);
-      const empMax = Math.max(c.empUp ?? 0, c.empDown ?? 0, c.empPin ?? 0);
-      const priorDir =
-        priorMax === (c.priorUp ?? 0) ? "up" : priorMax === (c.priorDown ?? 0) ? "down" : "pin";
-      const empDir =
-        empMax === (c.empUp ?? 0) ? "up" : empMax === (c.empDown ?? 0) ? "down" : "pin";
-      nTotal += c.n;
-      if (priorDir === empDir) nMatch += c.n;
-    }
-    hitRate = nTotal > 0 ? nMatch / nTotal : null;
-  }
-  const accuracy30d = mlStats
-    ? {
-        graded: mlStats.gradedPredictions ?? mlStats.graded ?? 0,
-        total: mlStats.totalPredictions ?? mlStats.total ?? 0,
-        hitRate: mlStats.directionalHitRate ?? hitRate,
-      }
+  const counts = mlStats && (mlStats.totalPredictions ?? mlStats.total) != null
+    ? { graded: Number(mlStats.gradedPredictions ?? mlStats.graded ?? 0), total: Number(mlStats.totalPredictions ?? mlStats.total) }
     : null;
-
-  // Compose regime block — prefer /api/regime, fall back to briefing.regime.
-  const regimeBlock: FusionContext["regime"] = {
-    label: regime?.label ?? briefing?.regime?.headline ?? null,
-    gammaPosture: regime?.gammaPosture ?? (briefing?.regime?.gamma ?? null),
-    vixTermStructure: regime?.vixTermStructure ?? null,
-    riskAxis: briefing?.regime?.riskAxis ?? regime?.riskAxis ?? null,
-    summary: briefing?.regime?.headline ?? regime?.summary ?? null,
-  };
-
-  // Levels — prefer briefing's 8-chip set.
-  const levels: FusionContext["levels"] = {
-    spot: briefing?.levels?.spot ?? briefing?.spot ?? null,
-    zeroGamma: briefing?.levels?.zeroGamma ?? null,
-    callWall: briefing?.levels?.callWall ?? null,
-    putWall: briefing?.levels?.putWall ?? null,
-    upside: briefing?.levels?.upside ?? null,
-    downside: briefing?.levels?.downside ?? null,
-    vomma: briefing?.levels?.vomma ?? null,
-    charm: briefing?.levels?.charm ?? null,
-    note: briefing?.levels ? "spot/zeroGamma/callWall/putWall are SPY-scaled; upside/downside/vomma/charm are SPX-scaled" : null,
-  };
 
   // Positioning — unwrap actual response shapes from /api/iv-rv, /api/exposures, /api/skew.
   // iv-rv: { iv: { iv30, iv60, iv90 }, rv: { rv5, rv10, rv20, rv30, rv60 }, ratio: { iv30_rv30 } }
@@ -325,7 +249,6 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
   // skew: { points: [{ tenorDays, atmIv, put25dIv, call25dIv, riskReversal25d }, ...] }
   let gexAtSpot: number | null = null;
   let dexAtSpot: number | null = null;
-  let flipLevel: number | null = null;
   if (exposures?.profile?.curve?.length) {
     const curve = exposures.profile.curve;
     const spotPx = exposures.profile.currentSpot ?? null;
@@ -340,30 +263,12 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
       gexAtSpot = best?.gex ?? null;
       dexAtSpot = best?.dex ?? null;
     }
-    // Flip level: the app-wide re-priced flip that /api/exposures already
-    // reports (gammaProfile.ts definition). The curve scan below is only a
-    // fallback for older payloads without that field.
-    const zg = exposures.profile.zeroGammaSpot;
-    if (typeof zg === "number" && Number.isFinite(zg)) flipLevel = zg;
-    for (let i = 1; flipLevel == null && i < curve.length; i++) {
-      const a = curve[i - 1]?.gex;
-      const b = curve[i]?.gex;
-      if (a != null && b != null && Math.sign(a) !== Math.sign(b) && Math.sign(a) !== 0) {
-        // Linear interp between the two spots for zero-cross
-        const sA = curve[i - 1].spot;
-        const sB = curve[i].spot;
-        if (sA != null && sB != null) {
-          flipLevel = sA + (sB - sA) * Math.abs(a) / (Math.abs(a) + Math.abs(b));
-          break;
-        }
-      }
-    }
   }
-  // Pick nearest tenor skew (≤ 30d preferred)
   let skewPoint: any = null;
   if (skew?.points?.length) {
     const pts = skew.points;
-    skewPoint = pts.find((p: any) => p.tenorDays <= 30) ?? pts[0];
+    // The expiry nearest 30 days: the first one at or under 30 was the 7-day one whenever it was read.
+    skewPoint = pts.reduce((a: any, b: any) => (Math.abs(b.tenorDays - 30) < Math.abs(a.tenorDays - 30) ? b : a));
   }
   const iv30 = ivRv?.iv?.iv30 ?? null;
   const rv30 = ivRv?.rv?.rv30 ?? null;
@@ -377,12 +282,13 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
       put25Delta: skewPoint?.put25dIv ?? null,
       call25Delta: skewPoint?.call25dIv ?? null,
       riskReversal: skewPoint?.riskReversal25d ?? null,
+      tenorDays: skewPoint?.tenorDays ?? null,
     },
-    flipLevel: flipLevel ?? briefing?.levels?.zeroGamma ?? null,
   };
 
   if (!briefing) warnings.push("/api/edgelab/briefing offline");
-  if (!regime) warnings.push("/api/regime offline");
+  if (market.labelState !== "read") warnings.push(`market state: ${market.sentence}`);
+  for (const x of market.sets) if (x.state === "not_read") warnings.push(`${x.title.toLowerCase()}'s levels not read: ${x.note}`);
   if (!exposures) warnings.push("/api/exposures offline");
   if (!ivRv) warnings.push("/api/iv-rv offline");
   if (analogs.length === 0 && catalystTags.length > 0) warnings.push("no historical analogs matched catalyst tags");
@@ -390,12 +296,12 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
   return {
     asOf: now.toISOString(),
     asOfET: now.toLocaleString("en-US", { timeZone: "America/New_York" }),
-    regime: regimeBlock,
-    levels,
+    market,
+    levels: { spot: briefing?.levels?.spot ?? briefing?.spot ?? null },
     crossAsset: crossAssetData.rows,
     vix: crossAssetData.vix,
     positioning,
-    mlState: { recentPredictions: recent5, accuracy30d },
+    mlState: { counts },
     analogs,
     catalystTags,
     panelHealth: briefing?.panelHealth ?? [],
@@ -403,7 +309,6 @@ export async function buildFusionContext(items: AlphaNewsItem[]): Promise<Fusion
       verdict: briefing?.verdict ?? null,
       confidence: briefing?.confidence ?? null,
       oneLiner: briefing?.oneLiner ?? null,
-      paths: briefing?.playbook?.paths ?? null,
     },
     warnings,
   };
@@ -414,14 +319,8 @@ export function fusionContextToPromptBlock(ctx: FusionContext): string {
   const lines: string[] = [];
   lines.push(`AS OF: ${ctx.asOfET} (ET)`);
   lines.push("");
-  lines.push("=== BATCAVE REGIME ===");
-  lines.push(`Label: ${ctx.regime.label ?? "n/a"} | Gamma: ${ctx.regime.gammaPosture ?? "n/a"} | Risk axis: ${ctx.regime.riskAxis ?? "n/a"} | VIX term: ${ctx.regime.vixTermStructure ?? "n/a"}`);
-  if (ctx.regime.summary) lines.push(`Summary: ${ctx.regime.summary}`);
-  lines.push("");
-  lines.push("=== KEY LEVELS (SPY-scaled unless noted) ===");
-  const l = ctx.levels;
-  lines.push(`spot=${l.spot ?? "?"} · zeroGamma=${l.zeroGamma ?? "?"} · callWall=${l.callWall ?? "?"} · putWall=${l.putWall ?? "?"}`);
-  if (l.upside || l.downside) lines.push(`SPX-scaled: upside=${l.upside ?? "?"} · downside=${l.downside ?? "?"} · vomma=${JSON.stringify(l.vomma)} · charm=${l.charm ?? "?"}`);
+  lines.push("=== THE DESK'S MARKET READ (S&P 500 index; use this label and these levels only) ===");
+  lines.push(alphaMarketText(ctx.market));
   lines.push("");
   lines.push("=== CROSS-ASSET TAPE ===");
   for (const row of ctx.crossAsset) {
@@ -432,17 +331,12 @@ export function fusionContextToPromptBlock(ctx: FusionContext): string {
   lines.push("");
   lines.push("=== OPTIONS POSITIONING ===");
   const p = ctx.positioning;
-  lines.push(`GEX=${p.gex ?? "?"} | DEX=${p.dex ?? "?"} | flipLevel=${p.flipLevel ?? "?"}`);
+  lines.push(`GEX=${p.gex ?? "?"} | DEX=${p.dex ?? "?"}`);
   if (p.ivRv) lines.push(`IV30=${p.ivRv.iv30 ?? "?"} | RV30=${p.ivRv.rv30 ?? "?"} | spread=${p.ivRv.spread ?? "?"}`);
-  if (p.skew) lines.push(`Skew: put25Δ=${p.skew.put25Delta ?? "?"} call25Δ=${p.skew.call25Delta ?? "?"} RR=${p.skew.riskReversal ?? "?"}`);
+  if (p.skew) lines.push(`Skew${p.skew.tenorDays != null ? ` at ${p.skew.tenorDays} days` : ""}: put25Δ=${p.skew.put25Delta ?? "?"} call25Δ=${p.skew.call25Delta ?? "?"} RR=${p.skew.riskReversal ?? "?"}`);
   lines.push("");
   lines.push("=== ML MODEL STATE ===");
-  if (ctx.mlState.accuracy30d) {
-    lines.push(`30d accuracy: ${ctx.mlState.accuracy30d.graded}/${ctx.mlState.accuracy30d.total} graded, hit rate ${ctx.mlState.accuracy30d.hitRate == null ? "?" : (ctx.mlState.accuracy30d.hitRate * 100).toFixed(1) + "%"}`);
-  }
-  for (const pr of ctx.mlState.recentPredictions) {
-    lines.push(`  ${pr.ts} | ${pr.horizon} | pUp=${(pr.pUp * 100).toFixed(0)}% bias=${pr.bias} action=${pr.action} spot=${pr.spot}`);
-  }
+  lines.push(ctx.mlState.counts ? `${ctx.mlState.counts.graded} of ${ctx.mlState.counts.total} saved calls graded` : "not read");
   lines.push("");
   lines.push(`=== CATALYST TAGS (from news) ===`);
   lines.push(ctx.catalystTags.length ? ctx.catalystTags.join(", ") : "(none extracted)");

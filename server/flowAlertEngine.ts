@@ -51,7 +51,6 @@ import { scanCoverageState } from "@shared/dataState";
 async function fireUoaDiscord(cluster: ClusterEntry): Promise<void> {
   try {
     const target = clusterToPublic(cluster);
-    if (!target.tier?.discordEnabled) return;
     const { postUoaClusterAlert } = await import("./discordUoaCard");
     await postUoaClusterAlert(target);
   } catch (e: any) {

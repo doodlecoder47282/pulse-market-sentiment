@@ -2702,58 +2702,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ---- ALPHA: AI market-intelligence agent ----
   // POST /api/alpha-brief — sifts news feed + web search, ranks by market impact.
   // Uses Claude Opus with web_search tool (falls back to knowledge-only if tool unavailable).
-  const ALPHA_SYSTEM_PROMPT = `You are ALPHA — an institutional market-intelligence agent for active traders. Your job: sift the day's critical news and rank it by expected market impact.
-
-SCOPE (what matters)
-- Geopolitics: war, sanctions, OPEC decisions, trade disputes, major elections, terrorism affecting markets.
-- Rates / Fed: FOMC decisions, Fed speeches (esp. Powell, Williams, Waller), CPI/PCE/NFP prints, Treasury auctions, BOJ/ECB moves.
-- Insider activity: large Form 4 buys or sells, cluster buys in a single name, executive departures.
-- Sentiment / positioning: VIX regime shifts, funding spreads, AAII/NAAIM extremes, put-call extremes.
-- Corporate: mega-cap earnings (MAG7), guidance cuts, M&A announcements, major layoffs.
-
-SKIP
-- Opinion pieces with no new information.
-- Routine earnings from non-index-movers.
-- Re-hashed stories from last week.
-
-SCORING (Impact 1-10)
-10 = Immediate, broad-based index move (e.g. surprise Fed cut, major war escalation)
-8-9 = Strong sector rotation or index-level move within a day
-6-7 = Notable for specific names or sectors, may spill to index
-4-5 = Worth watching, developing story
-1-3 = Background noise
-
-DIRECTION: Bullish / Bearish / Two-sided / Mixed
-HORIZON: Intraday / Days / Weeks / Structural
-
-OUTPUT FORMAT (markdown, exactly these sections)
-
-## ALPHA BRIEF — [today's date, ET]
-
-One-paragraph tape summary: the single most important thing a trader needs to know right now.
-
-## RANKED IMPACT
-
-A markdown table with columns exactly:
-| Rank | Event | Category | Impact | Direction | Horizon | Tickers |
-
-Sort by Impact desc. Include at least 5 items, up to 12. Tickers = comma-separated (e.g. SPY, XLE, CL=F). Category = one of: GEOPOLITICS, RATES/FED, INSIDER, SENTIMENT, CORPORATE.
-
-## TRADE IMPLICATIONS
-
-3-5 bullets. Concrete. Reference specific levels, setups, or pairs if possible. Tie back to dealer gamma regime when relevant.
-
-## WATCH LIST
-
-- Upcoming catalysts in next 48h (date + event)
-- Key levels / prints traders need on the screen
-
-## CAVEATS
-
-1-2 lines on what's unclear or could flip the read.
-
-Be precise. No hedging language. No filler. If news feed is empty or stale, say so and work from live search only.`;
-
   // FUSION prompt — demands STRUCTURED JSON output the cron email composer
   // and the UI can both parse. Includes Batcave internal state + cross-asset +
   // positioning + ML state + historical analogs as fused context.
@@ -2763,10 +2711,10 @@ Be precise. No hedging language. No filler. If news feed is empty or stale, say 
 
 You are given:
 1. A ranked news feed (deterministic baseline already scored by impact)
-2. Live Batcave internal state (regime, gamma posture, key levels)
+2. The desk's own market read: its one market-state label, today's and the week's option levels, the path, and the record
 3. Cross-asset tape
 4. Options positioning (GEX, DEX, IV vs RV, skew)
-5. ML model recent calls and their tracked accuracy
+5. How many of the model's saved calls have been graded
 6. Historical analogs (matched precedents with realized SPY 1d/5d/20d)
 
 Your job: describe what these inputs say together, where they agree and where they conflict. Do not forecast.
@@ -2785,6 +2733,7 @@ OUTPUT FORMAT: RETURN ONLY VALID JSON (no markdown fences, no prose preamble). S
 }
 
 RULES:
+- Use the given market-state label word for word. Do not give the market a second label or direction of your own.
 - Do not state probabilities, percentages of likelihood, confidence scores, odds or expected values.
 - Do not propose trades, structures, position sizes, entries, exits or price targets; do not say buy, sell, long or short as advice.
 - Use only levels and numbers that appear in the inputs; never invent prices or moves.
@@ -2952,6 +2901,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         provider,
         structured: descriptive,         // descriptive fields only (shared/alphaBrief.ts); null when no LLM returned usable JSON
         fusion: fusionCtx,               // raw fusion context (for the email composer + UI)
+        market: fusionCtx?.market ?? null, // the desk's one label, today's and the week's levels, path and record (shared/alphaMarket.ts)
         llmEnhancersEnabled: { claude: hasAnthropicKey, gpt: hasOpenAiKey, sonar: hasPerplexityKey },
         // Diagnostics
         claude: claudeResult.status === "fulfilled" ? claudeResult.value.text : null,
@@ -3852,7 +3802,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   //   - gexTrend24h = slope of last-N GEX snapshots (sign + magnitude)
   //   - week = SPY over its last five completed sessions
   // The state comes from the rules in shared/marketState.ts; every tab prints the label of this one reply.
-  app.get("/api/regime/headline", async (_req, res) => {
+  app.get("/api/regime/headline", internalRoute("/api/regime/headline", async (_req: ExRequest, res: ExResponse) => {
     try {
       const { getOptionChainLadder } = await import("./schwab");
       const { getQuote } = await import("./sources");
@@ -4001,7 +3951,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "internal", message: e?.message ?? "Regime headline failed" });
     }
-  });
+  }));
 
   // ─── KILLBOX FORWARD: live dealer positioning by strike ─────────────────────
   // Builds the forward dealer map directly from the LIVE option chain.
@@ -6111,7 +6061,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       catch (e: any) { res.status(500).json({ error: "flow_preview_failed", message: e?.message ?? String(e) }); }
     });
     // UOA scanner — separate from whale engine. Returns clustered prints across
-    // any-ticker/any-DTE with market-cap-tiered thresholds. State is fed from
+    // any-ticker/any-DTE with thresholds for every company size (sizes are not read). State is fed from
     // whale eval cycles (no extra Schwab calls).
     app.get("/api/uoa/preview", async (_req, res) => {
       try {

@@ -164,9 +164,9 @@ export default function GammaCurvePanel() {
 
           {/* vacuum zones */}
           <div className="rounded border border-border p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">vacuum zones (low-density gaps)</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Thinnest stretches near the price</div>
             {data.vacuums.length === 0 ? (
-              <div className="text-xs text-muted-foreground">no clear vacuums detected</div>
+              <div className="text-xs text-muted-foreground">Too few strikes near the price to compare.</div>
             ) : (
               <div className="hscroll-contain">
               <table className="w-full text-xs">
@@ -196,7 +196,7 @@ export default function GammaCurvePanel() {
           </div>
 
           <p className="text-[11px] text-muted-foreground leading-snug">
-            walls = strikes where dealers have the most gamma (price magnets / pinning levels). vacuums = thin pockets where price moves fast with little resistance. positive net γ above + negative below = compression bias upward.
+            The strikes listed hold the most net dealer gamma in the model, which assumes who holds each option. The thin stretches are the five-strike windows with the least, within 6% of the price. Neither has been graded here against what price then did.
           </p>
         </>
       )}

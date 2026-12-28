@@ -502,6 +502,8 @@ async function buildSkewContext(symbol: string): Promise<any> {
     spot: s.spot,
     termStructure: s.termStructure,
     riskReversalNow: s.riskReversalNow,
+    // Put minus call, in vol points: what the written brief below reads.
+    skew25: s.riskReversalNow == null ? null : -s.riskReversalNow * 100,
     riskReversalNote: s.riskReversalNote,
     points: s.points.slice(0, 4),
   };
@@ -594,7 +596,9 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
   // 4) Skew — behavioral fear/greed
   try {
     if (!skew?.error) {
-      const rr = Number(skew?.riskReversalNow ?? 0);
+      // In vol points: the engine's figure is a decimal (-0.03 is 3 points), so against 1.5 it never left "balanced".
+      const rr = skew?.riskReversalNow == null ? NaN : Number(skew.riskReversalNow) * 100;
+      if (!Number.isFinite(rr)) throw new Error("not read");
       // negative RR = puts richer = fear. positive RR = calls richer = greed
       const bias = rr < -1.5 ? "fear-priced" : rr > 1.5 ? "greed-priced" : "balanced";
       signals.push({ key: "skew", label: "skew RR", bias, value: rr.toFixed(2), note: bias === "fear-priced" ? "puts priced above calls: protection demand" : bias === "greed-priced" ? "calls richer than puts: speculative call demand" : "skew balanced, no extreme" });
@@ -625,7 +629,8 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
   // 6) Anomaly — timing/regime stability
   try {
     const a = anomaly?.anomaly ?? {};
-    const pct = Number(a?.pctileVsHistory ?? 0);
+    if (a?.pctileVsHistory == null) throw new Error("not read");
+    const pct = Number(a.pctileVsHistory);
     const isAnom = !!a?.isAnomaly || pct >= 95;
     const bias = isAnom ? "anomalous" : pct > 80 ? "elevated" : "baseline";
     signals.push({ key: "anomaly", label: "anomaly", bias, value: pct.toFixed(0) + "th pctile", note: isAnom ? "market vector statistically unusual vs history" : pct > 80 ? "mildly elevated" : "indicators near baseline" });
