@@ -60,6 +60,12 @@
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w4="8"], [data-w4n="8"], [data-w4n="8"] + *) { flex: 1 1 calc(8 / 12 * 100% - 1.5rem); }
 }
 
+/* A section that shares a row while closed takes the whole row while open (QuickDetails `ownRowOpen`): two open sections
+   are as tall as what they hold, and the shorter left a column of empty page (Models at 1920 px: 1,766 beside 689 px). */
+@media (min-width: 1920px) {
+  .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) > [data-w3n] + .bc-section.bc-wide-own { flex: 0 0 100%; }
+}
+
 /* Under 1024 px the tab bar is pinned over the foot of the page (dashboard.tsx, "mobile-bottom-nav"): the page ends
    that far above it, plus the home-bar inset, so the last card and its controls rest clear of the bar. The page's own
    pb-[calc(6rem+env(safe-area-inset-bottom))] holds under 640 px; from 640 px its sm:py-6 came later in the sheet and
