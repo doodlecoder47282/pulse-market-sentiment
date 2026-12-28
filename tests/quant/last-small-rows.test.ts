@@ -10,7 +10,8 @@ import { moveReadAt, timeLeftGate, triggerGate } from "../../shared/mocPlay";
 import { strikeSpacingFor } from "../../server/schwabDataPolicy";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../server/eodEnhancer";
 import { cardLevelName, chainAbove, chainBelow, playbookCopy } from "../../server/levelPlaybook";
-import { cryptoRecordLines, cryptoTrackingChip } from "../../shared/cryptoRecordWords";
+import { CRYPTO_RULES } from "../../shared/cryptoRules";
+import { CRYPTO_RECORD_METHOD, cryptoRecordFace } from "../../shared/cryptoRecordWords";
 import { GREEK_PLAIN, HEDGING_MAP_WORDS, MAP_VIEWS, mapTapWords } from "../../shared/greekPlain";
 import { buildAlphaMarket, shortStep, WEEK_RECORD } from "../../shared/alphaMarket";
 import { levelsToSave } from "../../shared/modelsRecord";
@@ -70,15 +71,27 @@ test("X5: the Discord card, built whole, prints the site's names and no code wor
   assert.doesNotMatch(all, /\u03b3|vomma|zomma|charm|gamma flip|MAG\b|PIVOT  |undefined|\u2014, |is \u2014/i);
 });
 
-test("R-X3: the crypto record and tracking lines and the level record's method are behind Details", () => {
-  const r = { graded: 12, minGradedForSample: 50, sampleReady: false, hit5m: 1, doubled: 2, rugged: 6, dead: 3 };
-  assert.equal(cryptoTrackingChip(r), "Tracking only: 12 of 50 coins graded");
-  assert.equal(cryptoTrackingChip(null), "Tracking only: record not read yet");
-  for (const l of [...cryptoRecordLines(r, 5e6), ...cryptoRecordLines(null, 5e6), cryptoTrackingChip(r)]) assert.doesNotMatch(l, HOUSE, l);
-  assert.match(cryptoRecordLines(r, 5e6)[0], /12 graded \(n=12\), 50 needed\..*1 reached a \$5M market cap, 2 doubled, 6 were rug pulls and 3 went dead/);
+test("R-X3: the crypto card keeps its warning and losses on the face, in every state; the methods are behind Details", () => {
+  const r = { graded: 12, hit5m: 1, doubled: 2, rugged: 6, dead: 3, noData: 1 }, face = (o: object) => cryptoRecordFace({ state: "ok", counts: { ...r, ...o } });
+  const big = { graded: 60, rugged: 40, dead: 12, doubled: 5, hit5m: 3 };
+  assert.equal(face({}), "Not for real money yet. 12 of 50 coins graded: 6 rug pulls, 3 dead, 2 doubled, 1 reached $5M.");
+  assert.equal(face({ ...big, noData: 5 }), "Enough coins to count, not proof of profit. 60 coins graded: 40 rug pulls, 12 dead, 5 doubled, 3 reached $5M.");
+  assert.equal(face({ ...big, noData: 30 }), "Not for real money yet. 60 coins graded: 40 rug pulls, 12 dead, 5 doubled, 3 reached $5M. Too many results missing: 33%, limit 20%.");
+  // Edges: exactly the limit is allowed; just over it never prints as the limit; missing data shows before the count is full.
+  assert.match(face({ ...big, noData: 15 }), /^Enough coins/); assert.match(face({ ...big, graded: 799, noData: 200 }), /missing: 20\.1%, limit 20%/);
+  assert.match(face({ noData: 9 }), /^Not for real money yet\. 12 of 50 .* missing: 43%, limit 20%\.$/);
+  assert.match(face({ ...big, noData: undefined }), /^Not for real money yet\..*Share of missing results not read\.$/);
+  assert.equal(face({ graded: 0, hit5m: 0, doubled: 0, rugged: 0, dead: 0, noData: 0 }), "Not for real money yet. 0 of 50 coins graded.");
+  // Waiting, failed, empty and old replies each have their own words.
+  assert.deepEqual([cryptoRecordFace({ state: "loading" }), cryptoRecordFace({ state: "failed" }), cryptoRecordFace({ state: "ok", counts: null })], ["Not for real money. The record is still being read.", "Not for real money. Record not read: the request failed.", "Not for real money. Record not read: the reply held no count."]);
+  assert.match(cryptoRecordFace({ state: "ok", counts: r, stale: true }), /1 reached \$5M\. Not current: the last refresh failed\.$/);
+  for (const l of [face({}), face({ ...big, noData: 5 }), face({ ...big, noData: 30 }), ...CRYPTO_RECORD_METHOD]) assert.doesNotMatch(l, HOUSE, l);
+  // The rule book's numbers, not typed ones.
+  assert.ok(CRYPTO_RECORD_METHOD[0].includes(`until ${CRYPTO_RULES.grading.minSample} different coins have been graded with ${CRYPTO_RULES.grading.maxNoDataShare * 100}% or less`));
+  assert.doesNotMatch(read("shared/cryptoRecordWords.ts").replace(/^\/\/.*$/gm, ""), /\b50\b|\b20%|\b0\.2\b/);
   const c = read("client/src/components/CryptoPanel.tsx");
-  assert.doesNotMatch(c, /TrackingBanner|Record so far|Tracking mode\./);
-  assert.match(c, /<CardDetails id="crypto-brief"[^\n]*lines=\{cryptoRecordLines\(/);
+  assert.ok(c.indexOf('data-testid="crypto-record-face"') > 0 && c.indexOf('data-testid="crypto-record-face"') < c.indexOf('<CardDetails id="crypto-brief"'), "on the face, above the Details");
+  assert.match(c, /state: sigQ\.isError \? "failed" : "loading"/);
   const l = read("client/src/components/LevelRecordCard.tsx");
   assert.ok(l.indexOf('data-testid="level-record-method"') > l.indexOf("{open && ("), "the method line is inside the Details");
 });
@@ -110,6 +123,10 @@ test("E2: Edge Lab's two sets come from the shared builder, each with its chip; 
   const face = (s: (typeof m.sets)[number]) => [s.title, ...s.levels.flatMap((l) => [l.name, l.value]), s.step ?? "", s.state === "ok" ? "" : `Not read: ${s.note}`].join(" ");
   assert.ok(wordCount(["S&P 500 levels", ...m.sets.map(face)].join(" ")) <= 40);
   for (const s of buildAlphaMarket({ state: none, today: none, week: map({ sameAsNearest: true }), record: none }).sets) { assert.equal(s.step, null); assert.ok(s.note); }
+  // A read that is not current says so on the tile, not only in the chip.
+  const old = buildAlphaMarket({ state: none, today: map({ dataState: "stale", reason: "the last refresh failed" }), week: map({}), record: none }).sets[0];
+  assert.deepEqual([old.state, old.note], ["ok", "not current: the last refresh failed"]);
+  assert.match(ui, /\{set\.note && <p [^\n]*-not-current`\}/); assert.ok(ui.indexOf("-not-current`") < ui.indexOf("-note`"), "in the tile that has levels");
   // The Models store does save the week's levels, which the old sentence denied.
   assert.doesNotMatch(read("shared/alphaMarket.ts"), /not saved/); assert.match(WEEK_RECORD, /saved once for each week.*graded when the week has ended/); assert.doesNotMatch(WEEK_RECORD, HOUSE);
   const at = etWallToEpochMs("2026-12-28", 10 * 60);

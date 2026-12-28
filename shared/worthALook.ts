@@ -75,9 +75,10 @@ export const LOOK_FACE_ROWS = 8;
 /** What the list is, on the card. */
 export const LOOK_NOTE = "One row a contract: large that day, volume rising again and again, or flagged earlier. Not a signal.";
 /** The one line the list is folded behind (owner, Nov 30, 2026: a list without a good record says its record first). This
- *  list also holds repeat-volume and followed contracts, and no store grades it as one list, so it has no count to give. */
-export const LOOK_RECORD = "This list has no counted record yet. The Whale results above cover its large contracts only.";
-/** The one hand count there is, with the list and the dates it was for. It was never a count of this list. */
+ *  list also holds repeat-volume and followed contracts, and no store grades it as one list, so it has no count of its own; the one
+ *  count there is comes with whose it was and its date. */
+export const LOOK_RECORD = "No record of its own yet. Its large contracts, counted Nov 24, 2026: 1 of 5 ahead after costs.";
+/** The same count in full, for Details. */
 export const LOOK_EARLIER_COUNT = "An earlier count, on Nov 24, 2026, was of the day's largest contracts alone, all flagged on one day: 5 had closed (n=5) and 1 finished ahead after costs.";
 /** The limit of counting repeat volume from chain totals (R-W23). */
 export const REPEAT_LIMIT = "Equal sizes traded again and again cannot be seen in chain totals.";

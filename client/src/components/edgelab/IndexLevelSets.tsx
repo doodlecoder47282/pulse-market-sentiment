@@ -35,6 +35,7 @@ function SetTile({ set, chip, testId }: { set: AlphaLevelSet; chip: ReactNode; t
               </div>
             ))}
           </dl>
+          {set.note && <p className="mt-2 text-[13px] leading-snug text-amber-200" data-testid={`${testId}-not-current`}>{set.note.charAt(0).toUpperCase()}{set.note.slice(1)}.</p>}
           {set.step && <p className="mt-2 text-[13px] leading-snug text-foreground/90" data-testid={`${testId}-step`}>{set.step}</p>}
         </>
       ) : (

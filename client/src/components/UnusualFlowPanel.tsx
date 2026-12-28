@@ -120,7 +120,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 ];
 
 /** The sort in a word on the closed control (the list keeps the full wording). */
-const SORT_SHORT: Partial<Record<SortKey, string>> = { notional: "Notional", expiryAsc: "Nearest", expiryDesc: "Farthest", strikeAsc: "Strike", volume: "Volume", volOiRatio: "Times open", midPct: "% chg" };
+const SORT_SHORT: Partial<Record<SortKey, string>> = { notional: "Notional", expiryAsc: "Nearest", expiryDesc: "Farthest", strikeAsc: "Strike", volume: "Volume", volOiRatio: "Volume / open", midPct: "% chg" };
 
 const EXPIRY_SPANS: { value: ExpiryFilter; label: string; desc: string }[] = [
   { value: "0DTE",    label: "Today (0DTE)",       desc: "expires today" },
@@ -367,7 +367,7 @@ function BuildTable({ rows, onRowClick, symbol, spot }: {
             </th>
             <th className="px-1.5 py-1.5 text-right">Vol</th>
             <th className="px-1.5 py-1.5 text-right">OI</th>
-            <th className="px-1.5 py-1.5 text-right">Times open</th>
+            <th className="px-1.5 py-1.5 text-right">Volume / open</th>
             <th className="px-1.5 py-1.5">
               <MathTip content="Where the last trade sat against the quote at the read: at ask, at bid or between. One trade standing for the day, not a count.">Side</MathTip>
             </th>
@@ -624,7 +624,7 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
         <th className="px-2 py-1.5 text-right">OI</th>
         <th className="px-2 py-1.5 text-right">
           {clickable(
-            <MathTip content="Volume divided by open interest; 2x or more is flagged. Once the next morning's open interest is posted for a contract busy last session, its change is shown instead. New strike: no open interest before today.">Times open</MathTip>,
+            <MathTip content="Volume divided by open interest; 2x or more is flagged. Once the next morning's open interest is posted for a contract busy last session, its change is shown instead. New strike: no open interest before today.">Volume / open</MathTip>,
             "volOiRatio", "volOiRatio", "right", "sort-flow-voloi",
           )}
         </th>
@@ -814,7 +814,7 @@ function UnusualFlowModal({
                 <th className="px-2 py-1.5">Contract</th>
                 <th className="px-2 py-1.5">Side</th>
                 <th className="px-2 py-1.5 text-right">Vol</th>
-                <th className="px-2 py-1.5 text-right">Times open</th>
+                <th className="px-2 py-1.5 text-right">Volume / open</th>
                 <th className="px-2 py-1.5 text-right">Last</th>
                 <th className="px-2 py-1.5 text-right">Premium $</th>
               </tr>

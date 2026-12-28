@@ -554,20 +554,21 @@ function LookRowView({ row, max }: { row: Look; max: number }) {
 }
 
 /** The one list (master list S6), closed behind the line that gives its record (S7). `notes`: a scan that could not be
- *  read, said outside the fold, never folded into "none". */
-function WorthALook({ rows, notes, loading, unavailable, feeNote }: { rows: Look[]; notes: string[]; loading: boolean; unavailable: string | null; feeNote: boolean }) {
+ *  read, said outside the fold, never folded into "none". No count is shown
+ *  until all three lists have answered, and never a 0 for a list that was not read. */
+function WorthALook({ rows, notes, reading, unavailable, feeNote }: { rows: Look[]; notes: string[]; reading: boolean; unavailable: string | null; feeNote: boolean }) {
   const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
-  const max = Math.max(0, ...rows.map((r) => r.premium)), shown = all ? rows : rows.slice(0, LOOK_FACE_ROWS);
+  const max = Math.max(0, ...rows.map((r) => r.premium)), counted = !reading && (rows.length > 0 || !unavailable), shown = all ? rows : rows.slice(0, LOOK_FACE_ROWS);
   return (
-    <section data-testid="section-worth-a-look" className="space-y-2.5" data-count={rows.length}>
+    <section data-testid="section-worth-a-look" className="space-y-2.5" data-count={counted ? rows.length : ""}>
       <h4>
         <button type="button" onClick={() => setOpen((v) => !v)} data-ws-fold="" aria-expanded={open} aria-controls="look-body" data-testid="look-toggle"
           className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-border/50 bg-white/[0.03] px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] transition-colors hover:border-border hover:bg-white/[0.05]">
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               <span className="text-[15px] font-semibold text-foreground">Worth a look</span>
-              <span className="text-[13px] font-normal tabular-nums text-muted-foreground" data-testid="look-count" data-word-budget="data">{rows.length}</span>
+              <span className="text-[13px] font-normal tabular-nums text-muted-foreground" data-testid="look-count" data-word-budget="data">{counted ? rows.length : reading ? "reading" : "not read"}</span>
             </span>
             <span className="mt-0.5 block text-[13px] font-normal leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-record">{LOOK_RECORD}</span>
           </span>
@@ -577,7 +578,7 @@ function WorthALook({ rows, notes, loading, unavailable, feeNote }: { rows: Look
       {notes.map((n) => <p key={n} className="text-[13px] leading-snug text-amber-700 dark:text-amber-300" data-testid="look-source-note">{n}</p>)}
       {open && <div id="look-body" className="space-y-2.5" data-testid="look-body">
       <p className="text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-note">{LOOK_NOTE}</p>
-      {loading ? (
+      {reading && rows.length === 0 ? (
         <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
       ) : rows.length === 0 && unavailable ? (
         <p className="py-2 text-[14px] leading-snug text-foreground/90" data-testid="look-unavailable">{unavailable}</p>
@@ -989,8 +990,8 @@ export default function WhaleFlowPanel() {
         {/* ── WORTH A LOOK: one list in place of fresh whales, repeat-volume clusters and tracking (S6) ── */}
         <IsoContext.Provider value={iso}>
           <IsolatedNote row={isoRow ? { symbol: isoRow.symbol, type: isoRow.type, strike: isoRow.strike, expiry: isoRow.expiry } : null} onClear={() => setIsoOcc(null)} testId="whale-flow-isolated" />
-          <WorthALook rows={lookRows} notes={lookNotes} loading={previewQuery.isLoading && uoaQuery.isLoading && activeQuery.isLoading}
-            unavailable={previewQuery.isError || whaleState === "unavailable" ? `Not read: the whale scan is unavailable${whaleWhy ? ` (${whaleWhy})` : ""}. An empty list here is not "none".` : null}
+          <WorthALook rows={lookRows} notes={lookNotes} reading={previewQuery.isLoading || uoaQuery.isLoading || activeQuery.isLoading}
+            unavailable={previewQuery.isError || whaleState === "unavailable" ? `Not read: the whale scan is unavailable${whaleWhy ? ` (${whaleWhy})` : ""}. An empty list here is not "none".` : lookNotes.length ? `Not all of the scans were read. An empty list here is not "none".` : null}
             feeNote={trackingPositions.some((p) => isIndexFeeReason(p.score?.reason))} />
         </IsoContext.Provider>
 

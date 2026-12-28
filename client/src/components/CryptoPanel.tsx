@@ -28,7 +28,7 @@ import type { DerivsSnapshot, DerivsRow } from "@shared/cryptoFunding";
 import type { Gate, GateSummary, HolderStress } from "@shared/cryptoAutopsy";
 import QuickDetails from "@/components/QuickDetails";
 import CardDetails from "@/components/CardDetails";
-import { cryptoRecordLines, cryptoTrackingChip } from "@shared/cryptoRecordWords";
+import { CRYPTO_RECORD_METHOD, cryptoRecordFace, type CryptoRecordRead } from "@shared/cryptoRecordWords";
 import type { LaunchEvidence } from "@shared/cryptoLaunch";
 import { apiJson } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -490,14 +490,13 @@ function MajorsStrip({ majors, loaded }: { majors: MajorsSnapshot | null; loaded
 
 // ─── desk brief: the one-glance read for someone with no time ────────────
 
-function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
-  feed?: FeedResp; feedError?: boolean; health?: HealthResp; sig?: SignalsResp;
+function DeskBrief({ feed, feedError, health, record, desk, enters, watches, onPick }: {
+  feed?: FeedResp; feedError?: boolean; health?: HealthResp; record: CryptoRecordRead; desk: StepDesk | null;
   enters: Candidate[]; watches: Candidate[]; onPick: (c: Candidate) => void;
 }) {
   const engines = (health?.engines ?? []).filter((e) => e.name !== "watchdog");
   const notOk = engines.filter((e) => e.status !== "ok");
   const picks = [...enters, ...[...watches].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))].slice(0, 3);
-  const rec = sig?.stats.enterCoins;
   const headline = !feed ? (feedError ? "Desk feed unavailable: the server did not answer" : "Reading the desk…")
     : feed.trackedCount === 0 ? "No pools scanned yet: the scanner is warming up"
     : enters.length > 0 ? `${enters.length} coin${enters.length === 1 ? "" : "s"} clear${enters.length === 1 ? "s" : ""} every ENTER rule right now`
@@ -513,10 +512,11 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
             {feed ? `${feed.trackedCount} pools tracked · read ${feed.asOf ? etTimeLabel(feed.asOf) : "time unknown"}` : feedError ? "no read" : "warming up"}
             {notOk.length > 0 ? ` · ${notOk.map((e) => `${e.name} ${e.status}`).join(", ")}` : engines.length > 0 ? " · all agents running" : ""}
           </p>
-          <p className="mt-1.5"><span className="inline-flex min-h-[24px] items-center rounded-full border border-amber-500/35 bg-amber-500/[0.07] px-2.5 text-[12px] tabular-nums text-amber-200" data-testid="crypto-tracking-chip">{cryptoTrackingChip(rec ?? null)}</span></p>
         </div>
         <AgentStrip health={health} />
       </div>
+      {/* The warning and the losses stay on the face; only the method is behind Details (review of December 28, 2026). */}
+      <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2 text-[13px] leading-snug tabular-nums text-amber-200" data-testid="crypto-record-face">{cryptoRecordFace(record)}</p>
       {picks.length > 0 && (
         <ul className="mt-3 grid gap-2 sm:grid-cols-3" data-testid="crypto-brief-picks">
           {picks.map((c) => (
@@ -529,15 +529,15 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
                 <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
                   cap {capText(c)} · liq {c.liquidityUsd != null ? fmtUsd(c.liquidityUsd) : "n/a"}
                 </div>
-                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">First: {firstToSee(c, sig?.desk ?? null, feed?.asOf ?? Date.now())}</div>
+                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">First: {firstToSee(c, desk, feed?.asOf ?? Date.now())}</div>
               </button>
               <CoinLinks chain={c.chain} mint={c.tokenAddress} symbol={c.symbol} />
             </li>
           ))}
         </ul>
       )}
-      {/* The record and the tracking rule, behind Details (owner review, December 20, 2026, R-X3); the chip above keeps the state in view. */}
-      <CardDetails id="crypto-brief" className="mt-3" lines={cryptoRecordLines(rec ?? null, CRYPTO_RULES.universe.targetMcapUsd)} />
+      {/* How the record is kept, behind Details (owner review, December 20, 2026, R-X3). */}
+      <CardDetails id="crypto-brief" className="mt-3" lines={[...CRYPTO_RECORD_METHOD]} />
     </div>
   );
 }
@@ -592,7 +592,8 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
         <h2 className="text-lg font-semibold tracking-tight text-foreground">New coins</h2>
         <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now.</p>
       </div>
-      <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data} sig={sigQ.data} enters={enters} watches={watches}
+      <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data}
+        record={sigQ.data ? { state: "ok", counts: sigQ.data.stats.enterCoins ?? null, stale: sigQ.isError } : { state: sigQ.isError ? "failed" : "loading" }} desk={sigQ.data?.desk ?? null} enters={enters} watches={watches}
         onPick={(c) => {
           setView("feed"); setExpanded(`${c.chain}:${c.pairAddress}`);
           setTimeout(() => document.getElementById(`crypto-card-${c.chain}-${c.pairAddress}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
