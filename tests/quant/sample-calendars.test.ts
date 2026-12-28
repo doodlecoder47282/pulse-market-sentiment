@@ -85,7 +85,8 @@ test("sample: every fixture row and source is marked as a sample where it shows"
     assert.match(String(st.reason), /sample fixture/, id);
   }
   // The Trade Desk "Scheduled releases today" row (eventsOnEtDate): each sample release says so.
-  const today = eventsOnEtDate(news.calendar, "2026-12-21");
+  // GDP day: the ranking is by release type (V28), and Monday's fixture row is not one the playbook lists.
+  const today = eventsOnEtDate(news.calendar, "2026-12-22");
   assert.ok(today.length > 0);
   for (const ev of today) assert.match(ev.label, /\(sample\)$/, ev.label);
   // A live row (no sample flag) is unchanged.
@@ -170,8 +171,9 @@ test("sample: today has releases, and the playbook note is never the 'not known'
     if (!isTradingDay(d)) continue;
     const at = Date.parse(`${d}T15:30:00Z`);
     const news = await asSample(at, () => buildNewsSnapshot());
-    const today = eventsOnEtDate(news.calendar, etDate(at));
-    assert.ok(today.length > 0, `${d}: no HIGH release today`);
+    // Importance comes from the release type (V28), so an ordinary day has releases but may have none at HIGH; the
+    // playbook then lists none, and the note stays off because every calendar was read.
+    assert.ok(news.calendar.some((e) => e.sample === true && etDate(e.when * 1000) === d), `${d}: no release today`);
     assert.equal(releaseCalendarNote(news.sources), null, d);
     if (d > "2027-01-15") d = addDays(d, 9); // a spot check every ten days past the first weeks
   }

@@ -25,7 +25,8 @@ test("eventReactions: event-session move, gap, range and next day from daily bar
   assert.equal(fomc.closeMovePct, Math.round((-50 / 7100) * 1e4) / 1e4);
   assert.equal(rows.find((r) => r.date === "2026-08-07")!.state, "no_bar");
   assert.equal(rows.find((r) => r.date === "2026-12-09")!.state, "future");
-  assert.equal(rows[0].date, "2026-12-23", "newest first");
+  assert.equal(rows[0].date, MACRO_EVENTS.at(-1)!.date, "newest first");
+  assert.equal(rows[0].state, "future");
 });
 
 test("summarizeReactions counts only priced events; coverage note names what is not loaded", () => {
@@ -35,7 +36,7 @@ test("summarizeReactions counts only priced events; coverage note names what is 
   assert.equal(nfp.up, 1);
   assert.equal(nfp.largestClosePct?.date, "2026-09-04");
   assert.match(MACRO_COVERAGE.CPI, /November 2026 onward/);
-  assert.equal(MACRO_EVENTS.filter((e) => e.name === "NFP").length, 12);
+  assert.equal(MACRO_EVENTS.filter((e) => e.name === "NFP" && e.date < "2027").length, 12);
 });
 
 test("daily bars dated by their noon: a midnight-UTC or 05:00-UTC bar start lands on the same ET date; last-event minutes reported", () => {

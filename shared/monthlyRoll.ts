@@ -7,13 +7,12 @@
 // the session the view projects: today until its close, then the next session (so on the Friday evening before an
 // expiry week the Month view already rolls, as the 0DTE view already reads Monday).
 
+import { monthlyExpirationDay } from "./opexDay";
 import { etDate, isTradingDay, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
 
-/** The third Friday of a month (YYYY-MM-DD). */
-export function thirdFridayIso(year: number, month0: number): string {
-  const first = new Date(Date.UTC(year, month0, 1, 12));
-  const offset = (5 - first.getUTCDay() + 7) % 7;
-  return new Date(Date.UTC(year, month0, 1 + offset + 14, 12)).toISOString().slice(0, 10);
+/** A month's monthly expiry: its third Friday, or the trading day before when that Friday is a holiday (June 17, 2027). */
+export function monthlyExpiryIso(year: number, month0: number): string {
+  return monthlyExpirationDay(new Date(Date.UTC(year, month0, 1, 12)).toISOString().slice(0, 10));
 }
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -24,8 +23,8 @@ export const MONTH_ROLL_DAYS = 7;
 /** The Month view's expiry on New York date `todayIso`, and the expiry it rolled past (null when it did not roll). */
 export function monthlyTarget(todayIso: string): { iso: string; rolledFrom: string | null } {
   const y = +todayIso.slice(0, 4), m0 = +todayIso.slice(5, 7) - 1;
-  const tf = thirdFridayIso(y, m0);
-  const next = thirdFridayIso(m0 === 11 ? y + 1 : y, (m0 + 1) % 12);
+  const tf = monthlyExpiryIso(y, m0);
+  const next = monthlyExpiryIso(m0 === 11 ? y + 1 : y, (m0 + 1) % 12);
   if (todayIso > tf) return { iso: next, rolledFrom: null };
   if (daysBetween(todayIso, tf) < MONTH_ROLL_DAYS) return { iso: next, rolledFrom: tf };
   return { iso: tf, rolledFrom: null };

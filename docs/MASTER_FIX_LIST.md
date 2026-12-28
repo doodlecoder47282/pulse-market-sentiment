@@ -1534,7 +1534,7 @@ Two thirds are "OTHER".
 | N1 | The Alpha run states direction, today's and the week's levels and the path, from the shared source, with its record. | OPEN |
 | N2 | "OTHER" hidden by default, or sorted better: 136 of 204. | DONE in code: uncategorised headlines are left out of the default view, with a one-click switch and no effect on search |
 | N3 | The event calendar (the most useful part) nearer the top. | OPEN |
-| N4 | Week-ahead buckets use Eastern dates; the first-Friday jobs chip uses the published dates. | OPEN |
+| N4 | Week-ahead buckets use Eastern dates; the first-Friday jobs chip uses the published dates. | DONE (Dec 27, 2026, feat/calendars-2027) |
 | N5 | Full live read, plan and scope check. | OPEN |
 
 ### 2.9 Edge Lab
@@ -1745,7 +1745,7 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V25 | Chart / navigation | The owner did not find the gamma map, the unusual-activity list or the off-exchange levels: they sit under the chart on the Chart tab. Make them findable: a link from Signals, or their own place. | One tap | OPEN, owner to say where |
 | V26 | Signals | Trim: 1,258 words, 3.6 screens after the sheet, VIX line, calendar and morning levels. Candidates: the live above/below columns behind a tap once the morning sheet is read first; the with-volume line; the plain read's second sentence. | Two screens | OPEN |
 | V27 | Signals | Offered to the owner, not yet asked for: paste a friend's morning levels and grade them by the same rule beside ours. | A count | Owner decision |
-| V28 | News | Nasdaq sends no importance, so every Nasdaq release is LOW and the News importance filter hides CPI and payrolls from it. Importance from the release family, labelled as ours. | Same filter | OPEN |
+| V28 | News | Nasdaq sends no importance, so every Nasdaq release is LOW and the News importance filter hides CPI and payrolls from it. Importance from the release family, labelled as ours. | Same filter | DONE (Dec 27, 2026, feat/calendars-2027) |
 
 Each tab follows the framework's nine steps: live read, plan, scope check, build, code review, acceptance
 check on the live site at computer and phone width, owner sign-off.

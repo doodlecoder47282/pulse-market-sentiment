@@ -10,21 +10,17 @@
 //      30 min) — releases the official calendars do not carry (ISM, claims,
 //      retail sales, sentiment). A Nasdaq row of a family the official
 //      calendar has on the same day is dropped.
-//   2) Synthetic US macro pattern — ESTIMATES by cadence rule, labeled
-//      "estimate" in every chip. A synthetic CPI/NFP (BLS) or PCE/GDP (BEA)
-//      chip is dropped whenever that official calendar was read, because the
-//      official schedule then says whether the release is this week.
-//      Patterns:
+//   2) Published dates (shared/releaseDates.ts): CPI, jobs report, PPI, PCE
+//      and GDP on the dates BLS and BEA list, used when that agency's live
+//      calendar was not read; the Federal Reserve's meetings always. Past the
+//      end of a list the source panel says the dates are not known.
+//   2b) ESTIMATES by cadence rule, labeled "estimate" in every chip, for
+//      releases the desk has no published list for, never on a holiday:
 //         · Jobless Claims        — every Thursday  8:30 ET
 //         · ISM Mfg PMI           — first business day  10:00 ET
 //         · ISM Services PMI      — third business day  10:00 ET
 //         · ADP Employment        — first Wednesday 8:15 ET
-//         · NFP                   — first Friday    8:30 ET
-//         · CPI / PPI             — mid-month (varies; placeholder ~10th–15th)
-//         · PCE                   — last business day of month 8:30 ET
-//         · GDP advance/2nd/3rd   — last week of month-after-quarter 8:30 ET
 //         · Retail Sales          — mid-month 8:30 ET (placeholder ~15th)
-//         · FOMC (curated 2026)   — exact dates pinned from FOMC schedule
 //   3) Earnings — Nasdaq earnings calendar filtered to MAG7 + a configurable
 //      "majors" watch list, mapped to the requested week.
 //
@@ -34,9 +30,11 @@
 // All times are stored as epoch seconds + a pre-formatted ET label.
 // ────────────────────────────────────────────────────────────────────────────
 
+import { etDate, isTradingDay } from "../shared/exchangeCalendar";
+import { BEA_MONTHLY, CPI_RELEASES, FED_DECISIONS, FED_MEETINGS, JOBS_REPORT, lastDate, listsEndedBefore, PPI_RELEASES, type PublishedDates } from "../shared/releaseDates";
 import { isUs } from "./sources/nasdaqClock";
 import { readBlsCalendar, readBeaCalendar, readNasdaqEcon } from "./sources/official";
-import { classifyRelease, familyOfEventName, type IcsEvent } from "./sources/parse";
+import { classifyRelease, familyOfEventName, importanceOfEventName, type IcsEvent } from "./sources/parse";
 import { isSampleEdition, sampleNasdaqJson, SAMPLE_FIXTURE } from "./sampleCalendars";
 
 const UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
@@ -103,7 +101,7 @@ export interface EconWeek {
 // If `mondayIso` is not provided, picks the upcoming Monday from "now".
 // ---------------------------------------------------------------------------
 export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
-  const monday = mondayIso ? new Date(`${mondayIso}T00:00:00Z`) : nextMonday(new Date());
+  const monday = mondayIso ? new Date(`${mondayIso}T00:00:00Z`) : nextMonday(new Date(`${etDate(Date.now())}T00:00:00Z`));
   const days: Date[] = [];
   for (let i = 0; i < 5; i++) {
     const d = new Date(monday);
@@ -141,6 +139,8 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
 
   // Synthetic macro pattern (never fails — pure date math), estimates only
   const synthetic = buildSyntheticMacro(days).map((c) => ({ ...c, ...syntheticLabel(c) }));
+  // The agencies' published dates, for an agency whose live calendar was not read
+  const published = publishedMacro(days.map(isoDay));
 
   // Curated FOMC schedule (exact dates)
   const fomc = buildFomcSchedule(days).map((c) => ({
@@ -149,7 +149,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
   }));
 
   // Official first; Nasdaq and estimates of an officially covered family drop.
-  const econ = mergeOfficialWeek(official, nasdaqEvents, synthetic, coveredFamilies);
+  const econ = mergeOfficialWeek(official, nasdaqEvents, [...published, ...synthetic], coveredFamilies);
 
   const st = (r: { state: string; value: unknown }): "ok" | "stale" | "failed" =>
     r.value == null ? "failed" : r.state === "stale" ? "stale" : "ok";
@@ -160,6 +160,9 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
     { name: "Cadence rule (estimate)", tier: "weak", state: "ok", note: "placeholders only for releases no official calendar covered" },
     { name: "Nasdaq earnings (unofficial API)", tier: "weak", state: earningsRes.ok ? "ok" : "failed" },
   ];
+  // A week past the end of a published list: what it would hold is not known, and the calendar says so.
+  const ended = listsEndedBefore(isoDay(friday)).filter((l) => l === FED_DECISIONS || (l.publisher === "BLS" ? !bls.value : !bea.value));
+  if (ended.length) sources.push({ name: `Published dates for ${ended.map((l) => l.name).join(", ")}`, tier: "computed", state: "partial", note: ended.map((l) => `${l.name}: not known after ${lastDate(l)}`).join("; ") });
   if (sample) for (const x of sources) if (x.name !== "Cadence rule (estimate)") x.name = `${x.name} (${SAMPLE_FIXTURE})`;
 
   // Merge with dedupe (official/Nasdaq/estimates → FOMC → earnings)
@@ -270,7 +273,7 @@ export function nasdaqChips(rows: Array<{ date: string; time: string; eventName:
     const t = tm ? `${tm[1].padStart(2, "0")}:${tm[2]}` : null;
     const when = isoToEpoch(`${row.date}T${t ?? "00:00"}:00`, "America/New_York");
     if (!Number.isFinite(when)) continue;
-    const importance: EconChip["importance"] = row.impact >= 3 ? "HIGH" : row.impact >= 2 ? "MED" : "LOW";
+    const importance = importanceOfEventName(row.eventName); // ours: Nasdaq sends none
     const label = t ? formatTimeLabel(when) : "time TBA";
     out.push({
       id: `nasdaq:${row.date}:${row.eventName}`,
@@ -282,21 +285,19 @@ export function nasdaqChips(rows: Array<{ date: string; time: string; eventName:
       timeLabel: label,
       source: "Nasdaq (unofficial API)",
       tier: "weak",
+      note: "importance set by Batcave from the release type",
       family: familyOfEventName(row.eventName),
     });
   }
   return out;
 }
 
-const SYNTHETIC_FAMILY: Record<string, string> = { nfp: "NFP", cpi: "CPI", pce: "PCE", gdp: "GDP" };
-
 function syntheticLabel(c: EconChip): Partial<EconChip> {
-  const fam = SYNTHETIC_FAMILY[c.id.split(":")[1] ?? ""] ?? null;
   return {
     source: "Cadence rule (estimate)",
     tier: "weak",
     estimated: true,
-    family: fam,
+    family: null,
     note: c.note ? `estimate · ${c.note}` : "estimate (cadence rule, not a published schedule)",
     longTitle: `${c.longTitle} · ESTIMATE (cadence rule)`,
   };
@@ -326,9 +327,38 @@ export function mergeOfficialWeek(official: EconChip[], nasdaq: EconChip[], synt
 // ---------------------------------------------------------------------------
 // Source 2: synthetic US macro cadence
 // ---------------------------------------------------------------------------
+/**
+ * CPI, the jobs report, PPI, PCE and GDP on the dates their agencies published (shared/releaseDates.ts). Shown when the
+ * agency's live calendar was not read; it replaced the cadence guesses, which put the jobs report on January 1, 2027.
+ */
+export function publishedMacro(isoDays: string[]): EconChip[] {
+  const rows: Array<{ list: PublishedDates; family: string; title: string; longTitle: string; importance: EconChip["importance"] }> = [
+    { list: JOBS_REPORT, family: "NFP", title: "NFP 8:30am", longTitle: "Jobs report (nonfarm payrolls, unemployment rate)", importance: "HIGH" },
+    { list: CPI_RELEASES, family: "CPI", title: "CPI 8:30am", longTitle: "Consumer Price Index", importance: "HIGH" },
+    { list: PPI_RELEASES, family: "PPI", title: "PPI 8:30am", longTitle: "Producer Price Index", importance: "MED" },
+    { list: BEA_MONTHLY, family: "PCE", title: "PCE 8:30am", longTitle: "Personal Income and Outlays (PCE)", importance: "HIGH" },
+    { list: BEA_MONTHLY, family: "GDP", title: "GDP 8:30am", longTitle: "Gross Domestic Product", importance: "HIGH" },
+  ];
+  const out: EconChip[] = [];
+  for (const r of rows) {
+    for (const iso of isoDays) {
+      if (!r.list.dates.includes(iso)) continue;
+      const when = makeEtEpoch(new Date(`${iso}T00:00:00Z`), 8, 30);
+      out.push({
+        id: `pub:${r.family.toLowerCase()}:${iso}`, kind: "ECON", title: r.title,
+        longTitle: `${r.longTitle} · 8:30 AM ET · ${r.list.publisher} schedule`,
+        importance: r.importance, when, timeLabel: formatTimeLabel(when),
+        source: `${r.list.publisher} schedule (copy read ${r.list.readOn})`, tier: "computed", family: r.family,
+      });
+    }
+  }
+  return out;
+}
+
 function buildSyntheticMacro(days: Date[]): EconChip[] {
   const out: EconChip[] = [];
   for (const d of days) {
+    if (!isTradingDay(isoDay(d))) continue; // no estimate is placed on a market holiday
     const dow = d.getUTCDay(); // 0..6
     const dom = d.getUTCDate();
 
@@ -341,20 +371,6 @@ function buildSyntheticMacro(days: Date[]): EconChip[] {
         title: "Jobless Claims 8:30am",
         longTitle: "Initial Jobless Claims · 8:30 AM ET",
         importance: "MED",
-        when,
-        timeLabel: formatTimeLabel(when),
-      });
-    }
-
-    // Friday 8:30 ET if it's the FIRST Friday of the month → NFP
-    if (dow === 5 && dom <= 7) {
-      const when = makeEtEpoch(d, 8, 30);
-      out.push({
-        id: `syn:nfp:${isoDay(d)}`,
-        kind: "ECON",
-        title: "NFP 8:30am",
-        longTitle: "Nonfarm Payrolls / Unemployment · 8:30 AM ET",
-        importance: "HIGH",
         when,
         timeLabel: formatTimeLabel(when),
       });
@@ -375,7 +391,7 @@ function buildSyntheticMacro(days: Date[]): EconChip[] {
     }
 
     // ISM Mfg PMI — first business day of month at 10:00 ET
-    if (isFirstBusinessDay(d)) {
+    if (isNthBusinessDay(d, 1)) {
       const when = makeEtEpoch(d, 10, 0);
       out.push({
         id: `syn:ism-mfg:${isoDay(d)}`,
@@ -397,57 +413,6 @@ function buildSyntheticMacro(days: Date[]): EconChip[] {
         title: "ISM Svc 10am",
         longTitle: "ISM Services PMI · 10:00 AM ET",
         importance: "MED",
-        when,
-        timeLabel: formatTimeLabel(when),
-      });
-    }
-
-    // CPI placeholder: 10th–14th of month, weekday only
-    if (dom >= 10 && dom <= 14 && dow >= 1 && dow <= 5) {
-      // Only emit on a Tuesday or Wednesday (most common BLS slot)
-      if (dow === 2 || dow === 3) {
-        const when = makeEtEpoch(d, 8, 30);
-        out.push({
-          id: `syn:cpi:${isoDay(d)}`,
-          kind: "ECON",
-          title: "CPI 8:30am",
-          longTitle: "Consumer Price Index · 8:30 AM ET",
-          importance: "HIGH",
-          when,
-          timeLabel: formatTimeLabel(when),
-          note: "tentative — confirm via BLS",
-        });
-      }
-    }
-
-    // PCE: last business day of the month at 8:30 ET
-    if (isLastBusinessDay(d)) {
-      const when = makeEtEpoch(d, 8, 30);
-      out.push({
-        id: `syn:pce:${isoDay(d)}`,
-        kind: "ECON",
-        title: "Core PCE 8:30am",
-        longTitle: "Core PCE Price Index · 8:30 AM ET",
-        importance: "HIGH",
-        when,
-        timeLabel: formatTimeLabel(when),
-        note: "tentative — confirm via BEA",
-      });
-    }
-
-    // GDP advance: last Thursday of month-after-quarter (Apr/Jul/Oct/Jan)
-    if (
-      dow === 4 &&
-      isLastNthWeekday(d, 4, 1) &&
-      [0, 3, 6, 9].includes(d.getUTCMonth())
-    ) {
-      const when = makeEtEpoch(d, 8, 30);
-      out.push({
-        id: `syn:gdp:${isoDay(d)}`,
-        kind: "ECON",
-        title: "GDP 8:30am",
-        longTitle: "GDP (advance/second/third) · 8:30 AM ET",
-        importance: "HIGH",
         when,
         timeLabel: formatTimeLabel(when),
       });
@@ -475,39 +440,39 @@ function buildSyntheticMacro(days: Date[]): EconChip[] {
 }
 
 // ---------------------------------------------------------------------------
-// Source 3: FOMC schedule (curated; refresh annually)
+// Source 3: FOMC schedule (shared/releaseDates.ts)
 // ---------------------------------------------------------------------------
-const FOMC_2026: string[] = [
-  // Decision days per federalreserve.gov FOMC calendar (verified Sep 2026).
-  // Old list had 11-04 and 12-16, which are not FOMC dates.
-  "2026-01-28",
-  "2026-03-18",
-  "2026-04-29",
-  "2026-06-17",
-  "2026-07-29",
-  "2026-09-16",
-  "2026-10-28",
-  "2026-12-09",
-];
-
 function buildFomcSchedule(days: Date[]): EconChip[] {
   const isoSet = new Set(days.map(isoDay));
   const out: EconChip[] = [];
-  for (const fomcIso of FOMC_2026) {
+  for (const m of FED_MEETINGS) {
+    const fomcIso = m.end;
     if (!isoSet.has(fomcIso)) continue;
     const d = new Date(`${fomcIso}T00:00:00Z`);
-    // Day 2 (release day) — 2pm rate decision + 2:30pm presser
-    const decision = makeEtEpoch(d, 14, 0);
-    out.push({
-      id: `fomc:decision:${fomcIso}`,
-      kind: "FOMC",
-      title: "FOMC 2pm",
-      longTitle: "FOMC Rate Decision · 2:00 PM ET (presser 2:30 PM)",
-      importance: "HIGH",
-      when: decision,
-      timeLabel: formatTimeLabel(decision),
-      note: "Powell presser 2:30pm",
-    });
+    if (m.decision) {
+      // Day 2 (release day): 2pm rate decision + 2:30pm press conference
+      const decision = makeEtEpoch(d, 14, 0);
+      out.push({
+        id: `fomc:decision:${fomcIso}`,
+        kind: "FOMC",
+        title: "FOMC 2pm",
+        longTitle: "FOMC Rate Decision · 2:00 PM ET (presser 2:30 PM)",
+        importance: "HIGH",
+        when: decision,
+        timeLabel: formatTimeLabel(decision),
+        note: "Press conference 2:30pm",
+      });
+    } else {
+      out.push({
+        id: `fomc:strategy:${fomcIso}`,
+        kind: "FOMC",
+        title: "FOMC strategy",
+        longTitle: "FOMC strategy meeting (no rate decision)",
+        importance: "MED",
+        when: makeEtEpoch(d, 9, 30),
+        timeLabel: "all day",
+      });
+    }
     // Day 1 (start) — flag the day before
     const day1 = new Date(d);
     day1.setUTCDate(d.getUTCDate() - 1);
@@ -698,7 +663,7 @@ function shortenEventTitle(name: string, time: string): string {
   if (lower.includes("consumer confidence")) return `Conf ${t}`;
   if (lower.includes("consumer sentiment") || lower.includes("michigan")) return `UoM ${t}`;
   if (lower.includes("fomc") && lower.includes("rate")) return `FOMC ${t}`;
-  if (lower.includes("powell") || lower.includes("fed chair")) return `Powell ${t}`;
+  if (lower.includes("powell") || lower.includes("fed chair")) return `Fed Chair ${t}`;
   // Default: first 12 chars + time
   const shortName = name.length > 14 ? name.slice(0, 12).replace(/[\s.,()\-]+$/, "") : name;
   return `${shortName} ${t}`;
@@ -708,58 +673,14 @@ function normalizeTitle(t: string): string {
   return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
-function isFirstBusinessDay(d: Date): boolean {
-  const dom = d.getUTCDate();
-  const dow = d.getUTCDay();
-  if (dow === 0 || dow === 6) return false;
-  if (dom <= 3 && (dow >= 1 && dow <= 5)) {
-    // Confirm previous days were weekend
-    for (let i = 1; i <= dom - 1; i++) {
-      const prev = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), i));
-      const pdow = prev.getUTCDay();
-      if (pdow !== 0 && pdow !== 6) return false;
-    }
-    return true;
-  }
-  return false;
-}
-
+/** The n-th trading day of its month (New Year's Day is not the first business day of January). */
 function isNthBusinessDay(d: Date, n: number): boolean {
+  if (!isTradingDay(isoDay(d))) return false;
   let count = 0;
   for (let i = 1; i <= d.getUTCDate(); i++) {
-    const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), i));
-    const dow = day.getUTCDay();
-    if (dow !== 0 && dow !== 6) count += 1;
-    if (i === d.getUTCDate()) return count === n;
+    if (isTradingDay(isoDay(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), i))))) count += 1;
   }
-  return false;
-}
-
-function isLastBusinessDay(d: Date): boolean {
-  const dow = d.getUTCDay();
-  if (dow === 0 || dow === 6) return false;
-  // Check if all subsequent days in this month are weekends
-  const monthEnd = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
-  for (let i = d.getUTCDate() + 1; i <= monthEnd.getUTCDate(); i++) {
-    const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), i));
-    const ndow = next.getUTCDay();
-    if (ndow !== 0 && ndow !== 6) return false;
-  }
-  return true;
-}
-
-function isLastNthWeekday(d: Date, weekday: number, n: number): boolean {
-  // Returns true if d is the n-th-from-last `weekday` (e.g. last Thursday) of its month
-  if (d.getUTCDay() !== weekday) return false;
-  let count = 0;
-  for (let i = d.getUTCDate(); i >= 1; i--) {
-    const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), i));
-    if (day.getUTCDay() === weekday) {
-      count += 1;
-      if (i === d.getUTCDate()) return count === n;
-    }
-  }
-  return false;
+  return count === n;
 }
 
 function isFirstWeekdayInDomRange(d: Date, lo: number, hi: number): boolean {
