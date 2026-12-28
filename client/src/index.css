@@ -1966,6 +1966,11 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(250 250 250 / 0.55); }
 :where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(243 244 246 / 0.55); }
 :where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(237 241 248 / 0.55); }
+:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/70 { color: rgb(243 244 246 / 0.75); }
+:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/70 { color: rgb(237 241 248 / 0.75); }
+:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/75 { color: rgb(243 244 246 / 0.8); }
+:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/75 { color: rgb(237 241 248 / 0.8); }
+:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/80 { color: rgb(243 244 246 / 0.85); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-green-300\/60 { color: rgb(154 242 186 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-green-400\/70 { color: rgb(91 225 140 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-indigo-400 { color: rgb(136 147 248 / var(--tw-text-opacity, 1)); }
@@ -1982,7 +1987,6 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-orange-500 { color: rgb(249 118 27 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-300\/70 { color: rgb(216 180 254 / 0.75); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400\/60 { color: rgb(206 159 253 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400\/80 { color: rgb(207 162 253 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-300\/60 { color: rgb(252 177 177 / 0.65); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/70 { color: rgb(250 145 145 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/80 { color: rgb(250 149 149 / 0.8); }

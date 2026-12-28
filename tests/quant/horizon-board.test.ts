@@ -5,7 +5,7 @@
 // "not read", the two formats, and the registry (shared/horizonBoard.ts, shared/shareChart.ts, server/horizonBoard.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { addDays, etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { buildGamePlan, planWallNames } from "../../shared/gamePlan";
 import { fixtureInputs } from "../../shared/gamePlanFixture";
@@ -468,12 +468,17 @@ test("a cluster line keeps its close-inside chance; one chop-or-cluster rule acr
   if (b.periods.cards.at(-1)!.read?.chop?.odds != null) assert.ok(last.lines.some((l) => /\d+% close inside$/.test(l.t)), last.lines.map((l) => l.t).join(" | "));
 });
 
-test("the scale pill's count always says \"more\" (fourth review of #382: \"Floor +5\" read as five points)", () => {
+test("the scale pill's count always says \"more\" (fourth review of #382: \"Floor +5\" read as five points)", async () => {
+  const { pillWords } = await import("../../shared/shareChart");
   const src = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");
-  const block = src.slice(src.indexOf("const namesOf = (g: Group"), src.indexOf("type Row = { id: string; y: number; price: string; name: string; kind:"));
-  assert.ok(block.length > 100);
-  assert.ok(!/` \+\$\{[^}]+\}`/.test(block), "a bare +n");
-  assert.equal((block.match(/ more`/g) ?? []).length >= 2, true);
+  assert.match(src, /return pillWords\(ns, /, "the picture's pills take their words from the one function");
+  const names = ["Floor", "Turning point", "Unusual-volume area", "Week pivot"];
+  let counted = 0;
+  for (let n = 1; n <= names.length; n++) for (let room = 3; room <= 60; room++) for (const now of [false, true]) {
+    const w = pillWords(names.slice(0, n), (t) => t.length <= room, now);
+    for (const t of [w.one, ...(w.two ?? [])]) for (const m of t.matchAll(/ ?\+\d+(.*)$/g)) { counted++; assert.match(m[1], /^ more/, `a bare +n: ${t}`); }
+  }
+  assert.ok(counted > 20);
 });
 
 test("the share picture's clip mark steps clear of the path ends and band labels, inside the plot (review of #382)", async () => {
@@ -586,6 +591,28 @@ test("the 16:9 picture draws the levels a finished day reached: in full, by name
   }
   assert.match(rows(`Reached Ceiling${plan}`, "No event", null, true).join(" "), /Reached Ceiling \((the plan's current levels|levels now)\)/, "with room it says which levels");
 });
+
+test("the picture itself: with every name in turn at the price, on a line and off the scale, no pill passes the panel in either format", async () => {
+  const { registerHooks } = await import("node:module");
+  const hooks = registerHooks({ resolve: (spec, ctx, next) => (spec === "@/lib/queryClient" ? { url: "data:text/javascript,export const apiRequest = null, queryClient = null, isNativeApp = () => false;", shortCircuit: true } : next(spec, ctx)) });
+  const { drawShareCard } = await import("../../client/src/lib/shareCardImage");
+  hooks.deregister();
+  const board = buildHorizonBoard(inputs("daily"));
+  if (process.env.SHARE_SPEC_OUT) writeFileSync(process.env.SHARE_SPEC_OUT, JSON.stringify({ card: horizonImageSpec(board, "card"), full: horizonImageSpec(board, "full") }));
+  for (const format of ["card", "full"] as const) {
+    const spec = horizonImageSpec(board, format), c = spec.chart!;
+    for (const name of SHARE_LEVEL_NAMES) {
+      const L = (price: number, n = name): ShareLevel => ({ name: n, price, tone: "plain", style: "solid" });
+      const span = c.yMax - c.yMin;
+      const s = { ...spec, chart: { ...c, levels: [L(c.spot), L(c.spot, "Week pivot"), L(c.spot + span * 0.2), L(c.spot - span * 0.2)], offScale: [L(c.yMax + 50), L(c.yMax + 60, "Hold line"), L(c.yMin - 50)] } };
+      const { chart } = drawShareCard(s, interDoc());
+      assert.ok(chart!.labels.length >= 4, `${format}: ${name}`);
+      for (const b of chart!.labels) assert.ok(b.x + b.w <= chart!.panelRight - 4, `${format}: "${b.text}" ends at ${Math.round(b.x + b.w)}, the panel at ${chart!.panelRight}`);
+    }
+  }
+});
+import { SHARE_LEVEL_NAMES, interDoc } from "./helpers-share-names";
+import type { ShareLevel } from "../../shared/shareChart";
 
 test("a clip mark keeps clear of the horizon label, and the price lines hold digits of one width", () => {
   const src = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");

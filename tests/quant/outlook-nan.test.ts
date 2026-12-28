@@ -24,8 +24,8 @@ test("server: expected move is null without a positive spot; no language model w
   assert.ok(!/@anthropic-ai\/sdk|from "openai"|ANTHROPIC_API_KEY|OPENAI_API_KEY/.test(s));
 });
 
-test("client: the scenario card prints n/a for a null or non-finite target instead of calling toFixed on it", () => {
+test("client: the scenario weights are gone with the tone's own direction (R-C18), and no price is formatted unguarded", () => {
   const c = src("client/src/components/TickerOutlookCard.tsx");
-  assert.match(c, /s\.targetPct != null && Number\.isFinite\(s\.targetPct\) \? `\$\{s\.targetPct >= 0 \? "\+" : ""\}\$\{s\.targetPct\.toFixed\(2\)\}%` : "n\/a"/);
-  assert.ok(!/\n\s*\{s\.targetPct\.toFixed\(2\)\}%/.test(c), "no bare toFixed on the scenario target");
+  assert.ok(!/ScenarioBar|v\.scenarios|targetPct\.toFixed/.test(c), "weights that followed the tone read as a second call");
+  assert.match(c, /const fmtRatio = \(n: number \| null \| undefined\): string => \(n == null \|\| !Number\.isFinite\(n\) \? "not read" : n\.toFixed\(2\)\);/);
 });

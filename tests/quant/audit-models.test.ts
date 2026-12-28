@@ -16,7 +16,7 @@ test("VIX day-over-day is read in VIX points, not as a daily sigma in percent", 
   const m = read("server/models.ts");
   assert.match(m, /if \(vixDeltaPts != null && Math\.abs\(vixDeltaPts\) >= 1\.0\) \{\s*dodLabel = vixDeltaPts > 0 \? "Vol Bid Up" : "Vol Offered";/);
   assert.match(read("server/mmMatrix.ts"), /vixDelta: a\.termStructureDoD\?\.vixDeltaPts \?\? null,/);
-  assert.match(read("client/src/components/ModelsPanel.tsx"), /1D σ \(from VIX\)/);
+  assert.match(read("client/src/components/ModelsPanel.tsx"), /title="The VIX turned into a one-day move, in percent; not read from an option chain">One-day move from the VIX:/);
 });
 
 test("states: models session is live only in the session and never on a last-session chain; Heatseeker and Thermal carry lastSession; a missing VIX is no magnitude, not zero", () => {

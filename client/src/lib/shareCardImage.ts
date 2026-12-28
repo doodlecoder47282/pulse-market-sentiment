@@ -20,7 +20,7 @@
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
 import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard, StripLine } from "@shared/shareChart";
-import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, placeClipMark, scaleGroups, shortLevelNames, type ScaleGroup } from "@shared/shareChart";
+import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, pillWords, placeClipMark, scaleGroups, shortLevelNames, type ScaleGroup } from "@shared/shareChart";
 import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
 import { handOverImage, releaseCanvas, toBlob, type ShareOutcome } from "@/lib/imageHandOff";
@@ -37,7 +37,7 @@ const toneColor = (t: CardTone | undefined, fallback = C.text) => (t === "call" 
 const levelColor = (l: ShareLevel) => (l.tone === "call" ? C.call : l.tone === "put" ? C.put : l.tone === "hold" ? "#e5e7eb" : l.tone === "pain" ? "#c4b5fd" : l.tone === "pivot" ? "#9aa3b2" : "#cbd5e1");
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
 
-export interface ChartCheck { /** The clip marks' boxes and the path and band labels' boxes (layout px): never intersecting. */ clipBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; tagBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; candles: number; bands: number[]; plotRight: number; /** Each band label drawn and its baseline y (smaller is higher). */ bandTags: Array<{ coverage: number; y: number }>; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
+export interface ChartCheck { /** The clip marks' boxes and the path and band labels' boxes (layout px): never intersecting. */ clipBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; tagBoxes: Array<{ x: number; y: number; w: number; h: number; text: string }>; candles: number; bands: number[]; plotRight: number; /** The chart panel's right edge: no pill's box passes it. */ panelRight: number; /** Each band label drawn and its baseline y (smaller is higher). */ bandTags: Array<{ coverage: number; y: number }>; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
 /** A line of text drawn inside a rail or strip panel: where its box ends and where the panel ends (layout px). */
 export interface PanelFit { panel: string; text: string; bottom: number; panelBottom: number }
 export interface ShareImage { canvas: HTMLCanvasElement; texts: Array<{ text: string; px: number }>; width: number; height: number; file: string; chart: ChartCheck | null; fits: PanelFit[] }
@@ -285,49 +285,53 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // Levels at the price itself are named on the "Now" pill (third review of #382: hold line, floor and price at one
   // price drew three stacked pills).
   const atNow = c.levels.filter((l) => Math.abs(l.price - c.spot) <= 1).sort((a, b) => rankOf(a) - rankOf(b));
-  const groups = scaleGroups(c.levels.filter((l) => !atNow.includes(l)), c.spot, yOf, RH + GAP, maxRows);
   const dateLess = (n: string) => n.replace(/ ([A-Z][a-z]{2} \d{1,2}), \d{4}$/, (_m, d) => (c.wallsIso && n.endsWith(fullDateOf(c.wallsIso)) ? "" : ` ${d}`));
-  const lower = (n: string) => (/^(Day|Week|Month) /.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
-  // The pill's names: the lead, then as many others as fit, then "+n" for the rest (always kept).
-  const namesOf = (g: Group, room: number): string => {
-    // A name said once: two readings of max pain a few points apart are one name on the pill.
-    const ns = [g.lead, ...g.members.filter((m) => m !== g.lead).sort((a, b) => rankOf(a) - rankOf(b))].map((m, j) => (j ? lower(dateLess(m.name)) : dateLess(m.name)))
-      .filter((n, j, all) => all.findIndex((q) => q.toLowerCase() === n.toLowerCase()) === j);
-    for (let k = ns.length; k >= 1; k--) {
-      const more = ns.length - k, t = `${ns.slice(0, k).join(", ")}${more ? ` +${more} more` : ""}`;
-      if (measure(p, t, fs) <= room) return t;
-    }
-    // A short name for the lead rather than a cut one (third review of #382: "Shelf bel… +2" reads "Shelf +2").
-    const more = ns.length > 1 ? ` +${ns.length - 1} more` : "";
-    return `${shortLevelNames(ns[0]).find((t) => measure(p, `${t}${more}`, fs) <= room) ?? shortLevelNames(ns[0]).slice(-1)[0]}${more}`;
+  // The pill's names, always inside the room beside it (shared/shareChart.ts pillWords): whole names first, then the
+  // name table's shorter forms, then the count on a line of its own. "Now" is measured in the bold it is drawn in.
+  const namesOf = (g: Group, room: number, now = false) => {
+    const ns = [g.lead, ...g.members.filter((m) => m !== g.lead).sort((a, b) => rankOf(a) - rankOf(b))].map((m) => dateLess(m.name));
+    return pillWords(ns, (t) => measure(p, t, fs, now ? 600 : 400) <= room, now);
   };
-  type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level" | "edge"; color: string };
   const nameRoom = (price: string) => X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18);
+  // The levels at the price now come first: when their names need two lines, one fewer pill is drawn for the rest (its
+  // levels join a neighbour's count), so the picture says which level the price is on.
+  const nowName = atNow.length ? namesOf({ members: atNow, lead: atNow[0], y0: 0, y1: 0 }, nameRoom(px(c.spot)), true) : { one: "Now", two: null };
+  const groups = scaleGroups(c.levels.filter((l) => !atNow.includes(l)), c.spot, yOf, RH + GAP, Math.max(2, maxRows - (nowName.two ? 1 : 0)));
+  type Row = { id: string; y: number; price: string; name: { one: string; two: [string, string] | null }; kind: "now" | "level" | "edge"; color: string };
   // The most telling level leads (the hold line before max pain), then the nearest.
   const ups = c.offScale.filter((l) => l.price > c.yMax).sort((a, b) => rankOf(a) - rankOf(b) || a.price - b.price);
   const dns = c.offScale.filter((l) => l.price < c.yMin).sort((a, b) => rankOf(a) - rankOf(b) || b.price - a.price);
   const edgeRow = (ls: ShareLevel[], dir: 1 | -1): Row[] => (ls.length ? [{ id: dir > 0 ? "up" : "dn", y: dir > 0 ? top : B, price: `${dir > 0 ? "↑" : "↓"} ${px(ls[0].price)}`,
-    name: "", kind: "edge" as const, color: levelColor(ls[0]) }].map((r) => ({ ...r, name: namesOf({ members: ls, lead: ls[0], y0: 0, y1: 0 }, nameRoom(r.price)) })) : []);
+    name: { one: "", two: null }, kind: "edge" as const, color: levelColor(ls[0]) }].map((r) => ({ ...r, name: namesOf({ members: ls, lead: ls[0], y0: 0, y1: 0 }, nameRoom(r.price)) })) : []);
   const rows: Row[] = [
-    { id: "now", y: ys, price: px(c.spot), name: atNow.length ? `Now, ${namesOf({ members: atNow, lead: atNow[0], y0: 0, y1: 0 }, nameRoom(px(c.spot)) - measure(p, "Now, ", fs)).replace(/^./, (m) => m.toLowerCase())}` : "Now", kind: "now" as const, color: C.now },
+    { id: "now", y: ys, price: px(c.spot), name: nowName, kind: "now" as const, color: C.now },
     ...groups.map((g, j) => { const price = px(g.lead.price); return { id: `g${j}`, y: yOf(g.lead.price), price, name: namesOf(g, nameRoom(price)), kind: "level" as const, color: levelColor(g.lead) }; }),
     ...edgeRow(ups, 1), ...edgeRow(dns, -1),
   ].filter((r) => r.y >= top - 2 && r.y <= B + 2);
-  const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: RH })), top, B, GAP).map((q) => [q.id, q]));
+  // The pills' names may run beside the time axis on the 16:9 card (nothing else is drawn in that corner of the panel).
+  const foot = o.compact ? Y + H - 10 : B;
+  // Two lines only while the scale has the height for them; else the row farthest from the price goes back to one.
+  const RH2 = RH + fs + 3, hOf = (r: Row) => (r.name.two ? RH2 : RH);
+  for (const r of rows.filter((q) => q.name.two).sort((a, b) => Math.abs(b.y - ys) - Math.abs(a.y - ys))) {
+    if (rows.reduce((n, q) => n + hOf(q) + GAP, -GAP) <= foot - top) break;
+    r.name = { one: r.name.one, two: null };
+  }
+  const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: hOf(r) })), top, foot, GAP).map((q) => [q.id, q]));
   const labels: ChartCheck["labels"] = [];
   const pillYs: number[] = [];
   for (const r of rows) {
     const q = placed.get(r.id); if (!q) continue;
     const ly = q.labelY;
-    pillYs.push(ly);
+    const rh = hOf(r);
+    pillYs.push(ly); if (rh > RH) pillYs.push(ly - (rh - RH) / 2, ly + (rh - RH) / 2);
     if (r.kind !== "edge" && Math.abs(ly - r.y) > 1) { ctx.strokeStyle = r.color; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(R, r.y); ctx.lineTo(R + 6, ly); ctx.stroke(); ctx.globalAlpha = 1; }
     const pw = measure(p, r.price, fs, 600) + 12, x0 = R + 7;
     if (r.kind === "edge") { ctx.strokeStyle = r.color; ctx.lineWidth = 1.2; rr(ctx, x0, ly - RH / 2, pw, RH, 5); ctx.stroke(); }
     else { ctx.fillStyle = r.color; ctx.globalAlpha = r.kind === "now" ? 1 : 0.94; rr(ctx, x0, ly - RH / 2, pw, RH, 5); ctx.fill(); ctx.globalAlpha = 1; }
     text(p, r.price, x0 + 6, ly + fs * 0.36, fs, { weight: 600, color: r.kind === "edge" ? r.color : "#0b0e13" });
-    const nm = r.name;
-    text(p, nm, x0 + pw + 6, ly + fs * 0.36, fs, { color: r.kind === "now" ? C.text : "#aeb6c4", weight: r.kind === "now" ? 600 : 400 });
-    labels.push({ x: x0, y: ly - RH / 2, w: pw + 6 + measure(p, nm, fs), h: RH, text: `${r.price} ${nm}` });
+    const lines = r.name.two ?? [r.name.one], nameOpts = { color: r.kind === "now" ? C.text : "#aeb6c4", weight: r.kind === "now" ? 600 : 400 };
+    lines.forEach((nm, k) => text(p, nm, x0 + pw + 6, ly + fs * 0.36 + (k - (lines.length - 1) / 2) * (fs + 3), fs, nameOpts));
+    labels.push({ x: x0, y: ly - rh / 2, w: pw + 6 + Math.max(...lines.map((nm) => measure(p, nm, fs, nameOpts.weight))), h: rh, text: `${r.price} ${lines.join(" ")}` });
   }
   for (const t of c.ticks) {
     const y = yOf(t);
@@ -359,7 +363,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
   const wide = c.bands[0] ? { lo: c.bands[0].lo, hi: c.bands[0].hi } : c.stepBand ? { lo: Math.min(...c.stepBand.map((q) => q.lo)), hi: Math.max(...c.stepBand.map((q) => q.hi)) } : null;
   const bandShare = wide ? Math.round(((yOf(wide.lo) - yOf(wide.hi)) / (B - top)) * 1000) / 1000 : null;
-  return { clipBoxes, tagBoxes, candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, bandShare, bandTags, levelLines, labels };
+  return { clipBoxes, tagBoxes, candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, panelRight: X + W, bandShare, bandTags, levelLines, labels };
 }
 
 // ── The card ────────────────────────────────────────────────────────────────
@@ -403,7 +407,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   const bodyTop = ry + 16, bodyBot = keyY - F - 10;
   const railW = 320, gap = 12, chartW = W - 2 * P - railW - gap;
   let check: ChartCheck | null = null;
-  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 328, compact: true });
+  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 336, compact: true });
   else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, fit(p, s.chartNotRead ?? "Chart not read", F, chartW - 48), P + 24, bodyTop + 48, F, { color: C.put }); }
 
   // The rail: the trend (arrows, two to a line) and the close odds of the plan's levels; the priced ranges are the

@@ -57,6 +57,7 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   ...row("Chart", "Level banner", "month45", chip("GammaContextBanner.tsx", "gamma-banner-set-chip"), "shared/chartBannerWords.ts", [["call-side-above"], ["put-side-below"], ["net-zero"], ["max-pain"], ["max-pain-expiry"]]),
   ...row("Chart", "Lines on the chart", "month45", chip("GammaContextBanner.tsx", "gamma-banner-set-chip"), `${C}LightweightCandlestick.tsx`, [["call-side-above", "CHART_LEVEL_WORDS.callWall.label"], ["put-side-below", "CHART_LEVEL_WORDS.putWall.label"], ["net-zero", "CHART_LEVEL_WORDS.zeroGamma.label"]]),
   ...row("Chart", "Option levels by horizon", "horizon", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
+  ...row("Chart", "Option levels for a picked expiry", "pickedExpiry", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
   ...row("Chart", "Pivots and stacked levels", "month45", chip("TickerOutlookCard.tsx", "pivot-set-chip"), "shared/pivotNames.ts", [["call-side-above"], ["put-side-below"], ["net-zero"]]),
   ...row("Chart", "Pivots and stacked levels, tier", "month45", chip("TickerOutlookCard.tsx", "pivot-set-chip"), `${C}TickerOutlookCard.tsx`, [["stacked-readings"], ["paired-readings"]]),
   ...row("Chart", "Gamma map", "exposureMap", chip("TickerHeatmapCard.tsx", "ticker-heatmap-set-chip"), "shared/tickerHeatmap.ts", [["map-calming-above"], ["map-swing-below"], ["net-zero"]]),
@@ -90,6 +91,8 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   ...row("Regime", "Exposure map", "exposureMap", chip("ThermalHeatmap.tsx", "thermal-set-chip"), `${C}ThermalHeatmap.tsx`, [["map-calming-above", "up: MAP_UP"], ["map-swing-below", "down: MAP_DOWN"], ["net-zero", "turn: MAP_TURN"]]),
   ...row("Edge Lab", "Key levels", "month45", chip("edgelab/EdgeBriefing.tsx", "briefing-levels-set-chip"), `${C}edgelab/EdgeBriefing.tsx`, [["call-side-above"], ["put-side-below"], ["net-zero"]]),
   ...row("Edge Lab", "Gamma curve", "month45", chip("edgelab/GammaCurvePanel.tsx", "gamma-curve-set-chip"), `${C}edgelab/GammaCurvePanel.tsx`, [["net-zero"]]),
+  ...row("Outlook", "Option levels by horizon", "horizon", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
+  ...row("Outlook", "Option levels for a picked expiry", "pickedExpiry", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
   ...row("Outlook", "Expiries", "expiryMap", chip("outlook/OutlookCards.tsx", "outlook-expiries-set-chip"), `${C}outlook/OutlookCards.tsx`, [["max-pain-expiry"]]),
   ...(["net-calming-above", "net-calming-below", "net-zero", "pin-near-price", "strongest-calming", "strongest-swing"] as const).map((calc): LevelFace => ({
     tab: "Alerts", card: "Level alerts", file: "shared/levelAlertWords.ts", marker: `"${calc}"`, calc, set: "session", chip: null, noChip: "The picker names the levels and prints no number; a sent alert carries its own time.",

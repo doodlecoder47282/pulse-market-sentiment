@@ -85,8 +85,8 @@ test("the drawing: one stretched SVG, every word as ordinary text, a narrow and 
   const c = readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8");
   assert.match(c, /preserveAspectRatio="none"/);
   assert.doesNotMatch(c, /<text /);
-  assert.match(c, /className="range-narrow h-\[340px\]" tagRight/);
-  assert.match(c, /className="range-wide h-\[380px\]"/);
+  assert.match(c, /className=\{which === "narrow" \? "range-narrow" : "range-wide"\}/);
+  assert.match(c, /className=\{which === "narrow" \? "h-\[340px\]" : "h-\[380px\]"\} tagRight=\{which === "narrow"\}/);
   assert.match(c, /export const RANGE_BOX = \{ narrow: 340, wide: 380 \} as const;/);
   assert.doesNotMatch(c, /:has\(|has-\[/);
 });

@@ -1,43 +1,42 @@
 // TickerOutlookCard.tsx
 //
-// HERO single-name outlook card — appears at the bottom of the Chart tab when
-// a ticker is selected. Restructured for the overnight build:
+// The outlook for the chart's ticker in the approved layout (owner, V3 and V17): the verdict in one sentence, three
+// option levels over the expiries the reader picks, one bar for the priced range a month out, and the rest in Details.
 //
-//   1. HEADLINE (rule-based): huge verdict (BULL/BEAR/NEUTRAL) + confidence + edge type +
-//      a single plain-English thesis sentence (15-year-old reading level).
-//   2. CATALYSTS ROW: next earnings (date, days-out, EPS est, IV expected move
-//      if available), closest macro events (FOMC/CPI/NFP/OPEX). This is the
-//      first thing under the headline so users see what's coming.
-//   3. KEY LEVELS: target / invalidation / R:R / size. Size shows "none":
-//      there is no fitted win probability for single names, so no Kelly size
-//      (the old figure was |composite|/100 x 0.25 or an LLM's number).
-//   4. 60-DAY FORWARD PROJECTION: realized-vol cone chart (q10/q25/q50/q75/q90)
-//      with spot, target, and invalidation overlaid. Honest — not an ML model.
-//   5. SCENARIOS: bull/base/bear with heuristic weight bars (not calibrated).
-//   6. POSITIONING: gamma walls, GEX, IV skew, max pain.
-//   7. NEWS + SOCIAL: stacked side-by-side on desktop, stacked vertically on
-//      mobile. Tier badges. Click-through to source.
-//   8. PIVOT MAGNETS + TRIGGERS.
+//   - The verdict is the ticker's one direction call (useTickerLean.ts), the same answer the read card draws. This card
+//     makes no call of its own (owner review, December 20, 2026, R-C18: two cards on one ticker leaned different ways).
+//   - Details holds what the card used to lead with: the range by date on a price chart, the option figures, news and
+//     chatter with their tone and its record, pivots and stacked levels. Its read (/api/ticker-outlook) is asked only
+//     when Details is open.
+//   - Shown nowhere any more: the tone's own direction and score as a headline, "level that way", scenario weights that
+//     followed the tone, and a position size that was always "none".
 //
 // Locked rules: no localStorage, no emojis, peer-to-peer voice, no "scrape".
 // TanStack v5 object form + array query keys + apiRequest.
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { asOfToMs } from "@shared/asOfTime";
-import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
+import { levelCalcName } from "@shared/levelPlainName";
 import DefineLevel from "@/components/DefineLevel";
 import { useMemo, useState } from "react";
+import CardDetails from "@/components/CardDetails";
+import RangeBar from "@/components/RangeBar";
+import { useNow, useTickerLean } from "@/components/useTickerLean";
+import { headlineTone, oneCall, outlookFace, rangeBar, rangeBarLine, rangeBarWords, toneLine, toneRecordLine, RANGE_NOT_READ, type BarLevel, type CallKind } from "@shared/tickerOutlookFace";
+import { tickerSpelling } from "@shared/tickerFlow";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import RangeChart, { RANGE_BOX } from "@/components/RangeChart";
 import { buildRangeChart, pillGap } from "@shared/rangeChart";
 import { rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle, rangeWords } from "@shared/rangeByDate";
 import { etDate } from "@shared/exchangeCalendar";
+import { fullDate } from "@shared/fullDate";
+import { signedDollars } from "@shared/modelPlainWords";
 
 import AsOfNote from "@/components/AsOfNote";
 import { pivotName } from "@shared/pivotNames";
 import { leanRead, LEAN_HOW } from "@shared/leanRead";
-import LevelHorizons from "@/components/LevelHorizons";
+import LevelHorizons, { type ShownLevels } from "@/components/LevelHorizons";
 type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
 interface OutlookVerdict {
@@ -214,24 +213,6 @@ function srcCount(v: number | null | undefined): string {
   return v == null ? "not available" : String(v);
 }
 
-function dirGradient(d: Direction): string {
-  if (d === "BULL") return "from-emerald-500/30 via-emerald-500/10 to-transparent";
-  if (d === "BEAR") return "from-rose-500/30 via-rose-500/10 to-transparent";
-  return "from-amber-500/30 via-amber-500/10 to-transparent";
-}
-
-function dirText(d: Direction): string {
-  if (d === "BULL") return "text-emerald-300";
-  if (d === "BEAR") return "text-rose-300";
-  return "text-amber-300";
-}
-
-function dirBorder(d: Direction): string {
-  if (d === "BULL") return "border-emerald-500/50";
-  if (d === "BEAR") return "border-rose-500/50";
-  return "border-amber-500/50";
-}
-
 function tierBadge(tier: AlphaEvent["tier"]): string {
   if (tier === "TIER_1") return "bg-cyan-500/20 text-cyan-300 border-cyan-500/40";
   if (tier === "TIER_2") return "bg-violet-500/20 text-violet-300 border-violet-500/40";
@@ -257,65 +238,94 @@ function fmtMoney(n: number | null | undefined, decimals = 2): string {
   return n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
-function fmtGex(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return "—";
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `${(n / 1e3).toFixed(2)}K`;
-  return n.toFixed(0);
-}
-
-function plainEnglishThesis(v: OutlookVerdict, ticker: string, calendar: TickerCalendarResponse | undefined): string {
-  // One blunt sentence. "No lean" is not "sideways": it says the inputs do not point either way, nothing about
-  // what the price will do. The level the read stops holding at is below for an up lean and ABOVE for a down one.
-  const ern = calendar?.nextEarnings;
-  const ernNote = ern && ern.daysOut <= 7 ? ` Earnings in ${ern.daysOut}d (an event inside the horizon).` : "";
-  if (v.direction === "NEUTRAL") return `${ticker}: no lean either way.${ernNote}`;
-  const up = v.direction === "BULL";
-  const toward = v.targetPrice != null ? `, nearest mapped level that way ${fmtMoney(v.targetPrice)}` : "";
-  const other = v.invalidation != null ? `; the lean no longer holds ${up ? "below" : "above"} ${fmtMoney(v.invalidation)}` : "";
-  return `${ticker}: the inputs lean ${up ? "up" : "down"}${toward}${other}.${ernNote}`;
-}
+/** Puts for each call, to two places; "not read", never 0, when it was not. */
+const fmtRatio = (n: number | null | undefined): string => (n == null || !Number.isFinite(n) ? "not read" : n.toFixed(2));
 
 // ────────────────────── component ──────────────────────
 
-export default function TickerOutlookCard({ ticker }: { ticker: string }) {
-  const [expanded, setExpanded] = useState(true);
-  const enabled = !!ticker && ticker.trim().length > 0;
+const calUrl = (t: string) => `/api/ticker-calendar?symbol=${encodeURIComponent(t)}`;
+const projUrl = (t: string) => `/api/ticker-projection?symbol=${encodeURIComponent(t)}&days=60`;
+const useCalendar = (ticker: string) => useQuery<TickerCalendarResponse>({
+  queryKey: ["/api/ticker-calendar", ticker], queryFn: async () => (await apiRequest("GET", calUrl(ticker))).json(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000,
+});
+const useProjection = (ticker: string) => useQuery<TickerProjectionResponse>({
+  queryKey: ["/api/ticker-projection", ticker, 60], queryFn: async () => (await apiRequest("GET", projUrl(ticker))).json(), staleTime: 5 * 60_000, refetchInterval: 15 * 60_000,
+});
 
+const INK: Record<CallKind, { dot: string; edge: string }> = {
+  up: { dot: "bg-emerald-300", edge: "from-emerald-400/[0.10]" }, down: { dot: "bg-rose-300", edge: "from-rose-400/[0.10]" },
+  none: { dot: "bg-foreground/60", edge: "from-foreground/[0.05]" }, no_call: { dot: "border border-foreground/50", edge: "from-foreground/[0.03]" },
+  not_read: { dot: "border border-amber-300/70", edge: "from-amber-400/[0.05]" }, reading: { dot: "bg-foreground/30", edge: "from-foreground/[0.03]" },
+};
+
+export default function TickerOutlookCard({ ticker }: { ticker: string }) {
+  if (!ticker?.trim()) return null;
+  return <OutlookFaceCard ticker={ticker.trim()} />;
+}
+
+function OutlookFaceCard({ ticker }: { ticker: string }) {
+  const now = useNow(15_000);
+  const symbol = tickerSpelling(ticker) || ticker, name = symbol.replace(/^\$/, "");
+  const { lean, leanWhen } = useTickerLean(symbol, now);
+  const cal = useCalendar(ticker), proj = useProjection(ticker);
+  const [shown, setShown] = useState<ShownLevels | null>(null);
+  const call = oneCall({ name, lean: lean.data?.lean ?? null, when: leanWhen, loading: lean.isLoading });
+  const p = proj.data, spot = shown?.spot ?? p?.spot ?? null;
+  const levels: BarLevel[] = [
+    ...(shown?.below != null ? [{ key: "below" as const, name: levelCalcName("put-side-below"), price: shown.below }] : []),
+    ...(shown?.turn != null ? [{ key: "turn" as const, name: levelCalcName("net-zero"), price: shown.turn }] : []),
+    ...(shown?.above != null ? [{ key: "above" as const, name: levelCalcName("call-side-above"), price: shown.above }] : []),
+  ];
+  const bar = p?.bands?.length ? rangeBar({ spot, today: etDate(p.asOfTs ?? now), bands: p.bands, levels }) : null;
+  const face = outlookFace({ name, call, earnings: cal.data?.nextEarnings ?? null, rangeLine: bar ? rangeBarLine(bar.iso, p?.sigmaSource) : proj.isLoading ? "Reading the range." : RANGE_NOT_READ, levelWords: shown?.words });
+  const ink = INK[call.kind];
+  return (
+    <section
+      className={`rounded-2xl border border-border/60 bg-gradient-to-b ${ink.edge} to-transparent p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] sm:p-5`}
+      data-testid="card-ticker-outlook" data-call={call.kind} aria-label={`${name} outlook`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-muted-foreground">{face.title}{spot != null && <span className="ml-2 font-mono tabular-nums text-foreground/80">{rangeMoney(spot)}</span>}</span>
+        {face.event && <span className="rounded-full border border-amber-400/40 px-2.5 py-0.5 text-[12px] text-amber-200" data-testid="outlook-event">{face.event}</span>}
+      </div>
+      <h3 className="mt-2 flex items-start gap-2.5 text-[1.3rem] font-semibold leading-snug tracking-tight text-foreground sm:text-2xl" data-testid="text-headline-direction">
+        <span className={`mt-[0.5em] h-2.5 w-2.5 shrink-0 rounded-full ${ink.dot}`} aria-hidden="true" /><span className="min-w-0">{face.call.line}</span>
+      </h3>
+      {face.call.change && <p className="mt-1 pl-5 text-[14px] leading-snug text-muted-foreground" data-testid="outlook-call-change">{face.call.change}</p>}
+
+      <div className="mt-4"><LevelHorizons ticker={ticker} onShown={setShown} /></div>
+
+      <div className="mt-3 border-t border-border/40 pt-3" data-testid="outlook-range">
+        {face.rangeLine && <p className="mb-1 text-[13px] text-muted-foreground" data-testid="outlook-range-line">{face.rangeLine}</p>}
+        {bar && <RangeBar bar={bar} px={rangeMoney} label={rangeBarWords(bar, rangeMoney)} />}
+      </div>
+
+      <CardDetails id="ticker-outlook" className="mt-3" lines={[
+        call.line !== face.call.line ? call.line : null,
+        call.change && !face.call.change ? call.change : null,
+        "The direction call is one score for this ticker, the same on every card. What is behind it, what is against it and its record are in the read, below the chart.",
+        bar ? rangeBarWords(bar, rangeMoney) : null,
+        bar ? `Darker band: half of closes; ${rangeWords(p?.sigmaSource).ungraded}.` : null,
+      ]}>
+        <OutlookDetail ticker={ticker} />
+      </CardDetails>
+    </section>
+  );
+}
+
+/** Everything behind the tap. Mounted, and its news and option read asked for, only while Details is open. */
+function OutlookDetail({ ticker }: { ticker: string }) {
   const q = useQuery<TickerOutlookResponse>({
     queryKey: ["/api/ticker-outlook", ticker],
     queryFn: async () => {
       const r = await apiRequest("GET", `/api/ticker-outlook?symbol=${encodeURIComponent(ticker)}`);
       return r.json();
     },
-    enabled,
     staleTime: 90_000,
     refetchInterval: 120_000,
   });
 
-  const cal = useQuery<TickerCalendarResponse>({
-    queryKey: ["/api/ticker-calendar", ticker],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/ticker-calendar?symbol=${encodeURIComponent(ticker)}`);
-      return r.json();
-    },
-    enabled,
-    staleTime: 5 * 60_000,
-    refetchInterval: 10 * 60_000,
-  });
-
-  const proj = useQuery<TickerProjectionResponse>({
-    queryKey: ["/api/ticker-projection", ticker, 60],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/ticker-projection?symbol=${encodeURIComponent(ticker)}&days=60`);
-      return r.json();
-    },
-    enabled,
-    staleTime: 5 * 60_000,
-    refetchInterval: 15 * 60_000,
-  });
+  const cal = useCalendar(ticker), proj = useProjection(ticker);
 
   // IV expected move — lazy, only fires if there's an upcoming earnings
   const hasEarnings = !!cal.data?.nextEarnings;
@@ -327,7 +337,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       const r = await apiRequest("GET", `/api/earnings-iv?ticker=${encodeURIComponent(ticker)}${q}`);
       return r.json();
     },
-    enabled: enabled && hasEarnings,
+    enabled: hasEarnings,
     staleTime: 10 * 60_000,
   });
 
@@ -338,197 +348,54 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       .slice(0, 6);
   }, [q.data]);
 
-  // The range by date as the shared picture draws it (shared/rangeByDate.ts): the lean's two levels and the nearest
-  // pivot levels are the named lines.
+  // The range by date as the shared picture draws it (shared/rangeByDate.ts): the nearest pivot levels are the named lines.
   const rangePicture = useMemo(() => {
     const p = proj.data;
     if (!p?.bands?.length || !(p.spot > 0)) return null;
-    const vd = q.data?.verdict;
-    const named = [
-      // The lean's two levels, named by their side of the lean (a tag reading "that way" said nothing on its own).
-      ...(vd?.targetPrice != null ? [{ name: "nearest level with the lean", shortName: "with the lean", price: vd.targetPrice }] : []),
-      ...(vd?.invalidation != null ? [{ name: "level against the lean", shortName: "against the lean", price: vd.invalidation }] : []),
-      ...sortedPivots.map((l) => ({ name: pivotName(l.label, l.side), price: l.price })),
-    ];
+    const named = sortedPivots.map((l) => ({ name: pivotName(l.label, l.side), price: l.price }));
     const input = rangeByDateInput({ spot: p.spot, today: etDate(p.asOfTs ?? Date.now()), bands: p.bands, past: p.past ?? [], levels: named });
     const wide = buildRangeChart({ ...input, labelGap: pillGap(RANGE_BOX.wide) });
     const narrow = buildRangeChart({ ...input, narrow: true, labelGap: pillGap(RANGE_BOX.narrow, true) });
     return wide && narrow ? { wide, narrow } : null;
-  }, [proj.data, q.data, sortedPivots]);
+  }, [proj.data, sortedPivots]);
   const rangeEnd = proj.data?.bands?.length ? rangeEndLine(proj.data.bands, (n) => fmtMoney(n), proj.data.sigmaSource) : null;
   const words = rangeWords(proj.data?.sigmaSource);
 
-  if (!enabled) return null;
-
   const v = q.data?.verdict;
-  const dir: Direction = v?.direction ?? "NEUTRAL";
   const roll = q.data?.alpha.rollup;
-  const lr = v && roll ? leanRead({ ticker, composite: roll.composite, scored: roll.scored, headlines: roll.headlines ?? q.data?.alpha.news.events.length, newsRead: !(q.data!.alpha.news.events.length === 0 && q.data!.alpha.news.warnings.length > 0) }) : null;
+  const tone = v && roll ? leanRead({ ticker, composite: roll.composite, scored: roll.scored, headlines: roll.headlines ?? q.data?.alpha.news.events.length, newsRead: !(q.data!.alpha.news.events.length === 0 && q.data!.alpha.news.warnings.length > 0) }) : null;
+  // The server's notes that name a level by the tone's side are left out: the tone sets no side (R-C18).
+  const triggers = (v?.triggers ?? []).filter((t) => !/lean/i.test(t));
+  const ern = cal.data?.nextEarnings ?? null;
 
   return (
-    <div
-      className="mt-3 overflow-hidden rounded-xl border border-border/60 bg-card/60 shadow-lg"
-      data-testid="card-ticker-outlook"
-    >
-      {/* ────── HERO HEADLINE ────── */}
-      <button
-        onClick={() => setExpanded((x) => !x)}
-        className={`relative w-full bg-gradient-to-br ${dirGradient(dir)} p-4 text-left transition-colors hover:bg-opacity-90`}
-        data-testid="button-toggle-outlook" data-ws-fold="" aria-expanded={expanded}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="space-y-3 pt-1" data-testid="outlook-detail">
+          <AsOfNote asOf={q.data?.asOf} />
+          {/* What is coming: earnings, then the market-wide releases. */}
+          {(ern || (cal.data?.macro?.length ?? 0) > 0) && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                outlook
-              </span>
-              <span className="font-mono text-base font-bold text-foreground">{ticker}</span>
-              <AsOfNote asOf={q.data?.asOf} />
-              {q.data?.spot != null && (
-                <span className="font-mono text-xs text-muted-foreground">
-                  ${fmtMoney(q.data.spot)}
+              {ern && (
+                <span className={`rounded-md border px-2.5 py-1.5 text-[12px] ${importanceColor(ern.importance)}`} data-testid="catalyst-earnings">
+                  Earnings {fullDate(ern.date)}, {ern.timingLabel.toLowerCase()}, in {ern.daysOut} {ern.daysOut === 1 ? "day" : "days"}
+                  {ern.epsForecast != null && <> · {ern.epsForecast.toFixed(2)} a share expected{ern.numEstimates != null ? ` (n=${ern.numEstimates} estimates)` : ""}</>}
+                  {ivMove.data?.impliedMovePct != null && <span title={`The at-the-money straddle, ${ivMove.data.impliedMove?.toFixed(2) ?? "not read"} a share, expiry ${ivMove.data.expiry ? fullDate(ivMove.data.expiry) : "not read"}`}> · options price a move of ±{ivMove.data.impliedMovePct.toFixed(1)}%</span>}
                 </span>
               )}
-              {v && (
-                <span className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground" title="Every figure and sentence on this card comes from stated rules. No language model writes any of it.">
-                  stated rules
-                </span>
-              )}
+              {cal.data?.macro?.map((m) => (
+                <span key={m.date + m.label} className={`rounded-md border px-2 py-1 text-[12px] ${importanceColor(m.importance)}`} data-testid={`catalyst-macro-${m.label}`}>{m.label} {fullDate(m.date)}</span>
+              ))}
             </div>
-
-            {v && (
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                {/* "No read" is not "neutral" (owner review, Dec 20, 2026, R-C4): with no headline scored the score is
-                    exactly 0, which is missing data. The reason sits under the headline on this ticker. */}
-                <span
-                  className={`font-mono text-3xl font-black tracking-tight sm:text-4xl ${lr?.kind === "no_read" ? "text-muted-foreground" : dirText(dir)}`}
-                  data-testid="text-headline-direction" data-lean-kind={lr?.kind}
-                >
-                  {lr?.headline ?? v.direction}
-                </span>
-                {lr?.kind !== "no_read" && (
-                  <span className="font-mono text-2xl font-bold text-foreground" data-testid="text-headline-lean">
-                    lean {(q.data?.alpha.rollup.composite ?? 0) > 0 ? "+" : ""}{q.data?.alpha.rollup.composite ?? 0}
-                  </span>
-                )}
-                <span className="text-xs uppercase tracking-wider text-muted-foreground" title="Headline tone and chatter tone on a scale of -100 to 100. The 25 line is hand-set.">
-                  {lr?.kind === "no_read" ? "news and chatter tone" : "needs 25 either way · hand-set"}
-                </span>
-                {v.edgeType && v.edgeType !== "none" && (
-                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${dirBorder(dir)} ${dirText(dir)}`}>
-                    {v.edgeType === "informational" ? "Tier-1 headline" : v.edgeType === "behavioral" ? "unusual chatter volume" : v.edgeType}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {v && (
-              <p
-                className="mt-2 max-w-3xl text-sm font-medium leading-snug text-foreground/90"
-                data-testid="text-plain-thesis"
-              >
-                {lr && lr.kind !== "up" && lr.kind !== "down" ? lr.why : plainEnglishThesis(v, ticker, cal.data)}
-              </p>
-            )}
-          </div>
-
-          <span className="shrink-0 rounded border border-border/60 px-2 py-1 text-[11px] uppercase tracking-wider text-muted-foreground">
-            {expanded ? "hide" : "show"}
-          </span>
-        </div>
-
-        {/* CATALYSTS — earnings + macro in the hero */}
-        {(cal.data?.nextEarnings || (cal.data?.macro?.length ?? 0) > 0) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {cal.data?.nextEarnings && (
-              <div
-                className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px] ${importanceColor(cal.data.nextEarnings.importance)}`}
-                data-testid="catalyst-earnings"
-              >
-                <span className="font-mono font-bold uppercase tracking-wider">earnings</span>
-                <span className="text-foreground">
-                  {cal.data.nextEarnings.date} · {cal.data.nextEarnings.timingLabel}
-                </span>
-                <span className="font-mono">
-                  {cal.data.nextEarnings.daysOut}d out
-                </span>
-                {cal.data.nextEarnings.epsForecast != null && (
-                  <span className="font-mono text-foreground/70">
-                    EPS est ${cal.data.nextEarnings.epsForecast.toFixed(2)}
-                  </span>
-                )}
-                {ivMove.data?.impliedMovePct != null && (
-                  <span className="font-mono text-foreground/70" title={`ATM straddle $${ivMove.data.impliedMove?.toFixed(2) ?? "—"} per share, expiry ${ivMove.data.expiry ?? "—"}`}>
-                    · IV ±{ivMove.data.impliedMovePct.toFixed(1)}%
-                  </span>
-                )}
-              </div>
-            )}
-            {cal.data?.macro?.map((m) => (
-              <div
-                key={m.date + m.label}
-                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${importanceColor(m.importance)}`}
-                data-testid={`catalyst-macro-${m.label}`}
-              >
-                <span className="font-mono uppercase tracking-wider">{m.label}</span>
-                <span className="font-mono opacity-80">{m.daysOut}d</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </button>
-
-      {expanded && (
-        <div className="space-y-3 p-3 sm:p-4">
-          {v && (
+          )}
+          {tone && (
             <details className="max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-how">
-              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, its record, and why most tickers sit inside the line</summary>
-              {/* The record of this lean sits here too, word for word (R-X3): one tap away, off the face. */}
-              <div className="mt-1 space-y-1">{lr && <p>{lr.why}</p>}{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}
-                <p data-testid="text-lean-record">{q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}</p>
+              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]"><span data-testid="outlook-tone" data-lean-kind={tone.kind}>{toneLine(tone, ticker)}</span></summary>
+              {/* The record of this score sits here too, word for word (R-X3): one tap away, off the face. */}
+              <div className="mt-1 space-y-1">{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}
+                <p data-testid="text-lean-record">{q.data?.leanRecord?.sentence ? toneRecordLine(q.data.leanRecord.sentence) : "Tone record: could not be read just now."}</p>
                 {q.data?.leanRecord?.basis && <p>{q.data.leanRecord.basis}</p>}
               </div>
             </details>
           )}
-          {q.isLoading && !q.data && (
-            <div className="flex h-16 items-center justify-center text-xs text-muted-foreground">
-              building outlook…
-            </div>
-          )}
-          {q.isError && (
-            <div className="rounded border border-rose-500/40 bg-rose-500/5 p-2 text-xs text-rose-300">
-              Failed to build outlook for {ticker}. {(q.error as any)?.message ?? ""}
-            </div>
-          )}
-
-          {q.data && v && (
-            <>
-              {/* Key levels strip */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <KV label="spot" value={fmtMoney(q.data.spot)} />
-                <KV
-                  label="level that way"
-                  value={fmtMoney(v.targetPrice)}
-                  hint={
-                    v.expectedMovePct != null
-                      ? `${v.expectedMovePct >= 0 ? "+" : ""}${v.expectedMovePct.toFixed(2)}%`
-                      : undefined
-                  }
-                />
-                <KV
-                  label="level the other way"
-                  value={fmtMoney(v.invalidation)}
-                />
-                {/* No position size: single names have no fitted win
-                    probability, so a Kelly size cannot be computed honestly. */}
-                <KV
-                  label="size"
-                  value="none"
-                  hint="no fitted win prob"
-                  title={v.sizing?.reason ?? "No size: single-name outlooks have no fitted win probability."}
-                />
-              </div>
-
               {/* Range by date (R-C5): daily candles, the two bands ahead with dated marks, a line out to each named level */}
               <div className="rounded-lg border border-border/40 bg-muted/10 p-2 sm:p-3" data-testid="chart-range-by-date">
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
@@ -550,6 +417,9 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 {proj.data && rangePicture && (
                   <RangeChart chart={rangePicture.wide} narrow={rangePicture.narrow} px={rangeMoney} testId="chart-projection"
                     ariaLabel={`${ticker}: daily candles, then the range by date for the next ${proj.data.sessionsForward} sessions, with lines to ${rangePicture.wide.levels.length} named levels`} />
+                )}
+                {proj.data && rangePicture && !rangePicture.wide.levels.length && (
+                  <p className="text-[12px] text-muted-foreground" data-testid="chart-range-levels" data-state={q.isLoading ? "reading" : q.isError || !q.data?.pivots ? "not_read" : "none"}>{q.isLoading ? "Reading levels." : q.isError || !q.data?.pivots ? "Levels not read." : "No level near the price."}</p>
                 )}
                 {proj.data && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -576,83 +446,29 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 )}
               </div>
 
-              {/* Thesis + counter (detailed) */}
-              <div className="rounded border border-border/40 bg-muted/10 p-2 text-xs">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  detailed thesis
-                </div>
-                <div className="mt-0.5 text-foreground 3xl:max-w-[66ch]" data-testid="text-thesis">
-                  {v.thesis}
-                </div>
-                <div className="mt-1.5 text-muted-foreground" data-testid="text-counter">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider">counter:</span>{" "}
-                  {v.counterargument}
-                </div>
-              </div>
+          {q.isLoading && !q.data && <p className="text-xs text-muted-foreground">Reading news, chatter and options.</p>}
+          {q.isError && <p className="rounded border border-rose-500/40 bg-rose-500/5 p-2 text-xs text-rose-300">News, chatter and options for {ticker} were not read. {(q.error as any)?.message ?? ""}</p>}
 
-              {/* Scenarios: weights are heuristic (hand-set), not calibrated */}
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                scenario weights · heuristic, not calibrated probabilities
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <ScenarioBar label="bull" color="emerald" s={v.scenarios.bull} />
-                <ScenarioBar label="base" color="slate" s={v.scenarios.base} />
-                <ScenarioBar label="bear" color="rose" s={v.scenarios.bear} />
-              </div>
-
+          {q.data && v && (
+            <>
               {/* Positioning row */}
               <div className="rounded border border-border/40 bg-muted/10 p-2">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  positioning · facts, not part of the lean
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Options now, as facts</div>
+                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                  <KV label="hedging, by the model" value={q.data.alpha.positioning.regime === "positive" ? "calms moves" : q.data.alpha.positioning.regime === "negative" ? "adds to moves" : "not read"} />
+                  <KV label="net gamma, dollars for a 1% move" title="The model's total over every expiry inside 45 days: how much stock dealers would need to trade if the price moved 1%. A model figure from open interest, not a flow measure." value={signedDollars(q.data.alpha.positioning.totalGex == null ? null : q.data.alpha.positioning.totalGex / 1e6, "M")} />
+                  <KV label="open puts for each open call" value={fmtRatio(q.data.alpha.positioning.pcrOi)} />
+                  <KV label="puts traded for each call" value={fmtRatio(q.data.alpha.positioning.pcrVol)} />
+                  <KV label="volatility near the price"
+                    title="The mean of the four option quotes nearest the price across every expiry inside 45 days. It mixes expiries, same-day ones included; it is not a 30-day figure."
+                    value={q.data.alpha.positioning.atmIv != null ? `${(q.data.alpha.positioning.atmIv * 100).toFixed(1)}%` : "not read"} />
+                  <KV label="puts dearer than calls, 8% out"
+                    title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. The two can be different expiries."
+                    value={q.data.alpha.positioning.ivSkew25d != null ? `${(q.data.alpha.positioning.ivSkew25d * 100).toFixed(1)} points` : "not read"} />
                 </div>
                 {v.positioningNote && (
-                  <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="outlook-positioning-note">{v.positioningNote}</p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="outlook-positioning-note">None of these is part of the direction call or of the tone. The hedging side says how large moves tend to be, not which way; puts outnumber calls on an index fund every day.</p>
                 )}
-                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 md:grid-cols-6">
-                  <KV
-                    label="regime"
-                    value={q.data.alpha.positioning.regime}
-                    valueClass={
-                      q.data.alpha.positioning.regime === "positive"
-                        ? "text-emerald-300"
-                        : q.data.alpha.positioning.regime === "negative"
-                        ? "text-rose-300"
-                        : ""
-                    }
-                  />
-                  <KV label="net gex" value={`$${fmtGex(q.data.alpha.positioning.totalGex)}`} />
-                  <KV label={levelCalcWord("call-side-above")} value={fmtMoney(q.data.alpha.positioning.callWall)} />
-                  <KV label={levelCalcWord("put-side-below")} value={fmtMoney(q.data.alpha.positioning.putWall)} />
-                  <KV label={levelCalcWord("net-zero")} value={fmtMoney(q.data.alpha.positioning.gammaFlip)} />
-                  <KV
-                    label="put minus call IV, 8% out"
-                    title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. Not a 25-delta skew, and the two legs can be different expiries. Shown as a fact; not part of the lean."
-                    value={
-                      q.data.alpha.positioning.ivSkew25d != null
-                        ? `${(q.data.alpha.positioning.ivSkew25d * 100).toFixed(1)}pp`
-                        : "—"
-                    }
-                  />
-                </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-                  <KV
-                    label="pcr oi"
-                    value={q.data.alpha.positioning.pcrOi != null ? q.data.alpha.positioning.pcrOi.toFixed(2) : "—"}
-                  />
-                  <KV
-                    label="pcr vol"
-                    value={q.data.alpha.positioning.pcrVol != null ? q.data.alpha.positioning.pcrVol.toFixed(2) : "—"}
-                  />
-                  <KV
-                    label="IV near the price"
-                    title="The mean of the four option quotes nearest the price across every expiry inside 45 days. It mixes expiries, same-day ones included; it is not a 30-day figure."
-                    value={
-                      q.data.alpha.positioning.atmIv != null
-                        ? `${(q.data.alpha.positioning.atmIv * 100).toFixed(1)}%`
-                        : "—"
-                    }
-                  />
-                </div>
               </div>
 
               {/* News + Social */}
@@ -661,16 +477,15 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 <div className="rounded border border-border/40 bg-muted/10 p-2">
                   <div className="mb-1.5 flex items-center justify-between">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      alpha news ({q.data.alpha.news.events.length})
+                      headlines ({q.data.alpha.news.events.length})
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">
-                      tone {q.data.alpha.rollup.newsBias > 0 ? "+" : ""}
-                      {q.data.alpha.rollup.newsBias}
+                      tone {tone?.kind === "no_read" ? "none scored" : `${q.data.alpha.rollup.newsBias > 0 ? "+" : ""}${q.data.alpha.rollup.newsBias}`}
                     </div>
                   </div>
                   {q.data.alpha.news.events.length === 0 && (
                     <div className="text-xs text-muted-foreground">
-                      no tagged events in window
+                      No headline in this window.
                     </div>
                   )}
                   <ul className="space-y-1.5">
@@ -704,7 +519,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                                 : ""
                             }
                           >
-                            · {e.initialBias.toLowerCase()}
+                            · {headlineTone(e.initialBias)}
                           </span>
                         </div>
                       </li>
@@ -716,18 +531,18 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 <div className="rounded border border-border/40 bg-muted/10 p-2">
                   <div className="mb-1.5 flex items-center justify-between">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      social exposure
+                      chatter
                     </div>
                     <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                       <span title={q.data.alpha.social.scoreReason ?? undefined}>
                         tone {q.data.alpha.social.score == null
-                          ? "not available"
+                          ? "not scored"
                           : `${q.data.alpha.social.score > 0 ? "+" : ""}${q.data.alpha.social.score}`}
                       </span>
-                      <span>· {q.data.alpha.social.messageCount} msgs</span>
+                      <span>· {q.data.alpha.social.messageCount} posts</span>
                       {q.data.alpha.social.volumeZ >= 1 && (
                         <span className="text-amber-300">
-                          · vol z{q.data.alpha.social.volumeZ.toFixed(1)}
+                          · more posts than usual
                         </span>
                       )}
                     </div>
@@ -759,9 +574,6 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </ul>
                 </div>
               </div>
-
-              {/* Option levels by horizon (R-C6), over the pivots, whose option levels are the 1 month set. */}
-              <LevelHorizons ticker={ticker} />
 
               {/* Pivot magnet ladder, and the triggers beside it from 1920 px (review of #380: across the whole card a
                   level's figure stood about 1,000 px from its name; the ladder keeps 640 px). */}
@@ -824,13 +636,13 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
               )}
 
               {/* Triggers */}
-              {v.triggers.length > 0 && (
+              {triggers.length > 0 && (
                 <div className="rounded border border-border/40 bg-muted/10 p-2">
                   <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    triggers
+                    also noted
                   </div>
                   <ul className="space-y-0.5 text-xs text-foreground/90">
-                    {v.triggers.map((t, i) => (
+                    {triggers.map((t, i) => (
                       <li key={i} className="flex items-start gap-1.5" data-testid={`trigger-${i}`}>
                         <span className="mt-0.5 text-muted-foreground">›</span>
                         <span>{t}</span>
@@ -843,14 +655,12 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
               {q.data.warnings.length > 0 && (
                 <div className="text-[11px] text-amber-300/80">
-                  warnings: {q.data.warnings.join(" · ")}
+                  Not read: {q.data.warnings.join(" · ")}
                 </div>
               )}
             </>
           )}
         </div>
-      )}
-    </div>
   );
 }
 
@@ -872,45 +682,6 @@ function KV({
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={`font-mono text-sm tabular-nums ${valueClass ?? ""}`}>{value}</div>
       {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
-    </div>
-  );
-}
-
-function ScenarioBar({
-  label,
-  color,
-  s,
-}: {
-  label: string;
-  color: "emerald" | "slate" | "rose";
-  s: { prob: number; targetPct: number | null; thesis: string };
-}) {
-  const colorMap = {
-    emerald: "bg-emerald-500/20 border-emerald-500/40 text-emerald-300",
-    slate: "bg-muted/40 border-border/60 text-foreground",
-    rose: "bg-rose-500/20 border-rose-500/40 text-rose-300",
-  };
-  const fillMap = {
-    emerald: "bg-emerald-500/40",
-    slate: "bg-muted/60",
-    rose: "bg-rose-500/40",
-  };
-  return (
-    <div className={`rounded border p-2 ${colorMap[color]}`} data-testid={`scenario-${label}`}>
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[11px] uppercase tracking-wider">{label}</span>
-        <span className="font-mono text-xs font-bold tabular-nums">{s.prob}% wt</span>
-      </div>
-      <div className="mt-1 h-1 overflow-hidden rounded-full bg-black/30">
-        <div
-          className={`h-full ${fillMap[color]}`}
-          style={{ width: `${Math.min(100, Math.max(0, s.prob))}%` }}
-        />
-      </div>
-      <div className="mt-1 font-mono text-[11px] tabular-nums">
-        {s.targetPct != null && Number.isFinite(s.targetPct) ? `${s.targetPct >= 0 ? "+" : ""}${s.targetPct.toFixed(2)}%` : "n/a"}
-      </div>
-      <div className="mt-1 line-clamp-2 [overflow-wrap:anywhere] text-[11px] opacity-80">{s.thesis}</div>
     </div>
   );
 }

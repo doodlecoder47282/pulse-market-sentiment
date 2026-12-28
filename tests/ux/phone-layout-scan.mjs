@@ -5293,6 +5293,9 @@ function w3Measure(anchors) {
   // The overlay switches over the chart (not a section): their height, so a renamed switch that wraps differently is told
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
+  // The outlook card (V17): folded to one row on a base build from before it was opened under the chart, the card itself on head.
+  const oc = document.querySelector('[data-testid="card-ticker-outlook"]'), of = document.querySelector('[data-testid="quick-details-chart-older-outlook"]'), ob = (of ?? oc)?.getBoundingClientRect();
+  boxes.__outlook = ob ? { folded: !!of, top: Math.round(ob.top + scrollY), height: Math.round(ob.height) } : null;
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
   // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
   const gb = document.querySelector('[data-testid="gamma-context-banner"]');
@@ -5386,6 +5389,10 @@ function cmpDiagPrint(label, b, h) {
   for (const line of all.slice(0, 20)) console.log(`    span ${line.slice(0, 200)}`);
 }
 
+// The outlook card's height with Details closed, least and most, by width: measured at the scan's own column widths
+// (340, 697 and 1,130 px) as 545 or 573 (the call on one line or two), 433 and 469 px, about 10 px either way. The same
+// harness gave the card before its words were cut 582, 456 and 493 px, which is what run 52312997055 measured there.
+const W3_OUTLOOK = { 390: [535, 584], 1024: [423, 444], 1920: [459, 480] };
 function w3Compare(h, bs, width) {
   const diffs = [];
   let ph = null, pb = null, pk = null;
@@ -5425,7 +5432,17 @@ function w3Compare(h, bs, width) {
         followsSame = onlyHead && Math.abs(moved - grew) <= 3 && Math.abs(under) <= 3;
         console.log(`  One ticker card at ${width}px: Net premium moved ${moved} px, the strip, steps and volume areas grew ${grew.toFixed(1)} px, distance under the last part changed ${under} px`);
       }
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // The outlook card stands open under the chart (V3, V17): it was one folded row. Copy for AI, the next part, may move
+      // down by the card's height less that row's, and by nothing else: the card starts where the row did, the space under
+      // it is the row's (3 px each), and the card is no taller than W3_OUTLOOK for the width. Once both builds have the card
+      // open, or both have it folded, nothing is allowed here.
+      const oh = h.__outlook, ob = bs.__outlook;
+      const outlookOpen = k === "copy" && pk === "chart" && !!oh && !!ob && ob.folded && !oh.folded
+        && Math.abs((oh.top - (ph.top + ph.height)) - (ob.top - (pb.top + pb.height))) <= 3
+        && Math.abs((x.top - (oh.top + oh.height)) - (y.top - (ob.top + ob.height))) <= 3
+        && oh.height >= W3_OUTLOOK[width][0] && oh.height <= W3_OUTLOOK[width][1];
+      if (k === "copy" && oh && ob && ob.folded && !oh.folded) console.log(`  outlook card at ${width}px: ${oh.height} px open (bounds ${W3_OUTLOOK[width].join(" to ")}), the folded row was ${ob.height} px; Copy for AI moved ${gh - gb} px${outlookOpen ? ", which is the card" : ""}`);
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly && !followsSame && !outlookOpen) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }
@@ -5653,6 +5670,36 @@ if (PARTS.has("W3")) for (const width of [390, 1440]) {
       if (/\b(buy|sell|take|will|target|bias)(s|ing|ed)?\b/i.test(m.text)) bad.push(`${name}: a banned word`);
       said.push(`${name} ${n} words`);
       await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png` }).catch(() => {});
+    }
+    // One expiry the reader picks (R-C23): the second date listed, its levels drawn under its own chip or said not read;
+    // and the outlook card around it: the face inside the word budget with Details closed, nothing past its edge.
+    {
+      const sel = p.locator('[data-testid="level-horizons-expiry"]').first();
+      const dates = await sel.locator("option").evaluateAll((os) => os.map((x) => x.value).filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v))).catch(() => []);
+      if (!dates.length) bad.push("expiry picker: no date listed");
+      else {
+        const day = dates[Math.min(1, dates.length - 1)];
+        await sel.selectOption(day);
+        const up = await p.locator(`[data-testid="level-horizons"][data-expiry="${day}"][data-state="ok"] [data-testid="level-horizons-tiles"], [data-testid="level-horizons"][data-expiry="${day}"] [data-testid="level-horizons-not-read"]`).first().waitFor({ state: "visible", timeout: 30000 }).then(() => true, () => false);
+        const box = await sel.boundingBox();
+        if (!up) bad.push(`expiry picker: ${day} not drawn`);
+        if (width < 1024 && box && box.height < 44) bad.push(`expiry picker ${Math.round(box.height)} px tall`);
+        const c = await p.evaluate(() => {
+          const el = document.querySelector('[data-testid="card-ticker-outlook"]'); if (!el) return null;
+          const lv = el.querySelector('[data-testid="level-horizons"]'), r = el.getBoundingClientRect(), words = [], out = [];
+          const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.textContent.trim() || e.closest("details:not([open]), [data-word-budget='data'], option")) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.left < r.left - 1)) out.push(n.textContent.trim().slice(0, 40)); words.push(n.textContent.trim()); }
+          // The levels block counts too (its tiles, switches and chip), with the date the picker shows.
+          const pick = lv?.querySelector("select"); if (pick) words.push(pick.selectedOptions[0]?.textContent.trim() || "");
+          return { face: words.join(" "), out, call: el.getAttribute("data-call"), bar: !!el.querySelector('[data-testid="outlook-range-bar"]') };
+        });
+        if (!c) bad.push("outlook card: not drawn"); else {
+          if (wordCount(c.face) > CARD_WORD_BUDGET) bad.push(`outlook card: ${wordCount(c.face)} words over ${CARD_WORD_BUDGET}: ${c.face.slice(0, 260)}`);
+          if (c.out.length) bad.push(`outlook card: text outside it: ${c.out.slice(0, 3).join(" | ")}`);
+          said.push(`outlook ${wordCount(c.face)} words, call ${c.call}, bar ${c.bar ? "drawn" : "not read"}`);
+        }
+        await p.locator('[data-testid="card-ticker-outlook"]').first().screenshot({ path: `${OUT}/35-chart-views-${width}-outlook-card.png` }).catch(() => {});
+      }
     }
     const strip = await p.evaluate(() => { const t = [...document.querySelectorAll('[data-testid="chart-coverage"] button')].map((x) => Math.round(x.getBoundingClientRect().top)); return { chips: t.length, rows: new Set(t).size }; });
     if (strip.chips !== 6 || strip.rows > 2) bad.push(`coverage strip: ${strip.chips} chips in ${strip.rows} rows`);
@@ -6019,6 +6066,8 @@ function w5Measure(anchors) {
       boxes[k].legendPaths = lg ? Array.from(lg.children).filter((x) => x.matches("div.flex")).length : 0;
       boxes[k].notesFolded = !!lg?.querySelector('[data-testid="batcave-chart-how"]:not([open])');
       boxes[k].notes = Array.from(lg?.querySelectorAll('p[data-testid$="-note"]:not([data-testid="batcave-chart-price-note"])') ?? []).map((x) => x.getAttribute("data-testid")).sort(); }
+    // The button to the random-walk map (R-M12) under the control bar: the room it takes, from the bar's bottom to its own.
+    if (k === "bar") { const wl = document.querySelector('[data-testid="models-open-walk-map"]')?.getBoundingClientRect(); boxes[k].walk = wl ? c(wl.bottom - r.bottom) : null; }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
@@ -6067,10 +6116,16 @@ const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 // The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
 // 161604786184), half a pixel either way. A base that has the card too takes nothing out.
 const W5_WEEKLY = { 390: 221.5, 1024: 183.85, 1920: 207.85 };
+// The Models words and the map button (R-M7, R-M12), against a base build without the button: the button's room, and what
+// the shorter header strip took off the model view, each as CI measured it (run 52312997055, job 161790633088: 83.63 /
+// 48.54 / 60.55 px and -156 / -83 / -85.75 px). Half a line either way. A base that has the button allows neither.
+const W5_WALK = { 390: [82, 85.5], 1024: [47, 50], 1920: [59, 62] };
+const W5_VIEW_CUT = { 390: [-165, -147], 1024: [-92, -74], 1920: [-95, -76.5] };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
   let ph = null, pb = null;
+  const walkNew = h.bar?.walk != null && bs.bar?.walk == null, walk = walkNew ? h.bar.walk : 0;
   const px = (v) => Math.round(Math.abs(v));
   const f = (v) => Math.round(v * 100) / 100;
   for (const [k, , structural, headOnly] of W5_ANCHORS) {
@@ -6083,7 +6138,8 @@ function w5Compare(h, bs, width = 1024) {
     if (dl > 0 || dw > 0) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
     if (structural) { const dh = px(x.height - y.height); max = Math.max(max, dh); if (dh > 0) diffs.push(`${k}: height ${y.height} before, ${x.height} now`); }
     if (ph && pb) {
-      const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
+      // The button stands between the control bar and the next section, and is named by itself under `parts`.
+      const gh = x.top - (ph.top + ph.height) - (ph === h.bar ? walk : 0), gb = y.top - (pb.top + pb.height);
       const dg = px(gh - gb);
       max = Math.max(max, dg);
       if (dg > 0) diffs.push(`${k}: gap to the section before ${f(gb)} before, ${f(gh)} now`);
@@ -6111,7 +6167,9 @@ function w5Compare(h, bs, width = 1024) {
   // only with every path line still on the face, every note the base drew still in the fold, the chart as tall as before and
   // the side cards and the strip each holding what they held (one line of live words allowed); anything else lost fails.
   const foldNew = !!h.view?.folded && !bs.view?.folded;
-  if (dView !== 0 && foldNew) {
+  if (walkNew) parts.push(["button to the random-walk map", walk, walk >= (W5_WALK[width] ?? [0, 0])[0] && walk <= (W5_WALK[width] ?? [0, 0])[1]]);
+  if (dView !== 0 && walkNew && !foldNew) parts.push(["model view, its header strip in fewer words", dView, dView >= (W5_VIEW_CUT[width] ?? [0, 0])[0] && dView <= (W5_VIEW_CUT[width] ?? [0, 0])[1]]);
+  else if (dView !== 0 && foldNew) {
     const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
     const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
     const partsKept = bs.view.chartH > 0 && Math.abs(h.view.chartH - bs.view.chartH) < 0.5 && bs.view.sideH > 0 && h.view.sideH >= bs.view.sideH - 24 && bs.view.stripH > 0 && h.view.stripH >= bs.view.stripH - 24;
@@ -6528,6 +6586,9 @@ function shareImageJudge(t, [W, H], width, extra) {
     let over = 0;
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
+    // No level's name runs past the panel's edge (owner, December 28, 2026: "Now, turning point +1 more").
+    const past = c.labels.filter((l) => c.panelRight != null && l.x + l.w > c.panelRight - 4);
+    if (past.length) bad.push(`${past.length} level name(s) past the panel: ${past.slice(0, 3).map((l) => `"${l.text}"`).join(", ")}`);
     // A clip mark never covers a path end or a band label (fourth review of #382: "ower 7,488").
     const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     for (const m of c.clipBoxes ?? []) for (const t of c.tagBoxes ?? []) if (meet(m, t)) bad.push(`clip mark "${m.text}" covers "${t.text}"`);
@@ -10202,6 +10263,26 @@ if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
     const m = await p.evaluate(rangeMeasure, ["outlook-chart", '[data-testid="outlook-chart-card"]']);
     rangeRows[`outlook-${width}`] = m;
     const bad = rangeBad(m, width, 1);
+    // The picture answers a finger (R-O6): a candle on the left, the range or a level on the right, and the arrow keys.
+    {
+      const plot = p.locator('[data-testid="outlook-chart"] [data-range-plot]:visible').first(), said = p.locator('[data-testid="outlook-chart"] [data-testid="range-readout"]:visible').first();
+      const r = await plot.boundingBox();
+      if (!r) bad.push("no plot to tap");
+      else {
+        const press = async (fx, fy) => { await plot.click({ position: { x: r.width * fx, y: r.height * fy } }); return [await said.getAttribute("data-kind"), (await said.textContent()) || ""]; };
+        const [k1, t1] = await press(0.1, 0.4), [k2, t2] = await press(0.72, 0.02);
+        if (k1 !== "candle" || !/^[A-Z][a-z]{2} \d{1,2}, \d{4}: opened /.test(t1)) bad.push(`a tap on a candle said ${k1}: "${t1}"`);
+        if (k2 === "none" || !/\d/.test(t2)) bad.push(`a tap on the range said ${k2}: "${t2}"`);
+        await plot.press("ArrowRight");
+        if (((await said.textContent()) || "") === t2 && k2 === "range") bad.push("the arrow key moved nothing");
+        // A row of the list, tapped after the picture was, is what the line under the picture says.
+        const row = p.locator('[data-testid="outlook-nearest"] li[data-lit]').first();
+        await row.click();
+        if ((await said.getAttribute("data-kind")) !== "level") bad.push("a row tapped after the picture was ignored");
+        await p.locator('[data-testid="outlook-span-week"]').first().click();
+        if ((await p.locator('[data-testid="outlook-span-week"]').first().getAttribute("aria-pressed")) !== "true") bad.push("the span switch did not answer");
+      }
+    }
     // The list beside the picture names each level's set and one read time (R-O1).
     const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"]):not([data-testid="outlook-set-dropped"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
     if (m.found && (sets.chips < 1 || !/^as of \d{1,2}:\d\d [AP]M ET/.test(sets.time))) bad.push(`set chips ${sets.chips}, read time "${sets.time}"`);
@@ -10220,15 +10301,25 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
     await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
     await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
     await gotoTab(p, "chart").catch(() => {});
-    const tog = p.locator('[data-testid="quick-details-toggle-chart-older-outlook"]').first();
+    // The outlook card stands open under the chart; its range by date is in its Details.
+    const tog = p.locator('[data-testid="card-details-toggle-ticker-outlook"]').first();
     await tog.waitFor({ timeout: 30000 });
     await tog.scrollIntoViewIfNeeded().catch(() => {});
     if ((await tog.getAttribute("aria-expanded")) !== "true") await tog.click({ timeout: 8000 });
-    await p.waitForFunction(() => Number(document.querySelector('[data-testid="chart-projection"] [data-range-picture]')?.getAttribute("data-candles") || 0) > 0, null, { timeout: 45000 }).catch(() => {});
+    // The candles come with the range; the levels with the card's own option read, which can answer later. Until then the
+    // card must say so: a picture with no level and no word about it fails.
+    const quiet = [];
+    for (let k = 0, t0 = Date.now(); Date.now() - t0 < 60000; k++) {
+      const s = await p.evaluate(() => { const pic = document.querySelector('[data-testid="chart-projection"] [data-range-picture]'); return { candles: Number(pic?.getAttribute("data-candles") || 0), levels: Number(pic?.getAttribute("data-levels") || 0), drawn: !!pic, says: document.querySelector('[data-testid="chart-range-levels"]')?.textContent.trim() || "" }; });
+      if (s.drawn && !s.levels && !s.says) quiet.push(k);
+      if (s.candles > 0 && s.levels > 0) break;
+      await p.waitForTimeout(500);
+    }
     await p.waitForTimeout(1200);
     const m = await p.evaluate(rangeMeasure, ["chart-projection", '[data-testid="chart-range-by-date"]']);
     rangeRows[`chart-${width}`] = m;
     const bad = rangeBad(m, width, 2);
+    if (quiet.length) bad.push("the picture stood without levels and did not say they were being read");
     // The words around it: plain, with the last date in full; the old letter codes and method words are off the face.
     if (m.found && /\bq\d\d\b|Q50|Q25|Student|forward cone|not ML/i.test(m.cardText)) bad.push("an old code or method word on the face");
     if (m.found && !/Range by date, from (option prices|past price swings)/i.test(m.cardText)) bad.push("no plain title");

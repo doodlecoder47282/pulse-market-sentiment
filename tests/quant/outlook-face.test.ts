@@ -194,7 +194,7 @@ test("R-X3 and R-O4 wiring: record lines and method notes are behind Details; th
   for (const id of ["outlook-chart", "outlook-levels", "outlook-windows"]) assert.doesNotMatch(face(id), /nearestRecordLines|weekRecord|rangeLegend|nearestSetLines|RECORD_RULE/, `${id}: no record or method line on the face`);
   assert.match(o, /const detailLines = chart \? \[rangeLegend, \.\.\.nearestSetLines, \.\.\.nearestRecordLines, droppedLine, candlesNote\]/);
   assert.match(o, /data-testid="outlook-week-record-header">\{weekRecordHeader\}</);
-  for (const k of ['queryKey: ["/api/desk/level-record"]', 'queryKey: ["/api/odte/level-record"]', 'queryKey: ["/api/outlook/window-record"]', 'queryKey: ["/api/market/price-history", SYMBOL, "month-3-daily"]']) assert.ok(d.includes(k), k);
+  for (const k of ['queryKey: ["/api/desk/level-record"]', 'queryKey: ["/api/odte/level-record"]', 'queryKey: ["/api/outlook/window-record"]', 'queryKey: ["/api/market/price-history", SYMBOL, "year-2-daily"]']) assert.ok(d.includes(k), k);
   assert.match(d, /Daily candles not read: the request failed\./, "missing candles say not read, with the reason");
   const routes = read("server/routes.ts");
   assert.match(routes, /app\.get\("\/api\/outlook\/window-record"/);

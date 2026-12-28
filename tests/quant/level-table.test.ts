@@ -15,7 +15,7 @@ import { buildHeatseeker } from "../../server/heatseeker";
 import { buildThermalHeatmap } from "../../server/thermalHeatmap";
 import { gexByStrikeFromChain } from "../../server/gammaProfile";
 import { buildGammaStructure } from "../../server/sources";
-import { horizonFromChain } from "../../server/levelHorizonMath";
+import { expiryFromChain, horizonFromChain, pickableExpiries } from "../../server/levelHorizonMath";
 import { buildChainAudit } from "../../server/chainAudit";
 import { bucketByStrike, buildExposureProfile } from "../../server/exposureProfile";
 import { exposureRowsFromSchwabChain } from "../../server/schwabChainRows";
@@ -225,7 +225,14 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
     add("Signals", "Look up a ticker", sym, v);
     const h = horizonFromChain(sym === "SPY" ? spy45 : nv, "month", T);
     add("Chart", "Option levels by horizon", `${sym}, month picked`, { "call-side-above": h.ceiling, "put-side-below": h.floor, "net-zero": h.turningPoint });
+    // One expiry the reader picked: the nearest one, counted alone (R-C23).
+    const chain = sym === "SPY" ? spy45 : nv, one = expiryFromChain(chain, pickableExpiries(chain, T)[0], T);
+    add("Chart", "Option levels for a picked expiry", `${sym}, nearest expiry picked`, { "call-side-above": one.ceiling, "put-side-below": one.floor, "net-zero": one.turningPoint });
   }
+  // Outlook's option levels: the same control on the index, a week picked and one expiry picked (R-O7).
+  const wkSet = horizonFromChain(spx, "week", T), oneSpx = expiryFromChain(spx, pickableExpiries(spx, T)[0], T);
+  add("Outlook", "Option levels by horizon", "$SPX, week picked", { "call-side-above": wkSet.ceiling, "put-side-below": wkSet.floor, "net-zero": wkSet.turningPoint });
+  add("Outlook", "Option levels for a picked expiry", "$SPX, nearest expiry picked", { "call-side-above": oneSpx.ceiling, "put-side-below": oneSpx.floor, "net-zero": oneSpx.turningPoint });
   add("Signals", "Dealer gamma structure", "SPY", { ...spyDay, "max-pain-expiry": g.maxPain });
   add("Trade Desk", "Gamma map", "SPY", spyDay);
   add("Models", "Pivot projection", "SPY", spyDay, pivots);

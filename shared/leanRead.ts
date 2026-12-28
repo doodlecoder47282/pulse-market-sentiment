@@ -1,4 +1,5 @@
-// The news-and-chatter lean of the Chart tab's outlook card, in words that tell "nothing scored" from "scored and
+// The news-and-chatter tone in the Chart tab's outlook card (Details). It is not the ticker's direction call: that is one
+// call for every card (shared/tickerLean.ts), and no word here reads as a second one (R-C18). In words that tell "nothing scored" from "scored and
 // balanced" (owner review, Dec 20, 2026, R-C4: "neutral, 0" on most tickers). Pure.
 //
 // What the check found (tests/quant/lean-read.test.ts counts it): the score is headline tone and chatter tone on a
@@ -13,7 +14,7 @@ export const LEAN_LINE = 25;
 export type LeanKind = "no_read" | "neutral" | "up" | "down";
 export interface LeanRead {
   kind: LeanKind;
-  /** The large word on the card. */
+  /** The tone in a few words: "none scored", never "neutral", when nothing was. */
   headline: string;
   /** One line under it: why it reads this way on this ticker. At most 30 words and 110 characters in every state. */
   why: string;
@@ -28,20 +29,20 @@ export function leanRead(i: { ticker: string; composite: number; scored: number 
       : all != null && all > 0
         ? `Not read: none of ${all} ${i.ticker} headline${all === 1 ? "" : "s"} scored up or down (n=0). Missing data, not a neutral market.`
         : `Not read: no ${i.ticker} headline was scored up or down (n=0). Missing data, not a neutral market.`;
-    return { kind: "no_read", headline: "NO READ", why };
+    return { kind: "no_read", headline: "none scored", why };
   }
   const n = scored != null ? ` (n=${scored} scored headline${scored === 1 ? "" : "s"})` : "";
-  if (i.composite >= LEAN_LINE) return { kind: "up", headline: "LEANS UP", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
-  if (i.composite <= -LEAN_LINE) return { kind: "down", headline: "LEANS DOWN", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
-  return { kind: "neutral", headline: "NEUTRAL", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line, so no lean.` };
+  if (i.composite >= LEAN_LINE) return { kind: "up", headline: "more positive than negative", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
+  if (i.composite <= -LEAN_LINE) return { kind: "down", headline: "more negative than positive", why: `Headline and chatter tone score ${signed(i.composite)}, past the ${LEAN_LINE} line${n}.` };
+  return { kind: "neutral", headline: "about even", why: `Scored ${signed(i.composite)}${n}: inside the ${LEAN_LINE} line, so about even.` };
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 
 /** For Details: how the score is made and why most tickers sit inside the line. */
 export const LEAN_HOW = [
-  "The lean is headline tone and chatter tone on a scale of -100 to 100. Option positioning is shown as facts and is not part of it.",
-  `Headline tone: each headline scored up or down adds its score (typically 50 of 100), weighted 3 for a first-tier source, 2 for a second, 1 for the rest; headlines with no direction add nothing but are still counted in the divisor. So with no chatter, a lean of ${LEAN_LINE} needs about half of the headlines, by weight, pointing the same way.`,
-  "Chatter tone is averaged in when it is read, and counts half under 20 posts. With no headline scored up or down there is no lean at all: chatter alone does not set one.",
-  `The ${LEAN_LINE} line is hand-set and has no record behind it yet; each session's first read is saved and graded (the lean record on this card), and the line stays where it is until that record can say whether to move it.`,
+  "This score is headline tone and chatter tone on a scale of -100 to 100. Option positioning is shown as facts and is not part of it.",
+  `Headline tone: each headline scored up or down adds its score (typically 50 of 100), weighted 3 for a first-tier source, 2 for a second, 1 for the rest; headlines with no direction add nothing but are still counted in the divisor. So with no chatter, a score of ${LEAN_LINE} needs about half of the headlines, by weight, pointing the same way.`,
+  "Chatter tone is averaged in when it is read, and counts half under 20 posts. With no headline scored up or down there is no score at all: chatter alone does not set one.",
+  `The ${LEAN_LINE} line is hand-set and has no record behind it yet; each session's first read is saved and graded (the tone record, below), and the line stays where it is until that record can say whether to move it.`,
 ];
