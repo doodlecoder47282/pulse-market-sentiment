@@ -3,7 +3,9 @@
 // phone that slept wakes with whatever it last held: the read on screen can then be hours or a day old while
 // its heading says "today" and its countdown still counts. This decides, from the read's own time and expiry
 // against the clock, whether it may be shown as current. Pure: no I/O.
+import { etTimeLabel } from "./etTime";
 import { etDate } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
 
 /** The panel polls every 60 s; a read older than this has missed five polls in a row. */
 export const FORWARD_MAX_AGE_MS = 5 * 60_000;
@@ -29,9 +31,6 @@ export interface ForwardStamp {
   horizon?: "rest_of_today" | "next_session" | null;
 }
 
-const etClockText = (ms: number) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
-
 export function ageText(ms: number): string {
   const m = Math.floor(ms / 60_000);
   if (m < 60) return `${m} min`;
@@ -48,13 +47,13 @@ export function forwardFreshness(stamp: ForwardStamp | null | undefined, nowMs: 
   const today = etDate(nowMs);
   const readDay = etDate(at);
   if (ageMs > FORWARD_MAX_AGE_MS) {
-    const when = readDay === today ? `${etClockText(at)} ET` : `${etClockText(at)} ET on ${readDay}`;
+    const when = readDay === today ? etTimeLabel(at) : `${etTimeLabel(at)} on ${fullDate(readDay)}`;
     return { state: "out_of_date", ageMs, reason: `the last read is from ${when}, ${ageText(ageMs)} ago` };
   }
   const exp = stamp?.expiry ?? null;
   if (exp && /^\d{4}-\d{2}-\d{2}$/.test(exp)) {
-    if (exp < today) return { state: "wrong_expiry", ageMs, reason: `its chain expired ${exp}, before today (${today})` };
-    if (stamp?.horizon === "rest_of_today" && exp !== today) return { state: "wrong_expiry", ageMs, reason: `its chain expires ${exp}, not today (${today})` };
+    if (exp < today) return { state: "wrong_expiry", ageMs, reason: `its chain expired ${fullDate(exp)}, before today (${fullDate(today)})` };
+    if (stamp?.horizon === "rest_of_today" && exp !== today) return { state: "wrong_expiry", ageMs, reason: `its chain expires ${fullDate(exp)}, not today (${fullDate(today)})` };
   }
   return { state: "current", ageMs };
 }

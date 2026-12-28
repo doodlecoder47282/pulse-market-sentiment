@@ -13,7 +13,7 @@
 // injected: SQLite in the app (server/insiderStore.ts), memory in tests and in the sample edition.
 // No database or network package is imported here, so the unit tests load it as is.
 import { etDate } from "../shared/exchangeCalendar";
-import { windowStartFor, type InsiderResponse } from "../shared/insiders";
+import { secContactMissing, windowStartFor, type InsiderResponse, type SecContactGap } from "../shared/insiders";
 import {
   buildRows, digestSubmissions, listCovers, mergeOlder, notFilerReason, parseForm4, validCik, xmlUrl,
   type Form4Doc, type Form4Entry, type ParsedFiling, type SubmissionsDigest,
@@ -53,9 +53,22 @@ export const secLimiter = new SecRateLimiter(10);
 
 /** The declared SEC contact (SEC_USER_AGENT, else the news feeds' BATCAVE_SEC_USER_AGENT), or null when neither is set with a contact email. */
 export function secContact(env: Record<string, string | undefined> = process.env): string | null {
-  const v = ((env.SEC_USER_AGENT ?? "").trim() || (env.BATCAVE_SEC_USER_AGENT ?? "").trim());
-  if (!v || !/@/.test(v) || v.length > 200 || /[\r\n]/.test(v)) return null;
-  return v;
+  return secContactGap(env) ? null : secValue(env).value;
+}
+function secValue(env: Record<string, string | undefined>): { name: string; value: string } {
+  const own = (env.SEC_USER_AGENT ?? "").trim();
+  return own ? { name: "SEC_USER_AGENT", value: own } : { name: "BATCAVE_SEC_USER_AGENT", value: (env.BATCAVE_SEC_USER_AGENT ?? "").trim() };
+}
+/**
+ * What is wrong with the declared contact, or null when it can be used. A value with no email address used to be
+ * reported as "not set" (owner review 2026-12-20, R-C10). Names the variable, never its value.
+ */
+export function secContactGap(env: Record<string, string | undefined> = process.env): SecContactGap | null {
+  const { name, value: v } = secValue(env);
+  if (!v) return { kind: "not_set", variable: null };
+  if (!/@/.test(v)) return { kind: "no_email", variable: name };
+  if (v.length > 200 || /[\r\n]/.test(v)) return { kind: "bad_form", variable: name };
+  return null;
 }
 
 // ── Store ──────────────────────────────────────────────────────────────────
@@ -154,6 +167,8 @@ export interface ReaderDeps {
   fetch: FetchLike;
   /** The declared contact, read at each request; null means never call SEC. */
   contact: () => string | null;
+  /** Why `contact` is null, for the message. */
+  contactGap?: () => SecContactGap | null;
   store: InsiderStore;
   now?: () => number;
   limiter?: SecRateLimiter;
@@ -271,7 +286,10 @@ export function createInsiderReader(deps: ReaderDeps) {
     const known = nonIssuerReason(symbol);
     if (known) return emptyResponse(symbol, months, windowStart, "not_filer", known);
     // No declared contact: say so and call nothing.
-    if (!deps.contact()) return emptyResponse(symbol, months, windowStart, "not_connected", "neither SEC_USER_AGENT nor BATCAVE_SEC_USER_AGENT is set on the server");
+    if (!deps.contact()) {
+      const contactGap = deps.contactGap?.() ?? { kind: "not_set" as const, variable: null };
+      return { ...emptyResponse(symbol, months, windowStart, "not_connected", secContactMissing(contactGap)), contactGap };
+    }
     let map: Record<string, TickerRow>;
     try { ({ map } = await tickers()); } catch (e) { return emptyResponse(symbol, months, windowStart, "not_read", errText(e)); }
     const row = map[secTicker(symbol)];
