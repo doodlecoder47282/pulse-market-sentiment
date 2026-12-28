@@ -189,8 +189,8 @@ export interface CoveragePart { occs: Set<string>; expiries: Set<string>; symbol
  */
 export const PRINT_SIDE_SQL = `CASE
   WHEN bid IS NULL OR ask IS NULL OR last IS NULL OR NOT (ask > 0) OR NOT (ask >= bid) OR NOT (last > 0) THEN 'noquote'
-  WHEN last >= ask - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
-  WHEN last <= bid + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
+  WHEN last >= ask - MAX(0.01, 0.02 * MAX(0, ask - bid)) - 1e-9 AND ask - last < last - bid - 1e-9 THEN 'ask'
+  WHEN last <= bid + MAX(0.01, 0.02 * MAX(0, ask - bid)) + 1e-9 AND last - bid < ask - last - 1e-9 THEN 'bid'
   WHEN last > (bid + ask) / 2 + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
   WHEN last < (bid + ask) / 2 - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
   ELSE 'between' END`;

@@ -4,6 +4,7 @@
 // These levels come from /api/gamma-levels (the chart's own chain read). Other
 // cards measure a ceiling and floor their own way and carry their own labels.
 
+import { fullDate } from "./fullDate";
 export type ChartGammaRegime = "positive" | "negative" | "neutral" | "unknown";
 
 /** Short name for the strip's badge (a badge cannot wrap, so it stays short). */
@@ -40,6 +41,19 @@ export const CHART_LEVEL_WORDS = {
   zeroGamma: { label: "Turning point", line: "TURNING PT", note: "the price where the model's net gamma changes sign" },
   maxPain: { label: "Max pain", line: "MAX PAIN", note: "the strike where the options counted would pay out least at expiry" },
 } as const;
+
+/**
+ * Which expiries a max pain counts. SPY's comes from its nearest expiry (server/sources.ts); every other ticker's pools
+ * 0 to 45 days (server/tickerAlpha.ts). They are different measures, so each says which it is.
+ */
+export type MaxPainScope = "nearest" | "pooled";
+/** Short, for a line on the chart: "nearest expiry" or "0-45 days"; empty when an older server does not say. */
+export const maxPainShort = (scope: MaxPainScope | null | undefined): string => (scope === "nearest" ? "nearest expiry" : scope === "pooled" ? "0-45 days" : "");
+/** In full, for the banner's list. */
+export function maxPainCounts(scope: MaxPainScope | null | undefined, expiry?: string | null): string | null {
+  if (scope === "nearest") return expiry ? `Counts one expiry, the nearest: ${fullDate(expiry)}` : "Counts one expiry, the nearest";
+  return scope === "pooled" ? "Counts every expiry from 0 to 45 days out, added together" : null;
+}
 
 /** "$112M per 1% move": the model's dollars of dealer hedging per 1% move at that strike; null when there is none. */
 export function gammaSizeNote(gex: number | null | undefined): string | null {

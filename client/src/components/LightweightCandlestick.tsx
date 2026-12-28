@@ -3,6 +3,7 @@
 // walls as persistent price lines. Designed to drop into the Chart tab as an
 // alternative engine to the custom SVG renderer.
 
+import { maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
@@ -487,6 +488,7 @@ type GammaLevels = {
   putWall: number | null;
   zeroGamma: number | null;
   maxPain: number | null;
+  maxPainScope?: MaxPainScope;
   regime: "positive" | "negative" | "neutral" | "unknown";
 };
 
@@ -811,7 +813,7 @@ export default function LightweightCandlestick({
     if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Ceiling ${gamma.callWall.toFixed(0)}`);
     if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Floor ${gamma.putWall.toFixed(0)}`);
     if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
-    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}`, 1);
+    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);

@@ -450,11 +450,6 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 {lr && lr.kind !== "up" && lr.kind !== "down" ? lr.why : plainEnglishThesis(v, ticker, cal.data)}
               </p>
             )}
-            {v && (
-              <p className="mt-1 max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-record" title={q.data?.leanRecord?.basis}>
-                {q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}
-              </p>
-            )}
           </div>
 
           <span className="shrink-0 rounded border border-border/60 px-2 py-1 text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -507,8 +502,12 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
         <div className="space-y-3 p-3 sm:p-4">
           {v && (
             <details className="max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-how">
-              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, and why most tickers sit inside the line</summary>
-              <div className="mt-1 space-y-1">{lr && <p>{lr.why}</p>}{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}</div>
+              <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">How this lean is scored, its record, and why most tickers sit inside the line</summary>
+              {/* The record of this lean sits here too, word for word (R-X3): one tap away, off the face. */}
+              <div className="mt-1 space-y-1">{lr && <p>{lr.why}</p>}{LEAN_HOW.map((l) => <p key={l}>{l}</p>)}
+                <p data-testid="text-lean-record">{q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}</p>
+                {q.data?.leanRecord?.basis && <p>{q.data.leanRecord.basis}</p>}
+              </div>
             </details>
           )}
           {q.isLoading && !q.data && (
