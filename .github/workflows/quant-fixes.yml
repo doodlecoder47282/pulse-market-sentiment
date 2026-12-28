@@ -1869,7 +1869,13 @@ jobs:
           cd /tmp/rep && git init -q && git checkout -q -b ci-reports-quant
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com add -A
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com commit -qm "quant report ${GITHUB_RUN_ID}"
-          git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" ci-reports-quant
+          # Two runs that finish together both replace this branch, and GitHub refuses the slower one ("cannot lock ref",
+          # December 28, 2026, a run whose every job had passed). Try again a few times; a push that never lands still fails.
+          for t in 1 2 3 4 5; do
+            git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" ci-reports-quant && break
+            [ "$t" = 5 ] && { echo "FAIL the report could not be saved in 5 tries"; exit 1; }
+            sleep $((t * 5 + RANDOM % 10))
+          done
       - name: Verdict (every job must pass)
         if: ${{ always() }}
         shell: bash
