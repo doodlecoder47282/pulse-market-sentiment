@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import { HIT_FACE_MAX, hitMatters, splitHits } from "../../shared/protocols";
 import { tickerProblem } from "../../shared/tickerFlow";
 import { magnetSourceLine } from "../../shared/intoClose";
-import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, constituentNote } from "../../shared/regimeCopy";
+import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, catchupTotalLine, constituentNote } from "../../shared/regimeCopy";
 
+import { eventNote } from "../../shared/eventNotes";
+import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { computeSqueezeIndicator } from "../../server/playbook";
 
 const read = (f: string) => readFileSync(f, "utf8");
@@ -72,14 +74,17 @@ test("X8: the catch-up total is the sum of four measured inputs, unchanged, and 
   const note = constituentNote({ role: "laggard", rank: 9, of: 9, rocPct: -4, rsi: 33, pctFrom20DMA: -3, pctFrom52WHigh: -12, gapToLeader: 9, catchupScore: 75, catchupCandidate: true } as never, "1M" as never);
   assert.match(note, /^Catch-up candidate\. /); assert.doesNotMatch(note, /of 100/);
   const panel = read("client/src/components/RegimePanel.tsx");
-  assert.doesNotMatch(panel, /catchupScore\}\/100/); assert.match(panel, /Total \{c\.catchupScore\} of 100; marked catch-up from 55/);
+  assert.doesNotMatch(panel, /catchupScore\}\/100/); assert.match(panel, /\{catchupTotalLine\(c\.catchupScore\)\}/);
+  assert.match(catchupTotalLine(55), /^Total 55 of 100: a catch-up candidate, from 55\. /); assert.match(catchupTotalLine(54), /^Total 54 of 100: under the 55 /);
+  assert.match(panel, /not sent by the server/);
   // On every laggard's row, whatever its score or place, and in the strip.
-  assert.match(panel, /\{tone === "laggard" && <CatchupPoints c=\{c\}/); assert.match(panel, /<CatchupPoints c=\{p\} where="strip" \/>/);
+  assert.match(panel, /\{tone === "laggard" && <CatchupPoints c=\{c\}/); assert.match(panel, /<CatchupPoints c=\{p\} testId=\{`catchup-points-/);
   const now = read("client/src/components/RegimePredictPanel.tsx");
   assert.doesNotMatch(now, /badge-regime-confidence|\/100</);
   assert.ok(now.indexOf('data-testid="regime-scores"') > now.indexOf("{showWhy && ("), "the scores are inside Why");
-  assert.match(now, /Scores of all \{data\.candidates\.length\} regimes[^\n]*\{data\.candidates\.map\(/, "every regime's score is listed, not three of them");
+  assert.match(now, /Scores for all \{data\.candidates\.length\} regimes[^\n]*\{data\.candidates\.map\(/, "every regime's score is listed, not three of them");
   assert.doesNotMatch(now, /together make 100/);
+  assert.equal(now.split('data-testid="regime-scores"').length, 2, "one scores paragraph, not two");
 });
 
 test("the sizer's inputs and result use none of the house's banned words", () => {
@@ -128,4 +133,22 @@ test("T1: the squeeze lines say what was read; a hedging claim is the model's an
   const pb = read("server/playbook.ts");
   assert.doesNotMatch(pb, /imminent|slow build|skew \(\$\{squeeze\.timeHorizon/, "no unmeasured time span on the playbook's face");
   assert.match(read("client/src/components/TradeDesk.tsx"), /Hand-set span for this many points: \{squeeze\.timeHorizon\}\. Nobody has measured it\./);
+});
+
+test("R-X3, News: an event's note says what the release is, never how the market moves; notes and sources are a tap away", () => {
+  const n = (kind: string, title: string) => eventNote({ kind, title });
+  const all: Array<[string, string]> = [["ECON", "CPI m/m"], ["ECON", "Core PPI"], ["ECON", "Core PCE Price Index"], ["ECON", "Nonfarm Payrolls"], ["ECON", "Unemployment Rate"], ["ECON", "Initial Jobless Claims"], ["ECON", "JOLTS Job Openings"], ["ECON", "ISM Manufacturing PMI"], ["ECON", "Retail Sales"], ["ECON", "GDP (advance)"], ["ECON", "Atlanta Fed GDPNow"], ["ECON", "Housing Starts"], ["ECON", "Michigan Consumer Sentiment"], ["ECON", "Philly Fed Manufacturing Index"], ["ECON", "Durable Goods Orders"], ["FED", "FOMC Rate Decision"], ["FED", "FOMC Minutes"], ["FED", "Powell speaks"], ["TREASURY", "10-Year Note Auction"], ["TREASURY", "13-Week Bill Auction"], ["OPEX", "Monthly Options Expiration (OPEX)"], ["VIX_EXP", "VIX Monthly Expiration (SOQ Print)"], ["WITCH", "Triple Witching"]];
+  for (const [k, t] of all) {
+    const s = n(k, t); assert.ok(s, t);
+    assert.doesNotMatch(s!, HOUSE, t); assert.ok(wordCount(s!) <= CARD_WORD_BUDGET, `${t}: ${wordCount(s!)}`);
+    assert.doesNotMatch(s!, /risk-on|risk-off|rally|hawkish|dovish|rips|crush|\bodds\b|yields up/i, t);
+  }
+  assert.match(n("ECON", "Atlanta Fed GDPNow")!, /not the official GDP/); assert.match(n("ECON", "Philly Fed Manufacturing Index")!, /not a national figure/);
+  assert.match(n("TREASURY", "13-Week Bill Auction")!, /within a year/); assert.match(n("TREASURY", "10-Year Note Auction")!, /longer Treasury debt/);
+  assert.equal(n("EARNINGS", "NVDA earnings"), null); assert.equal(n("ECON", "Something else"), null);
+  const ui = read("client/src/components/NewsPanel.tsx");
+  assert.doesNotMatch(ui, /Market Impact|rate-limited|analyzing the tape/);
+  for (const id of ["news-alpha", "news-filings", "news-earnings"]) assert.ok(ui.includes(`<CardDetails id="${id}"`), id);
+  // The note's tap is beside the link, not inside it.
+  assert.match(ui, /<\/a>\s*\{\/\*[^\n]*\*\/\}\s*\{bio && \(\s*<details/);
 });

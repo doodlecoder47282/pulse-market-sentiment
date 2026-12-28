@@ -22,6 +22,7 @@
 // "positive GEX = vol-suppressing" work. The model ignores customers who sell
 // puts or buy calls; trade-classified open/close data would be needed for that.
 
+import { PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
 import { computeGreeks, delta as bsDelta, type GreekSet } from "./greeks";
 import { buildGammaProfile } from "./gammaProfile";
 import { dteYears } from "./chainClock";
@@ -126,8 +127,8 @@ export function buildExposureProfile(
   spot: number,
   opts: { r?: number; q?: number; nLevels?: number; lowPct?: number; highPct?: number } = {},
 ): ExposureProfile {
-  const r = opts.r ?? 0.05;
-  const q = opts.q ?? 0.013;
+  const r = opts.r ?? PRICING_RATE;
+  const q = opts.q ?? SP500_YIELD;
   const nLevels = opts.nLevels ?? 60;
   const lowPct = opts.lowPct ?? 0.9;
   const highPct = opts.highPct ?? 1.1;

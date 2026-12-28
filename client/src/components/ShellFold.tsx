@@ -20,7 +20,7 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { stripRead } from "@shared/stripRead";
+import { marketStateFace } from "@shared/stripRead";
 import { readAtChip } from "@shared/signalsCompact";
 import { stockSessionAt } from "@shared/stockSession";
 import { useIsDemo } from "@/lib/useEdition";
@@ -91,7 +91,7 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
   let age = "";
   if (regime.isError) chips.push({ text: "regime unavailable", cls: WARN, testId: "shell-fold-regime-failed" });
   else if (regime.data) {
-    parts.push(stripRead(regime.data.regime, regime.data.inputs).label);
+    parts.push(marketStateFace(regime).label);
     if (regime.data.inputs.vix != null) parts.push(`VIX ${regime.data.inputs.vix.toFixed(1)}`);
     const at = readAtChip(regime.data.asOf);
     if (at) parts.push(at);

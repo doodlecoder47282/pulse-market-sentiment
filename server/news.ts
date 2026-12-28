@@ -22,6 +22,8 @@
 // / failed / not_configured) so an outage never reads as a quiet tape.
 
 import { etEpochMs } from "./etTime";
+import { addDays, etDate } from "../shared/exchangeCalendar";
+import { monthlyExpirationDay, vixExpirationDay } from "../shared/opexDay";
 import { SOURCES, TIER_LABEL, sourceTable, type SourceTier, type SourceSpec } from "./sources/registry";
 import { sourceStatus, aggregateState, type SourceStatus, type SourceState } from "./sources/state";
 import {
@@ -30,7 +32,7 @@ import {
 } from "./sources/official";
 import { tierItems, mergeTiered, mergeEconEvents, type TieredItem } from "./sources/merge";
 import { isSampleEdition, markSample, SAMPLE_FIXTURE, SAMPLE_FIXTURE_SOURCE_IDS, SAMPLE_NOT_READ } from "./sampleCalendars";
-import { classifyRelease, familyOfEventName, auctionPlacementEt, auctionImportance, type IcsEvent, type EdgarFiling } from "./sources/parse";
+import { classifyRelease, familyOfEventName, importanceOfEventName, auctionPlacementEt, auctionImportance, type IcsEvent, type EdgarFiling } from "./sources/parse";
 
 export type NewsTopic = "FED" | "INFLATION" | "JOBS" | "GROWTH" | "GEO" | "EARNINGS" | "RATES" | "OIL" | "OTHER";
 
@@ -361,7 +363,7 @@ export function nasdaqEconEvents(rows: Array<{ date: string; time: string; event
       title: row.eventName,
       when,
       whenLabel: tm ? formatEtLabel(when) : formatEtDateLabel(when),
-      importance: row.impact >= 3 ? "HIGH" : row.impact >= 2 ? "MED" : "LOW",
+      importance: importanceOfEventName(row.eventName), // ours: Nasdaq sends none (sources/parse.ts)
       previous: cell(row.previous),
       forecast: cell(row.forecast),
       actual: cell(row.actual),
@@ -421,20 +423,9 @@ function isoDate(ms: number): string {
 //   • Standard OPEX  → 3rd Friday of each month
 //   • VIX expiration → Wednesday that is 30 days before the following
 //                      month's 3rd Friday (SOQ settlement morning).
-//                      Approximation: the Wednesday preceding the standard
-//                      OPEX of the NEXT month, offset by 30 days.
-//                      Practical shortcut: Wednesday before the 3rd Friday
-//                      of the same month—aligns for most months, close enough.
+//   • Both move to the trading day before for an exchange holiday
+//                      (shared/opexDay.ts).
 //   • Triple Witch   → 3rd Friday of Mar / Jun / Sep / Dec.
-
-function thirdFriday(year: number, monthIndex: number /* 0-11 */): Date {
-  // First day of month (UTC), find first Friday, add 14 days.
-  const first = new Date(Date.UTC(year, monthIndex, 1));
-  const dow = first.getUTCDay(); // 0=Sun..6=Sat
-  const firstFridayOffset = (5 - dow + 7) % 7;
-  const firstFriday = new Date(first.getTime() + firstFridayOffset * 86400 * 1000);
-  return new Date(firstFriday.getTime() + 14 * 86400 * 1000);
-}
 
 // Returns true when the given date falls in US Eastern Daylight Time (UTC-4).
 // EST (UTC-5) runs roughly Nov 1st Sunday → Mar 2nd Sunday. We let Intl do
@@ -473,7 +464,8 @@ function buildMarketStructureEvents(from: Date, monthsAhead: number): CalendarEv
     const tm = m + i;
     const year = y + Math.floor(tm / 12);
     const monthIdx = ((tm % 12) + 12) % 12;
-    const opex = thirdFriday(year, monthIdx);
+    const monthIso = `${year}-${String(monthIdx + 1).padStart(2, "0")}-01`;
+    const opex = new Date(`${monthlyExpirationDay(monthIso)}T00:00:00Z`);
     // Skip if already past
     if (opex.getTime() < from.getTime() - 86400_000) continue;
 
@@ -496,19 +488,8 @@ function buildMarketStructureEvents(from: Date, monthsAhead: number): CalendarEv
         : "Standard monthly options settle on AM SOQ / PM close.",
     });
 
-    // VIX expiration: Wednesday that is 30 days before NEXT month's 3rd Friday
-    const nextOpex = thirdFriday(
-      monthIdx === 11 ? year + 1 : year,
-      (monthIdx + 1) % 12,
-    );
-    const vixExp = new Date(nextOpex.getTime() - 30 * 86400 * 1000);
-    // Snap to Wednesday (shouldn't need to, but defensive)
-    const vdow = vixExp.getUTCDay();
-    if (vdow !== 3) {
-      // Nudge to nearest Wednesday
-      const delta = vdow < 3 ? 3 - vdow : vdow > 3 ? -(vdow - 3) : 0;
-      vixExp.setUTCDate(vixExp.getUTCDate() + delta);
-    }
+    // VIX expiration: 30 days before next month's third Friday, moved for holidays
+    const vixExp = new Date(`${vixExpirationDay(monthIso)}T00:00:00Z`);
     if (vixExp.getTime() >= from.getTime() - 86400_000) {
       const vixWhen = makeUtcEvent(vixExp, 9, 0); // 9:00 AM ET VIX SOQ print
       out.push({
@@ -568,8 +549,8 @@ async function fetchVolEventCalendar(): Promise<CalendarEvent[]> {
     let title = ev.label;
     let notes: string | undefined;
     let source = "VolCalendar (computed)";
-    // Tier per row: FOMC and CPI dates are hardcoded copies of the official
-    // schedules (computed), and so are the jobs report dates (server/volCalendar.ts NFP_DATES).
+    // Tier per row: FOMC and CPI dates are copies of the official
+    // schedules (computed), and so are the jobs report dates (shared/releaseDates.ts).
     // The official BLS calendar supersedes CPI/NFP rows when it is reachable.
     const tier: SourceTier = "computed";
     let family: string | null = null;
@@ -634,12 +615,13 @@ async function fetchVolEventCalendar(): Promise<CalendarEvent[]> {
 
 // Pull MAG7 + high-importance earnings from getEarnings() and convert into
 // CalendarEvent shape so they appear in the unified News tab calendar.
-async function fetchEarningsCalendar(): Promise<CalendarEvent[]> {
+async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarEvent[]> {
   // Lazy import to avoid circular load issues at module init time.
   const { getEarnings } = await import("./earnings.js").catch(
     () => import("./earnings"),
   );
   const data = await getEarnings("monthly"); // 30-day window
+  if (data.sourceInfo.failedDates) warnings.push(`Earnings dates not known for ${data.sourceInfo.failedDates} of the next 30 days: Nasdaq's calendar did not answer`);
   const out: CalendarEvent[] = [];
   for (const week of data.weeks) {
     for (const day of week.days) {
@@ -658,10 +640,10 @@ async function fetchEarningsCalendar(): Promise<CalendarEvent[]> {
           when,
           whenLabel: formatEtLabel(when),
           importance: r.isMag7 ? "HIGH" : r.importance,
-          source: r.source === "estimated" ? "Estimated date (Nasdaq failed)" : "Nasdaq (unofficial API)",
-          sourceId: r.source === "estimated" ? "mag7_baseline" : "nasdaq_earnings",
+          source: "Nasdaq (unofficial API)",
+          sourceId: "nasdaq_earnings",
           tier: "weak",
-          tierLabel: r.source === "estimated" ? "estimate" : TIER_LABEL.weak,
+          tierLabel: TIER_LABEL.weak,
           timeExact: false,
           ticker: r.ticker,
           forecast: r.epsForecast != null ? `EPS est ${r.epsForecast}` : undefined,
@@ -687,7 +669,8 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
   const fromMs = nowMs - 6 * 3600_000;
   const toMs = nowMs + 60 * 86400_000;
   const nasdaqDays: string[] = [];
-  for (let i = 0; i < 14; i++) nasdaqDays.push(isoDate(nowMs + i * 86400_000));
+  // New York's days: the UTC date dropped the rest of today from 7 or 8 PM ET.
+  for (let i = 0; i < 14; i++) nasdaqDays.push(addDays(etDate(nowMs), i));
 
   const failedRead = (e: any) => ({ state: "failed" as const, fetchedAtMs: null, value: null, error: String(e?.message ?? e).slice(0, 120) });
   const [head, bls, bea, treas, nasdaq, wire, watch, earningsEvents, volEvents] = await Promise.all([
@@ -698,7 +681,7 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
     readNasdaqEcon(nasdaqDays).catch(failedRead),
     readEdgarCurrent8K().catch(failedRead),
     readEdgarWatchlist().catch(failedRead),
-    fetchEarningsCalendar().catch((e) => {
+    fetchEarningsCalendar(warnings).catch((e) => {
       warnings.push(`Earnings calendar: ${e?.message ?? "failed"}`);
       return [] as CalendarEvent[];
     }),

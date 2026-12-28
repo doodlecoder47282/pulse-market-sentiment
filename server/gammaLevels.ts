@@ -29,10 +29,10 @@ export interface GammaLevelsEnhanced {
   negGamma: GammaLevelEntry | null;
   mopex: GammaLevelEntry | null;
   weeklyTargets: {
-    upside: GammaLevelEntry;
-    downside: GammaLevelEntry;
-    t2Up: GammaLevelEntry;
-    t2Down: GammaLevelEntry;
+    upside: GammaLevelEntry | null;
+    downside: GammaLevelEntry | null;
+    t2Up: GammaLevelEntry | null;
+    t2Down: GammaLevelEntry | null;
   };
   spxNow: number;
   asOf: string;
@@ -123,14 +123,10 @@ export function buildGammaLevelsEnhanced(
     zomma: userEntry(targets.zomma),
     negGamma: userEntry(targets.negGamma),
     mopex: userEntry(targets.mopex),
-    // Weekly targets keep their non-null shape because clients read .value
-    // directly; the editable store seeds all four ids, so 0 appears only if a
-    // user deletes one (TODO: make these nullable together with the readers).
+    // One that is not saved is null, never a price of 0.
     weeklyTargets: {
-      upside:   { value: targets.upside ?? 0,   source: "user_targets" },
-      downside: { value: targets.downside ?? 0, source: "user_targets" },
-      t2Up:     { value: targets.t2Up ?? 0,     source: "user_targets" },
-      t2Down:   { value: targets.t2Down ?? 0,   source: "user_targets" },
+      upside: userEntry(targets.upside), downside: userEntry(targets.downside),
+      t2Up: userEntry(targets.t2Up), t2Down: userEntry(targets.t2Down),
     },
     spxNow,
     asOf: new Date().toISOString(),

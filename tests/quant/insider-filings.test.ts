@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { buildRows, digestSubmissions, form4Entries, humanUrl, listCovers, mergeOlder, parseForm4, parseXml, rawXmlName, resolveAmendments, scanAttrs, validCik, xmlUrl, type Form4Doc, type ParsedFiling } from "../../server/secForm4";
-import { createInsiderReader, memoryStore, nonIssuerReason, readCapped, SecRateLimiter, secContact, MAX_XML_BYTES, type FetchLike, type FetchReply } from "../../server/secEdgar";
+import { createInsiderReader, memoryStore, nonIssuerReason, readCapped, SecRateLimiter, secContact, secContactGap, MAX_XML_BYTES, type FetchLike, type FetchReply } from "../../server/secEdgar";
 import { ANSWERS_MAX, keepAnswer } from "../../server/insiderRoute";
 import { FIXTURE_TODAY_MS, readSample, shiftSample } from "../../server/insiderSample";
 import {
@@ -219,6 +219,26 @@ test("state not_connected: no SEC contact means no request at all", async () => 
   assert.equal(secContact({ SEC_USER_AGENT: "Batcave" }), null);
   assert.equal(secContact({ SEC_USER_AGENT: "Batcave a@b.example\r\nX: y" }), null);
   assert.equal(secContact({ SEC_USER_AGENT: " Batcave yourname@yourdomain " }), "Batcave yourname@yourdomain");
+});
+
+test("R-C10: a contact with no email address is not called \"not set\", and the card says what to do without asking for it", async () => {
+  const f = fixtureFetch();
+  const read = async (env: Record<string, string>) => createInsiderReader({ fetch: f.fetch, contact: () => secContact(env), contactGap: () => secContactGap(env), store: memoryStore() }).read("SMPL", 12);
+  const said = (r: InsiderResponse) => insiderDetailLines(r).join(" ");
+  const bad = await read({ SEC_USER_AGENT: "Batcave/1.0" });
+  assert.equal(bad.state, "not_connected");
+  assert.equal(insiderHeadline(bad), "SEC contact has no email address; insider filings not read");
+  assert.match(said(bad), /What is missing: the SEC contact \(SEC_USER_AGENT\) is set, but it has no email address\./);
+  assert.match(said(bad), /What the owner does: in Railway, open this app's Variables and set SEC_USER_AGENT to a name and an email address/);
+  assert.doesNotMatch(JSON.stringify(bad) + said(bad), /Batcave\/1\.0/, "the value itself is never sent to the screen");
+  assert.match(said(await read({ BATCAVE_SEC_USER_AGENT: "Batcave" })), /set BATCAVE_SEC_USER_AGENT to a name/);
+  const unset = await read({});
+  assert.equal(insiderHeadline(unset), INSIDER_NOT_CONNECTED);
+  assert.match(said(unset), /What is missing: no SEC contact is set on the server \(neither SEC_USER_AGENT nor BATCAVE_SEC_USER_AGENT\)\./);
+  assert.match(said(unset), /never here and never in a chat/);
+  assert.equal(insiderHeadline(await read({ SEC_USER_AGENT: `a@b.example ${"x".repeat(200)}` })), "SEC contact is not usable as written; insider filings not read");
+  assert.equal(secContactGap({ SEC_USER_AGENT: "Batcave yourname@yourdomain" }), null);
+  assert.equal(f.calls.length, 0);
 });
 
 test("every SEC request carries the declared User-Agent", async () => {

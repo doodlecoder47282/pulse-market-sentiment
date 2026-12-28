@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
   const wf = src(".github/workflows/quant-fixes.yml");
@@ -390,6 +390,11 @@ test("the phone scan refuses a part it does not know", () => {
   // and the phone rows line.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-flow-read" && x.scan_parts === "W11" && x.base_demo === "1"));
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W11,*)"), "the workflow checks the W11 lines");
+  // R (the range picture, owner's review of 2026-12-20: R-O2 and R-C5): its own shard, no base build, one line per width.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-range" && x.scan_parts === "R" && x.base_demo === ""));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,R,*)"), "the workflow checks the R lines");
+  assert.ok(scan.includes("range picture outlook at ${width}px") && scan.includes("range picture chart at ${width}px"));
+  assert.ok(wf.includes('grep -q "range picture outlook at ${w}px:" "$SCAN_LOG"') && wf.includes('grep -q "range picture chart at ${w}px:" "$SCAN_LOG"'));
   for (const l of ["flow read workspace at ${w}px:", "flow read big orders at ${w}px:", "flow read active flow at ${w}px:", "flow read copy for AI at ${w}px:", "flow read alerts abnormal at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["flow read workspace at ${width}px:", "flow read big orders at ${width}px:", "flow read active flow at ${width}px:", "flow read copy for AI at ${width}px:", "flow read options flow rows at 390px:", "flow read alerts abnormal at ${width}px:"]) assert.ok(scan.includes(l), l);
   assert.ok(wf.includes("'flow read options flow rows at 390px:'"));
@@ -436,15 +441,15 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
   // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
   const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
-  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "regime", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
+  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
   // Every entry has a floor and a ceiling at each width it names, no wider than one text line either way of the measured
-  // change (the research section holds two such cards); no open-ended "shorter only".
+  // change; no open-ended "shorter only".
   for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) {
     const by = [...l.matchAll(/(390|1024|1920): \[(-?\d+), (-?\d+)\]/g)].map((m) => [Number(m[2]), Number(m[3])]);
     assert.ok(by.length >= 1, l);
-    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= (/^  research/.test(l) ? 82 : 42), l);
+    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= 42, l);
   }
-  assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:/);
+  assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:|regime:/);
   // The function itself, on boxes: with sections closed the list does nothing; open, a change outside its bounds fails.
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const cmp = new Function("console", `${fn}\nreturn w8Compare;`)({ log() {} });
@@ -459,6 +464,8 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(diffs(-54, { open: true }, -400).some((x: string) => /^research/.test(x)));
   assert.ok(scan.includes("w8Compare(W8_ANCHORS, now.boxes, before.boxes, width) :"), "the tab as it opens gets no list");
   assert.ok(scan.includes('if (!by) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
+  // Cards that print figures from the sample's prices get one server's replies on both builds, never a looser bound.
+  assert.ok(scan.includes('const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);') && scan.includes("W8_SHARED.has(new URL(u).pathname)"));
   assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
   assert.doesNotMatch(scan, /data-face-rev/);
   for (const f of ["TradeDesk", "DeskProtocols", "IntoCloseCard"]) assert.doesNotMatch(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /data-face-rev/, `${f}: the product carries no scan switch`);
@@ -484,4 +491,13 @@ test("a base-versus-head shard starts both sample servers together and warms bot
   const scan = src("tests/ux/phone-layout-scan.mjs");
   assert.match(scan, /async function cmpDiag\(anchors\) \{[\s\S]{0,900}sel\.startsWith\("\^"\)/);
   assert.doesNotMatch(scan, /evaluate\(cmpDiag, \w+\)\.catch\(\(\) => null\)/);
+});
+
+// Part R2: the rule labels on levels (review item R-M10), with the personal edition's reply passed in on the sample server.
+test("R2 (rule labels on levels): its own shard with no base build, a line per width and case, and the workflow checks each", () => {
+  const scan = src("tests/ux/phone-layout-scan.mjs"), wf = src(".github/workflows/quant-fixes.yml");
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-rule-labels" && x.scan_parts === "R2" && !x.base_demo));
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,R2,*)'), "the workflow checks the R2 lines");
+  for (const k of Object.keys(JSON.parse(src("tests/ux/level-actions.json")))) assert.ok(wf.includes(k), k);
+  assert.ok(scan.includes("const label = `rule labels at ${width}px (${name}):`;"));
 });

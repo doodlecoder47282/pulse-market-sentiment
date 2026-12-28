@@ -29,8 +29,9 @@ import { horizonTargetIso } from "./impliedScenario";
 import { yearsToExpiry } from "./timeToExpiry";
 import { etDate, nextTradingDay } from "./exchangeCalendar";
 import { gammaBudgetContracts } from "./sizingMath";
-import { atmContractFrom, contractsFromAsk, masterAlphaPromotionGate, promotedForecastBps, resolveMasterAlphaRiskBudget, type MasterAlphaPromotion } from "./masterAlphaFit";
+import { atmContractFrom, contractsFromAsk, lockedTargetAlignment, masterAlphaPromotionGate, promotedForecastBps, resolveMasterAlphaRiskBudget, type MasterAlphaPromotion } from "./masterAlphaFit";
 import { feeForProduct } from "./feeConfig";
+import { userTargets } from "./gammaLevels";
 import { readFileSync } from "node:fs";
 
 const client = new Anthropic();
@@ -110,24 +111,6 @@ const W_CHARM = 0.45, W_VANNA = 0.20, W_GEX = 0.15, W_GTBR = 0.10, W_OD = 0.10;
 // Signal thresholds (bps) — ordered so STRONG bands are checked before plain
 const THRESH_STRONG = 20;
 const THRESH_NORMAL = 8;
-
-// ═══════════════════════════════════════════════════════════════════════════
-// USER'S LOCKED SPX WEEKLY TARGETS (design decision — never re-derive live)
-// Used to tag composite signal against operator's own framework.
-// ═══════════════════════════════════════════════════════════════════════════
-export const LOCKED_SPX_TARGETS = {
-  upside:     7140,
-  downside:   6950,
-  t2Up:       7270,
-  t2Down:     6885,
-  mopex:      7025,
-  vanna:      7089,
-  zomma:      7070,
-  charm:      7128,
-  negGamma:   7100,
-  upperVomma: 7265,
-  lowerVomma: 6960,
-} as const;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -629,34 +612,6 @@ function nearestPivot(spot: number, pb?: PivotBundle) {
   };
 }
 
-function lockedTargetAlignment(
-  compositeSignal: GatedSignal, spot: number, symbol: string
-): { bias: "confirms_upside" | "confirms_downside" | "mixed" | "n/a"; note: string } {
-  if (compositeSignal === "UNRATED") {
-    return { bias: "n/a", note: "Direction not rated (no promoted fit): no alignment claim." };
-  }
-  // Only meaningful for SPX
-  if (!symbol.includes("GSPC") && symbol !== "SPX") {
-    return { bias: "n/a", note: "Locked targets are SPX-scale only." };
-  }
-  const t = LOCKED_SPX_TARGETS;
-  const aboveVanna   = spot >= t.vanna;
-  const nearCharm    = Math.abs(spot - t.charm) / spot < 0.003;
-  const atUpsideZone = spot >= t.upside;
-  const atDownsideZone = spot <= t.downside;
-  if (compositeSignal === "STRONG_LONG" || compositeSignal === "LONG") {
-    if (atUpsideZone)   return { bias: "mixed", note: `At locked UPSIDE ${t.upside} — edge is chasing.` };
-    if (aboveVanna)     return { bias: "confirms_upside", note: `Above locked VANNA ${t.vanna}, long signal aligns with drift to UPSIDE ${t.upside} / CHARM ${t.charm}.` };
-    return { bias: "confirms_upside", note: `Below VANNA ${t.vanna} but signal long — reclaim vanna is the trigger.` };
-  }
-  if (compositeSignal === "STRONG_SHORT" || compositeSignal === "SHORT") {
-    if (atDownsideZone) return { bias: "mixed", note: `At locked DOWNSIDE ${t.downside} — edge is chasing.` };
-    if (!aboveVanna)    return { bias: "confirms_downside", note: `Below VANNA ${t.vanna}, short signal aligns with drift to DOWNSIDE ${t.downside} / T2 DOWN ${t.t2Down}.` };
-    return { bias: "confirms_downside", note: `Above VANNA ${t.vanna} but signal short — lose vanna is the trigger.` };
-  }
-  return { bias: "mixed", note: `Neutral signal. Watch VANNA ${t.vanna} as regime pivot; CHARM ${t.charm} as upside magnet.` };
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // AI SYSTEM PROMPT — fixed wording, no formula hallucination
 // ═══════════════════════════════════════════════════════════════════════════
@@ -673,7 +628,7 @@ WHAT THE NUMBERS MEAN:
 - Vanna is ONLY ever an amplifier on charm when sign-confluent and IV>HV. If charm is zero, vanna is zero.
 - TW multiplier (1.86×) is applied ONCE, only on 3rd-Thu/Fri of Mar/Jun/Sep/Dec.
 - nearestPivot tells you which PRIOR-DAY classic/fib/camarilla level the spot is nearest to.
-- lockedTargetAlignment maps the composite to the operator's hard-locked SPX framework.
+- lockedTargetAlignment maps the composite to the operator's own saved SPX levels; "n/a" means there is no such read, so say that and name no level.
 
 OUTPUT FORMAT (markdown, concise):
 
@@ -813,7 +768,7 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
 
   // --- Pivot proximity & locked-target alignment ---
   const np = nearestPivot(spot, pivots);
-  const lta = lockedTargetAlignment(gatedSignal, spot, symbol);
+  const lta = lockedTargetAlignment(gatedSignal, spot, symbol, userTargets());
 
   // --- Packet to Claude ---
   const r2 = (n: number) => Math.round(n * 100) / 100;

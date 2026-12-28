@@ -14,6 +14,22 @@ export interface BounceCounts {
   noVolume: number;
 }
 
+/** A day at least this many standard deviations under the name's own 60-day average move is "stretched". */
+export const STRETCHED_Z = -1.5;
+
+export type Setup = "pullback-in-uptrend" | "stretched-below" | "falling-knife";
+export interface SetupBadge { text: string; tone: "green" | "amber" | "red" | "grey" }
+/**
+ * A row's badges. "Stretched" (the size of today's drop) and the trend (where the price sits against its averages) are
+ * two facts, so a name can carry both. One label held both, and in "all dumps" a name under its two averages read
+ * only "falling knife" however large its drop, while a small drop between the averages read "stretched" (R8).
+ */
+export function setupBadges(r: { setup: Setup; stretched: boolean }): SetupBadge[] {
+  const trend: SetupBadge = r.setup === "pullback-in-uptrend" ? { text: "pullback / uptrend", tone: "green" }
+    : r.setup === "falling-knife" ? { text: "falling knife", tone: "red" } : { text: "between averages", tone: "grey" };
+  return r.stretched ? [{ text: "stretched", tone: "amber" }, trend] : [trend];
+}
+
 /** Why the list is empty. Each case says what happened; none says "nothing is down" unless nothing is. */
 export function emptyListLine(c: BounceCounts, mode: "bounce" | "all"): string {
   if (c.scanned === 0) return "No daily bars were read from Schwab, so there is nothing to list. This is not a statement that no stock is down.";

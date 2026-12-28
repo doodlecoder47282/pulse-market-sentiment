@@ -2,6 +2,7 @@
 // the read-only /api guard. The simulator must be deterministic, internally
 // consistent (quotes, bars and chains agree) and priced correctly, because
 // the real engines run their math on it.
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -210,7 +211,7 @@ test("SPX chain: parity on mid prices, walls on the right side of spot", () => {
   const c = ch.callExpDateMap[k0][atm.toFixed(1)][0];
   const p = ch.putExpDateMap[k0][atm.toFixed(1)][0];
   const T = (Date.parse(c.expirationDate) - OPEN) / (365 * 86_400_000);
-  const parity = S * Math.exp(-0.012 * T) - atm * Math.exp(-0.042 * T);
+  const parity = S * Math.exp(-SP500_YIELD * T) - atm * Math.exp(-PRICING_RATE * T);
   assert.ok(Math.abs(c.theoreticalOptionValue - p.theoreticalOptionValue - parity) < 0.02, "parity on theoretical values");
   assert.ok(Math.abs(c.mark - p.mark - parity) < Math.max(c.ask - c.bid, p.ask - p.bid) + 0.1, "parity on marks within the spread");
   // Put skew: OTM put IV above OTM call IV at equal distance.

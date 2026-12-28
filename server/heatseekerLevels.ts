@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { NONE_SAVED_REASON, SAVED_FILE_REASON, type SavedLevelsState } from "../shared/savedLevels";
 
 const FILE = path.resolve(process.cwd(), "data", "heatseeker-levels.json");
 
@@ -19,65 +20,63 @@ export interface StickyLevel {
   updatedAt: number;      // unix ms
 }
 
-interface LevelsFile {
+export interface LevelsFile {
   version: 1;
   updatedAt: number;
   levels: StickyLevel[];
+  /** Why `levels` is empty, when it is ("not read" is said with this reason; shared/savedLevels.ts). */
+  state: SavedLevelsState;
+  reason: string | null;
 }
 
-const DEFAULT_LEVELS: StickyLevel[] = [
-  { id: "t2-up",        value: 7270, label: "T2 UP",       kind: "upside",   updatedAt: 0 },
-  { id: "upper-vomma",  value: 7265, label: "UPPER VOMMA", kind: "vomma",    updatedAt: 0 },
-  { id: "upside",       value: 7140, label: "UPSIDE",      kind: "upside",   updatedAt: 0 },
-  { id: "charm",        value: 7128, label: "CHARM",       kind: "pin",      updatedAt: 0 },
-  { id: "neg-gamma",    value: 7100, label: "NEG \u03b3",   kind: "pin",      updatedAt: 0 },
-  { id: "vanna",        value: 7089, label: "VANNA",       kind: "pin",      updatedAt: 0 },
-  { id: "zomma",        value: 7070, label: "ZOMMA",       kind: "pin",      updatedAt: 0 },
-  { id: "mopex",        value: 7025, label: "MOPEX",       kind: "pin",      updatedAt: 0 },
-  { id: "lower-vomma",  value: 6960, label: "LOWER VOMMA", kind: "vomma",    updatedAt: 0 },
-  { id: "downside",     value: 6950, label: "DOWNSIDE",    kind: "downside", updatedAt: 0 },
-  { id: "t2-down",      value: 6885, label: "T2 DOWN",     kind: "downside", updatedAt: 0 },
-];
+// THERE ARE NO DEFAULT LEVELS (owner review 2026-12-20, R-W12 step 1 and R-W20). With no file this returned eleven
+// fixed prices from an old week, and every reader drew them as levels. Those same eleven could also be written into
+// the file: opening the editor listed them, and Save kept every row. A row that is still one of them, untouched (same
+// id and price, and no save time), was never entered by the owner, so it is left out. This list only removes.
+const OLD_DEFAULTS: Readonly<Record<string, number>> = {
+  "t2-up": 7270, "upper-vomma": 7265, "upside": 7140, "charm": 7128, "neg-gamma": 7100, "vanna": 7089,
+  "zomma": 7070, "mopex": 7025, "lower-vomma": 6960, "downside": 6950, "t2-down": 6885,
+};
+const untouchedDefault = (l: StickyLevel) => !l.updatedAt && OLD_DEFAULTS[l.id] === l.value;
+
+const empty = (state: SavedLevelsState, reason: string, updatedAt = 0): LevelsFile => ({ version: 1, updatedAt, levels: [], state, reason });
+
+/** The file's text as saved levels: never a price that is not in it. */
+export function parseLevelsFile(raw: string): LevelsFile {
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { return empty("not_read", SAVED_FILE_REASON); }
+  if (!parsed || !Array.isArray(parsed.levels)) return empty("not_read", SAVED_FILE_REASON);
+  const updatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
+  const levels = (parsed.levels as StickyLevel[]).filter((l) => l && !untouchedDefault(l));
+  return levels.length ? { version: 1, updatedAt, levels, state: "ok", reason: null } : empty("none_saved", NONE_SAVED_REASON, updatedAt);
+}
+/** No file: nothing was ever saved. Any other failure: the file is there and was not read. */
+const readFailure = (e: unknown): LevelsFile =>
+  (e as NodeJS.ErrnoException)?.code === "ENOENT" ? empty("none_saved", NONE_SAVED_REASON) : empty("not_read", SAVED_FILE_REASON);
 
 async function ensureDir() {
   await fs.mkdir(path.dirname(FILE), { recursive: true }).catch(() => {});
 }
 
-export async function readLevels(): Promise<LevelsFile> {
-  try {
-    const raw = await fs.readFile(FILE, "utf8");
-    const parsed = JSON.parse(raw) as LevelsFile;
-    if (!parsed || !Array.isArray(parsed.levels)) throw new Error("invalid levels file");
-    return parsed;
-  } catch {
-    // Seed with defaults
-    return { version: 1, updatedAt: 0, levels: DEFAULT_LEVELS };
-  }
+export async function readLevels(file: string = FILE): Promise<LevelsFile> {
+  try { return parseLevelsFile(await fs.readFile(file, "utf8")); } catch (e) { return readFailure(e); }
 }
 
-// Sync snapshot for callers that can't await (e.g. gammaLevels user targets).
-// Same fallback semantics as readLevels.
-export function readLevelsSync(): LevelsFile {
-  try {
-    const raw = readFileSync(FILE, "utf8");
-    const parsed = JSON.parse(raw) as LevelsFile;
-    if (!parsed || !Array.isArray(parsed.levels)) throw new Error("invalid levels file");
-    return parsed;
-  } catch {
-    return { version: 1, updatedAt: 0, levels: DEFAULT_LEVELS };
-  }
+// Sync snapshot for callers that can't await (gammaLevels userTargets). The same answer as readLevels.
+export function readLevelsSync(file: string = FILE): LevelsFile {
+  try { return parseLevelsFile(readFileSync(file, "utf8")); } catch (e) { return readFailure(e); }
 }
 
 export async function writeLevels(levels: StickyLevel[]): Promise<LevelsFile> {
   const sanitized = sanitizeLevels(levels);
-  const out: LevelsFile = { version: 1, updatedAt: Date.now(), levels: sanitized };
+  const out = { version: 1 as const, updatedAt: Date.now(), levels: sanitized };
   try {
     await ensureDir();
     await fs.writeFile(FILE, JSON.stringify(out, null, 2), "utf8");
   } catch (e: any) {
     throw new Error(`failed to write heatseeker levels: ${e?.message ?? e}`);
   }
-  return out;
+  return parseLevelsFile(JSON.stringify(out));
 }
 
 const KIND_SET: Set<LevelKind> = new Set(["upside", "downside", "pin", "vomma"]);

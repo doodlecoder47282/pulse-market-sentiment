@@ -72,6 +72,10 @@ export function catchupInputs(r: { rsi: number | null; pctFrom20DMA: number | nu
 }
 export const catchupTotal = (inputs: readonly CatchupInput[]): number => Math.round(inputs.reduce((a, x) => a + x.points, 0));
 
+/** The total in words, for a fund over or under the line. */
+export const catchupTotalLine = (score: number): string =>
+  `Total ${score} of 100: ${score >= CATCHUP_CANDIDATE_MIN ? `a catch-up candidate, from ${CATCHUP_CANDIDATE_MIN}` : `under the ${CATCHUP_CANDIDATE_MIN} a catch-up candidate needs`}. The points are hand-set and not checked against what followed.`;
+
 /** The line under a fund's name. */
 export function constituentNote(r: ConstituentNoteIn, w: RegimeWindowKey): string {
   const win = regimeWindowShort(w);

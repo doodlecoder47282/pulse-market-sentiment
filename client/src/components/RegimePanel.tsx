@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import SectorWeb from "./SectorWeb";
 import UnderperformerWatcher from "./regime/UnderperformerWatcher";
+import WashoutCard from "./regime/WashoutCard";
 import WefThemePanel from "./WefThemePanel";
 import { CollapsibleCard } from "./CollapsibleCard";
 import ErrorBoundary from "./ErrorBoundary";
@@ -21,7 +22,7 @@ import SeasonalityPanel from "./SeasonalityPanel";
 import SeasonalityResearch from "./SeasonalityResearch";
 import JPMCollarPanel from "./JPMCollarPanel";
 import { friendlyError } from "@/lib/friendlyError";
-import { RSI_CLAUSE, catchUpBadge, type CatchupInput } from "@shared/regimeCopy";
+import { RSI_CLAUSE, catchUpBadge, catchupTotalLine, type CatchupInput } from "@shared/regimeCopy";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { convictionLine, evidenceShort, fullDatesIn, readingStatsLine, regimeStateChip, regimeWarningChips } from "@shared/regimeCompact";
@@ -150,7 +151,17 @@ function axisZText(a: AxisSummary): string {
   return `${sign}${Math.abs(a.compositeZ).toFixed(2)}σ`;
 }
 
+/** The market state and the washout check first (they load and fail on their own), then the rotation read. */
 export default function RegimePanel() {
+  return (
+    <div className="space-y-6">
+      <ErrorBoundary label="Market state and washout check"><WashoutCard /></ErrorBoundary>
+      <RotationRead />
+    </div>
+  );
+}
+
+function RotationRead() {
   const [window, setWindow] = useState<WindowKey>("w4");
   const { data, isLoading, isError, error } = useQuery<RegimeResponse>({
     queryKey: ["/api/regime", window],
@@ -212,7 +223,7 @@ export default function RegimePanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkle className="h-4 w-4 text-primary" />
-              <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">This week's read</span>
+              <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Sector rotation</span>
             </div>
             <div className="flex items-center gap-1 rounded-md border border-border bg-card/50 p-1" role="group" aria-label="Window">
               {(["w4", "w13", "w52"] as WindowKey[]).map((w) => (
@@ -574,25 +585,24 @@ function ConstituentRowCard({
         </div>
       </div>
       <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{c.note}</div>
-      {tone === "laggard" && <CatchupPoints c={c} where={`row-${c.symbol}`} />}
+      {tone === "laggard" && <CatchupPoints c={c} testId={`laggard-points-${c.symbol}`} />}
     </div>
   );
 }
 
 /**
- * How a laggard is ranked: its hand-set total with the four measured inputs it is built from (master list X8), one tap
- * away. On every laggard's row, so a score under 55 or past the strip's six funds can still be read.
+ * The hand-set catch-up total with the measured inputs it is built from (master list X8), one tap away. On every laggard,
+ * under the line or not: the list is sorted by this score, so each row has to be able to show it.
  */
-function CatchupPoints({ c, where }: { c: ConstituentRow; where: string }) {
-  const inputs = c.catchupInputs ?? [];
+function CatchupPoints({ c, testId }: { c: ConstituentRow; testId: string }) {
   return (
-    <details className="mt-1 text-[11px] text-muted-foreground" data-testid={`catchup-points-${where === "strip" ? c.symbol : where}`}>
+    <details className="mt-1 text-[11px] text-muted-foreground" data-testid={testId}>
       <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">How it is ranked</summary>
       <ul className="mt-1 space-y-0.5">
-        {inputs.map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
+        {(c.catchupInputs ?? []).map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
       </ul>
-      {inputs.length === 0 && <p>The points of each input were not sent by the server.</p>}
-      <p className="mt-1">Total {c.catchupScore} of 100; marked catch-up from 55. The points are hand-set and not checked against what followed.</p>
+      {!c.catchupInputs?.length && <p>The points of each input were not sent by the server.</p>}
+      <p className="mt-1">{catchupTotalLine(c.catchupScore)}</p>
     </details>
   );
 }
@@ -616,7 +626,8 @@ function CatchupStrip({
     const prev = bySym.get(p.symbol);
     if (!prev || p.catchupScore > prev.catchupScore) bySym.set(p.symbol, p);
   }
-  const top = Array.from(bySym.values()).sort((a, b) => b.catchupScore - a.catchupScore).slice(0, 6);
+  const flagged = Array.from(bySym.values()).sort((a, b) => b.catchupScore - a.catchupScore);
+  const top = flagged.slice(0, 6);
 
   return (
     <Card className="border-amber-500/30 bg-gradient-to-br from-amber-500/5 via-transparent to-transparent">
@@ -633,7 +644,7 @@ function CatchupStrip({
             </p>
           </div>
           <Badge variant="outline" className="font-mono text-[11px] text-amber-400">
-            {top.length}
+            {flagged.length > top.length ? `${top.length} of ${flagged.length}` : top.length}
           </Badge>
         </div>
       </CardHeader>
@@ -669,7 +680,7 @@ function CatchupStrip({
                   )}
                 </div>
                 <div className="mt-1 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{p.note}</div>
-                <CatchupPoints c={p} where="strip" />
+                <CatchupPoints c={p} testId={`catchup-points-${p.symbol}`} />
               </div>
             ))}
           </div>
@@ -735,9 +746,6 @@ function ThemeColumn({
                     <ChevronRight className={`h-3 w-3 ${accentClass}`} />
                     <h4 className="text-sm font-semibold leading-tight">{t.headline}</h4>
                   </div>
-                  <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
-                    {t.conviction}
-                  </Badge>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t.body}</p>
                 <div className="mt-2.5 border-l-2 border-border/60 pl-2.5">
@@ -747,6 +755,11 @@ function ThemeColumn({
                     </div>
                   ))}
                 </div>
+                {/* The hand-set rank with what it is built from (R3, X8): off the face, one tap away. */}
+                <details className="mt-1 text-[11px] text-muted-foreground" data-testid={`theme-rank-${tone}-${i}`}>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-0">How it is ranked</summary>
+                  <p className="mt-1">Rank {t.conviction} of 100: up to 60 points for how unusual the move is and up to 40 for how long it has held, from the q values in the line above. The points are hand-set. It is not a probability.</p>
+                </details>
               </article>
             ))}
           </div>

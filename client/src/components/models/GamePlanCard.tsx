@@ -11,10 +11,13 @@
 import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
-import { gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
+import { faceText, gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
+import { keptRead } from "@shared/keptRead";
 import type { PlanView } from "@shared/gamePlanRules";
 import { planShape, planStandIn, shapeId } from "@shared/modelsStandIn";
 import { readAtText } from "@shared/signalsCompact";
+import LevelActionLabels, { LevelActionRoom } from "./LevelActionLabels";
+import type { LevelActionsReply } from "@shared/levelActionRules";
 import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
@@ -46,12 +49,14 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
 }) {
   const face = useMemo(() => (plan ? gamePlanFace(plan) : null), [plan]);
   const ladders = useMemo(() => (plan ? ladderPart(plan) : null), [plan]);
-  const details = useMemo(() => (plan ? gamePlanDetails(plan) : []), [plan]);
+  // The newest read failed and the last good one is still drawn: said on the face, with the reason in Details.
+  const kept = useMemo(() => (plan && face ? keptRead({ failed, readAtMs: plan.readAtMs, nowMs: Date.now(), faceText: faceText(face) }) : null), [failed, plan, face]);
+  const details = useMemo(() => (plan ? [...(kept ? [kept.line] : []), ...gamePlanDetails(plan)] : []), [plan, kept]);
   const ai = useMemo(() => {
     if (!plan) return null;
     const a = gamePlanAi(plan);
-    return { ...a, readAt: readAtText(plan.readAtMs, plan.nowMs) };
-  }, [plan]);
+    return { ...a, states: [...(kept ? [kept.chip] : []), ...(a.states ?? [])], readAt: readAtText(plan.readAtMs, plan.nowMs) };
+  }, [plan, kept]);
 
   useKeepShape(shapeId("plan", view), plan && !standIn ? plan.state : null);
 
@@ -75,6 +80,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <h3 className="text-[15px] font-semibold leading-snug text-foreground" data-testid="game-plan-title">{face.title}</h3>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="game-plan-sub">{face.sub}</span>
+            {kept && <span className={WARN} data-testid="game-plan-kept">{kept.chip}</span>}
             {face.chips.map((c) => <span key={c} className={c === "partial" || c === "last session" ? QUIET : WARN} data-testid="game-plan-chip">{c}</span>)}
           </div>
         </div>
@@ -104,6 +110,10 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
             </div>
           </>
         )}
+
+        {/* Rule labels on the levels: personal edition only (the server sends null elsewhere). Their words stay out of this
+            card's face, its Details, Copy for AI and its picture. */}
+        {standIn ? <LevelActionRoom view={view} /> : <LevelActionLabels actions={(plan as { actions?: LevelActionsReply | null }).actions} />}
 
         {/* The ladders: their own measured part (as the Signals Today card's sheet). */}
         {ladderOn && (

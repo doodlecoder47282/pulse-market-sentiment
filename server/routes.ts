@@ -41,7 +41,9 @@ import { xEnabled } from "./x";
 import { fetchIntraday, fetchPrevDayOHLC } from "./quotes";
 import { buildPivotBundle } from "./pivots";
 import { buildGammaMap, computeSqueezeIndicator, buildDailyPlaybook } from "./playbook";
-import { buildRegimeSnapshot, type WindowKey } from "./regime";
+import { buildRegimeSnapshot, buildWashoutRead, readSpyWeek, type WindowKey } from "./regime";
+import { hedgeTrendOf, marketState, termOf } from "../shared/marketState";
+import { stripRead } from "../shared/stripRead";
 import { buildSectorWeb } from "./sector-web";
 import { buildWefThemes } from "./wef-themes";
 import { buildMacroSnapshot, type MacroResponse } from "./macro";
@@ -62,7 +64,7 @@ import { briefReadLine, derivedTouchNote, flagPastMove, noSpreadLine, pastMoveTe
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "./eodEnhancer";
 import { moveReadAt, timeLeftGate, triggerGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
-import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
+import { dividendYieldFor, dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT, killboxWeightMode } from "../shared/gammaBasis";
 
@@ -1453,9 +1455,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (req.query.demoState != null) {
         const fx = await getGamePlanFixture(view as any, String(req.query.demoState));
         if (!fx) return res.status(404).json({ message: "demoState is a demo-edition example only, for a known state" });
-        return res.json({ ...fx, fixture: String(req.query.demoState) });
+        return res.json({ ...fx, actions: null, fixture: String(req.query.demoState) });
       }
-      res.json(await getGamePlan(view as any));
+      const plan = await getGamePlan(view as any);
+      // The rule labels on levels (server/levelActions.ts): personal edition only; null in the investor and demo editions.
+      const { levelActionsFor } = await import("./levelActions");
+      res.json({ ...plan, actions: await levelActionsFor(view, plan) });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build the game plan" });
@@ -1726,6 +1731,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to build regime snapshot" });
     }
   }));
+
+  // The washout read: sector RSI extremes, SPY against its averages, and what followed earlier ones (shared/washout.ts).
+  app.get("/api/regime/washout", async (_req, res) => {
+    try {
+      res.json(await buildWashoutRead());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "internal", message: e?.message ?? "Washout read failed" });
+    }
+  });
 
   // Reactive sector web — 11 GICS sectors + leader satellites + correlation edges.
   // Serves both the force-graph and the deep heatmap grid below it. 10-min cache.
@@ -3816,7 +3831,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   //   - termSlope = (VIX3M - VIX9D) / VIX  → contango (+) vs backwardation (−)
   //   - netGexShare = current Net GEX / total |GEX|  → dealer regime intensity
   //   - gexTrend24h = slope of last-N GEX snapshots (sign + magnitude)
-  // Classifies into 6 regimes with a one-sentence verdict + color tier.
+  //   - week = SPY over its last five completed sessions
+  // The state comes from the rules in shared/marketState.ts; every tab prints the label of this one reply.
   app.get("/api/regime/headline", async (_req, res) => {
     try {
       const { getOptionChainLadder } = await import("./schwab");
@@ -3837,15 +3853,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         ? ((v.last - v.prev) / v.prev) * 100
         : null;
 
-      // 2) Term-structure slope
-      let termSlope: number | null = null;        // (VIX3M - VIX9D) / VIX
-      let termState: "contango" | "backwardation" | "flat" | "unknown" = "unknown";
-      if (vix && vix > 0 && vix9d != null && vix3m != null) {
-        termSlope = (vix3m - vix9d) / vix;
-        if (termSlope > 0.05) termState = "contango";
-        else if (termSlope < -0.02) termState = "backwardation";
-        else termState = "flat";
-      }
+      // 2) Term-structure slope: (VIX3M - VIX9D) / VIX
+      const term = termOf(vix9d, vix, vix3m);
+      const termSlope = term.slope, termState = term.state;
 
       // 3) Live Net GEX — compute directly from chain (matches /api/killbox/forward)
       let netGex = 0;
@@ -3936,107 +3946,36 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         const byTs = new Map<number, number>();
         for (const p of pts) byTs.set(p.ts, (byTs.get(p.ts) || 0) + p.exposure);
         const series = Array.from(byTs.entries()).sort((a, b) => a[0] - b[0]);
-        if (series.length >= 3) {
-          const first = series[0][1];
-          const last = series[series.length - 1][1];
-          const denom = Math.max(1, Math.abs(first), Math.abs(last));
-          gexTrendPct = (last - first) / denom;
-          if (gexTrendPct > 0.15) gexTrend = "rising";
-          else if (gexTrendPct < -0.15) gexTrend = "falling";
-          else gexTrend = "flat";
-        }
+        const t = hedgeTrendOf(series.map((x) => x[1]));
+        gexTrend = t.state;
+        gexTrendPct = t.change;
       } catch (e: any) {
         console.warn("[regime/headline] gex trend failed:", e?.message);
       }
 
-      // 5) CLASSIFY — six institutional regimes
-      // priority order matters: severe vol expansion overrides pinning, etc.
-      type RegimeKey =
-        | "vol_expansion"
-        | "gamma_squeeze"
-        | "pinning"
-        | "mean_reversion"
-        | "trend_continuation"
-        | "neutral"
-        | "unavailable";
+      // 5) SPY over its last five completed sessions, from the settled daily closes.
+      const week = await readSpyWeek().catch((e: any) => ({ pct: null, through: null, why: `SPY's daily closes could not be read (${String(e?.message ?? e).slice(0, 60)})` }));
 
-      let regime: RegimeKey = "neutral";
-      // "confidence" is the rule tier that matched (how specific the rule was),
-      // not a calibrated probability; the UI labels it "rule tier".
-      let confidence: "high" | "medium" | "low" = "low";
-      let headline = "Neutral — no regime rule matched.";
-      let tier: "bullish" | "bearish" | "neutral" | "warning" = "neutral";
-
-      // Missing VIX change is missing, not 0%: NaN fails every rule that needs it.
-      const vixPct = vixChg ?? NaN;
-      const absShare = Math.abs(gexShare);
-
-      // Volatility expansion — backwardation + VIX up + dealers short gamma
-      if (termState === "backwardation" && vixPct > 3 && gexRegime === "short_gamma") {
-        regime = "vol_expansion";
-        confidence = "high";
-        tier = "warning";
-        headline = `Volatility expansion — VIX backwardation (${vix9d?.toFixed(1)}/${vix?.toFixed(1)}/${vix3m?.toFixed(1)}) + dealers short gamma: dealer hedging adds to moves.`;
-      }
-      // Gamma squeeze — strong long gamma + GEX rising + VIX falling
-      else if (gexRegime === "long_gamma" && absShare > 0.25 && gexTrend === "rising" && vixPct < -1) {
-        regime = "gamma_squeeze";
-        confidence = "high";
-        tier = "bullish";
-        headline = `Gamma squeeze — net GEX rising, dealers deep long gamma (${(gexShare * 100).toFixed(0)}% share), VIX falling: dealer hedging dampens moves.`;
-      }
-      // Pinning — strong long gamma + contango + low VIX move
-      else if (gexRegime === "long_gamma" && absShare > 0.15 && termState === "contango" && Math.abs(vixPct) < 2) {
-        regime = "pinning";
-        confidence = "medium";
-        tier = "neutral";
-        headline = `Pinning mode — dealers long gamma (${(gexShare * 100).toFixed(0)}% share) VIX contango steady: dealer hedging dampens moves.`;
-      }
-      // Mean reversion — short gamma + flat term + VIX cooling
-      else if (gexRegime === "short_gamma" && termState !== "backwardation" && termState !== "unknown" && vixPct < -1) {
-        regime = "mean_reversion";
-        confidence = "medium";
-        tier = "neutral";
-        headline = `Mean reversion — dealers short gamma with VIX cooling: hedging adds to moves while vol is falling.`;
-      }
-      // Trend continuation — short gamma + GEX trending + VIX bid but not panicking
-      else if (gexRegime === "short_gamma" && (gexTrend === "rising" || gexTrend === "falling") && Math.abs(vixPct) > 1) {
-        regime = "trend_continuation";
-        confidence = "medium";
-        tier = vixPct > 0 ? "bearish" : "bullish";
-        headline = `Trend continuation — dealers short gamma with VIX ${vixPct > 0 ? "rising" : "falling"}: dealer hedging adds to moves.`;
-      }
-      // Default neutral with detail
-      else if (gexRegime !== "unknown" && termState !== "unknown") {
-        regime = "neutral";
-        confidence = "low";
-        tier = "neutral";
-        const gexLabel = gexRegime === "long_gamma" ? "long gamma" : "short gamma";
-        const termLabel = termState === "contango" ? "contango" : termState === "backwardation" ? "backwardation" : "flat term";
-        headline = `Neutral — ${gexLabel} (${(gexShare * 100).toFixed(0)}%), VIX ${termLabel}: ${gexRegime === "long_gamma" ? "dealer hedging dampens moves" : "dealer hedging adds to moves"}, mixed inputs.`;
-      }
-      // Inputs missing (e.g. Schwab not answering): say so, never default to a neutral read.
-      else {
-        regime = "unavailable";
-        confidence = "low";
-        tier = "neutral";
-        const missing = [gexRegime === "unknown" ? "dealer gamma" : null, termState === "unknown" ? "VIX term structure" : null].filter(Boolean).join(" and ");
-        headline = `Regime unavailable — ${missing} missing from Schwab; no regime read.`;
-      }
+      // 6) The state: one set of rules for every tab (shared/marketState.ts). Missing inputs are "unavailable" with the
+      // reason, never "neutral".
+      const inputs = {
+        vix9d, vix, vix3m, vvix, vixChangePct: vixChg,
+        termSlope, termState,
+        netGex, totalAbsGex, gexShare, gexRegime,
+        gexTrend, gexTrendPct, week,
+        spot, weightMode,
+      };
+      const state = marketState(inputs);
+      const face = stripRead(state.key, inputs);
 
       res.json({
-        regime,
-        headline,
-        confidence,
-        tier,
+        regime: state.key,
+        label: face.label,
+        headline: face.sentence,
+        missing: state.missing,
+        tier: state.tier,
         asOf: Date.now(),
-        inputs: {
-          vix9d, vix, vix3m, vvix, vixChangePct: vixChg,
-          termSlope, termState,
-          netGex, totalAbsGex, gexShare, gexRegime,
-          gexTrend, gexTrendPct,
-          spot, weightMode,
-        },
+        inputs,
       });
     } catch (e: any) {
       console.error("[regime/headline]", e?.message, e?.stack);
@@ -4248,6 +4187,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "option_level_record_failed", message: e?.message ?? String(e) });
     }
   });
+  // OUTLOOK WEEK RECORD (server/outlookWindowRecord.ts): each week's saved priced ranges and nearest levels, and how
+  // they were graded from settled daily bars. Counts only. A due save and a due grading pass start from this read.
+  app.get("/api/outlook/window-record", async (_req, res) => {
+    try {
+      const { getOutlookRecord } = await import("./outlookWindowRecord");
+      res.json(await getOutlookRecord());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
+    }
+  });
   // SCOREBOARD (server/scoreboard.ts): every graded record the desk keeps, side by side, counts only.
   app.get("/api/scoreboard", async (_req, res) => {
     try {
@@ -4446,7 +4396,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // sigma valid for our T (re-solved from the mid inside 3 days)
               const sigma = ivForClock({
                 vendorIv: ivPct > 0 && ivPct < 500 ? ivPct / 100 : 0,
-                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: FLIP_DIV_YIELD,
+                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: dividendYieldFor(symbol, spot),
               });
               // Gamma on the same basis as the flip (Black-Scholes, our T).
               // Without a usable sigma the contract is counted as unpriced and
@@ -4455,7 +4405,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // exposure on one strike, which set the walls, stability and
               // regime. A vendor gamma is used only when it is in (0, 1].
               const rawGamma = schwabNum(c.gamma);
-              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, FLIP_DIV_YIELD)
+              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, dividendYieldFor(symbol, spot))
                 : rawGamma != null && rawGamma > 0 && rawGamma <= 1 ? rawGamma : 0;
               if (side === "C") { row.callOI += oi; row.callVol += vol; }
               else { row.putOI += oi; row.putVol += vol; }
@@ -4476,7 +4426,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               if (sigma > 0) {
                 // Dollar exposures in the units the Killbox lenses print
                 // ($/1%vol, $/day): server/greekExposure.ts, same as chainAudit.
-                const x = contractExposure({ spot, strike, sigma, T, contracts: weight });
+                const x = contractExposure({ spot, strike, sigma, T, contracts: weight, r: FLIP_RATE, q: dividendYieldFor(symbol, spot), type: side }); // the carry sigma was solved with
                 row.vanna += sign * x.vannaPerVolPt;
                 row.charm += sign * x.charmPerDay;
                 row.vomma += sign * x.vommaPerVolPt;
@@ -4515,7 +4465,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         // strike (cum starts at 0), so it always returned the lowest strike.
         gammaFlip = repricedFlipFromChain(chain, spot, {
           r: FLIP_RATE,
-          q: FLIP_DIV_YIELD,
+          q: dividendYieldFor(symbol, spot),
           weight: (c: any) => weightMode === "oi" ? (Number(c?.openInterest) || 0)
             : weightMode === "volume" ? (Number(c?.totalVolume) || 0)
             : (Number(c?.openInterest) || 0) + (Number(c?.totalVolume) || 0) * HYBRID_VOLUME_WEIGHT,
@@ -5855,6 +5805,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   // Big orders: every expiry of a wide list on a third of the request budget, on-screen tickers first.
   try { startBigOrdersScan(); } catch (e: any) { console.warn(`[bigOrders] not started: ${e?.message ?? e}`); }
+  void import("./outlookWindowRecord").then((m) => m.startOutlookWeekRecorder()).catch((e: any) => console.warn(`[outlookWeekRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   // FINRA's free daily off-exchange files for the Chart tab's dark pool levels (owner approval 2026-12-13); not in the demo edition.
   if (editionFromEnv() !== "demo") void import("./finraOffExchange").then((m) => m.startFinraDaily()).catch((e: any) => console.warn(`[finra] not started: ${e?.message ?? e}`));

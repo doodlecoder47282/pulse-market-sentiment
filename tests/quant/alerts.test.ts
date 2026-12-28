@@ -14,11 +14,11 @@ const hit = (o: Partial<AlertHit> = {}): AlertHit => ({ at: T(11 * 60 + 17), fir
 test("a rule arm reads as what happened, with its status; an unknown rule keeps its id", () => {
   const [a] = buildAlerts({ arms: [arm()], hits: [], names });
   assert.deepEqual([a.id, a.kind, a.seq, a.loud, a.title], ["arm-7", "rule_armed", 7, true, "Rule armed: Sweep under a level and reclaim"]);
-  assert.equal(a.text, "All of its conditions were met at 10:55 ET with the index at 7,288, at 7,286 (prior-day low). Status: still open.");
+  assert.equal(a.text, "All of its conditions were met at 10:55 AM ET with the index at 7,288, at 7,286 (prior-day low). Status: still open.");
   assert.match(buildAlerts({ arms: [arm({ status: "expected" })], hits: [], names })[0].text, /Status: since reached the rule's outcome price\.$/);
   const bare = buildAlerts({ arms: [arm({ protocol: "x", entry: null, status: "?" })], hits: [], names })[0];
   assert.equal(bare.title, "Rule armed: x");
-  assert.equal(bare.text, "All of its conditions were met at 10:55 ET.");
+  assert.equal(bare.text, "All of its conditions were met at 10:55 AM ET.");
 });
 
 test("a crossing: once, many times, and from before the log", () => {
@@ -26,11 +26,20 @@ test("a crossing: once, many times, and from before the log", () => {
   assert.equal(one.title, "SPX crossed 7,094");
   assert.equal(one.text, "Crossed down through 7,094 (pivot S1).");
   const many = buildAlerts({ arms: [], hits: [hit({ count: 3, firstAt: T(11 * 60 + 12), direction: "up", watchedBy: ["Sweep under a level and reclaim"] })], names })[0];
-  assert.equal(many.text, "Crossed 7,094 (pivot S1) 3 times from 11:12, last up. Watched by: Sweep under a level and reclaim.");
+  assert.equal(many.text, "Crossed 7,094 (pivot S1) 3 times from 11:12 AM ET, last up. Watched by: Sweep under a level and reclaim.");
   const before = buildAlerts({ arms: [], hits: [hit({ count: 4, fromBefore: true, firstAt: T(10 * 60) })], names })[0];
-  assert.match(before.text, /at least 4 times, from before 10:00, last down\.$/);
+  assert.match(before.text, /at least 4 times, from before 10:00 AM ET, last down\.$/);
   assert.match(buildAlerts({ arms: [], hits: [hit({ fromBefore: true })], names })[0].text, /earlier crossings may precede the log/);
   assert.equal(buildAlerts({ arms: [], hits: [hit({ symbol: "$VIX", levelPrice: 29.69, label: "today's open" })], names })[0].title, "VIX crossed 29.69");
+});
+
+test("afternoon times read the normal way, never 24-hour (X6)", () => {
+  const text = buildAlerts({ arms: [arm({ armedAt: T(15 * 60 + 5) })], hits: [hit({ count: 2, firstAt: T(13 * 60 + 7) })], names }).map((i) => i.text).join(" ");
+  assert.match(text, /met at 3:05 PM ET/);
+  assert.match(text, /2 times from 1:07 PM ET/);
+  assert.doesNotMatch(text, /1[35]:0/);
+  const card = readFileSync("server/discordBatcaveCard.ts", "utf8");
+  assert.match(card, /\$\{etDate\(\)\}  \|  \$\{etTimeLabel\(Date\.now\(\)\)\}/, "the daily model post's heading");
 });
 
 test("index and VIX crossings and rule arms are announced; SPY and QQQ repeats are listed only; newest first", () => {

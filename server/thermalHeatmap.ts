@@ -169,7 +169,7 @@ export function buildThermalHeatmap(
 ): ThermalHeatmap {
   const nowMs = opts.nowMs ?? Date.now();
   const r = opts.r ?? FLIP_RATE;
-  const q = opts.q ?? dividendYieldFor(symbol);
+  const q = opts.q ?? dividendYieldFor(symbol, spot);
   const bandPct = opts.strikeBandPct ?? THERMAL_STRIKE_BAND_PCT;
   const maxExpiries = opts.maxExpiries ?? THERMAL_MAX_EXPIRIES;
 
