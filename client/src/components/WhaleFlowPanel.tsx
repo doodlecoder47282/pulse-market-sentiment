@@ -164,10 +164,10 @@ interface FollowLive {
   troughMark: number;
   volume: number;
   volumeSinceEntry: number;
-  lastUpdateAt: string;
+  lastUpdateAt: number;
   fadeStreak: number;
   drawdownStreak: number;
-  lastVolumeBumpAt: string;
+  lastVolumeBumpAt: number;
 }
 
 interface FollowEntry {
@@ -185,7 +185,7 @@ interface ClosingPrint {
   mark: number;
   pctChange: number;      // mid to mid, FRACTION (0.12 = +12%)
   peakPctChange: number;  // mid to mid, FRACTION
-  closedAt: string;
+  closedAt: number;
   reason: string;
   bid?: number | null;
 }
@@ -212,13 +212,13 @@ interface FollowPosition {
   entry: FollowEntry;
   live: FollowLive;
   status: string;
-  statusAt: string;
+  statusAt: number;
   closingPrint?: ClosingPrint;
   score?: FollowScore;
 }
 
 interface FollowupsResponse {
-  asOf: string;
+  asOf: number;
   total: number;
   byStatus: Record<string, number>;
   positions: FollowPosition[];

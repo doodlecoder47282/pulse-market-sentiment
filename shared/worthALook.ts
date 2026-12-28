@@ -7,7 +7,7 @@
 import { fullDate } from "./fullDate";
 import { etDate, isTradingDay, prevTradingDay, sessionOpenMs } from "./exchangeCalendar";
 
-export interface LookWhale { symbol: string; occ: string; type: "C" | "P"; strike: number; expiration: string; premium: number; volume: number; openInterest: number; sentiment: string; spot?: number | null; isNewStrike: boolean; volOiRatio: number; detectedAt?: string }
+export interface LookWhale { symbol: string; occ: string; type: "C" | "P"; strike: number; expiration: string; premium: number; volume: number; openInterest: number; sentiment: string; spot?: number | null; isNewStrike: boolean; volOiRatio: number; detectedAt?: number | string | null }
 export interface LookCluster { key: string; symbol: string; type: "C" | "P"; strike: number; expiration: string; hitCount: number; totalPremium: number; sentiment: string; spot: number | null; fired: boolean }
 export interface LookFollow { occ: string; symbol: string; type: string; strike: number; expiration: string; side: string; entry: { mark: number; premium: number; detectedAt: number | string | null }; live: { mark: number; pctChange: number } }
 
