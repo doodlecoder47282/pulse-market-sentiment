@@ -225,7 +225,7 @@ export default function GammaContextBanner({
             </li>
           ))}
           <li>{CHART_LEVELS_CONVENTION}</li>
-          <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now())}</li>
+          <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>
       </details>
     </div>

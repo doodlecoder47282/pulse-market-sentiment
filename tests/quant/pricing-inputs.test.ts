@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { continuousRate, dividendYieldFor, INPUT_OLD_DAYS, inputOld, PRICING_RATE, pricingInputsLine, RATE_INPUT, SP500_YIELD, yieldInputFor } from "../../shared/pricingInputs";
+import { continuousRate, declaredFor, dividendYieldFor, INPUT_OLD_DAYS, inputOld, PRICING_RATE, pricingInputsLine, RATE_INPUT, SP500_YIELD, yieldInputFor } from "../../shared/pricingInputs";
+import { buildChainAudit } from "../../server/chainAudit";
+import { buildHeatseeker } from "../../server/heatseeker";
 import * as GP from "../../server/gammaProfile";
 import { exposureRowsFromSchwabChain } from "../../server/schwabChainRows";
 import { gapFaceLine, historyDetailLines, historyView, type PremiumDay } from "../../shared/premiumHistory";
@@ -21,8 +23,8 @@ test("every input has a date, an official page and a plausible size; the module 
     assert.match(i.url, /^https:\/\/(fred\.stlouisfed\.org|www\.ssga\.com|www\.ishares\.com)\//); assert.ok(i.source && i.what);
   }
   assert.equal(GP.FLIP_RATE, PRICING_RATE); assert.equal(GP.FLIP_DIV_YIELD, SP500_YIELD);
-  for (const s of ["$SPX", "SPXW", "SPY", "^GSPC", "$SPX.X"]) assert.equal(dividendYieldFor(s), SP500_YIELD, s);
-  assert.equal(dividendYieldFor("IWM"), 0.01); for (const s of ["AAPL", "QQQ", "", null, "constructor"]) assert.equal(dividendYieldFor(s), 0);
+  for (const s of ["$SPX", "SPXW", "SPY", "^GSPC", "$SPX.X"]) assert.equal(dividendYieldFor(s, 690), SP500_YIELD, s);
+  assert.equal(dividendYieldFor("IWM", 250), 0.01); for (const s of ["QQQ", "$NDX", "TSLA", "", null, "constructor"]) assert.equal(dividendYieldFor(s, 100), 0);
 });
 
 test("old after 90 days, on the day after and not before", () => {
@@ -35,8 +37,8 @@ test("old after 90 days, on the day after and not before", () => {
 test("the Details line gives both figures with their full dates, or says the yield is not read", () => {
   const l = pricingInputsLine("$SPX", at("2026-12-27"));
   assert.match(l, /Interest rate 4\.25%, from SOFR 4\.19% on [^(]*23, 2026/); assert.match(l, /Dividend yield 1\.16%.* 1, 2026/);
-  assert.match(pricingInputsLine("NVDA", at("2026-12-27")), /Dividend yield not read for NVDA: 0 is used/);
-  for (const f of ["Heatseeker", "Killbox", "GammaContextBanner"]) assert.match(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /pricingInputsLine\((data\.)?symbol/, f);
+  assert.match(pricingInputsLine("NVDA", at("2026-12-27"), 200), /Dividend yield 0\.50%: four times the \$0\.25 quarterly dividend declared on [^,]*17, 2026, over the price/);
+  for (const f of ["Heatseeker", "Killbox", "GammaContextBanner", "ExposurePanel"]) assert.match(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /pricingInputsLine\((data\.)?sym(bol)?, Date\.now\(\), /, f);
 });
 
 test("no other file types in a rate or a yield", () => {
@@ -70,5 +72,34 @@ test("sessions under the earlier side rule: left out of the sums, counted on the
   for (const n of [0, 1, 250]) for (const partial of [0, 12]) for (const g of [0, 3, 40]) for (const state of ["ok", "thin", "not_read"] as const) {
     const t = { n: g, up: g, down: 0, flat: 0, avgPct: 0 }, line = gapFaceLine({ state, earlierRule: n, record: { rows: [], narrowed: t, widened: t, pending: 3, notKept: 0, partial } });
     if (n) { assert.ok(line.split(/\s+/).length <= 20, `${line.split(/\s+/).length}: ${line}`); assert.match(line, /left out/); }
+  }
+});
+
+test("company yields: four declared quarters over the chain's price; no price, no yield; QQQ and NDX say not read", () => {
+  for (const [s, dollars] of [["AAPL", 1.08], ["MSFT", 3.92], ["META", 2.1], ["NVDA", 1], ["GOOGL", 0.88], ["GOOG", 0.88]] as const) {
+    assert.ok(Math.abs(dividendYieldFor(s, 250) - dollars / 250) < 1e-12, s); assert.equal(dividendYieldFor(s, null), 0); assert.equal(dividendYieldFor(s, 0), 0);
+    const d = declaredFor(s)!; assert.match(d.url, /^https:\/\/(www\.apple\.com|news\.microsoft\.com|investor\.atmeta\.com|nvidianews\.nvidia\.com|www\.sec\.gov)\//); assert.ok(at(d.asOf) <= Date.now());
+  }
+  assert.match(pricingInputsLine("NVDA", at("2026-12-27"), null), /not worked out \(no price\)/); assert.match(pricingInputsLine("NVDA", at("2027-06-01"), 200), /Old: \d+ days/);
+  for (const s of ["QQQ", "$NDX"]) assert.match(pricingInputsLine(s, at("2026-12-27"), 600), new RegExp(`yield not read for ${s.replace("$", "")}: 0 is used`));
+});
+
+// The chain audit's GEX buckets had F3's fault: volatility solved without the rate and yield, gamma priced with them.
+test("chain audit: net gamma and turning point equal Heatseeker's and the chain's own, on the S&P 500 and on a stock", () => {
+  const NOW = Date.UTC(2026, 11, 22, 16), T = 300 / 525_600, key = "2026-12-22:0";
+  for (const [sym, S, step, unit] of [["$SPX", 6900, 25, 1], ["NVDA", 200, 2.5, 0.04]] as const) {
+    const q = dividendYieldFor(sym, S); let net = 0, gross = 0;
+    const c: any = { symbol: sym, underlying: { last: S, symbol: sym }, callExpDateMap: { [key]: {} }, putExpDateMap: { [key]: {} } };
+    const N = (x: number) => { let s = 0; const h = x / 1000; for (let i = 0; i < 1000; i++) s += Math.exp(-(((i + 0.5) * h) ** 2) / 2) * h; return 0.5 + s / Math.sqrt(2 * Math.PI); };
+    for (const t of ["C", "P"] as const) for (let i = -8; i <= 8; i++) {
+      const K = S + i * step, v = (sym === "NVDA" ? 0.45 : 0.15) - 0.3 * Math.log(K / S), sd = v * Math.sqrt(T), d1 = (Math.log(S / K) + (PRICING_RATE - q) * T) / sd + sd / 2;
+      const call = S * Math.exp(-q * T) * N(d1) - K * Math.exp(-PRICING_RATE * T) * N(d1 - sd), mid = t === "C" ? call : call - S * Math.exp(-q * T) + K * Math.exp(-PRICING_RATE * T);
+      const oi = Math.round(500 + 4000 * Math.exp(-(((i - (t === "C" ? 3 : -3)) / 2.4) ** 2)));
+      (t === "C" ? c.callExpDateMap : c.putExpDateMap)[key][K.toFixed(1)] = [{ symbol: `${sym === "$SPX" ? "SPXW" : sym}  261222${t}0${K}000`, strikePrice: K, daysToExpiration: 0, openInterest: oi, totalVolume: 10, volatility: v * 100, bid: mid, ask: mid, last: mid, mark: mid, delta: 0.5, gamma: 0.01 }];
+      const g = Math.exp(-q * T) * Math.exp(-d1 * d1 / 2) / Math.sqrt(2 * Math.PI) / (S * sd) * oi * S * S; net += t === "C" ? g : -g; gross += g;
+    }
+    const a = buildChainAudit(c, S, NOW).gexDecay.zerodte, h = buildHeatseeker(c, sym, S, "2026-12-22", NOW).totals;
+    assert.ok(Math.abs(a.totalGex - net) < 1e-3 * gross, `${sym} ${a.totalGex} against ${net}, gross ${gross}`);
+    assert.ok(Math.abs(a.totalGex - (h.netGex as number)) < 1e-6 * gross); assert.ok(Math.abs((a.zeroGamma as number) - (h.zeroGamma as number)) < 0.02 * step, `${sym} ${a.zeroGamma} ${h.zeroGamma}`);
   }
 });

@@ -19,7 +19,7 @@
 // Sessions follow the real exchange calendar (server/exchangeCalendar.ts):
 // live-moving during regular hours, frozen at the close otherwise.
 
-import { dividendYieldFor, PRICING_RATE, yieldInputFor } from "../shared/pricingInputs";
+import { dividendYieldFor, PRICING_RATE } from "../shared/pricingInputs";
 import {
   addDays,
   dayOfWeek,
@@ -764,7 +764,7 @@ export function demoChain(params: Record<string, string | number> | undefined, t
   const S = level(sym, spec, idx, st.phase === "pre" ? null : m);
   const Sprev = st.phase === "pre" ? S : level(sym, spec, idx - 1, null);
   const Sopen = st.phase === "pre" ? S : level(sym, spec, idx, 0);
-  const q = yieldInputFor(sym) ? dividendYieldFor(sym) : spec.kind === "index" ? 0.012 : 0.005; // a made-up sample yield where none is read
+  const q = dividendYieldFor(sym, S) || (spec.kind === "index" ? 0.012 : 0.005); // a made-up sample yield where none is read
   const spacing = strikeSpacingFor(sym, S);
   const nStrikes = clamp(Math.round(Number(params?.strikeCount ?? 40) || 40), 2, 300);
   const atmK = Math.round(S / spacing) * spacing;

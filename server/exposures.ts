@@ -53,7 +53,7 @@ export async function buildExposuresSnapshot(symbol: string): Promise<ExposuresR
   if (!spot) throw new Error(`No spot price for ${sym} in the Schwab chain`);
 
   // Dated rate and dividend yield (shared/pricingInputs.ts); a ticker with no yield read uses 0, and the panel says so.
-  const q = dividendYieldFor(sym);
+  const q = dividendYieldFor(sym, spot);
   const r = PRICING_RATE;
 
   const { rows, solvedIvCount, droppedNoIv } = exposureRowsFromSchwabChain(chain, { maxDte: 45, spot, r, q });

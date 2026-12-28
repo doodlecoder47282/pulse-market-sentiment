@@ -472,7 +472,7 @@ test("fix 11: one r/q basis; q = 0 for single names; carry-aware vanna and charm
   const nowMs = Date.UTC(2026, 9, 8, 15, 0);
   const chain: any = chainFor0dte("2026-10-08", [{ K: 6700, side: "C", oi: 1000, iv: 0.12, vendorGamma: 0.001 }]);
   assert.deepEqual(buildHeatseeker(chain, "$SPX", 6700, null, nowMs).totals.basis, { r: PRICING_RATE, q: SP500_YIELD });
-  assert.deepEqual(buildHeatseeker(chain, "AAPL", 6700, null, nowMs).totals.basis, { r: PRICING_RATE, q: 0 });
+  assert.deepEqual(buildHeatseeker(chain, "AAPL", 6700, null, nowMs).totals.basis, { r: PRICING_RATE, q: (4 * 0.27) / 6700 });
   // Vanna = d(delta)/d(sigma) with carry; check against a central difference of deltaRQ.
   const S = 100, K = 105, sig = 0.25, T = 0.5, r = 0.05, q = 0.02, n = 10, m = 100;
   const x = contractExposure({ spot: S, strike: K, sigma: sig, T, contracts: n, r, q, type: "C" });

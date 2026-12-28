@@ -4446,7 +4446,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // sigma valid for our T (re-solved from the mid inside 3 days)
               const sigma = ivForClock({
                 vendorIv: ivPct > 0 && ivPct < 500 ? ivPct / 100 : 0,
-                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: dividendYieldFor(symbol),
+                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: dividendYieldFor(symbol, spot),
               });
               // Gamma on the same basis as the flip (Black-Scholes, our T).
               // Without a usable sigma the contract is counted as unpriced and
@@ -4455,7 +4455,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // exposure on one strike, which set the walls, stability and
               // regime. A vendor gamma is used only when it is in (0, 1].
               const rawGamma = schwabNum(c.gamma);
-              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, dividendYieldFor(symbol))
+              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, dividendYieldFor(symbol, spot))
                 : rawGamma != null && rawGamma > 0 && rawGamma <= 1 ? rawGamma : 0;
               if (side === "C") { row.callOI += oi; row.callVol += vol; }
               else { row.putOI += oi; row.putVol += vol; }
@@ -4515,7 +4515,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         // strike (cum starts at 0), so it always returned the lowest strike.
         gammaFlip = repricedFlipFromChain(chain, spot, {
           r: FLIP_RATE,
-          q: dividendYieldFor(symbol),
+          q: dividendYieldFor(symbol, spot),
           weight: (c: any) => weightMode === "oi" ? (Number(c?.openInterest) || 0)
             : weightMode === "volume" ? (Number(c?.totalVolume) || 0)
             : (Number(c?.openInterest) || 0) + (Number(c?.totalVolume) || 0) * HYBRID_VOLUME_WEIGHT,

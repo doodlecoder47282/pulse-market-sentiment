@@ -9,7 +9,9 @@
 // on a 360-day year; the formulas want a continuous rate on 365 days: 365 x ln(1 + SOFR / 360).
 // The terminal also stores SOFR from FRED (server/fredClient.ts), but that feed is marked "never a price/options/sizing
 // input", so it is not used here.
-// Yields: only where the fund's own page gave a figure. For any other ticker the yield is not read and 0 is used, and
+// Yields: the fund's own published figure, or, for a company, four times its latest declared quarterly dividend over the
+// price the caller's option chain carries (Schwab's), so no price is typed in here. The dividend is treated as paid
+// evenly through the year; the ex-dividend date is not modelled. For any other ticker the yield is not read and 0 is used, and
 // the Details say so.
 import { fullDate } from "./fullDate";
 
@@ -37,6 +39,17 @@ const RUSSELL: DatedInput = {
   quotedPct: 1.0, asOf: "2026-11-30", what: "IWM trailing 12-month yield", source: "iShares, IWM fund page",
   url: "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf",
 };
+/** A company's latest declared regular dividend, from its own release. */
+export interface DeclaredDividend { perQuarter: number; asOf: string; source: string; url: string }
+const ALPHABET: DeclaredDividend = { perQuarter: 0.22, asOf: "2026-10-28", source: "Alphabet's third-quarter release on SEC EDGAR", url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm" };
+const DECLARED: Readonly<Record<string, DeclaredDividend>> = {
+  AAPL: { perQuarter: 0.27, asOf: "2026-11-02", source: "Apple's release", url: "https://www.apple.com/newsroom/2026/11/apple-reports-fourth-quarter-results/" },
+  MSFT: { perQuarter: 0.98, asOf: "2026-12-02", source: "Microsoft's release", url: "https://news.microsoft.com/source/2026/12/02/microsoft-announces-quarterly-dividend-30/" },
+  META: { perQuarter: 0.525, asOf: "2026-12-03", source: "Meta's release", url: "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Announces-Quarterly-Cash-Dividend-f5cb64357/default.aspx" },
+  NVDA: { perQuarter: 0.25, asOf: "2026-11-17", source: "NVIDIA's release", url: "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027" },
+  GOOGL: ALPHABET, GOOG: ALPHABET,
+};
+// Looked for on December 27, 2026 and not found on an official page: QQQ (Invesco) and NDX (Nasdaq).
 const YIELD_INPUTS: Readonly<Record<string, DatedInput>> = { SPX: SP500, SPXW: SP500, XSP: SP500, SPY: SP500, GSPC: SP500, RUT: RUSSELL, RUTW: RUSSELL, IWM: RUSSELL };
 
 /** SOFR (percent, simple, 360-day year) as a continuous rate on a 365-day year. */
@@ -50,20 +63,27 @@ export const SP500_YIELD = SP500.quotedPct / 100;
 const root = (s: string | null | undefined) => String(s ?? "").toUpperCase().replace(/^[$^]/, "").replace(/\.X$/, "");
 /** The dated yield for a ticker; null when none is read. */
 export const yieldInputFor = (symbol: string | null | undefined): DatedInput | null => (Object.hasOwn(YIELD_INPUTS, root(symbol)) ? YIELD_INPUTS[root(symbol)] : null);
-/** Dividend yield for a chain's underlying (decimal); 0 when none is read. */
-export const dividendYieldFor = (symbol: string | null | undefined): number => (yieldInputFor(symbol)?.quotedPct ?? 0) / 100;
+/** The company's declared dividend; null when none is read. */
+export const declaredFor = (symbol: string | null | undefined): DeclaredDividend | null => (Object.hasOwn(DECLARED, root(symbol)) ? DECLARED[root(symbol)] : null);
+/** Dividend yield for a chain's underlying (decimal) at the chain's price; 0 when none is read, or a company's price is missing. */
+export function dividendYieldFor(symbol: string | null | undefined, spot: number | null | undefined): number {
+  const y = yieldInputFor(symbol), d = declaredFor(symbol);
+  if (y) return y.quotedPct / 100;
+  return d && spot != null && spot > 0 ? (4 * d.perQuarter) / spot : 0;
+}
 
 /** Whole days since the source's date. */
-export const inputAgeDays = (i: DatedInput, nowMs: number): number => Math.max(0, Math.floor((nowMs - Date.parse(`${i.asOf}T00:00:00Z`)) / 86_400_000));
-export const inputOld = (i: DatedInput, nowMs: number): boolean => inputAgeDays(i, nowMs) > INPUT_OLD_DAYS;
+export const inputAgeDays = (i: { asOf: string }, nowMs: number): number => Math.max(0, Math.floor((nowMs - Date.parse(`${i.asOf}T00:00:00Z`)) / 86_400_000));
+export const inputOld = (i: { asOf: string }, nowMs: number): boolean => inputAgeDays(i, nowMs) > INPUT_OLD_DAYS;
 
-const oldNote = (i: DatedInput, nowMs: number) => (inputOld(i, nowMs) ? ` Old: ${inputAgeDays(i, nowMs)} days since that date (over ${INPUT_OLD_DAYS}).` : "");
+const oldNote = (i: { asOf: string }, nowMs: number) => (inputOld(i, nowMs) ? ` Old: ${inputAgeDays(i, nowMs)} days since that date (over ${INPUT_OLD_DAYS}).` : "");
 
 /** One line for Details and Copy for AI: both inputs with their dates and sources. */
-export function pricingInputsLine(symbol: string | null | undefined, nowMs: number): string {
-  const y = yieldInputFor(symbol);
+export function pricingInputsLine(symbol: string | null | undefined, nowMs: number, spot?: number | null): string {
+  const y = yieldInputFor(symbol), d = declaredFor(symbol);
   const rate = `Interest rate ${(PRICING_RATE * 100).toFixed(2)}%, from ${RATE_INPUT.what} ${RATE_INPUT.quotedPct.toFixed(2)}% on ${fullDate(RATE_INPUT.asOf)} (${RATE_INPUT.source}).${oldNote(RATE_INPUT, nowMs)}`;
   const div = y ? `Dividend yield ${y.quotedPct.toFixed(2)}%, the ${y.what} on ${fullDate(y.asOf)} (${y.source}).${oldNote(y, nowMs)}`
+    : d ? `Dividend yield ${spot != null && spot > 0 ? `${(dividendYieldFor(symbol, spot) * 100).toFixed(2)}%` : "not worked out (no price)"}: four times the $${String(d.perQuarter).padEnd(4, "0")} quarterly dividend declared on ${fullDate(d.asOf)}, over the price (${d.source}).${oldNote(d, nowMs)}`
     : `Dividend yield not read for ${root(symbol) || "this ticker"}: 0 is used.`;
   return `${rate} ${div} Both are entered by hand.`;
 }

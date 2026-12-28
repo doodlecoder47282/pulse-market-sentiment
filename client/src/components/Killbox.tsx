@@ -143,7 +143,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
     "Stability runs from short-γ near spot (left) to long-γ near spot (right); the wall-to-wall range is put wall to call wall.",
     `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,
     "The chart shows strikes within ±2.5% of spot (at most 40, nearest first); the ranked list is the 10 largest by size in the chosen lens.",
-    data && pricingInputsLine(symbol, Date.now()),
+    data && pricingInputsLine(symbol, Date.now(), data.spot),
     data && `${oiStampText(oiBasis)}: ${oiReason(oiBasis)}.`,
   ]);
   useAiCard(data ? {

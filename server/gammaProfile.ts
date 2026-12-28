@@ -746,7 +746,7 @@ export function gexByStrikeFromChain(
   // Same q basis as the thermal heatmap: the symbol's yield when the chain
   // names its underlying, else the S&P 500 yield (the chains this serves).
   const sym = chain.symbol ?? chain.underlying?.symbol ?? null;
-  const r = FLIP_RATE, q = sym ? dividendYieldFor(sym) : FLIP_DIV_YIELD;
+  const r = FLIP_RATE, q = sym ? dividendYieldFor(sym, spot) : FLIP_DIV_YIELD;
   const rows = rowsFromChain(chain, { maxDte: maxDte, spot, nowMs, r, q });
   // Contracts with OI and time left but no usable sigma (dropped above).
   let withOi = 0;
