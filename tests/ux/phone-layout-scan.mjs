@@ -223,8 +223,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -8446,6 +8446,97 @@ if (PARTS.has("W11")) {
   const rs = await fetch(`${base}/api/flow/reads-stats`).then((r) => r.json()).catch((e) => ({ error: String(e && e.message || e) }));
   console.log(`NOTE flow read per-read record on the sample server: ${JSON.stringify(rs)}`);
   writeFileSync(`${OUT}/42-flow-read.json`, JSON.stringify({ rows: w11Rows, readsStats: rs }, null, 1));
+}
+// ── Part R2: the rule labels on the Game plan's levels (review item R-M10) ──────────────────────────────────────────
+//
+// "rule: buy zone", "rule: sell zone", "rule: watch" (shared/levelActionRules.ts) are the personal edition's only, and
+// this server is the sample edition, whose own reply must carry none. So six replies the rules themselves made
+// (tests/ux/level-actions.json, kept equal to the rules by tests/quant/level-actions.test.ts) are passed in place of the
+// card's reply at 390, 768 and 1440 px: at most 40 words, every row a 44 px tap or more with nothing cut, a tap opens
+// the rule, its limit and its record. Copy for AI holds no label, and the card's picture is the same height with the
+// labels on the page as without them. SCAN_OUT/43-rule-labels-*.
+const R2_CASES = { "today-long": "daily", "today-pocket": "daily", "today-short": "daily", "week-long": "weekly", "week-short": "weekly", "week-none": "weekly" };
+const R2_WORDS = /rule: (buy|sell|watch)|buy zone|sell zone|rule labels/i;
+const r2Rows = {};
+async function r2Page(width, name, reply) {
+  const view = R2_CASES[name];
+  const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  await ctx.route((u) => u.pathname === "/api/models/game-plan" && u.searchParams.get("view") === view, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) }));
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "models");
+  await p.locator(`[data-testid="btn-horizon-${view}"]`).first().click({ timeout: 15000 }).catch(() => {});
+  await p.waitForFunction((v) => { const c = document.querySelector('[data-testid="models-game-plan"]'); return c && c.getAttribute("data-view") === v && c.getAttribute("data-state") !== "loading"; }, view, { timeout: 90000 });
+  await p.waitForTimeout(1200);
+  return { ctx, p, card: p.locator('[data-testid="models-game-plan"]').first() };
+}
+async function r2Picture(p, width) {
+  await w9NoClipboard(p);
+  const s = await w9Stack(p, "models", width, "rule-labels", (x) => x.id === "models-game-plan");
+  return s.rows[0] ?? null;
+}
+if (PARTS.has("R2")) {
+  const replies = JSON.parse(readFileSync(new URL("./level-actions.json", import.meta.url), "utf8"));
+  for (const width of [390, 768, 1440]) for (const name of Object.keys(R2_CASES)) {
+    const label = `rule labels at ${width}px (${name}):`;
+    try {
+      const reply = replies[name], want = reply.actions.rows;
+      const { ctx, p, card } = await r2Page(width, name, reply);
+      const box = p.locator('[data-testid="level-actions"]').first();
+      await box.waitFor({ timeout: 15000 });
+      const m = await box.evaluate((el) => ({
+        text: el.innerText.replace(/\s+/g, " ").trim(),
+        rows: Array.from(el.querySelectorAll('[data-testid^="level-action-toggle-"]')).map((x) => ({ h: Math.round(x.getBoundingClientRect().height), text: x.innerText.replace(/\s+/g, " ").trim() })),
+        cut: Array.from(el.querySelectorAll("*")).filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0 && getComputedStyle(x).display !== "inline").length,
+        overflowX: document.documentElement.scrollWidth - innerWidth,
+      }));
+      const words = wordCount(m.text);
+      await shoot(p, card, `${OUT}/43-rule-labels-${name}-${width}.png`).catch(() => {});
+      let opened = "", tapOk = true;
+      for (const r of want) {
+        await p.locator(`[data-testid="level-action-toggle-${r.role}"]`).click({ timeout: 5000 });
+        const t = await p.locator(`[data-testid="level-action-body-${r.role}"]`).innerText({ timeout: 5000 }).catch(() => "");
+        if (!(t.includes(r.rule) && t.includes(r.record) && t.includes("not an instruction"))) tapOk = false;
+        opened = opened || t.replace(/\s+/g, " ");
+      }
+      if (want.length && (name === "today-long" || name === "week-short")) await shoot(p, card, `${OUT}/43-rule-labels-${name}-open-${width}.png`).catch(() => {});
+      const ok = words <= CARD_WORD_BUDGET && m.rows.length === want.length && m.rows.every((r, i) => r.h >= 44 && r.text.includes(want[i].label)) && tapOk && m.cut === 0 && m.overflowX <= 0
+        && (want.length > 0 || m.text.includes(reply.actions.reason));
+      r2Rows[`${width}-${name}`] = { ...m, words, opened };
+      console.log(`${ok ? "PASS" : "FAIL"} ${label} ${words} words, ${m.rows.length} rows (want ${want.length}), heights ${m.rows.map((r) => r.h).join("/") || "none"}, cut ${m.cut}, overflowX ${m.overflowX}, taps ${tapOk ? "open" : "do not open"}`);
+      console.log(`  ${m.text.slice(0, 300)}`);
+      if (!ok) failed = true;
+      if (width === 390 && name === "week-long") {
+        const t = (await copyForAi(p))?.text || "";
+        const okC = t.includes("Game plan (Week)") && !R2_WORDS.test(t);
+        console.log(`${okC ? "PASS" : "FAIL"} rule labels Copy for AI at 390px: ${t.length} characters, ${R2_WORDS.test(t) ? "a label in the text" : "no label in the text"}`);
+        if (!okC) failed = true;
+        const withL = await r2Picture(p, width);
+        const bare = await r2Page(width, name, { ...reply, actions: null });
+        const without = await r2Picture(bare.p, width);
+        await bare.ctx.close();
+        const a = withL?.facts, z = without?.facts;
+        if (withL?.buf) writeFileSync(`${OUT}/43-rule-labels-picture-390.png`, withL.buf);
+        const okP = !!a && !!z && !a.fallback && !z.fallback && !withL.why.length && a.cardHeight === z.cardHeight && a.cardWidth === z.cardWidth;
+        console.log(`${okP ? "PASS" : "FAIL"} rule labels Copy image at 390px: card ${a?.cardWidth}x${a?.cardHeight} with the labels on the page, ${z?.cardWidth}x${z?.cardHeight} without; ${(withL?.why ?? ["no picture"]).join("; ") || "nothing wrong"}`);
+        if (!okP) failed = true;
+      }
+      await ctx.close();
+    } catch (e) { failed = true; console.log(`FAIL ${label} ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+  // The sample edition's own reply, on every view: null, and nothing drawn.
+  try {
+    const got = [];
+    for (const v of ["daily", "weekly", "monthly", "quarterly"]) for (const q of ["", "&demoState=ok"]) { const j = await (await fetch(`${base}/api/models/game-plan?view=${v}${q}`)).json(); got.push(j.actions === null && !R2_WORDS.test(JSON.stringify(j))); }
+    const { ctx, p } = await planPage({ width: 390, height: 844 }, { view: "weekly" });
+    const drawn = await p.locator('[data-testid="level-actions"]').count();
+    await ctx.close();
+    const ok = got.every(Boolean) && drawn === 0;
+    console.log(`${ok ? "PASS" : "FAIL"} rule labels sample edition: ${got.filter(Boolean).length} of ${got.length} replies without labels, ${drawn} drawn`);
+    if (!ok) failed = true;
+  } catch (e) { failed = true; console.log("FAIL rule labels sample edition: " + String((e && e.message) || e).split("\n")[0]); }
+  writeFileSync(`${OUT}/43-rule-labels.json`, JSON.stringify(r2Rows, null, 1));
 }
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by

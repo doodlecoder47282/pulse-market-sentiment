@@ -24,6 +24,8 @@ const EXEMPT: Record<string, string> = {
   "server/edgeLabBrief.ts": "LLM prompt rules that forbid these phrases",
   "server/cosmos.ts": "banned-phrase filter list",
   "server/sources.ts": "sentiment keyword list (words counted in social posts)",
+  "shared/levelActionRules.ts": "personal-edition rule labels on levels (owner decision 2026-12-20, confirmed 2026-12-27); the server sends null in the investor and demo editions",
+  "client/src/components/models/LevelActionLabels.tsx": "draws the personal-edition rule labels above; nothing without the server's reply",
   "client/src/components/PreMarketGate.tsx": "opt-in personal checklist written by the owner, off by default",
 };
 

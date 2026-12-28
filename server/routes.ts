@@ -1453,9 +1453,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (req.query.demoState != null) {
         const fx = await getGamePlanFixture(view as any, String(req.query.demoState));
         if (!fx) return res.status(404).json({ message: "demoState is a demo-edition example only, for a known state" });
-        return res.json({ ...fx, fixture: String(req.query.demoState) });
+        return res.json({ ...fx, actions: null, fixture: String(req.query.demoState) });
       }
-      res.json(await getGamePlan(view as any));
+      const plan = await getGamePlan(view as any);
+      // The rule labels on levels (server/levelActions.ts): personal edition only; null in the investor and demo editions.
+      const { levelActionsFor } = await import("./levelActions");
+      res.json({ ...plan, actions: await levelActionsFor(view, plan) });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build the game plan" });
