@@ -26,7 +26,7 @@ export type LevelSetKey = "bars" | "options" | "oi" | "collar";
 /** Each set's short name (the chip) and its basis in one plain sentence (Details and the AI text). */
 export const OUTLOOK_LEVEL_SETS: Record<LevelSetKey, { name: string; basis: string }> = {
   bars: { name: "past bars", basis: "a high, low, close or pivot of a finished day, week or month, from Schwab's bars (the level board)" },
-  options: { name: "option map", basis: "today's option map from the Schwab chain: ceiling, floor, turning point, pin and the priced move" },
+  options: { name: "option map", basis: "the option map of the nearest expiry, from the Schwab chain: ceiling, floor, turning point, pin and the priced move" },
   oi: { name: "open interest", basis: "max pain of one expiry: the strike where that expiry's options pay holders least, from open interest alone" },
   collar: { name: "collar", basis: "a strike of the JPM collar on file" },
 };
