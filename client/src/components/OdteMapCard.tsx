@@ -166,7 +166,6 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
                     </div>
                   );
                 })}
-                <div className="text-[11px] text-muted-foreground 3xl:max-w-[66ch]">{units === "pct" ? "$ per 1% move" : "$ per index point"}, dealer-signed, OI + ¼ today's volume · {m.strikes.length} strikes within 2% in the data, labelled and largest shown</div>
               </div>
             )}
 
@@ -181,7 +180,7 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
               </div>
             )}
 
-            {m.zones && m.zones.length > 0 ? (
+            {m.zones && m.zones.length > 0 && (
               <div className="space-y-1 rounded-md border border-border/40 bg-muted/20 p-2 text-[11px]" data-testid="odte-map-zones">
                 {m.zones.map((z) => (
                   <div key={z.kind} className="flex flex-wrap items-baseline gap-x-2">
@@ -190,47 +189,52 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
                     <span className="text-muted-foreground">{z.basis}</span>
                   </div>
                 ))}
-                <div className="text-muted-foreground">{m.zonesNote}</div>
               </div>
-            ) : (
-              <div className="text-[11px] text-muted-foreground" data-testid="odte-map-zones-note">{m.zonesNote}</div>
             )}
 
-            {ledger.isError && (
-              <div className="text-[11px] text-muted-foreground" data-testid="odte-map-ledger-unavailable">settle ledger not available: {parseUnavailableError(ledger.error)?.reason ?? "request failed"}</div>
-            )}
-            {ledger.data && (
-              <div className="rounded-md border border-border/40 p-2 text-[11px]" data-testid="odte-map-ledger">
-                {/* The record is for the measure in use; days on the earlier measure are counted apart, never added in. */}
-                {(ledger.data as any).earlierMeasure && (
-                  <div className="mb-1 text-muted-foreground" data-testid="odte-map-ledger-earlier">
-                    This record counts days since the levels moved to open interest alone (2026-11-30). {(ledger.data as any).earlierMeasure.days} earlier days used {(ledger.data as any).earlierMeasure.measure} and are kept apart.
-                  </div>
-                )}
-                {ledger.data.tally.days === 0 ? (
-                  <div><span className="font-semibold uppercase tracking-wider text-muted-foreground">settle ledger</span> <span className="text-muted-foreground">{ledger.data.edition === "demo" ? ledger.data.note : "no settled days yet; the first settle is recorded after 16:06 ET on a session day with a morning map"}</span></div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-semibold uppercase tracking-wider text-muted-foreground">settle ledger</span>
-                      <span>settle inside straddle range <span className="font-mono">{frac(ledger.data.tally.settleInStraddle)}</span></span>
-                      <span>session inside <span className="font-mono">{frac(ledger.data.tally.sessionInStraddle)}</span></span>
-                      <span>band held <span className="font-mono">{frac(ledger.data.tally.bandHeld)}</span></span>
-                      <span>median |settle − pin| <span className="font-mono">{ledger.data.tally.medianAbsPinDistance != null ? `${ledger.data.tally.medianAbsPinDistance.toFixed(0)} pts` : "n/a"}</span></span>
-                      {ledger.data.tally.dipTouchedAndHeld.of > 0 && <span>dip zone touched and held <span className="font-mono">{frac(ledger.data.tally.dipTouchedAndHeld)}</span></span>}
-                      {ledger.data.tally.fadeTouchedAndHeld.of > 0 && <span>fade zone touched and held <span className="font-mono">{frac(ledger.data.tally.fadeTouchedAndHeld)}</span></span>}
+            {/* Straight alpha (R-X3): the settle record, the units and the zones' note are one tap away, word for word; how many
+                days the record holds stays on the closed line. */}
+            <details className="text-[11px]" data-testid="odte-map-record">
+              <summary className="flex min-h-[44px] cursor-pointer select-none list-none items-center gap-1.5 text-muted-foreground lg:min-h-0"><ChevronRight className="h-3 w-3" /> settle record{ledger.data ? ` · ${ledger.data.tally.days} ${ledger.data.tally.days === 1 ? "day" : "days"}` : ledger.isError ? " · not read" : ""}, units and notes</summary>
+              <div className="mt-1 space-y-2">
+                {priced && shown.length > 0 && <div className="text-muted-foreground 3xl:max-w-[66ch]">{units === "pct" ? "$ per 1% move" : "$ per index point"}, dealer-signed, OI + ¼ today's volume · {m.strikes.length} strikes within 2% in the data, labelled and largest shown</div>}
+                <div className="text-muted-foreground" data-testid="odte-map-zones-note">{m.zonesNote}</div>
+              {ledger.isError && (
+                <div className="text-[11px] text-muted-foreground" data-testid="odte-map-ledger-unavailable">settle ledger not available: {parseUnavailableError(ledger.error)?.reason ?? "request failed"}</div>
+              )}
+              {ledger.data && (
+                <div className="rounded-md border border-border/40 p-2 text-[11px]" data-testid="odte-map-ledger">
+                  {/* The record is for the measure in use; days on the earlier measure are counted apart, never added in. */}
+                  {(ledger.data as any).earlierMeasure && (
+                    <div className="mb-1 text-muted-foreground" data-testid="odte-map-ledger-earlier">
+                      This record counts days since the levels moved to open interest alone (2026-11-30). {(ledger.data as any).earlierMeasure.days} earlier days used {(ledger.data as any).earlierMeasure.measure} and are kept apart.
                     </div>
-                    <div className="mt-1 text-muted-foreground">{plainLevelName(ledger.data.tally.note)}. {plainLevelName(ledger.data.note)}.</div>
-                  </>
-                )}
-                {ledger.data.recent.length > 0 && (
-                  <ul className="mt-1 space-y-0.5">
-                    {ledger.data.recent.slice(0, 5).map((r) => <li key={r.dateEt} className="text-muted-foreground"><span className="font-mono text-foreground">{r.dateEt}</span> · {r.lesson}</li>)}
-                  </ul>
-                )}
+                  )}
+                  {ledger.data.tally.days === 0 ? (
+                    <div><span className="font-semibold uppercase tracking-wider text-muted-foreground">settle ledger</span> <span className="text-muted-foreground">{ledger.data.edition === "demo" ? ledger.data.note : "no settled days yet; the first settle is recorded after 16:06 ET on a session day with a morning map"}</span></div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-muted-foreground">settle ledger</span>
+                        <span>settle inside straddle range <span className="font-mono">{frac(ledger.data.tally.settleInStraddle)}</span></span>
+                        <span>session inside <span className="font-mono">{frac(ledger.data.tally.sessionInStraddle)}</span></span>
+                        <span>band held <span className="font-mono">{frac(ledger.data.tally.bandHeld)}</span></span>
+                        <span>median |settle − pin| <span className="font-mono">{ledger.data.tally.medianAbsPinDistance != null ? `${ledger.data.tally.medianAbsPinDistance.toFixed(0)} pts` : "n/a"}</span></span>
+                        {ledger.data.tally.dipTouchedAndHeld.of > 0 && <span>dip zone touched and held <span className="font-mono">{frac(ledger.data.tally.dipTouchedAndHeld)}</span></span>}
+                        {ledger.data.tally.fadeTouchedAndHeld.of > 0 && <span>fade zone touched and held <span className="font-mono">{frac(ledger.data.tally.fadeTouchedAndHeld)}</span></span>}
+                      </div>
+                      <div className="mt-1 text-muted-foreground">{plainLevelName(ledger.data.tally.note)}. {plainLevelName(ledger.data.note)}.</div>
+                    </>
+                  )}
+                  {ledger.data.recent.length > 0 && (
+                    <ul className="mt-1 space-y-0.5">
+                      {ledger.data.recent.slice(0, 5).map((r) => <li key={r.dateEt} className="text-muted-foreground"><span className="font-mono text-foreground">{r.dateEt}</span> · {r.lesson}</li>)}
+                    </ul>
+                  )}
+                </div>
+              )}
               </div>
-            )}
-
+            </details>
             <details className="text-[11px]">
               <summary className="flex min-h-[44px] cursor-pointer select-none list-none items-center gap-1.5 text-muted-foreground lg:min-h-0"><ChevronRight className="h-3 w-3" /> plan as text</summary>
               <pre className="hscroll-contain mt-1 whitespace-pre rounded-md bg-muted/30 p-2 font-mono text-[11px] leading-snug" data-testid="odte-map-text">{text}</pre>

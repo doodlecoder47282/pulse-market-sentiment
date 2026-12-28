@@ -868,12 +868,12 @@ function OutlookPanel() {
           )}
         </div>
 
-        {/* Footer note if LLM unavailable */}
-        {!claudeAvailable && !gptAvailable && (
-          <div className="px-5 py-2 border-t text-center" style={{ borderColor: BORDER_COL, fontSize: 10, fontFamily: "monospace", color: MUTED, letterSpacing: "0.06em" }}>
-            <span style={{ visibility: hold }}>LLM NARRATIVE LOCKED — SET ANTHROPIC_API_KEY OR OPENAI_API_KEY TO ENABLE CLAUDE/GPT TABS</span>
-          </div>
-        )}
+        {/* Footer note: one row in every state (loading, locked, narrative ready), as tall as the longest wording, so the
+            card keeps its size when the read lands with an AI key set too. */}
+        <div className="grid px-5 py-2 border-t text-center" style={{ borderColor: BORDER_COL, fontSize: 10, fontFamily: "monospace", color: MUTED, letterSpacing: "0.06em" }} data-testid="cosmos-outlook-footer">
+          <span aria-hidden={!active || claudeAvailable || gptAvailable} style={{ gridArea: "1 / 1", visibility: active && !claudeAvailable && !gptAvailable ? undefined : "hidden" }}>LLM NARRATIVE LOCKED — SET ANTHROPIC_API_KEY OR OPENAI_API_KEY TO ENABLE CLAUDE/GPT TABS</span>
+          {(claudeAvailable || gptAvailable) && <span style={{ gridArea: "1 / 1" }}>ENGINE IS THE CALCULATED CALENDAR · THE OTHER TABS ARE AI-WRITTEN CONTEXT</span>}
+        </div>
       </CardContent>
     </Card>
   );

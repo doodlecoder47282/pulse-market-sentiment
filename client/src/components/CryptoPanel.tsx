@@ -251,12 +251,17 @@ function AutopsyCard() {
   const ok = res?.dataState === "ok" ? res : null;
   return (
     <div className="rounded-lg border border-border/50 bg-card/40 p-3 space-y-2" data-testid="crypto-autopsy">
-      <div className="text-sm font-semibold text-foreground">Contract autopsy</div>
-      <p className="text-[11px] text-muted-foreground">Paste a Solana token's contract address. The desk reads it once, from the same sources it uses for its own list, and shows each rule with the value read and whether it was read at all. A single read: not a signal, not logged, not graded.</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void run(); }} placeholder="token contract address" className="min-h-[44px] flex-1 font-mono text-xs" spellCheck={false} autoCapitalize="off" autoCorrect="off" data-testid="crypto-autopsy-input" />
-        <Button size="sm" variant="outline" className="min-h-[44px] sm:min-w-[120px]" onClick={run} disabled={busy || !text.trim()} data-testid="crypto-autopsy-run">{busy ? "Reading…" : "Run autopsy"}</Button>
-      </div>
+      {/* No typing needed for the tab's reads (master list X14): the address box opens on a tap; a result stays on the card. */}
+      <details data-testid="crypto-autopsy-box">
+        <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-semibold text-foreground">Contract autopsy <span className="text-[11px] font-normal text-muted-foreground">check one token by its address</span></summary>
+        <div className="space-y-2">
+          <p className="text-[11px] text-muted-foreground">Paste a Solana token's contract address. The desk reads it once, from the same sources it uses for its own list, and shows each rule with the value read and whether it was read at all. A single read: not a signal, not logged, not graded.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void run(); }} placeholder="token contract address" className="min-h-[44px] flex-1 font-mono text-xs" spellCheck={false} autoCapitalize="off" autoCorrect="off" data-testid="crypto-autopsy-input" />
+            <Button size="sm" variant="outline" className="min-h-[44px] sm:min-w-[120px]" onClick={run} disabled={busy || !text.trim()} data-testid="crypto-autopsy-run">{busy ? "Reading…" : "Run autopsy"}</Button>
+          </div>
+        </div>
+      </details>
       {err && <div role="status" className="text-[11px] text-amber-300" data-testid="crypto-autopsy-error">{err}</div>}
       {res && !ok && (
         <div role="status" className="text-[11px] text-amber-300" data-testid="crypto-autopsy-state">
