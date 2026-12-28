@@ -10,7 +10,7 @@ import { horizonBasis, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES }
 import { wordCount } from "../../shared/aiContext";
 import { hasBannedWord } from "../../shared/activeFlow";
 
-const NOW = etWallToEpochMs("2026-10-13", 11, 0);
+const NOW = etWallToEpochMs("2026-10-13", 11 * 60); // 11 AM ET: the second argument is minutes from midnight
 const chain = (to: string) => demoChain({ symbol: "NVDA", contractType: "ALL", strikeCount: 60, fromDate: "2026-10-13", toDate: to }, NOW);
 
 test("each horizon counts only its own expiries; the month set is the 45-day set every other card uses", () => {

@@ -4207,3 +4207,26 @@ Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389
   local harness at 390, 768 and 1440 px.
 - Known risks: no live data has been read.
 - Next step: watch one live session's list against a chain by hand.
+
+## 2026-12-28: one pricing clock on every tab (feat/one-pricing-clock, replaces PR #412)
+
+- Every level and exposure worked out from an option chain is priced at one instant (`server/pricingClock.ts`
+  `chainPricingClock`): the chain's own receive time in the session, the last settle outside it. A chain received before
+  a bell is priced at that bell, so nothing that settled at it is counted, and never
+  before the last session's settle (yesterday's 3:55 PM chain asked for at 8:05 AM). They used the moment of each request, so a
+  held chain gave a new turning point on every read, and a closed market's levels slid all weekend.
+- On it: the 12-expiry map (GEX heatmap, Chart gamma map, Regime), the 45-day levels (Signals snapshot,
+  `/api/gamma-curve`, the option-chain route, ticker alpha, levels by horizon), exposures, the models, the chain audit,
+  Killbox forward and its seed, the regime headline, Heatseeker and the 0DTE map. A caller that names an instant keeps
+  it: the machine-learning rows (`server/mlFeatureMath.ts`) are priced as before.
+- Not moved, because no level comes from them: the implied-range and implied-odds discounting (`impliedScenario.ts`,
+  `/api/experimental/bl-pdf`), the position-size time in `masterAlpha.ts`. The choice of which expiry is still live, and day-count labels, go by the real time.
+- The ticker cone and the 13-week cone take their volatility and their time from that same instant
+  (`server/tickerConeMath.ts` `atmTermAt`). On the reader's clock the same options' implied S&P 500 move to
+  December 31, 2026 shrank from 1.43% to 0.98% over the December 24 to 28 closure; those options cost 1.43%.
+  The 13-week cone's first week is always one with a session left. `stock_projection_log` is saved in the session only;
+  rows already saved keep their bands, and grading is unchanged.
+- Closed-hours rows of `model_recal` and the greek snapshots now hold settle-priced values. Nothing grades either.
+- The sample's options are priced at their quotes' time; its open interest is held over weekends and holidays.
+- `tests/ux/level-agreement.mjs` is exact again and compares the map and the book on one chain (`pricedAtMs`).
+- Evidence: `tests/quant/one-pricing-clock.test.ts`. Measured on the sample chain, not read on live Schwab data.

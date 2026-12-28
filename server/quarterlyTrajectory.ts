@@ -161,6 +161,8 @@ interface BuildInputs {
   realizedVol20d?: number | null;  // 20D realized vol, annualized decimal (e.g. 0.18)
   /** Schwab $SPX ATM IV term structure (tickerConeMath.atmIvTermFromChain). */
   ivTerm?: AtmIvPoint[] | null;
+  /** The instant the IV term was priced at (tickerConeMath.atmTermAt): the weeks are measured from it too. Default nowMs. */
+  pricedAtMs?: number;
   /** Clock (tests). */
   nowMs?: number;
 }
@@ -180,9 +182,12 @@ const P_ONE_SIGMA = 0.8413447460685429;
 function weekEndSessionET(k: number, nowMs: number): { weekEnd: string; session: string } {
   const today = etDate(nowMs);
   const dow = dayOfWeek(today); // 0 = Sun .. 6 = Sat
-  const daysUntilFri = (5 - dow + 7) % 7 || 7;
-  const weekEnd = addDays(today, daysUntilFri + (k - 1) * 7);
-  return { weekEnd, session: isTradingDay(weekEnd) ? weekEnd : prevTradingDay(weekEnd) };
+  const lastSession = (friday: string) => (isTradingDay(friday) ? friday : prevTradingDay(friday));
+  let first = addDays(today, (5 - dow + 7) % 7 || 7);
+  // The Thursday before a Friday holiday, after its close: that week has no session left, so week 1 is the next one.
+  if ((sessionCloseMs(lastSession(first)) ?? Infinity) <= nowMs) first = addDays(first, 7);
+  const weekEnd = addDays(first, (k - 1) * 7);
+  return { weekEnd, session: lastSession(weekEnd) };
 }
 
 /** Sessions whose close is after nowMs, up to and including `last`. */
@@ -349,10 +354,11 @@ export function buildQuarterlyTrajectory(input: BuildInputs): QuarterlyTrajector
   if (sigmaSource == null) {
     throw new QuarterlyConeUnavailableError("13-week cone unavailable: no Schwab SPX ATM IV term structure and no 20-day realized vol");
   }
+  const from = input.pricedAtMs ?? nowMs;
   const sched = Array.from({ length: WEEKS }, (_, i) => {
-    const { weekEnd, session } = weekEndSessionET(i + 1, nowMs);
-    const closeMs = sessionCloseMs(session) ?? nowMs;
-    return { weekEnd, T: Math.max(0, closeMs - nowMs) / YEAR_MS, n: Math.max(1, sessionsUntil(nowMs, session)) };
+    const { weekEnd, session } = weekEndSessionET(i + 1, from);
+    const closeMs = sessionCloseMs(session) ?? from;
+    return { weekEnd, T: Math.max(0, closeMs - from) / YEAR_MS, n: Math.max(1, sessionsUntil(from, session)) };
   });
   const nMax = Math.max(...sched.map((x) => x.n));
   const varianceAt = (x: { T: number; n: number }): number =>

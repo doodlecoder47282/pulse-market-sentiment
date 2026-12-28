@@ -37,6 +37,9 @@
 // variance risk premium and any scheduled event (earnings) inside the
 // horizon; both are the market's price, not a realized-vol forecast.
 
+import { contractYears } from "./chainClock";
+import { chainPricingClock } from "./pricingClock";
+
 // ─── Student-t(nu) sum quantiles via FFT ─────────────────────────────────────
 
 function logGamma(x: number): number {
@@ -261,6 +264,22 @@ export function totalVarianceAt(term: AtmIvPoint[], T: number): number | null {
     }
   }
   return (last.w / last.T) * T;
+}
+
+/**
+ * The ATM term of a chain and the instant it belongs to (server/pricingClock.ts). A quoted volatility times the time
+ * left at the quote is what the option costs; times a later clock it is less than the same, unchanged price, so a cone
+ * measured from the reader's clock shrinks all weekend. Measure the times to the closes from `pricedAtMs` too.
+ */
+export function atmTermAt(chain: { callExpDateMap?: ExpMap; putExpDateMap?: ExpMap; receivedAtMs?: number | null }, spot: number, nowMs: number): { term: AtmIvPoint[]; pricedAtMs: number } {
+  const pricedAtMs = chainPricingClock(chain.receivedAtMs, nowMs);
+  return { term: atmIvTermFromChain(chain, spot, (k, c) => contractYears(k, c, pricedAtMs)), pricedAtMs };
+}
+
+const YEAR_MS = 365 * 86_400_000;
+/** Total implied variance from the instant the term was priced at to a session's close. */
+export function varianceToClose(term: AtmIvPoint[], closeMs: number, pricedAtMs: number): number {
+  return totalVarianceAt(term, Math.max(0, closeMs - pricedAtMs) / YEAR_MS) ?? 0;
 }
 
 // ─── Cone bands ──────────────────────────────────────────────────────────────

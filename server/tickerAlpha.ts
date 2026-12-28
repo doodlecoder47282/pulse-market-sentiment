@@ -31,6 +31,7 @@ import { getAlphaEventsForTicker, type AlphaEvent } from "./alphaNews";
 import { getOptionChain, getQuotes } from "./schwab";
 import { gexByStrikeFromChain, gexRegime } from "./gammaProfile";
 import { contractYears } from "./chainClock";
+import { chainPricingClock } from "./pricingClock";
 import { schwabNum } from "./schwabChainRows";
 import { leanScore } from "./outlookVerdictMath";
 import { isSampleEdition, SAMPLE_NOT_READ } from "./sampleCalendars";
@@ -334,7 +335,7 @@ interface PerTickerGamma {
  * Open interest, volume and IV totals use schwabNum: a missing field is
  * missing, never zero, and a ratio with no denominator is null, never 0.
  */
-export function buildPerTickerGamma(chain: any, ticker: string, nowMs: number = Date.now()): PerTickerGamma | null {
+export function buildPerTickerGamma(chain: any, ticker: string, nowMs: number = chainPricingClock(chain?.receivedAtMs)): PerTickerGamma | null {
   if (!chain || chain.error) return null;
   const spotRaw =
     Number(chain?.underlying?.last) ||

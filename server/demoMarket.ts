@@ -752,8 +752,7 @@ export function demoChain(params: Record<string, string | number> | undefined, t
   const spec = specFor(sym);
   const optionable = spec && (spec.kind === "equity" || sym in OPTION_ROOT);
   if (!spec || !optionable) return { symbol: sym, status: "FAILED", callExpDateMap: {}, putExpDateMap: {} };
-  const minuteKey = Math.floor(t / 60_000);
-  const key = `${minuteKey}|${JSON.stringify(params)}`;
+  const key = `${Math.floor(t / 60_000)}|${JSON.stringify(params)}`;
   const hit = _chains.get(key);
   if (hit) return hit.data;
 
@@ -787,33 +786,42 @@ export function demoChain(params: Record<string, string | number> | undefined, t
   const tradeDate = DAYS[idx];
   const L = simSessionMinutes(tradeDate);
   const volProg = st.phase === "pre" ? 0 : m == null ? 1 : volumeProgress(m / L);
+  // The quotes' own time: now in the session, the last close outside it. Everything a quote carries (its price, implied
+  // volatility, greeks, sizes and last trade) is worked out at this time, never at the reader's clock, so while the market
+  // is closed the same options are served all night and all weekend, as Schwab serves them. (They were priced again every
+  // minute behind the frozen stamp, which moved the sample's turning point overnight.)
   const nowQuoteMs = st.phase === "open" ? Math.floor(t / 1000) * 1000 : sessionCloseMsOf(idx);
+  const minuteKey = Math.floor(nowQuoteMs / 60_000);
   const tickOf = (mark: number) =>
     spec.kind === "index" ? (mark >= 3 ? 0.1 : 0.05) : DAILY_EXPIRY.has(sym) || mark < 3 ? 0.01 : 0.05;
   const callMap: Record<string, Record<string, any[]>> = {};
   const putMap: Record<string, Record<string, any[]>> = {};
   let contracts = 0;
   let atmIvFront: number | null = null;
-  const sweeps = demoSweeps(sym, tradeDate, exps, today, L);
+  // Open interest and the day's volume profile belong to the last session until the next one posts its own: on a weekend or
+  // a holiday they are counted from that session's date, so they do not change at midnight.
+  const heldDay = st.phase === "closed" ? tradeDate : today;
+  const sweeps = demoSweeps(sym, tradeDate, exps, heldDay, L);
 
   for (const exp of exps) {
     const expMs = etWallToEpochMs(exp, REGULAR_OPEN_MIN + simSessionMinutes(exp));
-    const T = Math.max(expMs - t, 5 * 60_000) / (365 * 86_400_000);
+    const T = Math.max(expMs - nowQuoteMs, 5 * 60_000) / (365 * 86_400_000);
     const dte = Math.max(0, Math.round((Date.parse(`${exp}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000));
+    const heldDte = Math.max(0, Math.round((Date.parse(`${exp}T12:00:00Z`) - Date.parse(`${heldDay}T12:00:00Z`)) / 86_400_000));
     const atm = atmVol(idx, m, Math.max(T * 365, 0.25)) * spec.ivMult;
     // Prior close's ATM vol (m = null gives the session close level) for the
     // static OI / volume-profile moneyness below.
-    const atmPrev = (st.phase === "pre" ? atm : atmVol(idx - 1, null, dte + 0.5) * spec.ivMult) || atm;
+    const atmPrev = (st.phase === "pre" ? atm : atmVol(idx - 1, null, heldDte + 0.5) * spec.ivMult) || atm;
     if (atmIvFront == null) atmIvFront = atm;
     const F = S * Math.exp((RATE - q) * T);
     // Open interest is the prior close's figure and must not move with spot
     // during the session; the volume profile hangs off the same static
     // moneyness so totalVolume is monotone within a session (only volProg
     // and the fixed per-contract draw enter).
-    const Tprev = (dte + 0.5) / 365;
+    const Tprev = (heldDte + 0.5) / 365;
     const Fprev = Sprev * Math.exp((RATE - q) * Tprev);
     const monthly = isThirdFriday(exp);
-    const expW = dte === 0 ? 0.7 : monthly ? 2.4 : dayOfWeek(exp) === 5 ? 1.4 : 0.8;
+    const expW = heldDte === 0 ? 0.7 : monthly ? 2.4 : dayOfWeek(exp) === 5 ? 1.4 : 0.8;
     const ck: Record<string, any[]> = {};
     const pk: Record<string, any[]> = {};
     // Sweeps on this expiry: the listed strike whose delta at the prior close
@@ -859,7 +867,7 @@ export function demoChain(params: Record<string, string | number> | undefined, t
         ask = r2(ask);
         const mark = r2((bid + ask) / 2);
         const side = call ? (K > Sprev ? 1.15 : 0.55) : K < Sprev ? 1.35 : 0.5;
-        const wall = dte <= 30 && ((call && K === callWall) || (!call && K === putWall)) ? 3.5 : 1;
+        const wall = heldDte <= 30 && ((call && K === callWall) || (!call && K === putWall)) ? 3.5 : 1;
         const rnd = 0.55 + 0.9 * uniform(`${sym}:oi:${exp}:${K}:${call ? "C" : "P"}:${tradeDate}`);
         const hit = sweepAt.get(`${K}|${call ? "C" : "P"}`) ?? null;
         const sweep = hit?.sweep ?? null;
@@ -869,7 +877,7 @@ export function demoChain(params: Record<string, string | number> | undefined, t
         const oi = sweep
           ? 10 + Math.round(sweepSize / (18 + 30 * uniform(`${sym}:so:${exp}:${K}:${call}:${tradeDate}`)))
           : Math.round(oiScale * bell * roundBoost * side * expW * wall * rnd);
-        const vr = dte === 0 ? 1.6 * Math.exp(-0.5 * (mStdPrev / 1.2) ** 2) + 0.1 : 0.12 * bell + 0.02;
+        const vr = heldDte === 0 ? 1.6 * Math.exp(-0.5 * (mStdPrev / 1.2) ** 2) + 0.1 : 0.12 * bell + 0.02;
         const sweptNow = !!sweep && volProg > 0 && (m == null || m >= sweep.minute);
         const vol = Math.round(oi * vr * volProg * (0.5 + uniform(`${sym}:vo:${exp}:${K}:${call ? "C" : "P"}:${tradeDate}`))) + (sweptNow ? sweepSize : 0);
         const closePx = r2(Math.max(0, mark - g.delta * (S - Sprev)));

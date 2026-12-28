@@ -824,7 +824,8 @@ export interface ChainSegmentLike {
  * present twice keeps the newer segment's copy), asOf = the OLDEST segment's
  * (the view is only as current as its oldest part), age = the largest,
  * stale/servedFromCache as any/all, coverage = the worst side over segments,
- * underlying = the newest segment's. Pure: the caller fetched the segments.
+ * underlying = the newest segment's, received = the last one's to arrive (the instant a map built from the view is
+ * priced at). Pure: the caller fetched the segments.
  */
 export function mergeChainSegments<T extends ChainSegmentLike>(segments: T[]): T | null {
   if (!segments.length) return null;
@@ -852,8 +853,10 @@ export function mergeChainSegments<T extends ChainSegmentLike>(segments: T[]): T
       nearestAbove: covs[0].nearestAbove,
     }
     : null;
+  const received = segments.map((s) => s.receivedAtMs).filter((x): x is number => typeof x === "number" && Number.isFinite(x));
   return {
     ...newest,
+    ...(received.length ? { receivedAtMs: Math.max(...received) } : {}),
     callExpDateMap: calls,
     putExpDateMap: puts,
     asOfMs: Math.min(...segments.map((s) => s.asOfMs)),
