@@ -494,6 +494,20 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
       assert.ok(run(-10, [30], [], key).diffs.length > 0, `${key}: a shorter card is not the chip's doing`);
     }
   }
+  // Part W7 (Heatseeker): the same allowance for the header's chip alone, and it ends once both builds hold it.
+  {
+    const a = scan.indexOf("const W7_ANCHORS = ["), b = scan.indexOf("const w7Rows", a), c = scan.indexOf("const w7Notes ="), d = scan.indexOf("\nasync function w7Copy", c);
+    assert.ok(a > 0 && b > a && c > b && d > c);
+    const w7 = (grow: number, headChips: number[], baseChips: number[] = [], key = "header") => {
+      const mk = (g: number, chips: number[]) => (an: string[][]) => { let off = 0; return Object.fromEntries(an.map(([k]) => { const height = 200 + (k === key ? g : 0), top = off; off += height + 16; return [k, { top, left: 0, width: 366, height, chips: k === key ? chips : [] }]; })); };
+      const chip = scan.slice(scan.indexOf("const chipRoom ="), scan.indexOf("\n", scan.indexOf("const chipRoom =")));
+      return new Function("H", "B", `${chip}\n${scan.slice(a, b)}${scan.slice(c, d)}\nreturn { ...w7Compare(H(W7_ANCHORS), B(W7_ANCHORS)), notes: w7Notes };`)(mk(grow, headChips), mk(0, baseChips));
+    };
+    const own = w7(30, [30]);
+    assert.deepEqual([own.diffs, own.span], [[], 0], "header: the chip's own row"); assert.match(own.notes.join(), /^header: 30 px taller/);
+    for (const [n, x] of [["past the chip's row", w7(32, [30])], ["the chip in both builds", w7(30, [30], [30])], ["no chip", w7(30, [])], ["a shorter header", w7(-10, [30])], ["a chip on another card", w7(30, [30], [], "grid")], ["a chip on another card", w7(30, [30], [], "live")]] as const) assert.ok(x.diffs.length > 0, `${n} fails`);
+    assert.deepEqual(w7(0, [30], [30]).diffs, [], "two builds alike");
+  }
   // Two cards side by side at 1920 px (CI's own heights, run 52244626567): the taller one shrinks under its neighbour, and
   // the section stops at the neighbour. The sizer beside the edge loop is the same case in the last section.
   const wide = (o: { odte: number; map: number; sizer: number; research: number; push?: number; gap?: number }) => {

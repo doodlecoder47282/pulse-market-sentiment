@@ -2457,6 +2457,7 @@ const MODELS_AI_CARDS: Record<ModelsCard, string> = {
   "models-game-plan": "Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line)",
   "models-view": "Batcave model (the chart, levels, paths and odds for the view)",
   "models-scorecard": "Plans vs outcome (past plans graded against the session)",
+  "models-weekly-record": "Weekly record (what every tab's saved levels and ranges did, and whether a trained forecast may show)",
   "models-engine": "Physics engine (in testing)",
   "models-record": "Model record (the backtest and the accuracy history)",
   "models-longer": "Longer range (the monthly and quarterly pivot levels)",

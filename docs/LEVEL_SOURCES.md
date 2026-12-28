@@ -185,7 +185,7 @@ read time or a different calculation under a shared word.
   (the option map, the Models views, the opening re-read, the Game plan, Heatseeker, the SPY banner). One set, one
   read time and two numbers is a FAIL. Two reads of one calculation are printed with both times. It reads replies,
   not pixels.
-- `tests/quant/level-words-held.ts`: every file whose text holds "ceiling", "floor", "wall" or "MOPEX", with why it may.
+- `tests/quant/level-words-held.ts`: every file whose text holds "ceiling", "floor", "wall", "MOPEX", "pin" or "max pain", with why it may.
 - `tests/quant/level-table.test.ts`, on the sample chain and three bent ones (heavy calls below the price, no floor, short
   gamma): one chain, every tab, each level's name, set and number side by side
   (`LEVEL_TABLE=1` prints it). Same name and same set: same number. One name and two numbers: two chips.

@@ -295,6 +295,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "client/src/components/heatseeker/heatData.tsx": { "pin": 3, "flip": 1 },
   "client/src/components/models/PivotProjection.tsx": { "magnet": 7 },
   "client/src/lib/surfaceDraw.ts": { "flip": 1 },
+  "shared/cryptoSteps.ts": { "floor": 1 },
   "shared/gamePlan.ts": { "turning point": 5, "ceiling": 3, "floor": 3 },
   "shared/horizonBoard.ts": { "ceiling": 3, "floor": 3 },
   "shared/levelActionRules.ts": { "floor": 15, "ceiling": 6, "turning point": 2 },
@@ -306,6 +307,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/levelGlossary.ts": { "ceiling": 2, "floor": 2 },
   "shared/levelSheet.ts": { "ceiling": 2, "floor": 2, "pin": 3 },
   "shared/modelLevelWords.ts": { "ceiling": 3, "floor": 3, "turning point": 1 },
+  "shared/modelsRecord.ts": { "ceiling": 1, "floor": 1 },
   "shared/morningSheet.ts": { "ceiling": 5, "floor": 5, "turning point": 1 },
   "shared/odteLevelCheck.ts": { "pin": 2, "floor": 3, "turning point": 1, "ceiling": 1 },
   "shared/odteMap.ts": { "pin": 2, "flip": 1 },
@@ -338,6 +340,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "server/mlAccuracy.ts": { "pin": 5 },
   "server/mmMatrix.ts": { "pin": 8 },
   "server/mmPredictions.ts": { "pin": 5 },
+  "server/modelsRecord.ts": { "ceiling": 2, "floor": 2 },
   "server/odteAlertEngine.ts": { "ceiling": 4, "floor": 4 },
   "server/odteProjection.ts": { "pin": 2 },
   "server/openingReadStore.ts": { "floor": 1, "turning point": 1, "magnet": 1 },
@@ -391,7 +394,7 @@ test("strict: a level name written outside the one table fails, on the client, i
     const w = found.filter((x) => !KEY_WORD.test(x)), k = found.filter((x) => KEY_WORD.test(x));
     if (w.length) names[f] = count(w);
     if (k.length) keyed[f] = count(k);
-    // Any label or sentence that holds "ceiling", "floor", "wall" or "MOPEX", whatever stands beside it.
+    // Any label or sentence that holds "ceiling", "floor", "wall", "MOPEX", "pin" or "max pain", whatever stands beside it.
     const h = heldWords(src);
     if (h.length) {
       const was = HELD[f], now = [h.length, createHash("sha1").update([...h].sort().join("\n")).digest("hex").slice(0, 8)] as const;
@@ -406,7 +409,7 @@ test("strict: a level name written outside the one table fails, on the client, i
   assert.deepEqual(names, Object.fromEntries(Object.entries(WRITTEN).map(([f, x]) => [f, x.names])), `a level name is written out: ${rule}`);
   assert.deepEqual(keyed, KEYED, `a new "ceiling", "floor", "pin", "wall", "magnet" or "turning point" string: if it is printed, ${rule}; if it is a key, count it here`);
   assert.deepEqual(retired, Object.fromEntries(Object.entries(RETIRED_KEPT).map(([f, x]) => [f, x.n])), "a level is named by hand inside a sentence: take the name from the table");
-  assert.deepEqual(held, [], `a "ceiling", "floor", "wall" or "MOPEX" text is new or changed: if it names a level, ${rule}; if it is right, list it in tests/quant/level-words-held.ts`);
+  assert.deepEqual(held, [], `a "ceiling", "floor", "wall", "MOPEX", "pin" or "max pain" text is new or changed: if it names a level, ${rule}; if it is right, list it in tests/quant/level-words-held.ts`);
   assert.deepEqual(Object.keys(HELD).filter((f) => !seenHeld.has(f)), [], "a listed file holds none of the words any more");
   for (const x of [...Object.values(WRITTEN), ...Object.values(RETIRED_KEPT)]) assert.ok(x.why.length > 20);
 });
@@ -423,7 +426,7 @@ test("the strict gate catches a new name in every shape it can be written in", (
   assert.deepEqual(hit("// the \"put wall\" in a comment\nconst a = Math.floor(x); type K = \"callWall\" | \"max-pain\";"), []);
   assert.deepEqual(hit("import x from \"./floorPivots\"; const u = \"https://a.b/c\"; const re = /\"put wall\"/;"), []);
   // The review's misses (#391): a name with a word beside it, a sentence, and a lower-case name on the server.
-  for (const src of ["const l = { name: \"ceiling\" };", "<Stat label=\"Ceiling price\" />", "<b>Next floor</b>", "{ label: \"Gamma wall\" }", "<span className=\"x\">Upper wall</span>", "<FieldRow label=\"MOPEX\">", "const t = `The ceiling is ${p}`;", "<p>Ceiling: the strike (at or above; six shown) with the most. Floor: the most negative.</p>"]) assert.equal(heldWords(src).length, 1, src);
+  for (const src of ["const l = { name: \"ceiling\" };", "<Stat label=\"Ceiling price\" />", "<b>Next floor</b>", "{ label: \"Gamma wall\" }", "<span className=\"x\">Upper wall</span>", "<FieldRow label=\"MOPEX\">", "const t = `The ceiling is ${p}`;", "<Stat label=\"Pin price\" />", "<b>Max pain now</b>", "const t = `The pin is ${p}`;", "<p>Ceiling: the strike (at or above; six shown) with the most. Floor: the most negative.</p>"]) assert.equal(heldWords(src).length, 1, src);
   assert.deepEqual(heldWords("const n = Math.floor(x); type K = { callWall: number; floor: number | null }; // the floor\nif (a.floor > b) {}"), []);
   assert.equal(retiredPhrases("const s = \"Drifting toward the 45-day ceiling today\";").length, 1);
   assert.equal(retiredPhrases("<p>the magnet is near</p>").length, 1);

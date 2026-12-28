@@ -41,7 +41,10 @@ import { maxPainStrike } from "./validationMath";
 import { contractYears } from "./chainClock";
 import { etClock, etDate, sessionCloseMinutes } from "./exchangeCalendar";
 
-export const ML_FEATURE_SCHEMA_VERSION = 2;
+// Schema v3 (December 28, 2026): the same quantities as v2, read at one finished minute (featuresAtMinute below). v2
+// rows took prices from the minute still forming while their label started at the last finished one, and were stamped
+// before their inputs were fetched, so they held part of their own outcome. v2 rows are never trained on.
+export const ML_FEATURE_SCHEMA_VERSION = 3;
 
 /** Dealer levels older than this (chain asOf) are missing, not stale-but-shown. */
 export const DEALER_LEVEL_MAX_AGE_MS = 5 * 60_000;
@@ -390,6 +393,59 @@ export function computeMlFeatures(inp: FeatureBuildInputs): FeatureBuildResult {
     liveChain: !!d,
     dealerAsOfMs: d?.asOfMs ?? null,
   };
+}
+
+const MINUTE_MS = 60_000;
+/** The last finished minute may be this old and still be "now" (the trainer's MAX_STALE_MS). */
+export const FINISHED_MINUTE_MAX_AGE_MS = 180_000;
+
+/** The first whole minute at or after an instant: every input read by `ms` was read before that minute's end. */
+export const minuteEndAfter = (ms: number): number => Math.ceil(ms / MINUTE_MS) * MINUTE_MS;
+
+/** Today's session minutes that had finished by `byMs` (a bar opens at t and is finished at t + 60 s), oldest first. */
+export function finishedMinutes(minuteBars: Bar5m[], byMs: number): Bar5m[] {
+  return todaysSessionBars(minuteBars, byMs).filter((b) => barOpenMs(b.t) + MINUTE_MS <= byMs && [b.o, b.h, b.l, b.c].every((x) => Number.isFinite(x) && x > 0));
+}
+
+/** 5-minute bars (09:30 + 5k) from finished 1-minute bars; the last one holds only the minutes that have finished. */
+export function fiveMinuteBars(minutes: Bar5m[]): Bar5m[] {
+  const out: Bar5m[] = [];
+  for (const m of minutes) {
+    const t = Math.floor(barOpenMs(m.t) / (5 * MINUTE_MS)) * 5 * MINUTE_MS, last = out[out.length - 1];
+    if (last && last.t === t) { last.h = Math.max(last.h, m.h); last.l = Math.min(last.l, m.l); last.c = m.c; } else out.push({ t, o: m.o, h: m.h, l: m.l, c: m.c });
+  }
+  return out;
+}
+
+export interface MinuteFeatureInputs extends Omit<FeatureBuildInputs, "nowMs" | "bars" | "spot"> {
+  /** $SPX 1-minute bars, any span. */
+  minuteBars: Bar5m[];
+  /** Minutes finished by this instant are used. */
+  byMs: number;
+  /** When the VIX quote was read. */
+  vixAtMs?: number | null;
+  /**
+   * For a row that is to be scored or trained on: an input read after the starting minute, or at an unknown time, is
+   * missing, because it may already hold part of the outcome. A band drawn now has no outcome yet and leaves this off.
+   */
+  forRecord: boolean;
+}
+/** `atMs`: the end of the finished minute that the prices, the starting price and the clock all come from; null when there is none. */
+export interface MinuteFeatures extends FeatureBuildResult { atMs: number | null; spot: number | null }
+
+/** The feature dict at the last finished minute: its close is the spot, its end is the time, and no price is from a later one. */
+export function featuresAtMinute(inp: MinuteFeatureInputs): MinuteFeatures {
+  const minutes = finishedMinutes(inp.minuteBars, inp.byMs), last = minutes[minutes.length - 1];
+  const end = last ? barOpenMs(last.t) + MINUTE_MS : null;
+  const atMs = end != null && inp.byMs - end <= FINISHED_MINUTE_MAX_AGE_MS ? end : null;
+  const late = (t: number | null | undefined) => inp.forRecord && !(atMs != null && typeof t === "number" && Number.isFinite(t) && t <= atMs);
+  const lateVix = inp.vix != null && late(inp.vixAtMs), lateDealer = !!inp.dealer && late(inp.dealer.asOfMs);
+  const r = computeMlFeatures({
+    nowMs: atMs ?? inp.byMs, bars: atMs == null ? [] : fiveMinuteBars(minutes), spot: atMs == null ? null : last.c, spotUnderlying: inp.spotUnderlying,
+    vix: lateVix ? null : inp.vix, vixPrev: inp.vixPrev, dealer: lateDealer ? null : inp.dealer, dealerReason: lateDealer ? "read_after_start_minute" : inp.dealerReason,
+  });
+  if (lateVix) for (const k of ["vix_level", "vix_change_pct"]) r.reasons[k] = "read_after_start_minute";
+  return { ...r, atMs, spot: atMs == null ? null : last.c };
 }
 
 /** JSON-safe copy for transport/logging: NaN -> null (JSON has no NaN). */

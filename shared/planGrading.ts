@@ -29,6 +29,8 @@ export interface PlanSpec {
   breakout: { level: number; next: number | null } | null;
   breakdown: { level: number; next: number | null } | null;
   ladder: number[];
+  /** Ours: where its level above and below were read, in the plan's own words, so a record can name them (shared/gamePlan.ts planWallNames). Not graded. */
+  levelsFrom?: string | null;
 }
 
 export const OUR_NAME = "Ours";
@@ -43,6 +45,7 @@ export function specOfOurPlan(p: GamePlan): PlanSpec {
     breakout: p.ceiling ? { level: p.ceiling.price, next: p.ceiling.next?.price ?? null } : null,
     breakdown: p.floor ? { level: p.floor.price, next: p.floor.next?.price ?? null } : null,
     ladder: [...p.ladders.up.map((r) => r.price), ...p.ladders.down.map((r) => r.price)],
+    levelsFrom: p.levelsFrom ?? null,
   };
 }
 

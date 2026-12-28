@@ -71,6 +71,7 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "models-game-plan": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsGamePlanCard"),
   "models-view": panel(() => import("@/components/ModelsPanel"), (p) => ({ ...p }), "ModelsViewCard"),
   "models-scorecard": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsScorecardCard"),
+  "models-weekly-record": panel(() => import("@/components/models/WeeklyRecordCard"), (p) => ({ ...p }), "ModelsWeeklyRecordCard"),
   "models-engine": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsEngineCard"),
   "models-record": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsRecordCard"),
   "models-longer": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLongerCard"),

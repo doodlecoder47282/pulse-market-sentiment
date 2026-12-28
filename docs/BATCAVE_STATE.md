@@ -4170,11 +4170,22 @@ Objective: the same level shows one name and one number on every tab, or the car
   every card ("Magnet" where space is tight), the owner's word. Every card that prints a level's number carries the set-and-time chip.
 - One source: every 12-expiry map asks 45 days (Regime asked 60). Edge Lab's SPY turning point is the Chart banner's.
   Labelled instead of forced: Models Month and 3 Months, Edge Lab for the S&P 500, Killbox (a 30-day set of its own).
-- Merged in: origin/main, `feat/signals-desk-tidy` (PR #404), `feat/models-leftovers` (PR #394).
+- Merged in: origin/main with PRs #394, #404, #405, #406 and #407.
 - Evidence: `tests/quant/level-table.test.ts` (one sample chain, every tab side by side), the strict gate in
   `tests/quant/level-book.test.ts`, and the full quant suite: only the six files that need packages this machine lacks fail.
-- Known risks: nothing here was read on live Schwab data (the site is down), and no page was opened in a browser or run in
-  CI yet. A ticker with fewer than 12 expiries inside 45 days can show different levels on Regime than before.
+- Known risks: nothing here was read on live Schwab data (the site is down). CI was green on 62042e464; the run of the
+  merge with #405 and #406 was not waited for. A ticker with fewer than 12 expiries inside 45 days can show different levels on Regime than before.
 - Owner decisions, each one switch: R-D7 (side counts), R-D1 (plain name or trade term), R-D8 (band names);
   and R-W12 ("Saved pin" on the Greek map).
-- Next step: push when told, read the sample-edition run (`tests/ux/level-agreement.mjs`, the 390 px scan), then review.
+- Weekly record (#405): a saved Today or Week level is named by its own source, a saved game plan's by the plan's
+  (`levelsFrom` in the saved spec); one saved without a source is "level above" or "level below".
+- Next step: read the CI run of the last push; if green, the owner decides on the merge.
+
+2026-12-28: Crypto with nothing to type (feat/crypto-no-typing; Build K, K1 K3 K4 K5; not merged). Each listed coin's
+face is five lines from the rule book (entry, first, trim, exit, record with n), at most 40 words in every state
+(`shared/cryptoSteps.ts`); each cut coin says why in one line and the Pass heading counts the cuts by reason. All 13
+typed boxes are kept behind taps; the size comes from the pool. No threshold, verdict, score or grade changed. The
+exit arithmetic was checked by hand on three coins. Intake proposals and the source review: docs/CRYPTO_DESK.md 10
+to 12. Sample data only: the site was down. After the review: the exit's move to the entry after the first trim is on
+the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
+plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).

@@ -341,7 +341,7 @@ def daily_mean(values: np.ndarray, days: np.ndarray) -> np.ndarray:
 
 # ─── Promotion / demotion decisions ─────────────────────────────────────────
 
-def horizon_verdict(y: np.ndarray, q_model: np.ndarray, q_base: np.ndarray, days: np.ndarray) -> Dict[str, Any]:
+def horizon_verdict(y: np.ndarray, q_model: np.ndarray, q_base: np.ndarray, days: np.ndarray, alpha: float = DM_ALPHA) -> Dict[str, Any]:
     """Compare model vs baseline on the SAME out-of-sample rows of one horizon."""
     ok = np.isfinite(y) & np.all(np.isfinite(q_model), axis=1) & np.all(np.isfinite(q_base), axis=1)
     y, qm, qb, dd = y[ok], q_model[ok], q_base[ok], days[ok]
@@ -354,7 +354,7 @@ def horizon_verdict(y: np.ndarray, q_model: np.ndarray, q_base: np.ndarray, days
     ci = clustered_coverage_ci(y, qm, dd)
     rel = 1.0 - pm / pb if pb > 0 else None
     c1 = rel is not None and rel >= MARGIN
-    c2 = dm["p_less"] is not None and dm["n"] >= MIN_DM_DAYS and dm["p_less"] < DM_ALPHA
+    c2 = dm["p_less"] is not None and dm["n"] >= MIN_DM_DAYS and dm["p_less"] < alpha
     noise = 1.959963984540054 * ci["se"] if ci is not None and np.isfinite(ci["se"]) else 0.0
     c3a = cm is not None and cb is not None and abs(cm - NOMINAL) <= max(abs(cb - NOMINAL), COVERAGE_TOL, noise)
     c3b = ci is not None and np.isfinite(ci["lo"]) and ci["lo"] <= NOMINAL <= ci["hi"]
@@ -362,7 +362,7 @@ def horizon_verdict(y: np.ndarray, q_model: np.ndarray, q_base: np.ndarray, days
     if not c1:
         reasons.append(f"pinball improvement {rel if rel is None else round(rel, 4)} < margin {MARGIN}")
     if not c2:
-        reasons.append(f"DM p={dm['p_less']} on {dm['n']} days (need p < {DM_ALPHA}, >= {MIN_DM_DAYS} days)")
+        reasons.append(f"DM p={dm['p_less']} on {dm['n']} days (need p < {alpha}, >= {MIN_DM_DAYS} days)")
     if not c3a:
         reasons.append(f"coverage {cm} vs baseline {cb} (nominal {NOMINAL}, tol max({COVERAGE_TOL}, 1.96 s.e. = {round(noise, 4)}))")
     if not c3b:

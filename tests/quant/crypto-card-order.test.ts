@@ -13,7 +13,7 @@ test("the card's blocks are numbered and in order, and the plan and record follo
     '<CardBlock n={1} title="Verdict">',
     '<CardBlock n={2} title="Why">',
     '<CardBlock n={3} title="Risk">',
-    '<CardBlock n={4} title="Exit plan · size and stops">',
+    '<CardBlock n={4} title="Exit plan · size and exits">',
     "{isOpen && <CoinDesk c={c} />}",
     'data-testid="crypto-card-more"',
     "{isOpen && <CoinLinks",

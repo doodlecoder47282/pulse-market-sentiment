@@ -208,7 +208,7 @@ function cryptoChecks(now: number): Check[] {
   try {
     const h = getCryptoSourceHealth();
     out.push(sourceHealthCheck("crypto.jupiter", "Jupiter price cross-check", h.jupiter, now, JUPITER_MAX_QUIET_MS, { demand: feed ? feed.trackedCount : null, extra: h.jupiterBase }));
-    out.push(sourceHealthCheck("crypto.candles", "1-minute candles (GeckoTerminal)", h.candles, now, CANDLES_MAX_QUIET_MS, { demand: h.candlePairsWanted, extra: `${h.candlePairsRead} of ${h.candlePairsWanted} ENTER/WATCH pairs have a tape` }));
+    out.push(sourceHealthCheck("crypto.candles", "1-minute candles (GeckoTerminal)", h.candles, now, CANDLES_MAX_QUIET_MS, { demand: h.candlePairsWanted, extra: `${h.candlePairsWanted} signal rows owed a tape now` }));
   } catch (e: any) {
     out.push({ id: "crypto.sources", panel: "Crypto", name: "source health", state: "unavailable", observed: "threw", expected: null, detail: String(e?.message ?? e).slice(0, 120) });
   }

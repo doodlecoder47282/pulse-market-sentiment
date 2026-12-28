@@ -77,8 +77,8 @@ export function writtenLevelNames(src: string): Found[] {
   return found;
 }
 
-/** The three words a wrong name is built from: "Ceiling price", "Next floor", "Gamma wall", "MOPEX", "The ceiling is ${p}". */
-const HELD_WORD = /\b(?:ceilings?|floors?|walls?|mopex)\b/i;
+/** The words a wrong name is built from: "Ceiling price", "Next floor", "Gamma wall", "MOPEX", "Pin price", "Max pain now", "The ceiling is ${p}". */
+const HELD_WORD = /\b(?:ceilings?|floors?|walls?|mopex|pins?|max[- ]pain)\b/i;
 /** Text between tags, whatever it holds; code that only looks like it (a type, a comparison, a call) is dropped. */
 const markupTexts = (code: string): string[] => [...code.matchAll(/(?:>|\})\s*([^<>{}]{3,1200}?)\s*(?=[<{])/g)].map((m) => m[1].replace(/\s+/g, " ").trim())
   .filter((t) => !/=>|&&|\|\||\?\.|[=!]==|\b(?:const|let|return|export|import|function|interface|typeof|number|string|boolean|null|undefined)\b|^[,;:)\]]|"" *[,)\]]|\w\[|\w\.\w+\(/.test(t));

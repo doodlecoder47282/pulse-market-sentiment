@@ -5940,7 +5940,7 @@ const W10_KINDS = ["trend", "levels", "range", "expiries", "events", "strip", "p
 const W10_VIEWS = { daily: "today", monthly: "month", quarterly: "quarter" };
 const W10_FRAMED = Object.values(W10_VIEWS).flatMap((k) => W10_KINDS.filter((x) => x !== "periods").map((x) => `models-${k}-${x}`));
 const W10_BENEATH = Object.values(W10_VIEWS).map((k) => `models-${k}-periods`);
-const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"];
 // The order the page shows the cards in for a view: that view's framed cards are drawn inside the model view (its side
 // column and the strip under the chart), so they come straight after it; the rest follow in the defaults' order.
 function w5Order(view) {
@@ -5962,6 +5962,8 @@ const W5_ANCHORS = [
   // New with the horizon boards (Part W10): the 0DTE path card under the model on the Today view. Drawn on head only.
   ["periods", '[data-testid="models-today-periods"]', false, "head-only"],
   ["score", '[data-testid="models-plan-scorecard"]', false],
+  // New with the weekly record (R-X4): drawn on head only.
+  ["weekly", '[data-testid="models-weekly-record"]', false, "head-only"],
   ["engine", '[data-testid="models-engine"]', false],
   ["record", '[data-testid="quick-details-models-record"]', true],
   ["longer", '[data-testid="quick-details-models-longer"]', true],
@@ -6049,6 +6051,9 @@ async function w5Open(vp, url, setup = null) {
 const chipRoom = (x, y) => (x?.chips?.length && !y?.chips?.length ? x.chips.reduce((n, v) => n + v, 0) + 0.5 : 0);
 const W5_VIEW_MAX = { 390: 1660, 1024: 560, 1920: 1100 };
 const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
+// The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
+// 161604786184), half a pixel either way. A base that has the card too takes nothing out.
+const W5_WEEKLY = { 390: 221.5, 1024: 183.85, 1920: 207.85 };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
@@ -6103,6 +6108,8 @@ function w5Compare(h, bs, width = 1024) {
   else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
+  const dWeekly = h.weekly && h.score && !bs.weekly ? h.weekly.top + h.weekly.height - (h.score.top + h.score.height) : 0;
+  if (dWeekly !== 0) parts.push(["weekly record card", dWeekly, Math.abs(dWeekly - W5_WEEKLY[width]) <= 0.5]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
   const planRoom = chipRoom(h.plan, bs.plan), leadRoom = chipRoom(h.lead, bs.lead), openRoom = chipRoom(h.opening, bs.opening);
