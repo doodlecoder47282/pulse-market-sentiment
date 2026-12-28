@@ -42,7 +42,6 @@ export const HELD: Readonly<Record<string, Held>> = {
   "client/src/components/TakeFive.tsx": [OTHER, 1],
   "client/src/components/TodayCard.tsx": [CALMING, 11, "2331145e"],
   "client/src/components/TradeDesk.tsx": [STORED, 17, "f326ebb3"],
-  "client/src/components/WhaleFlowPanel.tsx": [OTHER, 1],
   "client/src/components/edgelab/EdgeBriefing.tsx": [SIDES, 2, "2687f0a9"],
   "client/src/components/edgelab/GammaCurvePanel.tsx": [SIDES, 2, "f832dc2c"],
   "client/src/components/heatseeker/heatData.tsx": [PINNED, 3, "e03473a7"],
