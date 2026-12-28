@@ -46,6 +46,8 @@ export interface LevelBookSet {
   spot: number | null;
   /** When the data behind the set was read (epoch ms): the chain's own time, never the reply's. */
   takenAtMs: number | null;
+  /** The 12-expiry map only: the instant its options were priced at, which names the one chain behind the numbers. */
+  pricedAtMs?: number | null;
   state: LevelSetState;
   /** Why the set was not read, or what to know about it (a fund's prices, a last-session copy). */
   reason: string | null;
@@ -193,6 +195,7 @@ export interface ExposureLike {
   dataState?: string;
   reason?: string | null;
   asOf?: number | null;
+  pricedAtMs?: number | null;
   chain?: { asOfMs: number | null; stale?: boolean; lastSession?: boolean } | null;
 }
 
@@ -337,7 +340,7 @@ function exposureSet(symbol: string, r: Read<ExposureLike> | undefined, nowMs: n
   const w = LEVEL_SETS.exposureMap, at = ms(h.chain?.asOfMs ?? h.asOf ?? null), spot = h.spot;
   const levels = [...level("map-calming-above", h.levels.callWall, spot), ...level("net-zero", h.levels.gammaFlip, spot), ...level("map-swing-below", h.levels.putWall, spot)];
   return {
-    set: "exposureMap", label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at,
+    set: "exposureMap", label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at, pricedAtMs: h.pricedAtMs ?? null,
     state: setStateAt(h.chain?.lastSession ? "last_session" : h.chain?.stale ? "stale" : "ok", at, nowMs), reason: levels.length ? null : h.reason ?? "the map names no level right now", applies: true, recalc: w.recalc, source, levels,
   };
 }

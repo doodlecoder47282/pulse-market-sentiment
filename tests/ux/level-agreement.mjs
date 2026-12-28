@@ -33,12 +33,21 @@ const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 // The Models build first: the book reads the build already made and never starts one.
 const models = await get("/api/models?symbol=%5EGSPC&experimental=1", 150_000);
-const [book, spyBook] = [await get(`/api/level-book?symbol=${SPX}`), await get("/api/level-book?symbol=SPY")];
+const thermalPath = `/api/heatmap/thermal?symbol=${SPX}&greek=gex&dte=${EXPOSURE_MAP_DTE}`;
+let [book, spyBook] = [await get(`/api/level-book?symbol=${SPX}`), await get("/api/level-book?symbol=SPY")];
+// The 12-expiry map is held to the book on one chain: a new chain can arrive between the two requests under the same quote
+// stamp, so both say the instant they were priced at, and the pair is asked again until it is one (the book keeps 15 s).
+let thermal = await get(thermalPath);
+const pricedApart = () => { const a = book.sets?.find((s) => s.set === "exposureMap")?.pricedAtMs, b = thermal?.pricedAtMs; return a != null && b != null && a !== b; };
+for (let k = 0; k < 3 && pricedApart(); k++) {
+  await new Promise((r) => setTimeout(r, 16_000));
+  book = await get(`/api/level-book?symbol=${SPX}`); thermal = await get(thermalPath);
+}
 if (!Array.isArray(book.sets) || !Array.isArray(spyBook.sets)) { console.log(`FAIL level book: no sets in the reply (${JSON.stringify(book).slice(0, 200)})`); process.exit(0); }
-const [map, week, opening, plan, heat, spy, thermal, brief] = [
+const [map, week, opening, plan, heat, spy, brief] = [
   await get(`/api/odte/map?symbol=${SPX}`), await get(`/api/odte/map?symbol=${SPX}&expiry=week`),
   await get("/api/models/opening-read"), await get("/api/models/game-plan?view=daily", 150_000), await get(`/api/heatseeker?symbol=${SPX}`), await get("/api/gamma-levels?symbol=SPY"),
-  await get(`/api/heatmap/thermal?symbol=${SPX}&greek=gex&dte=${EXPOSURE_MAP_DTE}`), await get("/api/edgelab/briefing?symbol=SPY", 120_000),
+  await get("/api/edgelab/briefing?symbol=SPY", 120_000),
 ];
 
 const tab = [];
@@ -129,6 +138,7 @@ let same = 0;
 for (const t of tab) {
 if (base(t.name) !== base(levelCalcName(t.calc))) faults.push(`${t.where}: "${t.name}" for ${t.calc} (the table's name is "${levelCalcName(t.calc)}")`);
   if (t.nameOnly) continue;
+  // Exact, every number: the maps and the sample's options are priced at the chain's own time, not at the request's.
   const r = compareToBook(t.bk, t);
   if (r.fault) faults.push(r.line);
   else if (r.verdict === "other_read") named.push(r.line);

@@ -3,6 +3,7 @@
 import { gexByStrikeFromChain } from "./gammaProfile";
 import { contractYears } from "./chainClock";
 import { fullDate } from "../shared/fullDate";
+import { chainPricingClock } from "./pricingClock";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels } from "../shared/levelHorizons";
 
 type Maps = Record<string, Record<string, any[]>>;
@@ -23,11 +24,12 @@ function liveKeys(chain: any, nowMs: number): { listed: number; live: string[] }
 /** The expiries a reader can pick from a chain: each with time left, once, nearest first. */
 export const pickableExpiries = (chain: any, nowMs: number): string[] => Array.from(new Set(liveKeys(chain, nowMs).live.map(dayOf)));
 
-/** The levels of one set of expiry keys, counted alone. */
+/** The levels of one set of expiry keys, counted alone. Which expiries are live goes by `nowMs` (liveKeys); the options
+ *  are priced on the chain's own pricing clock, as every tab's are (server/pricingClock.ts). */
 function countKeys(chain: any, key: HorizonLevels["key"], keep: string[], maxDte: number, nowMs: number): HorizonLevels {
   const calls: Maps = chain?.callExpDateMap ?? {}, puts: Maps = chain?.putExpDateMap ?? {};
   const pick = (m: Maps): Maps => Object.fromEntries(Object.entries(m).filter(([k]) => keep.includes(k)));
-  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, nowMs, maxDte);
+  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, chainPricingClock(chain?.receivedAtMs, nowMs), maxDte);
   if (gex.dataState !== "ok") return notRead(key, "the chain carries no price for the underlying");
   const openInterest = keep.reduce((n, k) => n + [...all(calls, k), ...all(puts, k)].reduce((a, c) => a + Math.max(0, Number(c?.openInterest) || 0), 0), 0);
   if (!gex.profile.length) return notRead(key, openInterest > 0 ? "no contract with open interest has a usable implied volatility" : "no contract in this set carries open interest");
@@ -46,6 +48,7 @@ export function expiryFromChain(chain: any, expiry: string, nowMs: number): Hori
 /**
  * One horizon from a chain: only its expiries are counted. An expiry with no time left (the close of its last day has
  * passed) is dropped before the sets are chosen, so after 4 PM ET (1 PM on a half day) "same day" is the next expiry.
+ * Which expiries are live goes by `nowMs`; the options are priced on the chain's pricing clock (pricingClock.ts).
  * `contracts` and `expiries` count what the levels were worked out from. Pure of the network.
  */
 export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): HorizonLevels {

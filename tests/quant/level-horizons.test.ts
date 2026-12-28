@@ -10,7 +10,7 @@ import { thinNote, THIN_OPEN_INTEREST, horizonBasis, HORIZON_DTE, HORIZON_KEYS, 
 import { wordCount } from "../../shared/aiContext";
 import { hasBannedWord } from "../../shared/activeFlow";
 
-const NOW = etWallToEpochMs("2026-10-13", 11, 0);
+const NOW = etWallToEpochMs("2026-10-13", 11 * 60); // 11 AM ET: the second argument is minutes from midnight
 const chain = (to: string) => demoChain({ symbol: "NVDA", contractType: "ALL", strikeCount: 60, fromDate: "2026-10-13", toDate: to }, NOW);
 
 test("each horizon counts only its own expiries; the month set is the 45-day set every other card uses", () => {
@@ -104,4 +104,27 @@ test("an expiry with few open contracts says its levels are weak; an older serve
   assert.equal(thinNote({ ...h, openInterest: THIN_OPEN_INTEREST }), null);
   assert.equal(thinNote({ state: "ok" }), null);
   assert.equal(thinNote({ state: "not_read", openInterest: 0 }), null);
+});
+
+test("a picked expiry's turning point does not move between two closed-hours requests on one chain, nor within the session", () => {
+  // One chain, received at 3:59 PM; asked for in the evening and again in the night.
+  const got = etWallToEpochMs("2026-10-13", 15 * 60 + 59), eve = etWallToEpochMs("2026-10-13", 17 * 60), night = etWallToEpochMs("2026-10-14", 3 * 60);
+  const c = { ...chain("2026-11-27"), receivedAtMs: got }, raw = (d: string, at: number) => {
+    const only = (m: any) => Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith(`${d}:`)));
+    return gexByStrikeFromChain({ ...c, callExpDateMap: only(c.callExpDateMap), putExpDateMap: only(c.putExpDateMap) }, at, 60).zeroGamma;
+  };
+  const dates = pickableExpiries(c, eve); assert.deepEqual(pickableExpiries(c, night), dates);
+  let moved = 0, turning = 0;
+  for (const d of dates) {
+    const a = expiryFromChain(c, d, eve), b = expiryFromChain(c, d, night);
+    assert.deepEqual([b.turningPoint, b.ceiling, b.floor, b.contracts], [a.turningPoint, a.ceiling, a.floor, a.contracts], d);
+    if (a.turningPoint != null) turning++;
+    if (raw(d, eve) !== raw(d, night)) moved++;
+  }
+  assert.ok(turning > 0, "the sample has a turning point to hold still");
+  assert.ok(moved > 0, "priced at the time of asking, the same chain would have given two numbers");
+  for (const k of ["day", "week", "month"] as const) assert.equal(horizonFromChain(c, k, eve).turningPoint, horizonFromChain(c, k, night).turningPoint, k);
+  // In the session one chain gives one number however long it is held; the next chain has its own time.
+  const live = { ...c, receivedAtMs: etWallToEpochMs("2026-10-13", 11 * 60) }, d = pickableExpiries(live, live.receivedAtMs)[0];
+  assert.equal(expiryFromChain(live, d, live.receivedAtMs + 60_000).turningPoint, expiryFromChain(live, d, live.receivedAtMs + 14 * 60_000).turningPoint);
 });
