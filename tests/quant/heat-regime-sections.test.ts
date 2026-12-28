@@ -64,16 +64,21 @@ test("CI opens the path section before it checks the chart at phone width", () =
 
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
-  assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
+  assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "bc-heat-box hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
   assert.match(h, /className=\{`bc-heat-row sticky top-0 z-30 grid \$\{HEAT_COLS_BY_NAMES\[nameRoom\]\}/, "the header row stays in view");
   // The Strike column: 150 px only when a level's name sits on a row; the grid fits its card from 768 px (review of #380).
-  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
-  assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
+  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_112px\]"/);
+  assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_112px\]"/);
   // Under 640 px of the card's own width: the strike and four figures, nothing scrolling sideways (screens.css; H7, R-W12).
   assert.doesNotMatch(h, /min-w-\[700px\]/);
   const css = src("client/src/screens.css");
   assert.match(css, /@container \(max-width: 639px\) \{[\s\S]*?\.bc-heat-row, [^{]*\{ grid-template-columns: 52px repeat\(4, minmax\(0, 1fr\)\); \}/);
   assert.match(css, /\[data-cols="greeks"\] \.bc-heat-size, [^{]*\[data-cols="size"\] \.bc-heat-greek \{ display: none; \}/);
+  // From 640 to 919 px a figure and its change stand side by side, never over each other, and under 800 px two names on one
+  // strike stand one over the other (768 px, CI, December 28, 2026: seven overlaps).
+  assert.match(css, /@container \(min-width: 640px\) and \(max-width: 919px\) \{\s*\.bc-heat-delta \{ position: static; margin-left: 4px; transform: none; translate: none; \}/);
+  assert.match(css, /@container \(min-width: 640px\) and \(max-width: 799px\) \{[\s\S]*?\.bc-heat-names \{ flex-direction: column;/);
+  assert.match(h, /className="bc-heat-names inline-flex /);
   // The map in small beside the box: every strike at once, never through React on a scroll.
   assert.match(h, /\{!wholeMap && <HeatOverview rows=\{rows\} max=\{maxAbsGex\} price=\{spot\} box=\{gridBoxRef\} \/>\}/);
   const small = src("client/src/components/heatseeker/HeatOverview.tsx");

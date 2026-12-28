@@ -12,6 +12,8 @@ import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines"
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
 import { wienerScorecard } from "../../shared/odteWiener";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
+import { contrastRatio, glassAlphas, over, type Rgb } from "../../shared/glass";
+import { THEME, THEMES, backdrops } from "./glass-pairs";
 import { cardImageSource } from "../../shared/cardImage";
 
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -223,4 +225,33 @@ test("the CI checks that read this build's cards still load: every shared name t
     const mod = await import(m[2]);
     for (const n of m[1].split(",").map((x) => x.trim().split(" as ")[0]).filter(Boolean)) assert.ok(n in mod, `${f} imports ${n} from ${m[2]}`);
   }
+});
+
+test("the strike grid's figures read at 4.5 to 1 on every bar and cell, dark and light, glass and solid", () => {
+  const css = src("client/src/screens.css");
+  const rgb = (v: string): Rgb => (v.startsWith("#") ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : v.split(" ").map(Number)) as unknown as Rgb;
+  const vars = (sel: string) => Object.fromEntries([...new RegExp(`\\n${sel} \\{ (--bc-heat-up:[^}]*)\\}`).exec(css)![1].matchAll(/--bc-heat-([a-z-]+): ([^;]+);/g)].map((m) => [m[1], rgb(m[2].trim())]));
+  // A fill of any strength lies between the card under it and the colour itself, channel by channel: an ink that reads on
+  // both ends reads on every mix. The grounds: every dark style's card at Solid, Frosted and Clear over every backdrop
+  // its lights can make (glass-pairs.ts), and the light card, which is solid at every setting.
+  const dark = THEMES.map((n) => THEME[n]).flatMap((t) => [t.card, t.page, ...backdrops(t).flatMap((b) => [0, 0.5, 1].map((g) => over(t.card, glassAlphas(g).surface, b.c)))]);
+  for (const [sel, grounds] of [["\\.dark", dark], [":root", [THEME.light.card, [255, 255, 255]]]] as [string, Rgb[]][]) {
+    const v = vars(sel);
+    for (const ink of ["ink", "ink-up", "ink-down"]) for (const on of [v.up, v.down, ...grounds] as Rgb[]) {
+      const r = contrastRatio(v[ink], on);
+      assert.ok(r >= 4.5, `${sel} ${ink} on ${on.join(",")}: ${r.toFixed(2)}`);
+    }
+    assert.ok(v.up[1] > v.up[0] && v.down[0] > v.down[1], "green above zero, red below");
+  }
+  const h = src("client/src/components/Heatseeker.tsx"), cells = h.slice(h.indexOf("function HeatCell("), h.indexOf("const STICKY_AT_PRICE_PCT"));
+  assert.doesNotMatch(cells, /(text|bg)-(emerald|rose)-/, "no colour of its own beside the table's");
+});
+
+test("the odds table is full width with no Record column until a level is scored; the map's box stays inside its panel", () => {
+  const c = src("client/src/components/heatseeker/LevelOddsCard.tsx");
+  assert.match(c, /const scored = rows\.some\(\(r\) => \(r\.n \?\? 0\) > 0\);/);
+  assert.match(c, /\{scored && <th [^\n]*>Record<\/th>\}/);
+  assert.match(c, /buckets\.length > 0 \? "lg:grid-cols-/);
+  assert.match(src("client/src/screens.css"), /\[data-heat-whole="stack"\] \.bc-heat-box \{ max-height: min\(70vh, 480px\); \}/);
+  assert.match(src("client/src/screens.css"), /\[data-testid="ws-panel"\] \.bc-heat-box \{ max-height: min\(70vh, 640px\); \}/);
 });

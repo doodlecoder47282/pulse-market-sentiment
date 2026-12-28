@@ -56,6 +56,9 @@ export default function LevelOddsCard() {
   const better = oddsVersusBase(sc) === "better" && !!sc?.tested;
   const buckets = (sc?.touch.buckets ?? []).filter((b) => b.n >= ODDS_MIN_N && b.stated != null && b.observed != null);
 
+  // The Record column comes with the first scored level: before that the chip above says "untested · n=0 days" once.
+  const scored = rows.some((r) => (r.n ?? 0) > 0);
+
   return (
     <Card data-card="heat-odds" data-testid="level-odds-card" data-state={q.isLoading ? "loading" : rows.length ? "ok" : "not_read"}>
       <CardHeader className="pb-3">
@@ -70,14 +73,14 @@ export default function LevelOddsCard() {
         {rows.length === 0 ? (
           <p className="min-h-[120px] text-[13px] text-muted-foreground" data-testid="level-odds-wait">{q.isLoading ? "Reading the odds…" : `Not read: ${why}.`}</p>
         ) : (
-          <div className="grid items-start gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-word-budget="data">
+          <div className={`grid items-start gap-x-10 gap-y-4 ${buckets.length > 0 ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`} data-word-budget="data">
             <table className="w-full text-[13px] tabular-nums" data-testid="level-odds-table">
               <thead className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="pb-1.5 pr-2 font-medium">Level</th>
                   <th className="pb-1.5 pr-2 text-right font-medium max-sm:hidden">Away</th>
-                  <th className="w-[72px] pb-1.5 pr-2 font-medium sm:w-[150px]">Touch</th>
-                  <th className="pb-1.5 text-right font-medium">Record</th>
+                  <th className={`pb-1.5 font-medium ${scored ? "w-[72px] pr-2 sm:w-[150px]" : "w-[40%] pl-3 sm:w-1/2 sm:pl-6"}`}>Touch</th>
+                  {scored && <th className="pb-1.5 text-right font-medium">Record</th>}
                 </tr>
               </thead>
               <tbody>
@@ -91,13 +94,13 @@ export default function LevelOddsCard() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono text-muted-foreground max-sm:hidden">{r.away.replace(/ \(.*/, "")}</td>
-                    <td className="py-1.5 pr-2">
+                    <td className={`py-1.5 ${scored ? "pr-2" : "pl-3 sm:pl-6"}`}>
                       {r.touch != null && <span className="relative block overflow-hidden rounded-sm bg-white/[0.05] px-1.5 font-mono leading-5" title={r.touchedToday ? "Traded there earlier today" : undefined}>
                         <span className="absolute inset-y-0 left-0 bg-sky-400/25" style={{ width: `${Math.round(r.touch * 100)}%` }} aria-hidden="true" />
                         <span className="relative whitespace-nowrap">{r.touchText}</span>
                       </span>}
                     </td>
-                    <td className={`whitespace-nowrap py-1.5 text-right font-mono ${r.record ? "text-foreground" : "text-muted-foreground"}`}>{r.recordText}</td>
+                    {scored && <td className={`whitespace-nowrap py-1.5 text-right font-mono ${r.record ? "text-foreground" : "text-muted-foreground"}`}>{r.recordText}</td>}
                   </tr>
                 ))}
               </tbody>
