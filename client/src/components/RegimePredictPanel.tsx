@@ -272,7 +272,7 @@ export default function RegimePredictPanel() {
           <p className="text-base leading-relaxed text-foreground" data-testid="text-regime-headline">
             <MarketStateLabel place="desk" />
           </p>
-          <p className="max-w-[72ch] mt-1.5 text-sm text-muted-foreground 3xl:max-w-[66ch]">
+          <p className="mt-1.5 text-sm text-muted-foreground 3xl:!max-w-[66ch]">
             Dealer hedging, a separate measure: {topMeta.play}
           </p>
         </div>
