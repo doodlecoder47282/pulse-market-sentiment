@@ -1,0 +1,1496 @@
+{
+ "today-long": {
+  "version": "1 (2026-12-13)",
+  "view": "daily",
+  "window": {
+   "view": "daily",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-14",
+   "label": "Dec 14, 2026",
+   "key": "daily:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7000,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 6930,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": {
+    "held": 7,
+    "of": 12,
+    "broke": 4
+   },
+   "recordWhy": "the option-level record (the 0DTE morning map's turning point, first touch each session)"
+  },
+  "pricedMove": {
+   "lo": 6960,
+   "hi": 7040,
+   "byIso": "2026-12-14",
+   "source": "0dte-straddle",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 7026.843488494534,
+    "hi": 7105.156511505466,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6991.615611144562,
+    "hi": 7140.384388855438,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-14",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7030,
+   "next": {
+    "price": 7098,
+    "kind": "pivot:day:p",
+    "name": "Day pivot",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 6980,
+   "next": {
+    "price": 6975,
+    "kind": "extremeVac",
+    "name": "Fast-move zone",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7030,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7098,
+     "kind": "pivot:day:p",
+     "name": "Day pivot",
+     "also": []
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:day:r1",
+     "name": "Day R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:day:r2",
+     "name": "Day R2",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pdh",
+     "name": "Prior-day high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 6980,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6930,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:day:s2",
+     "name": "Day S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pdl",
+     "name": "Prior-day low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    },
+    {
+     "price": 6752,
+     "kind": "lowerVomma",
+     "name": "Far level below",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-14",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": 1,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-14",
+   "why": null
+  },
+  "timing": null,
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "daily",
+   "windowKey": "daily:2026-12-14",
+   "state": "ok",
+   "reason": null,
+   "from": "0DTE map",
+   "readAtMs": 1797262200000,
+   "nowMs": 1797262200000,
+   "spot": 7000,
+   "rows": [
+    {
+     "ruleId": "daily:sell:ceiling",
+     "role": "ceiling",
+     "name": "Ceiling",
+     "kind": "sell",
+     "label": "rule: sell zone",
+     "low": 7030,
+     "high": 7040,
+     "fails": {
+      "side": "over",
+      "price": 7061.12
+     },
+     "rule": "Dealers are long gamma here, so hedging leans against a rise into this level.",
+     "grade": {
+      "from": "below",
+      "near": 7030,
+      "beyond": 7061.12
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:buy:floor",
+     "role": "floor",
+     "name": "Floor",
+     "kind": "buy",
+     "label": "rule: buy zone",
+     "low": 6980,
+     "high": 6984.2,
+     "fails": {
+      "side": "under",
+      "price": 6949
+     },
+     "rule": "Dealers are long gamma here, so hedging leans against a drop into this level.",
+     "grade": {
+      "from": "above",
+      "near": 6984.2,
+      "beyond": 6949
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:watch:hold",
+     "role": "hold",
+     "name": "Turning point",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6930,
+     "high": 6930,
+     "fails": {
+      "side": "through",
+      "price": 6930
+     },
+     "rule": "A close through it changes which way dealer hedging pushes.",
+     "grade": {
+      "from": "above",
+      "near": 6930,
+      "beyond": 6909.21
+     },
+     "record": "No record yet.",
+     "related": null
+    }
+   ]
+  }
+ },
+ "today-pocket": {
+  "version": "1 (2026-12-13)",
+  "view": "daily",
+  "window": {
+   "view": "daily",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-14",
+   "label": "Dec 14, 2026",
+   "key": "daily:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7000,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 6930,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": {
+    "held": 7,
+    "of": 12,
+    "broke": 4
+   },
+   "recordWhy": "the option-level record (the 0DTE morning map's turning point, first touch each session)"
+  },
+  "pricedMove": {
+   "lo": 6960,
+   "hi": 7040,
+   "byIso": "2026-12-14",
+   "source": "0dte-straddle",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 7026.843488494534,
+    "hi": 7105.156511505466,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6991.615611144562,
+    "hi": 7140.384388855438,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-14",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7030,
+   "next": {
+    "price": 7098,
+    "kind": "pivot:day:p",
+    "name": "Day pivot",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 6980,
+   "next": {
+    "price": 6975,
+    "kind": "extremeVac",
+    "name": "Fast-move zone",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7030,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7098,
+     "kind": "pivot:day:p",
+     "name": "Day pivot",
+     "also": []
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:day:r1",
+     "name": "Day R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:day:r2",
+     "name": "Day R2",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pdh",
+     "name": "Prior-day high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 6980,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6930,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:day:s2",
+     "name": "Day S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pdl",
+     "name": "Prior-day low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    },
+    {
+     "price": 6752,
+     "kind": "lowerVomma",
+     "name": "Far level below",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-14",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": 1,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-14",
+   "why": null
+  },
+  "timing": null,
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "daily",
+   "windowKey": "daily:2026-12-14",
+   "state": "ok",
+   "reason": null,
+   "from": "0DTE map",
+   "readAtMs": 1797262200000,
+   "nowMs": 1797262200000,
+   "spot": 7000,
+   "rows": [
+    {
+     "ruleId": "daily:buy:floor",
+     "role": "floor",
+     "name": "Floor",
+     "kind": "buy",
+     "label": "rule: buy zone",
+     "low": 6980,
+     "high": 6984.2,
+     "fails": {
+      "side": "under",
+      "price": 6949
+     },
+     "rule": "Dealers are long gamma here, so hedging leans against a drop into this level.",
+     "grade": {
+      "from": "above",
+      "near": 6984.2,
+      "beyond": 6949
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:watch:pocket",
+     "role": "pocket",
+     "name": "Pocket",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6995,
+     "high": 7025,
+     "fails": {
+      "side": "under",
+      "price": 6930
+     },
+     "rule": "Dealers are short gamma at this strike, so moves through it tend to speed up.",
+     "grade": null,
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:watch:hold",
+     "role": "hold",
+     "name": "Turning point",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6930,
+     "high": 6930,
+     "fails": {
+      "side": "through",
+      "price": 6930
+     },
+     "rule": "A close through it changes which way dealer hedging pushes.",
+     "grade": {
+      "from": "above",
+      "near": 6930,
+      "beyond": 6909.21
+     },
+     "record": "No record yet.",
+     "related": null
+    }
+   ]
+  }
+ },
+ "today-short": {
+  "version": "1 (2026-12-13)",
+  "view": "daily",
+  "window": {
+   "view": "daily",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-14",
+   "label": "Dec 14, 2026",
+   "key": "daily:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7000,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 7050,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": {
+    "held": 7,
+    "of": 12,
+    "broke": 4
+   },
+   "recordWhy": "the option-level record (the 0DTE morning map's turning point, first touch each session)"
+  },
+  "pricedMove": {
+   "lo": 6960,
+   "hi": 7040,
+   "byIso": "2026-12-14",
+   "source": "0dte-straddle",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 7026.843488494534,
+    "hi": 7105.156511505466,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6991.615611144562,
+    "hi": 7140.384388855438,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-14",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7030,
+   "next": {
+    "price": 7098,
+    "kind": "pivot:day:p",
+    "name": "Day pivot",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 6980,
+   "next": {
+    "price": 6975,
+    "kind": "extremeVac",
+    "name": "Fast-move zone",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7030,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7098,
+     "kind": "pivot:day:p",
+     "name": "Day pivot",
+     "also": []
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:day:r1",
+     "name": "Day R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:day:r2",
+     "name": "Day R2",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pdh",
+     "name": "Prior-day high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 6980,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6930,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:day:s2",
+     "name": "Day S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pdl",
+     "name": "Prior-day low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    },
+    {
+     "price": 6752,
+     "kind": "lowerVomma",
+     "name": "Far level below",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-14",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": -1,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-14",
+   "why": null
+  },
+  "timing": null,
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "daily",
+   "windowKey": "daily:2026-12-14",
+   "state": "ok",
+   "reason": null,
+   "from": "0DTE map",
+   "readAtMs": 1797262200000,
+   "nowMs": 1797262200000,
+   "spot": 7000,
+   "rows": [
+    {
+     "ruleId": "daily:watch:floor",
+     "role": "floor",
+     "name": "Floor",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6980,
+     "high": 6984.2,
+     "fails": {
+      "side": "over",
+      "price": 7050
+     },
+     "rule": "Dealers are short gamma here, so hedging adds to moves and levels hold less often.",
+     "grade": {
+      "from": "above",
+      "near": 6984.2,
+      "beyond": 6959.06
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:watch:pocket",
+     "role": "pocket",
+     "name": "Pocket",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6995,
+     "high": 7025,
+     "fails": {
+      "side": "over",
+      "price": 7050
+     },
+     "rule": "Dealers are short gamma at this strike, so moves through it tend to speed up.",
+     "grade": null,
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "daily:watch:hold",
+     "role": "hold",
+     "name": "Turning point",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 7050,
+     "high": 7050,
+     "fails": {
+      "side": "through",
+      "price": 7050
+     },
+     "rule": "A close through it changes which way dealer hedging pushes.",
+     "grade": {
+      "from": "below",
+      "near": 7050,
+      "beyond": 7071.15
+     },
+     "record": "No record yet.",
+     "related": null
+    }
+   ]
+  }
+ },
+ "week-long": {
+  "version": "1 (2026-12-13)",
+  "view": "weekly",
+  "window": {
+   "view": "weekly",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-18",
+   "label": "week of Dec 14–18, 2026",
+   "key": "weekly:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7066,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 7023,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": null,
+   "recordWhy": "the option-level record grades the 0DTE morning map only (sample)"
+  },
+  "pricedMove": {
+   "lo": 6939,
+   "hi": 7193,
+   "byIso": "2026-12-18",
+   "source": "implied-atm",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 6980.2607420483755,
+    "hi": 7151.7392579516245,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6903.123838195851,
+    "hi": 7228.876161804149,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-18",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7195,
+   "next": {
+    "price": 7212,
+    "kind": "recent:pwh",
+    "name": "Prior-week high",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 7045,
+   "next": {
+    "price": 7023,
+    "kind": "zeroGamma",
+    "name": "Turning point",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7098,
+     "kind": "pivot:week:p",
+     "name": "Week pivot",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:week:r1",
+     "name": "Week R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:week:r2",
+     "name": "Week R2",
+     "also": []
+    },
+    {
+     "price": 7195,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pwh",
+     "name": "Prior-week high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 7045,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": []
+    },
+    {
+     "price": 7023,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 7000,
+     "kind": "pivot:week:s1",
+     "name": "Week S1",
+     "also": []
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:week:s2",
+     "name": "Week S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pwl",
+     "name": "Prior-week low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-18",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": 1,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-18",
+   "why": null
+  },
+  "timing": {
+   "show": false,
+   "face": null,
+   "detail": "Day-of-week timing: sample edition, not run on real prices (the live result is in the personal edition's Details)."
+  },
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "weekly",
+   "windowKey": "weekly:2026-12-14",
+   "state": "ok",
+   "reason": null,
+   "from": "Signals map",
+   "readAtMs": 1797261960000,
+   "nowMs": 1797262200000,
+   "spot": 7066,
+   "rows": [
+    {
+     "ruleId": "weekly:sell:ceiling",
+     "role": "ceiling",
+     "name": "Ceiling",
+     "kind": "sell",
+     "label": "rule: sell zone",
+     "low": 7195,
+     "high": 7195,
+     "fails": {
+      "side": "over",
+      "price": 7216.58
+     },
+     "rule": "Dealers are long gamma here, so hedging leans against a rise into this level.",
+     "grade": {
+      "from": "below",
+      "near": 7195,
+      "beyond": 7216.58
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "weekly:buy:floor",
+     "role": "floor",
+     "name": "Floor",
+     "kind": "buy",
+     "label": "rule: buy zone",
+     "low": 7045,
+     "high": 7045,
+     "fails": {
+      "side": "under",
+      "price": 7023.87
+     },
+     "rule": "Dealers are long gamma here, so hedging leans against a drop into this level.",
+     "grade": {
+      "from": "above",
+      "near": 7045,
+      "beyond": 7023.87
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "weekly:watch:hold",
+     "role": "hold",
+     "name": "Turning point",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 7023,
+     "high": 7023,
+     "fails": {
+      "side": "through",
+      "price": 7023
+     },
+     "rule": "A close through it changes which way dealer hedging pushes.",
+     "grade": {
+      "from": "above",
+      "near": 7023,
+      "beyond": 7001.93
+     },
+     "record": "No record yet.",
+     "related": null
+    }
+   ]
+  }
+ },
+ "week-short": {
+  "version": "1 (2026-12-13)",
+  "view": "weekly",
+  "window": {
+   "view": "weekly",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-18",
+   "label": "week of Dec 14–18, 2026",
+   "key": "weekly:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7066,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 7023,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": null,
+   "recordWhy": "the option-level record grades the 0DTE morning map only (sample)"
+  },
+  "pricedMove": {
+   "lo": 6939,
+   "hi": 7193,
+   "byIso": "2026-12-18",
+   "source": "implied-atm",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 6980.2607420483755,
+    "hi": 7151.7392579516245,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6903.123838195851,
+    "hi": 7228.876161804149,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-18",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7195,
+   "next": {
+    "price": 7212,
+    "kind": "recent:pwh",
+    "name": "Prior-week high",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 6883,
+   "next": {
+    "price": 6857,
+    "kind": "pivot:week:s2",
+    "name": "Week S2",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7098,
+     "kind": "pivot:week:p",
+     "name": "Week pivot",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:week:r1",
+     "name": "Week R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:week:r2",
+     "name": "Week R2",
+     "also": []
+    },
+    {
+     "price": 7195,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pwh",
+     "name": "Prior-week high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 7023,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 7000,
+     "kind": "pivot:week:s1",
+     "name": "Week S1",
+     "also": []
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6883,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:week:s2",
+     "name": "Week S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pwl",
+     "name": "Prior-week low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-18",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": -1,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-18",
+   "why": null
+  },
+  "timing": {
+   "show": false,
+   "face": null,
+   "detail": "Day-of-week timing: sample edition, not run on real prices (the live result is in the personal edition's Details)."
+  },
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "weekly",
+   "windowKey": "weekly:2026-12-14",
+   "state": "ok",
+   "reason": null,
+   "from": "Signals map",
+   "readAtMs": 1797261960000,
+   "nowMs": 1797262200000,
+   "spot": 7066,
+   "rows": [
+    {
+     "ruleId": "weekly:watch:ceiling",
+     "role": "ceiling",
+     "name": "Ceiling",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 7195,
+     "high": 7195,
+     "fails": {
+      "side": "under",
+      "price": 7023
+     },
+     "rule": "Dealers are short gamma here, so hedging adds to moves and levels hold less often.",
+     "grade": {
+      "from": "below",
+      "near": 7195,
+      "beyond": 7216.58
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "weekly:watch:floor",
+     "role": "floor",
+     "name": "Floor",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 6883,
+     "high": 6883,
+     "fails": {
+      "side": "under",
+      "price": 7023
+     },
+     "rule": "Dealers are short gamma here, so hedging adds to moves and levels hold less often.",
+     "grade": {
+      "from": "above",
+      "near": 6883,
+      "beyond": 6862.35
+     },
+     "record": "No record yet.",
+     "related": null
+    },
+    {
+     "ruleId": "weekly:watch:hold",
+     "role": "hold",
+     "name": "Turning point",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 7023,
+     "high": 7023,
+     "fails": {
+      "side": "through",
+      "price": 7023
+     },
+     "rule": "A close through it changes which way dealer hedging pushes.",
+     "grade": {
+      "from": "above",
+      "near": 7023,
+      "beyond": 7001.93
+     },
+     "record": "No record yet.",
+     "related": null
+    }
+   ]
+  }
+ },
+ "week-none": {
+  "version": "1 (2026-12-13)",
+  "view": "weekly",
+  "window": {
+   "view": "weekly",
+   "startIso": "2026-12-14",
+   "endIso": "2026-12-18",
+   "label": "week of Dec 14–18, 2026",
+   "key": "weekly:2026-12-14"
+  },
+  "state": "ok",
+  "missing": [],
+  "readAtMs": 1797261960000,
+  "nowMs": 1797262200000,
+  "spot": 7066,
+  "priorClose": {
+   "price": 7066,
+   "date": "2026-12-11"
+  },
+  "vix": 23.25,
+  "hold": {
+   "price": 7023,
+   "kind": "turning point",
+   "from": "the Signals map (sample)",
+   "record": null,
+   "recordWhy": "the option-level record grades the 0DTE morning map only (sample)"
+  },
+  "pricedMove": {
+   "lo": 6939,
+   "hi": 7193,
+   "byIso": "2026-12-18",
+   "source": "implied-atm",
+   "optionPriced": true
+  },
+  "bands": {
+   "inner": {
+    "lo": 6980.2607420483755,
+    "hi": 7151.7392579516245,
+    "coverage": 0.5
+   },
+   "outer": {
+    "lo": 6903.123838195851,
+    "hi": 7228.876161804149,
+    "coverage": 0.8
+   },
+   "expiry": "2026-12-18",
+   "gridPoints": 81
+  },
+  "bandsWhy": null,
+  "ceiling": {
+   "price": 7195,
+   "next": {
+    "price": 7212,
+    "kind": "recent:pwh",
+    "name": "Prior-week high",
+    "also": []
+   }
+  },
+  "floor": {
+   "price": 7045,
+   "next": {
+    "price": 7023,
+    "kind": "zeroGamma",
+    "name": "Turning point",
+    "also": []
+   }
+  },
+  "ladders": {
+   "up": [
+    {
+     "price": 7098,
+     "kind": "pivot:week:p",
+     "name": "Week pivot",
+     "also": [
+      "Magnet"
+     ]
+    },
+    {
+     "price": 7128,
+     "kind": "pivot:week:r1",
+     "name": "Week R1",
+     "also": []
+    },
+    {
+     "price": 7171,
+     "kind": "pivot:week:r2",
+     "name": "Week R2",
+     "also": []
+    },
+    {
+     "price": 7195,
+     "kind": "callWall",
+     "name": "Ceiling",
+     "also": []
+    },
+    {
+     "price": 7212,
+     "kind": "recent:pwh",
+     "name": "Prior-week high",
+     "also": []
+    },
+    {
+     "price": 7238,
+     "kind": "area:0",
+     "name": "Unusual-volume area (low edge)",
+     "also": []
+    },
+    {
+     "price": 7300,
+     "kind": "upperVomma",
+     "name": "Far level above",
+     "also": []
+    }
+   ],
+   "down": [
+    {
+     "price": 7045,
+     "kind": "putWall",
+     "name": "Floor",
+     "also": []
+    },
+    {
+     "price": 7023,
+     "kind": "zeroGamma",
+     "name": "Turning point",
+     "also": []
+    },
+    {
+     "price": 7000,
+     "kind": "pivot:week:s1",
+     "name": "Week S1",
+     "also": []
+    },
+    {
+     "price": 6975,
+     "kind": "extremeVac",
+     "name": "Fast-move zone",
+     "also": []
+    },
+    {
+     "price": 6857,
+     "kind": "pivot:week:s2",
+     "name": "Week S2",
+     "also": []
+    },
+    {
+     "price": 6821,
+     "kind": "recent:pwl",
+     "name": "Prior-week low",
+     "also": []
+    },
+    {
+     "price": 6782,
+     "kind": "area:1",
+     "name": "Unusual-volume area (high edge)",
+     "also": []
+    }
+   ]
+  },
+  "expiry": {
+   "iso": "2026-12-18",
+   "putWall": 7000,
+   "callWall": 7400,
+   "maxPain": 7350,
+   "wallsWhy": null,
+   "maxPainWhy": null,
+   "wallsAtMs": 1797262020000,
+   "maxPainAtMs": 1797262020000
+  },
+  "dealer": {
+   "sign": null,
+   "atMs": 1797262020000,
+   "expiry": "2026-12-18",
+   "why": "no material dealer gamma at the price on Heatseeker's map"
+  },
+  "timing": {
+   "show": false,
+   "face": null,
+   "detail": "Day-of-week timing: sample edition, not run on real prices (the live result is in the personal edition's Details)."
+  },
+  "levelsFrom": "the Signals map (sample)",
+  "notReadWhy": null,
+  "staleWeek": null,
+  "today": null,
+  "actions": {
+   "version": "1 (2026-12-27)",
+   "view": "weekly",
+   "windowKey": "weekly:2026-12-14",
+   "state": "none",
+   "reason": "dealer sign not read",
+   "from": "Signals map",
+   "readAtMs": 1797261960000,
+   "nowMs": 1797262200000,
+   "spot": 7066,
+   "rows": []
+  }
+ }
+}

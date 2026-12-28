@@ -1159,12 +1159,20 @@ async function textPicture(t: CardTarget, fr0: Omit<Frame, "cut">, nodeText: str
   return { ...r, cut, bw: BW, bh };
 }
 
+/** The card's words for the text fallback, without the parts a picture leaves out (data-bc-image-skip). */
+function pictureText(n: HTMLElement): string {
+  const skip = Array.from(n.querySelectorAll<HTMLElement>("[data-bc-image-skip]"));
+  const was = skip.map((el) => el.style.display);
+  skip.forEach((el) => { el.style.display = "none"; });
+  try { return n.innerText || ""; } finally { skip.forEach((el, i) => { el.style.display = was[i]; }); }
+}
+
 /** The picture of one card (or its text, when the capture does not work). */
 export async function makeCardImage(t: CardTarget, now: number = Date.now()): Promise<CardImage> {
   const t0 = performance.now();
   const fr0 = { title: String(t.title || "Card").replace(/\s+/g, " ").trim(), ticker: t.ticker ? String(t.ticker).trim().toUpperCase() : null, asOf: cardImageAsOf(now),
     sample: !!t.sample, footer: cardImageFooter({ key: t.key, tab: t.tab, sample: t.sample }) };
-  const nodeText = t.nodes.map((n) => n.innerText || n.textContent || "").join("\n").trim();
+  const nodeText = t.nodes.map(pictureText).join("\n").trim();
   await pageFontsReady();
   try {
     const cap = await capture(t.nodes);
