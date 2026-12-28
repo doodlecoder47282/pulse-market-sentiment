@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { GRID_NARROW_WHY, viewOdds } from "../../shared/viewOdds.ts";
+import { GRID_NARROW_WHY, HAND_SET_WHY, viewOdds } from "../../shared/viewOdds.ts";
 import { gridChecked } from "../../shared/weekBoard.ts";
 import { closeOdds } from "../../shared/scenarioRegions.ts";
 import { oddsPlainNote, scenarioLine } from "../../shared/modelChartWords.ts";
@@ -19,7 +19,7 @@ test("a grid the boards set aside gives no odds; every other read is as it was",
   assert.equal(gridChecked({ cdf: { expiry: null, points: narrow }, oddsWhy: null }).oddsWhy, GRID_NARROW_WHY, "the boards' own rule");
   assert.deepEqual(viewOdds(audit(wide)), { probs, source: "risk-neutral-implied", why: null });
   assert.deepEqual(viewOdds(audit(null)), { probs, source: "risk-neutral-implied", why: null }, "an older build without the grid");
-  assert.deepEqual(viewOdds(audit(null, "hand-set-heuristic")), { probs, source: "hand-set-heuristic", why: null });
+  assert.deepEqual(viewOdds(audit(null, "hand-set-heuristic")), { probs: null, source: null, why: HAND_SET_WHY }, "a hand-set split is never shown as odds");
   assert.equal(viewOdds(null).probs, null);
 });
 

@@ -237,3 +237,8 @@ test("a build stored before this rule is cleared of its stand-ins before it is s
   assert.equal(dropStandIns(good), good, "nothing to clear: returned as it came");
   assert.match(src("server/routes.ts"), /entry\.data\.horizons\[k\] = dropStandIns\(/);
 });
+
+test("no words are left for a move that was assumed", () => {
+  for (const f of ["shared/modelChartWords.ts", "shared/gamePlan.ts", "shared/modelFractal.ts"])
+    assert.doesNotMatch(src(f), /fixed-fallback|assumed (move|top|bottom)|fixed 1%|1% stand-in|fixed stand-in/, f);
+});
