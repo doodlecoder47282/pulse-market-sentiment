@@ -191,7 +191,7 @@ test("Cosmos: the Sky Calendar card is drawn whole while it loads, with a set bo
   const p = s.slice(s.indexOf("function OutlookPanel()"), s.indexOf("function LiveSkyTab("));
   assert.doesNotMatch(p, /if \(isLoading\) \{/, "no separate loading box");
   assert.match(p, /if \(!isLoading && \(error \|\| !data\)\) \{/);
-  assert.match(p, /data-state=\{active \? "ok" : "loading"\} aria-busy=\{!active\}/);
+  assert.match(p, /data-state=\{active \? "ok" : isLoading \? "loading" : "not_read"\} aria-busy=\{!active && isLoading\}/);
   assert.match(p, /height: 380, overflowY: "auto"/);
   assert.doesNotMatch(p, /maxHeight/);
   assert.match(p, /\{active \? <OutlookMarkdown [\s\S]{0,120}role="status" aria-label="Reading the sky calendar"/);

@@ -5,8 +5,11 @@
 // AI text and card ids are the ones Outlook.tsx drew before the split, word for word; every number comes from
 // outlookData.tsx, which computes it once.
 import LevelSetChip from "@/components/levels/LevelSetChip";
-import { levelCalcWord } from "@shared/levelPlainName";
-import { Fragment, useState } from "react";
+import LevelHorizons from "@/components/LevelHorizons";
+import { levelCalcWord, levelSetLabel } from "@shared/levelPlainName";
+import { LONG_NOTE } from "@shared/longBarLevels";
+import { REMOVAL_MEANS, REMOVAL_NOT_READ, SPAN_LABEL, leadText, removalFace, removalLine, type OutlookSpan } from "@shared/outlookLead";
+import { Fragment, useRef, useState } from "react";
 import { plainLevelName } from "@shared/plainLevelName";
 import DataStateChip from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
@@ -33,16 +36,28 @@ export const OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-levels
 // ── header: the index, its price, the chain's state and read time ──
 function HeaderCard() {
   const d = useOutlook();
-  const { spot, spx, audit, ahead, lastExpiry, chainReadChip, chainReadText, chainChipText, quoteChip, settled, spotFrom, headerLines } = d;
+  const { spot, spx, audit, lastExpiry, lead, chainReadChip, chainReadText, chainChipText, quoteChip, settled, spotFrom, headerLines } = d;
   return (
     <div className={CARD} data-testid="outlook-header" data-card="outlook-header">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-base font-semibold tracking-tight" title={lastExpiry ? `now to ${fullDate(lastExpiry)}, the last expiry read` : undefined}>Outlook · SPX{ahead.length ? ` · now to ${shortDate(ahead[ahead.length - 1].expiry)}` : ""}</h2>
+        <h2 className="text-base font-semibold tracking-tight" title={lastExpiry ? `now to ${fullDate(lastExpiry)}, the last expiry read` : undefined}>Outlook · SPX</h2>
         {/* One "Copy for AI" for the tab: every card's read and Details as text for the owner's own AI (AiContext.tsx).
             On the Outlook tab only: elsewhere the tab or board the card sits on has its own. */}
         {d.onTab && <AiContextButton testId="ai-context-copy-outlook" />}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {/* The read first, then its if-then path (O2): which two mapped levels the price sits between, and the next one past each. */}
+      <p className="mt-3 text-[1.25rem] font-semibold leading-snug tracking-tight text-foreground sm:text-[1.5rem]" data-testid="outlook-lead">{lead.read}</p>
+      {lead.paths.length > 0 && (
+        <ul className="mt-2.5 grid gap-2 sm:grid-cols-2" data-testid="outlook-paths">
+          {lead.paths.map((x) => (
+            <li key={x.dir} className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[14px] leading-snug ${x.dir === "up" ? "border-emerald-400/25 bg-emerald-400/[0.05]" : "border-rose-400/25 bg-rose-400/[0.05]"}`} data-testid={`outlook-path-${x.dir}`}>
+              <span className={SIDE_CLS[x.dir === "up" ? "above" : "below"]} aria-hidden="true">{x.dir === "up" ? "▲" : "▼"}</span>
+              <span className="min-w-0 tabular-nums"><span className="text-muted-foreground">{x.when}:</span> <span className="font-semibold text-foreground">{x.then}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <DataStateChip state={d.auditState} reason={audit.data?.staleReason ?? null} asOf={audit.data?.chainAsOfMs ?? audit.data?.asOf ?? null} stale={audit.data?.chainStale ?? null} lastSession={audit.data?.chainLastSession ?? null} source="option chain" testId="outlook-chain-state" />
         <span className={CHIP_QUIET} data-testid="outlook-not-forecast">not a forecast</span>
         {chainReadChip && <span className="text-[11px] text-muted-foreground" data-testid="outlook-read-at" title="when the option chain was read">{chainReadChip}</span>}
@@ -53,7 +68,7 @@ function HeaderCard() {
       </div>
       <CardDetails id="outlook-header" lines={headerLines} className="mt-2" ai={{
         title: "Outlook header", order: 10,
-        read: spot != null ? `SPX ${px(spot)}${lastExpiry ? `; the page runs from now to ${fullDate(lastExpiry)}, the last expiry read` : ""}` : "No SPX price in either read",
+        read: spot != null ? `${leadText(lead)} SPX ${px(spot)}${lastExpiry ? `; the page runs from now to ${fullDate(lastExpiry)}, the last expiry read` : ""}` : "No SPX price in either read",
         readAt: chainReadText ? `${chainReadText} (when the option chain was read)` : null,
         states: [chainChipText, "not a forecast", quoteChip ? `${quoteChip}: ${fullDatesIn(spx?.quoteReason ?? "the quote is not current")}` : null].filter((x): x is string => !!x),
         figures: spot != null ? [{ label: "SPX", value: px(spot), tag: spotFrom }] : [],
@@ -66,9 +81,17 @@ function HeaderCard() {
 const SET_DOT: Record<LevelSetKey, string> = { options: "#a78bfa", bars: "#94a3b8", oi: "#facc15", collar: "#22d3ee" };
 function ChartCard() {
   const { chart, range, nearest, spot, cal, calWarnings, nextChip, chartEventsChip, eventsChip, shownSentence, sentence, chartEmpty, axisLine, notDrawn, eventsLine, pivotLine, chainReadText, events, today,
-    candles, candlesNote, nearestRecordLines, nearestSetLines, droppedLine, rangeLegend } = useOutlook();
+    candles, candlesNote, nearestRecordLines, nearestSetLines, droppedLine, rangeLegend, onTab } = useOutlook();
+  const priceOf = (r: NearestFaceRow) => chart?.levels.find((l) => px(l.price) === r.price)?.price ?? null;
+  const [span, setSpan] = useState<OutlookSpan>("all");
+  // A row of the list and its line on the picture light each other (R-O6): pointing or tapping, either way round.
+  const [lit, setLit] = useState<number | null>(null);
+  // The mouse already lit the row by being over it, so its click keeps it lit; only a finger, which has no "over", lets go
+  // of a row by tapping it again.
+  const touched = useRef(false);
   const nearRow = (r: NearestFaceRow) => (
-    <li key={`n|${r.set}|${r.name}|${r.price}`} className="flex items-baseline justify-between gap-3 rounded-lg border border-white/5 bg-background/40 px-3 py-2 text-sm">
+    <li key={`n|${r.set}|${r.name}|${r.price}`} onPointerEnter={(e) => { if (e.pointerType === "mouse") setLit(priceOf(r)); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setLit(null); }} onPointerDown={(e) => { touched.current = e.pointerType !== "mouse"; }} onClick={() => { const at = priceOf(r); setLit((v) => (touched.current && v === at ? null : at)); }} data-lit={lit != null && lit === priceOf(r) ? "1" : "0"}
+      className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-lg border bg-background/40 px-3 py-2 text-sm transition-colors ${lit != null && lit === priceOf(r) ? "border-foreground/50 bg-foreground/[0.06]" : "border-white/5"}`}>
       <span className="flex min-w-0 items-baseline gap-2 break-words"><span className="h-1.5 w-1.5 shrink-0 -translate-y-0.5 rounded-full" style={{ background: SET_DOT[r.set] }} aria-hidden="true" />
         <span className="min-w-0">{r.name}{r.more ? <span className="text-muted-foreground"> {r.more}</span> : null}</span></span>
       <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[r.side]}`}>{r.price}</span>
@@ -86,10 +109,17 @@ function ChartCard() {
         <p className="text-xs text-muted-foreground" data-testid="outlook-chart-empty">{chartEmpty}</p>
       ) : (
         <>
-          {shownSentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence" title={sentence ?? undefined}>{shownSentence}</p>}
+          {/* The read itself leads the tab (the header card); a board that holds this card alone still says it here. */}
+          {!onTab && shownSentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence" title={sentence ?? undefined}>{shownSentence}</p>}
+          <div className="mb-2 flex w-fit overflow-hidden rounded-lg border border-border/50" role="group" aria-label="How far ahead the picture runs" data-testid="outlook-span" data-word-budget="data">
+            {(Object.keys(SPAN_LABEL) as OutlookSpan[]).map((k) => (
+              <button key={k} type="button" aria-pressed={span === k} onClick={() => { setSpan(k); setLit(null); }} data-testid={`outlook-span-${k}`}
+                className={`min-h-[44px] whitespace-nowrap px-3 text-[12px] font-semibold lg:min-h-[30px] ${span === k ? "bg-foreground/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{SPAN_LABEL[k]}</button>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-4">
             <div className="min-w-0 flex-[999_1_600px]">
-              <RangeChart chart={range.wide} narrow={range.narrow} px={px} testId="outlook-chart"
+              <RangeChart chart={range[span].wide} narrow={range[span].narrow} px={px} testId="outlook-chart" picked={lit} onPick={setLit}
                 ariaLabel={`SPX ${px(spot!)}: ${candles.length} daily candles, the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`} />
             </div>
             {/* The same levels as a list, each with its set (R-O1): the picture tags the price, the list says where it is from. */}
@@ -152,7 +182,7 @@ function ChartCard() {
 // min-w-0: a grid item is otherwise as wide as its widest content, and the expiry table pushed both cards past a
 // phone's edge (the implied-move column was cut off at 390 px).
 function LevelsCard() {
-  const { board, spx, fromBoard, collar, col, boardReadChip, levels, levelsEmpty, levelNotes, levelRow, levelFooter, now, spot, setOf } = useOutlook();
+  const { board, spx, fromBoard, collar, col, boardReadChip, levels, levelsEmpty, levelNotes, levelRow, levelFooter, now, spot, setOf, longLevels, longNotRead } = useOutlook();
   const LEVELS_TITLE = "Every mapped level, highest first";
   const nAbove = levels.filter((l) => l.side === "above").length, nAt = levels.filter((l) => l.side === "at").length, nBelow = levels.filter((l) => l.side === "below").length;
   const detailsLabel = `Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`;
@@ -176,7 +206,7 @@ function LevelsCard() {
       </div>
       {levels.length === 0 && <p className="text-xs text-muted-foreground" data-testid="outlook-levels-empty">{levelsEmpty}</p>}
       {faceLine && <p className="mb-2 text-sm leading-relaxed text-foreground" data-testid="outlook-levels-line">{faceLine}</p>}
-      <CardDetails id="outlook-levels" label={`Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`} lines={levelNotes} aiExtra={[...aiRows, ...(priceRow && nBelow === 0 ? [`-- ${priceRow} --`] : []), levelFooter]} ai={{
+      <CardDetails id="outlook-levels" label={`Details · ${levels.length} ${levels.length === 1 ? "level" : "levels"}`} lines={levelNotes} aiExtra={[...aiRows, ...(priceRow && nBelow === 0 ? [`-- ${priceRow} --`] : []), levelFooter, ...(longNotRead ? [longNotRead] : []), ...(longLevels ?? []).map((g) => `${g.title}: ${g.reason ? `not read, ${g.reason}` : g.levels.map((l) => `${l.name} ${px(l.price)}`).join(", ")}.`)]} ai={{
         title: "Every mapped level, highest first", order: 30,
         read: levels.length ? `${levels.length} mapped ${levels.length === 1 ? "level" : "levels"}, ${levels.filter((l) => l.side === "above").length} above the price, ${levels.filter((l) => l.side === "at").length} at it, ${levels.filter((l) => l.side === "below").length} below` : levelsEmpty,
         readAt: readAtText(board.data?.asOf ?? null, now) ? `${readAtText(board.data?.asOf ?? null, now)} (when the level board was composed)` : null,
@@ -204,6 +234,34 @@ function LevelsCard() {
           </ul>
         )}
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{levelFooter}</p>
+        {/* The longer past (R-O7): the prior quarter and the prior year, under their own names, with how far each is. */}
+        <section className="mt-3 border-t border-border/40 pt-3" data-testid="outlook-long-levels" aria-label="Levels from the prior quarter and the prior year">
+          <h4 className="text-[12px] font-semibold text-foreground">The longer past</h4>
+          {longNotRead && <p className="mt-1 text-xs" data-testid="outlook-long-not-read">{longNotRead}</p>}
+          <div className="mt-1.5 grid gap-3 xl:grid-cols-2">
+            {(longLevels ?? []).map((g) => (
+              <div key={g.period} data-testid={`outlook-long-${g.period}`}>
+                <p className="text-[11px] text-muted-foreground">{g.title}</p>
+                {g.reason ? <p className="mt-0.5 text-xs">Not read: {g.reason}.</p> : (
+                  <ul className="mt-1 space-y-1">
+                    {g.levels.map((l) => (
+                      <li key={l.name} className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-baseline gap-2 text-xs">
+                        <span className="font-mono font-semibold tabular-nums text-foreground">{px(l.price)}</span><span className="min-w-0 text-foreground">{l.name}</span>
+                        <span className="whitespace-nowrap font-mono tabular-nums text-muted-foreground">{spot != null ? `${signed(l.price - spot)} (${pct((l.price - spot) / spot)})` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px]">{LONG_NOTE}</p>
+        </section>
+        {/* Option levels by horizon, and for one expiry the reader picks: the Chart tab's own control, on the index. */}
+        <section className="mt-3 border-t border-border/40 pt-3" data-testid="outlook-option-levels" aria-label="Option levels by horizon">
+          <h4 className="mb-2 text-[12px] font-semibold text-foreground">Option levels, by how far ahead they count</h4>
+          <LevelHorizons ticker="$SPX" />
+        </section>
       </CardDetails>
     </div>
   );
@@ -211,10 +269,13 @@ function LevelsCard() {
 
 // ── expiries: the whole table behind the tap; it scrolls sideways inside its own box on a phone ──
 function ExpiriesCard() {
-  const { ahead, noOi, oi, oiChip, dteChip, coverageChip, chainReadChip, chainReadText, expiriesEmpty, expiryNotes, expiryRowText, shareNote, maxShare, dteRead, audit } = useOutlook();
+  const { ahead, noOi, oi, oiChip, dteChip, coverageChip, chainReadChip, chainReadText, expiriesEmpty, expiryNotes, expiryRowText, shareNote, maxShare, dteRead, audit, removals } = useOutlook();
   const [allRows, setAllRows] = useState(false);
   const shownRows = allRows ? ahead : mainExpiryRows(ahead);
   const hiddenRows = ahead.length - shownRows.length;
+  // What each coming expiry removes (O5), inside what the card's own title, chips and label leave of its budget.
+  const usedWords = wordCount(["Option expiries ahead", noOi ? "no open interest read" : null, oiChip, dteChip, coverageChip, ahead.length ? chainReadChip : null, ahead.length && !noOi ? levelSetLabel("expiryMap") : null, `Details · ${ahead.length} expiries`].filter(Boolean).join(" "));
+  const gone = ahead.length ? removalFace(removals, usedWords) : [];
   return (
     <div className={`${CARD} min-w-0`} data-testid="outlook-expiries" data-card="outlook-expiries">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -227,7 +288,8 @@ function ExpiriesCard() {
         {ahead.length > 0 && !noOi && <LevelSetChip set="expiryMap" takenAtMs={audit.data?.chainAsOfMs ?? null} nameOnly testId="outlook-expiries-set-chip" />}
       </div>
       {ahead.length === 0 && <p className="text-xs text-muted-foreground" data-testid="outlook-expiries-empty">{expiriesEmpty}</p>}
-      <CardDetails id="outlook-expiries" label={`Details · ${ahead.length} ${ahead.length === 1 ? "expiry" : "expiries"}`} lines={[]} aiExtra={ahead.length ? [...expiryNotes.filter((x): x is string => !!x), ...ahead.map(expiryRowText), shareNote] : []} ai={{
+      {gone.length > 0 && <div className="mb-2 space-y-1 text-sm leading-relaxed text-foreground" data-testid="outlook-expiry-removes">{gone.map((l) => <p key={l}>{l}</p>)}</div>}
+      <CardDetails id="outlook-expiries" label={`Details · ${ahead.length} ${ahead.length === 1 ? "expiry" : "expiries"}`} lines={[]} aiExtra={ahead.length ? [...expiryNotes.filter((x): x is string => !!x), ...ahead.map(expiryRowText), ...(removals ? [...removals.map(removalLine), REMOVAL_MEANS] : [REMOVAL_NOT_READ]), shareNote] : []} ai={{
         title: "Option expiries ahead", order: 40,
         read: ahead.length ? `${ahead.length} expiries read, ${fullDate(ahead[0].expiry)} to ${fullDate(ahead[ahead.length - 1].expiry)}${maxShare > 0 ? `; the largest by open interest is ${ahead.filter((e) => e.oiShare === maxShare).map((e) => `${fullDate(e.expiry)} (${sharePct(maxShare)} of the ${px(ahead.reduce((n, x) => n + x.oi, 0))} open contracts read)`).join(", ")}` : ""}` : expiriesEmpty,
         readAt: chainReadText,
@@ -271,6 +333,16 @@ function ExpiriesCard() {
                 Show all {ahead.length} expiries ({hiddenRows} more, each 1% or less of the open interest read)
               </button>
             )}
+            {/* In plain words, one line for each expiry the table shows. */}
+            <div className="mt-3 border-t border-border/40 pt-2" data-testid="outlook-expiry-removals">
+              <h4 className="text-[12px] font-semibold text-foreground">What each expiry removes</h4>
+              {removals ? (
+                <>
+                  <ul className="mt-1 space-y-1 text-xs">{removals.filter((r) => shownRows.some((e) => e.expiry === r.iso)).map((r) => <li key={r.iso}>{removalLine(r)}</li>)}</ul>
+                  <p className="mt-1 text-[11px]">{REMOVAL_MEANS}</p>
+                </>
+              ) : <p className="mt-1 text-xs">{REMOVAL_NOT_READ}</p>}
+            </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{shareNote}</p>
           </>
         )}

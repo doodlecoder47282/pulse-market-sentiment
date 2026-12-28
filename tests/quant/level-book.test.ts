@@ -7,9 +7,10 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { LEVEL_CALCS, LEVEL_NAME_CHOICES, LEVEL_NAME_DEFAULT, LEVEL_SETS, levelCalcName, levelCalcShort, levelOtherName, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
 import {
-  bookSet, bookShown, compareToBook, composeLevelBook, levelConflicts, levelSetChip, levelSetChipTitle, levelSetSheet, levelsNearFaceText, levelsNearPrice, setStateAt, vixFace,
+  bookSet, bookShown, compareToBook, composeLevelBook, levelConflicts, levelSetChip, levelSetChipTitle, levelSetSheet, setStateAt, vixFace,
   BANDS_PIN_NOTE, BANDS_RECALC, NEAR_PRICE_PCT, type LevelBookInputs, type LevelSetState, type ShownLevel,
 } from "../../shared/levelBook";
+import { planBoard, planFaceText } from "../../shared/planBoard";
 import { LEVEL_FACES } from "../../shared/levelFaces";
 import { heldWords, retiredPhrases, splitCode, writtenLevelNames } from "./helpers-level-names";
 import { HELD } from "./level-words-held";
@@ -197,8 +198,8 @@ test("sample edition, one instant: every tab that reads the nearest-expiry map s
     // Workspace, level bands and Heatseeker's header: /api/heatseeker.
     s("Heatseeker header", "map-calming-above", i.heat.data!.totals!.callWall, "expiryMap"), s("Heatseeker header", "map-swing-below", i.heat.data!.totals!.putWall, "expiryMap"),
     s("Workspace level bands", "band-pin", 6972.3, "expiryMap"),
-    // Workspace, Game plan 0DTE: the near-price list is the book.
-    ...levelsNearPrice(b).flatMap((g) => g.rows.map((r) => ({ where: "Game plan 0DTE list", symbol: g.symbol, set: g.set, calc: b.sets.find((x) => x.set === g.set)!.levels.find((l) => l.name === r.name)!.calc, name: r.name, value: r.value }))),
+    // Workspace, the 0DTE plan board: its rungs are the book's own names and numbers.
+    ...[...planBoard(b).above, ...planBoard(b).below].flatMap((r) => r.levels.map((l) => ({ where: "0DTE plan board", symbol: "$SPX", set: l.set, calc: b.sets.find((x) => x.set === l.set)!.levels.find((x) => x.name === l.name)!.calc, name: l.name, value: r.value }))),
   ];
   assert.deepEqual(levelConflicts(shown), []);
   // The reported pair as it was before phase 2, one calculation under two names: the check still catches it.
@@ -249,7 +250,6 @@ const KEY_WORD = /^(?:ceiling|floor|pin|flip|wall|magnet|turning point|hvl)$/;
 // that is no longer needed. This is not a list of open renames: none of these prints a level's name on a card.
 const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = {
   "client/src/components/FlowAlertsPanel.tsx": { why: "The name of a kind of flow alert (a large open position at one strike), not of a level on a map.", names: { "WALL": 8 } },
-  "client/src/components/ModelsPanel.tsx": { why: "What modelled hedging does in a cell of the matrix (pin the price), beside FADE and CHASE; not a level.", names: { "PIN": 1 } },
   "client/src/components/TradeDesk.tsx": { why: "One line that ties the brief's own trade words to the boxes above it; the brief's text is graded and copied as written.", names: { "call wall": 1, "put wall": 1, "zero gamma": 1, "gamma flip": 1, "HVL": 1 } },
   "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", names: { "your pin level": 1 } },
   "client/src/pages/method.tsx": { why: "A sentence on the Method page that lists what the Signals card reads.", names: { "the ceiling": 1 } },
@@ -281,7 +281,7 @@ const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = 
 const KEYED: Record<string, Record<string, number>> = {
   "client/src/components/ChartLevelsCard.tsx": { "wall": 1, "magnet": 1 },
   "client/src/components/DefineLevel.tsx": { "ceiling": 2, "floor": 2 },
-  "client/src/components/Heatseeker.tsx": { "pin": 5, "flip": 2, "turning point": 1 },
+  "client/src/components/Heatseeker.tsx": { "pin": 6, "flip": 2, "turning point": 1 },
   "client/src/components/MLProjectionPanel.tsx": { "flip": 1 },
   "client/src/components/ModelsPanel.tsx": { "pin": 1, "turning point": 1, "ceiling": 3, "floor": 2 },
   "client/src/components/OdteMapCard.tsx": { "turning point": 1 },
@@ -308,6 +308,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/levelGlossary.ts": { "ceiling": 2, "floor": 2 },
   "shared/levelSheet.ts": { "ceiling": 2, "floor": 2, "pin": 3 },
   "shared/modelLevelWords.ts": { "ceiling": 3, "floor": 3, "turning point": 1 },
+  "shared/modelPlainWords.ts": { "pin": 1 },
   "shared/modelsRecord.ts": { "ceiling": 1, "floor": 1 },
   "shared/morningSheet.ts": { "ceiling": 5, "floor": 5, "turning point": 1 },
   "shared/odteLevelCheck.ts": { "pin": 2, "floor": 3, "turning point": 1, "ceiling": 1 },
@@ -464,7 +465,7 @@ test("the set chip is on the face of each tab's level group, from the one compon
   assert.match(levelSetSheet("month45", T, "ok", null, null, "SPY").counts, /read from SPY options\. A level with the same name under another set counts other expiries/);
   assert.match(read("client/src/components/GammaContextBanner.tsx"), /<LevelSetChip set="month45" note=\{levels\.maxPainScope === "nearest" \? EXPIRY_PAIN_NOTE : null\} takenAtMs=\{asOfToMs\(asOf\)\}/);
   assert.match(read("client/src/components/Heatseeker.tsx"), /<LevelSetChip set="expiryMap" takenAtMs=\{takenAtMs\} state=\{state\} expiry=\{expiry\}/);
-  assert.match(read("client/src/components/levels/LevelsNearPrice.tsx"), /<LevelSetChip set=\{g\.set\} takenAtMs=\{g\.takenAtMs\} state=\{g\.state\}/);
+  assert.match(read("client/src/components/levels/LevelsNearPrice.tsx"), /<LevelSetChip set=\{s\.set\} takenAtMs=\{s\.takenAtMs\} state=\{s\.state\}/);
   // One component: no file writes a set's label itself.
   const labels = new RegExp(Object.values(LEVEL_SETS).map((w) => w.label.replace(/[-']/g, "\\$&")).join("|"));
   for (const f of walk("client/src")) if (f !== "client/src/components/levels/LevelSetChip.tsx") for (const l of splitCode(read(f)).literals) assert.doesNotMatch(l, labels, `${f} takes the set's words from the table`);
@@ -513,17 +514,19 @@ test("R-W13: the bands card says when the read was taken, how often bands are wo
   assert.match(read("server/heatseeker.ts"), /Math\.abs\(distPct\) < 0\.05 \? "at"/);
 });
 
-test("R-W15: the Game plan 0DTE list is read-only from the book, grouped by set, and its face keeps to the word budget", () => {
+test("R-W15: the 0DTE plan board is one ladder from the book, each level under its own set, and its face keeps to the word budget", () => {
   const i = sample();
-  const b = composeLevelBook(i);
-  const g = levelsNearPrice(b);
-  // The index's list leaves out the 45-day group: that read is not built for the index, and "not read" would look like a fault.
-  assert.deepEqual(g.map((x) => x.set), ["session", "week", "expiryMap", "offExchange"]);
-  assert.doesNotMatch(levelsNearFaceText(b), /45-day/);
-  assert.deepEqual(g[0].rows.map((r) => [r.name, r.value]), [["Ceiling", 7000], ["Close magnet", 7000], ["Turning point", i.map.landmarks.flip], ["Floor", 6950]].filter((x) => x[1] != null).sort((x: any, y: any) => y[1] - x[1]), "highest first");
-  assert.equal(g[0].chip, "Session set · 9:35 AM ET, Dec 21, 2026");
-  for (const grp of g) for (const r of grp.rows) assert.ok(r.awayPct == null || Math.abs(r.awayPct) <= NEAR_PRICE_PCT);
-  assert.deepEqual([g[3].state, g[3].rows.length], ["not_read", 0]);
+  const b = composeLevelBook(i), p = planBoard(b);
+  // The index's board leaves out the 45-day set: that read is not built for the index, and "not read" would look like a fault.
+  assert.deepEqual([p.lanes.map((x) => x.set), p.apart.map((x) => x.set)], [["session", "week", "expiryMap"], ["offExchange"]]);
+  assert.doesNotMatch(planFaceText(b), /45-day/);
+  assert.deepEqual([p.price, p.priceSet!.set], [6972, "session"]);
+  const rungs = [...p.above, ...p.below];
+  assert.deepEqual(rungs.map((r) => r.value), rungs.map((r) => r.value).sort((x, y) => y - x), "highest first");
+  assert.ok(p.above.every((r) => r.value >= 6972) && p.below.every((r) => r.value < 6972));
+  for (const r of rungs) for (const l of r.levels) assert.ok(b.sets.find((x) => x.set === l.set)!.levels.some((x) => x.value === r.value), `${l.name} ${r.value} is the book's own number`);
+  assert.deepEqual(rungs.find((r) => r.value === 7000)!.levels.map((l) => `${l.set} ${l.name}`), ["session Ceiling", "session Close magnet", "expiryMap Calming above"], "one number, one rung, every name with its set");
+  assert.ok(rungs.some((r) => r.value === 6999.6) && rungs.some((r) => r.value === 7000), "levels a fraction apart stay two rungs");
   // The face in every state: every set read, none read, and the mix; the rows are numbers and are not counted.
   const none: LevelBookInputs = { symbol: "$SPX", nowMs: T, session: { data: null, reason: "x" }, week: { data: null, reason: "x" }, chart: { data: null, reason: "x" }, heat: { data: null, reason: "x" }, offExchange: { data: null, reason: "x" }, vix: { data: null, reason: "x" } };
   const late = Date.UTC(2026, 8, 30, 16, 59, 0);
@@ -532,7 +535,7 @@ test("R-W15: the Game plan 0DTE list is read-only from the book, grouped by set,
     heat: { data: { ...i.heat.data!, chainAsOfMs: late }, reason: null },
     offExchange: { data: { state: "ok", reason: null, symbol: "SPY", levels: [{ price: 697.5 }], sample: { lastMs: late, offExchangePrints: 80 } }, reason: null } };
   for (const [label, inp] of [["sample", i], ["none read", none], ["all read", all]] as const) {
-    const face = levelsNearFaceText(composeLevelBook(inp));
+    const face = planFaceText(composeLevelBook(inp));
     assert.ok(wordCount(face) <= CARD_WORD_BUDGET, `${label}: ${wordCount(face)} words: ${face}`);
     assert.doesNotMatch(face, BANNED);
   }
@@ -540,8 +543,8 @@ test("R-W15: the Game plan 0DTE list is read-only from the book, grouped by set,
   // Its own registered Workspace panel, with a decided picture source, on the Confluence board.
   assert.match(read("client/src/workspace/registry.tsx"), /"levels-near-price": panel\(\(\) => import\("@\/components\/levels\/LevelsNearPrice"\)\),/);
   const panels = read("shared/workspacePanels.ts");
-  assert.match(panels, /P\("levels-near-price", "All levels near price", "market", false, \[4, 7\], \[12, 9\], 13, 90, \[\], "Models",/);
-  assert.match(panels, /key: "confluence"[\s\S]{0,1200}\{ key: "levels-near-price", desktop: \[0, 39, 12, 9\], tablet: \[0, 49, 6, 12\], phone: 6 \},/);
+  assert.match(panels, /P\("levels-near-price", "0DTE plan board", "market", false, \[4, 7\], \[12, 13\], 13, 90, \[\], "Models",/);
+  assert.match(panels, /key: "confluence"[\s\S]{0,1200}\{ key: "levels-near-price", desktop: \[0, 39, 12, 13\], tablet: \[0, 49, 6, 14\], phone: 6 \},/);
   assert.match(read("shared/cardImage.ts"), /"game-plan", "levels-near-price",/);
   assert.doesNotMatch(read("client/src/workspace/panels/GamePlanPanel.tsx"), /LevelsNearPrice/, "the plan panel is as it was");
   const list = read("client/src/components/levels/LevelsNearPrice.tsx");
@@ -618,6 +621,10 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   assert.equal(lock.line, "Models Today view: Ceiling (Session set, $SPX) is 6975 on the tab and 7000 in the book: two reads (the tab read 10:00 AM ET, Dec 21, 2026, the book 3:10 PM ET, Dec 21, 2026)");
   // One side names a level and the other does not, at one read time.
   const b2 = { ...b, sets: b.sets.map((s) => (s.set === "session" ? { ...s, levels: s.levels.filter((l) => l.calc !== "net-calming-below") } : s)) };
+  // What a stated allowance does, and that without one 0.011 is already a fault.
+  assert.equal(compareToBook(b, t(7000.011, T), 0.05).fault, false);
+  assert.equal(compareToBook(b, t(7000.06, T), 0.05).fault, true);
+  assert.equal(compareToBook(b, t(7000.011, T)).fault, true);
   assert.deepEqual([compareToBook(b2, t(6950, T, "net-calming-below")).verdict, compareToBook(b2, t(6950, T, "net-calming-below")).fault], ["not_in_book", true]);
   assert.deepEqual([compareToBook(b, t(null, T)).verdict, compareToBook(b, t(null, T)).fault], ["not_on_tab", true]);
   assert.equal(compareToBook(b2, t(null, T, "net-calming-below")).verdict, "same");
@@ -627,7 +634,10 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   // The sample-edition check reads the tabs' own replies, not only the book's sources.
   const script = read("tests/ux/level-agreement.mjs");
   for (const route of ["/api/models?symbol=%5EGSPC", "/api/models/opening-read", "/api/models/game-plan?view=daily", "/api/gamma-levels?symbol=SPY", "/api/odte/map?symbol=", "/api/heatseeker?symbol="]) assert.ok(script.includes(route), route);
-  assert.match(script, /compareToBook\(t\.bk, t\)/);
+  // No allowance on any number (the 0.05 on the 12-expiry turning point went when its map got the chain's own clock).
+  assert.ok(script.includes("const r = compareToBook(t.bk, t);"));
+  assert.match(script, /pricedApart\(\)/, "the 12-expiry map and the book are compared on one chain");
+  assert.equal(script.match(/compareToBook\(/g)?.length, 1);
   assert.match(script, /What it cannot detect:/);
 });
 

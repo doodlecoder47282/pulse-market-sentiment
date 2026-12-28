@@ -75,7 +75,7 @@ const INFO: Record<string, InfoEntry> = {
   },
   "greek-profile": {
     title: "Greek Profile",
-    what: "Exposures across strikes drawn as curves: GEX bars, with delta, vanna, and charm overlaid. Dashed lines are your locked targets, solid is spot.",
+    what: "Exposures across strikes drawn as curves: GEX bars, with delta, vanna, and charm overlaid. Dashed lines are your saved levels, solid is the price.",
     how: "Find where GEX flips sign \u2014 that's the battle line. Vanna and charm show the modelled drift when IV moves or time passes with nothing else happening.",
     edge: "The flip point and charm drift sketch where hedging flows would push if nothing else happened. Real days have news and other flows, so this is a model's default path, not a forecast.",
   },

@@ -26,6 +26,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
+import { MOMENTS, momentOf } from "./run-clock.mjs";
 
 export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
 
@@ -42,7 +43,7 @@ export const TAB_ROOTS = {
   // The ticker box sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
   chart: [C + "ChartPanel", C + "TickerDesk", C + "TickerScanCard"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
-  heatseeker: [C + "Heatseeker", C + "OdteForward"],
+  heatseeker: [C + "Heatseeker", C + "OdteForward", C + "heatseeker/LevelOddsCard"],
   tradedesk: [C + "TradeDesk"],
   regime: [C + "WidgetStack", C + "RegimePanel", C + "CanaryStrip", C + "ThermalHeatmap", C + "OfiHistogram"],
   cosmos: [C + "CosmosPanel"],
@@ -251,7 +252,38 @@ export function glassBaseWanted(changed, scanBefore = "", scanNow = "") {
   if (changed.some((f) => GLASS_FILES.includes(f))) return true;
   return changed.includes(SCAN_FILE) && partXOf(scanBefore) !== partXOf(scanNow);
 }
-export function shardsFor(tabs, { glassBase = false } = {}) {
+// The run's clock (run-clock.mjs): one moment for the whole run, in turn by run number. Every sample-edition shard
+// counts from it, but for the ones named here, each with the reason.
+//   HELD_PARTS      compare the base build with head: the servers are held at the moment, so both pages read one market.
+//                   Also Part D: a card's kept shape belongs to a part of the day (modelsStandIn.ts phaseOf), so a clock
+//                   that crossed 9:35 AM between two loads failed it.
+//                   And Parts W9 and W9W: each picture is checked against words read off the card just before the press,
+//                   and in the session the price moved in between.
+//   GROWN_PARTS     read a session that has been running (candles, minute bars, premium classified since the open). In
+//                   the first minutes there is none to read, on any build, so a run at the open gives them midday.
+//                   What a reader sees at the open is Part O's to check, on every run. Each was seen failing for this
+//                   on December 28, 2026: I and W3 "only 1 candles for SPY" (they need 20), C5 "warming up: 1 of 5" where
+//                   its stale fixture edits 15 bars, G "state none (want ok)" for Net premium, whose own words were
+//                   "none added since their first read" (9:33 AM, before any premium could be classified).
+//   LATE_PARTS      C2 and W10, at the last hour, for the same reason the other way round: they measure an ordinary hour.
+//                   After 3:00 PM the Into the close card leads the Signals tab (C2 measures that state on every run with
+//                   the page at 3:25 PM), and the 0DTE picture's priced bands have an hour left to cover, so they cannot
+//                   fill the 60% of the chart W10 asks for (24% at 3:05 PM). A run at the last hour gives them midday.
+//                   The demo API checks (smoke) too: they want the sample's whales.
+//   Part S          always at midday: a session with contracts followed since today and since an earlier day.
+//   Part O          always at the open, held at 9:31 AM Eastern.
+//   Part H          moves its own server into the session (demo_clock).
+export const HELD_PARTS = ["D", "W3", "W5", "W7", "W8", "W9", "W9W", "O"];
+export const GROWN_PARTS = ["I", "G", "C5", "W3"];
+export const LATE_PARTS = ["C2", "W10"];
+export function clockFor(shard, moment) {
+  if (shard.kind !== "demo" || shard.demo_clock || !moment) return { run_moment: "", run_held: "" };
+  const parts = String(shard.scan_parts ?? "").split(",");
+  const has = (list) => parts.some((p) => list.includes(p));
+  const run_moment = parts.includes("O") ? "open" : parts.includes("S") ? "midday" : moment === "open" && (has(GROWN_PARTS) || shard.smoke === "1") ? "midday" : moment === "last-hour" && has(LATE_PARTS) ? "midday" : moment;
+  return { run_moment, run_held: has(HELD_PARTS) ? "1" : "" };
+}
+export function shardsFor(tabs, { glassBase = false, moment = "" } = {}) {
   const t = tabs.join(",");
   const s = [
     { shard: "demo-features", kind: "demo", demo_parts: "features" },
@@ -350,6 +382,12 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // not on Signals at 390, 768, 1024, 1440 and 1920 px, a typed ticker shown on the chart, a scan with the level pairs,
     // and the trade's term in the definition sheet; five page loads, nothing measured against the base build).
     { shard: "phone-review", kind: "demo", scan_parts: "R1" },
+    // Part O (the open: the main tabs at 390 px at 9:31 AM Eastern, on every run whatever its moment; a card with little
+    // to read yet says so, blames no source, and shows no broken figure; one page load).
+    { shard: "phone-at-the-open", kind: "demo", scan_parts: "O" },
+    // Part S (mid-session, 12:10 PM Eastern on every run: every tab at 390 and 1440 px with every section open, and the Whale
+    // Flow list holding a contract followed since today and one from an earlier day; an error card on any tab fails).
+    { shard: "phone-mid-session", kind: "demo", scan_parts: "S" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
@@ -357,8 +395,8 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     s.push({ shard: "ux-tablets", kind: "ux", ux_viewports: "tablet-portrait,tablet-landscape,tablet-13-landscape", ux_tabs: t });
   }
   s.push({ shard: "ux-desktop", kind: "ux", ux_viewports: tabs.length ? "laptop,wide" : "", ux_tabs: t, chart_levels: "1" });
-  const keys = ["kind", "demo_parts", "smoke", "scan_parts", "scan_tabs", "base_demo", "demo_clock", "ux_viewports", "ux_tabs", "desktop_shots", "chart_levels"];
-  return s.map((x) => Object.fromEntries([["shard", x.shard], ...keys.map((k) => [k, x[k] ?? ""])]));
+  const keys = ["kind", "demo_parts", "smoke", "scan_parts", "scan_tabs", "base_demo", "demo_clock", "run_moment", "run_held", "ux_viewports", "ux_tabs", "desktop_shots", "chart_levels"];
+  return s.map((x) => ({ ...x, ...clockFor(x, moment) })).map((x) => Object.fromEntries([["shard", x.shard], ...keys.map((k) => [k, x[k] ?? ""])]));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -383,12 +421,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     try { before = execFileSync("git", ["show", `${mb}:${SCAN_FILE}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); } catch { before = ""; }
     glassBase = glassBaseWanted(diff, before, readFileSync(SCAN_FILE, "utf8"));
   } catch { glassBase = false; }
-  const include = shardsFor(plan.tabs, { glassBase });
+  const moment = momentOf(arg("moment"), arg("run-number"));
+  const include = shardsFor(plan.tabs, { glassBase, moment });
+  const other = include.filter((x) => x.kind === "demo" && x.run_moment !== moment).map((x) => `${x.shard} ${x.run_moment || x.demo_clock}`);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
     `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), Models horizon boards and share cards (Part W10), flow you can read (Part W11), Copy image on every card (Part W9), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `glass against the base build (Part X, printed): ${glassBase ? "yes, the glass files or Part X changed" : "no, head-only checks (the glass files did not change)"}`,
+    `run clock: ${moment} (${MOMENTS[moment].wall} Eastern, 24-hour; ${MOMENTS[moment].say})${arg("moment") ? ", asked for" : `, run number ${arg("run-number") || "not given"}'s turn`}; held for the base comparisons; at another time: ${other.join(", ") || "none"}; the UX audit and the route regression keep the real clock`,
     `shards: ${include.map((x) => x.shard).join(", ")}`,
     `changed files vs origin/main (${changed ? changed.length : "n/a"}):`, ...plan.why.map((w) => "  " + w)].join("\n");
   writeFileSync(path.join(out, "PLAN.txt"), text + "\n");

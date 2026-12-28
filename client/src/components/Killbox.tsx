@@ -142,15 +142,15 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   const kbDetails = cleanLines([
     data?.flipInputs?.label && `Turning point inputs: ${data.flipInputs.label}. Heatseeker's turning point uses one expiry, so the two can differ.`,
     "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.",
-    `Stability runs from short-γ near spot (left) to long-γ near spot (right); the range under it runs from the ${levelCalcWord("map-swing-below")} to the ${levelCalcWord("map-calming-above")}. The ${levelCalcWord("map-swing-below")} is the opposite kind of level to the Signals floor.`,
+    `Stability runs from short-γ near the price (left) to long-γ near the price (right); the range under it runs from the ${levelCalcWord("map-swing-below")} to the ${levelCalcWord("map-calming-above")}. The ${levelCalcWord("map-swing-below")} is the opposite kind of level to the Signals floor.`,
     `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,
-    "The chart shows strikes within ±2.5% of spot (at most 40, nearest first); the ranked list is the 10 largest by size in the chosen lens.",
+    "The chart shows strikes within ±2.5% of the price (at most 40, nearest first); the ranked list is the 10 largest by size in the chosen lens.",
     data && pricingInputsLine(symbol, Date.now(), data.spot),
     data && `${oiStampText(oiBasis)}: ${oiReason(oiBasis)}.`,
   ]);
   useAiCard(data ? {
     id: "killbox", order: 30, title: `Killbox · ${symbol} · dealer positioning (model)`,
-    read: `${levelCalcName("map-calming-above")} ${levels?.callWall ?? "n/a"}, ${levelCalcWord("map-swing-below")} ${levels?.putWall ?? "n/a"}, ${levelCalcWord("net-zero")} ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near spot" : data.stability < 0.35 ? "short-γ near spot" : "mixed"}).`,
+    read: `${levelCalcName("map-calming-above")} ${levels?.callWall ?? "n/a"}, ${levelCalcWord("map-swing-below")} ${levels?.putWall ?? "n/a"}, ${levelCalcWord("net-zero")} ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near the price" : data.stability < 0.35 ? "short-γ near the price" : "mixed"}).`,
     readAt: data.asOf ? etTimeLabel((data as any).chainAsOfMs ?? data.asOf) : null,
     states: cleanLines([data.weightMode && data.weightMode !== "oi" ? (data.weightMode === "volume" ? "vol-weighted (OI stale)" : "hybrid") : null, data.dataState === "no_iv" ? "dealer book cannot be priced" : null, oiFlag, "dealer side assumed"]),
     figures: ranked.map((p) => ({ label: `${GREEK_LENSES.find((l) => l.key === greek)?.label ?? greek} ${p.strike}`, value: String(Math.round(p.exposure)) })),
@@ -190,7 +190,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
       {/* Key levels strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded border border-border bg-card/40 p-2">
         <KeyLevel
-          label="spot"
+          label="price"
           value={spot != null ? `$${spot.toFixed(2)}` : "—"}
           color={SPOT_LINE}
         />
@@ -211,7 +211,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
           value={levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "—"}
           subValue={
             spot != null && levels?.gammaFlip != null
-              ? `spot ${spot > levels.gammaFlip ? "above" : "below"}`
+              ? `price ${spot > levels.gammaFlip ? "above" : "below"}`
               : undefined
           }
           color={GAMMA_FLIP}
@@ -316,7 +316,7 @@ function StabilityGauge({
   // 0 = vol expansion / dealer short gamma below spot, 1 = pinning / dealer long
   const pct = stability * 100;
   const regime =
-    stability > 0.65 ? "long-γ near spot" : stability < 0.35 ? "short-γ near spot" : "mixed";
+    stability > 0.65 ? "long-γ near the price" : stability < 0.35 ? "short-γ near the price" : "mixed";
   const regimeColor =
     stability > 0.65 ? LONG_COLOR : stability < 0.35 ? SHORT_COLOR : SPOT_LINE;
 
@@ -357,8 +357,8 @@ function StabilityGauge({
         />
       </div>
       <div className="flex justify-between text-[11px] text-muted-foreground mt-0.5">
-        <span>short-γ near spot</span>
-        <span>long-γ near spot</span>
+        <span>short-γ near the price</span>
+        <span>long-γ near the price</span>
       </div>
       <div className="mt-1 font-mono text-[11px] text-muted-foreground" data-testid="killbox-dealer-assumption">dealer side assumed · heuristic</div>
     </div>
@@ -410,7 +410,7 @@ function ForwardChart({
       >
         <div className="text-sm font-semibold text-foreground" data-testid="killbox-empty">{emptyReason ? "dealer book cannot be priced" : "no strikes to show"}</div>
         <div className="text-[11px] text-muted-foreground max-w-[280px] leading-snug">
-          {emptyReason ?? (!spot ? "the chain carried no spot price" : "no strike within ±2.5% of spot has exposure in this lens")}
+          {emptyReason ?? (!spot ? "the chain carried no price" : "no strike within ±2.5% of the price has exposure in this lens")}
         </div>
       </div>
     );
@@ -459,7 +459,7 @@ function ForwardChart({
             <g>
               <line x1={labelW} y1={y} x2={wrapW - 12} y2={y} stroke={SPOT_LINE} strokeWidth="1" strokeDasharray="3,3" />
               <text x={labelW + 4} y={y - 3} fill={SPOT_LINE} fontSize="11" fontFamily="ui-monospace, monospace">
-                spot {spot.toFixed(0)}
+                price {spot.toFixed(0)}
               </text>
             </g>
           );
@@ -632,7 +632,7 @@ function StrikeReadout({
           <span className="font-mono text-base font-bold text-foreground">{strike}</span>
           {data.spot && (
             <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-              {dist > 0 ? "+" : ""}{dist.toFixed(0)} from spot
+              {dist > 0 ? "+" : ""}{dist.toFixed(0)} from the price
             </span>
           )}
         </div>

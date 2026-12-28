@@ -43,17 +43,17 @@ test("how often each lean can show: counted over every mix of up to 8 headlines"
   console.log(`lean shares, no chatter: ${JSON.stringify(plain)}; chatter 0: ${JSON.stringify(leanShares(8, 0))}; chatter +30: ${JSON.stringify(leanShares(8, 30))}`);
 });
 
-test("no headline scored is NO READ, never NEUTRAL 0; a balanced score says why; every state is short and clean", () => {
+test("no headline scored is 'none scored', never neutral; a balanced score says why; every state is short and clean", () => {
   const none = leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 0 });
-  assert.equal(none.headline, "NO READ");
+  assert.equal(none.headline, "none scored");
   assert.match(none.why, /missing data, not a neutral market/i);
   assert.match(leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 4 }).why, /none of 4 NVDA headlines scored up or down \(n=0\)/);
   assert.match(leanRead({ ticker: "NVDA", composite: 0, scored: 0, headlines: 0, newsRead: false }).why, /headlines for NVDA were not read/);
   const bal = leanRead({ ticker: "NVDA", composite: 0, scored: 4, headlines: 6 });
-  assert.equal(bal.headline, "NEUTRAL", "scored and netted to 0 is a real neutral");
+  assert.equal(bal.headline, "about even", "scored and netted to 0 is a real middle");
   assert.match(bal.why, /n=4 scored headlines/);
-  assert.equal(leanRead({ ticker: "NVDA", composite: 25, scored: 3, headlines: 3 }).headline, "LEANS UP");
-  assert.equal(leanRead({ ticker: "NVDA", composite: -25, scored: 3, headlines: 3 }).headline, "LEANS DOWN");
+  assert.equal(leanRead({ ticker: "NVDA", composite: 25, scored: 3, headlines: 3 }).headline, "more positive than negative");
+  assert.equal(leanRead({ ticker: "NVDA", composite: -25, scored: 3, headlines: 3 }).headline, "more negative than positive");
   assert.equal(leanRead({ ticker: "NVDA", composite: 24, scored: 3, headlines: 3 }).kind, "neutral");
   // An older server sends no counts: exactly 0 is still not called neutral.
   assert.equal(leanRead({ ticker: "NVDA", composite: 0, scored: undefined, headlines: undefined }).kind, "no_read");
@@ -63,5 +63,7 @@ test("no headline scored is NO READ, never NEUTRAL 0; a balanced score says why;
     assert.ok(r.why.length <= 110, `${r.why.length} characters (the wide tier's line limit is 112): ${r.why}`);
     assert.ok(!hasBannedWord(r.why) && !hasBannedWord(r.headline), r.why);
   }
+  // The tone is not the ticker's direction call, so no word of it can be read as one (R-C18).
+  for (const c of [-60, 0, 60]) for (const scored of [0, 7]) { const r = leanRead({ ticker: "X", composite: c, scored, headlines: 9 }); assert.doesNotMatch(`${r.headline} ${r.why}`, /\blean|\bbull|\bbear|\bup\b(?! or down)|\bneutral\b(?! market)/i, r.why); }
   for (const l of LEAN_HOW) assert.ok(!hasBannedWord(l), l);
 });

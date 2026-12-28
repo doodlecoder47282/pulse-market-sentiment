@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -249,7 +249,7 @@ test("Part H runs alone on its own shard, the only one whose sample server's clo
   }
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.match(wf, /DEMO_CLOCK: \$\{\{ matrix\.demo_clock \}\}/);
-  assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist\/index\.cjs > "\$DEMO_LOG"/);
+  assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="\$HOLD_FILE" PULSE_ML_AUTOSTART=0 node \$NODE_CLOCK dist\/index\.cjs > "\$DEMO_LOG"/);
   assert.match(wf, /case ",\$SCAN_PARTS," in \*,H,\*\)/);
   assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "\$SCAN_LOG"/);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
   const wf = src(".github/workflows/quant-fixes.yml");
@@ -440,10 +440,9 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
   // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
-  // This branch's: the set chip over the gamma map and the 0DTE map (#391), as CI measured it. Nothing else is let off.
-  const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, { inside?: string; by: Record<string, [number, number]> }>;
-  assert.deepEqual(Object.keys(listed), ["gamma", "charts", "odte", "map"], "only the two cards that gained a chip row, and the sections that hold them");
-  for (const [k, r] of Object.entries(listed)) for (const [w, [lo, hi]] of Object.entries(r.by)) assert.ok(lo > 30 && hi < 65 && hi - lo <= 11, `${k} at ${w}px: a floor and a ceiling about 5 px either side of the measured change`);
+  // Empty again: #391 is on main, so both builds draw its set chips and nothing is let off.
+  const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, unknown>;
+  assert.deepEqual(listed, {}, "no part of the Trade Desk is let off");
   // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const said: string[] = [];
@@ -494,6 +493,27 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
       assert.ok(run(-10, [30], [], key).diffs.length > 0, `${key}: a shorter card is not the chip's doing`);
     }
   }
+  // The Models header strip in fewer words (R-M7): the view may shrink by what the strip did, whatever that is on the day,
+  // and only while the base build still has the method stamp and no button; the button itself is held to its measured room.
+  {
+    const run = (o: { view: number; strip: number; walk?: number; baseWalk?: number | null; method?: boolean }) => {
+      const mk = (head: boolean) => (an: string[][]) => { let off = 0; return Object.fromEntries(an.map(([k]) => { const height = 900 + (head && k === "view" ? o.view : 0), top = off + (head && k !== "copy" && k !== "bar" ? o.walk ?? 83.63 : 0); off += height + 20;
+        return [k, { top, left: 0, width: 366, height, ...(k === "bar" ? { walk: head ? o.walk ?? 83.63 : o.baseWalk ?? null } : {}), ...(k === "view" ? { strip: { height: head ? 200 + o.strip : 200, method: head ? !!o.method : true, price: true } } : {}) }]; })); };
+      return new Function("H", "B", `${scan.slice(scan.indexOf("const chipRoom ="), w5c)}${scan.slice(w5a, w5b)}${scan.slice(w5c, w5d)}\nreturn w5Compare(H(W5_ANCHORS), B(W5_ANCHORS), 390);`)(mk(true), mk(false));
+    };
+    for (const d of [-156, -140.87, -56]) assert.deepEqual([run({ view: d, strip: d }).diffs, run({ view: d, strip: d }).span], [[], 0], `${d} px, all of it the strip's`);
+    for (const [n, o] of [["the view lost more than its strip", { view: -160, strip: -140 }], ["the view grew", { view: 20, strip: 20 }], ["the stamp is still there", { view: -56, strip: -56, method: true }], ["the button is taller than measured", { view: -56, strip: -56, walk: 90 }], ["the base has the button", { view: -56, strip: -56, baseWalk: 83.63 }]] as const) assert.ok(run(o).diffs.length > 0, n);
+  }
+  // The outlook card open under the chart (V17): Copy for AI moves by the card and nothing else, inside the card's own bounds.
+  {
+    const a = scan.indexOf("const W3_ANCHORS = ["), b = scan.indexOf("];", a) + 2, c = scan.indexOf("const W3_OUTLOOK ="), d = scan.indexOf("\n}\n", c) + 2;
+    const run = (h: number, o: { extra?: number; baseFolded?: boolean } = {}) => {
+      const mk = (card: number, folded: boolean, extra: number) => { const m: Record<string, unknown> = {}; let off = 0; for (const [k] of new Function(`${scan.slice(a, b)} return W3_ANCHORS;`)() as string[][]) { m[k] = { top: off, left: 0, width: 366, height: 100 }; off += 120; if (k === "chart") { m.__outlook = { folded, top: off, height: card }; off += card + 20 + extra; } } return m; };
+      return new Function("console", "H", "B", `${scan.slice(c, d)}\n${scan.slice(a, b)}\nreturn w3Compare(H, B, 1024);`)({ log() {} }, mk(h, false, o.extra ?? 0), mk(39, o.baseFolded ?? true, 0)) as string[];
+    };
+    assert.deepEqual(run(433), []);
+    for (const [n, x] of [["taller than measured", run(460)], ["something else under it", run(433, { extra: 12 })], ["the base has it open too", run(433, { baseFolded: false })]] as const) assert.ok(x.length > 0, n);
+  }
   // Part W7 (Heatseeker): the same allowance for the header's chip alone, and it ends once both builds hold it.
   {
     const a = scan.indexOf("const W7_ANCHORS = ["), b = scan.indexOf("const w7Rows", a), c = scan.indexOf("const w7Notes ="), d = scan.indexOf("\nasync function w7Copy", c);
@@ -540,10 +560,10 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
 // been warmed. Its first Models page had no pre-market read yet, so the Opening re-read card was 48 px shorter.
 test("a base-versus-head shard starts both sample servers together and warms both the same way", () => {
   const wf = src(".github/workflows/quant-fixes.yml");
-  const head = wf.indexOf('node dist/index.cjs > "$DEMO_LOG"'), baseStart = wf.indexOf("PORT=5074"), t0 = wf.indexOf("SERVER_T0=$(date +%s)");
+  const head = wf.indexOf('node $NODE_CLOCK dist/index.cjs > "$DEMO_LOG"'), baseStart = wf.indexOf("PORT=5074"), t0 = wf.indexOf("SERVER_T0=$(date +%s)");
   assert.ok(head > 0 && head < baseStart && baseStart < t0, "the base server starts beside the head's, before the shared start time is taken");
   assert.equal(wf.split("PORT=5074").length, 2, "started once");
-  assert.match(wf, /PORT=5074 HOST=127\.0\.0\.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK"/, "on the same clock setting");
+  assert.match(wf, /PORT=5074 HOST=127\.0\.0\.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="\$HOLD_FILE" PULSE_ML_AUTOSTART=0 node \$NODE_CLOCK dist/, "on the same clock setting");
   assert.equal(wf.split('for pth in "${WARM_PATHS[@]}"').length, 3, "one list of routes, read on both servers");
   assert.match(wf, /WARM_PATHS=\([^)]*\/api\/models\/opening-read/);
   assert.match(wf, /curl -s -o \/dev\/null -m 60 "\$BASE_DEMO_URL\$pth"/);

@@ -507,9 +507,8 @@ export default function OdteContractChart({
               <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 <span>Volume by side</span>
                 {stats && stats.totalBuy + stats.totalSell === 0 && meta.volume != null && meta.volume > 0 && (
-                  <span className="text-[11px] text-amber-400/80 normal-case tracking-normal" data-testid="text-no-new-prints">
-                    no new prints since tracking began · session total {meta.volume.toLocaleString()}
-                    {meta.lastTradeTime ? ` · last trade ${fmtTradeTime(meta.lastTradeTime)}` : ""}
+                  <span className="text-[11px] text-amber-400/80 normal-case tracking-normal" title="No new prints since tracking began" data-testid="text-no-new-prints">
+                    no new prints · session total {meta.volume.toLocaleString()}
                   </span>
                 )}
               </div>
@@ -649,7 +648,7 @@ function DetailsPane({
         <DetailRow label="Expiry" value={meta.expiry ? fullDate(meta.expiry) : "—"} />
         {/* A stored contract carries no underlying price and no single trade: rows with nothing to show are left out
             (owner review, Dec 20, 2026, R-C15: the pane was a wall of dashes). */}
-        {(!stored || Number.isFinite(meta.spot)) && <DetailRow label="Spot" value={Number.isFinite(meta.spot) ? `$${meta.spot.toFixed(2)}` : "—"} />}
+        {(!stored || Number.isFinite(meta.spot)) && <DetailRow label="Price" value={Number.isFinite(meta.spot) ? `$${meta.spot.toFixed(2)}` : "—"} />}
         {(!stored || Number.isFinite(moneyness)) && <DetailRow
           label="Moneyness"
           value={Number.isFinite(moneyness) ? `${itm ? "ITM" : "OTM"} ${Math.abs(moneyness).toFixed(1)}` : "—"}

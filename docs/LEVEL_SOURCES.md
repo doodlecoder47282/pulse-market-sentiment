@@ -63,6 +63,7 @@ Labels are in `shared/levelPlainName.ts` (`LEVEL_SETS`). The chip beside a group
 | Month set, 3-month set | SPY's expiries within 45 and 100 days, by the model's own count; the S&P 500 view converts the strikes to index points | With each build of the model | `/api/models` |
 | View set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
 | Picked-horizon set | Every expiry inside the horizon picked on the card | When picked | `/api/level-horizons` |
+| Picked-expiry set | The one expiry picked on the card, every strike read | When picked; an expiry past the first read is asked for on request and held 15 minutes | `/api/level-book?expiry=` (`server/levelHorizons.ts` `pickedExpiry`) |
 | Column sets | The expiries in each column's heading (chain audit) | On every read | `/api/chain-audit` |
 | Off-exchange sample | Sampled off-exchange trades, last 30 days | Added to on each quote read | `/api/offexchange/levels` |
 
@@ -95,13 +96,16 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Chart, Level banner | Call wall, Put wall, Turning point, Max pain, Expiry max pain | 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain`, `max-pain-expiry` |
 | Chart, Lines on the chart | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Chart, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
+| Chart, Option levels for a picked expiry | Call wall, Turning point, Put wall | Picked-expiry set | `call-side-above`, `net-zero`, `put-side-below` |
 | Chart, Pivots and stacked levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Chart, Pivots and stacked levels, tier | Stacked level, Key level | 45-day set | `stacked-readings`, `paired-readings` |
 | Chart, Gamma map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Chart, The read for one ticker | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Chart, Priced range | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Heatseeker, Map header | Calming above, Turning point, Swing below | Single-expiry set | `map-calming-above`, `net-zero`, `map-swing-below` |
+| Heatseeker, Greek heatmap, strike rows | Calming above, Turning point, Swing below | Single-expiry set | `map-calming-above`, `net-zero`, `map-swing-below` |
 | Heatseeker, Killbox | Calming above, Swing below, Turning point | 30-day set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Heatseeker, Level odds | Strongest calming strike, Strongest swing strike, Turning point, Close magnet | Session set | `strongest-calming`, `strongest-swing`, `net-zero`, `pin-near-price` |
 | Heatseeker, 0DTE Wiener map, level odds | Strongest calming strike, Strongest swing strike, Turning point, Close magnet | Session set | `strongest-calming`, `strongest-swing`, `net-zero`, `pin-near-price` |
 | Trade Desk, 0DTE map | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
 | Trade Desk, Gamma fields | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
@@ -111,7 +115,12 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Trade Desk, Gamma map | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Trade Desk, Daily playbook chart | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
 | Workspace, Level bands | PIN band, EXHAUST band, ACCEL band, FLIP band | Single-expiry set | `band-pin`, `band-exhaust`, `band-accel`, `band-flip` |
-| Workspace, All levels near price | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Workspace, 0DTE plan board | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Workspace, 0DTE plan board, the week | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
+| Workspace, 0DTE plan board, one expiry and its bands | Calming above, Swing below, Turning point, the four bands | Single-expiry set | `map-calming-above`, `map-swing-below`, `net-zero`, `band-*` |
+| Workspace, 0DTE plan board, off-exchange | Off-exchange level (SPY prices, off the ladder) | Off-exchange sample | `off-exchange` |
+| Workspace, Price chart, S&P 500 lines | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Workspace, Price chart, level bands | The nearest band each side | Single-expiry set | `band-*` |
 | Workspace, GEX heatmap | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Workspace, Price chart lines | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Workspace, 0DTE Greek map, saved levels | Saved pin | none: Kept prices, not read from a chain: the name says "Saved", and the card gives when they were saved. | `saved-pin` |
@@ -119,10 +128,14 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Edge Lab, Key levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Edge Lab, Gamma curve | Turning point | 45-day set | `net-zero` |
 | Outlook, Expiries | Expiry max pain | Single-expiry set | `max-pain-expiry` |
+| Outlook, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
+| Outlook, Option levels for a picked expiry | Call wall, Turning point, Put wall | Picked-expiry set | `call-side-above`, `net-zero`, `put-side-below` |
 | Alerts, Level alerts | Ceiling, Floor, Turning point, Close magnet, Strongest calming strike, Strongest swing strike | none: The picker names the levels and prints no number; a sent alert carries its own time. | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price`, `strongest-calming`, `strongest-swing` |
 
 Outlook's nearest levels (resistance, pivot, support, prior-day high and low) come from past daily bars, not options. They
 keep their own names and are never called floor or ceiling.
+Its prior-quarter and prior-year high, low, close and pivot (`shared/longBarLevels.ts`) are the same kind: from whole
+daily bars only, listed in Details, not in the saved weekly record.
 
 ### Labelled, not forced to agree
 
@@ -166,12 +179,14 @@ Regime levels can change.
 ## The one source: the level book
 
 - `shared/levelBook.ts`: the shared type (`LevelBook`, `LevelBookSet`, `BookLevel`: value, name, basis, set, the time
-  the set was taken), the chip's words (`levelSetChip`), the near-price list (`levelsNearPrice`) and the agreement
+  the set was taken), the chip's words (`levelSetChip`) and the agreement
   check (`levelConflicts`). Pure; it computes no level.
 - `server/levelBook.ts`, `GET /api/level-book?symbol=`: gathers each set through the tab's own function or route
   handler, so the book and a tab cannot hold two numbers for one level. A set that cannot be read is "not read"
   with the reason.
 - `client/src/components/levels/LevelSetChip.tsx`: the one chip.
+- `shared/planBoard.ts` (the 0DTE plan board's ladder) and `shared/bookLines.ts` (the S&P 500 chart's lines and the level
+  bands on any chart) read the book and change no number. SPY's off-exchange prices stay SPY's; nothing is converted.
 
 No formula was changed. No confirmed formula defect was found: every reported pair is a different set, a different
 read time or a different calculation under a shared word.

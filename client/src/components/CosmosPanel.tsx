@@ -742,7 +742,7 @@ function OutlookPanel() {
   const medCount = active ? active.events.filter((e) => e.severity === "medium").length : "—";
 
   return (
-    <Card className="cm-card" data-testid="cosmos-outlook-panel" data-state={active ? "ok" : "loading"} aria-busy={!active} style={{ borderColor: biasColor, borderWidth: 1, borderStyle: "solid", boxShadow: `0 0 24px ${biasColor}22` }}>
+    <Card className="cm-card" data-testid="cosmos-outlook-panel" data-state={active ? "ok" : isLoading ? "loading" : "not_read"} aria-busy={!active && isLoading} style={{ borderColor: biasColor, borderWidth: 1, borderStyle: "solid", boxShadow: `0 0 24px ${biasColor}22` }}>
       <CardContent className="p-0">
         {/* Header bar */}
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap" style={{ borderColor: BORDER_COL, background: BG3 }}>

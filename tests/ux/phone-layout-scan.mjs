@@ -214,6 +214,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
+import { clockBrowser, clockWords } from "../../.github/ci/run-clock.mjs";
 import { chartPicture } from "./chart-picture.mjs";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
@@ -224,8 +225,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2,O,S").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -256,7 +257,8 @@ const FLOW_SAMPLE = {
   ],
 };
 
-const b = await chromium.launch();
+const b = clockBrowser(await chromium.launch());
+console.log(`run clock: ${clockWords()}`);
 let failed = false;
 // Every page of every part: an exception the page did not catch, and a console error that carries one (the app's error
 // boundary logs what it caught, with the component stack), go to the log with their stacks, once each. And when a
@@ -991,7 +993,7 @@ if (PARTS.has("C")) try {
     if (!tag && vp.width === 390) {
       // The copied text holds every card on screen, with its Details, and nothing claims the desk called an AI.
       const t = r.copied || "";
-      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
+      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-odds": "## Level odds", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
       const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
       const missing = shownIds.filter((id) => !t.includes(ids[id]));
       const c = r.copy || {};
@@ -2323,6 +2325,7 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
       const ok = r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && r.hasDetails >= 1 && r.overflowX <= 0 && stateOk && chartOk && !/\b(buy|sell|take|will)\b/i.test(r.text);
       readRows[`${width}-${state}`] = { ...r, chartText: undefined, fx: r.fx ? { state: r.fx.state, fixture: r.fx.fixture } : null };
       console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${r.words} words (headroom ${CARD_WORD_BUDGET - r.words}), ${r.tokens} tokens, card state ${r.state}${r.mark ? ` mark ${r.mark}` : ""}${want ? ` (want ${want})` : ""}, in charge ${r.inCharge}, chart ceiling ${fmt ?? "n/a"} ${ceiling == null ? "" : chartOk ? "drawn" : "NOT drawn"}, Details open ${r.detailsOpen}, overflowX ${r.overflowX}`);
+      if (!chartOk) console.log(`  the chart names: ${(r.chartText ?? "no chart").slice(0, 700)}`);
       console.log(`  ${r.text.slice(0, 400)}`);
       if (!ok) failed = true;
       if (r.copy) {
@@ -5102,11 +5105,21 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const pb = ovJudge(m, { wantMarkers: 6 });
     if (!drawn) pb.push("overlays not drawn");
     const tg = await ovToggles(p, pc);
-    if (tg.length !== 3 || !tg.every((x) => x.h >= floor && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // Four switches here: the Chart tab's three and the Workspace's level bands. Each says its state; one that is off says "off".
+    const stateOk = (x) => (x.pressed === "true" ? ["drawn", "none", "not_read", "too_few", "not_applicable", "reading", "not_scanned"].includes(x.state) : x.pressed === "false" && x.state === "off");
+    if (tg.map((x) => x.key).join(",") !== "flow,finra,schwab,bands" || !tg.every((x) => x.h >= floor && stateOk(x) && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // The bands' switch works: on, it settles on drawn, or on none or not read with its reason; then off again.
+    const bandsSel = `${pc} [data-testid="overlay-toggle-bands"]`;
+    await p.locator(bandsSel).first().click().catch(() => pb.push("the bands switch could not be clicked"));
+    await p.waitForFunction((s) => /^(drawn|none|not_read)$/.test(document.querySelector(s)?.getAttribute("data-state") || ""), bandsSel, { timeout: 30000 }).catch(() => {});
+    const bandsOn = (await ovToggles(p, pc)).find((x) => x.key === "bands");
+    if (!bandsOn || bandsOn.pressed !== "true" || !/^(drawn|none|not_read)$/.test(bandsOn.state || "")) pb.push(`bands switched on ${JSON.stringify(bandsOn)}`);
+    await p.locator(bandsSel).first().click().catch(() => {});
+    await p.waitForTimeout(500);
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 
@@ -5280,6 +5293,9 @@ function w3Measure(anchors) {
   // The overlay switches over the chart (not a section): their height, so a renamed switch that wraps differently is told
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
+  // The outlook card (V17): folded to one row on a base build from before it was opened under the chart, the card itself on head.
+  const oc = document.querySelector('[data-testid="card-ticker-outlook"]'), of = document.querySelector('[data-testid="quick-details-chart-older-outlook"]'), ob = (of ?? oc)?.getBoundingClientRect();
+  boxes.__outlook = ob ? { folded: !!of, top: Math.round(ob.top + scrollY), height: Math.round(ob.height) } : null;
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
   // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
   const gb = document.querySelector('[data-testid="gamma-context-banner"]');
@@ -5373,6 +5389,10 @@ function cmpDiagPrint(label, b, h) {
   for (const line of all.slice(0, 20)) console.log(`    span ${line.slice(0, 200)}`);
 }
 
+// The outlook card's height with Details closed, least and most, by width: measured at the scan's own column widths
+// (340, 697 and 1,130 px) as 545 or 573 (the call on one line or two), 433 and 469 px, about 10 px either way. The same
+// harness gave the card before its words were cut 582, 456 and 493 px, which is what run 52312997055 measured there.
+const W3_OUTLOOK = { 390: [535, 584], 1024: [423, 444], 1920: [459, 480] };
 function w3Compare(h, bs, width) {
   const diffs = [];
   let ph = null, pb = null, pk = null;
@@ -5412,7 +5432,17 @@ function w3Compare(h, bs, width) {
         followsSame = onlyHead && Math.abs(moved - grew) <= 3 && Math.abs(under) <= 3;
         console.log(`  One ticker card at ${width}px: Net premium moved ${moved} px, the strip, steps and volume areas grew ${grew.toFixed(1)} px, distance under the last part changed ${under} px`);
       }
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // The outlook card stands open under the chart (V3, V17): it was one folded row. Copy for AI, the next part, may move
+      // down by the card's height less that row's, and by nothing else: the card starts where the row did, the space under
+      // it is the row's (3 px each), and the card is no taller than W3_OUTLOOK for the width. Once both builds have the card
+      // open, or both have it folded, nothing is allowed here.
+      const oh = h.__outlook, ob = bs.__outlook;
+      const outlookOpen = k === "copy" && pk === "chart" && !!oh && !!ob && ob.folded && !oh.folded
+        && Math.abs((oh.top - (ph.top + ph.height)) - (ob.top - (pb.top + pb.height))) <= 3
+        && Math.abs((x.top - (oh.top + oh.height)) - (y.top - (ob.top + ob.height))) <= 3
+        && oh.height >= W3_OUTLOOK[width][0] && oh.height <= W3_OUTLOOK[width][1];
+      if (k === "copy" && oh && ob && ob.folded && !oh.folded) console.log(`  outlook card at ${width}px: ${oh.height} px open (bounds ${W3_OUTLOOK[width].join(" to ")}), the folded row was ${ob.height} px; Copy for AI moved ${gh - gb} px${outlookOpen ? ", which is the card" : ""}`);
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly && !followsSame && !outlookOpen) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }
@@ -5640,6 +5670,36 @@ if (PARTS.has("W3")) for (const width of [390, 1440]) {
       if (/\b(buy|sell|take|will|target|bias)(s|ing|ed)?\b/i.test(m.text)) bad.push(`${name}: a banned word`);
       said.push(`${name} ${n} words`);
       await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png` }).catch(() => {});
+    }
+    // One expiry the reader picks (R-C23): the second date listed, its levels drawn under its own chip or said not read;
+    // and the outlook card around it: the face inside the word budget with Details closed, nothing past its edge.
+    {
+      const sel = p.locator('[data-testid="level-horizons-expiry"]').first();
+      const dates = await sel.locator("option").evaluateAll((os) => os.map((x) => x.value).filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v))).catch(() => []);
+      if (!dates.length) bad.push("expiry picker: no date listed");
+      else {
+        const day = dates[Math.min(1, dates.length - 1)];
+        await sel.selectOption(day);
+        const up = await p.locator(`[data-testid="level-horizons"][data-expiry="${day}"][data-state="ok"] [data-testid="level-horizons-tiles"], [data-testid="level-horizons"][data-expiry="${day}"] [data-testid="level-horizons-not-read"]`).first().waitFor({ state: "visible", timeout: 30000 }).then(() => true, () => false);
+        const box = await sel.boundingBox();
+        if (!up) bad.push(`expiry picker: ${day} not drawn`);
+        if (width < 1024 && box && box.height < 44) bad.push(`expiry picker ${Math.round(box.height)} px tall`);
+        const c = await p.evaluate(() => {
+          const el = document.querySelector('[data-testid="card-ticker-outlook"]'); if (!el) return null;
+          const lv = el.querySelector('[data-testid="level-horizons"]'), r = el.getBoundingClientRect(), words = [], out = [];
+          const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.textContent.trim() || e.closest("details:not([open]), [data-word-budget='data'], option")) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.left < r.left - 1)) out.push(n.textContent.trim().slice(0, 40)); words.push(n.textContent.trim()); }
+          // The levels block counts too (its tiles, switches and chip), with the date the picker shows.
+          const pick = lv?.querySelector("select"); if (pick) words.push(pick.selectedOptions[0]?.textContent.trim() || "");
+          return { face: words.join(" "), out, call: el.getAttribute("data-call"), bar: !!el.querySelector('[data-testid="outlook-range-bar"]') };
+        });
+        if (!c) bad.push("outlook card: not drawn"); else {
+          if (wordCount(c.face) > CARD_WORD_BUDGET) bad.push(`outlook card: ${wordCount(c.face)} words over ${CARD_WORD_BUDGET}: ${c.face.slice(0, 260)}`);
+          if (c.out.length) bad.push(`outlook card: text outside it: ${c.out.slice(0, 3).join(" | ")}`);
+          said.push(`outlook ${wordCount(c.face)} words, call ${c.call}, bar ${c.bar ? "drawn" : "not read"}`);
+        }
+        await p.locator('[data-testid="card-ticker-outlook"]').first().screenshot({ path: `${OUT}/35-chart-views-${width}-outlook-card.png` }).catch(() => {});
+      }
     }
     const strip = await p.evaluate(() => { const t = [...document.querySelectorAll('[data-testid="chart-coverage"] button')].map((x) => Math.round(x.getBoundingClientRect().top)); return { chips: t.length, rows: new Set(t).size }; });
     if (strip.chips !== 6 || strip.rows > 2) bad.push(`coverage strip: ${strip.chips} chips in ${strip.rows} rows`);
@@ -5991,6 +6051,8 @@ function w5Measure(anchors) {
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
     // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
     // fold may take off the view is what the base build drew under that top, measured on the base build itself.
+    // The model's header strip by itself, and whether it still holds the method stamp and the source line that R-M7 took off it.
+    if (k === "view") { const s = el.querySelector('[data-testid="text-model-label"]')?.closest(".border-b"); boxes[k].strip = s ? { height: c(s.getBoundingClientRect().height), method: /DATA: PULSE/.test(s.textContent), price: /(SPOT|Price)\s*[\d,]+/.test(s.textContent) } : null; }
     if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => { const x = el.querySelector(`[data-testid="${t}"]`); return x && !x.parentElement.closest('[data-testid="models-board-top"]') ? x.getBoundingClientRect().height : 0; }); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
       // The chart's notes, folded under "How to read this chart" in that top: the legend's height, its path lines, and the
       // notes it holds (in the page whether or not the fold is open).
@@ -6006,6 +6068,8 @@ function w5Measure(anchors) {
       boxes[k].legendPaths = lg ? Array.from(lg.children).filter((x) => x.matches("div.flex")).length : 0;
       boxes[k].notesFolded = !!lg?.querySelector('[data-testid="batcave-chart-how"]:not([open])');
       boxes[k].notes = Array.from(lg?.querySelectorAll('p[data-testid$="-note"]:not([data-testid="batcave-chart-price-note"])') ?? []).map((x) => x.getAttribute("data-testid")).sort(); }
+    // The button to the random-walk map (R-M12) under the control bar: the room it takes, from the bar's bottom to its own.
+    if (k === "bar") { const wl = document.querySelector('[data-testid="models-open-walk-map"]')?.getBoundingClientRect(); boxes[k].walk = wl ? c(wl.bottom - r.bottom) : null; }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
@@ -6054,10 +6118,18 @@ const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 // The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
 // 161604786184), half a pixel either way. A base that has the card too takes nothing out.
 const W5_WEEKLY = { 390: 221.5, 1024: 183.85, 1920: 207.85 };
+// The Models words and the map button (R-M7, R-M12), against a base build without the button: the button's room as CI
+// measured it (run 52312997055, job 161790633088: 83.63 / 48.54 / 60.55 px), half a line either way. What the shorter
+// header strip took off the model view has no number of its own: the base strip's method stamp is one to two lines longer
+// until the day's open interest is posted ("today's posting may not be in yet": -156 / -83 / -85.75 px at 9:21 AM, -140.87
+// and -56 px at noon), so the view may shrink by exactly what the strip did, measured on both pages, and by nothing else.
+// A base that has the button allows neither.
+const W5_WALK = { 390: [82, 85.5], 1024: [47, 50], 1920: [59, 62] };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
   let ph = null, pb = null;
+  const walkNew = h.bar?.walk != null && bs.bar?.walk == null, walk = walkNew ? h.bar.walk : 0;
   const px = (v) => Math.round(Math.abs(v));
   const f = (v) => Math.round(v * 100) / 100;
   for (const [k, , structural, headOnly] of W5_ANCHORS) {
@@ -6070,7 +6142,8 @@ function w5Compare(h, bs, width = 1024) {
     if (dl > 0 || dw > 0) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
     if (structural) { const dh = px(x.height - y.height); max = Math.max(max, dh); if (dh > 0) diffs.push(`${k}: height ${y.height} before, ${x.height} now`); }
     if (ph && pb) {
-      const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
+      // The button stands between the control bar and the next section, and is named by itself under `parts`.
+      const gh = x.top - (ph.top + ph.height) - (ph === h.bar ? walk : 0), gb = y.top - (pb.top + pb.height);
       const dg = px(gh - gb);
       max = Math.max(max, dg);
       if (dg > 0) diffs.push(`${k}: gap to the section before ${f(gb)} before, ${f(gh)} now`);
@@ -6098,7 +6171,11 @@ function w5Compare(h, bs, width = 1024) {
   // only with every path line still on the face, every note the base drew still in the fold, the chart as tall as before and
   // the side cards and the strip each holding what they held (one line of live words allowed); anything else lost fails.
   const foldNew = !!h.view?.folded && !bs.view?.folded;
-  if (dView !== 0 && foldNew) {
+  if (walkNew) parts.push(["button to the random-walk map", walk, walk >= (W5_WALK[width] ?? [0, 0])[0] && walk <= (W5_WALK[width] ?? [0, 0])[1]]);
+  const sh = h.view?.strip, sb = bs.view?.strip;
+  const stripShorter = !!sh && !!sb && sb.method && !sh.method && sh.price && sb.price && sh.height >= 20 && dView < 0 && Math.abs(dView - (sh.height - sb.height)) < 0.5;
+  if (dView !== 0 && walkNew && !foldNew) parts.push(["model view, its header strip in fewer words", dView, stripShorter]);
+  else if (dView !== 0 && foldNew) {
     const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
     const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
     const partsKept = bs.view.chartH > 0 && Math.abs(h.view.chartH - bs.view.chartH) < 0.5 && bs.view.sideH > 0 && h.view.sideH >= bs.view.sideH - 24 && bs.view.stripH > 0 && h.view.stripH >= bs.view.stripH - 24;
@@ -6515,6 +6592,9 @@ function shareImageJudge(t, [W, H], width, extra) {
     let over = 0;
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
+    // No level's name runs past the panel's edge (owner, December 28, 2026: "Now, turning point +1 more").
+    const past = c.labels.filter((l) => c.panelRight != null && l.x + l.w > c.panelRight - 4);
+    if (past.length) bad.push(`${past.length} level name(s) past the panel: ${past.slice(0, 3).map((l) => `"${l.text}"`).join(", ")}`);
     // A clip mark never covers a path end or a band label (fourth review of #382: "ower 7,488").
     const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     for (const m of c.clipBoxes ?? []) for (const t of c.tagBoxes ?? []) if (meet(m, t)) bad.push(`clip mark "${m.text}" covers "${t.text}"`);
@@ -6898,7 +6978,7 @@ if (PARTS.has("W10")) writeFileSync(`${OUT}/41-models-horizons.json`, JSON.strin
 //   6. Add to a board: a Heatseeker card onto a Workspace board (a new one, Confluence, Flow), opened there, showing data
 //      for the board's ticker with its one line.
 // SCAN_OUT/37-customize-heatseeker-*.
-const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
+const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
 const W7_MAP = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "heat-profile", "heat-sticky"];
 // The tab's sections in reading order (the base build has no stack).
 const W7_ANCHORS = [
@@ -6907,6 +6987,7 @@ const W7_ANCHORS = [
   ["expiry", '[data-testid="heatseeker-expiry-picker"]'],
   ["header", '[data-testid="heatseeker-header"]'],
   ["grid", '[data-testid="heatseeker-grid-card"]'],
+  ["odds", '[data-testid="level-odds-card"]'],
   ["bands", '[data-testid="quick-details-heat-levels"]'],
   ["live", '[data-testid="quick-details-heat-live"]'],
   ["curves", '[data-testid="quick-details-heat-profiles"]'],
@@ -6975,18 +7056,53 @@ async function w7Open(vp, url, setup = null) {
 // (70% of the window) keeps its height when its rows get shorter, until they no longer fill it. Every other section and
 // the gaps stay strict.
 const w7Notes = [];
-function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
+// A strike row's height (Heatseeker.tsx HEAT_ROW_PX: a 24 px cell, 2 px either side, a 1 px rule), one whose level name is
+// on its own line under the strike (narrow cards), and the most one more row of controls above the grid takes.
+const W7_ROW = 29, W7_ROW_NAMED = 58, W7_GRID_HEAD = 40;
+const w7RowsAreNew = (hRows, bRows) => hRows.length > 0 && bRows.length > 0 && Math.min(...hRows.map((r) => r.h)) < Math.min(...bRows.map((r) => r.h)) - 0.5;
+// A card this tab gained (master list H4, the level odds): while the base build does not draw it, it takes exactly its own
+// height and one stack gap, and every section after it is held as if it were not there. Drawn by both: compared like any.
+const W7_NEW = new Set(["odds"]);
+function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
   const diffs = [];
   let max = 0;
   let gridDelta = 0, chipDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
+  let added = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
   for (const [k] of W7_ANCHORS) {
     const x = h[k], y = bs[k];
+    if (x && !y && W7_NEW.has(k) && ph) {
+      const grid = h.grid;
+      if (grid) { note(k, "left", grid.left, x.left); note(k, "width", grid.width, x.width); }
+      const gap = x.top - (ph.top + ph.height);
+      added = { gap, height: x.height };
+      w7Notes.push(`${k}: a new card, ${f(x.height)} px tall, ${f(gap)} px under the one before it`);
+      ph = x;
+      continue;
+    }
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    if (k === "grid") {
+    if (k === "grid" && w7RowsAreNew(hRows, bRows)) {
+      // The shorter rows (feat/heat-workspace), against a base build with the tall ones. Every row is held to its own
+      // height, not to the base's: W7_ROW, or a named row on a narrow card with its name on a line of its own. The card
+      // may differ by its scroll box as shown and by what stands above it (one more row of controls, W7_GRID_HEAD), and
+      // by nothing else. Once both builds have the short rows this branch is never entered and the strict one below holds.
+      for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
+      const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
+      const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 0 to 0.5 px at 1024 and 1920
+      // No strike the base build shows may be missing here (more are fine: a strike a level is named on is always kept).
+      // In the session the sample's price moves between the two reads and with it the ends of the strike window, so up to
+      // three may leave past either end; one missing between the strikes still shown fails, whatever the hour.
+      const no = (r) => Number(String(r.strike).replace(/\D/g, "")), kept = new Set(hRows.map((r) => r.strike)), lo = Math.min(...hRows.map(no)), hi = Math.max(...hRows.map(no));
+      const gone = bRows.filter((r) => !kept.has(r.strike)), inside = gone.filter((r) => no(r) > lo && no(r) < hi), lost = (gone.length > 3 ? gone : inside).map((r) => r.strike);
+      if (lost.length) diffs.push(`grid: ${lost.length} strike row(s) lost: ${lost.slice(0, 5).join(", ")}`);
+      if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
+      if (head < -0.5 || head > most + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${most} meant)`);
+      gridDelta = x.height - y.height;
+      w7Notes.push(`grid: rows ${W7_ROW} px (${bRows[0]?.h} before), ${hRows.length} strikes (${bRows.length} before); its box ${f(box)} px and its controls ${f(head)} px different`);
+    } else if (k === "grid") {
       // Row by row: what the chip rows may take off, and any row that differs without leave.
       let allowed = 0;
       const byStrike = new Map(bRows.map((r) => [r.strike, r]));
@@ -7010,11 +7126,13 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
       else note(k, "height", y.height, x.height);
     }
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    // The new card's own gap is the stack's, the one the section after it has in both builds.
+    if (added && !added.checked) { added.checked = true; if (pb) note("odds", "gap to the section before", y.top - (pb.top + pb.height), added.gap); }
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - spanB)) : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - (added ? added.gap + added.height : 0) - spanB)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
@@ -7077,7 +7195,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
     w7Notes.length = 0;
-    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox, now.gridBox) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     if (cmp.diffs.length) cmpDiagPrint(`W7 heatseeker at ${width}px`, cmpDiagStore.get(`w7-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
@@ -7454,18 +7572,8 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
 // log asks for this list to be emptied. Empty it in the next pull request.
-// This list: feat/one-set-of-levels-x1 (PR #391): the set-and-time chip over the SPY gamma map's levels and over the 0DTE
-// map's, each on its own row. Measured in CI on 2026-12-28 (run 52263584854, both builds). Bounds: about 5 px either way.
-//            390 px   1024 px   1920 px
-//   gamma    +54.5    +55.22    +39.85
-//   odte     +53.13   +56.96    +39.84
-//   map      +53.13   +56.96    +37.72   holds odte
-//   charts   +54.5    +55.22    +39.84   holds gamma
+// Empty: #391's set chips are on main, so both builds draw them.
 const W8_REWORDED = {
-  gamma: { why: "R-X1 chip", inside: "charts", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  charts: { why: "holds gamma", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  odte: { why: "R-X1 chip", inside: "map", by: { 390: [48, 58], 1024: [52, 62], 1920: [35, 45] } },
-  map: { why: "holds odte", by: { 390: [48, 58], 1024: [52, 62], 1920: [33, 43] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -8079,6 +8187,9 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
     await p.locator('[data-testid="batcave-chart"]').first().waitFor({ timeout: 45000 }).catch(() => {});
     await p.waitForFunction(() => !/reading…/.test(document.querySelector('[data-testid="models-opening-read"]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
   }
+  // Edge Lab's briefing is one card while it is built and nine once it is drawn, so a list read before then names cards
+  // that are gone by the second press (in the session it takes longer to build).
+  if (tab === "edgelab") await p.waitForFunction(() => document.querySelector('[data-testid="edge-briefing-panel"]') && !document.querySelector('[data-testid="briefing-skeleton"]'), null, { timeout: 60000 }).catch(() => {});
   const tb = await p.locator(`[data-testid="widgets-image-${tab}"]`).first().boundingBox().catch(() => null);
   await open();
   const items = await p.evaluate((tab) => Array.from(document.querySelectorAll(`[data-testid="widgets-image-menu-${tab}"] [data-testid^="widgets-image-item-"]`)).map((el) => {
@@ -8311,7 +8422,7 @@ for (const width of [390, 1024]) {
 // for this shard only; where it is not installed the line says so (SKIP) and the step's own check fails.
 if (PARTS.has("W9")) {
   let wk = null;
-  try { const pw = await import("playwright"); wk = await pw.webkit.launch(); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
+  try { const pw = await import("playwright"); wk = clockBrowser(await pw.webkit.launch()); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
   if (wk) {
     const width = 390, rows = [];
     for (const [tab, ids] of [["signals", ["flow-tide"]], ["chart", ["chart-price"]], ["heatseeker", ["heat-grid"]], ["models", ["models-view"]]]) {
@@ -9186,6 +9297,7 @@ if (PARTS.has("X")) {
 // in SCAN_OUT/39-wide.json; the table at the end of the log.
 const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];
 const W4_TABS = ["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const W4_FIRST = { workspace: '[data-testid="ws-panel"]', outlook: '[data-testid="outlook-header"]', chart: '[data-testid="card-ticker-outlook"]', models: '[data-testid="batcave-model-view"]' };
 const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime"]);
 const W4_SHOTS = new Set([768, 834, 1366, 2560]);
 const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
@@ -9415,10 +9527,12 @@ async function w4Strip() {
       return st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) > 0.5 && r.width >= 8 && r.height >= 8 && st.backgroundImage !== "none";
     };
     const was = box.scrollLeft;
-    box.scrollTo({ left: 0, behavior: "instant" }); await wait();
-    const atStart = fade("right");
-    box.scrollTo({ left: box.scrollWidth, behavior: "instant" }); await wait();
-    const atEnd = fade("left");
+    // The fade follows the scroll event, which a busy page can answer late: up to 2 s for it, then it is missing.
+    const until = async (side) => { for (let k = 0; k < 8; k++) { await wait(); if (fade(side)) return true; } return false; };
+    box.scrollTo({ left: 0, behavior: "instant" });
+    const atStart = await until("right");
+    box.scrollTo({ left: box.scrollWidth, behavior: "instant" });
+    const atEnd = await until("left");
     const endAt = { scrollLeft: box.scrollLeft, more: box.scrollWidth - box.clientWidth, mark: box.getAttribute("data-more") };
     box.scrollTo({ left: was, behavior: "instant" });
     fades = { atStart, atEnd };
@@ -9499,6 +9613,17 @@ async function w4Width([width, height, touch]) {
       try {
         if (view === "models-week") await p.locator('[data-testid="btn-horizon-weekly"]').first().click({ timeout: 8000 });
         else { await gotoTab(p, view); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), view, { timeout: 25000, polling: 100 }); }
+        // The Workspace asks the server for its boards first: until they come the page is still and empty, and "settled" was
+        // measured there (768 and 834 px, December 28, 2026: 0 texts, the window's own height). A board that never comes
+        // still fails below, as no width used.
+        // The same holds for the tabs whose cards come in a file of their own: Outlook was measured blank at 1440 px, and Models
+        // with 4 texts at 1280 px (run 52349306818), because a blank page is still too. Their own first card must come.
+        if (W4_FIRST[view]) {
+          const what = view === "workspace" ? "panel" : "card";
+          const t0 = Date.now(), came = await p.locator(W4_FIRST[view]).first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false);
+          log.push(`INFO wide fit ${view} at ${width}px: ${came ? `its first ${what} was drawn ${Date.now() - t0} ms after the tab opened` : `no ${what} was drawn in 25 s`}`);
+          if (!came && view !== "workspace") throw new Error(`no ${what} was drawn in 25 s`);
+        }
         await p.waitForTimeout(1500);
         await w4Settle(p);
         // Panels built when they come near the screen are brought into view once, then the page is measured from the top.
@@ -10155,6 +10280,30 @@ if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
     const m = await p.evaluate(rangeMeasure, ["outlook-chart", '[data-testid="outlook-chart-card"]']);
     rangeRows[`outlook-${width}`] = m;
     const bad = rangeBad(m, width, 1);
+    // The picture answers a finger (R-O6): a candle on the left, the range or a level on the right, and the arrow keys.
+    {
+      const plot = p.locator('[data-testid="outlook-chart"] [data-range-plot]:visible').first(), said = p.locator('[data-testid="outlook-chart"] [data-testid="range-readout"]:visible').first();
+      const r = await plot.boundingBox();
+      if (!r) bad.push("no plot to tap");
+      else {
+        const press = async (fx, fy) => { await (width < 1024 ? plot.tap({ position: { x: r.width * fx, y: r.height * fy } }) : plot.click({ position: { x: r.width * fx, y: r.height * fy } })); return [await said.getAttribute("data-kind"), (await said.textContent()) || ""]; };
+        const [k1, t1] = await press(0.1, 0.4), [k2, t2] = await press(0.72, 0.02);
+        if (k1 !== "candle" || !/^[A-Z][a-z]{2} \d{1,2}, \d{4}: opened /.test(t1)) bad.push(`a tap on a candle said ${k1}: "${t1}"`);
+        if (k2 === "none" || !/\d/.test(t2)) bad.push(`a tap on the range said ${k2}: "${t2}"`);
+        await plot.press("ArrowRight");
+        if (((await said.textContent()) || "") === t2 && k2 === "range") bad.push("the arrow key moved nothing");
+        // A row of the list, tapped after the picture was, is what the line under the picture says.
+        const row = p.locator('[data-testid="outlook-nearest"] li[data-lit]').first();
+        // A finger taps (and lets go with a second tap); a mouse is over the row first, and its click must not put it out.
+        const kind = () => said.getAttribute("data-kind"), finger = width < 1024;
+        if (finger) await row.tap(); else await row.click();
+        if ((await kind()) !== "level" || (await row.getAttribute("data-lit")) !== "1") bad.push(`a row ${finger ? "tapped" : "clicked"} after the picture was not lit`);
+        if (finger) await row.tap(); else await row.click();
+        if (((await kind()) === "level") === finger) bad.push(finger ? "a second tap did not let go of the row" : "a second click put the row out");
+        await p.locator('[data-testid="outlook-span-week"]').first().click();
+        if ((await p.locator('[data-testid="outlook-span-week"]').first().getAttribute("aria-pressed")) !== "true") bad.push("the span switch did not answer");
+      }
+    }
     // The list beside the picture names each level's set and one read time (R-O1).
     const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"]):not([data-testid="outlook-set-dropped"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
     if (m.found && (sets.chips < 1 || !/^as of \d{1,2}:\d\d [AP]M ET/.test(sets.time))) bad.push(`set chips ${sets.chips}, read time "${sets.time}"`);
@@ -10173,15 +10322,25 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
     await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
     await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
     await gotoTab(p, "chart").catch(() => {});
-    const tog = p.locator('[data-testid="quick-details-toggle-chart-older-outlook"]').first();
+    // The outlook card stands open under the chart; its range by date is in its Details.
+    const tog = p.locator('[data-testid="card-details-toggle-ticker-outlook"]').first();
     await tog.waitFor({ timeout: 30000 });
     await tog.scrollIntoViewIfNeeded().catch(() => {});
     if ((await tog.getAttribute("aria-expanded")) !== "true") await tog.click({ timeout: 8000 });
-    await p.waitForFunction(() => Number(document.querySelector('[data-testid="chart-projection"] [data-range-picture]')?.getAttribute("data-candles") || 0) > 0, null, { timeout: 45000 }).catch(() => {});
+    // The candles come with the range; the levels with the card's own option read, which can answer later. Until then the
+    // card must say so: a picture with no level and no word about it fails.
+    const quiet = [];
+    for (let k = 0, t0 = Date.now(); Date.now() - t0 < 60000; k++) {
+      const s = await p.evaluate(() => { const pic = document.querySelector('[data-testid="chart-projection"] [data-range-picture]'); return { candles: Number(pic?.getAttribute("data-candles") || 0), levels: Number(pic?.getAttribute("data-levels") || 0), drawn: !!pic, says: document.querySelector('[data-testid="chart-range-levels"]')?.textContent.trim() || "" }; });
+      if (s.drawn && !s.levels && !s.says) quiet.push(k);
+      if (s.candles > 0 && s.levels > 0) break;
+      await p.waitForTimeout(500);
+    }
     await p.waitForTimeout(1200);
     const m = await p.evaluate(rangeMeasure, ["chart-projection", '[data-testid="chart-range-by-date"]']);
     rangeRows[`chart-${width}`] = m;
     const bad = rangeBad(m, width, 2);
+    if (quiet.length) bad.push("the picture stood without levels and did not say they were being read");
     // The words around it: plain, with the last date in full; the old letter codes and method words are off the face.
     if (m.found && /\bq\d\d\b|Q50|Q25|Student|forward cone|not ML/i.test(m.cardText)) bad.push("an old code or method word on the face");
     if (m.found && !/Range by date, from (option prices|past price swings)/i.test(m.cardText)) bad.push("no plain title");
@@ -10198,5 +10357,124 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
   if (ctx) await ctx.close().catch(() => {});
 }
 if (PARTS.has("R")) writeFileSync(`${OUT}/40-range.json`, JSON.stringify(rangeRows, null, 1));
+
+// ── Part O: the open ───────────────────────────────────────────────────────
+// The main tabs at 390 px with the sample market and the page held at 9:31 AM Eastern on a trading day, a minute into
+// the session (.github/ci/run-clock.mjs), on every run. A card with little to read yet says that: it does not blame the
+// source, does not stay on "loading", draws no broken figure and does not fall over. Screenshots: SCAN_OUT/41-open-*.png.
+const OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "workspace"];
+const OPEN_BROKEN = /\bNaN\b|\bundefined\b|-?\bInfinity\b|Invalid Date|\[object Object\]/;
+const OPEN_BLAME = /could not be fetched|request failed|no answer in \d+ seconds|not connected/i;
+// The one line that says "not connected" and means it: FINRA's weekly file needs its own credentials, which the sample has none of.
+const OPEN_KNOWN = /^FINRA weekly: not connected$/;
+// What a card must say a minute into the session: where to look, and the words.
+const OPEN_SAYS = {
+  regime: [["order flow", '[data-card="order-flow"]', /warming up: [0-4] of 5 minute bars/]],
+  models: [["opening re-read", '[data-testid="models-opening-read"]', /Pre-market map[\s\S]*before 9:35 AM ET/i]],
+  chart: [["Net premium", `[data-testid="${PANEL_IDS.premium}"]`, /none added since their first read|classified \d+% of \$[\d.]+[KMB]? \(n=[\d,]+\)|Not read/]],
+};
+if (PARTS.has("O")) {
+  const { ctx, p } = await open({ width: 390, height: 844 });
+  for (const t of OPEN_TABS) {
+    const label = `at the open ${t} at 390px`;
+    try {
+      await gotoTab(p, t);
+      await p.waitForTimeout(3000);
+      const root = "main";
+      const busy = () => p.evaluate((q) => Array.from(document.querySelectorAll(`${q} [data-state="loading"]`)).filter((el) => el.getClientRects().length).map((el) => el.getAttribute("data-testid") || el.getAttribute("data-card") || el.tagName.toLowerCase()), root);
+      for (let i = 0; i < 40 && (await busy()).length; i++) await p.waitForTimeout(1000);
+      await p.waitForTimeout(2000);
+      const still = await busy();
+      const says = OPEN_SAYS[t] ?? [];
+      for (const [, sel] of says) await p.locator(sel).first().scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
+      await p.waitForTimeout(1000);
+      const m = await p.evaluate(([q, sels]) => {
+        const el = document.querySelector(q);
+        return { text: el ? String(el.innerText || "").replace(/[ \t]+/g, " ") : "", at: new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), says: sels.map((s) => document.querySelector(s)?.innerText?.replace(/\s+/g, " ").trim() ?? null) };
+      }, [root, says.map((x) => x[1])]);
+      const lines = m.text.split("\n").map((x) => x.trim()).filter(Boolean);
+      const bad = [];
+      for (const [re, what] of [[OPEN_BROKEN, "a broken figure"], [OPEN_BLAME, "a source blamed"]]) { const hit = lines.filter((x) => re.test(x) && !OPEN_KNOWN.test(x)); if (hit.length) bad.push(`${what}: ${JSON.stringify(hit.slice(0, 4))}`); }
+      if (still.length) bad.push(`still loading after 45 s: ${still.join(", ")}`);
+      const fell = await errorCards(p);
+      if (fell.length) bad.push(`error card: ${fell.join("; ")}`);
+      if (lines.length < 5) bad.push(`almost nothing on the tab (${lines.length} lines)`);
+      if (!/^9:3[1-9] AM$/.test(m.at)) bad.push(`the page's clock reads ${m.at}, not the open`);
+      says.forEach(([name, , re], i) => { if (!re.test(m.says[i] ?? "")) bad.push(`${name} says ${JSON.stringify((m.says[i] ?? "nothing: not on the tab").slice(0, 200))}, want ${re}`); });
+      if (bad.length) failed = true;
+      console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page clock ${m.at} ET, ${lines.length} lines${says.length ? `, ${says.map(([name], i) => `${name}: ${JSON.stringify((m.says[i] ?? "").slice(0, 120))}`).join("; ")}` : ""}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/41-open-${t}.png`, fullPage: true }).catch(() => {});
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+  await closeCtx(ctx);
+}
+
+// ── Part S: mid-session ────────────────────────────────────────────────────
+// Every tab at 390 and 1440 px at 12:10 PM Eastern on a trading day (.github/ci/run-clock.mjs), with every "More detail"
+// section open. The Whale Flow list holds a contract the sample server flagged today and the same kind of row from the
+// session before: that second row is a copy of the server's own, so it has the server's fields and types (its date is a
+// number; read as text it took the whole card down on December 28, 2026, and no run had a followed contract to show it).
+// An error card on any tab fails. Screenshots: SCAN_OUT/42-mid-*.png.
+const MID_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
+if (PARTS.has("S")) {
+  const etDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const FOLLOWS = "/api/flow/followups";
+  // The server's scan flags its first contracts within a minute or two of starting.
+  let own = null;
+  for (let i = 0; i < 60 && !own; i++) {
+    const j = await fetch(`${base}${FOLLOWS}?status=ACTIVE`).then((r) => r.json()).catch(() => null);
+    own = (j?.positions ?? []).find((x) => Number.isFinite(x?.entry?.detectedAt) && etDay(x.entry.detectedAt) === day) ?? null;
+    if (!own) await new Promise((r) => setTimeout(r, 3000));
+  }
+  let before = Date.now() - 86_400_000;
+  while (!isRegularSessionOpen(before)) before -= 86_400_000;
+  const older = own ? { ...own, id: `${own.id ?? own.occ}-earlier`, strike: own.strike + 5, occ: String(own.occ).replace(/\d{8}$/, (n) => String(Number(n) + 5000).padStart(8, "0")), entry: { ...own.entry, detectedAt: before } } : null;
+  if (!own) { failed = true; console.log("FAIL mid-session: the sample server followed no contract flagged today within 3 minutes"); }
+  for (const width of [390, 1440]) {
+    const ctx = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+    if (own) await guardRoute(ctx, (u) => u.pathname === FOLLOWS && u.searchParams.get("status") === "ACTIVE", async (route) => {
+      const r = await route.fetch(), j = await r.json();
+      const rest = (j.positions ?? []).filter((x) => x.occ !== own.occ && x.occ !== older.occ);
+      await route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify({ ...j, positions: [own, older, ...rest] }) });
+    });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    for (const t of MID_TABS) {
+      const label = `mid-session ${t} at ${width}px`;
+      try {
+        await gotoTab(p, t);
+        await p.waitForTimeout(2500);
+        let opened = 0;
+        for (let i = 0; i < 3; i++) {
+          const n = await p.evaluate(() => { const l = Array.from(document.querySelectorAll('main [data-testid^="quick-details-toggle-"][aria-expanded="false"]')).filter((el) => el.getClientRects().length); l.forEach((el) => el.click()); return l.length; });
+          opened += n;
+          if (!n) break;
+          await p.waitForTimeout(1500);
+        }
+        await p.waitForTimeout(2500);
+        const bad = [];
+        let list = "";
+        if (t === "signals" && own) {
+          const key = (x) => `${x.symbol}-${x.type}-${x.strike}-${x.expiration}`;
+          await p.locator('[data-testid="look-list"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+          await p.evaluate(() => { const more = Array.from(document.querySelectorAll('[data-testid="look-list"] ~ button, [data-testid="look-list"] + * button')).find((x) => /show all/i.test(x.textContent || "")); more?.click(); });
+          await p.waitForTimeout(500);
+          const rows = await p.evaluate((ks) => ks.map((k) => { const el = document.querySelector(`[data-testid="look-row"][data-key="${k}"]`); return el ? el.querySelector('[data-testid="look-why"]')?.textContent ?? "" : null; }), [key(own), key(older)]);
+          list = `, followed since today: ${JSON.stringify(rows[0])}, since ${etDay(before)}: ${JSON.stringify(rows[1])}`;
+          if (rows[0] == null) bad.push("the contract followed since today is not listed");
+          if (!/flagged [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(rows[1] ?? "")) bad.push("the contract from an earlier day is not listed with its date");
+        }
+        const fell = await errorCards(p);
+        if (fell.length) bad.push(`error card: ${fell.join("; ")}`);
+        if (bad.length) failed = true;
+        console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${opened} sections opened, error cards ${fell.length}${list}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+        if (t === "signals") await p.screenshot({ path: `${OUT}/42-mid-${t}-${width}.png`, fullPage: true }).catch(() => {});
+      } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+    await closeCtx(ctx);
+  }
+}
 await b.close();
 process.exit(failed ? 1 : 0);

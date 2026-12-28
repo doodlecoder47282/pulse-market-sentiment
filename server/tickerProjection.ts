@@ -22,11 +22,10 @@
 // HONEST: a volatility cone, not a trained model; band coverage is untested.
 
 import { getPriceHistory, getOptionChain } from "./schwab";
-import { contractYears } from "./chainClock";
 import { UpstreamUnavailableError } from "@shared/unavailable";
 import { etDate, isTradingDay, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { dailyBarEtDate } from "../shared/macroCalendar";
-import { atmIvTermFromChain, coneBandsFromVariance, totalVarianceAt, type AtmIvPoint } from "./tickerConeMath";
+import { atmTermAt, coneBandsFromVariance, varianceToClose, type AtmIvPoint } from "./tickerConeMath";
 
 export type ProjectionBand = {
   day: number;        // 1..N forward sessions
@@ -134,6 +133,7 @@ export async function buildTickerProjection(
   let term: AtmIvPoint[] = [];
   let spot: number | null = null;
   let asOfTs: number | null = null;
+  let pricedAtMs = nowMs; // the instant the volatility and the times to the closes are both measured from
   let stale = false, lastSession = false;
   try {
     const chain = await getOptionChain(wireSym, horizonDays + 35, { coverage: "atm" });
@@ -143,7 +143,7 @@ export async function buildTickerProjection(
         spot = last;
         asOfTs = chain.asOfMs;
         stale = chain.stale === true; lastSession = chain.lastSession === true;
-        term = atmIvTermFromChain(chain, last, (k, c) => contractYears(k, c, nowMs));
+        ({ term, pricedAtMs } = atmTermAt(chain, last, nowMs));
       }
     }
   } catch { /* falls back below */ }
@@ -171,7 +171,7 @@ export async function buildTickerProjection(
   const S = spot as number;
   const YEAR_MS = 365 * 86_400_000;
   const variance = (n: number): number => {
-    if (sigmaSource === "atm_iv_term") return totalVarianceAt(term, Math.max(0, closes[n - 1] - nowMs) / YEAR_MS) ?? 0;
+    if (sigmaSource === "atm_iv_term") return varianceToClose(term, closes[n - 1], pricedAtMs);
     return (realizedDaily as number) ** 2 * n;
   };
 
@@ -184,7 +184,7 @@ export async function buildTickerProjection(
   const past = pastRead.bars.filter((b) => [b.o, b.h, b.l, b.c].every((x) => Number.isFinite(x)) && b.h >= b.l).slice(-PAST_BARS)
     .map((b) => ({ date: dailyBarEtDate(b.t, etDate), open: b.o, high: b.h, low: b.l, close: b.c }));
   const wN = variance(nSess);
-  const TN = Math.max(1e-9, (closes[nSess - 1] - nowMs) / YEAR_MS);
+  const TN = Math.max(1e-9, (closes[nSess - 1] - pricedAtMs) / YEAR_MS);
   const sigmaDaily = Math.sqrt(wN / nSess);
   const sigmaAnnualizedPct = (sigmaSource === "atm_iv_term" ? Math.sqrt(wN / TN) : (realizedDaily as number) * Math.sqrt(252)) * 100;
 

@@ -366,7 +366,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs">
           <div className="flex flex-col items-end">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Spot</span>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Price</span>
             <span className="font-mono text-sm font-bold tabular-nums">{data.spot.toFixed(2)}</span>
           </div>
           <div className="flex flex-col items-end">
@@ -464,7 +464,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">Spot</span>
+            <span className="text-muted-foreground">Price</span>
             <span className="font-mono text-lg font-bold tabular-nums">{data.spot.toFixed(2)}</span>
             <Button
               size="sm"

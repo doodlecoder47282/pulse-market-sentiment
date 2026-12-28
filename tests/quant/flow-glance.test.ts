@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { contractAlerts, heavyStrikes, mergeAlerts, strikeOnly, alertKey, type FlowAlert } from "../../shared/flowAlerts.ts";
 import { barLine, glanceFlow, glanceLine, GLANCE_NOTES } from "../../shared/flowChart.ts";
 import { flowFeedState } from "../../shared/flowFeed.ts";
-import { gateFace, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, whyText, worthALook, type LookCluster, type LookFollow, type LookWhale } from "../../shared/worthALook.ts";
+import { flagDay, gateFace, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, whyText, worthALook, type LookCluster, type LookFollow, type LookWhale } from "../../shared/worthALook.ts";
 import { barDay, gateShort, levelDistance } from "../../shared/activeFlow.ts";
 import { LONG_FACE_NOTE } from "../../shared/longFlow.ts";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar.ts";
@@ -104,4 +104,20 @@ test("the new card is registered, on Signals, with a Copy image source", () => {
   assert.match(src("client/src/pages/dashboard.tsx"), /defaults=\{\["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"\]\}/);
   assert.match(src("client/src/workspace/registry.tsx"), /"flow-long-dated": panel\(/);
   assert.match(src("client/src/components/panels/LongDatedPanel.tsx"), /panelKey="flow-long-dated"/);
+});
+
+test("a followed contract's flag time reads as the server sends it (epoch ms), and a missing one never throws", () => {
+  const ms = Date.parse("2026-12-24T16:00:00Z"), at = (detectedAt: number | string | null | undefined): LookFollow => ({ ...follow(630, "2026-12-24"), entry: { mark: 2, premium: 3e6, detectedAt: detectedAt as number } });
+  assert.deepEqual(worthALook([], [], [at(ms)], "2026-12-28").map(whyText), [["flagged Dec 24, 2026"]]);
+  assert.deepEqual(worthALook([whale(630, 9e6)], [], [at(ms)], "2026-12-28")[0].why, ["large", "followed"]);
+  assert.deepEqual(worthALook([whale(630, 9e6)], [], [at(Date.parse("2026-12-28T16:00:00Z"))], "2026-12-28")[0].why, ["large"]);
+  // 8:30 PM New York is already the next day in UTC.
+  assert.equal(flagDay(Date.parse("2026-12-25T01:30:00Z")), "2026-12-24");
+  for (const bad of [undefined, null, "", "bad", NaN, Infinity, 9e15, 0]) {
+    assert.equal(flagDay(bad), null);
+    assert.deepEqual(worthALook([], [], [at(bad)], "2026-12-28").map(whyText), [["flag date not read"]]);
+  }
+  assert.doesNotMatch(src("client/src/components/WhaleFlowPanel.tsx"), /Date\.parse\([^)]*detectedAt/, "the card reads the time through flagMs only");
+  // The type the server keeps the time in: if it changes, this list has to change with it.
+  assert.match(src("server/whaleFollowThrough.ts"), /openInterest: number;\n\s+detectedAt: number;/);
 });

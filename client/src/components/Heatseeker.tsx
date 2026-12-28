@@ -9,6 +9,7 @@ import { shortDate } from "@shared/barDates";
 import { fullDate } from "@shared/fullDate";
 import { strikeText } from "@shared/flowRead";
 import { labelLanes } from "@shared/chartLabels";
+import { BAND_GAP_PCT, bandRangeText, groupBands } from "@shared/bandGroups";
 import EdgeInfo, { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { AiContextButton, definitionLines, useAiCard } from "@/components/AiContext";
@@ -80,6 +81,7 @@ import type { PanelProps } from "@/workspace/registry";
 import { plainLevelNames, type PlainSide, levelCalcName, levelSetLabel, type LevelCalcId } from "@shared/levelPlainName";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
+import { HeatOverview } from "@/components/heatseeker/HeatOverview";
 import {
   HeatDataProvider, LOCKED_LEVELS, useHeat, useHeatMaybe, useOdteSnapshot,
   type HeatMap, type LockedLevel, type PivotBand, type ServerLevel, type StickyZone, type Strike,
@@ -95,13 +97,11 @@ const fmtM = (n: number) => {
 };
 const fmtStrike = (n: number) => n.toFixed(0);
 
-// Map a signed value to a background color. Positive = emerald, negative = rose.
+// Map a signed value to a cell's fill: green above zero, red below, stronger for more. The two colours and the figures' ink
+// are per theme (screens.css, "The strike grid's colours"): the ink keeps 4.5 to 1 on them at any strength, glass or solid.
 function cellColor(value: number, max: number): string {
   if (max === 0 || !isFinite(value)) return "rgba(100,116,139,0.08)";
-  const intensity = Math.min(Math.abs(value) / max, 1);
-  const alpha = 0.08 + intensity * 0.75;
-  if (value >= 0) return `rgba(16,185,129,${alpha.toFixed(3)})`;
-  return `rgba(244,63,94,${alpha.toFixed(3)})`;
+  return `rgb(var(--bc-heat-${value >= 0 ? "up" : "down"}) / ${(0.1 + Math.min(Math.abs(value) / max, 1) * 0.85).toFixed(3)})`;
 }
 
 // ─── Main component ────────────────────────────────────────────────────────
@@ -552,24 +552,18 @@ function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degra
     bands.some((b) => b.role === "pin") && BANDS_PIN_NOTE,
     `${dte === 0 ? "0DTE" : `${dte}DTE`} · ${expiry} — weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.`,
     degraded && "greeks and OI are offline (feed idle) — these bands are volume-only estimates. full precision returns when the chain is live.",
-    "Each row: the band's kind, its centre, its low to high edge, its distance from the price, its strength out of 100 (the bar) and its freshness.",
+    `Bands of one kind in a row, on one side of the price and no more than ${BAND_GAP_PCT}% apart, are one line: the number is the one nearest the price, then how many there are and the lowest and highest centre; the bar is the strongest one's strength. Every band is listed here on its own.`,
+    "Each band below: its kind, its centre, its low to high edge, its distance from the price, its strength out of 100 and its freshness.",
     ...bands.map((b) => `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)} (${b.low.toFixed(1)} – ${b.high.toFixed(1)}, ${b.distancePct > 0 ? "+" : ""}${b.distancePct.toFixed(2)}%, strength ${b.strength}/100, fresh ${b.freshness}): ${b.read}`),
   ]);
 }
 
 function PivotBandsLadder({ bands, spot, expiry, dte, degraded, takenAtMs, state }: { bands: PivotBand[]; spot: number; expiry: string; dte: number; degraded?: boolean; takenAtMs?: number | null; state?: LevelSetState }) {
   if (!bands.length) return null;
-  // Insert the spot marker between the bands above and below current price.
-  const rows: Array<{ type: "band"; band: PivotBand } | { type: "spot" }> = [];
-  let spotInserted = false;
-  for (const b of bands) {
-    if (!spotInserted && b.center < spot) {
-      rows.push({ type: "spot" });
-      spotInserted = true;
-    }
-    rows.push({ type: "band", band: b });
-  }
-  if (!spotInserted) rows.push({ type: "spot" });
+  // Bands of one kind in a row are one line (shared/bandGroups.ts); the price's line stands between those above and below.
+  const groups = groupBands(bands, spot, { center: (b) => b.center, kind: (b) => BAND_STYLE[b.role].label });
+  const under = groups.findIndex((g) => g.side === "below");
+  const rows: Array<(typeof groups)[number] | null> = under < 0 ? [...groups, null] : [...groups.slice(0, under), null, ...groups.slice(under)];
 
   return (
     <Card data-testid="pivot-bands-card" data-card="heat-bands">
@@ -589,37 +583,37 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded, takenAtMs, state
       {/* From 1920 px the bands are tiles three across (four from 2560 px), read left to right from the highest, with
           the price's line across the whole card between those above it and those below. */}
       <CardContent className="space-y-1.5 wide:grid wide:grid-cols-3 wide:gap-2 wide:space-y-0 ultra:grid-cols-4">
-        {rows.map((r, i) =>
-          r.type === "spot" ? (
-            <div key={`spot-${i}`} className="flex items-center gap-2 py-0.5 wide:col-span-full" data-testid="pivot-bands-spot">
-              <div className="h-px flex-1 bg-primary/40" />
-              <span className="font-mono text-[11px] font-bold tracking-widest text-primary">
-                SPOT {spot.toFixed(1)}
-              </span>
-              <div className="h-px flex-1 bg-primary/40" />
-            </div>
-          ) : (
-            <div
-              key={r.band.center}
-              className="rounded-md border border-border/50 bg-card/60 px-2.5 py-2"
-              data-testid={`pivot-band-${r.band.center}`}
-            >
+        {rows.map((g) => {
+          if (!g) {
+            return (
+              <div key="price" className="flex items-center gap-2 py-0.5 wide:col-span-full" data-testid="pivot-bands-spot">
+                <div className="h-px flex-1 bg-primary/40" />
+                <span className="font-mono text-[12px] font-bold tabular-nums tracking-widest text-primary">PRICE {spot.toFixed(1)}</span>
+                <div className="h-px flex-1 bg-primary/40" />
+              </div>
+            );
+          }
+          // The group's own number is its band nearest the price; its strength is the strongest band's.
+          const n = g.nearest, style = BAND_STYLE[n.role], strength = Math.max(...g.members.map((b) => b.strength)), range = bandRangeText(g);
+          return (
+            <div key={n.center} className="rounded-md border border-border/50 bg-card/60 px-2.5 py-2" data-testid={`pivot-band-${n.center}`} data-bands={g.members.length}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-widest ${BAND_STYLE[r.band.role].chip}`}>
+                <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-widest ${style.chip}`}>
                   {/* Tap the band's kind for what it is. The tap box reaches 3 px past the chip, inside the 4 px gap to the text under it. */}
-                  <DefineLevel label={`${BAND_STYLE[r.band.role].label} band`} value={r.band.center.toFixed(1)}>{BAND_STYLE[r.band.role].label}</DefineLevel>
+                  <DefineLevel label={`${style.label} band`} value={n.center.toFixed(1)}>{style.label}</DefineLevel>
                 </span>
-                <span className="font-mono text-base font-bold tabular-nums">{r.band.center.toFixed(1)}</span>
-                <span className={`font-mono text-[12px] tabular-nums ${r.band.distancePct > 0 ? "text-emerald-400" : r.band.distancePct < 0 ? "text-rose-400" : "text-muted-foreground"}`}>
-                  {r.band.distancePct > 0 ? "+" : ""}{r.band.distancePct.toFixed(2)}%
+                <span className="font-mono text-base font-bold tabular-nums">{n.center.toFixed(1)}</span>
+                <span className={`font-mono text-[12px] tabular-nums ${n.distancePct > 0 ? "text-emerald-400" : n.distancePct < 0 ? "text-rose-400" : "text-muted-foreground"}`}>
+                  {n.distancePct > 0 ? "+" : ""}{n.distancePct.toFixed(2)}%
                 </span>
-                <span className="ml-auto h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-slate-800" title={`strength ${r.band.strength}/100`}>
-                  <span className={`block h-full ${BAND_STYLE[r.band.role].bar}`} style={{ width: `${r.band.strength}%` }} />
+                {range && <span className="font-mono text-[12px] tabular-nums text-muted-foreground" data-testid="pivot-band-range">{range}</span>}
+                <span className="ml-auto h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-slate-800" title={`strength ${strength}/100${g.members.length > 1 ? " (the strongest of them)" : ""}`}>
+                  <span className={`block h-full ${style.bar}`} style={{ width: `${strength}%` }} />
                 </span>
               </div>
             </div>
-          ),
-        )}
+          );
+        })}
         <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded, takenAtMs)} className="pt-2 wide:col-span-full" />
       </CardContent>
     </Card>
@@ -639,7 +633,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
   const oiBasis = (data as any).oiBasis ?? null;
   const weighting = (data as any).weighting ?? null;
   const gexFlat = totals.gexSignAtSpot === null && totals.netGex != null;
-  const gexLabel = gexFlat ? "Net GEX (full expiry, $ per 1%) · no material γ at spot" : "Net GEX (full expiry, $ per 1%)";
+  const gexLabel = gexFlat ? "Net GEX (full expiry, $ per 1%) · no material γ at the price" : "Net GEX (full expiry, $ per 1%)";
   const dexUsable = totals.netDex != null && totals.dexState !== "unavailable";
   const dexTag = totals.dexState === "partial" ? "partial" : totals.dexState === "unavailable" ? "no delta" : null;
   const gexValue = totals.netGex != null ? fmtM(totals.netGex) : "—";
@@ -652,7 +646,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
         line: `${levelCalcName("net-zero")} ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
     : totals.zeroGamma !== null
       ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: "this map", approx: !!totals.zeroGammaInValley,
-          line: `${levelCalcName("net-zero")} on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Turning point: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
+          line: `${levelCalcName("net-zero")} on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Turning point: the price where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical price (same definition as the Signals panel).` }
       : null;
   const oiFlag = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null;
   // The same state in fewer words on the phone (word budget, Part C); the AI text keeps oiFlag.
@@ -672,7 +666,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
     savedNote && `${savedNote} The pencil on this card adds your own; none is filled in for you.`,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
-    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the turning point.`,
+    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's price changes sign. Not the turning point.`,
     data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the turning point on the Models pivot chart (its ${levelSetLabel("month45")}) use every expiry out to 45 days, so theirs is a different level.`,
     pricingInputsLine(data.symbol, Date.now(), data.spot),
     data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 &&
@@ -804,8 +798,26 @@ function GridBody({ m }: { m: HeatMap }) {
   const { strikes, spot, expiry, dte, symbol, tickTime, isNearestExpiry, effectiveLevels, visibleLevels, savedNote } = m;
   // Saved levels in plain words (R-W12): upside pivot, downside pivot, pin; the saved label is the technical name, on tap.
   const namedLevels = useMemo(() => plainLevelNames(visibleLevels, spot), [visibleLevels, spot]);
-  // True when some strike row carries a level's name (the Strike column is drawn wide for it).
-  const chipRows = useMemo(() => strikes.some((st) => namedLevels.some((l) => Math.abs(l.value - st.strike) < 2.5)), [strikes, namedLevels]);
+  // The header's three levels, named on the strike nearest each (R-W12): the same numbers and names the header prints.
+  const { callWall, putWall, zeroGamma } = m.totals;
+  const turningAt = m.data.sharedTurningPoint?.value ?? zeroGamma;
+  const marks = useMemo(() => {
+    const out = new Map<number, RowMark[]>();
+    const put = (strike: number, m: RowMark) => { const at = out.get(strike); if (at) at.push(m); else out.set(strike, [m]); };
+    const add = (value: number | null | undefined, calc: LevelCalcId, side: PlainSide) => {
+      if (value == null || !Number.isFinite(value) || strikes.length === 0) return;
+      const near = strikes.reduce((b, x) => (Math.abs(x.strike - value) < Math.abs(b - value) ? x.strike : b), strikes[0].strike);
+      put(near, { value, plain: levelCalcName(calc), side, technical: null });
+    };
+    add(callWall, "map-calming-above", "up");
+    add(turningAt, "net-zero", "pin");
+    add(putWall, "map-swing-below", "down");
+    for (const st of strikes) for (const l of namedLevels) if (Math.abs(l.value - st.strike) < 2.5) put(st.strike, { value: l.value, plain: l.plain, side: l.side, technical: l.label });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callWall, putWall, turningAt, namedLevels, strikes.length, strikes[0]?.strike, strikes[strikes.length - 1]?.strike]);
+  // How wide the Strike column is drawn: for a strike alone, for one name beside it, or for two.
+  const nameRoom = Math.min(2, Math.max(0, ...[...marks.values()].map((m) => m.length))) as 0 | 1 | 2;
   // Drill-down selection: which strike + which side are we viewing as a contract chart?
   const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
   // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
@@ -820,6 +832,11 @@ function GridBody({ m }: { m: HeatMap }) {
   // Hide strikes with zero session volume by default — keeps the heatmap focused
   // on strikes that actually traded today. Toggle lets user bring them back.
   const [hideZeroVol, setHideZeroVol] = useState(true);
+  // The whole map at once (master list H7): off, the rows scroll in a box with every strike drawn small beside it; on,
+  // every row is on the page and nothing scrolls inside the card.
+  const [wholeMap, setWholeMap] = useState(false);
+  // A narrow card has room for four figures: the Greeks, or net gamma with open interest and volume (heat grid CSS).
+  const [cols, setCols] = useState<"greeks" | "size">("greeks");
 
   // Snapshot of the live odte-tracker — provides bid/ask/volume/OI/notional per contract key (heatData.tsx).
   const { data: odteSnap } = useOdteSnapshot(!!selected);
@@ -852,10 +869,10 @@ function GridBody({ m }: { m: HeatMap }) {
     return base.filter((s) => {
       const hasVolume = (s.callVol ?? 0) + (s.putVol ?? 0) > 0 || (s.totalVol ?? 0) > 0;
       const isSpotRow = s.strike === atmStrike;
-      const isLockedLevel = effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
+      const isLockedLevel = marks.has(s.strike) || effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
       return hasVolume || isSpotRow || isLockedLevel;
     });
-  }, [strikes, hideZeroVol, atmStrike, effectiveLevels]);
+  }, [strikes, hideZeroVol, atmStrike, effectiveLevels, marks]);
 
   // Open the strike box on the row at the price: once per symbol and expiry, never fighting the reader's scroll.
   const gridBoxRef = useRef<HTMLDivElement | null>(null);
@@ -883,8 +900,9 @@ function GridBody({ m }: { m: HeatMap }) {
     return () => window.clearTimeout(id);
   }, [allRows]);
   const atmIdx = Math.max(0, rows.findIndex((r) => r.strike === atmStrike));
-  const firstLo = allRows ? 0 : Math.max(0, atmIdx - FIRST_PASS_ROWS);
-  const firstHi = allRows ? rows.length : Math.min(rows.length, atmIdx + FIRST_PASS_ROWS + 1);
+  const [pass] = useState(firstPassRows);
+  const firstLo = allRows ? 0 : Math.max(0, atmIdx - pass);
+  const firstHi = allRows ? rows.length : Math.min(rows.length, atmIdx + pass + 1);
   const spotTopBefore = useRef<number | null>(null);
   useLayoutEffect(() => {
     const row = gridBoxRef.current?.querySelector<HTMLElement>('[data-spot-row="1"]');
@@ -900,8 +918,10 @@ function GridBody({ m }: { m: HeatMap }) {
     READ_HEATSEEKER.detail,
     "Tap any strike to open the contract chart. Hover GEX cells for call/put split.",
     "A small arrow and number in a GEX cell is the change in that strike's net GEX since this browser first saw it this session (since first view, not since the open); under 5% is not marked.",
-    hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any saved level are always kept.` : "All strikes shown, including those with no session volume.",
-    "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.",
+    hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any level named on a row are always kept.` : "All strikes shown, including those with no session volume.",
+    "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume. On a narrow card \"OI · Vol\" swaps DEX, Vanna and Charm for open interest and volume.",
+    "The strip beside the strikes is the whole map in small: one line for each strike shown, longer for more net GEX, green above zero and red below; the bright line is the price and the frame is what the box shows now. Tap the strip to go there. \"Whole map\" puts every strike on the page, with nothing to scroll.",
+    (callWall ?? putWall ?? turningAt) != null && `Named on the strike nearest each, the header's levels: ${[[callWall, "map-calming-above"], [turningAt, "net-zero"], [putWall, "map-swing-below"]].filter((x): x is [number, LevelCalcId] => x[0] != null).map(([v, c]) => `${levelCalcName(c)} ${v.toFixed(0)}`).join("; ")}. Tap a name for what it is.`,
     namedLevels.length > 0 && `Saved levels on their strikes, in plain words (tap a name for its technical name): ${namedLevels.map((l) => `${l.plain} ${fmtStrike(l.value)} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}. An upside pivot is a saved level above the price, a downside pivot one at or below it, a pin a strike where large open interest or dealer hedging tends to hold the price; numbered from the price out.`,
     savedNote,
   ]);
@@ -920,55 +940,72 @@ function GridBody({ m }: { m: HeatMap }) {
     <>
       {/* ── Heatmap grid ─────────────────────────────────────────────── */}
       {/* What the grid is, in ordinary words (READ_HEATSEEKER), is the first thing in its Details. */}
-      <Card data-card="heat-grid" data-testid="heatseeker-grid-card">
+      <Card data-card="heat-grid" data-testid="heatseeker-grid-card" className="bc-heat-host">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <Target className="h-4 w-4 text-primary" />
               Greek heatmap
+              <LevelSetChip set="expiryMap" takenAtMs={(m.data as any).chainAsOfMs ?? null} state={(m.data as any).chainLastSession ? "last_session" : (m.data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly className="font-normal" testId="heat-grid-set-chip" />
             </CardTitle>
-            {/* Zero-volume filter toggle — hides strikes with no session prints
-                so the grid stays focused on strikes that actually traded today. */}
-            <button
-              type="button"
-              onClick={() => setHideZeroVol((v) => !v)}
-              data-testid="toggle-hide-zero-vol"
-              className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
-                hideZeroVol
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                  : "border-border text-muted-foreground hover:bg-muted/40"
-              }`}
-              title={hideZeroVol ? "Showing only strikes with session volume" : "Showing all strikes"}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${hideZeroVol ? "bg-emerald-400" : "bg-muted-foreground/50"}`} />
-              {hideZeroVol
-                ? `traded only${hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ""}`
-                : "all strikes"}
-            </button>
+            <div className="flex items-center gap-1.5">
+              {/* Zero-volume filter toggle — hides strikes with no session prints
+                  so the grid stays focused on strikes that actually traded today. */}
+              <button
+                type="button"
+                onClick={() => setHideZeroVol((v) => !v)}
+                data-testid="toggle-hide-zero-vol"
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
+                  hideZeroVol
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                    : "border-border text-muted-foreground hover:bg-muted/40"
+                }`}
+                title={hideZeroVol ? `Showing only strikes with session volume${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ""}` : "Showing all strikes"}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${hideZeroVol ? "bg-emerald-400" : "bg-muted-foreground/50"}`} />
+                {hideZeroVol
+                  ? <>traded only{hiddenCount > 0 && <span className="bc-heat-count">{` · ${hiddenCount} hidden`}</span>}</>
+                  : "all strikes"}
+              </button>
+              <span className="contents" data-bc-image-controls="">
+              <button type="button" aria-pressed={wholeMap} onClick={() => setWholeMap((v) => !v)} data-testid="heat-whole-map"
+                title={wholeMap ? "Put the strikes back in a box that scrolls" : "Show every strike on the page, with no box to scroll"}
+                className={`min-h-[44px] rounded-md border px-3 text-[13px] transition-colors lg:min-h-[28px] lg:px-2 ${wholeMap ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
+                Whole map
+              </button>
+              <button type="button" aria-pressed={cols === "size"} onClick={() => setCols((c) => (c === "size" ? "greeks" : "size"))} data-testid="heat-cols"
+                title="Swap DEX, Vanna and Charm for open interest and volume"
+                className={`bc-heat-swap min-h-[44px] rounded-md border px-3 text-[13px] transition-colors ${cols === "size" ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
+                OI · Vol
+              </button>
+              </span>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
           {/* Seen live 2026-11-30: one row per strike made this card 4,900 px tall. It scrolls inside a box that
-              opens on the row at the price; the header row stays in view. */}
-          <div ref={gridBoxRef} className="relative hscroll-contain hscroll-hint max-h-[70vh] overflow-y-auto" data-testid="heatseeker-grid-box" data-word-budget="data">
-            {/* Under 768 px the grid keeps 700 px and scrolls sideways (the Strike cells stay pinned); from 768 px it fits
-                its card: four Greek columns of about 106 px at 768 px. The Strike column is 150 px only when a saved
-                level's name sits on a strike row (so the name stays on one line), else 92 px. */}
-            <div className="min-w-[700px] md:min-w-0" data-wide-strike={chipRows ? "1" : "0"}>
+              opens on the row at the price; the header row stays in view. Beside the box every strike is drawn small, so the
+              whole map is seen at once (HeatOverview); "Whole map" puts every row on the page instead (master list H7). */}
+          <div className="flex gap-2" data-word-budget="data">
+          <div ref={gridBoxRef} className={`relative min-w-0 flex-1 ${wholeMap ? "" : "bc-heat-box hscroll-contain max-h-[70vh] overflow-y-auto"}`} data-testid="heatseeker-grid-box" data-whole={wholeMap ? "1" : "0"} data-word-budget="data">
+            {/* The columns go by the card's own width (screens.css, "bc-heat-grid"), not the screen's: under 640 px four
+                figures beside the strike and nothing scrolls sideways; from 640 px all of them. The Strike column is
+                150 px only when a saved level's name sits on a strike row (so the name stays on one line), else 92 px. */}
+            <div className="bc-heat-grid" data-wide-strike={nameRoom ? "1" : "0"} data-cols={cols}>
               {/* Header row. Layers, bottom to top: the GEX cell's figures (z-10), the rows' pinned Strike cells (z-20),
                   this row (z-30) with its Strike corner on top (z-40). Seen in review: scrolled sideways on a phone, the
                   GEX figures (z-10, later in the page) were drawn over the Strike cells (z-10 too). */}
-              <div className={`sticky top-0 z-30 grid ${chipRows ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground`}>
+              <div className={`bc-heat-row sticky top-0 z-30 grid ${HEAT_COLS_BY_NAMES[nameRoom]} gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground`}>
                 <div className="sticky left-0 z-40 bg-card pr-1">Strike</div>
                 <div className="text-center">
-                  <span className="text-emerald-400">call</span>
+                  <span className="bc-heat-side text-emerald-400">call</span>
                   <span className="mx-1">GEX</span>
-                  <span className="text-rose-400">put</span>
+                  <span className="bc-heat-side text-rose-400">put</span>
                 </div>
-                <div className="text-center">DEX</div>
-                <div className="text-center">Vanna</div>
-                <div className="text-center">Charm</div>
-                <div className="text-right">OI · Vol</div>
+                <div className="bc-heat-greek text-center">DEX</div>
+                <div className="bc-heat-greek text-center">Vanna</div>
+                <div className="bc-heat-greek text-center">Charm</div>
+                <div className="bc-heat-size text-right">OI · Vol</div>
               </div>
               {/* One memoized row per strike (HeatRow): a poll that leaves a strike's figures, the column scales and its
                   marks as they were does not draw that row again (react-query keeps unchanged rows the same objects). */}
@@ -978,8 +1015,8 @@ function GridBody({ m }: { m: HeatMap }) {
                   key={s.strike}
                   s={s}
                   isSpotRow={s.strike === atmStrike}
-                  lockedHit={namedLevels.find((l) => Math.abs(l.value - s.strike) < 2.5) ?? null}
-                  wideStrike={chipRows}
+                  names={marks.get(s.strike) ?? null}
+                  nameRoom={nameRoom}
                   isSelectedRow={selected != null && selected.strike === s.strike}
                   defaultSide={s.strike >= spot ? "call" : "put"}
                   maxAbsGex={maxAbsGex}
@@ -994,6 +1031,8 @@ function GridBody({ m }: { m: HeatMap }) {
               ))}
               {firstHi < rows.length && <div style={{ height: (rows.length - firstHi) * HEAT_ROW_PX }} aria-hidden="true" data-testid="heatseeker-rows-pending" />}
             </div>
+          </div>
+          {!wholeMap && <HeatOverview rows={rows} max={maxAbsGex} price={spot} box={gridBoxRef} />}
           </div>
           <CardDetails id="heat-grid" lines={gridDetails} className="mt-3" />
         </CardContent>
@@ -1155,7 +1194,7 @@ function ProfileBody({ m }: { m: HeatMap }) {
   const profileShown = useHeldWhileHidden<ProfileProps>({ chartData, spot, visibleLevels: namedProfileLevels, topLanes }, profileOnScreen);
 
   const profileDetails = cleanLines([
-    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = your saved levels · solid = spot.",
+    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = your saved levels · solid = the price.",
     chainDead && "exposures populate once today's session prints · nothing to read overnight",
     namedProfileLevels.length > 0 && `Saved levels drawn as dashed lines, in plain words with the technical name in brackets: ${namedProfileLevels.map((l) => `${l.plain} ${l.value} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}.`,
     savedNote,
@@ -1430,10 +1469,11 @@ function LevelTile({ tone, value, tag, testId, children }: { tone: "emerald" | "
   );
 }
 
-// The grid's first pass: this many rows either side of the row at the price (the box shows about 16 on a phone); the
-// spacers for the rest are a row's height each (py-1 around a 28 px cell, and a 1 px rule).
-const FIRST_PASS_ROWS = 15;
-const HEAT_ROW_PX = 37;
+// The grid's first pass: the rows the box can show either side of the row at the price, and two more (a phone's box shows
+// about 20 rows, so 12 each side; 31 rows were drawn before the rows were made shorter). The spacers for the rest are a
+// row's height each (2 px around a 24 px cell, and a 1 px rule).
+const firstPassRows = () => Math.min(24, Math.ceil(((typeof window === "undefined" ? 844 : window.innerHeight) * 0.7) / HEAT_ROW_PX / 2) + 2);
+const HEAT_ROW_PX = 29;
 // The Greek profile chart (GEX bars, DEX, Vanna and Charm lines across strikes). Memoized: while its card is off
 // screen it is handed the same props and is not drawn again.
 type ProfileProps = { chartData: Array<{ strike: number; gex: number; dex: number | null | undefined; vanna: number; charm: number }>; spot: number; visibleLevels: Array<LockedLevel & { plain: string; side: PlainSide }>; topLanes: { spot: number; levels: number[]; rows: number } };
@@ -1477,7 +1517,7 @@ const GreekProfileChart = memo(function GreekProfileChart({ p }: { p: ProfilePro
           yAxisId="left"
           stroke="hsl(var(--primary))"
           strokeWidth={2}
-          label={{ value: `SPOT ${spot.toFixed(0)}`, fill: "hsl(var(--primary))", fontSize: 11, fontWeight: 600, position: "top", offset: 4 + topLanes.spot * 13 }}
+          label={{ value: `PRICE ${spot.toFixed(0)}`, fill: "hsl(var(--primary))", fontSize: 11, fontWeight: 600, position: "top", offset: 4 + topLanes.spot * 13 }}
         />
         {visibleLevels.map((l, li) => (
           <ReferenceLine
@@ -1557,21 +1597,37 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
       onClick={(e) => { e.stopPropagation(); setTech((v) => !v); }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`whitespace-nowrap rounded-sm px-1 max-lg:relative max-lg:z-[1] max-lg:min-w-[44px] text-[11px] font-semibold leading-4 underline decoration-dotted underline-offset-2 max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px] ${LEVEL_CHIP_TONE[side]}`}
+      className="whitespace-nowrap bg-transparent max-lg:relative max-lg:z-[1] max-lg:min-w-[44px] text-left text-[11px] font-semibold leading-[16px] max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px]"
     >
-      {tech ? technical : plain}
+      {/* Only the 16 px label is painted: the tap area round it is clear, so it never covers the strike's own figures. */}
+      <span className={`block rounded-sm px-1 underline decoration-dotted underline-offset-2 ${LEVEL_CHIP_TONE[side]}`}>{tech ? technical : plain}</span>
     </button>
+  );
+}
+/** One of the header's levels on its strike: a tap opens what the level is, and never the strike's contract chart. */
+function MapLevelChip({ plain, value, side }: { plain: string; value: number; side: PlainSide }) {
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  return (
+    <span onClick={stop} onPointerDown={stop} onKeyDown={stop} className={`inline-block rounded-sm px-1 text-[11px] font-semibold leading-[16px] ${LEVEL_CHIP_TONE[side]}`} data-testid="heat-map-level" data-plain={plain}>
+      <DefineLevel label={plain} value={value.toFixed(0)} />
+    </span>
   );
 }
 
 // The strike grid's columns: Strike, GEX, DEX, Vanna, Charm, OI · Vol. The wide Strike column holds a level's name.
 // 92 px only from 768 to 1023 px (an iPad), where the grid now fits its card; elsewhere as before, 150 px.
-const HEAT_COLS = "grid-cols-[150px_repeat(4,1fr)_96px] md:grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_96px]";
-const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
+// Under 640 px of the card's own width screens.css sets the columns instead ("bc-heat-row").
+const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_112px]";
+const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_112px]";
+const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px] lg:grid-cols-[272px_repeat(4,1fr)_112px]";
+const HEAT_COLS_BY_NAMES = [HEAT_COLS, HEAT_COLS_WIDE, HEAT_COLS_TWO] as const;
+/** A level named on its strike row: the header's three (a tap opens what the level is), or a saved level (`technical`: its
+ *  saved name, on a tap). Two on one strike are both named. */
+type RowMark = { value: number; plain: string; side: PlainSide; technical: string | null };
 const HeatRow = memo(function HeatRow({
-  s, isSpotRow, lockedHit, wideStrike, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
+  s, isSpotRow, names, nameRoom, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
 }: {
-  s: Strike; isSpotRow: boolean; wideStrike: boolean; lockedHit: (LockedLevel & { plain: string; side: PlainSide }) | null; isSelectedRow: boolean; defaultSide: "call" | "put";
+  s: Strike; isSpotRow: boolean; nameRoom: 0 | 1 | 2; names: readonly RowMark[] | null; isSelectedRow: boolean; defaultSide: "call" | "put";
   maxAbsGex: number; maxAbsDex: number; maxAbsVanna: number; maxAbsCharm: number;
   symbol: string; expiry: string; dayKey: string; onPick: (strike: number, side: "call" | "put") => void;
 }) {
@@ -1582,23 +1638,30 @@ const HeatRow = memo(function HeatRow({
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(); } }}
+      // 29 px on a phone too, not the 44 px the site gives a button there: a strike is one line of a map, the lines touch,
+      // and the point is to see many (owner review 2026-12-20, R-W12). The strike opened is named above its chart.
+      data-tap-exempt=""
       data-testid={`row-heatmap-${s.strike}`}
       data-spot-row={isSpotRow ? "1" : undefined}
-      className={`grid cursor-pointer ${wideStrike ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
+      className={`bc-heat-row grid cursor-pointer ${HEAT_COLS_BY_NAMES[nameRoom]} gap-px border-b border-border/30 py-[2px] transition-colors hover:bg-sky-500/10 ${
         isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
       }`}
     >
-      <div className="sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
+      <div className="bc-heat-strike sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm leading-[24px] tabular-nums">
         <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
         {/* The at-price mark (the contract chip's dot): a mark, not a word, so the 92 px strike column keeps its height. */}
         {isSpotRow && <span role="img" aria-label="at the price" title="the strike nearest the price" className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/80" data-testid="heat-at-price" />}
-        {lockedHit && <LevelChip plain={lockedHit.plain} technical={lockedHit.label} side={lockedHit.side} />}
+        {names && (
+          <span className="bc-heat-names inline-flex gap-1 whitespace-nowrap" data-testid="heat-row-names">
+            {names.map((l) => (l.technical != null ? <LevelChip key={`${l.plain}-${l.value}`} plain={l.plain} technical={l.technical} side={l.side} /> : <MapLevelChip key={l.plain} plain={l.plain} value={l.value} side={l.side} />))}
+          </span>
+        )}
       </div>
       <GexCell callGex={s.callGex} putGex={s.putGex} max={maxAbsGex} symbol={symbol} strike={s.strike} expiry={expiry} dayKey={dayKey} />
-      {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}
+      {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="bc-heat-greek flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}
       <HeatCell value={s.netVanna} max={maxAbsVanna} />
       <HeatCell value={s.netCharm} max={maxAbsCharm} />
-      <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+      <div className="bc-heat-size flex h-[24px] items-center justify-end whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
         {fmtM(s.totalOI)} · {fmtM(s.totalVol)}
       </div>
     </div>
@@ -1609,7 +1672,7 @@ function HeatCell({ value, max }: { value: number; max: number }) {
   const bg = cellColor(value, max);
   return (
     <div
-      className="flex items-center justify-center rounded-sm px-2 py-1 font-mono text-[11px] tabular-nums"
+      className="bc-heat-greek bc-heat-ink flex h-[24px] items-center justify-center rounded-sm font-mono text-[11px] tabular-nums"
       style={{ background: bg }}
       title={fmtM(value)}
     >
@@ -1656,7 +1719,7 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { cal
   const net = callGex - putGex;
   const callPct = max > 0 ? Math.min((callGex / max) * 100, 100) : 0;
   const putPct = max > 0 ? Math.min((putGex / max) * 100, 100) : 0;
-  const labelColor = net >= 0 ? "text-emerald-300" : "text-rose-300";
+  const labelColor = net >= 0 ? "bc-heat-ink-up" : "bc-heat-ink-down";
 
   // Session baseline (only when we have symbol + strike context)
   let arrow: { dir: "up" | "down" | "flat"; pct: number; since: string } | null = null;
@@ -1676,24 +1739,24 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { cal
 
   return (
     <div
-      className="relative flex h-7 items-center justify-center overflow-hidden rounded-sm bg-slate-500/5 font-mono text-[11px] tabular-nums"
+      className="relative flex h-[24px] items-center justify-center overflow-hidden rounded-sm bg-slate-500/5 font-mono text-[11px] tabular-nums"
       title={`calls +${fmtM(callGex)} · puts -${fmtM(putGex)} · net ${fmtM(net)}${arrow && arrow.dir !== "flat" ? ` · Δ ${arrow.dir === "up" ? "+" : "-"}${arrow.pct.toFixed(0)}% since first view ${arrow.since}` : ""}`}
       data-testid={symbol && strike != null ? `gex-cell-${strike}` : undefined}
     >
       <div
-        className="absolute right-1/2 top-0 h-full bg-emerald-500/55"
+        className="bc-heat-bar-up absolute right-1/2 top-0 h-full"
         style={{ width: `${callPct / 2}%` }}
       />
       <div
-        className="absolute left-1/2 top-0 h-full bg-rose-500/55"
+        className="bc-heat-bar-down absolute left-1/2 top-0 h-full"
         style={{ width: `${putPct / 2}%` }}
       />
       <div className="absolute left-1/2 top-0 h-full w-px bg-border/60" />
       <span className={`relative z-10 ${labelColor}`}>{fmtM(net)}</span>
       {arrow && arrow.dir !== "flat" && (
         <span
-          className={`absolute right-1 top-1/2 z-10 -translate-y-1/2 text-[11px] font-semibold ${
-            arrow.dir === "up" ? "text-emerald-400" : "text-rose-400"
+          className={`bc-heat-delta absolute right-1 top-1/2 z-10 -translate-y-1/2 text-[11px] font-semibold ${
+            arrow.dir === "up" ? "bc-heat-ink-up" : "bc-heat-ink-down"
           }`}
           aria-label={`gex ${arrow.dir} ${arrow.pct.toFixed(0)} percent since first view ${arrow.since}`}
         >
@@ -1733,7 +1796,7 @@ function StickyCard({ zone, spot }: { zone: StickyZone; spot: number }) {
             )}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {above ? "above" : "below"} spot · {zone.distancePct >= 0 ? "+" : ""}
+            {above ? "above" : "below"} price · {zone.distancePct >= 0 ? "+" : ""}
             {zone.distancePct.toFixed(2)}%
           </div>
         </div>

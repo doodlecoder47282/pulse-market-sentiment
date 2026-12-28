@@ -125,13 +125,18 @@ test("the card draws the three looks, passes the read time, and keeps its wordin
   assert.match(card, /strong \? "h-3\.5" : quiet \? "h-1\.5" : "h-2"/, "the 0 to 100 bar is heavier for a strong lean and thinner for none");
   assert.match(card, /data-testid="ticker-lean-plain">\{plain\.sentence\}/);
   assert.match(card, /const show = leanDisplay\(lean, name, when\);\n[^\n]*\n  const plain = leanPlain\(lean, name, show\.live\);/, "\"right now\" only on a live read");
-  assert.match(card, /priceTimeMs: number \| null; lean: Lean \| null/, "the client reads the response's price time");
-  assert.match(card, /heldFromMs: lean\.data && lean\.isError \? lean\.dataUpdatedAt : null/, "a failed later request is shown as held, with the earlier answer's time");
+  // The request is shared with the outlook card, so both draw one call (useTickerLean.ts, R-C18).
+  assert.match(card, /const \{ lean, leanWhen \} = useTickerLean\(symbol, now\);/);
+  const call = readFileSync(new URL("../../client/src/components/useTickerLean.ts", import.meta.url), "utf8");
+  assert.match(call, /priceTimeMs: number \| null; lean: Lean \| null/, "the client reads the response's price time");
+  assert.match(call, /heldFromMs: lean\.data && lean\.isError \? lean\.dataUpdatedAt : null/, "a failed later request is shown as held, with the earlier answer's time");
   assert.match(card, /data-testid="ticker-lean-when"/);
   assert.match(card, /data-testid="ticker-lean-thin"/);
   assert.match(card, /\{LEAN_STRONG_DEFINITION\}/);
   assert.match(card, /when=\{leanWhen\}/);
-  assert.match(card, /const live = leanLive\(\{ \.\.\.leanWhen, nowMs: Date\.now\(\) \}\);\n    const pl = L \? leanPlain\(L, name, live\)/, "the shared picture follows the same rule");
+  assert.match(card, /const live = leanLive\(\{ \.\.\.leanWhen, nowMs: Date\.now\(\) \}\);\n    (?:\/\/[^\n]*\n    )?const pl = L && leanMade\(L\) \? leanPlain\(L, name, live\)/, "the shared picture follows the same rule, and pictures no call when none was made");
+  assert.match(card, /const made = leanMade\(lean\);/);
+  assert.match(card, /\{made && <div className="mt-4" role="img" aria-label=\{`Score/, "too few inputs: no dial at 50, which would read as a flat market");
 });
 
 // Review, 2026-12-07: two stacked 60-second caches (the call and the ticker context it read) let a call arrive with a
@@ -146,7 +151,7 @@ test("our caching and fetching can never push a healthy session's price past the
   // 20 s after its build, the card's 45 s: still live just before the next answer lands.
   const quoteAt = NOW - leanCacheAgeWorstMs() + 1;
   assert.equal(leanLive({ priceTimeMs: quoteAt, nowMs: NOW }), true);
-  const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
+  const card = readFileSync(new URL("../../client/src/components/useTickerLean.ts", import.meta.url), "utf8");
   assert.match(card, /isRegularSessionOpen\(now\) \? LEAN_REFETCH_LIVE_MS : 5 \* 60_000, \(d\) => d\?\.state === "ok"\), refetchOnWindowFocus: true,/, "the card asks every LEAN_REFETCH_LIVE_MS in the session, and at once when its tab comes back");
   const server = readFileSync(new URL("../../server/tickerLean.ts", import.meta.url), "utf8");
   assert.match(server, /const TTL_MS = LEAN_SERVER_CACHE_MS;/, "the server holds a call LEAN_SERVER_CACHE_MS");

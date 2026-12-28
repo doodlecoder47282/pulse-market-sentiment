@@ -46,6 +46,8 @@ export interface LevelBookSet {
   spot: number | null;
   /** When the data behind the set was read (epoch ms): the chain's own time, never the reply's. */
   takenAtMs: number | null;
+  /** The 12-expiry map only: the instant its options were priced at, which names the one chain behind the numbers. */
+  pricedAtMs?: number | null;
   state: LevelSetState;
   /** Why the set was not read, or what to know about it (a fund's prices, a last-session copy). */
   reason: string | null;
@@ -193,6 +195,7 @@ export interface ExposureLike {
   dataState?: string;
   reason?: string | null;
   asOf?: number | null;
+  pricedAtMs?: number | null;
   chain?: { asOfMs: number | null; stale?: boolean; lastSession?: boolean } | null;
 }
 
@@ -239,6 +242,21 @@ function level(calc: LevelCalcId, value: number | null | undefined, spot: number
 function emptySet(set: LevelSetId, symbol: string, source: string, reason: string, applies = true): LevelBookSet {
   const w = LEVEL_SETS[set];
   return { set, label: w.label, symbol, rule: w.rule, expiry: null, spot: null, takenAtMs: null, state: "not_read", reason, applies, recalc: w.recalc, source, levels: [] };
+}
+
+/**
+ * The set for one expiry the reader picked on the Chart tab (R-C23), from the count of that expiry alone
+ * (server/levelHorizonMath.ts): the same three calculations as the 45-day set, over other contracts, so they keep their
+ * names and carry their own chip.
+ */
+export function pickedExpirySet(i: { symbol: string; expiry: string; levels: { state: "ok" | "not_read"; reason: string | null; ceiling: number | null; floor: number | null; turningPoint: number | null }; spot: number | null; readAtMs: number | null; state?: LevelSetState; nowMs: number }): LevelBookSet {
+  const source = "server/levelHorizonMath.ts (server/gammaProfile.ts)", l = i.levels;
+  if (l.state !== "ok") return { ...emptySet("pickedExpiry", i.symbol, source, l.reason ?? "the option chain was not read"), expiry: i.expiry };
+  const w = LEVEL_SETS.pickedExpiry;
+  return {
+    set: "pickedExpiry", label: w.label, symbol: i.symbol, rule: w.rule, expiry: i.expiry, spot: i.spot, takenAtMs: ms(i.readAtMs), state: setStateAt(i.state ?? "ok", i.readAtMs, i.nowMs), reason: null, applies: true, recalc: w.recalc, source,
+    levels: [...level("call-side-above", l.ceiling, i.spot), ...level("net-zero", l.turningPoint, i.spot), ...level("put-side-below", l.floor, i.spot)],
+  };
 }
 
 const isIndex = (symbol: string) => symbol === "$SPX";
@@ -322,7 +340,7 @@ function exposureSet(symbol: string, r: Read<ExposureLike> | undefined, nowMs: n
   const w = LEVEL_SETS.exposureMap, at = ms(h.chain?.asOfMs ?? h.asOf ?? null), spot = h.spot;
   const levels = [...level("map-calming-above", h.levels.callWall, spot), ...level("net-zero", h.levels.gammaFlip, spot), ...level("map-swing-below", h.levels.putWall, spot)];
   return {
-    set: "exposureMap", label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at,
+    set: "exposureMap", label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at, pricedAtMs: h.pricedAtMs ?? null,
     state: setStateAt(h.chain?.lastSession ? "last_session" : h.chain?.stale ? "stale" : "ok", at, nowMs), reason: levels.length ? null : h.reason ?? "the map names no level right now", applies: true, recalc: w.recalc, source, levels,
   };
 }
@@ -375,31 +393,14 @@ export function composeLevelBook(i: LevelBookInputs): LevelBook {
 
 export const bookSet = (b: LevelBook | null | undefined, set: LevelSetId): LevelBookSet | null => b?.sets.find((s) => s.set === set) ?? null;
 
-// ── All levels near the price (R-W15) ─────────────────────────────────────────────────────────────────────────────
+// ── The plan board's sets and words (R-W15; the board itself is shared/planBoard.ts) ───────────────────────────────
 
-export interface NearRow { set: LevelSetId; name: string; value: number; awayPct: number | null; basis: string }
-export interface NearGroup { set: LevelSetId; chip: string; chipTitle: string; takenAtMs: number | null; expiry: string | null; symbol: string; state: LevelSetState; reason: string | null; rows: NearRow[] }
-
-/** Levels further than this from their set's price are left to their own tab. */
+/** Levels further than this from the price are left to their own tab. */
 export const NEAR_PRICE_PCT = 3;
-/** The sets the near-price list shows. The 12-expiry map and the two longer Models views are on their own cards: with them the list ran past its panel and its 40 words. */
+/** The sets the plan board shows. The 12-expiry map and the two longer Models views are on their own cards: with them the list ran past its panel and its 40 words. */
 export const NEAR_SETS: readonly LevelSetId[] = ["session", "week", "month45", "expiryMap", "offExchange"];
-const inNear = (s: LevelBookSet) => s.applies && NEAR_SETS.includes(s.set);
-
-/**
- * Every set's levels within NEAR_PRICE_PCT of that set's own price, highest first, each group under its set chip.
- * A set with no price of its own (the off-exchange sample) lists all its levels. Read-only: nothing is merged,
- * averaged or converted between sets or tickers.
- */
-export function levelsNearPrice(b: LevelBook, maxPct: number = NEAR_PRICE_PCT): NearGroup[] {
-  return b.sets.filter(inNear).map((s) => ({
-    set: s.set, chip: levelSetChip(s.set, s.takenAtMs, s.state), chipTitle: levelSetChipTitle(s.set, s.state, s.reason, s.expiry), takenAtMs: s.takenAtMs, expiry: s.expiry, symbol: s.symbol, state: s.state, reason: s.reason,
-    rows: s.levels.filter((l) => l.awayPct == null || Math.abs(l.awayPct) <= maxPct).sort((x, y) => y.value - x.value).map((l) => ({ set: s.set, name: l.name, value: l.value, awayPct: l.awayPct, basis: l.basis })),
-  }));
-}
-
-/** The sets the near-price list leaves to their own cards, in one line for its Details. */
-export const NEAR_LEFT_OUT = `Not in this list: the ${LEVEL_SETS.exposureMap.label} (the GEX heatmap, the Chart gamma map and Regime), and the ${LEVEL_SETS.viewMonth.label} and ${LEVEL_SETS.viewQuarter.label} (Models). Each is on its own card under its own chip.`;
+/** The sets the plan board leaves to their own cards, in one line for its Details. */
+export const NEAR_LEFT_OUT = `Not on this board: the ${LEVEL_SETS.exposureMap.label} (the GEX heatmap, the Chart gamma map and Regime), and the ${LEVEL_SETS.viewMonth.label} and ${LEVEL_SETS.viewQuarter.label} (Models). Each is on its own card under its own chip.`;
 
 /** The VIX condition in one short line for a card's face, in the Signals VIX line's own words (shared/signalsCompact.ts). */
 export function vixFace(v: BookVix): string {
@@ -407,12 +408,7 @@ export function vixFace(v: BookVix): string {
   return vixShortLine({ state: v.state, vix: v.vix, move: null, low: v.low, high: v.high, sentence: v.sentence });
 }
 
-export const NEAR_TITLE = "All levels near price";
-/** Every word on the list's face outside its number rows, for the 40-word budget (tested over every state). */
-export function levelsNearFaceText(b: LevelBook): string {
-  const index = b.symbol === "$SPX";
-  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.filter(inNear).map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
-}
+export const NEAR_TITLE = "0DTE plan board";
 
 // ── Agreement: one name, one number ───────────────────────────────────────────────────────────────────────────────
 

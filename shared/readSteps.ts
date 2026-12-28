@@ -5,7 +5,7 @@
 export interface ReadStepsInput {
   name: string;
   /** The direction call (shared/tickerLean.ts): its side and its 0 to 100 score; null when there is none. */
-  lean: { direction: "up" | "down" | "none"; score: number } | null;
+  lean: { direction: "up" | "down" | "none"; score: number; /** False when too few inputs were read for a call: that is missing, not "no lean". */ made?: boolean } | null;
   leanPending?: boolean;
   /** The nearest labelled level each way, already formatted ("124.00"); null when none is mapped. */
   up: string | null;
@@ -19,7 +19,7 @@ export interface ReadSteps { heading: string; steps: [string, string, string]; h
 
 export function readSteps(i: ReadStepsInput): ReadSteps {
   const dir = i.lean
-    ? i.lean.direction === "none" ? `Direction: no lean, ${i.lean.score} of 100.` : `Direction: leans ${i.lean.direction}, ${i.lean.score} of 100.`
+    ? i.lean.made === false ? "Direction: no call, too few inputs read." : i.lean.direction === "none" ? `Direction: no lean, ${i.lean.score} of 100.` : `Direction: leans ${i.lean.direction}, ${i.lean.score} of 100.`
     : i.leanPending ? "Direction: reading." : "Direction: not read.";
   const lv = i.up && i.down ? `Levels: next up ${i.up}, next down ${i.down}.`
     : i.up ? `Levels: next up ${i.up}; none mapped below.`

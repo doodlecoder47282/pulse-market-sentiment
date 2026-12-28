@@ -26,8 +26,9 @@ test("an empty read with a passing reason is asked again soon, a capped number o
 test("the ticker cards use the rule", () => {
   for (const f of ["TickerReadCard", "TickerRangeCard", "TickerMovesCard"]) {
     const src = readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8");
-    assert.match(src, /nextAskMs\(/, f);
+    assert.match(src, f === "TickerReadCard" ? /askAgain\(/ : /nextAskMs\(/, f);
   }
+  assert.match(readFileSync(new URL("../../client/src/components/useTickerLean.ts", import.meta.url), "utf8"), /export const askAgain =[\s\S]{0,700}nextAskMs\(/, "the read card's rule is shared with the outlook card's request");
 });
 
 test("an empty chart says to reconnect Schwab only when Schwab is not connected", () => {

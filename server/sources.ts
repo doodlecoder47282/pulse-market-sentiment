@@ -12,6 +12,7 @@ import { buildGammaProfile, gexByStrikeFromChain, type OptionRow } from "./gamma
 import { toSchwabSymbol } from "./schwabSymbols";
 import { flattenSchwabChain, chainSpot, type SchwabChainLike } from "./schwabChainRows";
 import { timeToExpiry, type SettlementStyle } from "./timeToExpiry";
+import { chainPricingClock } from "./pricingClock";
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { bucketGexByDte, buildOiBasis, chainReadMs, gammaWeighting } from "../shared/gammaBasis";
 import { fetchMarketHeadlineFeed, type HeadlineFeed } from "./news";
@@ -93,7 +94,7 @@ export const yahooQuote = getQuote;
  * no re-priceable strike on both sides of spot throws ("no re-priceable
  * gamma"), which the snapshot reports as unavailable (not a 0 wall).
  */
-export function buildGammaStructure(chain: SchwabChainLike, nowMs: number = Date.now()): GammaStructure {
+export function buildGammaStructure(chain: SchwabChainLike, nowMs: number = chainPricingClock(chain.receivedAtMs)): GammaStructure {
   const spot = chainSpot(chain);
   if (spot == null) throw new Error("Schwab chain has no underlying price");
   const S: number = spot;
@@ -171,7 +172,7 @@ export function buildGammaStructure(chain: SchwabChainLike, nowMs: number = Date
   // profile as the walls and total GEX (gexByStrikeFromChain: shared clock,
   // sigma re-solved inside 3 days, FLIP_RATE / FLIP_DIV_YIELD), so flip,
   // walls and total GEX describe one profile.
-  const gammaProfile = buildGammaProfile(profileRows, S);
+  const gammaProfile = buildGammaProfile(profileRows, S, { nowMs });
   const zeroGamma: number | null = chainGex.zeroGamma;
 
   // Max pain (nearest expiry only).

@@ -30,7 +30,7 @@ import { ContractChip, QuietTag, SideTag, SizeBar, useWatched, useWhaleAlertsTod
 import { largestKeys } from "@shared/flowRead";
 import { premiumText } from "@shared/bigOrders";
 import { repeatTag, type SideWord } from "@shared/flowRead";
-import { gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
+import { flagMs, gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
 
 /** Where the flagged trade sat, from the scanner's lean (calls at the ask and puts at the bid were filed one way, calls
  *  at the bid and puts at the ask the other): said as "call at ask", "put at bid", never as a lean word. */
@@ -66,7 +66,7 @@ interface WhaleHit {
   tag: string;
   sentiment: string;
   delta: number;
-  detectedAt: string;
+  detectedAt: number;
   reason: string;
   // extended
   bid?: number;
@@ -164,10 +164,10 @@ interface FollowLive {
   troughMark: number;
   volume: number;
   volumeSinceEntry: number;
-  lastUpdateAt: string;
+  lastUpdateAt: number;
   fadeStreak: number;
   drawdownStreak: number;
-  lastVolumeBumpAt: string;
+  lastVolumeBumpAt: number;
 }
 
 interface FollowEntry {
@@ -176,7 +176,7 @@ interface FollowEntry {
   delta: number;
   volume: number;
   openInterest: number;
-  detectedAt: string;
+  detectedAt: number;
   ask?: number | null;
   bid?: number | null;
 }
@@ -185,7 +185,7 @@ interface ClosingPrint {
   mark: number;
   pctChange: number;      // mid to mid, FRACTION (0.12 = +12%)
   peakPctChange: number;  // mid to mid, FRACTION
-  closedAt: string;
+  closedAt: number;
   reason: string;
   bid?: number | null;
 }
@@ -212,13 +212,13 @@ interface FollowPosition {
   entry: FollowEntry;
   live: FollowLive;
   status: string;
-  statusAt: string;
+  statusAt: number;
   closingPrint?: ClosingPrint;
   score?: FollowScore;
 }
 
 interface FollowupsResponse {
-  asOf: string;
+  asOf: number;
   total: number;
   byStatus: Record<string, number>;
   positions: FollowPosition[];
@@ -253,9 +253,10 @@ function statusBadgeClass(status: string): string {
 
 /** A whale for its row menu: one line for Copy for AI, in plain words. */
 function whaleFlowRow(hit: WhaleHit): FlowRow {
+  const flaggedAt = flagMs(hit.detectedAt);
   return {
     symbol: hit.symbol, occ: hit.occ, type: hit.type, strike: hit.strike, expiry: hit.expiration, source: "Whale flow",
-    read: `${hit.symbol} ${hit.strike} ${hit.type === "C" ? "call" : "put"} expiring ${fullDate(hit.expiration)}: premium ${fmtPrem(hit.premium)}${hit.premiumBasis === "observed-prices" ? " (at observed prices)" : hit.premiumBasis === "volume-x-mid" ? " (day volume x mid)" : ""}, ${hit.volume.toLocaleString("en-US")} contracts against ${hit.openInterest.toLocaleString("en-US")} open interest${hit.isNewStrike ? " (a new strike)" : ` (${hit.volOiRatio.toFixed(1)}x)`}, flagged ${Number.isFinite(Date.parse(hit.detectedAt)) ? whenText(Date.parse(hit.detectedAt)) : "at a time not given"}`,
+    read: `${hit.symbol} ${hit.strike} ${hit.type === "C" ? "call" : "put"} expiring ${fullDate(hit.expiration)}: premium ${fmtPrem(hit.premium)}${hit.premiumBasis === "observed-prices" ? " (at observed prices)" : hit.premiumBasis === "volume-x-mid" ? " (day volume x mid)" : ""}, ${hit.volume.toLocaleString("en-US")} contracts against ${hit.openInterest.toLocaleString("en-US")} open interest${hit.isNewStrike ? " (a new strike)" : ` (${hit.volOiRatio.toFixed(1)}x)`}, flagged ${flaggedAt != null ? whenText(flaggedAt) : "at a time not read"}`,
     details: [`Scanner's note: ${hit.reason}`],
   };
 }

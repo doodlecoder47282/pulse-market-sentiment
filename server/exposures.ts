@@ -13,6 +13,7 @@
 import { dividendYieldFor, PRICING_RATE } from "../shared/pricingInputs";
 import { buildExposureProfile, type ExposureProfile } from "./exposureProfile";
 import { exposureRowsFromSchwabChain, chainSpot } from "./schwabChainRows";
+import { chainPricingClock } from "./pricingClock";
 import { CASH_INDEX_TO_SCHWAB } from "./schwabSymbols";
 
 export interface ExposuresResponse {
@@ -56,10 +57,12 @@ export async function buildExposuresSnapshot(symbol: string): Promise<ExposuresR
   const q = dividendYieldFor(sym, spot);
   const r = PRICING_RATE;
 
-  const { rows, solvedIvCount, droppedNoIv } = exposureRowsFromSchwabChain(chain, { maxDte: 45, spot, r, q });
+  // One instant for the volatility solve and the counts (server/pricingClock.ts).
+  const pricedAtMs = chainPricingClock(chain.receivedAtMs);
+  const { rows, solvedIvCount, droppedNoIv } = exposureRowsFromSchwabChain(chain, { maxDte: 45, spot, r, q, nowMs: pricedAtMs });
   if (!rows.length) throw new Error(`No valid option rows for ${sym}`);
 
-  const profile = buildExposureProfile(sym, rows, spot, { r, q });
+  const profile = buildExposureProfile(sym, rows, spot, { r, q, nowMs: pricedAtMs });
 
   if (solvedIvCount > 0) warnings.push(`Solved IV from the quote for ${solvedIvCount} rows (Schwab IV missing).`);
   if (droppedNoIv > 0) warnings.push(`${droppedNoIv} contracts dropped: no IV and no usable quote.`);

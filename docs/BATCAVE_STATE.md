@@ -4190,6 +4190,23 @@ to 12. Sample data only: the site was down. After the review: the exit's move to
 the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
 plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
 
+## 2026-12-28: Chart, Outlook, Models and the share picture (branch feat/chart-outlook-models, not pushed)
+
+Objective: Builds C, J and M (R-C18, R-C23, V3, V17; O2, O5, R-O6, R-O7; M3, M12, R-M7, R-M12) and level names that ran past the share picture's panel.
+- Chart: one direction call per ticker from one request (`client/src/components/useTickerLean.ts`); "no call" and "not read"
+  are never "neutral". The outlook card is a verdict, three levels and one range bar, the rest behind Details
+  (`shared/tickerOutlookFace.ts`). An expiry the reader picks is read from the shared level book.
+- Outlook: leads with the read and an if-then path each way; what each expiry removes, only from open interest read
+  (`shared/outlookLead.ts`); hover, tap and arrow keys on the picture (`shared/rangeHit.ts`); prior quarter and year
+  (`shared/longBarLevels.ts`); option levels by horizon.
+- Models: plain words, no Connect Schwab notice above a built model, a button to the 0DTE random-walk (Wiener) map.
+- Share picture: every level name in the table is measured against the panel (`tests/quant/share-picture-names.test.ts`).
+- Evidence: the quant suite; the share picture, the Outlook cards and the Chart outlook card drawn in Chrome at 390 and
+  1440 px from made-up data, outside the app's own build.
+- Known risks: nothing read on live Schwab data; the phone scan and the real build run only in CI, which has not run. The
+  2,000-contract "read these as weak" line is hand-set.
+- Next step: push when the owner says so and read the first CI run, the phone scan above all.
+
 ## 2026-12-28: long-dated flow followed day to day, and flow lists read at a glance (feat/flow-longdated, Build G)
 
 Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389 and #392 left.
@@ -4207,3 +4224,37 @@ Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389
   local harness at 390, 768 and 1440 px.
 - Known risks: no live data has been read.
 - Next step: watch one live session's list against a chain by hand.
+
+## 2026-12-28: one pricing clock on every tab (feat/one-pricing-clock, replaces PR #412)
+
+- Every level and exposure worked out from an option chain is priced at one instant (`server/pricingClock.ts`
+  `chainPricingClock`): the chain's own receive time in the session, the last settle outside it. A chain received before
+  a bell is priced at that bell, so nothing that settled at it is counted, and never
+  before the last session's settle (yesterday's 3:55 PM chain asked for at 8:05 AM). They used the moment of each request, so a
+  held chain gave a new turning point on every read, and a closed market's levels slid all weekend.
+- On it: the 12-expiry map (GEX heatmap, Chart gamma map, Regime), the 45-day levels (Signals snapshot,
+  `/api/gamma-curve`, the option-chain route, ticker alpha, levels by horizon), exposures, the models, the chain audit,
+  Killbox forward and its seed, the regime headline, Heatseeker and the 0DTE map. A caller that names an instant keeps
+  it: the machine-learning rows (`server/mlFeatureMath.ts`) are priced as before.
+- Not moved, because no level comes from them: the implied-range and implied-odds discounting (`impliedScenario.ts`,
+  `/api/experimental/bl-pdf`), the position-size time in `masterAlpha.ts`. The choice of which expiry is still live, and day-count labels, go by the real time.
+- The ticker cone and the 13-week cone take their volatility and their time from that same instant
+  (`server/tickerConeMath.ts` `atmTermAt`). On the reader's clock the same options' implied S&P 500 move to
+  December 31, 2026 shrank from 1.43% to 0.98% over the December 24 to 28 closure; those options cost 1.43%.
+  The 13-week cone's first week is always one with a session left. `stock_projection_log` is saved in the session only;
+  rows already saved keep their bands, and grading is unchanged.
+- Closed-hours rows of `model_recal` and the greek snapshots now hold settle-priced values. Nothing grades either.
+- The sample's options are priced at their quotes' time; its open interest is held over weekends and holidays.
+- `tests/ux/level-agreement.mjs` is exact again and compares the map and the book on one chain (`pricedAtMs`).
+- Evidence: `tests/quant/one-pricing-clock.test.ts`. Measured on the sample chain, not read on live Schwab data.
+## 2026-12-28: Heatseeker and Workspace, Build H (PR #411, `feat/heat-workspace`)
+
+Built: H2, H4, H5, H7; the rest of R-W12, R-W15, R-W18 and R-W19. Rules and words: `shared/bandGroups.ts`,
+`shared/heatOverview.ts`, `shared/levelOdds.ts`, `shared/planBoard.ts`, `shared/bookLines.ts`. No level, odds or score
+changed. Tests: `tests/quant/heat-workspace.test.ts`. W8_REWORDED is empty again (#391 is on main).
+
+Evidence: the quant suite, and CI's phone checks of the tab and the boards (Parts C, H, W, W4, W7, W9) on `8ff5e355e`.
+
+Not verified: nothing was seen live. The site is down, so every figure looked at is the sample edition's.
+
+Next step: the owner's five choices in PR #411, then the merge is his.

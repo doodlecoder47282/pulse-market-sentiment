@@ -29,6 +29,23 @@ export interface CardImageSource {
   prepare?: () => Promise<void>;
 }
 
+/** Longer than a card's own read may last (25 s, models/modelsReads.ts), so it ends in the card drawn or in "not read". */
+const READ_WAIT_MS = 30_000;
+/**
+ * The card's nodes once it has been read. A card still reading (data-state="loading") is a frame with one line over an
+ * unseen copy, so its picture came out blank (the Game plan on a Workspace board, December 28, 2026): the button waits,
+ * and past READ_WAIT_MS no picture is made.
+ */
+async function onceRead(now: () => HTMLElement[]): Promise<HTMLElement[]> {
+  const reading = (n: HTMLElement) => n.matches('[data-state="loading"]') || n.querySelector('[data-state="loading"]') != null;
+  const from = performance.now();
+  for (let nodes = now(); ; nodes = now()) {
+    if (!nodes.some(reading)) return nodes;
+    if (performance.now() - from > READ_WAIT_MS) throw new Error("the card is still reading");
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 /** One picture at a time, what was said after it, and the press-and-hold picture in the iPhone app. */
 export function useCardImage() {
   const demo = useIsDemo();
@@ -49,9 +66,9 @@ export function useCardImage() {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setSaid(null);
     // Started here, in the click: the capture module is fetched while the clipboard write is already asked for.
-    const made = (src.prepare ? src.prepare().catch(() => {}) : Promise.resolve()).then(() => {
-      let nodes: HTMLElement[] = [];
-      try { nodes = src.nodes(self).filter((n) => n && n.isConnected); } catch { nodes = []; }
+    const made = (src.prepare ? src.prepare().catch(() => {}) : Promise.resolve()).then(() => onceRead(() => {
+      try { return src.nodes(self).filter((n) => n && n.isConnected); } catch { return []; }
+    })).then((nodes) => {
       if (!nodes.length) throw new Error("the card is not drawn");
       const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, tab: src.tab ?? null, aiText: src.aiText ?? null, sample: demo };
       return import("@/lib/cardImage").then((m) => m.madeForHandOver(target));

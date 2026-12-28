@@ -20,6 +20,7 @@
 
 import { dividendYieldFor, PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
 import { contractYears, dteYears, ivForClock } from "./chainClock";
+import { chainPricingClock } from "./pricingClock";
 import type { SettlementStyle } from "./timeToExpiry";
 
 // Standard-normal PDF.
@@ -350,6 +351,8 @@ export function cumulativeStrikeFlip(
 export interface ChainMapsLike {
   callExpDateMap?: Record<string, Record<string, any[]>> | null;
   putExpDateMap?: Record<string, Record<string, any[]>> | null;
+  /** When the chain was received: the clock it is priced at in the session (server/pricingClock.ts). */
+  receivedAtMs?: number | null;
 }
 
 export interface ChainRowOptions {
@@ -369,7 +372,7 @@ export interface ChainRowOptions {
   /** Spot: when given, sigma for expiries within 3 days is re-solved from the
    *  quote mid with our T (chainClock.ivForClock). */
   spot?: number;
-  /** Valuation instant (default now). */
+  /** Valuation instant (default: the chain's pricing clock). */
   nowMs?: number;
 }
 
@@ -386,7 +389,7 @@ function dteFromKey(expKey: string): number {
  */
 export function rowsFromChain(chain: ChainMapsLike, opts: ChainRowOptions = {}): OptionRow[] {
   const keep = opts.expiryKeys ? new Set(opts.expiryKeys) : null;
-  const nowMs = opts.nowMs ?? Date.now();
+  const nowMs = opts.nowMs ?? chainPricingClock(chain.receivedAtMs);
   const rows: OptionRow[] = [];
   const passes: Array<{ side: "C" | "P"; map: Record<string, Record<string, any[]>> | null | undefined }> = [
     { side: "C", map: chain.callExpDateMap },
@@ -734,7 +737,8 @@ export const SIGNALS_MAX_DTE = 45;
  */
 export function gexByStrikeFromChain(
   chain: ChainMapsLike & { underlying?: { last?: number | null; symbol?: string | null } | null; symbol?: string | null },
-  nowMs: number = Date.now(),
+  /** Valuation instant; default: the chain's pricing clock, so a held chain never slides. */
+  nowMs: number = chainPricingClock(chain.receivedAtMs),
   /** Calendar days of expiries counted (default: the 45-day set every tab's "45-day" levels use). */
   maxDte: number = SIGNALS_MAX_DTE,
 ): ChainGex {

@@ -25,7 +25,11 @@
 //              re-solved from the mid inside 3 days (chainClock.ivForClock),
 //              r = FLIP_RATE, q = the symbol's dividend yield. The gamma flip
 //              uses the same basis (gammaProfile.repricedFlipFromChain), so
-//              the flip line and the cells agree. A contract with no usable
+//              the flip line and the cells agree. The clock is the option
+//              map's and Heatseeker's (pricingClock.chainPricingClock): in the
+//              session the time this chain was received, so every reply built
+//              from one chain gives one number; outside it the last settle,
+//              so nothing moves while the market is closed. A contract with no usable
 //              sigma (Schwab's -999 closed-market sentinel, or no vendor IV
 //              and no quote to re-solve from) is NOT priced: vendor gamma on
 //              an undocumented clock would put one number on a different
@@ -44,6 +48,7 @@
 import { contractYears, ivForClock } from "./chainClock";
 import { gamma as bsGamma } from "./greeks";
 import { contractExposure } from "./greekExposure";
+import { chainPricingClock } from "./pricingClock";
 import { dividendYieldFor, dollarGexPerPct, flipInputs, FLIP_RATE, repricedFlipFromChain, type FlipInputs } from "./gammaProfile";
 
 export type ThermalGreek = "gex" | "vanna" | "charm" | "vomma" | "zomma";
@@ -87,6 +92,8 @@ export interface ThermalExpiry {
 export interface ThermalHeatmap {
   symbol: string;
   asOf: number;
+  /** The instant the options were priced at (epoch ms); two replies with the same one hold the same chain's numbers. */
+  pricedAtMs: number;
   spot: number;
   greek: ThermalGreek;
   /** Always "oi": kept for older clients that showed the mode. */
@@ -126,6 +133,7 @@ export interface ThermalHeatmap {
 }
 
 export interface ThermalOptions {
+  /** The instant to price at; default the chain's pricing clock (pricingClock.chainPricingClock). */
   nowMs?: number;
   /** Rate and dividend yield (decimal); default FLIP_RATE and dividendYieldFor(symbol). */
   r?: number;
@@ -161,13 +169,13 @@ export function expiryKeyParts(key: string): { label: string; dte: number } {
 }
 
 export function buildThermalHeatmap(
-  chain: { callExpDateMap?: Record<string, Record<string, any[]>>; putExpDateMap?: Record<string, Record<string, any[]>>; source?: string },
+  chain: { callExpDateMap?: Record<string, Record<string, any[]>>; putExpDateMap?: Record<string, Record<string, any[]>>; source?: string; receivedAtMs?: number | null },
   symbol: string,
   spot: number,
   greek: ThermalGreek,
   opts: ThermalOptions = {},
 ): ThermalHeatmap {
-  const nowMs = opts.nowMs ?? Date.now();
+  const asOf = opts.nowMs ?? Date.now(), nowMs = opts.nowMs ?? chainPricingClock(chain.receivedAtMs, asOf);
   const r = opts.r ?? FLIP_RATE;
   const q = opts.q ?? dividendYieldFor(symbol, spot);
   const bandPct = opts.strikeBandPct ?? THERMAL_STRIKE_BAND_PCT;
@@ -302,7 +310,8 @@ export function buildThermalHeatmap(
 
   return {
     symbol,
-    asOf: nowMs,
+    asOf,
+    pricedAtMs: nowMs,
     spot,
     greek,
     weightMode: "oi",

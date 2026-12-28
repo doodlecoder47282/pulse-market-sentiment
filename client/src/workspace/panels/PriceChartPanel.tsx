@@ -1,11 +1,14 @@
 // A price chart panel: one ticker's candles (today in 5-minute candles unless the reader picks another window or candle
-// size: 5 minutes to one month, owner review Dec 20, 2026, R-W11; the pick is kept on the panel) with the ceiling, floor and turning point drawn when
-// they were computed for this ticker. Candles and levels come from useChartData, the hook the Chart tab reads
+// size: 5 minutes to one month, owner review Dec 20, 2026, R-W11; the pick is kept on the panel) with the 45-day walls and
+// turning point drawn when they were computed for this ticker. On the S&P 500 index the levels are the level book's Session set, in index
+// points (R-W18), and any ticker can add its level bands (R-W19): shared/bookLines.ts. Candles and levels come from useChartData, the hook the Chart tab reads
 // through, so a chart here and on the Chart tab share one fetch. The Chart tab's own ticker is never changed.
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { useLevelBook } from "@/components/levels/useLevelBook";
+import { bandsState, bookLines, bookLinesDetails, isIndexChart } from "@shared/bookLines";
 import { CHART_LEVEL_WORDS } from "@shared/chartBannerWords";
 import { asOfToMs } from "@shared/asOfTime";
-import { levelSetChip } from "@shared/levelBook";
+import { bookSet, levelSetChip } from "@shared/levelBook";
 import { useEffect, useMemo, useRef, useState } from "react";
 import LightweightCandlestick, { type OverlayReport } from "@/components/LightweightCandlestick";
 import { OverlayToggles, useChartOverlays } from "@/components/chartOverlays";
@@ -66,6 +69,12 @@ function ViewPicker({ id, view, onPick, menu }: { id: string; view: PanelView; o
   );
 }
 
+/** The level bands' switch, kept in this browser. Unset: on for the index, whose book the chart already reads; off elsewhere. */
+const BANDS_KEY = "batcave:chart-bands";
+function savedBands(): boolean | null {
+  try { const v = window.localStorage.getItem(BANDS_KEY); return v === "1" ? true : v === "0" ? false : null; } catch { return null; }
+}
+
 export default function PriceChartPanel({ ticker, instanceId, size, view: saved, onView }: PanelProps) {
   const symbol = ticker ?? "SPY";
   // The saved view when the board holds one; a pick is shown at once and saved on the panel (a read-only or demo
@@ -74,6 +83,15 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   const view = picked ?? checkPanelView("price-chart", saved) ?? DEFAULT_PRICE_VIEW;
   const pickView = (v: PanelView) => { setPicked(v); onView?.(v); };
   const { ohlcQuery, gammaQuery, ohlc, gamma, gammaSupported } = useChartData(symbol, view.tf as Timeframe, view.interval as Interval);
+  const index = isIndexChart(symbol);
+  const [bandsPick, setBandsPick] = useState<boolean | null>(savedBands);
+  const bands = bandsPick ?? index;
+  const pickBands = () => { const next = !bands; setBandsPick(next); try { window.localStorage.setItem(BANDS_KEY, next ? "1" : "0"); } catch { /* kept for this visit */ } };
+  const bookQ = useLevelBook(index ? "$SPX" : symbol, index || bands);
+  const book = index || bands ? bookQ.data ?? null : null;
+  const ownLines = useMemo(() => bookLines(book, symbol, { bands }), [book, symbol, bands]);
+  const bandSt = bandsState(book, symbol, bookQ.isError);
+  const bookSets = (["session", "expiryMap"] as const).map((id) => bookSet(book, id)).filter((s) => !!s && s.levels.length > 0 && (s.set === "session" ? index : ownLines.some((l) => l.levels.some((x) => x.set === "expiryMap"))));
   // The chart takes the panel's height less the price line above it, the overlay switches (measured: they wrap on a
   // narrow panel), the Details row below it (measured too: 44 px under 1024 px, less above; review of #392: at 1440 px
   // the row was cut in half under a fixed allowance), the card's padding and gaps and the chart's own footer
@@ -112,12 +130,13 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
     `${CANDLE_WORDS[view.interval][0].toUpperCase()}${CANDLE_WORDS[view.interval].slice(1)} candles for ${symbol}, ${WINDOW_WORDS[view.tf]}, from Schwab price history${readMs ? `, read ${fullStamp(readMs)}` : ""}.`,
     "Window and candle size: 1D or 5D in 5, 15, 30 or 60-minute candles, or 1M in daily candles (Schwab's intraday bars do not reach back a month). The pick is kept on this panel.",
     WHALE_MARKER_DELAY,
-    gammaSupported ? `${CHART_LEVEL_WORDS.callWall.label}, ${CHART_LEVEL_WORDS.putWall.label.toLowerCase()} and ${CHART_LEVEL_WORDS.zeroGamma.label.toLowerCase()} are the Chart tab's own read: ${levelSetChip("month45", asOfToMs(gamma?.asOf ?? null))}.` : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
+    gammaSupported ? `${CHART_LEVEL_WORDS.callWall.label}, ${CHART_LEVEL_WORDS.putWall.label.toLowerCase()} and ${CHART_LEVEL_WORDS.zeroGamma.label.toLowerCase()} are the Chart tab's own read: ${levelSetChip("month45", asOfToMs(gamma?.asOf ?? null))}.` : index ? null : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
+    ...bookLinesDetails(book, symbol, { bands }, bookQ.isError),
     chartPriceNote(lastBar, ohlc?.interval ?? view.interval, Date.now()),
     "This panel follows the board ticker unless it is pinned; it never changes the Chart tab's ticker.",
     ...ov.details(symbol, ovReport),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [symbol, view.tf, view.interval, readMs, gammaSupported, levelsNote, gammaQuery.isError, lastBar, ohlc?.interval, ov.markers, ov.lines, ov.states, ov.prefs, ovReport]);
+  ], [symbol, view.tf, view.interval, readMs, gammaSupported, levelsNote, gammaQuery.isError, book, bands, bookQ.isError, lastBar, ohlc?.interval, ov.markers, ov.lines, ov.states, ov.prefs, ovReport]);
   const up = (ohlc?.changePct ?? 0) > 0, down = (ohlc?.changePct ?? 0) < 0;
   return (
     <div className="flex flex-col gap-1 p-2" data-card={`${instanceId}-chart`} data-state={state}>
@@ -127,9 +146,16 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         {ohlc?.changePct != null && <span className={`font-mono text-[13px] tabular-nums ${up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground"}`}>{ohlc.changePct >= 0 ? "+" : ""}{ohlc.changePct.toFixed(2)}%</span>}
         {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
         {gammaSupported && gamma && <LevelSetChip set="month45" takenAtMs={asOfToMs(gamma.asOf ?? null)} nameOnly testId={`ws-chart-set-${instanceId}`} />}
+        {bookSets.map((s) => <LevelSetChip key={s!.set} set={s!.set} takenAtMs={s!.takenAtMs} state={s!.state} expiry={s!.expiry} nameOnly testId={`ws-chart-book-${s!.set}-${instanceId}`} />)}
         <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
-      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} /></div>
+      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} extra={
+        <button type="button" aria-pressed={bands} onClick={pickBands} data-testid="overlay-toggle-bands" data-on={bands ? "1" : "0"} data-state={bands ? bandSt.kind : "off"} aria-label={`Level bands${!bands ? ", off" : bandSt.chip ? `, ${bandSt.chip}` : ""}`}
+          title={bands ? bandSt.text : "Level bands: switched off"}
+          className={`inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-md border text-left text-[13px] transition lg:min-h-[32px] ${narrow && size!.cls === "phone" ? "px-2" : "px-2.5"} ${bands ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}>
+          <span className={`inline-block w-4 border-t-2 border-dashed border-[#a78bfa] ${bands ? "" : "opacity-40 grayscale"}`} aria-hidden="true" />
+          <span className="min-w-0" data-testid="overlay-label-bands">{`${narrow ? "Bands" : "Level bands"}${!bands ? " · off" : bandSt.chip && (size?.cls !== "phone" || bandSt.kind === "not_read") ? ` · ${bandSt.chip}` : ""}`}</span>
+        </button>} /></div>
       </div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}
       <div className="shrink-0">
@@ -143,7 +169,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
           // Keyed by its height: the chart library builds a new chart when the height changes, and the new one must be
           // given the candles again (Fit height drew empty charts before this).
           <LightweightCandlestick key={`${chartH}-${view.tf}-${view.interval}`} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume
-            flowMarkers={ov.markers} levelLines={ov.lines} onOverlayReport={setOvReport} />
+            flowMarkers={ov.markers} levelLines={ov.lines} bookLines={ownLines} onOverlayReport={setOvReport} />
         )}
       </div>
       <div ref={detailsRef} data-testid={`ws-chart-details-${instanceId}`}>
