@@ -7,7 +7,8 @@ import { etDayTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
 import { readWhalePerformance } from "@shared/plainReads";
 import { daySpreadAnswer, type DaySpread } from "@shared/whaleDays";
-import { whaleWords, INDEX_FEE_NOTE, INDEX_FEE_GLOSSARY, INDEX_FEE_SHORT, gateSentence, isIndexFeeReason, RECORD_TERMS } from "@shared/whaleWords";
+import { whaleWords, INDEX_FEE_NOTE, INDEX_FEE_GLOSSARY, INDEX_FEE_SHORT, gateSentence, isIndexFeeReason, RECORD_TERMS, notScoredChip } from "@shared/whaleWords";
+import CardDetails from "@/components/CardDetails";
 import { useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -574,10 +575,10 @@ function ClosedTickerGroup({
           <span className="text-[11px] text-rose-400/80">{losses} down</span>
         )}
         {unscored > 0 && (
-          <span className="text-[11px] text-muted-foreground" title={RECORD_TERMS.noQuote.explain}>{unscored} {RECORD_TERMS.noQuote.label}</span>
+          <span className="text-[11px] text-muted-foreground" title={RECORD_TERMS.noQuote.explain}>{notScoredChip(unscored)}</span>
         )}
         <span className={`ml-auto font-mono text-xs ${scored.length ? pctColor(avgPct) : "text-muted-foreground"}`}>
-          {scored.length ? `${fmtPct(avgPct)} avg net` : "no scored exits"}
+          {scored.length ? `${fmtPct(avgPct)} avg net` : "none scored"}
         </span>
       </button>
       {open && (
@@ -822,6 +823,8 @@ function PerformanceCard() {
     </button>
   );
 
+  const spreadText = snap && !perfQuery.isLoading && !perfQuery.isError ? daySpreadAnswer(snap.daySpread) : null;
+
   return (
     <section data-testid="section-performance">
       <div className="flex items-center justify-between border-b border-border/40 pb-2 mb-3">
@@ -856,19 +859,6 @@ function PerformanceCard() {
       {/* the answer first: closed whale positions that made money after costs, in this window */}
       {snap && !perfQuery.isLoading && !perfQuery.isError && (
         <PlainRead read={readWhalePerformance(rows.find((r) => r.source === "whale") ?? snap.overall, snap.windowDays)} testId="performance-plain" className="mb-2" />
-      )}
-      {/* how the figure is spread over days: one session's alerts can carry all of it */}
-      {snap && !perfQuery.isLoading && !perfQuery.isError && daySpreadAnswer(snap.daySpread) && (
-        <div className={`mb-2 rounded border px-2 py-1.5 text-xs leading-relaxed ${snap.daySpread?.dayHoldsMostPositions || snap.daySpread?.dayHoldsMostWins ? "border-amber-500/40 text-amber-200" : "border-border/40 text-muted-foreground"}`} data-testid="performance-day-spread">
-          <div>{daySpreadAnswer(snap.daySpread)}</div>
-          {(snap.daySpread?.byDay.length ?? 0) > 1 && (
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-              <span className="font-sans">made money, by day flagged:</span>
-              {snap.daySpread!.byDay.slice(0, 10).map((d) => <span key={d.day}>{d.day.slice(5)}: {d.wins} of {d.n}</span>)}
-              {snap.daySpread!.byDay.length > 10 && <span>and {snap.daySpread!.byDay.length - 10} earlier days</span>}
-            </div>
-          )}
-        </div>
       )}
       {perfQuery.isLoading ? (
         <div className="space-y-1.5">
@@ -909,7 +899,7 @@ function PerformanceCard() {
                 {sourceLabel(r.source)}
                 {r.priceBasis === "mid_to_mid" && <span className="ml-1 text-[11px] text-amber-400/80" title={snap?.midToMidNote}>mid to mid, no fees</span>}
                 {!!r.excludedNoQuote && <button type="button" onClick={() => setTerm((t) => (t === "noQuote" ? null : "noQuote"))} className="ml-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2" data-testid="perf-no-quote">+{r.excludedNoQuote} {RECORD_TERMS.noQuote.label}</button>}
-                {!!r.excludedNoFee && <span className="ml-1 text-[11px] text-muted-foreground" title="index option: set INDEX_OPTION_FEE_PER_CONTRACT to score these">+{r.excludedNoFee} no index fee</span>}
+                {!!r.excludedNoFee && <button type="button" onClick={() => setTerm((t) => (t === "noIndexFee" ? null : "noIndexFee"))} aria-expanded={term === "noIndexFee"} aria-controls="perf-term" className="ml-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2" data-testid="perf-no-index-fee">+{r.excludedNoFee} {RECORD_TERMS.noIndexFee.label}</button>}
               </div>
               <div className="text-right font-mono text-muted-foreground">{r.count}</div>
               <div className="text-right font-mono">
@@ -953,11 +943,20 @@ function PerformanceCard() {
           )}
         </div>
       )}
-      {snap?.priceBasisNote && (
-        <div className="mt-1.5 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="performance-basis">
-          Whale rows: {snap.priceBasisNote}.{snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}
-        </div>
+      {/* Straight alpha (owner review, December 20, 2026, R-X3): how the record is spread over days and what the rows are
+          priced on are behind the section's Details, word for word. One chip stays when one day carries the record. */}
+      {spreadText && (snap?.daySpread?.dayHoldsMostPositions || snap?.daySpread?.dayHoldsMostWins) && (
+        <p className="mt-1.5"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid="performance-day-chip">one day carries most of this record</span></p>
       )}
+      <CardDetails id="whale-performance" className="mt-2 3xl:max-w-[66ch]" lines={[spreadText, snap?.priceBasisNote ? `Whale rows: ${snap.priceBasisNote}.${snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}` : null]}>
+        {spreadText && (snap?.daySpread?.byDay.length ?? 0) > 1 && (
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground" data-testid="performance-day-spread">
+            <span className="font-sans">made money, by day flagged:</span>
+            {snap!.daySpread!.byDay.slice(0, 10).map((d) => <span key={d.day}>{fullDate(d.day)}: {d.wins} of {d.n}</span>)}
+            {snap!.daySpread!.byDay.length > 10 && <span>and {snap!.daySpread!.byDay.length - 10} earlier days</span>}
+          </div>
+        )}
+      </CardDetails>
     </section>
   );
 }
