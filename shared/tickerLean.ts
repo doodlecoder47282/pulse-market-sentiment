@@ -30,6 +30,8 @@ export const LEAN_WEIGHTS: Record<VoteKey, number> = {
 export const LEAN_VOTING = Object.values(LEAN_WEIGHTS).filter((w) => w > 0).length;
 /** From this far from 50 the card says "leans"; inside it, "no lean". Hand-set. */
 export const LEAN_BAND = 8;
+/** Fewer inputs read than this: no call at all. Hand-set. */
+export const LEAN_MIN_READ = 4;
 
 const clamp = (x: number) => Math.max(-1, Math.min(1, x));
 const pc = (x: number) => `${x >= 0 ? "+" : "-"}${Math.abs(x).toFixed(1)}%`;
@@ -198,8 +200,8 @@ export function tickerLean(i: LeanInput): Lean {
 
   const got = v.filter((x) => x.vote != null);
   const w = got.reduce((s, x) => s + x.weight, 0);
-  if (got.length < 4 || !(w > 0)) {
-    return { score: 50, direction: "none", grade: null, agreement: null, votes: v, read: got.length, total: LEAN_VOTING, headline: `No call: only ${got.length} of ${LEAN_VOTING} inputs could be read (4 needed).`, note: LEAN_NOTE };
+  if (got.length < LEAN_MIN_READ || !(w > 0)) {
+    return { score: 50, direction: "none", grade: null, agreement: null, votes: v, read: got.length, total: LEAN_VOTING, headline: `No call: only ${got.length} of ${LEAN_VOTING} inputs could be read (${LEAN_MIN_READ} needed).`, note: LEAN_NOTE };
   }
   const avg = got.reduce((s, x) => s + x.weight * (x.vote as number), 0) / w;
   const score = Math.round(50 + 50 * avg);
@@ -259,7 +261,7 @@ const pull = (x: Vote) => x.weight * Math.abs(x.vote as number);
 export function leanPlain(l: Lean, name: string, live = true): LeanPlain {
   const now = live ? "right now" : "at the last read";
   const got = l.votes.filter((x) => x.vote != null && Math.abs(x.vote) > 0.05);
-  if (l.grade == null && l.direction === "none" && l.read < 4) return { sentence: `No call on ${name} ${now}: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
+  if (!leanMade(l)) return { sentence: `No call on ${name} ${now}: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
   if (l.direction === "none") {
     const up = got.filter((x) => (x.vote as number) > 0).sort((a, b) => pull(b) - pull(a)), dn = got.filter((x) => (x.vote as number) < 0).sort((a, b) => pull(b) - pull(a));
     return { sentence: live ? `No clear lean on ${name} right now: the inputs pull both ways and about cancel (${l.score} of 100, where 50 is the middle).` : `No clear lean on ${name} at the last read: the inputs pulled both ways and about cancelled (${l.score} of 100, where 50 is the middle).`, strength: null, forIt: up.slice(0, 2), against: dn[0] ?? null, change: null };
@@ -370,6 +372,9 @@ export function leanNotLive(w: LeanWhen): string | null {
 /** A live read: the session is open, the latest request worked, and the price is from today's session and fresh. */
 export const leanLive = (w: LeanWhen): boolean => leanHeld(w) == null && leanNotLive(w) == null;
 
+/** Too few inputs could be read for a call. That is missing data: it is never shown as a score of 50 or as "no lean". */
+export const leanMade = (l: Pick<Lean, "direction" | "grade" | "read">): boolean => !(l.direction === "none" && l.grade == null && l.read < LEAN_MIN_READ);
+
 export type LeanTier = "strong" | "moderate" | "quiet";
 export interface LeanDisplay {
   tier: LeanTier;
@@ -397,7 +402,7 @@ export function leanDisplay(l: Lean, name: string, w: LeanWhen): LeanDisplay {
   const stale = leanNotLive(w), held = leanHeld(w), live = stale == null && held == null;
   const at = etFullLabel(w.priceTimeMs);
   const base = { counts, live, readAt: at ? `Read at ${at}` : null, stale, held, thin: null as string | null };
-  if (l.direction === "none") return { ...base, tier: "quiet", poster: l.grade == null && l.read < 4 ? "No call: too few inputs" : "No lean", badge: null };
+  if (l.direction === "none") return { ...base, tier: "quiet", poster: leanMade(l) ? "No lean" : "No call: too few inputs", badge: null };
   const thin = l.read < LEAN_POSTER_MIN_READ
     ? `Only ${l.read} of ${l.total} inputs were read; the strong look needs at least ${LEAN_POSTER_MIN_READ} (a hand-set minimum).`
     : null;

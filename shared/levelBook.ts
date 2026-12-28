@@ -241,6 +241,21 @@ function emptySet(set: LevelSetId, symbol: string, source: string, reason: strin
   return { set, label: w.label, symbol, rule: w.rule, expiry: null, spot: null, takenAtMs: null, state: "not_read", reason, applies, recalc: w.recalc, source, levels: [] };
 }
 
+/**
+ * The set for one expiry the reader picked on the Chart tab (R-C23), from the count of that expiry alone
+ * (server/levelHorizonMath.ts): the same three calculations as the 45-day set, over other contracts, so they keep their
+ * names and carry their own chip.
+ */
+export function pickedExpirySet(i: { symbol: string; expiry: string; levels: { state: "ok" | "not_read"; reason: string | null; ceiling: number | null; floor: number | null; turningPoint: number | null }; spot: number | null; readAtMs: number | null; state?: LevelSetState; nowMs: number }): LevelBookSet {
+  const source = "server/levelHorizonMath.ts (server/gammaProfile.ts)", l = i.levels;
+  if (l.state !== "ok") return { ...emptySet("pickedExpiry", i.symbol, source, l.reason ?? "the option chain was not read"), expiry: i.expiry };
+  const w = LEVEL_SETS.pickedExpiry;
+  return {
+    set: "pickedExpiry", label: w.label, symbol: i.symbol, rule: w.rule, expiry: i.expiry, spot: i.spot, takenAtMs: ms(i.readAtMs), state: setStateAt(i.state ?? "ok", i.readAtMs, i.nowMs), reason: null, applies: true, recalc: w.recalc, source,
+    levels: [...level("call-side-above", l.ceiling, i.spot), ...level("net-zero", l.turningPoint, i.spot), ...level("put-side-below", l.floor, i.spot)],
+  };
+}
+
 const isIndex = (symbol: string) => symbol === "$SPX";
 
 function sharedSet(set: "session" | "week", symbol: string, r: Read<SharedLevelsLike>, nowMs: number): LevelBookSet {

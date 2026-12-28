@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { headlineTone } from "@shared/tickerOutlookFace";
 import { apiRequest } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,14 +154,14 @@ function ProbBar({ bull, base, bear }: { bull: number; base: number; bear: numbe
   return (
     <div className="space-y-1.5">
       <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-        <div className="bg-emerald-500" style={{ width: `${b}%` }} title={`Bull ${bull}%`} />
-        <div className="bg-amber-500" style={{ width: `${m}%` }} title={`Base ${base}%`} />
-        <div className="bg-rose-500" style={{ width: `${r}%` }} title={`Bear ${bear}%`} />
+        <div className="bg-emerald-500" style={{ width: `${b}%` }} title={`Helps ${bull}%`} />
+        <div className="bg-amber-500" style={{ width: `${m}%` }} title={`Little change ${base}%`} />
+        <div className="bg-rose-500" style={{ width: `${r}%` }} title={`Hurts ${bear}%`} />
       </div>
       <div className="flex justify-between text-[11px] tabular-nums text-zinc-400">
-        <span><span className="text-emerald-400">Bull</span> {bull}%</span>
-        <span><span className="text-amber-400">Base</span> {base}%</span>
-        <span><span className="text-rose-400">Bear</span> {bear}%</span>
+        <span><span className="text-emerald-400">Helps</span> {bull}%</span>
+        <span><span className="text-amber-400">Little change</span> {base}%</span>
+        <span><span className="text-rose-400">Hurts</span> {bear}%</span>
       </div>
     </div>
   );
@@ -235,7 +236,7 @@ export function AlphaNewsPanel({
       <div className="mt-3">
         {loadingVerdict ? (
           <div className="flex items-center gap-2 rounded-md border border-border/40 bg-black/30 p-3 text-[11px] text-zinc-400">
-            <Loader2 size={12} className="animate-spin" /> Generating positioning verdict…
+            <Loader2 size={12} className="animate-spin" /> Reading this headline…
           </div>
         ) : verdict ? (
           <>
@@ -243,8 +244,9 @@ export function AlphaNewsPanel({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <DirIcon dir={verdict.direction} size={16} />
-                  <span className={`text-sm font-bold uppercase tracking-wider ${dirColor(verdict.direction)}`} data-testid="text-alpha-direction">
-                    {verdict.direction}
+                  {/* One headline's own tone, never a second direction call for the ticker (owner review, Dec 20, 2026, R-C18). */}
+                  <span className={`text-sm font-bold ${dirColor(verdict.direction)}`} data-testid="text-alpha-direction">
+                    This headline {verdict.direction === "NEUTRAL" ? "has " : ""}{headlineTone(verdict.direction)}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-[11px] tabular-nums">
@@ -286,7 +288,7 @@ export function AlphaNewsPanel({
                   <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
                   <div className="flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Bull{isDefaultRead(verdict) ? "" : ` · ${verdict.bull.prob}% wt`}</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">If it helps{isDefaultRead(verdict) ? "" : ` · ${verdict.bull.prob}% wt`}</span>
                       <span className="font-mono text-[11px] text-emerald-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.bull.targetMovePct)}</span>
                     </div>
                     <p className="text-zinc-300">{verdict.bull.thesis}</p>
@@ -296,7 +298,7 @@ export function AlphaNewsPanel({
                   <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                   <div className="flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Base{isDefaultRead(verdict) ? "" : ` · ${verdict.base.prob}% wt`}</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Little change{isDefaultRead(verdict) ? "" : ` · ${verdict.base.prob}% wt`}</span>
                       <span className="font-mono text-[11px] text-amber-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.base.targetMovePct)}</span>
                     </div>
                     <p className="text-zinc-300">{verdict.base.thesis}</p>
@@ -306,7 +308,7 @@ export function AlphaNewsPanel({
                   <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-rose-500" />
                   <div className="flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Bear{isDefaultRead(verdict) ? "" : ` · ${verdict.bear.prob}% wt`}</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">If it hurts{isDefaultRead(verdict) ? "" : ` · ${verdict.bear.prob}% wt`}</span>
                       <span className="font-mono text-[11px] text-rose-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.bear.targetMovePct)}</span>
                     </div>
                     <p className="text-zinc-300">{verdict.bear.thesis}</p>
@@ -328,8 +330,8 @@ export function AlphaNewsPanel({
             </div>
             <p className="mt-2 text-[11px] leading-snug text-zinc-500" data-testid="text-alpha-basis">
               {isDefaultRead(verdict)
-                ? "Descriptive only. With no AI write-up available, the lean comes from the headline wording and the move size is a fixed default for the catalyst type."
-                : "Descriptive only. The AI write-up's weights, move and reward-to-risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice."}
+                ? "One headline, not the ticker's direction call. With no AI write-up available, the tone comes from the headline wording and the move size is a fixed default for the catalyst type."
+                  : "One headline, not the ticker's direction call. The AI write-up's weights, move and reward-to-risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice."}
             </p>
 
             {event.clusterIds && event.clusterIds.length > 1 && (

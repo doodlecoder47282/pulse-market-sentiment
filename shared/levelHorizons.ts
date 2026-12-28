@@ -6,6 +6,7 @@
 //   put wall (`floor`): the strike below the price whose puts carry the most;
 //   turning point: the price where the modelled total changes sign.
 import { fullDate } from "./fullDate";
+import type { LevelBookSet } from "./levelBook";
 import { levelCalcName } from "./levelPlainName";
 
 export type HorizonKey = "day" | "week" | "month" | "year";
@@ -15,7 +16,8 @@ export const HORIZON_LABEL: Readonly<Record<HorizonKey, string>> = { day: "Same 
 export const HORIZON_DTE: Readonly<Record<HorizonKey, number>> = { day: 0, week: 7, month: 45, year: 365 };
 
 export interface HorizonLevels {
-  key: HorizonKey;
+  /** The horizon, or "expiry" for one expiry the reader picked (R-C23). */
+  key: HorizonKey | "expiry";
   state: "ok" | "not_read";
   reason: string | null;
   ceiling: number | null;
@@ -27,6 +29,8 @@ export interface HorizonLevels {
   lastExpiry: string | null;
   /** Contracts the levels were worked out from (n): open interest, time left and a usable implied volatility. */
   contracts: number;
+  /** Open contracts in the set, calls and puts. Absent on an older server. */
+  openInterest?: number;
 }
 
 export interface LevelHorizonsResponse {
@@ -37,12 +41,29 @@ export interface LevelHorizonsResponse {
   /** When Schwab produced the chain behind day, week and month; the year set has its own read. */
   readAtMs: number | null;
   horizons: HorizonLevels[];
+  /** The expiries a reader can pick, nearest first: those within 45 days, and the later ones once the year was read. */
+  expiries?: string[];
 }
+
+/** GET /api/level-book?symbol=&expiry=: the book's set for one expiry the reader picked, and the count behind it. */
+export interface PickedExpiryResponse { symbol: string; expiry: string; set: LevelBookSet; levels: HorizonLevels }
+
+/** Under this many open contracts an expiry's levels are called weak. Hand-set. */
+export const THIN_OPEN_INTEREST = 2_000;
+/** The warning beside the levels of a thin set; null when it is not thin or its open interest is not known. */
+export function thinNote(h: Pick<HorizonLevels, "state" | "openInterest">): string | null {
+  if (h.state !== "ok" || h.openInterest == null || h.openInterest >= THIN_OPEN_INTEREST) return null;
+  return `Few open contracts (${h.openInterest.toLocaleString("en-US")}): read these as weak.`;
+}
+/** The picker's words. */
+export const PICK_EXPIRY = "Pick an expiry";
+export const LATER_EXPIRIES = "Later dates, up to a year";
 
 /** The basis of one horizon in a line, under 20 words: "Nearest expiry only, Dec 21, 2026 (n=412 contracts)." */
 export function horizonBasis(h: Pick<HorizonLevels, "key" | "state" | "reason" | "expiries" | "firstExpiry" | "lastExpiry" | "contracts">): string {
   if (h.state !== "ok") return `Not read: ${h.reason ?? "no option chain"}.`;
   const n = `(n=${h.contracts.toLocaleString("en-US")} contracts)`;
+  if (h.key === "expiry") return `This expiry only, ${h.firstExpiry ? fullDate(h.firstExpiry) : "date not read"} ${n}.`;
   if (h.key === "day" || h.expiries === 1) return `${h.key === "day" ? "Nearest expiry only" : "One expiry"}, ${h.firstExpiry ? fullDate(h.firstExpiry) : "date not read"} ${n}.`;
   return `${h.expiries} expiries within ${HORIZON_DTE[h.key]} days, ${fullDate(h.firstExpiry!)} to ${fullDate(h.lastExpiry!)} ${n}.`;
 }

@@ -69,7 +69,7 @@ export const LEVEL_NAME_CHOICES: Readonly<LevelNameChoices> = { sideCounts: "wal
 const pick = <K extends string>(key: K, words: Readonly<Record<K, string>>): string => words[key];
 
 export type LevelSetId = "session" | "week" | "month45" | "expiryMap" | "exposureMap" | "offExchange"
-  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "columns" | "days30";
+  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "pickedExpiry" | "columns" | "days30";
 
 export interface LevelSetWords {
   /** The chip's first words: "Session set". */
@@ -92,6 +92,7 @@ export const LEVEL_SETS: Readonly<Record<LevelSetId, LevelSetWords>> = {
   days30: { label: "30-day set", rule: "every expiry within 30 days, added together", recalc: "Worked out again on every read of the chain. Trading volume is added to open interest when open interest is thin; the card says so." },
   columns: { label: "Column sets", rule: "the expiries in each column's own heading", recalc: "Worked out again on every read of the chain." },
   horizon: { label: "Picked-horizon set", rule: "every expiry inside the horizon picked on the card", recalc: "Read again when the card is opened or another horizon is picked." },
+  pickedExpiry: { label: "Picked-expiry set", rule: "the one expiry picked on the card", recalc: "Read again when another expiry is picked, and every 5 minutes while the card is open." },
   offExchange: { label: "Off-exchange sample", rule: "sampled off-exchange trades, last 30 days", recalc: "Added to whenever the desk reads a quote; the three largest price levels are counted again on every read." },
 };
 

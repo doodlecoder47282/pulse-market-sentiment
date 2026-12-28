@@ -57,6 +57,7 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   ...row("Chart", "Level banner", "month45", chip("GammaContextBanner.tsx", "gamma-banner-set-chip"), "shared/chartBannerWords.ts", [["call-side-above"], ["put-side-below"], ["net-zero"], ["max-pain"], ["max-pain-expiry"]]),
   ...row("Chart", "Lines on the chart", "month45", chip("GammaContextBanner.tsx", "gamma-banner-set-chip"), `${C}LightweightCandlestick.tsx`, [["call-side-above", "CHART_LEVEL_WORDS.callWall.label"], ["put-side-below", "CHART_LEVEL_WORDS.putWall.label"], ["net-zero", "CHART_LEVEL_WORDS.zeroGamma.label"]]),
   ...row("Chart", "Option levels by horizon", "horizon", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
+  ...row("Chart", "Option levels for a picked expiry", "pickedExpiry", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
   ...row("Chart", "Pivots and stacked levels", "month45", chip("TickerOutlookCard.tsx", "pivot-set-chip"), "shared/pivotNames.ts", [["call-side-above"], ["put-side-below"], ["net-zero"]]),
   ...row("Chart", "Pivots and stacked levels, tier", "month45", chip("TickerOutlookCard.tsx", "pivot-set-chip"), `${C}TickerOutlookCard.tsx`, [["stacked-readings"], ["paired-readings"]]),
   ...row("Chart", "Gamma map", "exposureMap", chip("TickerHeatmapCard.tsx", "ticker-heatmap-set-chip"), "shared/tickerHeatmap.ts", [["map-calming-above"], ["map-swing-below"], ["net-zero"]]),

@@ -1,15 +1,46 @@
-// The counting for option levels by horizon (R-C6): one horizon from a chain, only its expiries counted. Imports no
-// network module, so the tests run it on the sample chain.
+// The counting for option levels by horizon (R-C6) and for one expiry the reader picks (R-C23): only the set's own
+// expiries counted, by one function. Imports no network module, so the tests run it on the sample chain.
 import { gexByStrikeFromChain } from "./gammaProfile";
 import { contractYears } from "./chainClock";
+import { fullDate } from "../shared/fullDate";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels } from "../shared/levelHorizons";
 
 type Maps = Record<string, Record<string, any[]>>;
 const dteOf = (k: string) => { const m = /:(-?\d+)/.exec(k); return m ? parseInt(m[1], 10) : NaN; };
 const dayOf = (k: string) => k.split(":")[0];
 
-export function notRead(key: HorizonKey, reason: string): HorizonLevels {
-  return { key, state: "not_read", reason, ceiling: null, floor: null, turningPoint: null, expiries: 0, firstExpiry: null, lastExpiry: null, contracts: 0 };
+export function notRead(key: HorizonLevels["key"], reason: string): HorizonLevels {
+  return { key, state: "not_read", reason, ceiling: null, floor: null, turningPoint: null, expiries: 0, firstExpiry: null, lastExpiry: null, contracts: 0, openInterest: 0 };
+}
+
+const all = (m: Maps, k: string) => Object.values(m[k] ?? {}).flatMap((x) => x ?? []);
+/** The chain's expiry keys with time left, nearest first (after the close on its last day an expiry is gone). */
+function liveKeys(chain: any, nowMs: number): { listed: number; live: string[] } {
+  const calls: Maps = chain?.callExpDateMap ?? {}, puts: Maps = chain?.putExpDateMap ?? {};
+  const listed = Array.from(new Set([...Object.keys(calls), ...Object.keys(puts)])).filter((k) => Number.isFinite(dteOf(k)) && dteOf(k) >= 0);
+  return { listed: listed.length, live: listed.filter((k) => [...all(calls, k), ...all(puts, k)].some((c) => contractYears(k, c, nowMs) > 0)).sort((a, b) => dteOf(a) - dteOf(b) || a.localeCompare(b)) };
+}
+/** The expiries a reader can pick from a chain: each with time left, once, nearest first. */
+export const pickableExpiries = (chain: any, nowMs: number): string[] => Array.from(new Set(liveKeys(chain, nowMs).live.map(dayOf)));
+
+/** The levels of one set of expiry keys, counted alone. */
+function countKeys(chain: any, key: HorizonLevels["key"], keep: string[], maxDte: number, nowMs: number): HorizonLevels {
+  const calls: Maps = chain?.callExpDateMap ?? {}, puts: Maps = chain?.putExpDateMap ?? {};
+  const pick = (m: Maps): Maps => Object.fromEntries(Object.entries(m).filter(([k]) => keep.includes(k)));
+  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, nowMs, maxDte);
+  if (gex.dataState !== "ok") return notRead(key, "the chain carries no price for the underlying");
+  const openInterest = keep.reduce((n, k) => n + [...all(calls, k), ...all(puts, k)].reduce((a, c) => a + Math.max(0, Number(c?.openInterest) || 0), 0), 0);
+  if (!gex.profile.length) return notRead(key, openInterest > 0 ? "no contract with open interest has a usable implied volatility" : "no contract in this set carries open interest");
+  const used = gex.gexByDteDay ?? [];
+  const days = keep.filter((k) => used.some((u) => u.dte === dteOf(k))).map(dayOf).sort();
+  return { key, state: "ok", reason: null, ceiling: gex.callWall, floor: gex.putWall, turningPoint: gex.zeroGamma, expiries: new Set(days).size, firstExpiry: days[0] ?? null, lastExpiry: days[days.length - 1] ?? null, contracts: used.reduce((a, u) => a + u.contracts, 0), openInterest };
+}
+
+/** One expiry's levels, that expiry alone (the calculation of every horizon). A date the chain does not list is said so. */
+export function expiryFromChain(chain: any, expiry: string, nowMs: number): HorizonLevels {
+  const { live } = liveKeys(chain, nowMs), keep = live.filter((k) => dayOf(k) === expiry);
+  if (!keep.length) return notRead("expiry", `no options expiring ${fullDate(expiry)} with time left were read for it`);
+  return countKeys(chain, "expiry", keep, Math.max(1, ...keep.map(dteOf)), nowMs);
 }
 
 /**
@@ -18,24 +49,12 @@ export function notRead(key: HorizonKey, reason: string): HorizonLevels {
  * `contracts` and `expiries` count what the levels were worked out from. Pure of the network.
  */
 export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): HorizonLevels {
-  const calls: Maps = chain?.callExpDateMap ?? {}, puts: Maps = chain?.putExpDateMap ?? {};
-  const listed = Array.from(new Set([...Object.keys(calls), ...Object.keys(puts)])).filter((k) => Number.isFinite(dteOf(k)) && dteOf(k) >= 0);
-  if (!listed.length) return notRead(key, "the chain lists no expiry");
-  const all = (m: Maps, k: string) => Object.values(m[k] ?? {}).flatMap((x) => x ?? []);
-  const live = listed.filter((k) => [...all(calls, k), ...all(puts, k)].some((c) => contractYears(k, c, nowMs) > 0)).sort((a, b) => dteOf(a) - dteOf(b) || a.localeCompare(b));
+  const { listed, live } = liveKeys(chain, nowMs);
+  if (!listed) return notRead(key, "the chain lists no expiry");
   if (!live.length) return notRead(key, "every expiry in the chain has passed its close");
   const max = HORIZON_DTE[key];
   // Same day: the nearest expiry with time left, alone. The others: every such expiry within their days.
   const keep = key === "day" ? live.filter((k) => dteOf(k) === dteOf(live[0])) : live.filter((k) => dteOf(k) <= max);
   if (!keep.length) return notRead(key, `no expiry with time left within ${max} days`);
-  const pick = (m: Maps): Maps => Object.fromEntries(Object.entries(m).filter(([k]) => keep.includes(k)));
-  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, nowMs, Math.max(max, dteOf(live[0]), 1));
-  if (gex.dataState !== "ok") return notRead(key, "the chain carries no price for the underlying");
-  if (!gex.profile.length) {
-    const oi = keep.some((k) => [...all(calls, k), ...all(puts, k)].some((c) => (Number(c?.openInterest) || 0) > 0));
-    return notRead(key, oi ? "no contract with open interest has a usable implied volatility" : "no contract in this set carries open interest");
-  }
-  const used = gex.gexByDteDay ?? [];
-  const days = keep.filter((k) => used.some((u) => u.dte === dteOf(k))).map(dayOf).sort();
-  return { key, state: "ok", reason: null, ceiling: gex.callWall, floor: gex.putWall, turningPoint: gex.zeroGamma, expiries: new Set(days).size, firstExpiry: days[0] ?? null, lastExpiry: days[days.length - 1] ?? null, contracts: used.reduce((a, u) => a + u.contracts, 0) };
+  return countKeys(chain, key, keep, Math.max(max, dteOf(live[0]), 1), nowMs);
 }

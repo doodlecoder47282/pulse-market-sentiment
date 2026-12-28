@@ -5641,6 +5641,34 @@ if (PARTS.has("W3")) for (const width of [390, 1440]) {
       said.push(`${name} ${n} words`);
       await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png` }).catch(() => {});
     }
+    // One expiry the reader picks (R-C23): the second date listed, its levels drawn under its own chip or said not read;
+    // and the outlook card around it: the face inside the word budget with Details closed, nothing past its edge.
+    {
+      const sel = p.locator('[data-testid="level-horizons-expiry"]').first();
+      const dates = await sel.locator("option").evaluateAll((os) => os.map((x) => x.value).filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v))).catch(() => []);
+      if (!dates.length) bad.push("expiry picker: no date listed");
+      else {
+        const day = dates[Math.min(1, dates.length - 1)];
+        await sel.selectOption(day);
+        const up = await p.locator(`[data-testid="level-horizons"][data-expiry="${day}"][data-state="ok"] [data-testid="level-horizons-tiles"], [data-testid="level-horizons"][data-expiry="${day}"] [data-testid="level-horizons-not-read"]`).first().waitFor({ state: "visible", timeout: 30000 }).then(() => true, () => false);
+        const box = await sel.boundingBox();
+        if (!up) bad.push(`expiry picker: ${day} not drawn`);
+        if (width < 1024 && box && box.height < 44) bad.push(`expiry picker ${Math.round(box.height)} px tall`);
+        const c = await p.evaluate(() => {
+          const el = document.querySelector('[data-testid="card-ticker-outlook"]'); if (!el) return null;
+          const lv = el.querySelector('[data-testid="level-horizons"]'), r = el.getBoundingClientRect(), words = [], out = [];
+          const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.textContent.trim() || e.closest("details:not([open]), [data-word-budget='data'], option")) continue; const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.left < r.left - 1)) out.push(n.textContent.trim().slice(0, 40)); if (!lv?.contains(e)) words.push(n.textContent.trim()); }
+          return { face: words.join(" "), out, call: el.getAttribute("data-call"), bar: !!el.querySelector('[data-testid="outlook-range-bar"]') };
+        });
+        if (!c) bad.push("outlook card: not drawn"); else {
+          if (wordCount(c.face) > CARD_WORD_BUDGET) bad.push(`outlook card: ${wordCount(c.face)} words over ${CARD_WORD_BUDGET}: ${c.face.slice(0, 260)}`);
+          if (c.out.length) bad.push(`outlook card: text outside it: ${c.out.slice(0, 3).join(" | ")}`);
+          said.push(`outlook ${wordCount(c.face)} words, call ${c.call}, bar ${c.bar ? "drawn" : "not read"}`);
+        }
+        await p.locator('[data-testid="card-ticker-outlook"]').first().screenshot({ path: `${OUT}/35-chart-views-${width}-outlook-card.png` }).catch(() => {});
+      }
+    }
     const strip = await p.evaluate(() => { const t = [...document.querySelectorAll('[data-testid="chart-coverage"] button')].map((x) => Math.round(x.getBoundingClientRect().top)); return { chips: t.length, rows: new Set(t).size }; });
     if (strip.chips !== 6 || strip.rows > 2) bad.push(`coverage strip: ${strip.chips} chips in ${strip.rows} rows`);
     for (const [name, card] of [["steps", '[data-testid="ticker-read-card"]'], ["gamma-map", '[data-testid="ticker-heatmap-card"]'], ["coverage", '[data-testid="chart-coverage"]']]) await p.locator(card).first().screenshot({ path: `${OUT}/35-chart-views-${width}-${name}.png`, timeout: 15000 }).catch(() => {});
@@ -10176,7 +10204,8 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
     await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
     await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
     await gotoTab(p, "chart").catch(() => {});
-    const tog = p.locator('[data-testid="quick-details-toggle-chart-older-outlook"]').first();
+    // The outlook card stands open under the chart; its range by date is in its Details.
+    const tog = p.locator('[data-testid="card-details-toggle-ticker-outlook"]').first();
     await tog.waitFor({ timeout: 30000 });
     await tog.scrollIntoViewIfNeeded().catch(() => {});
     if ((await tog.getAttribute("aria-expanded")) !== "true") await tog.click({ timeout: 8000 });

@@ -309,15 +309,14 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
             </div>
           )}
 
-          {/* Single-name outlook — news + social + positioning fusion w/ LLM verdict */}
-          {/* One outlook per ticker (owner, 2026-12-01): the read and the play card under the chart are it. This
-              older card (news and social tone, pivot magnets, the range by date) stays one tap away; its
-              verdict is tone only and is no longer shown beside the read. */}
-          {activeChart && (
-            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivots and the range by date`}>
+          {/* The ticker's outlook in the approved layout (V3, V17): the one direction call, three levels, the priced range.
+              On the Chart tab it stands open under the chart; on a Workspace board, whose panels are smaller, it starts
+              closed. Its news and option detail is asked for only when its own Details is open. */}
+          {activeChart && (onTab ? <TickerOutlookCard ticker={activeChart} /> : (
+            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart} outlook: the direction call, three levels and the priced range`}>
               <TickerOutlookCard ticker={activeChart} />
             </QuickDetails>
-          )}
+          ))}
           </>
           )}
     </>
