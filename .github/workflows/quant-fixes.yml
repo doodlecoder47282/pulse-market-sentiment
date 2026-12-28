@@ -1,7 +1,7 @@
 name: Batcave quant fixes check
 
 # Type-check, build, quant tests, and a route-by-route regression comparison
-# between origin/main (base) and this branch (head). The report is pushed to
+# between the commit of main this branch is built on (base) and this branch (head). The report is pushed to
 # the ci-reports-quant branch because agent sessions cannot read Actions logs.
 #
 # The work runs as parallel jobs (2026-12-08; one serial job took 35 to 45 minutes):
@@ -61,9 +61,12 @@ jobs:
           cache: npm
       - name: Install head
         run: npm ci --no-audit --no-fund
-      - name: Prepare base (origin/main)
+      # The main this branch holds, not main's tip (.github/ci/base-sha.sh says why).
+      - name: Prepare base (the commit of main this branch is built on)
         run: |
-          git worktree add ../base origin/main
+          BASE="$(bash .github/ci/base-sha.sh origin/main)"
+          echo "base $BASE, main's tip $(git rev-parse origin/main)"
+          git worktree add ../base "$BASE"
           cd ../base && npm ci --no-audit --no-fund
       - name: Base sha
         id: basesha
@@ -193,7 +196,7 @@ jobs:
           retention-days: 7
 
   types:
-    # The base is the commit the build job checked out, so both compare against one origin/main.
+    # The base is the commit the build job checked out, so both compare against one commit.
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.base_sha != '' }}
     runs-on: ubuntu-latest
