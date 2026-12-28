@@ -256,7 +256,7 @@ function etDate(): string {
 }
 
 // ─── main poster ─────────────────────────────────────────────────────────
-export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise<CardResult> {
+export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The scheduled slot this card is for: a daily card tried again at 9:31 is still the daily one. Left out (a card asked for by hand): read off the clock. */ slot?: "daily" | "halfhour" }): Promise<CardResult> {
   const [data, quotes] = await Promise.all([
     fetchJSON("/api/models?symbol=SPX"),
     fetchJSON("/api/quotes"),
@@ -867,7 +867,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
       probBase: sp.base / 100,
       probBear: sp.bear / 100,
       oneDayEm: oneDayEM,
-      source: isDailySlot ? "daily" : "halfhour",
+      source: opts?.slot ?? (isDailySlot ? "daily" : "halfhour"),
       probSource: typeof audit.scenarioProbSource === "string" ? audit.scenarioProbSource : null,
     });
   } catch (e: any) {

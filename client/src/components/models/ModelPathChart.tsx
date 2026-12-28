@@ -735,7 +735,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                         const a = geo.pts[i];
                         return <line key={i} data-testid="batcave-chart-route-leg" data-route={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={c} strokeOpacity={0.6} strokeWidth={4.2} strokeDasharray={PATH_DASH[k]} strokeLinecap="round" markerEnd={`url(#arrow-${k}-${uid})`} />;
                       })
-                      : <path d={e.path.waypoints.map((w, i) => `${i ? "L" : "M"} ${xOf(w.t).toFixed(1)} ${yOf(w.price).toFixed(1)}`).join(" ")} fill="none" stroke={c} strokeWidth={2.8} strokeDasharray={PATH_DASH[k]} strokeLinecap="round" strokeLinejoin="round" />}
+                      : <path data-testid="batcave-chart-route-path" d={e.path.waypoints.map((w, i) => `${i ? "L" : "M"} ${xOf(w.t).toFixed(1)} ${yOf(w.price).toFixed(1)}`).join(" ")} fill="none" stroke={c} strokeWidth={2.8} strokeDasharray={PATH_DASH[k]} strokeLinecap="round" strokeLinejoin="round" />}
                     {p && <line x1={xEnd + 7} y1={yEnd} x2={labelX - 3} y2={p.labelY} stroke={c} strokeOpacity={0.8} strokeWidth={1} />}
                     <EndMarker kind={k} x={xEnd} y={yEnd} />
                   </g>

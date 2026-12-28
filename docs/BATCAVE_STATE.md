@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-12-13 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-28 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -4127,3 +4127,20 @@ sections 5.1 and 10).
   W5, W7 and W8 do not compare boxes at 1920 px with a base build from before the wide tier.
 - Next step: the owner looks at one Customize tab on the widest monitor to hand and on the iPad, and says which
   cards belong side by side.
+
+## 2026-12-28: the Models leftovers and no assumed move (branch feat/models-leftovers, PR #394)
+
+Objective: what #382 left on the Models tab (R-M2, R-M3, R-M5, R-M6, R-M7), and no made-up figure in place of a missing read.
+- Done: priced paths for SPX, SPY, QQQ, IWM, NDX and VIX from each expiry's own option prices; the model view's repeats
+  folded; one odds rule (`shared/viewOdds.ts`). Merged in: `feat/no-assumed-vix` (no 1% day and no hand-set odds: nothing
+  drawn, saved or sent, with the reason) and `feat/batch-2` (PR #403).
+- The reason a view gives is its own (`shared/modelStandIns.ts` `moveNotReadWhy`): the 0DTE view has no same-day expiry
+  after the close, on a weekend or a holiday, though the option prices were read.
+- The blank 13-week chart at 390 px (run 52221174057): the picture showed only the page's background, so that part of the
+  page was not painted. Its cause is likely, not proven: the board's read landing above it. The cards now hold their room
+  (`shared/boardRoom.ts`); in run 52233266013 the chart moved 4 px and was drawn.
+- Evidence: quant suite 3,023 tests, 3,013 pass, 4 skipped, 6 fail; the 6 are files that need packages this machine lacks. The type error CI
+  found on 4b36e694 is fixed. CI on the last push was not waited for.
+- Known risks: nothing here was read on live Schwab data (the site is down). The sample market has no VIX options. VIX asks
+  for 40 strikes on the strength of a worked example; very wide VIX quotes still leave expiries "not read".
+- Next step: read the CI run of PR #394's last push; if green, the owner decides on the merge.

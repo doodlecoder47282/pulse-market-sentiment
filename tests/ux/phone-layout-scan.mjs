@@ -2536,10 +2536,11 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
       .catch(() => { failed = true; console.log(`FAIL models 3 Months board cards still reading after 30 s at ${width}px`); });
     console.log(`NOTE models 3 Months board at ${width}px: ${cardsReading} cards reading when first looked at; the 13-week chart moved ${topReading == null ? "n/a" : (await topOf()) - topReading} px as they were drawn`);
     const charts = [];
-    for (const [name, id, lineSel] of [["model", "batcave-chart", "svg path[d]"], ["13-week", "weekly-trajectory-chart", ".recharts-line-curve[d]"]]) {
+    // Each chart's own lines: the model's routes (or its plain paths), the 13-week chart's curves; never an icon or a marker.
+    for (const [name, id, lineSel] of [["model", "batcave-chart", '[data-testid="batcave-chart-route-leg"], [data-testid="batcave-chart-route-path"]'], ["13-week", "weekly-trajectory-chart", ".recharts-line-curve[d]"]]) {
       const el = p.locator(`[data-testid="${id}"]`).first();
-      const count = () => p.evaluate(([i, l]) => Array.from(document.querySelectorAll(`[data-testid="${i}"] ${l}`)).filter((e) => (e.getAttribute("d") || "").length > 8).length, [id, lineSel]);
-      await p.waitForFunction(([i, l]) => Array.from(document.querySelectorAll(`[data-testid="${i}"] ${l}`)).filter((e) => (e.getAttribute("d") || "").length > 8).length >= 3, [id, lineSel], { timeout: 15000 }).catch(() => {});
+      const count = () => p.evaluate(([i, l]) => Array.from(document.querySelector(`[data-testid="${i}"]`)?.querySelectorAll(l) ?? []).filter((e) => (e.getAttribute("d") || "").length > 8 || (e.tagName === "line" && Math.hypot(e.getAttribute("x2") - e.getAttribute("x1"), e.getAttribute("y2") - e.getAttribute("y1")) > 1)).length, [id, lineSel]);
+      await p.waitForFunction(([i, l]) => Array.from(document.querySelector(`[data-testid="${i}"]`)?.querySelectorAll(l) ?? []).filter((e) => (e.getAttribute("d") || "").length > 8 || (e.tagName === "line" && Math.hypot(e.getAttribute("x2") - e.getAttribute("x1"), e.getAttribute("y2") - e.getAttribute("y1")) > 1)).length >= 3, [id, lineSel], { timeout: 15000 }).catch(() => {});
       await el.scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
       await p.waitForTimeout(500);
       const box = await el.boundingBox().catch(() => null), lines = await count();

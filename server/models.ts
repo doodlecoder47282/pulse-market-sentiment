@@ -36,7 +36,7 @@ import { buildHorizonDates } from "./horizonDates";
 import { vixToAtmPct } from "@shared/vol";
 import { dexSlopeSignAt, dexSlopeSignValue, dexSlopeLegacyLabel, flipDistanceEM, type DexSlopeSign } from "@shared/gammaRegime";
 import { HAND_SET_WHY } from "../shared/viewOdds";
-import { MOVE_NOT_READ_WHY } from "../shared/modelStandIns";
+import { moveNotReadWhy } from "../shared/modelStandIns";
 import { horizonExpectedMove, type HorizonExpectedMove } from "@shared/horizonExpectedMove";
 import type { ExposureProfile, ExposureRow } from "./exposureProfile";
 import { buildExposureProfile, rowYears } from "./exposureProfile";
@@ -870,7 +870,7 @@ function buildAudit(
       : null,
   });
   // Not read: no figure stands in, so there are no targets, no paths and no odds, and the view says why.
-  const moveNotRead = expectedMove ? null : MOVE_NOT_READ_WHY;
+  const moveNotRead = expectedMove ? null : moveNotReadWhy(extras.horizon === "daily");
   const horizonEM = expectedMove?.oneSigma ?? null;
   // The 1-day figure for the intraday decay and the Discord card (identical on the daily card).
   const oneDayEM = extras.horizon === "daily"
@@ -900,7 +900,7 @@ function buildAudit(
   const graded = scenarioTargets && extras.impliedCdf ? gradedScenarioOdds(extras.impliedCdf, { bull: scenarioTargets.bull, bear: scenarioTargets.bear }) : null;
   const scenarioProb = graded ? toPercentTriple(graded) : null;
   const scenarioProbSource: ScenarioProbSource | null = graded ? "risk-neutral-implied" : null;
-  const oddsNotRead = graded ? null : scenarioTargets ? HAND_SET_WHY : `the expected move was not read (${MOVE_NOT_READ_WHY})`;
+  const oddsNotRead = graded ? null : scenarioTargets ? HAND_SET_WHY : `the expected move was not read (${moveNotRead})`;
 
   // Selz #1 — charm-zero CLUSTER filtered to ±3% of spot
   const charmZeros = profile.zeroCharmSpots.filter((x) => Math.abs(x - spot) / spot <= 0.03);

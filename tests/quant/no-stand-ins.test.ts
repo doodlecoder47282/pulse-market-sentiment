@@ -12,7 +12,7 @@ import { horizonExpectedMove } from "../../shared/horizonExpectedMove";
 import { gradedScenarioOdds, toPercentTriple } from "../../server/impliedScenario";
 import { cdfGrid, optionEnvelopes } from "../../shared/modelFractal";
 import { HAND_SET_WHY, oddsTriple, viewOdds } from "../../shared/viewOdds";
-import { MOVE_NOT_READ_WHY, dropStandIns } from "../../shared/modelStandIns";
+import { dropStandIns, moveNotReadWhy } from "../../shared/modelStandIns";
 import { closeOdds } from "../../shared/scenarioRegions";
 import { pathsAtPricedMove } from "../../shared/modelPathEnds";
 import { buildGamePlan, gamePlanFace } from "../../shared/gamePlan";
@@ -115,7 +115,7 @@ const PROFILE_AT = { ...PROFILE, current: { charm: 1e9, gex: 1e9, dex: 1e9, vex:
 /** The server's own audit builder, for one view, with only the reads given. */
 const auditFor = (horizon: string, reads: Record<string, unknown> = {}) => pull("server/models.ts", "buildAudit", {
   profileGexRegime: () => "positive", dexSlopeSignAt: () => "flat", dexSlopeSignValue: () => 0, dexSlopeLegacyLabel: () => "", vixToAtmPct, fmtK: String, flipDistanceEM,
-  horizonExpectedMove, gradedScenarioOdds, toPercentTriple, cdfGrid, MOVE_NOT_READ_WHY, HAND_SET_WHY,
+  horizonExpectedMove, gradedScenarioOdds, toPercentTriple, cdfGrid, moveNotReadWhy, HAND_SET_WHY,
 })(PROFILE_AT, [], 7000, { change: null, windowMin: null }, { iv1d: null, iv1dPrev: null, charmPrev: null, lastRecal: null, horizon, ...reads });
 const normal = (sd: number) => (k: number) => 1 / (1 + Math.exp(-1.7 * (k - 7000) / sd));
 const STRADDLE = { oneSigmaMove: 40, straddleMid: 32, strike: 7000 };
@@ -125,7 +125,9 @@ test("nothing read: no move, no targets, no odds and a reason for each, on every
   for (const h of VIEWS) {
     const a = auditFor(h);
     assert.deepEqual([a.expectedMove, a.scenarioTargets, a.closeTargets, a.scenarioProb, a.scenarioProbSource, a.scenarioProbEvent, a.impliedCdfGrid, a.flipDistanceEM], Array(8).fill(null), h);
-    assert.equal(a.moveNotRead, "the VIX and the option prices were not read");
+    // After the close, on a weekend or a holiday the chain is read and has no expiry dated today: the 0DTE view says that.
+    assert.equal(a.moveNotRead, h === "daily" ? "the VIX was not read and there is no usable same-day straddle" : "the VIX was not read and this view's expiry gave no usable option prices");
+    assert.equal(a.oddsNotRead, `the expected move was not read (${a.moveNotRead})`);
     assert.match(a.oddsNotRead, /^the expected move was not read/);
     assert.match(oddsTriple(viewOdds(a)), /^Odds not read: the expected move was not read/);
   }
@@ -192,7 +194,7 @@ test("nothing read: no matrix row is logged to be graded, the exit score and the
 test("the daily model post: not sent without a move; with a move and no odds it prints none and records nothing", async () => {
   const post = (daily: any) => pull("server/discordBatcaveCard.ts", "postBatcaveDailyCard", { viewOdds, fetchJSON: async (p: string) => (p.includes("models") ? { horizons: { daily } } : {}) })({ dryRun: true });
   const no = await post({ spot: 7000, audit: auditFor("daily") });
-  assert.deepEqual([no.ok, no.notSent], [false, "the 1-day expected move was not read (the VIX and the option prices were not read)"]);
+  assert.deepEqual([no.ok, no.notSent], [false, "the 1-day expected move was not read (the VIX was not read and there is no usable same-day straddle)"]);
   assert.equal((await post(null)).notSent, "the daily model was not built");
   const s = src("server/discordBatcaveCard.ts");
   assert.doesNotMatch(s, /spot \* 0\.005/);
@@ -223,6 +225,10 @@ test("a card that was not sent gives its slot back inside 15 minutes; one that w
   const d = src("server/discordScheduler.ts");
   assert.equal(d.match(/await postInSlot\(\{/g)?.length, 2);
   assert.doesNotMatch(d, /await postBatcaveDailyCard\(\)/);
+  // A daily card tried again at 9:31 is saved as the daily one, not by the clock.
+  assert.match(d, /daily card", post: \(\) => postBatcaveDailyCard\(\{ slot: "daily" \}\)/);
+  assert.match(d, /half-hour card", post: \(\) => postBatcaveDailyCard\(\{ slot: "halfhour" \}\)/);
+  assert.match(src("server/discordBatcaveCard.ts"), /source: opts\?\.slot \?\? \(isDailySlot \? "daily" : "halfhour"\)/);
 });
 
 test("a build stored before this rule is cleared of its stand-ins before it is served", () => {
@@ -235,6 +241,12 @@ test("a build stored before this rule is cleared of its stand-ins before it is s
   assert.deepEqual([b.paths[0].probability, b.audit.scenarioProb, b.audit.closeTargets.bull.prob, b.audit.closeTargets.bull.price], [null, null, null, 7038.5]);
   const good = { ...old, audit: { ...old.audit, expectedMove: { source: "0dte-straddle", oneSigma: 40 }, scenarioProbSource: "risk-neutral-implied" } };
   assert.equal(dropStandIns(good), good, "nothing to clear: returned as it came");
+  // A longer view with no VIX: an old build's 1-day figure may be the stand-in; a build made under this rule holds a real straddle's.
+  const wk = { horizon: "weekly", vol: { vix: null }, paths: [], audit: { expectedMove: { source: "implied-atm", oneSigma: 90 }, scenarioTargets: { bull: 7090, base: 7000, bear: 6910, oneDayEM: 38.5 }, scenarioProb: null } } as any;
+  assert.equal(dropStandIns(wk).audit.scenarioTargets.oneDayEM, null);
+  const ruled = { ...wk, audit: { ...wk.audit, moveNotRead: null } };
+  assert.equal(dropStandIns(ruled), ruled);
+  assert.equal(a.audit.moveNotRead, moveNotReadWhy(true));
   assert.match(src("server/routes.ts"), /entry\.data\.horizons\[k\] = dropStandIns\(/);
 });
 
