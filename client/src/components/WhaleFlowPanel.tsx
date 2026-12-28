@@ -25,11 +25,12 @@ import { createContext, useContext } from "react";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import { fullDate } from "@shared/fullDate";
 import { whenText } from "@shared/activeFlow";
+import { etDate } from "@shared/exchangeCalendar";
 import { ContractChip, QuietTag, SideTag, SizeBar, useWatched, useWhaleAlertsToday } from "@/components/flow/FlowBits";
 import { largestKeys } from "@shared/flowRead";
 import { premiumText } from "@shared/bigOrders";
 import { repeatTag, type SideWord } from "@shared/flowRead";
-import { gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, whyText, worthALook, type LookRow } from "@shared/worthALook";
+import { gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
 
 /** Where the flagged trade sat, from the scanner's lean (calls at the ask and puts at the bid were filed one way, calls
  *  at the bid and puts at the ask the other): said as "call at ask", "put at bid", never as a lean word. */
@@ -502,7 +503,7 @@ function UoaDetail({ cl }: { cl: UoaCluster }) {
   );
 }
 
-const WHY_HEAD: Record<"large" | "repeat" | "followed", string> = { large: "Large today", repeat: "Volume rising again and again", followed: "Since it was flagged" };
+const WHY_HEAD = { repeat: "Volume rising again and again", followed: "Since it was flagged" };
 type Look = LookRow<WhaleHit, UoaCluster, FollowPosition>;
 
 /** One contract: ticker, contract, dollars, why it is listed; a tap opens what each scan knows about it. */
@@ -514,7 +515,7 @@ function LookRowView({ row, max }: { row: Look; max: number }) {
   const id = whale?.occ ?? follow?.occ ?? row.key;
   const menu: FlowRow = whale ? whaleFlowRow(whale) : {
     symbol: row.symbol, occ: follow?.occ ?? null, type: row.type, strike: row.strike, expiry: row.expiry, source: "Worth a look",
-    read: `${row.symbol} ${row.strike} ${row.type === "C" ? "call" : "put"} expiring ${fullDate(row.expiry)}: ${fmtPrem(row.premium)}${row.premiumDay === "flagged" ? " when flagged" : " today"}; ${whyText(row).join(", ")}`,
+    read: `${row.symbol} ${row.strike} ${row.type === "C" ? "call" : "put"} expiring ${fullDate(row.expiry)}: ${fmtPrem(row.premium)}${row.premiumDay === "flagged" ? " when flagged" : row.when === "today" ? " today" : ` on ${row.when}`}; ${whyText(row).join(", ")}`,
     details: cluster ? [`Scanner's note: ${cluster.reason}`] : [],
   };
   return (
@@ -539,7 +540,7 @@ function LookRowView({ row, max }: { row: Look; max: number }) {
       </div>
       {open && (
         <div className="mt-1 space-y-2 rounded-md border border-border/40 bg-card/30 py-2" data-testid="look-detail">
-          {whale && <div><p className="px-3 pb-1 text-[12px] font-medium text-foreground/85">{WHY_HEAD.large}</p><WhaleDetail hit={whale} /></div>}
+          {whale && <div><p className="px-3 pb-1 text-[12px] font-medium text-foreground/85">Large {row.when}</p><WhaleDetail hit={whale} /></div>}
           {cluster && <div><p className="px-3 pb-1 text-[12px] font-medium text-foreground/85">{WHY_HEAD.repeat}</p><UoaDetail cl={cluster} /></div>}
           {follow && <div className="px-3"><p className="pb-1 text-[12px] font-medium text-foreground/85">{WHY_HEAD.followed}</p><TrackingRow pos={follow} /></div>}
         </div>
@@ -897,12 +898,13 @@ export default function WhaleFlowPanel() {
 
   // One row a contract, with why it is listed.
   const allHits = whaleGroups.flatMap((g) => g.whales);
-  const look: Look[] = worthALook(allHits, uoaGroups.flatMap((g) => g.clusters), trackingPositions);
+  const look: Look[] = worthALook(allHits, uoaGroups.flatMap((g) => g.clusters), trackingPositions, etDate(), lookSession(Date.now()));
   const isoRow = isoOcc ? look.find((r) => r.key === isoOcc) ?? null : null;
   const lookRows = isoRow ? [isoRow] : look;
   const whaleState = previewQuery.data?.dataState, whaleWhy = previewQuery.data?.dataStateReason;
   const lookNotes = [
     previewQuery.isError ? "Large contracts not read: the scan request failed."
+      : whaleState === "unavailable" ? `Large contracts not read: the whale scan is unavailable${whaleWhy ? ` (${whaleWhy})` : ""}.`
       : whaleState === "partial" ? `Large contracts partly read${whaleWhy ? `: ${whaleWhy}` : ""}.` : null,
     uoaQuery.isError ? "Repeat volume not read: the request failed." : null,
     activeQuery.isError ? "Contracts flagged earlier not read: the request failed." : null,

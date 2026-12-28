@@ -10,11 +10,13 @@ export interface VolSample { t: number; callVolume: number; putVolume: number }
 export interface HalfHour { startMs: number; endMs: number; calls: number; puts: number; /** false: no read of the totals fell in it. */ read: boolean }
 export interface Glance {
   bars: HalfHour[];
+  /** The day's totals at the last read, untimed volume included. */
   calls: number; puts: number;
-  /** Calls' share of the two, whole percent; null when nothing traded in the bars. */
+  /** Calls' share of the two, whole percent; null when nothing traded. */
   callPct: number | null;
-  /** When the first total was read: volume before it has no time and is in no bar. */
-  fromMs: number; untimed: number;
+  fromMs: number;
+  /** Volume with no known half hour, in no bar: traded before the first read, or across a stretch that was not read. */
+  untimed: number;
   busiest: HalfHour | null;
   max: number;
 }
@@ -30,17 +32,21 @@ export function glanceFlow(series: readonly VolSample[]): Glance | null {
   for (let t = open; t < close; t += BAR_MS) bars.push({ startMs: t, endMs: Math.min(close, t + BAR_MS), calls: 0, puts: 0, read: false });
   const at = (ms: number) => bars[Math.min(bars.length - 1, Math.max(0, Math.floor((ms - open) / BAR_MS)))];
   at(s[0].t * 1000).read = true;
-  let c = s[0].callVolume, p = s[0].putVolume;
+  let c = s[0].callVolume, p = s[0].putVolume, from = s[0].t * 1000, untimed = c + p;
   for (const x of s.slice(1)) {
-    const b = at(x.t * 1000 - 1);
+    const ms = x.t * 1000, b = at(ms - 1);
     b.read = true;
+    // More than one bar since the last read: what traded in between cannot be placed.
+    const gap = ms - from > BAR_MS || bars.indexOf(b) - bars.indexOf(at(from)) > 1;
+    from = ms;
+    if (gap) { untimed += Math.max(0, x.callVolume - c) + Math.max(0, x.putVolume - p); c = Math.max(c, x.callVolume); p = Math.max(p, x.putVolume); continue; }
     // The day's totals only rise; a lower read is an older view of the same chain.
     if (x.callVolume > c) { b.calls += x.callVolume - c; c = x.callVolume; }
     if (x.putVolume > p) { b.puts += x.putVolume - p; p = x.putVolume; }
   }
-  const calls = bars.reduce((a, b) => a + b.calls, 0), puts = bars.reduce((a, b) => a + b.puts, 0), total = calls + puts;
+  const calls = c, puts = p, total = calls + puts;
   const busiest = bars.reduce<HalfHour | null>((m, b) => (b.calls + b.puts > (m ? m.calls + m.puts : 0) ? b : m), null);
-  return { bars, calls, puts, callPct: total > 0 ? Math.round((calls / total) * 100) : null, fromMs: s[0].t * 1000, untimed: s[0].callVolume + s[0].putVolume, busiest, max: Math.max(1, ...bars.map((b) => Math.max(b.calls, b.puts))) };
+  return { bars, calls, puts, callPct: total > 0 ? Math.round((calls / total) * 100) : null, fromMs: s[0].t * 1000, untimed, busiest, max: Math.max(1, ...bars.map((b) => Math.max(b.calls, b.puts))) };
 }
 
 export function shortVol(v: number): string {
@@ -54,9 +60,13 @@ export function barLine(b: HalfHour): string {
 }
 /** The line under the chart when no bar is picked. */
 export function glanceLine(g: Glance): string {
-  return g.busiest ? `Busiest: ${barLine(g.busiest)}` : "No volume added since the first read.";
+  return g.busiest ? `Busiest: ${barLine(g.busiest)}` : "No volume could be placed in a half hour.";
+}
+/** Said under the chart when a real part of the day's volume is in no bar. */
+export function untimedLine(g: Glance): string | null {
+  return g.untimed >= 0.05 * (g.calls + g.puts) && g.untimed > 0 ? `${shortVol(g.untimed)} traded while not read: in the totals, in no bar.` : null;
 }
 export const GLANCE_NOTES = [
-  "Each bar is what Schwab's running day totals rose by in that half hour, SPY, QQQ or IWM contracts up to 7 days from expiry. Calls are drawn up, puts down, on one scale; the chart ends at the close.",
+  "Each bar is what Schwab's running day totals rose by in that half hour, SPY, QQQ or IWM contracts up to 7 days from expiry. Calls are drawn up, puts down, on one scale; the chart ends at the close. Volume from before the first read, or from a stretch that was not read, is in the totals and in no bar.",
   "More calls than puts is a share of volume, not a lean: a total does not say who traded, or whether positions were opened or closed.",
 ];

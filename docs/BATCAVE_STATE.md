@@ -4164,7 +4164,10 @@ Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389
   recorded. Thresholds are set by hand.
 - One "worth a look" list (`shared/worthALook.ts`) in place of fresh whales, repeat-volume clusters and tracking. This opens
   a list that was folded shut on 2026-11-30 because of its record; the record table stays above it.
-- Evidence: made-up multi-day chains (`tests/quant/long-dated.test.ts`), `tests/quant/flow-glance.test.ts`, pictures from a
+- After the review of PR #408: each busy day is judged alone and never un-opens an earlier rise; busy days with no posting
+  between them share one rise; a price jump not settled in 3 sessions stops the old position and never blocks a new order;
+  a spread's net keeps its sign; a spread with an expired leg shows the leg that is left; the words describe the net rise.
+- Evidence: made-up multi-day chains (`tests/quant/long-dated.test.ts`, `tests/quant/long-dated-review.test.ts`), `tests/quant/flow-glance.test.ts`, pictures from a
   local harness at 390, 768 and 1440 px.
-- Known risks: no live data has been read. The browser scan has not run on this branch (parts W2 and W11 name the new card).
-- Next step: push, read CI, then watch one live session's list against a chain by hand.
+- Known risks: no live data has been read.
+- Next step: watch one live session's list against a chain by hand.

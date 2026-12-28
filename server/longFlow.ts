@@ -14,7 +14,7 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
 import { longResponse, newLongBook, observeLong, settleLong, type LongBook, type LongFlowResponse, type LongItem, type LongRow } from "../shared/longFlow";
-import { initLongFlow, loadLong, saveLong, type LongDb } from "./longFlowStore";
+import { initLongFlow, loadLong, pruneLong, saveLong, type LongDb } from "./longFlowStore";
 
 export const WRITE_EVERY_MS = 10 * 60_000;
 
@@ -25,7 +25,13 @@ let book: LongBook | null = null;
 let bookDay = "";
 function theBook(day: string, nowMs: number): LongBook {
   if (!book) { try { book = ready ? loadLong(sqlite as unknown as LongDb, day) : newLongBook(); } catch (e) { console.warn("[longFlow] load failed:", (e as Error).message); book = newLongBook(); ready = false; } }
-  if (bookDay !== day) { bookDay = day; queue(settleLong(book, day, nowMs), true); }
+  if (bookDay !== day) {
+    const running = bookDay !== "";
+    bookDay = day;
+    queue(settleLong(book, day, nowMs), true);
+    for (const id of Array.from(written.keys())) if (!book.items.has(id)) written.delete(id);
+    if (running && ready) { try { pruneLong(sqlite as unknown as LongDb, day); } catch (e) { console.warn("[longFlow] prune failed:", (e as Error).message); } }
+  }
   return book;
 }
 

@@ -2,7 +2,7 @@
 // Call and put volume by half hour (shared/flowChart.ts; master list S10): two figures, one share bar, thirteen pairs of
 // bars, and one line that says the bar under the finger. Drawn at its own pixel size, so its type is never scaled down.
 import { useLayoutEffect, useRef, useState } from "react";
-import { barLine, glanceFlow, glanceLine, shortVol, type VolSample } from "@shared/flowChart";
+import { barLine, glanceFlow, glanceLine, shortVol, untimedLine, type VolSample } from "@shared/flowChart";
 import { etTime } from "@shared/etTime";
 import "./flow.css";
 
@@ -57,6 +57,7 @@ export default function CallPutChart({ series, label }: { series: readonly VolSa
         </svg>
       </div>
       <p className="text-[13px] leading-snug tabular-nums text-foreground/90" aria-live="polite" data-testid="glance-line" data-word-budget="data">{hot ? barLine(hot) : glanceLine(g)}</p>
+      {untimedLine(g) && <p className="text-[13px] leading-snug tabular-nums text-amber-700 dark:text-amber-300" data-testid="glance-untimed" data-word-budget="data">{untimedLine(g)}</p>}
     </div>
   );
 }

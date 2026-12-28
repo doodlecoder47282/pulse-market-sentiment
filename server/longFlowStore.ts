@@ -1,6 +1,6 @@
 // server/longFlowStore.ts
 // The long-dated positions' two tables (server/longFlow.ts), against any SQLite handle so the tests run them in memory.
-import { newLongBook, type LongBook, type LongDay, type LongItem } from "../shared/longFlow";
+import { MEMORY_DAYS, newLongBook, type LongBook, type LongDay, type LongItem } from "../shared/longFlow";
 
 export interface LongDb { exec(q: string): unknown; prepare(q: string): { run(...a: any[]): any; all(...a: any[]): any[]; get(...a: any[]): any }; transaction?: (fn: () => void) => () => void }
 
@@ -43,16 +43,22 @@ export function saveLong(db: LongDb, items: readonly LongItem[], days = 2): void
   });
 }
 
+/** Finished positions past the keep time leave with their day rows. Run at load and once a day. */
+export function pruneLong(db: LongDb, today: string): void {
+  const cutoff = new Date(Date.parse(`${today}T12:00:00Z`) - KEEP_DONE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  inTx(db, () => {
+    db.prepare(`DELETE FROM long_flow_days WHERE id IN (SELECT id FROM long_flow WHERE done IS NOT NULL AND last_day < ?)`).run(cutoff);
+    db.prepare(`DELETE FROM long_flow WHERE done IS NOT NULL AND last_day < ?`).run(cutoff);
+  });
+}
+
 /** The followed positions and those finished in the last 45 days, with their day rows. */
 export function loadLong(db: LongDb, today: string): LongBook {
   const book = newLongBook();
+  pruneLong(db, today);
   const back = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-  inTx(db, () => {
-    db.prepare(`DELETE FROM long_flow_days WHERE id IN (SELECT id FROM long_flow WHERE done IS NOT NULL AND last_day < ?)`).run(back(KEEP_DONE_DAYS));
-    db.prepare(`DELETE FROM long_flow WHERE done IS NOT NULL AND last_day < ?`).run(back(KEEP_DONE_DAYS));
-  });
   book.dropped = Number(db.prepare(`SELECT COUNT(*) AS n FROM long_flow WHERE done = 'dropped'`).get()?.n ?? 0);
-  const rows = db.prepare(`SELECT id, done, body FROM long_flow WHERE done IS NULL OR (done <> 'dropped' AND last_day >= ?)`).all(back(45)) as Array<{ id: string; done: LongItem["done"]; body: string }>;
+  const rows = db.prepare(`SELECT id, done, body FROM long_flow WHERE done IS NULL OR (done <> 'dropped' AND last_day >= ?)`).all(back(MEMORY_DAYS)) as Array<{ id: string; done: LongItem["done"]; body: string }>;
   const q = db.prepare(`SELECT leg, day, oi, mid, spot, vol AS volume, read_ms AS readMs FROM long_flow_days WHERE id = ? ORDER BY day`);
   for (const r of rows) {
     try {

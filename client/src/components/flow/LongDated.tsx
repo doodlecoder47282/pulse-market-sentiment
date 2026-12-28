@@ -13,7 +13,7 @@ import { fullDate } from "@shared/fullDate";
 import { etTimeLabel } from "@shared/etTime";
 import { premiumText } from "@shared/bigOrders";
 import {
-  expiriesText, KIND_WORD, leftText, longDetailLines, longLine, LONG_FACE_NOTE, LONG_FACE_ROWS, priceChange, px, STATE_WORD, strikesText,
+  expiriesText, KIND_WORD, leftText, longDetailLines, longLine, LONG_FACE_NOTE, LONG_FACE_ROWS, nowPrice, priceChange, seenPrice, STATE_WORD, strikesText,
   type LongFlowResponse, type LongState, type LongView,
 } from "@shared/longFlow";
 import { ContractChip, QuietTag, SizeBar } from "./FlowBits";
@@ -34,12 +34,12 @@ export function StateTag({ state }: { state: LongState }) {
 
 /** Open interest by session since it was seen, on its own scale; the first point is the morning of the busy day. */
 function OiLine({ v }: { v: LongView }) {
-  const p = v.oiDays, W = 96, H = 26;
+  const p = v.oiDays, ink = `rgb(var(--bc-${(v.legs[v.expiredLegs] ?? v.legs[0]).type === "C" ? "call" : "put"}))`, W = 96, H = 26;
   if (p.length < 2) return <span className="inline-block h-[26px] w-[96px] flex-none rounded border border-dashed border-foreground/15" aria-hidden="true" />;
   const lo = Math.min(...p.map((d) => d.oi)), hi = Math.max(...p.map((d) => d.oi)), y = (o: number) => H - 3 - ((o - lo) / Math.max(1, hi - lo)) * (H - 6), x = (i: number) => 3 + (i / (p.length - 1)) * (W - 6);
   let d = `M${x(0)} ${y(p[0].oi).toFixed(1)}`;
   for (let i = 1; i < p.length; i++) d += `H${x(i).toFixed(1)}V${y(p[i].oi).toFixed(1)}`;
-  const ink = `rgb(var(--bc-${v.legs[0].type === "C" ? "call" : "put"}))`, last = p[p.length - 1];
+  const last = p[p.length - 1];
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="flex-none" role="img" data-testid="long-oi-line"
       aria-label={`Open interest ${p[0].oi.toLocaleString("en-US")} on ${fullDate(p[0].day)}, ${last.oi.toLocaleString("en-US")} on ${fullDate(last.day)}`}>
@@ -67,10 +67,11 @@ export function LongRow({ v, max, showSymbol }: { v: LongView; max: number; show
             <StateTag state={v.state} />
             {left && <span className="tabular-nums text-foreground/85" data-testid="long-left">{left}</span>}
             {v.legs.length > 1 && <QuietTag testId="long-kind">inferred {KIND_WORD[v.kind]}</QuietTag>}
+            {v.expiredLegs > 0 && v.state !== "expired" && <QuietTag testId="long-leg-expired">one leg expired</QuietTag>}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-[12px] tabular-nums text-muted-foreground">
             <span className="whitespace-nowrap" data-testid="long-seen">seen {fullDate(v.seenDay)}</span>
-            <span className="whitespace-nowrap" data-testid="long-price">{v.priceNow === v.priceSeen || !ch ? `price ${px(v.priceNow)}` : <>{px(v.priceSeen)} → <span className="text-foreground">{px(v.priceNow)}</span> ({ch})</>}</span>
+            <span className="whitespace-nowrap" data-testid="long-price">{v.priceNow === v.priceSeen || !ch ? `price ${seenPrice(v)}` : <>{seenPrice(v)} → <span className="text-foreground">{nowPrice(v)}</span> ({ch})</>}</span>
           </div>
         </div>
         <OiLine v={v} />

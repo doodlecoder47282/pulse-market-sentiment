@@ -42,7 +42,7 @@ test("the size rule: $1M and 60 days on a single name, $5M on an index product, 
 test("the day it is seen: not known, with the morning the answer is due; a read before the figures post adds none", () => {
   const b = start();
   let v = one(b, 0);
-  assert.equal(v.state, "unknown"); assert.match(v.why, /posted the morning of Nov 3, 2026/); assert.equal(leftText(v), "open interest pending");
+  assert.equal(v.state, "unknown"); assert.match(v.why, /posted the morning of Nov 3, 2026/); assert.equal(leftText(v), "open interest due Nov 3, 2026");
   // The next morning's first chain still carries the prior figures: not posted, so nothing is read from them.
   see(b, 1, [row("XYZ", 220, { oi: 5000 })], { posted: false, min: 9 * 60 + 35 });
   v = one(b, 1);
@@ -62,7 +62,7 @@ test("still open, smaller, closed: from the opened contracts left in open intere
   see(b, 1, [row("XYZ", 220, { oi: 15_000 })]);
   see(b, 2, [row("XYZ", 220, { oi: 5000 + 10_000 * OPEN_SHARE })]); assert.equal(one(b, 2).state, "open");
   see(b, 3, [row("XYZ", 220, { oi: 10_000 })]);
-  let v = one(b, 3); assert.equal(v.state, "smaller"); assert.equal(leftText(v), "5,000 of 10,000 left");
+  let v = one(b, 3); assert.equal(v.state, "smaller"); assert.equal(leftText(v), "5,000 of the 10,000 rise remains");
   see(b, 4, [row("XYZ", 220, { oi: 5000 + 10_000 * CLOSED_SHARE })]);
   v = one(b, 4); assert.equal(v.state, "closed"); assert.equal(v.done, null, "one morning is not final");
   see(b, 5, [row("XYZ", 220, { oi: 9_800 })]); assert.equal(one(b, 5).state, "smaller", "the figure was corrected");
@@ -118,7 +118,7 @@ test("expiry: finished after the close of its last day, with what was left; expi
   assert.equal(day(n), e); see(b, n, [row("XYZ", 220, { expiry: e, oi: 12_000 })], { min: 11 * 60 });
   const it = Array.from(b.items.values())[0];
   assert.equal(viewLong(it, e, at(e, 11 * 60)).state, "open", "still trading that morning");
-  const v = one(b, n); assert.equal(v.state, "expired"); assert.equal(v.done, "expired"); assert.match(v.why, /7,000 of 8,000 were still in open interest/);
+  const v = one(b, n); assert.equal(v.state, "expired"); assert.equal(v.done, "expired"); assert.match(v.why, /7,000 of the 8,000 rise remains in open interest/);
   assert.equal(one(b, n + 5).sessions, v.sessions, "sessions stop at the expiry");
   const c = start({ expiry: e }); assert.match((settleLong(c, "2027-01-11", at("2027-01-11")), viewLong(Array.from(c.items.values())[0], "2027-01-11", at("2027-01-11"))).why, /expired before a next-day open interest was read/);
 });
@@ -154,7 +154,7 @@ test("a real halving is a fall, not a split; a reverse split is said, not follow
   let v = one(b, 2); assert.equal(v.state, "open"); assert.equal(v.splits.length, 0); assert.equal(v.legs[0].strike, 220); assert.equal(v.priceNow, 2);
   const c = newLongBook(); see(c, 0, [row("XYZ", 6, { volume: 90_000, oi: 100, bid: 0.9, ask: 1.1, last: 1 })], { spot: 5 }); see(c, 1, [row("XYZ", 6, { oi: 80_000 })], { spot: 5 });
   see(c, 2, [row("XYZ", 50, { oi: 40 })], { spot: 50 });
-  v = one(c, 2); assert.equal(v.state, "unknown"); assert.match(v.why, /rose about 10 times on Nov 4, 2026: a reverse split gives the contract a new symbol/);
+  v = one(c, 2); assert.equal(v.state, "unknown"); assert.match(v.why, /rose about 10 times on Nov 4, 2026: a rise, or a reverse split, which gives the contract a new symbol/);
 });
 
 test("the same contract busy again adds to the position; it is one row", () => {

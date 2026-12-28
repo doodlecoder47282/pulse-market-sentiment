@@ -52,12 +52,12 @@ test("S8: a heavy contract with a wall is one row that names its expiry; strikes
 const DAY = "2026-12-28", at = (min: number) => etWallToEpochMs(DAY, min) / 1000;
 test("S10: half-hour bars from the running totals, ending at the close; what has no time is in no bar", () => {
   const g = glanceFlow([[9 * 60 + 40, 100, 50], [9 * 60 + 58, 400, 150], [10 * 60 + 15, 1400, 350], [10 * 60 + 20, 1300, 340], [15 * 60 + 59, 2000, 1050], [16 * 60 + 2, 2100, 1050], [17 * 60, 9000, 9000]].map(([m, callVolume, putVolume]) => ({ t: at(m), callVolume, putVolume })))!;
-  assert.equal(g.bars.length, 13); assert.equal(g.untimed, 150);
-  assert.deepEqual([g.bars[0].calls, g.bars[1].calls, g.bars[12].calls, g.bars[12].puts], [300, 1000, 700, 700], "a lower read is ignored; the last totals after the bell are the last bar's");
-  assert.equal(g.calls, 2000); assert.equal(g.puts, 1000); assert.equal(g.callPct, 67); assert.equal(g.bars[4].read, false);
-  assert.equal(glanceLine(g), "Busiest: 3:30 PM to 4:00 PM: calls 700, puts 700"); assert.match(barLine(g.bars[4]), /not read$/);
+  assert.equal(g.bars.length, 13); assert.equal(g.untimed, 1450, "150 before the first read, 1,300 across the hours not read");
+  assert.deepEqual([g.bars[0].calls, g.bars[1].calls, g.bars[12].calls, g.bars[12].puts], [300, 1000, 100, 0], "a lower read is ignored; the last totals after the bell are the last bar's");
+  assert.equal(g.calls, 2100); assert.equal(g.puts, 1050); assert.equal(g.callPct, 67); assert.equal(g.bars[4].read, false);
+  assert.equal(glanceLine(g), "Busiest: 10:00 AM to 10:30 AM: calls 1.0K, puts 200"); assert.match(barLine(g.bars[4]), /not read$/);
   assert.equal(glanceFlow([]), null); assert.equal(glanceFlow([{ t: at(600), callVolume: 1, putVolume: 1 }]), null);
-  const half = glanceFlow([[600, 1, 1], [700, 5, 5]].map(([m, callVolume, putVolume]) => ({ t: etWallToEpochMs("2026-12-24", m) / 1000, callVolume, putVolume })))!;
+  const half = glanceFlow([[600, 1, 1], [610, 5, 5]].map(([m, callVolume, putVolume]) => ({ t: etWallToEpochMs("2026-12-24", m) / 1000, callVolume, putVolume })))!;
   assert.equal(half.bars.length, 7, "a 1 PM close");
 });
 
