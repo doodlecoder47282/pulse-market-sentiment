@@ -41,12 +41,12 @@ function lastBellMs(nowMs: number): number | null {
 /**
  * The pricing clock of one chain, and the clock of every level worked out from a chain: while option quotes are live,
  * the time the chain itself was received, so every reply built from one chain gives one number; outside the session,
- * the last settle. A chain received before the last bell is priced at that bell, so a contract that settled at it is
- * never counted. A chain with no receive time, or one from the future, is priced now.
+ * the last settle. A chain received before the last bell is priced at that bell, and never earlier than the last
+ * session's settle (yesterday's 3:55 PM chain asked for at 8:05 AM), so a contract that has settled is never counted. A chain with no receive time, or one from the future, is priced now.
  */
 export function chainPricingClock(receivedAtMs: number | null | undefined, nowMs: number = Date.now()): number {
   const clock = pricingClockAt(nowMs);
   if (clock !== nowMs) return clock;
   if (!(receivedAtMs != null && Number.isFinite(receivedAtMs) && receivedAtMs > 0 && receivedAtMs < nowMs)) return nowMs;
-  return Math.max(pricingClockAt(receivedAtMs), lastBellMs(nowMs) ?? 0);
+  return Math.max(pricingClockAt(receivedAtMs), lastBellMs(nowMs) ?? 0, lastSettledCloseMs(nowMs) ?? 0);
 }

@@ -873,19 +873,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // expiries to ~5 weeks past the 13-week horizon (ATM strikes only).
           // No chain -> the builder falls back to labelled 20d realized vol.
           let spxIvTerm: import("./tickerConeMath").AtmIvPoint[] = [];
+          let conePricedAtMs = chainPricingClock(null); // the volatility and the weeks are measured from one instant
           try {
-            const { atmIvTermFromChain } = await import("./tickerConeMath");
-            const coneNow = Date.now();
+            const { atmTermAt } = await import("./tickerConeMath");
             const spxChain = await schwabGetOptionChain("$SPX", 13 * 7 + 35, { coverage: "atm" });
             const spxLast = "error" in spxChain ? null : spxChain.underlying?.last ?? null;
             if (!("error" in spxChain) && spxLast != null && spxLast > 0) {
-              spxIvTerm = atmIvTermFromChain(spxChain, spxLast, (k, c) => contractYears(k, c, coneNow));
+              ({ term: spxIvTerm, pricedAtMs: conePricedAtMs } = atmTermAt(spxChain, spxLast, Date.now()));
             }
           } catch { /* realized-vol fallback below, labelled */ }
 
           const { buildQuarterlyTrajectory } = await import("./quarterlyTrajectory");
           const traj = buildQuarterlyTrajectory({
             ivTerm: spxIvTerm,
+            pricedAtMs: conePricedAtMs,
             spot: q.spot,
             vix: vixData.vix as number,
             vix9d: vixData.vix9d,

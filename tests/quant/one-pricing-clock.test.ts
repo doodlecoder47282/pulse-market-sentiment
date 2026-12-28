@@ -14,6 +14,10 @@ import { horizonFromChain } from "../../server/levelHorizonMath.ts";
 import { buildChainAudit } from "../../server/chainAudit.ts";
 import { buildHeatseeker } from "../../server/heatseeker.ts";
 import { exposureRowsFromSchwabChain } from "../../server/schwabChainRows.ts";
+import { atmIvTermFromChain, atmTermAt, varianceToClose } from "../../server/tickerConeMath.ts";
+import { contractYears } from "../../server/chainClock.ts";
+import { buildQuarterlyTrajectory } from "../../server/quarterlyTrajectory.ts";
+import { sessionCloseMs } from "../../shared/exchangeCalendar.ts";
 import { bucketByStrike, buildExposureProfile } from "../../server/exposureProfile.ts";
 import { mergeChainSegments } from "../../server/schwabDataPolicy.ts";
 import { addDays, etDate, etWallToEpochMs } from "../../server/exchangeCalendar.ts";
@@ -117,4 +121,68 @@ test("the callers that hold the chain hand its clock on", () => {
   const routes = src("server/routes.ts");
   assert.equal(routes.match(/contractYears\(ek, c, pricedAtMs\)/g)?.length, 2, "killbox forward and the regime headline");
   assert.ok(!/contractYears\(ek, c\)/.test(routes));
+});
+
+test("a chain from an earlier session is never priced before that session's settle, so what settled stays out (review of PR #415)", () => {
+  for (const [what, read, asked, settle] of [
+    ["overnight", T(DAY, 15, 55), T("2026-12-24", 8, 5), SETTLE],
+    ["overnight, at 9:29 AM", T(DAY, 15, 55), T("2026-12-24", 9, 29), SETTLE],
+    ["a half day, then a holiday and a weekend", T("2026-12-24", 12, 55), T("2026-12-28", 8, 5), T("2026-12-24", 13, 15)],
+    ["the half day after Thanksgiving", T("2026-11-27", 12, 55), T("2026-11-30", 8, 5), T("2026-11-27", 13, 15)],
+    ["a holiday between two sessions", T("2026-11-25", 15, 55), T("2026-11-27", 8, 5), T("2026-11-25", 16, 15)],
+    ["a chain two sessions old", T("2026-12-22", 15, 55), T("2026-12-24", 8, 5), SETTLE],
+  ] as [string, number, number, number][]) {
+    assert.equal(chainPricingClock(read, asked), settle, what);
+    const ch = chain("$SPX", read), net = (t: number) => gexByStrikeFromChain(ch, chainPricingClock(read, t)).profile.reduce((a, p) => a + p.netGex, 0);
+    assert.equal(net(asked), net(settle + 60_000), `${what}: the same number as all night`);
+  }
+  // The day's own open takes over from it at 9:30.
+  assert.equal(chainPricingClock(T(DAY, 15, 55), T("2026-12-24", 9, 31)), T("2026-12-24", 9, 30));
+});
+
+const DEC31 = sessionCloseMs("2026-12-31")!;
+test("a cone's volatility and its time belong to one instant: closed, the implied move holds and stays what the options cost", () => {
+  for (const sym of ["$SPX", "NVDA"]) {
+    const read = T("2026-12-24", 13, 20), ch = chain(sym, read), spot = ch.underlying.last;
+    const move = (t: number) => { const { term, pricedAtMs } = atmTermAt(ch, spot, t); return Math.sqrt(varianceToClose(term, DEC31, pricedAtMs)); };
+    const first = move(read);
+    for (const t of [T("2026-12-25", 12), T("2026-12-27", 12), T("2026-12-28", 7, 59)]) assert.equal(move(t), first, sym);
+    // The price of the December 31 options nearest the price now: call plus put, times root(pi / 2), is one standard deviation.
+    const day = (m: any) => m[Object.keys(m).find((k) => k.startsWith("2026-12-31"))!];
+    const k = Object.keys(day(ch.callExpDateMap)).sort((a, b) => Math.abs(+a - spot) - Math.abs(+b - spot))[0];
+    const mid = (m: any) => { const c = day(m)[k].find((x: any) => x.optionRoot !== "SPX") ?? day(m)[k][0]; return (c.bid + c.ask) / 2; };
+    const priced = (mid(ch.callExpDateMap) + mid(ch.putExpDateMap)) * Math.sqrt(Math.PI / 2) / spot;
+    assert.ok(Math.abs(first / priced - 1) < 0.05, `${sym}: cone ${first} against options ${priced}`);
+    // The reader's clock, as it was: the same unchanged options, a third less movement by Monday morning.
+    const late = T("2026-12-28", 7, 59), old = Math.sqrt(varianceToClose(atmIvTermFromChain(ch, spot, (e, c) => contractYears(e, c, late)), DEC31, late));
+    assert.ok(old < 0.8 * priced, `${sym}: ${old}`);
+  }
+});
+
+test("the 13-week cone stands still while the market is closed, and its first week always has a session left", () => {
+  const IN = { spot: 7466, vix: 16, vix9d: 15, vix3m: 18, callWall: 7600, putWall: 7300, gammaFlip: 7470, maxPain: 7450, totalGex: 1e9, composite: 50, skew: 130 };
+  for (const [read, later] of [
+    [T(DAY, 16, 20), [T("2026-12-24", 2), T("2026-12-24", 7, 59)]], // a Wednesday night
+    [T("2026-12-17", 16, 20), [T("2026-12-18", 2), T("2026-12-18", 7, 59)]], // Thursday into Friday: week 1 stays this Friday
+    [T("2026-12-24", 13, 20), [T("2026-12-25", 12), T("2026-12-27", 12), T("2026-12-28", 7, 59)]], // the week's last session was Thursday
+  ] as [number, number[]][]) {
+    const ch = chain("$SPX", read), weeks = (t: number) => { const { term, pricedAtMs } = atmTermAt(ch, ch.underlying.last, t); return buildQuarterlyTrajectory({ ...IN, ivTerm: term, pricedAtMs, nowMs: t }).weeks; };
+    const first = weeks(read);
+    assert.ok(first[0].tYears! > 0 && first[0].bull > first[0].bear, "week 1 is ahead");
+    for (const t of later) assert.deepEqual(weeks(t), first, new Date(t).toISOString());
+  }
+  assert.equal(buildQuarterlyTrajectory({ ...IN, realizedVol20d: 0.15, nowMs: T("2026-12-24", 14) }).weeks[0].weekEndDate, "2027-01-01");
+});
+
+test("the cones take their term and their clock from one read, and only session reads are saved for grading", () => {
+  const src = (p: string) => readFileSync(p, "utf8");
+  assert.match(src("server/tickerProjection.ts"), /\(\{ term, pricedAtMs \} = atmTermAt\(chain, last, nowMs\)\)/);
+  assert.match(src("server/tickerProjection.ts"), /varianceToClose\(term, closes\[n - 1\], pricedAtMs\)/);
+  assert.match(src("server/routes.ts"), /pricedAtMs: conePricedAtMs \} = atmTermAt\(/);
+  assert.match(src("server/projectionRecordStore.ts"), /nowMs < open \+ 15 \* 60_000 \|\| nowMs >= close\) return;/);
+  // A saved session read, a minute after its chain arrived: the 10-day band moves by less than a thousandth of its width.
+  const t = T(DAY, 10), ch = chain("NVDA", t), spot = ch.underlying.last, close = sessionCloseMs("2027-01-07")!, now = t + 60_000;
+  const { term, pricedAtMs } = atmTermAt(ch, spot, now);
+  const a = Math.sqrt(varianceToClose(term, close, pricedAtMs)), b = Math.sqrt(varianceToClose(atmIvTermFromChain(ch, spot, (e, c) => contractYears(e, c, now)), close, now));
+  assert.ok(Math.abs(a / b - 1) < 1e-3, `${a} ${b}`);
 });
