@@ -198,7 +198,7 @@ function useOutlookCompute(active: boolean) {
   const leadNotRead = chart ? null : audit.isError ? "No read: the option chain request failed." : !audit.data ? "Reading the option chain." : spot == null ? "No read: no SPX price." : "No read: no expiry ahead in the chain.";
   // A list that failed, is stale or left out, or is still being read: then "no level" is not said, for it is not known.
   const levelsFailed = board.isError || collar.isError || bars.isError || (!!board.data && (!spx || spx.levelsState !== "ok" || !!fromBoard.optionsNote));
-  // A prior quarter or year with a hole in its bars is far off: it bears only on "there is no level", not on the levels that were read.
+  // A prior quarter or year with a hole in its bars: a level of it may be nearer than one that was read, so "next" says "of those read".
   const longHole = (longLevels ?? []).some((g) => g.reason != null);
   const levelsMissing = levelsFailed ? "not read" as const : !board.data || !collar.data || !bars.data ? "reading" as const : null;
   const lead = outlookLead(chart?.levels ?? [], headerWords, leadNotRead, spot == null ? [] : [
