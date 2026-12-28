@@ -134,7 +134,7 @@ function FlipDistanceFact({ a }: { a: ModelAudit }) {
   const known = d != null && Number.isFinite(d);
   return (
     <span
-      title={`The regime reads strong at ${FLIP_DISTANCE_STRONG_EM} or more 1-day expected moves from the gamma flip and weak when closer or when the distance is not available. The ${FLIP_DISTANCE_STRONG_EM} line is hand-set, not fit to outcomes.`}
+      title={`The regime reads strong at ${FLIP_DISTANCE_STRONG_EM} or more 1-day expected moves from the turning point and weak when closer or when the distance is not available. The ${FLIP_DISTANCE_STRONG_EM} line is hand-set, not fit to outcomes.`}
       data-testid="text-flip-distance"
     >
       FLIP DIST: <span className={known ? "text-amber-400" : "text-muted-foreground"}>{flipDistanceText(d)}</span>
@@ -376,7 +376,7 @@ function fmtPct(n: number | null, d = 2): string {
 
 /** What the yellow band is: the stretch between the turning point and the time-decay flip, or the turning point alone when no time-decay flip was found. */
 function zoneLabel(low: number | null | undefined, high: number | null | undefined): string {
-  return low != null && high != null ? "TURNING POINT TO TIME-DECAY FLIP" : "TURNING POINT (no time-decay flip found)";
+  return low != null && high != null ? `${levelCalcTag("net-zero")} TO ${levelCalcTag("model-time-decay-flip")}` : `${levelCalcTag("net-zero")} (no time-decay flip found)`;
 }
 
 function fmtSignedM(n: number): string {
@@ -645,12 +645,12 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         )}
         {horizon.levels.find(l => l.kind === "upsidePivot") && (
           <>
-            <span>ABOVE CEILING: <span className="text-green-400">{fmtK(horizon.levels.find(l => l.kind === "upsidePivot")!.price)}</span></span>
+            <span>{modelLevelTag("upsidePivot")}: <span className="text-green-400">{fmtK(horizon.levels.find(l => l.kind === "upsidePivot")!.price)}</span></span>
             <span>|</span>
           </>
         )}
         {horizon.levels.find(l => l.kind === "downsidePivot") && (
-          <span>BELOW FLOOR: <span className="text-red-400">{fmtK(horizon.levels.find(l => l.kind === "downsidePivot")!.price)}</span></span>
+          <span>{modelLevelTag("downsidePivot")}: <span className="text-red-400">{fmtK(horizon.levels.find(l => l.kind === "downsidePivot")!.price)}</span></span>
         )}
       </div>
 
@@ -659,7 +659,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         {zg && (
           <>
             <span>
-              TURNING POINT: <span className="text-amber-400">{fmtK(zg)}</span>
+              {modelLevelTag("zeroGamma")}: <span className="text-amber-400">{fmtK(zg)}</span>
               {zgDistStr && <span className="text-muted-foreground"> ({zgDistStr})</span>}
             </span>
             <span>|</span>
@@ -667,7 +667,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         )}
         {a.charmZero && (
           <span>
-            TIME-DECAY FLIP: <span className="text-purple-400">{fmtK(a.charmZero)}</span>
+            {levelCalcTag("model-time-decay-flip")}: <span className="text-purple-400">{fmtK(a.charmZero)}</span>
           </span>
         )}
       </div>
@@ -724,7 +724,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/20 pt-0.5">
           {a.charmZeros && a.charmZeros.length > 0 && (
             <span>
-              <span title="Prices within 3% of the current price where the model's change in dealer delta from time passing crosses zero.">TIME-DECAY FLIP LEVELS:</span>{" "}
+              <span title="Prices within 3% of the current price where the model's change in dealer delta from time passing crosses zero.">{levelCalcTag("model-time-decay-flip")} LEVELS:</span>{" "}
               <span className="text-purple-400">
                 {a.charmZeros.map((x) => fmtK(x)).join(" / ")}
               </span>
@@ -1346,7 +1346,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
         <span className="uppercase tracking-widest text-muted-foreground">Three zones</span>
         <span className="text-border/60">|</span>
         <span className="text-rose-400">
-          Above the ceiling {callWallPrice ? `≥ ${fmtK(callWallPrice)}` : "—"}
+          Above the {modelWallWord("callWall", horizon.levelSource)} {callWallPrice ? `≥ ${fmtK(callWallPrice)}` : "—"}
         </span>
         <span className="text-border/60">·</span>
         <span className="text-amber-400">
@@ -1356,7 +1356,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
         </span>
         <span className="text-border/60">·</span>
         <span className="text-emerald-400">
-          Below the floor {putWallPrice ? `≤ ${fmtK(putWallPrice)}` : "—"}
+          Below the {modelWallWord("putWall", horizon.levelSource)} {putWallPrice ? `≤ ${fmtK(putWallPrice)}` : "—"}
         </span>
       </div>
       {above.length > 0 && (
@@ -2463,7 +2463,7 @@ const WEEK_AI_CARDS: Record<WeekCard, string> = {
   "models-week-trend": "Trend by timeframe (week, day, 60 and 15 minutes; Week view)",
   "models-week-levels": "Week levels and odds (the week's levels with option-priced odds of the close; Week view)",
   "models-week-range": "Week range (where 50%, 75% and 90% of closes are priced; Week view)",
-  "models-week-expiries": "This week's expiries (call wall, put wall and max pain for each day; Week view)",
+  "models-week-expiries": `This week's expiries (${levelCalcWord("map-calming-above")}, ${levelCalcWord("map-swing-below")} and ${levelCalcWord("max-pain-expiry")} for each day; Week view)`,
   "models-week-dayodds": "Week low and high day odds (which weekday held past weeks' low and high, with n; Week view)",
   "models-week-days": "Day by day (one card per weekday; Week view)",
 };

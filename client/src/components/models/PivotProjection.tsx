@@ -114,7 +114,7 @@ function patternLabel(s: Pattern["setup"]): string {
     {
       "pivot-reclaim": "pivot reclaim",
       "pivot-rejection": "pivot rejection",
-      "magnet-drift": "magnet drift",
+      "magnet-drift": "drift to a stacked level",
       "stack-break": "stack break",
     } as const
   )[s];

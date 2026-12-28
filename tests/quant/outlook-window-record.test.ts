@@ -204,9 +204,9 @@ test("a level that expires is graded only up to its expiry; none left after the 
   assert.deepEqual(rows.levels.filter((l) => l.expiry).map((l) => [l.name, l.expiry]), [["collar short call", "2026-12-16"], ["max pain, Dec 14 expiry", "2026-12-14"], ["max pain, Jan 15 expiry", "2027-01-15"]]);
   // The record line gives the expiry in full and says why a level is not graded.
   const rec = (l: any, grade: any): WeekRecord => ({ ...WEEK, windows: [], levels: [{ week: "2026-12-14", name: "max pain, Dec 14 expiry", value: 7250, ...l, grade }] });
-  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", week))), /Not reached: max pain, Dec 14, 2026 expiry 7,250\./);
+  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", week))), /Not reached: expiry max pain \(Dec 14, 2026\) 7,250\./);
   const dipped = [bar("2026-12-14", 7240, 7350, 7340), ...week.slice(1)];
-  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", dipped))), /Not graded: max pain, Dec 14, 2026 expiry 7,250 \(the save day's low got to it, and that may have been before the save\)\./);
+  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", dipped))), /Not graded: expiry max pain \(Dec 14, 2026\) 7,250 \(the save day's low got to it, and that may have been before the save\)\./);
 });
 
 test("a level the index closed at or beyond on the save day is reached that day; that day's high alone settles nothing", () => {

@@ -123,8 +123,8 @@ test("near-zero gamma with a far flip says where the flip is; the key levels kee
   const pb = pbOf({ gamma: { regime: "neutral" } });
   assert.ok(pb.gameplan.some((g) => /Zero-gamma 737\.7 lies beyond the day's reach\./.test(g)));
   const res = pb.keyLevels.resistance.map((r) => `${r.label} ${r.level}`);
-  assert.ok(res.includes("Call Wall 775"));
-  assert.ok(!res.some((r) => /^Call Wall 721/.test(r)), "a pivot is not relabelled as the call wall");
+  assert.ok(res.includes("Call wall 775"));
+  assert.ok(!res.some((r) => /^Call wall 721/i.test(r)), "a pivot is not relabelled as the call wall");
   assert.equal(res.filter((r) => /721/.test(r)).length, 1, "no duplicate row for the level");
 });
 

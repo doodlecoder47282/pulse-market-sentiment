@@ -52,7 +52,7 @@ interface RegimePredictPayload {
     dfi: number | null;
     /** @deprecated always null */
     dfiSlopePerMin: number | null;
-    /** Signed distance of spot from the gamma flip in 1-day expected moves; null when not available. */
+    /** Signed distance of spot from the turning point in 1-day expected moves; null when not available. */
     flipDistanceEM?: number | null;
     ivTermDelta: number;
     ivTermLabel: string;
@@ -79,14 +79,14 @@ const REGIME_META: Record<
     tone: "text-emerald-300",
     bar: "bg-emerald-500/70",
     icon: Activity,
-    play: "Negative gamma, and spot is at least half an expected move from the gamma flip. Under the usual dealer convention, hedging tends to amplify moves. No direction is implied.",
+    play: "Negative gamma, and spot is at least half an expected move from the turning point. Under the usual dealer convention, hedging tends to amplify moves. No direction is implied.",
   },
   TREND_WEAK: {
     plain: "Weak Trend",
     tone: "text-emerald-200",
     bar: "bg-emerald-500/40",
     icon: Activity,
-    play: "Negative gamma, and spot is within half an expected move of the gamma flip (or the flip distance is not available). Under the usual dealer convention, hedging tends to amplify moves. No direction is implied.",
+    play: "Negative gamma, and spot is within half an expected move of the turning point (or that distance is not available). Under the usual dealer convention, hedging tends to amplify moves. No direction is implied.",
   },
   NEUTRAL: {
     plain: "Neutral",
@@ -100,7 +100,7 @@ const REGIME_META: Record<
     tone: "text-amber-200",
     bar: "bg-amber-500/40",
     icon: Minus,
-    play: "Positive gamma, and spot is within half an expected move of the gamma flip (or the flip distance is not available). Under the usual dealer convention, hedging tends to dampen moves.",
+    play: "Positive gamma, and spot is within half an expected move of the turning point (or that distance is not available). Under the usual dealer convention, hedging tends to dampen moves.",
   },
   GAMMA_UNKNOWN: {
     plain: "Gamma unknown",
@@ -121,7 +121,7 @@ const REGIME_META: Record<
     tone: "text-amber-300",
     bar: "bg-amber-500/70",
     icon: Minus,
-    play: "Positive gamma, and spot is at least half an expected move from the gamma flip. Under the usual dealer convention, hedging tends to dampen moves.",
+    play: "Positive gamma, and spot is at least half an expected move from the turning point. Under the usual dealer convention, hedging tends to dampen moves.",
   },
 };
 
@@ -331,7 +331,7 @@ export default function RegimePredictPanel() {
               <DriverChip
                 label="flip distance"
                 value={flipDistanceText(data.drivers.flipDistanceEM)}
-                title={`Distance of spot from the gamma flip in 1-day expected moves. The regime reads strong at ${FLIP_DISTANCE_STRONG_EM} or more and weak when closer or when the distance is not available. The ${FLIP_DISTANCE_STRONG_EM} line is hand-set, not fit to outcomes.`}
+                title={`Distance of spot from the turning point in 1-day expected moves. The regime reads strong at ${FLIP_DISTANCE_STRONG_EM} or more and weak when closer or when the distance is not available. The ${FLIP_DISTANCE_STRONG_EM} line is hand-set, not fit to outcomes.`}
               />
               <DriverChip
                 label="pivot dist"

@@ -21,7 +21,7 @@ test("names are found however they are cased or spaced, and through their aliase
   assert.equal(defineLevel("CEILING ABOVE")?.name, "CEILING");
   assert.equal(defineLevel("floor below")?.name, "FLOOR");
   assert.equal(defineLevel("TURNING POINT (no time-decay flip found)")?.name, "TURNING POINT");
-  assert.equal(defineLevel("magnet")?.name, "MAGNET");
+  assert.equal(defineLevel("magnet")?.name, "STACKED LEVEL");
   assert.equal(defineLevel("TURNING POINT TO TIME-DECAY FLIP")?.name, "FLIP ZONE");   // a band, not the turning point itself
   assert.match(defineLevel("top of the priced move")!.not, /^Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move\. .*yardstick, not a limit\.$/);
 });
@@ -42,7 +42,7 @@ test("every definition says where the number comes from and what it is not; none
 
 test("Heatseeker's own levels are defined as that screen computes them, and are kept apart from the ceiling and floor", () => {
   const above = defineLevel("Largest calming level above")!, below = defineLevel("Largest bigger-swing level below")!;
-  assert.equal(above.name, "LARGEST CALMING LEVEL ABOVE");
+  assert.equal(above.name, "CALMING ABOVE");
   assert.match(above.from, /at or above the price where that figure is largest and above zero/);
   assert.match(above.from, /within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that/);
   assert.match(above.not, /not the ceiling on the Signals card/);
@@ -67,11 +67,11 @@ test("Heatseeker's own levels are defined as that screen computes them, and are 
 test("a level-board label is split into names, each defined or left plain, and reads as before", () => {
   const one = levelLabelParts("wall above");
   assert.deepEqual(one, [{ lead: "ceiling above", tail: "", name: "CEILING" }]);
-  assert.deepEqual(levelLabelParts("pin + magnet below").map((p) => [p.lead, p.name]), [["pin level", "STRONGEST PIN"], ["floor below", "FLOOR"]]);
+  assert.deepEqual(levelLabelParts("pin + magnet below").map((p) => [p.lead, p.name]), [["pin level", "PIN LEVEL"], ["floor below", "FLOOR"]]);
   const mixed = levelLabelParts("pivot S1 7,152 + pin 7,150 + gamma flip 7,150.5 + straddle high 7,201");
   assert.deepEqual(mixed.map((p) => [p.lead, p.tail, p.name]), [
     ["support from yesterday's pivot (S1)", " 7,152", null],
-    ["pin level", " 7,150", "STRONGEST PIN"],
+    ["pin level", " 7,150", "PIN LEVEL"],
     ["turning point", " 7,150.5", "TURNING POINT"],
     ["top of the priced move", " 7,201", "TOP OF THE PRICED MOVE"],
   ]);
@@ -84,13 +84,15 @@ test("a level-board label is split into names, each defined or left plain, and r
   assert.deepEqual(levelLabelParts(null), []);
 });
 
-test("the gamma map's narrow-screen mark is short, and only the turning point is shortened", () => {
+test("the gamma map's narrow-screen mark is short, and never wider than the word that set the column", () => {
   assert.equal(heatMarkShort("turning point"), "turn pt");
   assert.ok(heatMarkShort("turning point").length <= "turning".length, "no longer than the word that set the column's narrowest width before");
   // The chip must not wrap, since the short form has a space.
   assert.match(readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8"), /mr-1 whitespace-nowrap rounded border px-1 font-sans text-\[10px\]/);
-  assert.equal(heatMarkShort("ceiling"), "ceiling");
-  assert.equal(heatMarkShort("floor"), "floor");
+  for (const w of ["calming above", "swing below"]) {
+    assert.ok(heatMarkShort(w).length <= "turning".length && w.startsWith(heatMarkShort(w)), w);
+    assert.ok(defineLevel(w), w);
+  }
   assert.ok(defineLevel("turning point"), "the full name is what the definition is looked up by");
 });
 
@@ -101,12 +103,12 @@ import { modelLevelIsOwn, modelLevelTagFor, modelOwnWindowWords, MODEL_OWN_TAG }
 test("a fallback ceiling or floor is tagged as the model's own count; a Signals level is not", () => {
   const src = { own: ["floor"] };
   assert.equal(modelLevelTagFor("callWall", src), "CEILING");
-  assert.equal(modelLevelTagFor("putWall", src), "FLOOR · model's own count");
-  assert.equal(modelLevelTagFor("callWall", { own: ["ceiling", "floor"] }), `CEILING · ${MODEL_OWN_TAG}`);
+  assert.equal(modelLevelTagFor("putWall", src), "PUT WALL · model's own count");
+  assert.equal(modelLevelTagFor("callWall", { own: ["ceiling", "floor"] }), `CALL WALL · ${MODEL_OWN_TAG}`);
   // Only a ceiling or a floor is ever tagged, and only on a view that takes the Signals levels.
   assert.equal(modelLevelTagFor("zeroGamma", { own: ["turning point", "ceiling"] }), "TURNING POINT");
-  assert.equal(modelLevelTagFor("putWall", null), "FLOOR");
-  assert.equal(modelLevelTagFor("putWall", undefined), "FLOOR");
+  assert.equal(modelLevelTagFor("putWall", null), "PUT WALL");
+  assert.equal(modelLevelTagFor("putWall", undefined), "PUT WALL");
   assert.equal(modelLevelIsOwn("putWall", { own: [] }), false);
   assert.equal(modelLevelIsOwn("dominantMag", { own: ["floor"] }), false);
 });
@@ -115,7 +117,7 @@ test("the tagged names have their own definition, which says how the count diffe
   for (const [kind, word] of [["callWall", "ceiling"], ["putWall", "floor"]] as const) {
     const d = defineLevel(modelLevelTagFor(kind, { own: [word] }));
     assert.ok(d, kind);
-    assert.equal(d!.name, `${word.toUpperCase()} · MODEL'S OWN COUNT`);
+    assert.equal(d!.name, `${kind === "callWall" ? "CALL WALL" : "PUT WALL"} · MODEL'S OWN COUNT`);
     assert.match(d!.from, /up to 2 days out on the daily view, up to 7 on the weekly/);
     assert.match(d!.not, new RegExp(`It is not the Signals ${word}\\.`));
     assert.match(d!.not, /single expiry/);

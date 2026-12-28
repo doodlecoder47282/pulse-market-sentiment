@@ -4,6 +4,7 @@
 // what it read. Every line states what was read and nothing more; a missing
 // or stale input is named, never filled in.
 
+import { levelCalcWord } from "./levelPlainName";
 export interface MapLike {
   symbol?: string;
   reason?: string | null;
@@ -32,9 +33,9 @@ export function levelsLine(m: MapLike | null | undefined, label = "SPX"): string
     // The same names the Today card uses (shared/todayPlan.ts TODAY_LABELS).
     const up = L.wallAbove ?? (pin != null && pin > m.spot ? pin : null);
     const down = L.magnetBelow ?? (pin != null && pin < m.spot ? pin : null);
-    parts.push(up != null ? `ceiling ${lvl(up)}` : "no ceiling within 2%");
-    parts.push(L.flip != null ? `turning point ${lvl(L.flip)}` : "no turning point in range");
-    parts.push(down != null ? `floor ${lvl(down)}` : "no floor within 2%");
+    parts.push(up != null ? `${levelCalcWord("net-calming-above")} ${lvl(up)}` : "no ceiling within 2%");
+    parts.push(L.flip != null ? `${levelCalcWord("net-zero")} ${lvl(L.flip)}` : "no turning point in range");
+    parts.push(down != null ? `${levelCalcWord("net-calming-below")} ${lvl(down)}` : "no floor within 2%");
     const g = m.band?.atSpot;
     parts.push(g === "long" ? "calmer side (smaller swings in the model)" : g === "short" ? "bigger-swing side (in the model)" : "side not read");
   }

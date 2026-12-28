@@ -29,6 +29,11 @@
  */
 import type { Composite, Gauge, Snapshot_Public } from "@shared/schema";
 import { ledoitWolfConstantCorrelation, toCorrelation } from "./macroStats";
+import { levelCalcWord } from "../shared/levelPlainName";
+import { levelCalcName } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
 
 /** Clamp to 0..100. */
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -353,10 +358,10 @@ export function computeComposite(
     weight: 0.55,
     interpretation:
       snap.gamma.regime === "positive"
-        ? `Positive gamma — dealer hedging tends to push against rallies and support dips. Mean-reversion regime. Call wall at ${snap.gamma.callWall}.`
+        ? `Positive gamma — dealer hedging tends to push against rallies and support dips. Mean-reversion regime. ${levelCalcName("call-side-above")} at ${snap.gamma.callWall}.`
         : snap.gamma.regime === "negative"
-        ? `Negative gamma — dealers amplify moves. Trend / breakout regime. Put wall at ${snap.gamma.putWall}.`
-        : "Near gamma flip — unstable regime",
+        ? `Negative gamma — dealers amplify moves. Trend / breakout regime. ${levelCalcName("put-side-below")} at ${snap.gamma.putWall}.`
+        : `Near the ${TURN} — unstable regime`,
   });
 
   // Social gauge only when collection produced a score. A failed, stale or
@@ -468,7 +473,7 @@ export function computeComposite(
       ? `Positive gamma — mean-reversion favored. ${snap.gamma.maxPain != null ? `Max pain of the nearest expiry ${snap.gamma.maxPain}, ` : ""}resistance at ${snap.gamma.callWall}, support at ${snap.gamma.putWall}.`
       : snap.gamma.regime === "negative"
       ? `Negative gamma — trend / breakout regime. Range-expansion likely. Key support ${snap.gamma.putWall}, key resistance ${snap.gamma.callWall}.`
-      : `Near gamma flip (${snap.gamma.zeroGamma?.toFixed(1) ?? "n/a"}) — unstable; directional risk elevated.`;
+      : `Near the ${TURN} (${snap.gamma.zeroGamma?.toFixed(1) ?? "n/a"}) — unstable; directional risk elevated.`;
 
   const takeaway = buildTakeaway(score, label, snap);
 

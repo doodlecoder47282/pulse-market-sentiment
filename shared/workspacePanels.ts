@@ -13,7 +13,11 @@
 //   tabs      the fixed tabs whose Customize stack may hold it (empty: Workspace only)
 //   home      where the panel lives outside the Workspace (the Customize list says "from <home>")
 //   slot      true: the panel's component has not merged yet (HMDI-2); the board draws a labelled slot
+import { levelCalcWord } from "./levelPlainName";
 import { CLASS_COLS, layoutFor, type ClassSizes, type Item, type Rect, type ScreenClass, type Size, SCREEN_CLASSES, MAX_H, MAX_Y } from "./workspaceLayout";
+
+/** One expiry's three levels, by the one naming table. */
+const EXPIRY_LEVELS = `${levelCalcWord("map-calming-above")}, ${levelCalcWord("map-swing-below")} and ${levelCalcWord("max-pain-expiry")}`;
 
 /** The dashboard's tabs, in the desktop strip's order. TickerContext's TabKey is this list. */
 export const TAB_KEYS = ["signals", "workspace", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"] as const;
@@ -159,29 +163,29 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-week-trend", "Trend by timeframe", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "week, day, 60 and 15 minutes: up or down, with its line"),
   P("models-week-levels", "Week levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the week's levels with option-priced odds of the close"),
   P("models-week-range", "Week range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
-  P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
+  P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", `${EXPIRY_LEVELS} for each day`),
   P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
-  P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
+  P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, levels"),
   // The Models horizon boards (shared/horizonBoard.ts): the 0DTE, Month and 3 Months views' cards, assembled by the server
   // from what the desk already computes (/api/models/horizon-board; chain: false). On the tab each draws on its own view.
   P("models-today-trend", "0DTE intraday trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against 60, 15 and 5-minute lines and the day pivot"),
   P("models-today-levels", "0DTE levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "today's levels with option-priced odds of today's close"),
   P("models-today-range", "0DTE priced range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of today's close is priced"),
-  P("models-today-expiries", "0DTE expiry walls", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "today's expiry: call wall, put wall and max pain"),
+  P("models-today-expiries", "0DTE expiry levels", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", `today's expiry: ${EXPIRY_LEVELS}`),
   P("models-today-events", "0DTE events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "today's scheduled releases, Eastern times"),
   P("models-today-strip", "0DTE VIX and VIX1D", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX daily closes and today's VIX1D"),
   P("models-today-periods", "0DTE path to the close", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "the session hour by hour: above, chop zone, below"),
   P("models-month-trend", "Month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against month, week, day pivots and 60-minute line"),
   P("models-month-levels", "Month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the month's levels with odds of its expiry's close"),
   P("models-month-range", "Month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of the month's close is priced"),
-  P("models-month-expiries", "Month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each week's last expiry: walls and max pain"),
+  P("models-month-expiries", "Month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each week's last expiry: its levels and max pain"),
   P("models-month-events", "Month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the month's releases, expiries and earnings"),
   P("models-month-strip", "Month VIX strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX daily closes over the last 30 sessions"),
   P("models-month-periods", "Month week by week", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "each week to its expiry: above, chop zone, below"),
   P("models-quarter-trend", "3-month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "the price against the month, week and day pivots"),
   P("models-quarter-levels", "3-month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the 3 months' levels with odds of their last close"),
   P("models-quarter-range", "3-month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of the 3-month close is priced"),
-  P("models-quarter-expiries", "3-month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each monthly expiry: walls and max pain"),
+  P("models-quarter-expiries", "3-month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "each monthly expiry: its levels and max pain"),
   P("models-quarter-events", "3-month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the major releases and expiries: Fed, CPI, jobs, quad witching"),
   P("models-quarter-strip", "Years context strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "years of closes: sideways stretches and legs"),
   P("models-quarter-periods", "3-month month by month", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "each month to its expiry: above, chop zone, below"),
@@ -202,7 +206,7 @@ export const PANELS: readonly PanelMeta[] = [
   // index; the edge record and the sizer read no ticker at all. So none reads an option chain of its own for a board
   // ticker (chain: false): what the server reads for the index does not grow with the tickers on a board, which is
   // what the 8-chain budget counts. On a board each says what it covers in a line.
-  P("desk-close", "Into the close", "market", false, [4, 4], [6, 6], 6, 58, ["tradedesk"], "Trade Desk", "the magnet and the priced band, S&P 500"),
+  P("desk-close", "Into the close", "market", false, [4, 4], [6, 6], 6, 58, ["tradedesk"], "Trade Desk", "the pin level and the priced band, S&P 500"),
   P("desk-board", "Level board", "market", false, [4, 7], [12, 10], 12, 62, ["tradedesk"], "Trade Desk", "two cases and the nearest levels by ticker"),
   P("desk-playbook", "Playbook and squeeze", "market", false, [6, 8], [12, 12], 16, 40, ["tradedesk"], "Trade Desk", "the model's scenarios and the squeeze tally"),
   P("desk-intraday", "Intraday charts", "market", false, [6, 9], [12, 14], 18, 42, ["tradedesk"], "Trade Desk", "S&P 500 and SPY through the day, with pivots"),

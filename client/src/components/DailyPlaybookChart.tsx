@@ -153,7 +153,7 @@ function pathIcon(k: PathKey) {
  * a fixed right gutter cannot accommodate every label at narrow widths. */
 function MagnetLegend({ magnets }: { magnets: LevelMagnet[] }) {
   return (
-    <ul aria-label="Chart level magnets" data-testid="playbook-magnet-legend"
+    <ul aria-label="Levels on the chart" data-testid="playbook-magnet-legend"
       className="flex min-w-0 flex-wrap gap-2 text-xs">
       {magnets.map(m => (
         <li key={`${m.kind}-${m.level}`}

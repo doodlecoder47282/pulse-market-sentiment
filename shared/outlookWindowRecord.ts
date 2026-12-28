@@ -21,6 +21,10 @@ import { addDays, dayOfWeek, etClock, etDate, isRegularSessionOpen, isTradingDay
 import { fullDate } from "./fullDate";
 import { boardOutlookLevels, outlookChart, outlookLevelInputs, outlookWindows, rankLevels, type BoardLine, type ExpiryRow, type OutlookLevelIn } from "./outlook";
 import { visibleLevelName } from "./outlookCompact";
+import { levelCalcWord } from "./levelPlainName";
+
+/** One expiry's max pain under its stored label, which the saved rows are keyed on (shared/outlook.ts outlookLevelInputs). */
+const STORED_PAIN = /^max pain, .+ expiry$/;
 import { OUTLOOK_LEVEL_SETS, basedLevels, levelSetOf } from "./outlookFace";
 
 /** Minutes after midnight ET from which a session's first read is saved (five minutes after the open). */
@@ -65,7 +69,7 @@ export function weekRowsFrom(audit: AuditJson, board: BoardJson, nowMs: number, 
   const seen = new Set<string>();
   const windows = outlookWindows(today, expiries, [], spot).filter((w) => w.range && !seen.has(w.range.expiry) && !!seen.add(w.range.expiry))
     .map((w) => ({ from: w.from, to: w.to, expiry: w.range!.expiry, lo: w.range!.lo, hi: w.range!.hi }));
-  const levels = basedLevels(chart?.levels ?? []).kept.map((l) => ({ name: visibleLevelName(l.short), set: OUTLOOK_LEVEL_SETS[levelSetOf(l.source)!].name, value: l.price, side: l.side, expiry: l.untilIso ?? null }));
+  const levels = basedLevels(chart?.levels ?? []).kept.map((l) => ({ name: STORED_PAIN.test(l.short) ? l.short : visibleLevelName(l.short), set: OUTLOOK_LEVEL_SETS[levelSetOf(l.source)!].name, value: l.price, side: l.side, expiry: l.untilIso ?? null }));
   if (!windows.length && !levels.length) return null;
   return { spot, windows, levels };
 }
@@ -243,8 +247,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export const RECORD_RULE =
   "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, whose set or expiry is not known, or that had expired before the save, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
 
-/** A saved level's name with its expiry as a full date: "max pain, Dec 14, 2026 expiry". */
-export const recordLevelName = (l: Pick<LevelSave, "name" | "expiry">): string => (l.expiry ? l.name.replace(/, [A-Z][a-z]{2} \d{1,2} expiry$/, `, ${fullDate(l.expiry)} expiry`) : l.name);
+/** A saved level's name as it is printed, with its expiry as a full date: "expiry max pain (Dec 14, 2026)". */
+export const recordLevelName = (l: Pick<LevelSave, "name" | "expiry">): string => (STORED_PAIN.test(l.name) ? `${levelCalcWord("max-pain-expiry")} (${l.expiry ? fullDate(l.expiry) : l.name.slice("max pain, ".length, -" expiry".length)})` : l.name);
 
 /** One week as one line. */
 export function weekLine(w: WeekRecord): string {

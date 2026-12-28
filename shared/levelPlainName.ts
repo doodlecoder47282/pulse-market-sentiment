@@ -68,7 +68,7 @@ export const LEVEL_NAME_CHOICES: Readonly<LevelNameChoices> = { sideCounts: "wal
 const pick = <K extends string>(key: K, words: Readonly<Record<K, string>>): string => words[key];
 
 export type LevelSetId = "session" | "week" | "month45" | "expiryMap" | "exposureMap" | "offExchange"
-  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "columns";
+  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "columns" | "days30";
 
 export interface LevelSetWords {
   /** The chip's first words: "Session set". */
@@ -85,9 +85,10 @@ export const LEVEL_SETS: Readonly<Record<LevelSetId, LevelSetWords>> = {
   month45: { label: "45-day set", rule: "every expiry within 45 days", recalc: "A ticker's read is kept for up to 5 minutes, SPY's for up to 1 minute, then read again." },
   expiryMap: { label: "Single-expiry set", rule: "one expiry, strikes near the price", recalc: "Worked out again each time the page reads it: every 5 seconds in the session, every 5 minutes when the market is closed." },
   exposureMap: { label: "12-expiry set", rule: "up to 12 expiries, strikes within 15% of the price", recalc: "Worked out again on every read of the chain." },
-  viewMonth: { label: "Month set", rule: "every expiry within 45 days, by the model's own count", recalc: "Worked out again with each build of the model: about every half hour in the session." },
-  viewQuarter: { label: "3-month set", rule: "every expiry within 100 days, by the model's own count", recalc: "Worked out again with each build of the model: about every half hour in the session." },
-  viewOwn: { label: "View's own set", rule: "the view's expiries (2 days on 0DTE, 7 on Week), by the model's own count", recalc: "Worked out again with each build of the model: about every half hour in the session." },
+  viewMonth: { label: "Month set", rule: "every SPY expiry within 45 days, by the model's own count; the S&P 500 view converts the strikes to index points", recalc: "Worked out again with each build of the model: about every half hour in the session." },
+  viewQuarter: { label: "3-month set", rule: "every SPY expiry within 100 days, by the model's own count; the S&P 500 view converts the strikes to index points", recalc: "Worked out again with each build of the model: about every half hour in the session." },
+  viewOwn: { label: "View's own set", rule: "the view's SPY expiries (2 days on 0DTE, 7 on Week), by the model's own count; the S&P 500 view converts the strikes to index points", recalc: "Worked out again with each build of the model: about every half hour in the session." },
+  days30: { label: "30-day set", rule: "every expiry within 30 days, added together", recalc: "Worked out again on every read of the chain. Trading volume is added to open interest when open interest is thin; the card says so." },
   columns: { label: "Column sets", rule: "the expiries in each column's own heading", recalc: "Worked out again on every read of the chain." },
   horizon: { label: "Picked-horizon set", rule: "every expiry inside the horizon picked on the card", recalc: "Read again when the card is opened or another horizon is picked." },
   offExchange: { label: "Off-exchange sample", rule: "sampled off-exchange trades, last 30 days", recalc: "Added to whenever the desk reads a quote; the three largest price levels are counted again on every read." },
@@ -187,10 +188,10 @@ const T = (name: string, trade: string, kind: LevelTermKind = "trade"): LevelTer
 const C = (calc: LevelCalcId, trade: string, kind: LevelTermKind = "trade"): LevelTerm => T(levelCalcTag(calc), trade, kind);
 
 export const LEVEL_TERMS: readonly LevelTerm[] = [
-  C("net-calming-above", "largest positive net-gamma strike above the price", "words"),
-  C("net-calming-below", "largest positive net-gamma strike below the price", "words"),
-  C("call-side-above", "strike with the most call gamma above the price", "words"),
-  C("put-side-below", "strike with the most put gamma below the price", "words"),
+  C("net-calming-above", "largest positive net-gamma strike above", "words"),
+  C("net-calming-below", "largest positive net-gamma strike below", "words"),
+  C("call-side-above", "largest call-gamma strike above", "words"),
+  C("put-side-below", "largest put-gamma strike below", "words"),
   C("net-zero", "gamma flip (zero gamma)"),
   C("pin-near-price", "0DTE pin strike"),
   C("running-total-flip", "cumulative gamma flip"),

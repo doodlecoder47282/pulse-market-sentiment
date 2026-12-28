@@ -404,10 +404,14 @@ export interface GamePlanFace {
   expiry: string | null;
   dealer: string;
   notRead: string | null;
-  /** The sets on this face: the tiles', and the expiry line's own (shared/levelBook.ts). */
-  sets?: { tiles: SetRef | null; expiry: SetRef | null };
+  /** The tiles' set, for the chip beside them (shared/levelBook.ts). */
+  set?: SetRef | null;
 }
-export interface LadderPart { up: string | null; down: string | null; timing: string | null }
+/**
+ * The card's second measured part: the ladders, and one expiry's levels under their own set chip. The expiry line is
+ * another set than the tiles (one expiry, not the view's), so it stands apart from them (owner review R-M8, R-W15).
+ */
+export interface LadderPart { up: string | null; down: string | null; timing: string | null; expiry?: string | null; expirySet?: SetRef | null }
 
 /** The levels' set in two words or fewer, from where they come (server/gamePlan.ts levelsFromWords). */
 export function levelSetWord(from: string | null | undefined): string | null {
@@ -441,7 +445,7 @@ export function dealerFace(sign: 1 | -1 | null): string {
  * or "above ceiling" where it applies, else its side of the price. Beside a 0DTE value the kind gives way. Details say
  * the kind, the side, the place and the 0DTE value in full.
  */
-export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null, names: { up: string; down: string } = { up: "Ceiling", down: "Floor" }): string {
+export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null, names: { up: string; down: string } = { up: levelCalcName("net-calming-above"), down: levelCalcName("net-calming-below") }): string {
   const where = (place === "below floor" ? `below ${names.down.toLowerCase()}` : place ? `above ${names.up.toLowerCase()}` : null) ?? (side ? `${side} price` : null);
   return (tie ? [where ?? kind, tie] : [kind, where]).filter(Boolean).join(" · ");
 }
@@ -487,7 +491,8 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const sub = [
     p.priorClose ? `Prior close ${px(p.priorClose.price)}` : null,
     p.vix != null ? `VIX ${p.vix.toFixed(2)}` : null,
-    readWhen(p.readAtMs, p.nowMs, set === "model" || !set ? (chip && chip !== "partial" ? "" : "read") : set),
+    // Named sets read their time from here; the chip beside the tiles names the set, so a live read needs no word of its own.
+    readWhen(p.readAtMs, p.nowMs, set === "re-read" ? set : ""),
   ].filter(Boolean).join(" · ");
   const chips = chip ? [chip] : [];
   const tiles: GamePlanFace["tiles"] = [];
@@ -525,7 +530,7 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
       ...(e.maxPain != null ? [{ t: ` · ${EXPIRY_WORDS.pain} ` }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
     : null;
   return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null,
-    sets: { tiles: p.hold || p.ceiling || p.floor ? { set: planLevelSet(p), takenAtMs: p.readAtMs } : null, expiry: walls || e.maxPain != null ? { set: "expiryMap", takenAtMs: walls ? e.wallsAtMs : e.maxPainAtMs } : null } };
+    set: p.hold || p.ceiling || p.floor ? { set: planLevelSet(p), takenAtMs: p.readAtMs } : null };
 }
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
@@ -533,7 +538,10 @@ export function ladderPart(p: GamePlan): LadderPart {
   if (p.state === "not_read" || p.staleWeek) return { up: null, down: null, timing: null };
   const row = (rs: PlanRung[]) => (rs.length ? rs.map((r) => px(r.price)).join(" → ") : null);
   const up = row(p.ladders.up), down = row(p.ladders.down);
-  return { up: up ? `Up ${up}` : "Up: none read", down: down ? `Down ${down}` : "Down: none read", timing: p.timing?.show ? p.timing.face : null };
+  const e = p.expiry, walls = e.putWall != null || e.callWall != null;
+  return { up: up ? `Up ${up}` : "Up: none read", down: down ? `Down ${down}` : "Down: none read", timing: p.timing?.show ? p.timing.face : null,
+    expiry: gamePlanFace(p).expiry,
+    expirySet: walls || e.maxPain != null ? { set: "expiryMap", takenAtMs: walls ? e.wallsAtMs : e.maxPainAtMs } : null };
 }
 
 function shortWhy(w: string | null): string {
@@ -544,10 +552,10 @@ function shortWhy(w: string | null): string {
 
 /** Every face string, in reading order (the word budget and the banned-word check read this). */
 export function faceText(f: GamePlanFace): string {
-  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", f.expiry ?? "", f.sets?.tiles ? levelSetLabel(f.sets.tiles.set) : "", f.sets?.expiry ? levelSetLabel(f.sets.expiry.set) : "", f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
+  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", f.set ? levelSetLabel(f.set.set) : "", f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
 }
 export function ladderText(l: LadderPart): string {
-  return [l.up, l.down, l.timing].filter(Boolean).join(" ");
+  return [l.up, l.down, l.expiry, l.expirySet ? levelSetLabel(l.expirySet.set) : null, l.timing].filter(Boolean).join(" ");
 }
 
 const rungLine = (r: PlanRung) => `${px(r.price)} ${r.name}${r.also.length ? ` (also ${r.also.join(", ")})` : ""}`;

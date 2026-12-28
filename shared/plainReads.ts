@@ -241,8 +241,8 @@ export function readModel(m: { spot: number | null | undefined; zeroGamma: numbe
   const rel = (lvl: number, spot: number) => (lvl === spot ? "at the price" : `${pts(lvl - spot)} ${lvl > spot ? "above" : "below"} the price`);
   const parts: string[] = [];
   if (fin(m.spot)) {
-    if (fin(m.zeroGamma)) parts.push(`The level where that would switch (the gamma flip) is ${strike(m.zeroGamma)}, ${rel(m.zeroGamma, m.spot)}.`);
-    else parts.push("The level where that would switch (the gamma flip) was not found.");
+    if (fin(m.zeroGamma)) parts.push(`The level where that would switch (the turning point) is ${strike(m.zeroGamma)}, ${rel(m.zeroGamma, m.spot)}.`);
+    else parts.push("The level where that would switch (the turning point) was not found.");
     const walls = [fin(m.callWall) ? `the largest call hedging level at or above the price is ${strike(m.callWall)} (${rel(m.callWall, m.spot)})` : null, fin(m.putWall) ? `the largest put hedging level at or below the price is ${strike(m.putWall)} (${rel(m.putWall, m.spot)})` : null].filter(Boolean) as string[];
     if (walls.length) { const w = walls.join(" and "); parts.push(`${w.charAt(0).toUpperCase()}${w.slice(1)}.`); } else parts.push("The call and put hedging levels were not read.");
   } else parts.push("The price was not read, so the levels cannot be placed against it.");
@@ -338,7 +338,7 @@ export function readToday(m: {
   const parts: string[] = ["That read is for the nearest expiry only."];
   if (fin(m.spot)) {
     const rel = (x: number) => (x === m.spot ? "at the price" : `${pts(x - (m.spot as number))} ${x > (m.spot as number) ? "above" : "below"} the price`);
-    parts.push(fin(m.flip) ? `The level where hedging would switch from one to the other (the gamma flip) is ${strike(m.flip)}, ${rel(m.flip)}.` : "No level where hedging switches was found inside the range read.");
+    parts.push(fin(m.flip) ? `The level where hedging would switch from one to the other (the turning point) is ${strike(m.flip)}, ${rel(m.flip)}.` : "No level where hedging switches was found inside the range read.");
     const side = (x: number | null | undefined, isPin: boolean | undefined, word: "above" | "below") =>
       !fin(x) ? `No strike ${word} the price within 2% stands out as one where the model has dealer hedging damping moves.`
       : isPin ? `No such strike stands out ${word} the price, so the pin (${strike(x)}), the largest one near the price, is shown there.`

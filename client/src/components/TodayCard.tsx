@@ -22,6 +22,7 @@
  * view only when it failed or did not run (the fallback and with-volume chips stay), and the morning sheet and the
  * two links in the card's one Details.
  */
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
@@ -301,9 +302,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     figures: [
       { label: "Price", value: lvl(spot) },
       ...(m.gap.pct != null ? [{ label: "Gap", value: `${m.gap.pct >= 0 ? "+" : ""}${m.gap.pct.toFixed(2)}%` }] : []),
-      { label: aboveIsPin ? "Pin level (in the ceiling slot)" : "Ceiling", value: above != null ? `${num(above)} (${signedPoints(above, spot)})` : missingChip("ceiling") },
-      { label: "Turning point", value: flip != null ? `${num(flip)} (${signedPoints(flip, spot)})` : missingChip("turning point") },
-      { label: belowIsPin ? "Pin level (in the floor slot)" : "Floor", value: below != null ? `${num(below)} (${signedPoints(below, spot)})` : missingChip("floor") },
+      { label: aboveIsPin ? `${levelCalcName("pin-near-price")} (in the ${levelCalcWord("net-calming-above")} slot)` : levelCalcName("net-calming-above"), value: above != null ? `${num(above)} (${signedPoints(above, spot)})` : missingChip("ceiling") },
+      { label: levelCalcName("net-zero"), value: flip != null ? `${num(flip)} (${signedPoints(flip, spot)})` : missingChip("turning point") },
+      { label: belowIsPin ? `${levelCalcName("pin-near-price")} (in the ${levelCalcWord("net-calming-below")} slot)` : levelCalcName("net-calming-below"), value: below != null ? `${num(below)} (${signedPoints(below, spot)})` : missingChip("floor") },
       { label: "Priced move by the close (straddle)", value: m.range.straddle != null ? `±${Math.round(m.range.straddle)}` : "not read", tag: "priced" },
       ...(symbol === "$SPX" ? morning.rows.map((r) => ({ label: `Morning ${r.name}`, value: morningRowChip(r) })) : []),
     ],

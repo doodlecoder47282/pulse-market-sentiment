@@ -4,7 +4,7 @@
 // the chart legend can never disagree.
 
 import { MODEL_LEVEL_WORDS, MODEL_OWN_TAG } from "./modelLevelWords";
-import { levelCalcTag } from "./levelPlainName";
+import { levelCalcTag, levelCalcWord } from "./levelPlainName";
 import { plainLevelName } from "./plainLevelName";
 import { FLOOR_PIVOT_DEFS, RECENT_LEVEL_DEFS } from "./levelDerivation";
 
@@ -64,8 +64,8 @@ const EXTRA: LevelDefinition[] = [
   { name: levelCalcTag("strongest-calming"), means: "The strike on the nearest expiry where hedging calms moves most, on either side of the price.", from: "Each strike's calls set against its puts; the largest total above zero.", not: `${MODEL} It is not the ceiling, which has to sit above the price.` },
   { name: levelCalcTag("strongest-swing"), means: "The strike on the nearest expiry where hedging adds to moves most, on either side of the price.", from: "Each strike's calls set against its puts; the total furthest below zero.", not: `${MODEL} It is the opposite kind of level to a floor.` },
   { name: levelCalcTag("running-total-flip"), means: "Where the running total of hedging, added up strike by strike, changes sign.", from: "A cruder count than the turning point, which prices the whole chain again at each level.", not: MODEL },
-  { name: `${levelCalcTag("call-side-above")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: "The Models tab's own call wall, drawn where a ceiling would be when the Signals card names none. In this model rallies tend to stall here.", from: `The strike at or above the price with the largest call hedging figure, ${OWN_WINDOW}. Puts at that strike are not set against it.`, not: OWN_NOT("ceiling") },
-  { name: `${levelCalcTag("put-side-below")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: "The Models tab's own put wall, drawn where a floor would be when the Signals card names none. In this model drops tend to slow here.", from: `The strike at or below the price with the largest put hedging figure, ${OWN_WINDOW}. Calls at that strike are not set against it.`, not: OWN_NOT("floor") },
+  { name: `${levelCalcTag("call-side-above")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: `The Models tab's own ${levelCalcWord("call-side-above")}, drawn where a ceiling would be when the Signals card names none. In this model rallies tend to stall here.`, from: `The strike at or above the price with the largest call hedging figure, ${OWN_WINDOW}. Puts at that strike are not set against it.`, not: OWN_NOT("ceiling") },
+  { name: `${levelCalcTag("put-side-below")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: `The Models tab's own ${levelCalcWord("put-side-below")}, drawn where a floor would be when the Signals card names none. In this model drops tend to slow here.`, from: `The strike at or below the price with the largest put hedging figure, ${OWN_WINDOW}. Calls at that strike are not set against it.`, not: OWN_NOT("floor") },
   { name: levelCalcTag("map-calming-above"), means: "The strike at or above the price where the positioning in this expiry calms moves the most; a rally can slow there.", from: `${HS_NET} This is the strike at or above the price where that figure is largest and above zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the ceiling on the Signals card, which is read from a different map.` },
   { name: levelCalcTag("map-swing-below"), means: "The strike at or below the price where the positioning in this expiry adds to moves the most; a drop into it can speed up.", from: `${HS_NET} This is the strike at or below the price where that figure is furthest below zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the floor on the Signals card: the floor is a calming level, and this is the opposite kind.` },
   { name: levelCalcTag("band-pin"), means: "A narrow band right at the price (its centre is within 0.05% of it) where the positioning does not add to moves; the price can stick here.", from: HS_BAND_FROM, not: HS_BAND_NOT },
@@ -101,7 +101,7 @@ const ALIASES: Record<string, string> = {
   "CEILING ABOVE": levelCalcTag("net-calming-above"), "FLOOR BELOW": levelCalcTag("net-calming-below"), "KEY": levelCalcTag("paired-readings"),
   // Earlier names, still the tap key on some cards.
   "LARGEST CALMING LEVEL ABOVE": levelCalcTag("map-calming-above"), "LARGEST BIGGER-SWING LEVEL BELOW": levelCalcTag("map-swing-below"), "MAGNET": levelCalcTag("stacked-readings"), "CLOSE MAGNET": levelCalcTag("pin-near-price"),
-  "TURNING POINT TO TIME-DECAY FLIP": "FLIP ZONE", "TURNING POINT (NO TIME-DECAY FLIP FOUND)": "TURNING POINT",
+  "TURNING POINT TO TIME-DECAY FLIP": "FLIP ZONE", "TURNING POINT (NO TIME-DECAY FLIP FOUND)": levelCalcTag("net-zero"),
 };
 
 const TABLE: Map<string, LevelDefinition> = (() => {

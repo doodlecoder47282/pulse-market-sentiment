@@ -440,13 +440,13 @@ export function buildPivotProjection(
     if (r14 >= 70) {
       patterns.push({
         setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} above 70; nearest support level below is the next stacked magnet`,
+        message: `RSI(14) ${r14.toFixed(1)} above 70; nearest support level below is the next stacked level`,
         confidence: 0.5,
       });
     } else if (r14 <= 30) {
       patterns.push({
         setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} below 30; nearest resistance level above is the next stacked magnet`,
+        message: `RSI(14) ${r14.toFixed(1)} below 30; nearest resistance level above is the next stacked level`,
         confidence: 0.5,
       });
     }

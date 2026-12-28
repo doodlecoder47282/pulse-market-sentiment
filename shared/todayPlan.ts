@@ -1,3 +1,4 @@
+import { levelCalcWord } from "./levelPlainName";
 import { etDayTimeLabel } from "./etTime";
 
 // The top of the Signals tab for someone who can buy a call or a put and does not know the Greeks:
@@ -51,7 +52,7 @@ export interface TodayPlan {
   notes: { above: string; flip: string; below: string };
 }
 
-export const TODAY_LABELS = { above: "ceiling above", flip: "turning point", below: "floor below" } as const;
+export const TODAY_LABELS = { above: `${levelCalcWord("net-calming-above")} above`, flip: levelCalcWord("net-zero"), below: `${levelCalcWord("net-calming-below")} below` } as const;
 
 export function todayPlan(m: TodayPlanInput): TodayPlan {
   const labels = { ...TODAY_LABELS };

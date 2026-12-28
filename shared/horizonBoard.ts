@@ -458,7 +458,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     chips,
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.slice(0, h === "daily" ? 5 : 6).map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
-    notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace === "below floor" ? `below ${planWallNames(b.plan).down.toLowerCase()}` : `above ${planWallNames(b.plan).up.toLowerCase()}`}, as read`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
+    notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace === "below floor" ? `below ${planWallNames(b.plan).down.toLowerCase()}` : `above ${planWallNames(b.plan).up.toLowerCase()}`}`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
     set: L.rows.length ? { set: planLevelSet(b.plan), takenAtMs: b.readAtMs } : null,
     odds: L.oddsWhy || !L.rows.some((r) => r.odds != null) ? null : { basis: "option-priced", expiry: L.expiry },
   });

@@ -39,13 +39,12 @@ import { HAND_SET_WHY } from "../shared/viewOdds";
 import { moveNotReadWhy } from "../shared/modelStandIns";
 import { horizonExpectedMove, type HorizonExpectedMove } from "@shared/horizonExpectedMove";
 import type { ExposureProfile, ExposureRow } from "./exposureProfile";
-import { buildExposureProfile, rowYears } from "./exposureProfile";
+import { bucketByStrike, buildExposureProfile, type StrikeBucket } from "./exposureProfile";
 import { exposureRowsFromSchwabChain, chainSpot } from "./schwabChainRows";
-import { computeGreeks } from "./greeks";
 import { gexRegime } from "./gammaProfile";
 import { storage } from "./storage";
 import { getQuotes as schwabGetQuotes, getOptionChainLadder } from "./schwab";
-import { sharedLevels, levelSourceOf, wallBucket, type LevelSource, type SharedLevels, type SharedView } from "./sharedLevels";
+import { sharedLevels, levelSourceOf, ownWallPick, wallBucket, type LevelSource, type SharedLevels, type SharedView } from "./sharedLevels";
 import { cdfAt, type ImpliedDistribution } from "./breedenLitzenberger";
 import { isRegularSessionOpen } from "./exchangeCalendar";
 import { buildOiBasis, chainReadMs, gammaWeighting } from "../shared/gammaBasis";
@@ -371,46 +370,6 @@ const DTE_MAX: Record<Horizon, number> = {
 // GEX, computes "dollars of OI" for max pain.
 // ──────────────────────────────────────────────────────────────────────────
 
-interface StrikeBucket {
-  strike: number;
-  callGex: number;
-  putGex: number;
-  netGex: number;
-  callOi: number;
-  putOi: number;
-  gamma: number;      // avg gamma (at current spot) across rows in bucket
-}
-
-function bucketByStrike(rows: ExposureRow[], spot: number, r: number, q: number): StrikeBucket[] {
-  const byStrike = new Map<number, StrikeBucket>();
-
-  for (const row of rows) {
-    const T = rowYears(row); // ONE clock (timeToExpiry), 0 once settled
-    if (!(T > 0)) continue;
-    const g = computeGreeks(spot, row.strike, row.iv, T, r, q, row.type);
-    const oiMult = row.oi * 100;
-    const gex = g.gamma * oiMult * spot * spot * 0.01; // positive magnitude
-
-    let b = byStrike.get(row.strike);
-    if (!b) {
-      b = { strike: row.strike, callGex: 0, putGex: 0, netGex: 0, callOi: 0, putOi: 0, gamma: 0 };
-      byStrike.set(row.strike, b);
-    }
-    if (row.type === "C") {
-      b.callGex += gex;          // calls contribute positive to net GEX
-      b.callOi  += row.oi;
-    } else {
-      b.putGex  += gex;
-      b.putOi   += row.oi;
-      // puts contribute negative to net GEX (naive model: dealers short put gamma)
-    }
-    b.netGex = b.callGex - b.putGex;
-    b.gamma = Math.max(b.gamma, g.gamma);
-  }
-
-  return Array.from(byStrike.values()).sort((a, b) => a.strike - b.strike);
-}
-
 // Max-pain = strike where total intrinsic $ value across all OI is minimized.
 function maxPain(rows: ExposureRow[]): number | null {
   const strikes = Array.from(new Set(rows.map(r => r.strike))).sort((a,b)=>a-b);
@@ -457,9 +416,8 @@ function extractLevels(
   const tight = buckets.filter((b) => b.strike >= twoSigmaDown && b.strike <= twoSigmaUp);
   // With a shared map the ceiling and floor are its levels (server/sharedLevels.ts), so this tab and the top
   // card name one ceiling and one floor; the model's own pick is the fallback.
-  const callWall = wallBucket(band, band
-    .filter((b) => b.strike >= spot)
-    .sort((a, b) => b.callGex - a.callGex)[0], shared?.ceiling);
+  const ownWalls = ownWallPick(band, spot);
+  const callWall = wallBucket(band, ownWalls.call, shared?.ceiling);
   if (callWall) {
     out.push({
       label: `CALL WALL ${fmtK(callWall.strike)}`,
@@ -472,9 +430,7 @@ function extractLevels(
   }
 
   // Put wall — highest put GEX below spot
-  const putWall = wallBucket(band, band
-    .filter((b) => b.strike <= spot)
-    .sort((a, b) => b.putGex - a.putGex)[0], shared?.floor);
+  const putWall = wallBucket(band, ownWalls.put, shared?.floor);
   if (putWall) {
     out.push({
       label: `PUT WALL ${fmtK(putWall.strike)}`,

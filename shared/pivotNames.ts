@@ -3,6 +3,10 @@
 
 import { levelCalcName, levelCalcWord } from "./levelPlainName";
 
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
+
 /** "Q-S1" -> "Quarterly support 1", "VN2" -> "Busy price 2", "callWall" -> "Call wall". Unknown codes pass through. */
 export function pivotName(code: string, side?: "above" | "below" | "at" | null): string {
   // The option levels carry the one table's names on either side of the price (shared/levelPlainName.ts): a "put wall"
@@ -37,5 +41,5 @@ export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Quarterly pivot, resistance, support", means: "the same idea from last quarter's high, low and close, spaced by fixed ratios of that range." },
   { name: "Busy price", means: "a price where an unusually large share of past trading took place. 1 is the busiest." },
   { name: "20-, 50- and 200-day average", means: "the average closing price over that many sessions." },
-  { name: `${levelCalcName("call-side-above")}, ${levelCalcWord("put-side-below")}, ${levelCalcWord("net-zero")}`, means: "option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ. The put wall is the put strike carrying the most dealer gamma below the SPY price when the options were read, and the call wall the call strike carrying the most at or above it. If this chart's price is on the other side of that strike (the price has moved since, or SPY has traded after hours while the index stood still), the name stays: it is the same count." },
+  { name: `${levelCalcName("call-side-above")}, ${levelCalcWord("put-side-below")}, ${levelCalcWord("net-zero")}`, means: `option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ. The ${PUT_WALL} is the put strike carrying the most dealer gamma below the SPY price when the options were read, and the ${CALL_WALL} the call strike carrying the most at or above it. If this chart's price is on the other side of that strike (the price has moved since, or SPY has traded after hours while the index stood still), the name stays: it is the same count.` },
 ];

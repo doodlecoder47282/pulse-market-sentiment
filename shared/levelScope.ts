@@ -1,3 +1,8 @@
+import { levelCalcWord } from "./levelPlainName";
+
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 // shared/levelScope.ts
 //
 // Why the same level has different numbers on different panels: each panel adds up a different set of
@@ -17,15 +22,15 @@ export function levelScopeText(panel: LevelPanel, horizon?: ModelHorizonKey | st
   switch (panel) {
     case "today":
     case "odteMap":
-      return "These levels use the nearest expiry only. The daily and weekly SPX models on the Models tab use the same ceiling, floor and turning point (the weekly one for the week's last expiry). The monthly model and the chain audit add up more expiries, so their call wall, put wall and turning point are different numbers.";
+      return `These levels use the nearest expiry only. The daily and weekly SPX models on the Models tab use the same ceiling, floor and turning point (the weekly one for the week's last expiry). The monthly model and the chain audit add up more expiries, so their ${CALL_WALL}, ${PUT_WALL} and turning point are different numbers.`;
     case "models": {
       const d = horizon && horizon in MODEL_DTE_MAX ? MODEL_DTE_MAX[horizon as ModelHorizonKey] : null;
       return `These levels add up every expiry ${d != null ? `within ${d} days` : "inside this view's limit"}, so they differ from other tabs. ${TODAY_REF}`;
     }
     case "chainAudit":
-      return `Each column adds up its own group of expiries, so the call wall, put wall and turning point differ column to column and from other tabs. ${TODAY_REF}`;
+      return `Each column adds up its own group of expiries, so the ${CALL_WALL}, ${PUT_WALL} and turning point differ column to column and from other tabs. ${TODAY_REF}`;
     case "pivotProjection":
-      return `The call wall, put wall and turning point drawn here come from the desk's main gamma snapshot (the SPY chain, expiries within 45 days), not the nearest-expiry map, so they differ from other tabs. ${TODAY_REF}`;
+      return `The ${CALL_WALL}, ${PUT_WALL} and turning point drawn here come from the desk's main gamma snapshot (the SPY chain, expiries within 45 days), not the nearest-expiry map, so they differ from other tabs. ${TODAY_REF}`;
     case "heatseeker":
       return "This map is for one expiry at a time. Panels that add up several expiries show different levels.";
   }

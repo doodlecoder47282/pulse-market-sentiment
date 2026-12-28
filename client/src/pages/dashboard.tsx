@@ -1352,7 +1352,7 @@ const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Regime": "Gamma regime based on net dealer positioning. Positive gamma → mean-reversion / range-bound. Negative gamma → trend-following / breakout potential.",
   [levelCalcName("call-side-above")]: "Strike at or above the price with the most call positioning; puts are not counted against it. In the model rallies tend to stall there.",
   [levelCalcName("put-side-below")]: "Strike below the price with the most put positioning; calls are not counted against it. In the model drops tend to slow there.",
-  [levelCalcName("net-zero")]: "Zero gamma level: the price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
+  [levelCalcName("net-zero")]: "The price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
   [levelCalcName("max-pain-expiry")]: "Max pain of the nearest expiry alone: the strike price where the total value of outstanding options contracts is minimized. Price tends to gravitate here near expiry.",
   "PCR (OI)": "Put/Call ratio by open interest. >1.5 = heavy put positioning (fear/hedging); <0.7 = call-heavy (complacency/bullish). DTE bucket selectable below.",
   "Q-Score": "Quantitative composite sentiment score (0–100). <30 = pinned/fear, 30–60 = mixed, >60 = fragile/greed. Weights VIX, gamma, PCR, term structure, social, F&G.",

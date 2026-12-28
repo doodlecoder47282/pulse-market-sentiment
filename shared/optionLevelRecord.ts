@@ -14,6 +14,7 @@
 // acted on before it is shown. Later maps of the day are not graded; the levels can move during the session.
 // Pure, no I/O.
 
+import { levelCalcName } from "./levelPlainName";
 import type { IntraBar } from "./levelBoard";
 import { etWallToEpochMs, sessionCloseMinutes, REGULAR_OPEN_MIN } from "./exchangeCalendar";
 import { combineLevelRecord, gradeFirstTouch, LEVEL_RECORD_RULES, type LevelRecord, type LevelRecordRules, type LevelTouch, type SessionTouches } from "./levelRecord";
@@ -29,9 +30,9 @@ export interface MorningPlan {
 }
 
 export const OPTION_LEVEL_KINDS: Array<{ key: "ceiling" | "floor" | "turning_point"; label: string; of: (p: MorningPlan) => number | null }> = [
-  { key: "ceiling", label: "Ceiling", of: (p) => p.ceiling },
-  { key: "floor", label: "Floor", of: (p) => p.floor },
-  { key: "turning_point", label: "Turning point", of: (p) => p.turningPoint },
+  { key: "ceiling", label: levelCalcName("net-calming-above"), of: (p) => p.ceiling },
+  { key: "floor", label: levelCalcName("net-calming-below"), of: (p) => p.floor },
+  { key: "turning_point", label: levelCalcName("net-zero"), of: (p) => p.turningPoint },
 ];
 
 /** Two levels this close in price are the same price (as in shared/levelRecord.ts). */

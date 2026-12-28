@@ -44,7 +44,7 @@ export const MAGNET_IS = `A ${PIN} is the strike in today's expiry where the mod
  * What a magnet is, on the card's face in every state (owner review, December 20, 2026, R-S1: "the card should say what
  * the magnet is"). MAGNET_IS in ten words; the whole sentence, the count and the caveat are in the Details and the tap.
  */
-export const MAGNET_SHORT = `${PIN_NAME}: today's strike where modelled dealer hedging calms moves most.`;
+export const MAGNET_SHORT = `${PIN_NAME}: today's strike where modelled dealer hedging calms moves.`;
 /**
  * Whether the magnet is worked out the way the desk's other levels are (owner review, December 20, 2026, R-S8: "do we
  * define it with the correct calculations that we use to get our levels"). It is: the magnet is the map's pin level,
@@ -322,7 +322,7 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
   if (Math.abs(pin - price) <= move) {
     return { ...none, state: "live", show: "card", clock, headline: PIN_NAME, number: pinText, numberIsMagnet: true, sub: `${where} · inside the move still priced`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: true, read: `${PIN_NAME} ${pinText}, ${where}. Inside the move still priced. ${tendency}` };
   }
-  return { ...none, state: "live", show: "card", clock, headline: `No ${PIN} in range`, number: pinText, numberIsMagnet: true, sub: `nearest · ${where} · outside the priced move`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
+  return { ...none, state: "live", show: "card", clock, headline: `No ${PIN} in range`, number: pinText, numberIsMagnet: true, sub: `nearest · ${where}`, band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No ${PIN} inside the move still priced. The nearest, ${pinText}, is ${where}; options price about ${moveText} by the close.` };
 }
 
 /**

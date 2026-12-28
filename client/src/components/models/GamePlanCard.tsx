@@ -3,8 +3,8 @@
  * layout, filled from what the tab already computes (shared/gamePlan.ts, rules in shared/gamePlanRules.ts).
  *
  * Straight alpha: the face is the window and its read time, the state chip, three tiles (hold line, ceiling, floor),
- * the priced move, the two option-priced odds bands, the expiry's walls and max pain, and the dealer line; at most
- * 40 words in every state (tested). The ladders (and the timing line when the test passed) are their own measured
+ * the set chip, the priced move, the two option-priced odds bands and the dealer line; at most
+ * 40 words in every state (tested). The ladders, one expiry's levels under their own set chip, and the timing line when the test passed are their own measured
  * part (data-word-budget="ladders"). Everything else, every input with its read time and every rule, is in the one
  * Details and in Copy for AI. Words come only from shared/gamePlan.ts.
  */
@@ -90,7 +90,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <p className="text-[13px] text-amber-300" data-testid="game-plan-not-read">{face.notRead}</p>
         ) : (
           <>
-            {face.sets?.tiles && <div data-testid="game-plan-set"><LevelSetChip set={face.sets.tiles.set} takenAtMs={face.sets.tiles.takenAtMs} nameOnly testId="game-plan-set-chip" /></div>}
+            {face.set && <div data-testid="game-plan-set"><LevelSetChip set={face.set.set} takenAtMs={face.set.takenAtMs} nameOnly testId="game-plan-set-chip" /></div>}
             <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
               {face.tiles.map((t) => (
                 <div key={t.name} className={`min-w-0 rounded-lg border border-l-2 border-border/50 px-2.5 py-2 ${t.tone ? TONE_EDGE[t.tone] : ""}`} data-level={t.name} data-tone={t.tone}>
@@ -103,12 +103,6 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
             <div className="bc-even-digits space-y-1 text-[13px] leading-snug text-foreground/90">
               {face.move && <p className="tabular-nums" data-testid="game-plan-move">{face.move}</p>}
               {face.odds && <p className="tabular-nums" data-testid="game-plan-odds">{face.odds}</p>}
-              {face.expiry && (
-                <p className="tabular-nums" data-testid="game-plan-expiry">
-                  {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : face.expiry}
-                </p>
-              )}
-              {face.sets?.expiry && <div data-testid="game-plan-expiry-set"><LevelSetChip set={face.sets.expiry.set} takenAtMs={face.sets.expiry.takenAtMs} expiry={plan.expiry.iso} nameOnly testId="game-plan-expiry-set-chip" /></div>}
               <p className={plan.dealer.sign === -1 ? "text-amber-200" : "text-muted-foreground"} data-testid="game-plan-dealer">{face.dealer}</p>
             </div>
           </>
@@ -123,6 +117,13 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <div className="space-y-1 rounded-lg border border-border/40 px-2.5 py-2 font-mono text-[12px] tabular-nums leading-snug" data-word-budget="ladders" data-testid="game-plan-ladders">
             {ladders.up && <p className="break-words text-emerald-200/90" data-testid="game-plan-ladder-up">{ladders.up}</p>}
             {ladders.down && <p className="break-words text-rose-200/90" data-testid="game-plan-ladder-down">{ladders.down}</p>}
+            {/* One expiry's levels: another set than the tiles, so its own line and its own chip. */}
+            {ladders.expiry && (
+              <p className="border-t border-border/40 pt-1.5 font-sans text-foreground/90" data-testid="game-plan-expiry">
+                {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : ladders.expiry}
+              </p>
+            )}
+            {ladders.expirySet && <div data-testid="game-plan-expiry-set"><LevelSetChip set={ladders.expirySet.set} takenAtMs={ladders.expirySet.takenAtMs} expiry={plan.expiry.iso} nameOnly className="font-sans" testId="game-plan-expiry-set-chip" /></div>}
             {ladders.timing && <p className="font-sans text-foreground/90" data-testid="game-plan-timing">{ladders.timing}</p>}
           </div>
         )}

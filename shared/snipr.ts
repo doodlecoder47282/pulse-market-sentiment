@@ -14,7 +14,8 @@
 //     line says why.
 // Pure. Descriptive only: a level is a tendency in a model, and no line here says what to do.
 
-import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
+import { levelCalcWord } from "./levelPlainName";
+import { MODEL_LEVEL_WORDS, SHARED_MEANS } from "./modelLevelWords";
 import { distancePhrase, pointsText, INDEX_SIZED_PRICE } from "./signalHeadline";
 import { etTime } from "./etTime";
 import { PRICED_MOVE_LIMIT } from "./levelGlossary";
@@ -86,8 +87,8 @@ const clause = (means: string, n: number): string => {
   return s ? s.charAt(0).toLowerCase() + s.slice(1) : "";
 };
 export const SNIPR_WORDS: Record<SniprKind | "pin", string> = {
-  ceiling: clause(MODEL_LEVEL_WORDS.callWall.means, 1) || "rallies tend to stall here",
-  floor: clause(MODEL_LEVEL_WORDS.putWall.means, 1) || "drops tend to slow here",
+  ceiling: clause(SHARED_MEANS.callWall, 1) || "rallies tend to stall here",
+  floor: clause(SHARED_MEANS.putWall, 1) || "drops tend to slow here",
   "turning point": "swings tend to change size across it",
   pin: clause(MODEL_LEVEL_WORDS.dominantMag.means, 1) || "modelled dealer hedging damps moves most near it",
 };
@@ -127,7 +128,7 @@ export function snipr(m: SniprInput): SniprResult {
     const at = pointsText(l.price - px, px) == null;
     return {
       kind: l.kind,
-      name: l.isPin && l.kind !== "turning point" ? "pin level" : l.kind,
+      name: l.isPin && l.kind !== "turning point" ? levelCalcWord("pin-near-price") : l.kind,
       price: l.price,
       distancePoints: l.price - px,
       distancePct: Math.round((Math.abs(l.price - px) / px) * 10000) / 100,

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { snipr, sniprMoreTitle, sniprGauge, moveText, SNIPR_WORDS, SNIPR_OUTSIDE_NOTE, SNIPR_MOVE_NOTE, SNIPR_LIMIT, lastGoodText } from "../../shared/snipr";
 import { defineLevel, PRICED_MOVE_LIMIT } from "../../shared/levelGlossary";
-import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
+import { MODEL_LEVEL_WORDS, SHARED_MEANS } from "../../shared/modelLevelWords";
 
 // The approved example: price 7,297, priced move 68, ceiling 7,375 (78 away), turning point 7,298, floor 7,290.
 const levels = [
@@ -131,8 +131,8 @@ test("a level at the price reads as at the price", () => {
 test("the words are the Models chart's own, and none says what to do", () => {
   assert.equal(SNIPR_WORDS.ceiling, "rallies tend to stall here");
   assert.equal(SNIPR_WORDS.floor, "drops tend to slow here");
-  assert.ok(MODEL_LEVEL_WORDS.callWall.means.includes("Rallies tend to stall here"));
-  assert.ok(MODEL_LEVEL_WORDS.putWall.means.includes("Drops tend to slow here"));
+  assert.ok(SHARED_MEANS.callWall.includes("Rallies tend to stall here"));
+  assert.ok(SHARED_MEANS.putWall.includes("Drops tend to slow here"));
   const r = snipr({ price: 7297, levels, move: 68, current: true });
   const stale = snipr({ price: 7297, levels, move: 68, current: false });
   const text = [r.line, r.detail, stale.line, ...stale.unranked.map((l) => l.note), ...r.shown.map((l) => l.note), ...r.outOfRange.map((l) => l.note), ...Object.values(SNIPR_WORDS)].join(" ");

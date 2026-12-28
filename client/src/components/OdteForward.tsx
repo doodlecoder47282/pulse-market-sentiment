@@ -113,7 +113,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
     "The bands start from now: they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.",
     "Touch by close: the share of random walks that trade at that level at least once before the close. Close above: the share that finish above it. A level 1σ away is touched about one time in three.",
     `One typical move to the close: one standard deviation of the remaining move, ${w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.`,
-    "Pin level, strongest calming and swing strikes, turning point: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.",
+    "The four named option levels: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.",
     `Morning odds scorecard: each morning's stated odds are compared after the close with what happened. Until ${sc?.minDays ?? 50} days are scored the odds are untested and say so.`,
     "What it leaves out: trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.",
   ];

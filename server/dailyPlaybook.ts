@@ -3,6 +3,12 @@ import { vixToAtmPct } from "@shared/vol";
 import { etClock, sessionCloseMinutes } from "./exchangeCalendar";
 import { UpstreamUnavailableError } from "@shared/unavailable";
 import { wallReach, outOfReachLine, type WallReach } from "@shared/playbookReach";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 /**
  * dailyPlaybook.ts
  *
@@ -164,7 +170,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     scale = snap.spxOverSpy ?? snap.spxSpot / spyPx;
   }
   // Missing inputs make the playbook unavailable; they are never defaulted.
-  if (g.zeroGamma == null) throw new UpstreamUnavailableError("Playbook unavailable: no gamma flip in the scanned range of the Schwab SPY chain");
+  if (g.zeroGamma == null) throw new UpstreamUnavailableError(`Playbook unavailable: no ${TURN} in the scanned range of the Schwab SPY chain`);
   const vixIn = vol.vix?.value;
   if (vixIn == null || !(vixIn > 0)) throw new UpstreamUnavailableError("Playbook unavailable: VIX quote unavailable from Schwab");
 
@@ -249,7 +255,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     probability: pBull,
     trigger: {
       level: callWall,
-      condition: `15m close above call wall ${callWall.toFixed(2)}`,
+      condition: `15m close above ${CALL_WALL} ${callWall.toFixed(2)}`,
     },
     target: {
       low: callWall,
@@ -280,13 +286,13 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     trigger: {
       level: pinAnchor,
       condition: isPositiveGamma && bullOut && bearOut ? `Gravitate to ${pinAnchor.toFixed(2)}. Both walls are out of one day's range.`
-        : isPositiveGamma && bullOut ? `No 15m close below the put wall ${putWall.toFixed(2)}; gravitate to ${pinAnchor.toFixed(2)}. The call wall ${callWall.toFixed(2)} is out of one day's range.`
-        : isPositiveGamma && bearOut ? `No 15m close above the call wall ${callWall.toFixed(2)}; gravitate to ${pinAnchor.toFixed(2)}. The put wall ${putWall.toFixed(2)} is out of one day's range.`
+        : isPositiveGamma && bullOut ? `No 15m close below the ${PUT_WALL} ${putWall.toFixed(2)}; gravitate to ${pinAnchor.toFixed(2)}. The ${CALL_WALL} ${callWall.toFixed(2)} is out of one day's range.`
+        : isPositiveGamma && bearOut ? `No 15m close above the ${CALL_WALL} ${callWall.toFixed(2)}; gravitate to ${pinAnchor.toFixed(2)}. The ${PUT_WALL} ${putWall.toFixed(2)} is out of one day's range.`
         : isPositiveGamma
         ? `Hold inside ${below.toFixed(2)}–${above.toFixed(2)}; gravitate to ${pinAnchor.toFixed(2)}`
         : bullOut && bearOut ? "Both walls are out of one day's range"
-        : bullOut ? `No 15m close below the put wall ${putWall.toFixed(2)}. The call wall ${callWall.toFixed(2)} is out of one day's range.`
-        : bearOut ? `No 15m close above the call wall ${callWall.toFixed(2)}. The put wall ${putWall.toFixed(2)} is out of one day's range.`
+        : bullOut ? `No 15m close below the ${PUT_WALL} ${putWall.toFixed(2)}. The ${CALL_WALL} ${callWall.toFixed(2)} is out of one day's range.`
+        : bearOut ? `No 15m close above the ${CALL_WALL} ${callWall.toFixed(2)}. The ${PUT_WALL} ${putWall.toFixed(2)} is out of one day's range.`
         : `No clean break of ${below.toFixed(2)} or ${above.toFixed(2)}`,
     },
     target: {
@@ -295,7 +301,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     },
     invalidation: 0, // no single invalidation — base case dies if either wing triggers
     oneLiner: isPositiveGamma
-      ? `Dealers long gamma → mean-reversion. Magnet ${pinAnchor.toFixed(2)} (gamma flip).`
+      ? `Dealers long gamma → mean-reversion around ${pinAnchor.toFixed(2)} (${TURN}).`
       : `Negative gamma but no catalyst. Two-way inside ±0.5σ.`,
     drivers: [
       isPositiveGamma ? "Positive total GEX (pin regime)" : "Negative GEX, no catalyst",
@@ -310,7 +316,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     probability: pBear,
     trigger: {
       level: putWall,
-      condition: `15m close below put wall ${putWall.toFixed(2)}`,
+      condition: `15m close below ${PUT_WALL} ${putWall.toFixed(2)}`,
     },
     target: {
       low: putWall - sigma,
@@ -318,10 +324,10 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     },
     invalidation: gammaFlip,  // back above flip = bear thesis dead
     oneLiner: isPositiveGamma
-      ? `Lose put wall ${putWall.toFixed(2)} forces dealer short-vol unwind; -1σ ${(putWall - sigma).toFixed(2)}.`
+      ? `Lose ${PUT_WALL} ${putWall.toFixed(2)} forces dealer short-vol unwind; -1σ ${(putWall - sigma).toFixed(2)}.`
       : `Negative gamma + offer → cascading sells. -1σ ${(putWall - sigma).toFixed(2)}.`,
     drivers: [
-      `Put wall ${putWall.toFixed(2)} as last line`,
+      `${levelCalcName("put-side-below")} ${putWall.toFixed(2)} as last line`,
       !termKnown ? "VIX term structure unavailable" : !isContango ? "Flat/backwardation = stress" : "Sentiment fragile",
       compScore != null ? `Composite (market blocks) ${compScore}/100` : "Composite (market blocks) unavailable: tilt skipped",
     ],
@@ -362,7 +368,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     { key: "vix3m",     label: "VIX3M",           value: term?.vix3m ?? "unavailable", source: "Schwab",       asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: termLabel },
     { key: "callWall",  label: levelCalcName("call-side-above"),       value: callWall,            source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top call OI strike` },
     { key: "putWall",   label: levelCalcName("put-side-below"),        value: putWall,             source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top put OI strike` },
-    { key: "gammaFlip", label: levelCalcName("net-zero"),      value: gammaFlip,           source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Zero-gamma level (Perfiliev)` },
+    { key: "gammaFlip", label: levelCalcName("net-zero"),      value: gammaFlip,           source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: "where the modelled net gamma crosses zero (Perfiliev)" },
     { key: "maxPain",   label: levelCalcName("max-pain-expiry"), value: maxPain ?? "unavailable", source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf },
     { key: "totalGex",  label: "Total GEX",       value: `${(totalGex / 1e9).toFixed(2)}B`, source: "Computed", asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: isPositiveGamma ? "Positive (pin)" : "Negative (momentum)" },
     { key: "composite", label: "Composite (market blocks)", value: compScore ?? "unavailable", source: "Computed", asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: compScore != null ? (composite?.label ?? "") : "unavailable: no implied-vol / positioning gauge; scenario tilt skipped" },

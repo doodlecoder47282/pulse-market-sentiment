@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, gammaSizeNote } from "../../shared/chartBannerWords";
+import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, gammaSizeNote, maxPainName } from "../../shared/chartBannerWords";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -17,8 +17,8 @@ test("each of the four gamma states has its own short badge and note; the two mo
 });
 
 test("level names are the site's words and each carries a note saying what the number is", () => {
-  assert.equal(CHART_LEVEL_WORDS.callWall.label, "Ceiling");
-  assert.equal(CHART_LEVEL_WORDS.putWall.label, "Floor");
+  assert.equal(CHART_LEVEL_WORDS.callWall.label, "Call wall");
+  assert.equal(CHART_LEVEL_WORDS.putWall.label, "Put wall");
   assert.equal(CHART_LEVEL_WORDS.zeroGamma.label, "Turning point");
   // The walls are one-sided: call gamma at or above the price, put gamma below it (gexByStrikeFromChain).
   assert.match(CHART_LEVEL_WORDS.callWall.note, /at or above the price with the most call gamma/);
@@ -45,13 +45,19 @@ test("the strip and the drawn lines no longer use the shorthand", () => {
   assert.match(b, /data-testid=\{`gamma-pill-\$\{id\}`\}/, "test ids do not depend on the wording");
   const c = read("client/src/components/CandlestickChart.tsx");
   assert.doesNotMatch(c, /CALL WALL \{|PUT WALL \{|0γ \{|MP \{/);
-  assert.match(c, /CEILING \{formatPriceAxis\(gamma\.callWall\)\}/);
-  assert.match(c, /TURNING PT \{formatPriceAxis\(gamma\.zeroGamma\)\}/);
+  assert.match(c, /\{CHART_LEVEL_WORDS\.callWall\.line\} \{formatPriceAxis\(gamma\.callWall\)\}/);
+  assert.match(c, /\{CHART_LEVEL_WORDS\.zeroGamma\.line\} \{formatPriceAxis\(gamma\.zeroGamma\)\}/);
+});
+
+test("max pain is named by the expiries it counts: SPY's nearest expiry is not the pooled 45-day one", () => {
+  assert.equal(maxPainName("nearest"), "Expiry max pain");
+  assert.equal(maxPainName("pooled"), "Max pain");
+  assert.equal(maxPainName(null), "Max pain");
 });
 
 test("the second chart engine's lines use the same names", () => {
   const l = read("client/src/components/LightweightCandlestick.tsx");
   assert.doesNotMatch(l, /`Call Wall |`Put Wall |`0γ /);
-  assert.match(l, /`Ceiling \$\{gamma\.callWall\.toFixed\(0\)\}`/);
-  assert.match(l, /`Turning point \$\{gamma\.zeroGamma\.toFixed\(0\)\}`/);
+  assert.match(l, /`\$\{CHART_LEVEL_WORDS\.callWall\.label\} \$\{gamma\.callWall\.toFixed\(0\)\}`/);
+  assert.match(l, /`\$\{CHART_LEVEL_WORDS\.zeroGamma\.label\} \$\{gamma\.zeroGamma\.toFixed\(0\)\}`/);
 });

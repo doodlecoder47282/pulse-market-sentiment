@@ -21,6 +21,7 @@ import { memoryPlanStore } from "../../server/gamePlanStore";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { dailyCardHeader } from "../../server/dailyCardHeader";
 import { postInSlot } from "../../server/cardSlot";
+import { ownWallPick } from "../../server/sharedLevels";
 
 // A figure that was not read gives no answer and says so. None of these may fall back to a made-up number.
 const src = (f: string) => readFileSync(f, "utf8");
@@ -52,7 +53,7 @@ const bucket = (strike: number, callGex: number, putGex: number) => ({ strike, c
 const BUCKETS = [bucket(6800, 1, 9), bucket(6900, 2, 8), bucket(6960, 1, 6), bucket(7050, 9, 1), bucket(7080, 1, 4), bucket(7200, 5, 6)];
 const PROFILE = { zeroGammaSpot: 6990, zeroVannaSpot: 7010, zeroCharmSpot: 6850, ranges: { gex: { min: -1, max: 1 } }, curve: [6900, 6950, 7000, 7050].map((spot, i) => ({ spot, gex: i })) };
 const kinds = (vix: number | null, buckets = BUCKETS) => {
-  const f = pull("server/models.ts", "extractLevels", { ...rules, fmtK: String, maxPain: () => 7000, wallBucket: (_: unknown, own: unknown) => own });
+  const f = pull("server/models.ts", "extractLevels", { ...rules, fmtK: String, maxPain: () => 7000, ownWallPick, wallBucket: (_: unknown, own: unknown) => own });
   return (f(buckets, PROFILE, 7000, [], "weekly", vix, true) as Array<{ kind: string; price: number }>);
 };
 
@@ -65,10 +66,10 @@ test("Models levels: with no VIX, the levels searched for inside its range are l
   assert.ok(kinds(null).every((l) => Number.isFinite(l.price)));
   assert.equal(rules.viewSigma(7000, null, "weekly"), null);
   assert.ok(rules.viewSigma(7000, 18, "weekly")! > 0);
-  assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: true, experimental: true })!, /^Not read, because the VIX.*: fast-move zone, below floor, faster above, volatility flip, shelf below, top level above, far levels\.$/);
+  assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: true, experimental: true })!, /^Not read, because the VIX.*: fast-move zone, second level below, faster above, volatility flip, shelf below, top level above, far levels\.$/);
   assert.equal(rules.levelsNotRead({ vix: 18, ceiling: true, floor: true, experimental: true }), null);
   // Only what this build would have shown: no dealer-map levels with ?experimental=0, no "below floor" without a floor.
-  assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: true, experimental: false })!, /: fast-move zone, below floor\.$/);
+  assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: true, experimental: false })!, /: fast-move zone, second level below\.$/);
   assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: false, experimental: false })!, /: fast-move zone\. Stretch/);
   assert.match(src("client/src/components/ModelsPanel.tsx"), /\{horizon\.levelsNotRead && \([\s\S]{0,260}Some levels not read<\/summary>/, "said on the card's face, the names one tap away");
   assert.match(src("server/models.ts"), /levelsNotRead: levelsNotRead\(\{ vix, experimental: input\.experimental \?\? false,/);
@@ -80,7 +81,7 @@ test("Models levels: stretch levels need a floor and a ceiling; 2% of the price 
   const noFloor = kinds(18, BUCKETS.filter((b) => b.strike > 7000));
   assert.deepEqual(noFloor.filter((l) => /^t[12](Up|Down)$/.test(l.kind)), []);
   assert.equal(kinds(18).filter((l) => /^t[12](Up|Down)$/.test(l.kind)).length, 4);
-  assert.match(rules.levelsNotRead({ vix: 18, ceiling: true, floor: false, experimental: true })!, /^Stretch levels: not read, because there is no floor/);
+  assert.match(rules.levelsNotRead({ vix: 18, ceiling: true, floor: false, experimental: true })!, /^Stretch levels: not read, because there is no level below the price/);
 });
 
 test("0DTE alerts: no expected move, no delta, so no contract is picked on one", () => {

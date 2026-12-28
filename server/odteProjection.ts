@@ -17,6 +17,7 @@
  * These are projections of the model's expected shape, NOT a forecast of actual bars.
  */
 
+import { levelCalcName } from "../shared/levelPlainName";
 import { sessionCloseMinutes } from "./exchangeCalendar";
 
 // Trading-minute basis for the intraday cone. Callers must pass an atmIV on
@@ -160,10 +161,10 @@ export function buildLevelMap(args: {
     raw.push({ price: Math.round(price * 100) / 100, kind, label, strength: Math.max(0, Math.min(1, strength)), note });
   };
 
-  push(levels.callWall, "call_wall", "Call Wall", 0.95, "largest positive GEX — dealers sell into it, hardest ceiling of the day");
-  push(levels.putWall, "put_wall", "Put Wall", 0.95, "largest negative GEX — dealers buy into it, hardest floor of the day");
-  push(levels.gammaFlip, "gamma_flip", "Gamma Flip", 0.9, "sign change in dealer gamma — above it moves get damped, below they get amplified");
-  push(levels.pin, "pin", "Pin", 0.85, "max |GEX| near spot — magnet into the close if we stay long gamma");
+  push(levels.callWall, "call_wall", levelCalcName("strongest-calming"), 0.95, "largest positive GEX — dealers sell into it, hardest ceiling of the day");
+  push(levels.putWall, "put_wall", levelCalcName("strongest-swing"), 0.95, "largest negative GEX — dealers buy into it, hardest floor of the day");
+  push(levels.gammaFlip, "gamma_flip", levelCalcName("net-zero"), 0.9, "sign change in dealer gamma — above it moves get damped, below they get amplified");
+  push(levels.pin, "pin", levelCalcName("pin-near-price"), 0.85, "max |GEX| near spot — magnet into the close if we stay long gamma");
   push(bars.priorClose, "prior_close", "Prior Close", 0.6, "gap-fill reference, algo anchor");
   push(bars.sessionHigh, "session_high", "Session High", 0.55, "intraday high — break = trend continuation, reject = fade");
   push(bars.sessionLow, "session_low", "Session Low", 0.55, "intraday low — break = trend continuation, reject = fade");

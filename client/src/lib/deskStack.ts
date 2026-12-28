@@ -11,7 +11,7 @@
 //   - each card's read for "Copy for AI", from the reply the card already has (no number is worked out again).
 
 /** The Trade Desk tab's cards, in the order the tab always drew them. Order flow keeps the key it has on Regime. */
-import { levelCalcTag } from "@shared/levelPlainName";
+import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
 export const DESK_CARDS = [
   "desk-close", "desk-board",
   "desk-playbook", "desk-intraday", "order-flow", "desk-vix", "desk-gamma",
@@ -87,7 +87,7 @@ export function deskSectionIdFor(order: readonly string[], card: string): string
 
 /** What each card holds, for the copied text when the card is hidden, collapsed or in a closed section. */
 export const DESK_AI_CARDS: Record<DeskCard, string> = {
-  "desk-close": "Into the close (the magnet and the priced band)",
+  "desk-close": "Into the close (the pin level and the priced band)",
   "desk-board": "Level board (the index's two cases and the nearest levels by ticker)",
   "desk-playbook": "Playbook and squeeze (the model's scenarios, key levels and the squeeze tally)",
   "desk-intraday": "Intraday charts (S&P 500 and SPY with pivots)",
@@ -191,7 +191,7 @@ export function deskFeedAi(id: DeskCard, d: Loose, at: string | null): DeskAiCar
   }
   const g = d.gammaMap as Loose;
   if (!g) return deskAiCard(id, "ok", "gamma map not read", { at, states: [state, "gamma map unavailable"], details: [d.sections?.gammaMap?.reason] });
-  return deskAiCard(id, "ok", `SPY chain: ${g.regime === "positive" ? "positive gamma" : g.regime === "negative" ? "negative gamma" : "near the flip"}; zero-gamma flip ${num(g.zeroGamma) ?? "not read"}; price ${num(d.quotes?.spy?.price) ?? "not read"}`, {
+  return deskAiCard(id, "ok", `SPY chain: ${g.regime === "positive" ? "positive gamma" : g.regime === "negative" ? "negative gamma" : "near the turning point"}; ${levelCalcWord("net-zero")} ${num(g.zeroGamma) ?? "not read"}; price ${num(d.quotes?.spy?.price) ?? "not read"}`, {
     at, states: [state, d.gammaStale ? "gamma map stale" : null],
     details: [
       g.narrative, g.flipInputs?.label ? `Flip inputs: ${g.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.` : null,

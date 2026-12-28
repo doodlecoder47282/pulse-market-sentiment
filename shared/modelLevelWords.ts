@@ -5,6 +5,10 @@
 import { fractalTag } from "./fractalLevels";
 import { levelCalcTag, levelCalcWord, type LevelCalcId, type LevelSetId } from "./levelPlainName";
 
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
+
 export interface LevelWords { tag: string; means: string }
 
 export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
@@ -13,8 +17,8 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
   putWall:       { tag: levelCalcTag("put-side-below"),           means: "The strike below the price with the most put positioning in this view's expiries. In this model drops tend to slow here." },
   dominantMag:   { tag: levelCalcTag("model-strongest-pin"),   means: "The price with the most calming positioning. Modelled dealer hedging damps moves most near it; how often the price stays there is not counted here." },
   strongMag:     { tag: levelCalcTag("model-second-pin"),      means: "The next strongest such price; a common resting point on the way to the strongest pin." },
-  upsidePivot:   { tag: levelCalcTag("model-above-ceiling"),   means: "The next level the model marks past the ceiling or call wall: where the up route runs once that one gives way." },
-  downsidePivot: { tag: levelCalcTag("model-below-floor"),     means: "The next level the model marks past the floor or put wall: where the down route runs once that one gives way." },
+  upsidePivot:   { tag: levelCalcTag("model-above-ceiling"),   means: `The next level the model marks past the ceiling or ${CALL_WALL}: where the up route runs once that one gives way.` },
+  downsidePivot: { tag: levelCalcTag("model-below-floor"),     means: `The next level the model marks past the floor or ${PUT_WALL}: where the down route runs once that one gives way.` },
   extremeVac: { tag: levelCalcTag("model-fast-move"), means: "The heaviest positioning of the kind that adds to moves; price tends to move through here quickly." },
   zommaBridge: { tag: levelCalcTag("model-shelf-below"), means: "The point below the price where calming positioning builds fastest; a place a dip may pause." },
   // 2026-12-07: it said "above this price the positioning stops calming moves", which is untrue when the price is
@@ -87,13 +91,14 @@ export function modelLevelTagFor(kind: string, source: LevelSourceLike | null | 
   return modelLevelIsOwn(kind, source) ? `${tag} · ${MODEL_OWN_TAG}` : tag;
 }
 
-const SHARED_MEANS: Record<string, string> = {
+/** What the two calming levels mean; SNIPR reads its clause from here. */
+export const SHARED_MEANS: Readonly<Record<"callWall" | "putWall", string>> = {
   callWall: "The strike above the price where hedging calms moves most. Rallies tend to stall here; a break above it opens the second level above.",
   putWall: "The strike below the price where hedging calms moves most. Drops tend to slow here; a break below it opens the second level below.",
 };
 /** One sentence on what a level line means, by its source. */
 export function modelLevelMeans(kind: string, source?: LevelSourceLike | null): string | null {
-  return (modelLevelIsShared(kind, source) ? SHARED_MEANS[kind] : null) ?? MODEL_LEVEL_WORDS[kind]?.means ?? null;
+  return (modelLevelIsShared(kind, source) ? SHARED_MEANS[kind as "callWall" | "putWall"] : null) ?? MODEL_LEVEL_WORDS[kind]?.means ?? null;
 }
 
 /** The set a Models view's levels belong to, for the chip. */

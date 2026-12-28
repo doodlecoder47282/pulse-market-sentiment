@@ -120,7 +120,7 @@ test("R-O2: the picture's input: daily candles, the priced range to each expiry,
   assert.deepEqual(input.bands.map((b) => [b.key, b.pts.map((p) => p.iso)]), [["priced", ["2026-12-24", "2027-01-15", "2027-02-19"]]]);
   for (const [k, p] of input.bands[0].pts.entries()) assert.ok(Math.abs((p.hi - spot) - ex[k].sigmaPts!) < 1e-9 && Math.abs((spot - p.lo) - ex[k].sigmaPts!) < 1e-9, "the page's own number, drawn as it is");
   const by = (n: string) => input.levels.find((l) => l.name === n)!;
-  assert.equal(by("max pain, Dec 24 expiry").untilIso, "2026-12-24");
+  assert.equal(by("expiry max pain, Dec 24").untilIso, "2026-12-24");
   assert.equal(by("bottom of the priced move").untilIso, "2026-12-21", "an option-map level is today's");
   assert.deepEqual([by("yesterday's pivot").untilIso, by("yesterday's pivot").acrossPast], [null, true]);
   assert.equal(input.endIso, "2027-02-19");
@@ -135,10 +135,10 @@ test("R-O2: the picture's input: daily candles, the priced range to each expiry,
   // A phone tag's short name: the plain name when short, else the board's short label; max pain keeps its day.
   assert.equal(shortTagName("pivot R1"), "pivot R1");
   assert.equal(shortTagName("pivot"), "yesterday's pivot");
-  assert.equal(shortTagName("max pain, Dec 24 expiry"), "max pain Dec 24");
+  assert.equal(shortTagName("max pain, Dec 24 expiry"), "expiry max pain Dec 24");
   assert.equal(shortTagName("wall above"), "ceiling above");
   assert.deepEqual([shortTagName("straddle high"), shortTagName("straddle low")], ["top of the priced move", "bottom of the priced move"], "the list's name, not a second one");
-  assert.equal(by("max pain, Dec 24 expiry").shortName, "max pain Dec 24");
+  assert.equal(by("expiry max pain, Dec 24").shortName, "expiry max pain Dec 24");
 });
 
 test("R-O3: the full list says how it relates to the picture in a line that fits what the face has left, and marks the price", () => {

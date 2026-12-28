@@ -169,7 +169,7 @@ test("drawn wall labels stay inside phone canvas and below the title band", () =
       set() { return true; },
     }) as unknown as CanvasRenderingContext2D;
     drawSurface(ctx, data, view({width,height:280,nStrikes:3,nExpiries:3,yawDeg,pitchDeg,heightPx:56,padding:28}), "gex", null);
-    const walls = labels.filter(l => /^(call|put) wall/.test(l.text));
+    const walls = labels.filter(l => /^(calming above|swing below)/.test(l.text));
     assert.equal(walls.length,2);
     for(const l of walls) {
       assert.ok(l.x-l.text.length*3 >= 0 && l.x+l.text.length*3 <= width);

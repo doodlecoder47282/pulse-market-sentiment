@@ -15,7 +15,7 @@ test("stored labels read with the names the top card uses", () => {
   assert.equal(plainLevelName(null), "");
   assert.equal(plainLevelName("zero-gamma flip 7100"), "turning point 7100");
   assert.equal(plainLevelName("the pin level holds"), "the pin level holds");
-  assert.equal(plainLevelName("fade at the call wall; +1 sigma to the close"), "fade at the ceiling; +one typical move to the close");
+  assert.equal(plainLevelName("fade at the call wall; +1 sigma to the close"), "fade at the call wall; +one typical move to the close");
 });
 
 test("Outlook, the Desk board, its log and the level record print labels through it", () => {

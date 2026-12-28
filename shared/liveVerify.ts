@@ -12,6 +12,7 @@
  * live run: they prove the plumbing and the arithmetic, not predictive edge.
  */
 
+import { levelCalcWord } from "./levelPlainName";
 export type CheckState = "pass" | "fail" | "stale" | "unavailable" | "skipped";
 
 export interface Check {
@@ -105,9 +106,9 @@ export function forwardLevelsChecks(panel: string, f: ForwardLikeMin | null): Ch
   const near = rows.filter((s) => Math.abs(s.strike - f.spot) / f.spot <= 0.015);
   const pin = near.length ? near.reduce((a, b) => (Math.abs(b.gex) > Math.abs(a.gex) ? b : a)).strike : null;
   const out: Check[] = [];
-  out.push(mk("forward.callWall", panel, "0DTE call wall", (f.levels.callWall ?? null) === callWall ? "pass" : "fail", fmt(f.levels.callWall, 0), fmt(callWall, 0), "strike with the largest positive exposure"));
-  out.push(mk("forward.putWall", panel, "0DTE put wall", (f.levels.putWall ?? null) === putWall ? "pass" : "fail", fmt(f.levels.putWall, 0), fmt(putWall, 0), "strike with the most negative exposure"));
-  out.push(mk("forward.pin", panel, "0DTE pin", (f.levels.pin ?? null) === pin ? "pass" : "fail", fmt(f.levels.pin, 0), fmt(pin, 0), "largest |exposure| within 1.5% of spot"));
+  out.push(mk("forward.callWall", panel, `0DTE ${levelCalcWord("strongest-calming")}`, (f.levels.callWall ?? null) === callWall ? "pass" : "fail", fmt(f.levels.callWall, 0), fmt(callWall, 0), "strike with the largest positive exposure"));
+  out.push(mk("forward.putWall", panel, `0DTE ${levelCalcWord("strongest-swing")}`, (f.levels.putWall ?? null) === putWall ? "pass" : "fail", fmt(f.levels.putWall, 0), fmt(putWall, 0), "strike with the most negative exposure"));
+  out.push(mk("forward.pin", panel, `0DTE ${levelCalcWord("pin-near-price")}`, (f.levels.pin ?? null) === pin ? "pass" : "fail", fmt(f.levels.pin, 0), fmt(pin, 0), "largest |exposure| within 1.5% of spot"));
   if (f.netGex !== undefined) {
     // Served strike exposures are rounded to whole dollars; the sum may differ by up to half a dollar per row.
     const sum = rows.reduce((a, s) => a + s.gex, 0);

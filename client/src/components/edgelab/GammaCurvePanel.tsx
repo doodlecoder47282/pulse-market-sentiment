@@ -1,3 +1,4 @@
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { levelCalcWord } from "@shared/levelPlainName";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ interface GammaCurveResult {
   symbol: string;
   spot: number;
   asOf: number;
+  chainAsOfMs?: number | null;
   walls: { strike: number; netGex: number; callGex: number; putGex: number; distancePct: number; rank: number; type: "call_wall" | "put_wall" | "magnet" }[];
   vacuums: { loStrike: number; hiStrike: number; midStrike: number; width: number; totalAbsGex: number; distancePct: number }[];
   asymmetry: {
@@ -116,6 +118,8 @@ export default function GammaCurvePanel() {
               {data.asymmetry.bias}
             </Badge>
           </div>
+
+          {data.zeroGamma != null && <div data-testid="gamma-curve-set"><LevelSetChip set="month45" takenAtMs={data.chainAsOfMs ?? data.asOf} testId="gamma-curve-set-chip" /></div>}
 
           {/* asymmetry verdict */}
           <div className="rounded border border-border p-3">

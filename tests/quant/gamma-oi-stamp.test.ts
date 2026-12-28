@@ -180,7 +180,9 @@ test("the code uses the named constants, and each tab declares the weighting it 
   assert.match(routes, /result\.oiBasis = buildOiBasis\(chainReadMs\(chain\), chain\.oiState\);\s*\n\s*result\.weighting = gammaWeighting\("oi"\);/);
   // Models: open interest only (bucketByStrike multiplies gamma by row.oi * 100)
   const models = read("server/models.ts");
-  assert.match(models, /const oiMult = row\.oi \* 100;/);
+  assert.match(models, /import \{ bucketByStrike, [^}]*\} from "\.\/exposureProfile";/);
+  const perStrike = read("server/exposureProfile.ts").split("export function bucketByStrike(")[1];
+  assert.match(perStrike, /const oiMult = row\.oi \* 100;/);
   assert.match(models, /oiBasis: buildOiBasis\(chainReadMs\(chain\), chain\.oiState\),\s*\n\s*weighting: gammaWeighting\("oi"\),/);
   // Signals
   assert.match(read("server/sources.ts"), /weighting: gammaWeighting\("oi"\)/);

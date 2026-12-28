@@ -29,6 +29,8 @@
 
 import { vixToAtmPct } from "@shared/vol";
 import type { ModelHorizon, ModelLevel } from "./models";
+import { levelCalcWord } from "../shared/levelPlainName";
+import { modelWallWord, type LevelSourceLike } from "../shared/modelLevelWords";
 
 export type MMRegime =
   | "LONG_GAMMA"
@@ -152,7 +154,9 @@ interface ZoneClassification {
   distToNearestPct: number;   // % distance to nearest structural level
 }
 
-function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
+function classifyZone(spot: number, levels: ModelLevel[], source: LevelSourceLike | null = null): ZoneClassification {
+  // The view's own level names: ceiling and floor where it reads the Signals map, call wall and put wall for its own count.
+  const UP = modelWallWord("callWall", source), DOWN = modelWallWord("putWall", source), TURN = levelCalcWord("net-zero");
   const cw = levels.find(l => l.kind === "callWall")?.price ?? null;
   const pw = levels.find(l => l.kind === "putWall")?.price ?? null;
   const zg = levels.find(l => l.kind === "zeroGamma")?.price ?? null;
@@ -165,7 +169,7 @@ function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
     const overrun = (spot - cw) / spot;
     return {
       zone: "ABOVE_CALL",
-      note: `Spot ${overrun > 0.005 ? "well " : ""}above Call Wall (${cw.toFixed(0)}) — breakout past the largest call-gamma strike`,
+      note: `Spot ${overrun > 0.005 ? "well " : ""}above the ${UP} (${cw.toFixed(0)}) — breakout past the level above`,
       positionInZone: Math.min(1, overrun / 0.01),
       distToNearestPct,
     };
@@ -174,7 +178,7 @@ function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
     const underrun = (pw - spot) / spot;
     return {
       zone: "BELOW_PW",
-      note: `Spot ${underrun > 0.005 ? "well " : ""}below Put Wall (${pw.toFixed(0)}) — vacuum, no dealer support`,
+      note: `Spot ${underrun > 0.005 ? "well " : ""}below the ${DOWN} (${pw.toFixed(0)}) — vacuum, no dealer support`,
       positionInZone: 1 - Math.min(1, underrun / 0.01),
       distToNearestPct,
     };
@@ -182,7 +186,7 @@ function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
   if (zg != null && Math.abs(spot - zg) / spot < 0.0025) {
     return {
       zone: "AT_0G",
-      note: `Spot at 0-Γ flip (${zg.toFixed(0)}, ${((spot-zg)/spot*100).toFixed(2)}%) — max dealer confusion, vol node`,
+      note: `Spot at the ${TURN} (${zg.toFixed(0)}, ${((spot-zg)/spot*100).toFixed(2)}%) — max dealer confusion, vol node`,
       positionInZone: 0.5 + ((spot - zg) / spot) * 100, // -0.25..0.25 → skew above/below 0.5
       distToNearestPct,
     };
@@ -191,7 +195,7 @@ function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
     const pos = (spot - zg) / (cw - zg);
     return {
       zone: "CW_TO_0G",
-      note: `Between 0-Γ (${zg.toFixed(0)}) and Call Wall (${cw.toFixed(0)}) — ${pos > 0.7 ? "hugging CW" : pos < 0.3 ? "drifting to 0-Γ" : "mid-range"} positive gamma`,
+      note: `Between the ${TURN} (${zg.toFixed(0)}) and the ${UP} (${cw.toFixed(0)}) — ${pos > 0.7 ? `near the ${UP}` : pos < 0.3 ? `drifting to the ${TURN}` : "mid-range"} positive gamma`,
       positionInZone: Math.max(0, Math.min(1, pos)),
       distToNearestPct,
     };
@@ -200,15 +204,15 @@ function classifyZone(spot: number, levels: ModelLevel[]): ZoneClassification {
     const pos = (spot - pw) / (zg - pw);
     return {
       zone: "0G_TO_PW",
-      note: `Between Put Wall (${pw.toFixed(0)}) and 0-Γ (${zg.toFixed(0)}) — ${pos < 0.3 ? "hugging PW" : pos > 0.7 ? "drifting to 0-Γ" : "mid-range"} negative gamma`,
+      note: `Between the ${DOWN} (${pw.toFixed(0)}) and the ${TURN} (${zg.toFixed(0)}) — ${pos < 0.3 ? `near the ${DOWN}` : pos > 0.7 ? `drifting to the ${TURN}` : "mid-range"} negative gamma`,
       positionInZone: Math.max(0, Math.min(1, pos)),
       distToNearestPct,
     };
   }
   if (zg != null) {
     return spot > zg
-      ? { zone: "CW_TO_0G", note: `Above 0-Γ — positive gamma regime`, positionInZone: 0.5, distToNearestPct }
-      : { zone: "0G_TO_PW", note: `Below 0-Γ — negative gamma regime`, positionInZone: 0.5, distToNearestPct };
+      ? { zone: "CW_TO_0G", note: `Above the ${TURN} — positive gamma regime`, positionInZone: 0.5, distToNearestPct }
+      : { zone: "0G_TO_PW", note: `Below the ${TURN} — negative gamma regime`, positionInZone: 0.5, distToNearestPct };
   }
   return { zone: "AT_0G", note: `Structure unclear — treating as flip zone`, positionInZone: 0.5, distToNearestPct };
 }
@@ -419,7 +423,7 @@ export function buildMMMatrix(horizon: ModelHorizon, horizonDays: number): MMMat
   };
 
   const { regime: currentRegime, note: regimeNote } = classifyRegime(inp);
-  const { zone: currentZone, note: zoneNote, positionInZone } = classifyZone(a.spot, horizon.levels);
+  const { zone: currentZone, note: zoneNote, positionInZone } = classifyZone(a.spot, horizon.levels, horizon.levelSource ?? null);
 
   const cells: MMCell[] = [];
   for (const regime of REGIMES) {

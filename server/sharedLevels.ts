@@ -72,6 +72,18 @@ export function levelSourceOf(s: SharedLevels): LevelSource {
 }
 
 /**
+ * The model's own count: the strike at or above the price with the most call-side exposure, and the one at or below it
+ * with the most put-side exposure, among the strikes in the band. It is the "Call wall" and "Put wall" of the Month and
+ * 3 Months views, and stands in on the other two when the shared map names none.
+ */
+export function ownWallPick<T extends { strike: number; callGex: number; putGex: number }>(band: readonly T[], spot: number): { call: T | undefined; put: T | undefined } {
+  return {
+    call: band.filter((b) => b.strike >= spot).sort((a, b) => b.callGex - a.callGex)[0],
+    put: band.filter((b) => b.strike <= spot).sort((a, b) => b.putGex - a.putGex)[0],
+  };
+}
+
+/**
  * The strike a wall sits on: the shared level when there is one, else the model's own pick. The bucket
  * returned carries the exposures at that strike (the nearest bucket's when the exact strike is not in the band).
  */

@@ -77,7 +77,7 @@ import StackNoticeLine from "@/components/StackNoticeLine";
 import { useStackReveal } from "@/lib/useStackReveal";
 import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
-import { plainLevelNames, type PlainSide, levelCalcName } from "@shared/levelPlainName";
+import { plainLevelNames, type PlainSide, levelCalcName, levelSetLabel, type LevelCalcId } from "@shared/levelPlainName";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
 import {
@@ -534,12 +534,14 @@ function LevelsEditor({
   );
 }
 
+/** A band's chip: the table's name without the word "band" (shared/levelPlainName.ts; the four words are LEVEL_NAME_CHOICES.bands). */
+const bandWord = (calc: LevelCalcId): string => levelCalcName(calc).replace(/ band$/i, "");
 const BAND_STYLE: Record<PivotBand["role"], { chip: string; label: string; bar: string }> = {
-  "pin":          { chip: "bg-amber-950/60 text-amber-400 border-amber-900",   label: "PIN",       bar: "bg-amber-500" },
-  "exhaust-high": { chip: "bg-rose-950/60 text-rose-400 border-rose-900",      label: "EXHAUST",   bar: "bg-rose-500" },
-  "exhaust-low":  { chip: "bg-emerald-950/60 text-emerald-400 border-emerald-900", label: "EXHAUST", bar: "bg-emerald-500" },
-  "accelerant":   { chip: "bg-fuchsia-950/60 text-fuchsia-400 border-fuchsia-900", label: "ACCEL",  bar: "bg-fuchsia-500" },
-  "flip":         { chip: "bg-sky-950/60 text-sky-400 border-sky-900",         label: "FLIP",      bar: "bg-sky-500" },
+  "pin":          { chip: "bg-amber-950/60 text-amber-400 border-amber-900",   label: bandWord("band-pin"),       bar: "bg-amber-500" },
+  "exhaust-high": { chip: "bg-rose-950/60 text-rose-400 border-rose-900",      label: bandWord("band-exhaust"),   bar: "bg-rose-500" },
+  "exhaust-low":  { chip: "bg-emerald-950/60 text-emerald-400 border-emerald-900", label: bandWord("band-exhaust"), bar: "bg-emerald-500" },
+  "accelerant":   { chip: "bg-fuchsia-950/60 text-fuchsia-400 border-fuchsia-900", label: bandWord("band-accel"),  bar: "bg-fuchsia-500" },
+  "flip":         { chip: "bg-sky-950/60 text-sky-400 border-sky-900",         label: bandWord("band-flip"),      bar: "bg-sky-500" },
 };
 
 /** The bands' explanations, one source for the card's Details and the tab's AI text (wording only). */
@@ -647,10 +649,10 @@ function HeaderBody({ m }: { m: HeatMap }) {
   // One turning point per view (master list H1): the Signals card's figure for this expiry when there is one.
   const turning = data.sharedTurningPoint
     ? { value: data.sharedTurningPoint.value, tag: "same as Signals", chip: "from Signals", approx: false,
-        line: `Turning point ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
+        line: `${levelCalcName("net-zero")} ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
     : totals.zeroGamma !== null
       ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: "this map", approx: !!totals.zeroGammaInValley,
-          line: `Turning point on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
+          line: `${levelCalcName("net-zero")} on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Turning point: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
       : null;
   const oiFlag = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null;
   // The same state in fewer words on the phone (word budget, Part C); the AI text keeps oiFlag.
@@ -670,8 +672,8 @@ function HeaderBody({ m }: { m: HeatMap }) {
     savedNote && `${savedNote} The pencil on this card adds your own; none is filled in for you.`,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
-    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the gamma flip.`,
-    data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days, so theirs is a different level.`,
+    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the turning point.`,
+    data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the turning point on the Models pivot chart (its ${levelSetLabel("month45")}) use every expiry out to 45 days, so theirs is a different level.`,
     pricingInputsLine(data.symbol, Date.now(), data.spot),
     data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 &&
       `Dealer-positioning assumption (Schwab has no open/close or customer-type data): ${data.dealerSensitivity.conventions.map((c) => `${c.label}: net GEX ${c.gexAtSpot != null ? `${fmtM(c.gexAtSpot)}${c.gexSign == null ? " (no material γ)" : ""}` : "n/a"}, flip ${c.zeroGamma != null ? c.zeroGamma.toFixed(0) : "none in range"}`).join(" | ")}. ${data.dealerSensitivity.note}`,

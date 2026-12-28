@@ -8,6 +8,7 @@
 //   - horizontal zero line
 //   - green fill above zero, red fill below (dealer-hedge convention)
 
+import { levelCalcWord } from "@shared/levelPlainName";
 import { pricingInputsLine, yieldShort } from "@shared/pricingInputs";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -155,7 +156,7 @@ export default function ExposurePanel({ symbol }: Props) {
               dataKey="gex"
               spot={p.currentSpot}
               zeroSpot={p.zeroGammaSpot}
-              flipLabel="γ-flip"
+              flipLabel={levelCalcWord("net-zero")}
               testId="chart-gex"
             />
             <ExposureChart

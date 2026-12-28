@@ -1,5 +1,5 @@
 import { EXPOSURE_MAP_DTE } from "../shared/tickerHeatmap";
-import { levelCalcName } from "../shared/levelPlainName";
+import { levelCalcWord } from "../shared/levelPlainName";
 import { eventsOnEtDate, releaseCalendarNote } from "../shared/playbookEvents";
 import { levelsSourceFor, INDEX_NOT_WIRED_REASON } from "../shared/chartLevels";
 import { EMPTY_RETRY_CAP_MS, EMPTY_RETRY_SESSION_CAP_MS, emptyRetryDelayMs, modelsCacheGate, modelsPeekReason } from "./modelsBackoff";
@@ -818,7 +818,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // optional trajectory rather than inventing a flip for its drift math.
           const zeroGamma = snap.gamma.zeroGamma;
           if (zeroGamma == null || !Number.isFinite(zeroGamma) || zeroGamma <= 0) {
-            throw new Error("Quarterly trajectory unavailable: no valid gamma flip");
+            throw new Error(`Quarterly trajectory unavailable: no valid ${levelCalcWord("net-zero")}`);
           }
           // Market-data blocks only (rule 2: no social/F&G in a price path). When
           // unavailable the drift tilt is skipped (50 = zero tilt) and labelled below.
@@ -841,7 +841,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           const missing = [
             ratio == null ? "SPX/SPY ratio" : null,
             vixData.vix == null ? "VIX" : null,
-            snap.gamma.zeroGamma == null ? "gamma flip" : null,
+            snap.gamma.zeroGamma == null ? levelCalcWord("net-zero") : null,
           ].filter(Boolean);
           if (missing.length) throw new Error(`inputs unavailable: ${missing.join(", ")}`);
           const gammaScale = isSPX ? (ratio as number) : 1;       // SPY -> SPX
@@ -1904,7 +1904,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               // sources only, so it was not inflated).
               zeroGamma: null,
             };
-            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no call wall, put wall or turning point right now"; }
+            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = `the SPY option snapshot holds no ${levelCalcWord("call-side-above")}, ${levelCalcWord("put-side-below")} or ${levelCalcWord("net-zero")} right now`; }
           } else {
             gammaWallsReason = !r.ok ? "the SPY option levels could not be read"
               : "no SPX-to-SPY price ratio could be read, so the SPY levels are not converted to SPX points";
@@ -2338,9 +2338,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const levelRows: string[] = [
       levelRow("Call Wall", callWall, callWall.toFixed(0), "dealer call-side wall"),
       levelRow("Put Wall", putWall, putWall.toFixed(0), "dealer put-side wall"),
-      levelRow(levelCalcName("net-zero"), zeroGamma, zeroGamma.toFixed(1), "dealer gamma flip"),
+      levelRow("Zero Gamma", zeroGamma, zeroGamma.toFixed(1), "dealer gamma flip"),
       levelRow("HVL", hvl, hvl.toFixed(0), "highest gamma-vol strike"),
-      levelRow(`${levelCalcName("net-zero")} (breakout)`, gammaFlip, gammaFlip.toFixed(1), "sign-change threshold"),
+      levelRow("Gamma Flip", gammaFlip, gammaFlip.toFixed(1), "sign-change threshold"),
       ...weeklyTargets.map((t) => levelRow(t.name, t.strike, t.strike.toFixed(0), t.role)),
     ];
 

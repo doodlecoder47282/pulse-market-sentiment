@@ -7,6 +7,7 @@
 // sides; each is graded after that session's close from the session's 5-minute bars. Off in the demo edition.
 // Read-only: no message, no order.
 
+import { MAP_LEVEL_WORDS } from "../shared/tickerHeatmap";
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
@@ -66,9 +67,9 @@ async function levelsFor(key: string, spot: number): Promise<{ levels: SourcedLe
       const chainSpot = !("error" in chain) ? chain.underlying?.last : null;
       if (!("error" in chain) && chainSpot && chainSpot > 0) {
         const lv = buildThermalHeatmap(chain, key, chainSpot, "gex").levels;
-        if (lv?.callWall) levels.push({ price: lv.callWall, name: "ceiling", source: "gamma map" });
-        if (lv?.putWall) levels.push({ price: lv.putWall, name: "floor", source: "gamma map" });
-        if (lv?.gammaFlip) levels.push({ price: lv.gammaFlip, name: "turning point", source: "gamma map" });
+        if (lv?.callWall) levels.push({ price: lv.callWall, name: MAP_LEVEL_WORDS.up, source: "gamma map" });
+        if (lv?.putWall) levels.push({ price: lv.putWall, name: MAP_LEVEL_WORDS.down, source: "gamma map" });
+        if (lv?.gammaFlip) levels.push({ price: lv.gammaFlip, name: MAP_LEVEL_WORDS.turn, source: "gamma map" });
       }
     } catch { /* the plan goes without the gamma map's levels, as the card does */ }
     try { const r = await buildTickerRange(key); if (r.state === "ok" && r.implied.state === "ok") step = r.implied.step; } catch { /* no step */ }

@@ -52,9 +52,11 @@ test("each line maps from what the tab already has: hold = turning point, priced
   const f = gamePlanFace(p);
   assert.equal(f.title, "Game plan · Dec 14–18, 2026");
   // The levels' set beside their read time (owner review R-S2, R-M8).
-  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · live map 10:26 AM ET$/);
+  assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · 10:26 AM ET$/);
+  assert.equal(f.set?.set, "week", "the chip beside the tiles names the set");
+  assert.equal(f.set?.takenAtMs, p.readAtMs);
   assert.equal(f.dealer, "Short gamma: moves tend to speed up");
-  assert.equal(f.expiry, "Walls 7,000–7,400 · max pain 7,350");
+  assert.equal(f.expiry, "Swing below 7,000 · calming above 7,400 · expiry max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
   // The Week view's fixture has no 0DTE read: the hold tile says so once for the three (review of #382).
   assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "below price · 0DTE not read", tone: "hold" });
@@ -62,7 +64,7 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.deepEqual(withTie.tiles.map((t) => t.note), ["below price · 0DTE 7,040", "0DTE 7,150", "0DTE not read"]);
   const dt = gamePlanDetails(p);
   assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
-  assert.ok(dt.some((l) => /^Walls on the expiry line are Heatseeker's dealer walls .* the Ceiling and Floor tiles are the model's levels/.test(l)), "two measures, labelled");
+  assert.ok(dt.some((l) => /^Three sets on this card\. The tiles: Week set · 10:26 AM ET, Dec 14, 2026\. The swing below and calming above: Single-expiry set · 10:27 AM ET, Dec 14, 2026, Heatseeker's map\..*opposite kind of level to a floor/.test(l)), "each set with its own read time");
   assert.ok(dt.some((l) => /^The hold line sits below the price \(7,066\): "held" means no daily close below it/.test(l)));
   assert.match(f.odds!, /^Option-priced odds: 50% [\d,]+–[\d,]+ · 80% [\d,]+–[\d,]+$/);
   // No conditional close is built, and the Details say why.
@@ -108,7 +110,7 @@ test("dealer line: short, long, unknown when not read or not material, with the 
   i.heat = { ...i.heat, state: "not_read", reason: "the chain answered 502", callWall: null, putWall: null, sign: null, readAtMs: null };
   const q = buildGamePlan(i);
   assert.equal(gamePlanFace(q).dealer, "Dealer gamma unknown");
-  assert.equal(gamePlanFace(q).expiry, "Walls not read · max pain 7,350");
+  assert.equal(gamePlanFace(q).expiry, "Expiry max pain 7,350 · map not read");
   const ok = buildGamePlan(fixtureInputs("weekly", MON_1030));
   assert.ok(gamePlanDetails(ok).some((l) => /^Dealers short gamma on Heatseeker's map of Dec 18, 2026 \(read 10:27 AM ET\): hedging tends to speed moves both ways, so the hold line may matter more/.test(l)));
 });
@@ -128,7 +130,7 @@ test("ladders: every drawn level above and below, nearest first, at most seven, 
   const p = buildGamePlan(fixtureInputs("weekly", MON_1030));
   const lp = ladderPart(p);
   assert.match(lp.up!, /^Up 7,098 → 7,128 → /);
-  assert.ok(gamePlanDetails(p).some((l) => /^Ladder up, nearest first: 7,098 Week pivot \(also Magnet\); 7,128 Week R1;/.test(l)));
+  assert.ok(gamePlanDetails(p).some((l) => /^Ladder up, nearest first: 7,098 Week pivot \(also Strongest pin\); 7,128 Week R1;/.test(l)));
 });
 
 test("both odds bands come from the same CDF grid, and none when the odds are not option-priced", () => {
@@ -640,7 +642,13 @@ test("worst tiles: all three 0DTE ties read and the hold line below the floor, s
       if (!base.hold || !base.floor) continue;
       const p = { ...base, today: { ceiling: 7150.25, floor: 6990.75, hold: 7040.5, asOfMs: base.nowMs }, hold: { ...base.hold, price: base.floor.price - 12 } };
       const f = gamePlanFace(p);
-      assert.match(f.tiles[0].note ?? "", /below floor · 0DTE 7,041$/, `${v} ${st}`);
+      assert.match(f.tiles[0].note ?? "", v === "monthly" || v === "quarterly" ? /below put wall · 0DTE 7,041$/ : /below floor · 0DTE 7,041$/, `${v} ${st}`);
+      // The longest ties: the 0DTE level is another calculation, so it carries its own name.
+      if (v !== "daily") {
+        const g = gamePlanFace({ ...p, today: { ...p.today, from: v === "weekly" ? null : "the Signals map of today's expiry" } });
+        assert.ok(wordCount(`${faceText(g)} Details`) <= FACE_WORD_BUDGET, `${v} ${st} named ties: ${wordCount(`${faceText(g)} Details`)} words: ${faceText(g)}`);
+        if (v !== "weekly") assert.deepEqual(g.tiles.slice(1).map((t) => t.note), ["0DTE ceiling 7,150", "0DTE floor 6,991"]);
+      }
       assert.deepEqual(f.tiles.slice(1).map((t) => t.note), ["0DTE 7,150", "0DTE 6,991"], `${v} ${st}`);
       assert.ok(wordCount(`${faceText(f)} Details`) <= FACE_WORD_BUDGET, `${v} ${st}: ${wordCount(`${faceText(f)} Details`)} words: ${faceText(f)}`);
     }

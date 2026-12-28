@@ -1352,14 +1352,14 @@ export default function MLProjectionPanel() {
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">to call wall</span>
+              <span className="text-muted-foreground">to {levelCalcWord("call-side-above")}</span>
               <span className="font-mono text-emerald-400">
                 {fmtPct(callDistPct)}
                 {callDistDollar != null ? ` ($${callDistDollar.toFixed(2)})` : ""}
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">to put wall</span>
+              <span className="text-muted-foreground">to {levelCalcWord("put-side-below")}</span>
               <span className="font-mono text-rose-400">
                 {fmtPct(putDistPct)}
                 {putDistDollar != null ? ` ($${putDistDollar.toFixed(2)})` : ""}

@@ -6,6 +6,7 @@
  * app has not measured, and it says so where nothing has been measured.
  * Copy is written for a normal person — no quant jargon walls.
  */
+import { levelCalcWord } from "@shared/levelPlainName";
 import { useState } from "react";
 import { Info, Eye, Crosshair, Scale, AlertTriangle } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -47,7 +48,7 @@ const INFO: Record<string, InfoEntry> = {
   },
   "spx-chart": {
     title: "SPX Chart + Dealer Levels",
-    what: "Live SPX candles with the three dealer levels overlaid: call wall (resistance), put wall (support), gamma flip (the regime line).",
+    what: `Live SPX candles with three option levels over them: the ${levelCalcWord("call-side-above")}, the ${levelCalcWord("put-side-below")} and the ${levelCalcWord("net-zero")}, from SPY options within 45 days.`,
     how: "Above the flip the model describes dealer hedging as damping moves toward the walls; below the flip, as amplifying them. The chart marks where that description changes; it does not say what to do about it.",
     edge: "The flip marks where the model says dealer hedging changes from damping moves to amplifying them. That is how the model describes hedging; this chart does not measure whether either side of it changes any outcome.",
   },
@@ -151,7 +152,7 @@ const INFO: Record<string, InfoEntry> = {
   "gex-chart": {
     title: "GEX by Strike",
     what: "Net gamma exposure at each strike \u2014 the same force field behind the thermal map, viewed as a single expiry cross-section.",
-    how: "Big positive bars are strikes where modelled dealer hedging damps moves; big negative bars are strikes where it amplifies them. The zero crossing is the gamma flip.",
+    how: "Big positive bars are strikes where modelled dealer hedging damps moves; big negative bars are strikes where it amplifies them. The zero crossing is the turning point.",
     edge: "The bars are modelled dealer hedging at each strike, built from open interest and an assumption about which side dealers hold. Whether price respects them more than other levels is not measured here.",
   },
 };

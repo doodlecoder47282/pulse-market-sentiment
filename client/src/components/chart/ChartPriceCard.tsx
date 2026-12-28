@@ -314,7 +314,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               older card (news and social tone, pivot magnets, the range by date) stays one tap away; its
               verdict is tone only and is no longer shown beside the read. */}
           {activeChart && (
-            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivot magnets and the range by date`}>
+            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivots and the range by date`}>
               <TickerOutlookCard ticker={activeChart} />
             </QuickDetails>
           )}

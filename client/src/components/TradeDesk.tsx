@@ -1,6 +1,6 @@
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { asOfToMs } from "@shared/asOfTime";
-import { levelCalcName } from "@shared/levelPlainName";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { modelViewSet, modelWallCalc } from "@shared/modelLevelWords";
 import { SlowNote } from "@/components/ui/panel-skeleton";
 import { etTimeLabel, etTime } from "@shared/etTime";
@@ -1230,7 +1230,7 @@ function GammaProfileCurve({
                 strokeWidth={1.5}
                 strokeDasharray="4 2"
                 label={{
-                  value: `Zero-γ ${zeroGamma.toFixed(2)}`,
+                  value: `${levelCalcName("net-zero")} ${zeroGamma.toFixed(2)}`,
                   position: "insideTopRight",
                   fill: "#f59e0b",
                   fontSize: 10,
@@ -1435,7 +1435,7 @@ function GammaMapCard({ gammaMap, spot, readAt }: { gammaMap: GammaMap; spot: nu
 
         <div className="mt-2 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">
           Red bars (right) = call-side hedging pressure (resistance: dealer hedging leans against a rise).
-          Green bars (left) = put-side (support: dealer hedging leans against a fall). Zero-γ flip is where net dealer hedging sign changes.
+          Green bars (left) = put-side (support: dealer hedging leans against a fall). The turning point is where net dealer hedging changes sign.
           Zone codes: RES = secondary resistance, SUP = secondary support, EXT = local extreme (largest exposure between the walls).
         </div>
       </CardContent>
@@ -1445,8 +1445,8 @@ function GammaMapCard({ gammaMap, spot, readAt }: { gammaMap: GammaMap; spot: nu
 
 const GAMMA_TILE_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move (SPY chain). Positive = mean-reversion regime; negative = trend/breakout regime.",
-  "Zero-γ Flip": "Zero Gamma level: price where dealer net gamma crosses zero. Below this = negative gamma (moves amplify); above = positive gamma (moves dampen).",
-  "Spot Δ to Flip": "Distance in points from current SPX spot to the Zero Gamma flip level. Smaller = closer to regime change.",
+  [levelCalcName("net-zero")]: "Price where dealer net gamma crosses zero. Below this = negative gamma (moves amplify); above = positive gamma (moves dampen).",
+  "Price to turning point": "Distance from the current price to the turning point. Smaller = closer to regime change.",
   "Regime": "Gamma regime based on current dealer positioning. Positive γ = stabilizing, mean-reversion. Negative γ = amplifying, trend-following.",
 };
 
@@ -2154,6 +2154,8 @@ function EodPlayMaker() {
               {result?.meta?.readLine && (
                 <p className="text-[11px] text-muted-foreground" data-testid="text-eod-read-at">{result.meta.readLine}</p>
               )}
+              {/* The brief keeps its own trade words (its text is graded and copied as written); this line ties them to the boxes. */}
+              <p className="text-[11px] text-muted-foreground" data-testid="eod-words-key">In the brief, "call wall" is the {wallNames.up.toLowerCase()} above, "put wall" the {wallNames.down.toLowerCase()}, "zero gamma" and "gamma flip" the {levelCalcWord("net-zero")}, and "HVL" the {levelCalcWord("model-strongest-pin")}.</p>
               {/* Primary: deterministic brief from dealer-gamma inputs */}
               <ModelOutputPanel
                 label="DETERMINISTIC BRIEF"

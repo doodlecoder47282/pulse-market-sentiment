@@ -32,7 +32,7 @@ test("nothing is guessed: an undetermined sign, a missing straddle and a chain w
 test("the detail names each level for what it is: the sign, the 2% window, the expiry, and a pin that fills a slot", () => {
   const d = readToday(base).detail!;
   assert.match(d, /^That read is for the nearest expiry only\./);
-  assert.match(d, /\(the gamma flip\) is 7,531, 207 points above the price\./);
+  assert.match(d, /\(the turning point\) is 7,531, 207 points above the price\./);
   assert.match(d, /Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,450\./);
   assert.match(d, /Below the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,300\./);
   assert.doesNotMatch(d, /largest hedging level/, "a bigger negative-gamma strike can sit on the same side: these are the positive ones only");

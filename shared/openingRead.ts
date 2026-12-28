@@ -14,7 +14,7 @@
 //   face          the card's words (at most 40 with Details closed) and its Details lines
 //   chart         the Models Today levels with the re-read's ceiling, floor and turning point laid over them
 
-import { levelCalcName, levelCalcWord } from "./levelPlainName";
+import { levelCalcName, levelCalcWord, levelCalcTag } from "./levelPlainName";
 import { etClock, etDate, etWallToEpochMs, isTradingDay, nextTradingDay, sessionCloseMinutes } from "./exchangeCalendar";
 import { etTime, etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
@@ -447,7 +447,7 @@ function levelsList(l: LevelsLike | null): OpeningFace["levels"] {
 export function compareLine(pre: LevelsLike | null, now: LevelsLike | null): string | null {
   if (!pre || !now) return null;
   const part = (name: string, a: number | null, b: number | null) => (a == null && b == null ? null : a === b ? `${name} unchanged` : `${name} ${lv(a)} → ${lv(b)}`);
-  const parts = [part("ceiling", pre.ceiling, now.ceiling), part("floor", pre.floor, now.floor)].filter(Boolean);
+  const parts = [part(levelCalcWord("net-calming-above"), pre.ceiling, now.ceiling), part(levelCalcWord("net-calming-below"), pre.floor, now.floor)].filter(Boolean);
   return parts.length ? `Since pre-market: ${parts.join(", ")}` : null;
 }
 
@@ -599,7 +599,7 @@ export function openingDetails(v: OpeningView): string[] {
     out.push(`Read at ${etTimeLabel(s.readAtMs)} on ${fullDate(s.dateEt)} (${s.kind === "mark" ? `mark ${markIndexOf(s.markMin)} of ${v.marksTotal}` : s.kind === "watch" ? "check after the lock" : "pre-market"}): price ${l.spot != null ? n0(l.spot) : "not read"}, expiry ${l.expiry ? fullDate(l.expiry) : "not read"}, chain from ${l.chainAsOfMs != null ? etTimeLabel(l.chainAsOfMs) : "an unstated time"}, strikes ${l.strikeStep} points apart.`);
     const f = s.inputs.flow;
     if (f.state === "ok") {
-      const lines = [flowLine("Ceiling", f.atCeiling, l.ceiling), flowLine("Floor", f.atFloor, l.floor)].filter((x): x is string => !!x);
+      const lines = [flowLine(levelCalcName("net-calming-above"), f.atCeiling, l.ceiling), flowLine(levelCalcName("net-calming-below"), f.atFloor, l.floor)].filter((x): x is string => !!x);
       out.push(...lines);
       out.push(f.top ? `Most premium within ${+(FLOW_LEVEL.withinPct * 100).toFixed(2)}% of the price: ${n0(f.top.strike)}, ${usdShort(f.top.prem)} (${Math.round(f.top.share * 100)}% of ${usdShort(f.bandPrem)}), ${usdShort(f.top.callPrem)} in calls and ${usdShort(f.top.putPrem)} in puts.` : "No premium within the band since the open.");
       out.push(`Volume and premium since the open come from the day volume and last price of each contract in today's expiry (${f.strikes} strikes), read from the same chain as the map. Premium is volume times last price times 100, not the price each trade was done at; a chain total cannot say which side started each trade.`);
@@ -689,9 +689,9 @@ export function openingLevelSource<L extends { view: "today" | "week"; expiry: s
 export interface ModelLevelLike { kind: string; price: number; label: string; name?: string; tag?: string; note?: string; side?: string; distBps?: number; status?: string; gex?: number }
 
 const KIND_OF: Array<[keyof LevelsLike, string, string, string]> = [
-  ["ceiling", "callWall", "CALL WALL", "CEILING"],
-  ["floor", "putWall", "PUT WALL", "FLOOR"],
-  ["turningPoint", "zeroGamma", "ZERO-Γ FLIP", "FLIP"],
+  ["ceiling", "callWall", levelCalcTag("net-calming-above"), levelCalcTag("net-calming-above")],
+  ["floor", "putWall", levelCalcTag("net-calming-below"), levelCalcTag("net-calming-below")],
+  ["turningPoint", "zeroGamma", levelCalcTag("net-zero"), levelCalcTag("net-zero")],
 ];
 
 /**

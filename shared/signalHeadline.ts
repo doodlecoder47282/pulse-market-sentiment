@@ -4,12 +4,14 @@
 // turning point is the calm one (that comes from the map's read at the price, shared/todayPlan.ts).
 
 /** Within this fraction of the price (0.05%) the price is "sitting on" the turning point. */
+import { levelCalcWord } from "./levelPlainName";
 export const ON_TURNING_POINT_FRACTION = 0.0005;
 /** Within this fraction of the price (0.10%) the price is "at" the ceiling or the floor. */
 export const AT_LEVEL_FRACTION = 0.001;
 /** From this price up, distances are said in whole points (an index); under it, to the cent (a stock). */
 export const INDEX_SIZED_PRICE = 1000;
 
+const UP = levelCalcWord("net-calming-above"), DOWN = levelCalcWord("net-calming-below"), TURN = levelCalcWord("net-zero");
 export type SignalLevelName = "ceiling" | "turning point" | "floor";
 
 export type SignalHeadlineState =
@@ -83,25 +85,25 @@ export function signalHeadline(m: SignalHeadlineInput): SignalHeadline {
   const out = (headline: string, state: SignalHeadlineState, name: SignalLevelName, level: number): SignalHeadline =>
     ({ headline, state, barLevel: { name, price: level }, barPhrase: distancePhrase(level, price) });
 
-  if (tp != null && within(tp, price, ON_TURNING_POINT_FRACTION)) return out("Sitting on the turning point", "on_turning_point", "turning point", tp);
-  if (ceiling != null && within(ceiling, price, AT_LEVEL_FRACTION)) return out("At the ceiling", "at_ceiling", "ceiling", ceiling);
-  if (floor != null && within(floor, price, AT_LEVEL_FRACTION)) return out("At the floor", "at_floor", "floor", floor);
+  if (tp != null && within(tp, price, ON_TURNING_POINT_FRACTION)) return out(`Sitting on the ${TURN}`, "on_turning_point", "turning point", tp);
+  if (ceiling != null && within(ceiling, price, AT_LEVEL_FRACTION)) return out(`At the ${UP}`, "at_ceiling", "ceiling", ceiling);
+  if (floor != null && within(floor, price, AT_LEVEL_FRACTION)) return out(`At the ${DOWN}`, "at_floor", "floor", floor);
   if (tp != null) {
     return price > tp
-      ? out("Above the turning point", "above_turning_point", "turning point", tp)
-      : out("Below the turning point", "below_turning_point", "turning point", tp);
+      ? out(`Above the ${TURN}`, "above_turning_point", "turning point", tp)
+      : out(`Below the ${TURN}`, "below_turning_point", "turning point", tp);
   }
-  if (ceiling != null && price > ceiling) return out("Above the ceiling", "above_ceiling", "ceiling", ceiling);
-  if (floor != null && price < floor) return out("Below the floor", "below_floor", "floor", floor);
+  if (ceiling != null && price > ceiling) return out(`Above the ${UP}`, "above_ceiling", "ceiling", ceiling);
+  if (floor != null && price < floor) return out(`Below the ${DOWN}`, "below_floor", "floor", floor);
   if (ceiling != null && floor != null) {
     // The bar carries the nearer of the two; a tie goes to the ceiling.
     return ceiling - price <= price - floor
-      ? out("Between floor and ceiling", "between", "ceiling", ceiling)
-      : out("Between floor and ceiling", "between", "floor", floor);
+      ? out(`Between ${DOWN} and ${UP}`, "between", "ceiling", ceiling)
+      : out(`Between ${DOWN} and ${UP}`, "between", "floor", floor);
   }
   // Only one of the two was read: say only what is known.
-  if (ceiling != null) return out("Below the ceiling", "below_ceiling", "ceiling", ceiling);
-  if (floor != null) return out("Above the floor", "above_floor", "floor", floor);
+  if (ceiling != null) return out(`Below the ${UP}`, "below_ceiling", "ceiling", ceiling);
+  if (floor != null) return out(`Above the ${DOWN}`, "above_floor", "floor", floor);
   return none;
 }
 

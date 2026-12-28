@@ -42,6 +42,10 @@
 import { sessionLengthAt } from "../shared/exchangeCalendar";
 import { gammaZoneEffect } from "./gammaZone";
 import { FLIP_DISTANCE_STRONG_EM, dexSlopeSignFromAudit, dexSlopeSignValue, flipDistanceEM, regimeBucketFor, type DexSlopeSign } from "@shared/gammaRegime";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
 
 type RegimeBucket =
   | "TREND_STRONG"
@@ -449,7 +453,7 @@ export function predictTransition(input: RegimePredictorInput): RegimePredictorO
 
   const driverNotes: string[] = [];
   if (flipDist != null) {
-    driverNotes.push(`spot ${Math.abs(flipDist).toFixed(2)} expected moves ${flipDist >= 0 ? "above" : "below"} the gamma flip (${Math.abs(flipDist) >= FLIP_DISTANCE_STRONG_EM ? "at or beyond" : "inside"} the ${FLIP_DISTANCE_STRONG_EM} line).`);
+    driverNotes.push(`spot ${Math.abs(flipDist).toFixed(2)} expected moves ${flipDist >= 0 ? "above" : "below"} the ${TURN} (${Math.abs(flipDist) >= FLIP_DISTANCE_STRONG_EM ? "at or beyond" : "inside"} the ${FLIP_DISTANCE_STRONG_EM} line).`);
   }
   driverNotes.push("no flip-distance projection is made: the current regime is carried forward, adjusted by the other drivers.");
   // Each note states the measurement and which way its hand-set weight leans; none is a forecast.
@@ -489,7 +493,7 @@ export function predictTransition(input: RegimePredictorInput): RegimePredictorO
       : missingInputs.length
         ? `no regime call: ${missingInputs.join(", ")} not available in this build.`
         : headline,
-    driverNotes: noRead ? driverNotes.filter((n) => !/gamma flip|main pivot|charm zero|flip distance|flip-distance/.test(n)) : driverNotes,
+    driverNotes: noRead ? driverNotes.filter((n) => !n.includes(TURN) && !/main pivot|charm zero|flip distance|flip-distance/.test(n)) : driverNotes,
     drivers: {
       dexSlopeSign,
       dfi: dexSlopeSign === "unavailable" ? null : dexSlopeSignValue(dexSlopeSign),
