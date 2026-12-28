@@ -39,7 +39,7 @@ test("every label a new reader meets is explained, and the claims the first draf
   assert.match(by("vol/OI"), /does not show whether trades opened or closed positions/);
   assert.match(by("volume rose"), /scans of quotes, not individual trades, so the same size traded again and again cannot be seen/);
   assert.match(by("volume rose"), /the first counting the day's volume so far, each later one the new volume since the previous scan/);
-  assert.match(by("volume rose"), /market-cap tier \(index products use the top tier\)/);
+  assert.match(by("volume rose"), /company size, read from Schwab once a day \(index products and funds use the largest floors\)\. While the size is not read, one that passes the mega-cap rule/);
   assert.match(by("entry / mark / mid"), /\(the day's average traded price when no quote was logged\)/);
   assert.match(by("entry / mark / mid"), /mid on a whale row is Schwab's mark, or the last trade when it sits inside the spread, otherwise the midpoint/);
   assert.match(by("up / down"), /index options while no index fee is set, are left out and counted/);

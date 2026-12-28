@@ -133,8 +133,9 @@ export interface CotSnapshotRow {
   nonCommercialNet: number | null;
   smallSpecsNet: number | null;
   oi: number | null;
-  // Percentile rank of nonCommercialNet over last 156 weeks (3y)
+  // Percentile rank of nonCommercialNet among the stored weekly reports (up to 156; `weeks` says how many)
   nonCommercialPctile: number | null;
+  weeks: number;
   weekChangeNonComm: number | null;
   bias: "spec-extreme-long" | "spec-extreme-short" | "neutral" | "tilting-long" | "tilting-short";
 }
@@ -157,7 +158,9 @@ export function getCotSnapshot(): CotSnapshotRow[] {
       const idx = sorted.indexOf(latestNc);
       pct = idx >= 0 ? (idx / (sorted.length - 1)) * 100 : null;
     }
-    const prevNc = prev?.non_commercial_net ?? null;
+    // "One week" is the report before, only when it is about a week older: a missing report is not a one-week change.
+    const gapDays = prev ? (Date.parse(String(latest.report_date).slice(0, 10)) - Date.parse(String(prev.report_date).slice(0, 10))) / 86_400_000 : NaN;
+    const prevNc = gapDays >= 5 && gapDays <= 9 ? prev?.non_commercial_net ?? null : null;
     const wkChg = latestNc != null && prevNc != null ? latestNc - prevNc : null;
     let bias: CotSnapshotRow["bias"] = "neutral";
     if (pct != null) {
@@ -177,6 +180,7 @@ export function getCotSnapshot(): CotSnapshotRow[] {
       smallSpecsNet: latest.small_specs_net,
       oi: latest.oi,
       nonCommercialPctile: pct,
+      weeks: ncSeries.length,
       weekChangeNonComm: wkChg,
       bias,
     });
