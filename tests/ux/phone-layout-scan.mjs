@@ -2329,23 +2329,38 @@ const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok
 const ROOM_PX = 4, ROOM_SHIFT = 0.02;
 async function roomKept(width) {
   const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
-  let forced = null, gate = Promise.resolve();
+  let forced = null, gate = Promise.resolve(), seen = 0;
+  const t0 = Date.now(), log = [], say = (x) => log.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${x}`);
   await ctx.route((u) => /^\/api\/models\/(opening-read|game-plan|plan-scorecard)$/.test(u.pathname), async (route) => {
-    const u = new URL(route.request().url()), f = forced;
+    const u = new URL(route.request().url()), f = forced, tag = `${u.pathname.split("/").pop()}#${++seen}`;
+    say(`${tag} asked`);
     if (f) u.searchParams.set("demoState", u.pathname.endsWith("opening-read") ? f.opening : u.pathname.endsWith("game-plan") ? f.plan : "sample");
     await gate;
-    try { const r = await route.fetch({ url: u.href }); await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() }); } catch { /* the page moved on */ }
+    try { const r = await route.fetch({ url: u.href }); say(`${tag} read ${r.status()}`); await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() }); say(`${tag} answered`); }
+    catch (e) { say(`${tag} NOT ANSWERED: ${String((e && e.message) || e).split("\n")[0]}`); }
   });
   const p = await ctx.newPage();
+  const pending = new Map();
+  p.on("request", (q) => pending.set(q, Date.now()));
+  p.on("requestfinished", (q) => pending.delete(q));
+  p.on("requestfailed", (q) => { pending.delete(q); say(`failed ${new URL(q.url()).pathname} ${q.failure()?.errorText}`); });
+  p.on("framenavigated", (f) => { if (f === p.mainFrame()) say(`page at ${f.url()}`); });
+  p.on("console", (m) => { if (m.type() === "error") say(`console ${m.text().slice(0, 300)}`); });
+  p.on("pageerror", (e) => say(`pageerror ${String(e.message).slice(0, 300)}`));
   await p.addInitScript(() => { window.__roomShift = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__roomShift.push([e.startTime, e.value]); }).observe({ type: "layout-shift", buffered: true }); } catch {} });
   const read = () => p.evaluate((cards) => cards.map(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c ? { h: Math.round(c.getBoundingClientRect().height * 10) / 10, state: c.getAttribute("data-state"), shape: c.getAttribute("data-shape") } : null; }), ROOM_CARDS);
-  const settled = (loading) => p.waitForFunction(([cards, want]) => cards.every(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c && (c.getAttribute("data-state") === "loading") === want; }), [ROOM_CARDS, loading], { timeout: 45000 });
+  const settled = (loading) => p.waitForFunction(([cards, want]) => cards.every(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c && (c.getAttribute("data-state") === "loading") === want; }), [ROOM_CARDS, loading], { timeout: 45000 }).catch(async (e) => {
+    const cards = await read().catch(() => null);
+    const tab = await p.evaluate(() => document.querySelector('[role="tabpanel"][data-state="active"]')?.id ?? "none").catch(() => "?");
+    const hung = [...pending].map(([q, at]) => `${new URL(q.url()).pathname} (${((Date.now() - at) / 1000).toFixed(1)}s)`);
+    throw new Error(`waited for ${loading ? "loading" : "drawn"} cards (forced ${JSON.stringify(forced)}): ${ROOM_CARDS.map(([, id], i) => `${id} ${cards?.[i]?.state ?? "absent"}`).join(", ")}; tab ${tab}; url ${p.url()}; unanswered ${hung.join(", ") || "none"}; last events: ${log.slice(-45).join(" | ")}; ${String(e.message).split("\n")[0]}`);
+  });
   const open = async () => {
     await p.goto(`${base}/#/`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
     await p.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
     await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 1500 }).catch(() => {});
     await p.locator('[data-testid="tab-models"], [data-testid="bottomnav-more"]').first().waitFor({ state: "attached", timeout: 30000 });
-    await gotoTab(p, "models");
+    say("click models"); await gotoTab(p, "models"); say("clicked models");
   };
   const out = [];
   try {
@@ -2372,7 +2387,7 @@ async function roomKept(width) {
   } finally { await ctx.close(); }
   return out;
 }
-if (PARTS.has("D")) for (const width of [390, 820, 1280]) {
+if (PARTS.has("D")) for (const width of Array.from({ length: 8 }, () => [390, 820, 1280]).flat()) { // DIAGNOSTIC: 8 rounds
   try {
     for (const r of await roomKept(width)) {
       const want = [r.opening, r.plan, "graded"];
