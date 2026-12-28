@@ -28,7 +28,7 @@
 //     areas hatched bands; the three routes differ by line style and end marker.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import DefineLevel from "@/components/DefineLevel";
-import { modelLevelTag } from "@shared/modelLevelWords";
+import { modelLevelTag, type LevelSourceLike } from "@shared/modelLevelWords";
 import {
   KEY_LEVEL_KINDS, axisTickLabel, chartGutterPx, groupLevelsAtSamePrice, layoutLabels, levelLabelCapacity, niceScale,
   pickTiered, pointsOutsideMove, wrapWords, xTickIndexes, type LabelIn,
@@ -75,6 +75,8 @@ export interface ModelPathChartProps {
   horizon: MoveHorizon;
   spot: number;
   levels: ChartLevel[];
+  /** Where the view's ceiling and floor come from; without it the two are named as the model's own count (call wall, put wall). */
+  levelSource?: LevelSourceLike | null;
   paths: ChartPath[];
   /** "y-": the price is on the bigger-swing side of the turning point; "y+": the calmer side. */
   gammaZone?: string | null;
@@ -196,7 +198,7 @@ function Swatch({ kind }: { kind: PathKind }) {
 
 const pctText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p) >= 10 ? Math.abs(p).toFixed(0) : Math.abs(p).toFixed(1)}%`;
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, moveWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, moveWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal, levelSource = null }: ModelPathChartProps) {
   // The price as drawn: the page's freshest when the tab passes one, else the model's own.
   const px = typeof livePrice === "number" && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : spot;
   const priceNote = livePriceNote(px, spot, livePriceAtMs, modelAtMs);
@@ -349,7 +351,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       // One price, so one "past the move" line, under the price.
       const past = pastOf(g.levels[0]);
       const pastLines = past ? fit(past, 400) : [];
-      const names = g.levels.map((l, i) => fit(`${modelLevelTag(l.kind)}${i < g.levels.length - 1 ? " /" : ""}`, 600, 0.025));
+      const names = g.levels.map((l, i) => fit(`${modelLevelTag(l.kind, levelSource)}${i < g.levels.length - 1 ? " /" : ""}`, 600, 0.025));
       // Every name but the last is its own tap target (at least 24 px tall); the last one's target also holds the price.
       const heights = names.map((n, i) => (i < names.length - 1 ? Math.max(TAP_MIN, n.length * type.nameLine) : (n.length + pastLines.length) * type.nameLine + type.priceLine + 1));
       const tagH = near ? NEAR_TAG_H : 0;
@@ -445,7 +447,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // Phone: the level's name at the turn. A level two routes turn at is named once. Kept off each other; a label
   // with no free spot is left out and the turn is named in the legend instead.
   // An area's edge is named with the area's own tag, the same words as the gutter ("UNUSUAL-VOLUME AREA LOW EDGE").
-  const turnName = (st: { kind: string | null; edge?: "low" | "high" }) => (st.kind ? (st.edge ? `${modelLevelTag(st.kind)} ${st.edge === "low" ? "LOW" : "HIGH"} EDGE` : modelLevelTag(st.kind)) : "");
+  const turnName = (st: { kind: string | null; edge?: "low" | "high" }) => (st.kind ? (st.edge ? `${modelLevelTag(st.kind, levelSource)} ${st.edge === "low" ? "LOW" : "HIGH"} EDGE` : modelLevelTag(st.kind, levelSource)) : "");
   // Spots around a point for a w x h label, nearest first: above, below, right, left, then the four corners.
   const spotsNear = (px0: number, py0: number, w: number, h: number, gaps: number[]) => gaps.flatMap((g) => [
     { x: px0 - w / 2, y: py0 - h - g }, { x: px0 - w / 2, y: py0 + g }, { x: px0 + g, y: py0 - h / 2 }, { x: px0 - w - g, y: py0 - h / 2 },
@@ -808,7 +810,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                   {near && <div className="bc-near-halo" style={{ backgroundColor: levelColor(nearLevel.kind) }} aria-hidden />}
                   {near && <span className="block whitespace-nowrap" style={{ height: NEAR_TAG_H, lineHeight: "12px" }}><span className="bc-near-tag" data-testid="batcave-chart-nearest-tag">NEAREST</span></span>}
                   {g.levels.map((l, i) => {
-                    const tag = modelLevelTag(l.kind), d = l.price - px, last = i === g.levels.length - 1;
+                    const tag = modelLevelTag(l.kind, levelSource), d = l.price - px, last = i === g.levels.length - 1;
                     // Dimmed names are solid colours mixed toward the background, never under 4.5 to 1 against it (shared/modelLead.ts).
                     const c = dimmed ? dimLabelColor(levelColor(l.kind), CHART_BG) : levelColor(l.kind);
                     return (

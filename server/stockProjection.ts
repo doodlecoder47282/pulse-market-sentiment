@@ -6,6 +6,7 @@
 // and the answer is held a minute, so opening a ticker costs what its Chart read already costs.
 // Read-only: nothing is saved here (the grade, P9, has its own module when it lands).
 
+import { MAP_LEVEL_WORDS } from "../shared/tickerHeatmap";
 import { buildTickerProjection, type TickerProjectionResp } from "./tickerProjection";
 import { settledDailyHistory } from "./settledHistory";
 import { getOptionChainLadder } from "./schwab";
@@ -164,9 +165,9 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
           const g = gexScale({ callUsd, putUsd, strikes: map?.strikes?.length ?? 0 }, vol, name);
           if (g) gamma = { tiltPct: g.tiltPct, sharePct: g.sharePct, line: g.line };
         } catch { /* the projection stands without the scaled reading */ }
-        if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });
-        if (lv?.gammaFlip > 0) levels.push({ name: "turning point", price: lv.gammaFlip, from: "gamma map" });
-        if (lv?.putWall > 0) levels.push({ name: "floor", price: lv.putWall, from: "gamma map" });
+        if (lv?.callWall > 0) levels.push({ name: MAP_LEVEL_WORDS.up, price: lv.callWall, from: "gamma map" });
+        if (lv?.gammaFlip > 0) levels.push({ name: MAP_LEVEL_WORDS.turn, price: lv.gammaFlip, from: "gamma map" });
+        if (lv?.putWall > 0) levels.push({ name: MAP_LEVEL_WORDS.down, price: lv.putWall, from: "gamma map" });
         // Index chains can list a morning-settled and an afternoon-settled contract on one date and strike; the two sides could then come from different contracts, so no line is read for them.
         if (!key.startsWith("$")) try { sides = sidesFromChain(chain as any, mine.spot, etDate(nowMs), name); } catch { /* the projection stands without the two sides */ }
       }

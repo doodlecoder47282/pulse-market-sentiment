@@ -1,3 +1,5 @@
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcWord } from "@shared/levelPlainName";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -10,6 +12,7 @@ interface GammaCurveResult {
   symbol: string;
   spot: number;
   asOf: number;
+  chainAsOfMs?: number | null;
   walls: { strike: number; netGex: number; callGex: number; putGex: number; distancePct: number; rank: number; type: "call_wall" | "put_wall" | "magnet" }[];
   vacuums: { loStrike: number; hiStrike: number; midStrike: number; width: number; totalAbsGex: number; distancePct: number }[];
   asymmetry: {
@@ -39,6 +42,8 @@ const biasColor = (b: string) => {
   return "bg-muted text-muted-foreground border-border";
 };
 
+/** This table's rows by what each strike is: the net total's sign, not the call-side or put-side count. */
+const WALL_KIND: Record<string, string> = { call_wall: "calming, above", put_wall: "swing, below", magnet: "largest at the price" };
 const wallColor = (t: string) => {
   if (t === "call_wall") return "text-emerald-500";
   if (t === "put_wall") return "text-rose-500";
@@ -106,13 +111,15 @@ export default function GammaCurvePanel() {
             <div className="text-sm font-semibold">
               {data.symbol} <span className="text-muted-foreground font-normal">spot ${data.spot.toFixed(2)}</span>
               {data.zeroGamma != null && (
-                <span className="text-muted-foreground font-normal ml-2">zero-γ ${data.zeroGamma.toFixed(2)}</span>
+                <span className="text-muted-foreground font-normal ml-2">{levelCalcWord("net-zero")} ${data.zeroGamma.toFixed(2)}</span>
               )}
             </div>
             <Badge variant="outline" className={`text-xs ${biasColor(data.asymmetry.bias)}`} data-testid="badge-gamma-bias">
               {data.asymmetry.bias}
             </Badge>
           </div>
+
+          {data.zeroGamma != null && <div data-testid="gamma-curve-set"><LevelSetChip set="month45" takenAtMs={data.chainAsOfMs ?? null} replyAtMs={data.asOf} testId="gamma-curve-set-chip" /></div>}
 
           {/* asymmetry verdict */}
           <div className="rounded border border-border p-3">
@@ -127,7 +134,7 @@ export default function GammaCurvePanel() {
 
           {/* walls */}
           <div className="rounded border border-border p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">gamma walls (top 6 by |GEX|)</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">largest gamma strikes (top 6 by |GEX|)</div>
             {data.walls.length === 0 ? (
               <div className="text-xs text-muted-foreground">no walls detected</div>
             ) : (
@@ -153,7 +160,7 @@ export default function GammaCurvePanel() {
                       <td className={`py-1 text-right font-mono ${w.netGex >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
                         {fmtGex(w.netGex)}
                       </td>
-                      <td className={`py-1 pl-3 ${wallColor(w.type)}`}>{w.type.replace("_", " ")}</td>
+                      <td className={`py-1 pl-3 ${wallColor(w.type)}`}>{WALL_KIND[w.type] ?? w.type.replace("_", " ")}</td>
                     </tr>
                   ))}
                 </tbody>

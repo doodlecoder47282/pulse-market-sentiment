@@ -275,8 +275,8 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.equal(IMAGE_DISCLAIMER, "Not financial advice.");
   assert.equal(SHARE_NOTICE, "Schwab data · option-priced figures are not forecasts · Not financial advice.");
   // Both formats hold four rail blocks: the trend compact (review of #382), levels, priced range, walls.
-  assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
-  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+  assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Expiry levels"]);
+  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Expiry levels"]);
   assert.equal(s.strip.cards.length, 5);
   // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
   // Every day prints its own Up, chop zone and Down, even when they match the day before (third review of #382).
@@ -608,11 +608,11 @@ test("dates carry the year: a read from another day, the chart's wall tags, the 
   assert.match(f.vix.sub!, /, 2026$/);
   assert.match(f.dayodds.sub!, /, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   const spec = weekImageSpec(closed);
-  const tags = spec.chart!.levels.map(levelLabel).filter((t) => /wall|Max pain/.test(t));
+  const tags = spec.chart!.levels.map(levelLabel).filter((t) => /Calming above|Swing below|max pain/.test(t));
   assert.ok(tags.length >= 2, tags.join(" | "));
   // The week's own expiry's walls, and a day's own where a day card names one: each with its full date.
-  assert.ok(tags.some((t) => /^(Call wall|Put wall|Max pain) Dec 18, 2026 /.test(t)), tags.join(" | "));
-  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 1[4-8], 2026 [\d,]+$/, t);
+  assert.ok(tags.some((t) => /^(Calming above|Swing below|Expiry max pain) Dec 18, 2026 /.test(t)), tags.join(" | "));
+  for (const t of tags) assert.match(t, /^(Calming above|Swing below|Expiry max pain) Dec 1[4-8], 2026 [\d,]+$/, t);
   // Every date written with a month name in any string of the board carries a year, or sits in a line that does.
   for (const s of weekBoardStrings(closed)) {
     if (!/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/.test(s)) continue;
@@ -652,7 +652,7 @@ test("the week frame: the side column ends with the model's top block, the table
   const fold = panel.slice(panel.indexOf("const working = ("), panel.indexOf("function chartRest()"));
   assert.ok(fold.includes("{chartRest()}") && fold.includes("<RightRail horizon={horizon} />") && fold.includes("{audit}") && /<details data-testid="models-working"/.test(fold) && !/<details[^>]* open/.test(fold));
   const cards = readFileSync(new URL("../../client/src/components/models/WeekBoardCards.tsx", import.meta.url), "utf8");
-  assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(0,1fr))`;"));
+  assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(min-content,1fr))`;"));
   assert.ok(cards.includes('n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"'));
 });
 

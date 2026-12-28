@@ -1,6 +1,217 @@
 # Where each tab's levels come from (R-X1)
 
-## Corrections, 2026-12-20 (after an independent trace and a grader's check)
+Owner review, December 20, 2026: "One level, one name, one number on every tab, or the basis named beside it."
+
+First read from the code on December 21, 2026; every name closed and the table below rewritten on December 28, 2026
+(phase 2). The live site was down both times. Nothing here was checked against a live payload.
+The sample edition and the tests are the only proof. The machine-checked copy of the tables below is
+`shared/levelFaces.ts`; `tests/quant/level-book.test.ts` fails when a row stops matching the code.
+
+## The finding
+
+A level's number is decided by two things:
+
+1. **The calculation**: which strike the rule picks.
+2. **The set**: which expiries are counted, and when they were read.
+
+Before this change neither was on a card's face. The words "floor" and "ceiling" sat on three different
+calculations (one of them the opposite kind of level), and each tab added up its own set of expiries. The same word
+carried different numbers with nothing on screen to say why.
+
+## The calculations, and the one name each has
+
+The names are in one table, `shared/levelPlainName.ts` (`LEVEL_CALCS`). No other file names a calculation.
+
+| Calculation id | Plain name | Rule | Computed in |
+| --- | --- | --- | --- |
+| `net-calming-above` | Ceiling | Largest positive net strike above the price (calls set against puts), within 2% | `shared/odteMap.ts` `composeOdteMap` (`wallAbove`) |
+| `net-calming-below` | Floor | Largest positive net strike below the price, within 2% | same (`magnetBelow`) |
+| `net-zero` | Turning point | Price where the modelled net hedging changes side, counted over the set's expiries | `shared/odteMap.ts` (`flip`); `server/gammaProfile.ts` `repricedFlipFromRows`; `server/heatseeker.ts` `zeroGamma` |
+| `pin-near-price` | Close magnet | Largest positive net strike within 1.5% of the price | `shared/odteMap.ts` (`pin`) |
+| `call-side-above` | Call wall | Most call gamma at or above the price; puts are not set against it | `server/gammaProfile.ts` `gexByStrikeFromChain` (`callWall`) |
+| `put-side-below` | Put wall | Most put gamma below the price; calls are not set against it | same (`putWall`) |
+| `max-pain` | Max pain | Strike where every expiry within 45 days, counted together, pays out least | `server/tickerAlpha.ts` (open interest pooled across expiries) |
+| `max-pain-expiry` | Expiry max pain | Strike where one expiry's options pay out least | Outlook's expiry read (`/api/chain-audit`), which the Game plan reads too |
+| `map-calming-above` | Calming above | Largest positive net strike at or above the price, wider strike window | `server/heatseeker.ts` (`totals.callWall`); `server/thermalHeatmap.ts` (`callWall`) |
+| `map-swing-below` | Swing below | Most negative net strike at or below the price. The opposite of a floor | `server/heatseeker.ts` (`totals.putWall`); `server/thermalHeatmap.ts` (`putWall`) |
+| `band-pin`, `band-exhaust`, `band-accel`, `band-flip` | PIN, EXHAUST, ACCEL, FLIP band | Weighted centre of a scored cluster of strikes (hedging size 45, volume 25, open interest 15, time decay 15) | `server/heatseeker.ts` `pivotBands` |
+| `stacked-readings` | Stacked level | Price where three or more separate readings land within half a percent | `server/pivotProjection.ts` (tier "magnet") |
+| `paired-readings` | Key level | Price where two separate readings land within half a percent | same (tier "key") |
+| `running-total-flip` | Running-total flip | Where the strike-by-strike running total changes sign; a cruder count than the turning point | `server/gammaProfile.ts` `cumulativeStrikeFlip` |
+| `model-*` | Strongest pin, Second pin, Second level above, Second level below, and the Models chart's other levels | One line each in the table | `server/models.ts` `extractLevels` |
+| `saved-pin` | Saved pin | A pin-kind level kept on the Greek map; eleven fixed prices when no file is saved | `server/heatseekerLevels.ts` |
+| `strongest-calming`, `strongest-swing` | Strongest calming strike, Strongest swing strike | Largest positive, and largest negative, total on the nearest expiry, on either side of the price | `shared/levelAlerts.ts` |
+| `off-exchange` | Off-exchange level | Price where sampled off-exchange dollars added up most | `shared/offExchange.ts` |
+
+Safe default until owner decision R-D7: only the calming kind is called "floor" or "ceiling"; a call-side or put-side
+count is a "call wall" or a "put wall". Each open choice is one switch at the top of `shared/levelPlainName.ts`
+(`LEVEL_NAME_CHOICES`, `LEVEL_NAME_DEFAULT`): a change there changes every tab.
+
+## The sets
+
+Labels are in `shared/levelPlainName.ts` (`LEVEL_SETS`). The chip beside a group of levels reads
+"Session set · 9:35 AM ET, Dec 21, 2026": the set, then when the option data behind it was produced.
+
+| Set | Expiries counted | When it is taken | Served by |
+| --- | --- | --- | --- |
+| Session set | The nearest expiry only | Read every minute in the session; kept while the option data is unchanged (`server/odteMapHold.ts`) | `server/sharedLevels.ts` `sharedLevels("$SPX", "today")`, the map `/api/odte/map` serves |
+| Week set | The week's last expiry only | Same | `sharedLevels("$SPX", "week")`, `/api/odte/map?expiry=week` |
+| 45-day set | Every expiry within 45 days, the ticker's own chain (SPY: the desk snapshot) | A ticker's read is kept up to 5 minutes, SPY's up to 1 minute | `/api/gamma-levels` |
+| Single-expiry set | One expiry (the nearest unsettled, or the one picked), strikes within 5% to 10% of the price | Worked out on every read: every 5 seconds in the session, every 5 minutes when closed | `/api/heatseeker` |
+| 12-expiry set | Up to 12 expiries, strikes within 15% of the price | Worked out on every read | `/api/heatmap/thermal`, asked for 45 days by every card (Regime asked for 60 before) |
+| 30-day set | Every expiry within 30 days, added together; trading volume is added when open interest is thin | Worked out on every read | `/api/killbox/forward` |
+| Month set, 3-month set | SPY's expiries within 45 and 100 days, by the model's own count; the S&P 500 view converts the strikes to index points | With each build of the model | `/api/models` |
+| View set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
+| Picked-horizon set | Every expiry inside the horizon picked on the card | When picked | `/api/level-horizons` |
+| Column sets | The expiries in each column's heading (chain audit) | On every read | `/api/chain-audit` |
+| Off-exchange sample | Sampled off-exchange trades, last 30 days | Added to on each quote read | `/api/offexchange/levels` |
+
+## Every level each tab shows
+
+From `shared/levelFaces.ts`, which the tests hold to the code. Two cards with the same name and the same set show one
+number; two numbers under one name stand under two different chips (`tests/quant/level-table.test.ts`).
+
+| Tab, card | Names on the face | Set on the chip | Calculations |
+| --- | --- | --- | --- |
+| Signals, Today | Ceiling, Turning point, Floor, Close magnet | Session set | `net-calming-above`, `net-zero`, `net-calming-below`, `pin-near-price` |
+| Signals, Into the close | Close magnet | Session set | `pin-near-price` |
+| Signals, Look up a ticker | Call wall, Turning point, Put wall | 45-day set | `call-side-above`, `net-zero`, `put-side-below` |
+| Signals, Dealer gamma structure | Call wall, Turning point, Put wall, Expiry max pain | SPY 45-day set | `call-side-above`, `net-zero`, `put-side-below`, `max-pain-expiry` |
+| Models, 0DTE view, S&P 500 | Ceiling, Floor, Turning point | Session set | `net-calming-above`, `net-calming-below`, `net-zero` |
+| Models, Week view, S&P 500 | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
+| Models, Month view | Call wall, Put wall, Turning point, Strongest pin, Max pain | Month set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin`, `max-pain` |
+| Models, 3 Months view | Call wall, Put wall, Turning point, Strongest pin, Max pain | 3-month set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin`, `max-pain` |
+| Models, 0DTE and Week views when the map names none | Call wall, Put wall, Turning point, Strongest pin | View set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin` |
+| Models, Nearest level | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
+| Models, Opening re-read | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Models, Game plan tiles and ladder | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
+| Models, Game plan expiry line | Calming above, Swing below, Expiry max pain | Single-expiry set | `map-calming-above`, `map-swing-below`, `max-pain-expiry` |
+| Models, Board, levels and odds | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
+| Models, Board, expiries | Calming above, Swing below, Expiry max pain | Single-expiry set | `map-calming-above`, `map-swing-below`, `max-pain-expiry` |
+| Models, 13-week trajectory | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
+| Models, Pivot projection | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Models, Pivot projection, stacked tier | Stacked level, Key level | SPY 45-day set | `stacked-readings`, `paired-readings` |
+| Models, Chain audit, by days to expiry | Call wall, Put wall, Turning point | Column sets | `call-side-above`, `put-side-below`, `net-zero` |
+| Chart, Level banner | Call wall, Put wall, Turning point, Max pain, Expiry max pain | 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain`, `max-pain-expiry` |
+| Chart, Lines on the chart | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Chart, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
+| Chart, Pivots and stacked levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Chart, Pivots and stacked levels, tier | Stacked level, Key level | 45-day set | `stacked-readings`, `paired-readings` |
+| Chart, Gamma map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Chart, The read for one ticker | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Chart, Priced range | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Heatseeker, Map header | Calming above, Turning point, Swing below | Single-expiry set | `map-calming-above`, `net-zero`, `map-swing-below` |
+| Heatseeker, Killbox | Calming above, Swing below, Turning point | 30-day set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Heatseeker, 0DTE Wiener map, level odds | Strongest calming strike, Strongest swing strike, Turning point, Close magnet | Session set | `strongest-calming`, `strongest-swing`, `net-zero`, `pin-near-price` |
+| Trade Desk, 0DTE map | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Trade Desk, Gamma fields | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
+| Trade Desk, Gamma fields, the model's own count | Call wall, Put wall, Turning point, Strongest pin | View set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin` |
+| Trade Desk, Gamma fields when the week view was not read | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Trade Desk, Weekly levels | Second level above, Second level below, Max pain | View set | `model-above-ceiling`, `model-below-floor`, `max-pain` |
+| Trade Desk, Gamma map | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Trade Desk, Daily playbook chart | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
+| Workspace, Level bands | PIN band, EXHAUST band, ACCEL band, FLIP band | Single-expiry set | `band-pin`, `band-exhaust`, `band-accel`, `band-flip` |
+| Workspace, All levels near price | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
+| Workspace, GEX heatmap | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Workspace, Price chart lines | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Workspace, 0DTE Greek map, saved levels | Saved pin | none: Kept prices, not read from a chain: the name says "Saved", and the card gives when they were saved. | `saved-pin` |
+| Regime, Exposure map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
+| Edge Lab, Key levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Edge Lab, Gamma curve | Turning point | 45-day set | `net-zero` |
+| Outlook, Expiries | Expiry max pain | Single-expiry set | `max-pain-expiry` |
+| Alerts, Level alerts | Ceiling, Floor, Turning point, Close magnet, Strongest calming strike, Strongest swing strike | none: The picker names the levels and prints no number; a sent alert carries its own time. | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price`, `strongest-calming`, `strongest-swing` |
+
+Outlook's nearest levels (resistance, pivot, support, prior-day high and low) come from past daily bars, not options. They
+keep their own names and are never called floor or ceiling.
+
+### Labelled, not forced to agree
+
+Moving these numbers would change what they measure, so each keeps its number and says its set.
+
+- **Models, Month and 3 Months.** The model's own count on SPY's chain, converted to index points. Reading the shared map
+  instead would replace a 45- or 100-day measure with a one-expiry one.
+- **A Models view whose map names only some of the three.** The set and the read time go with each level, not with the
+  view: the ceiling, floor and turning point the Signals map names carry its set and time, and a call wall, put wall or
+  turning point the model counted itself carries the View set and its own chain's time. Models, the Game plan, the boards
+  and the Trade Desk's boxes all take their chips from `shared/modelLevelWords.ts` (`modelSetGroups`, `deskBoxSets`).
+- **Edge Lab, S&P 500.** The two walls are SPY's 45-day levels converted; the turning point is read from S&P 500 options.
+  The chip says "SPY 45-day set" and the card says where the turning point comes from. For SPY all three are now the Chart
+  banner's own numbers.
+- **Heatseeker, Killbox.** Its own 30-day set and weighting.
+- **Trade Desk, gamma fields.** The Models Week view's levels (Week set), or SPY's 45-day read when that view was not read.
+
+### One number that can move
+
+Regime's exposure map asked for 60 days and now asks for 45, like every other card on the 12-expiry set. The S&P 500
+and its fund have an expiry every trading day and fill the 12 columns inside three weeks, so their numbers stay. A ticker
+with fewer than 12 expiries inside 45 days (one a week makes six or seven) loses the columns from day 46 to day 60, so its
+Regime levels can change.
+
+### The reported pairs
+
+- **Close magnet 7,000 on Signals, 6,975 on Models (R-S2).** One calculation (`pin-near-price`), read at two times:
+  Signals after the close shows the row saved 30 minutes before the close; Models shows the map as read when the page
+  was opened, possibly for the next session's expiry. Not a formula defect. What was missing is the set and the time
+  beside each number, and one name. Both cards now say "Close magnet" and carry the chip.
+- **Level bands pin 6,974 against the Models levels (R-W13).** A band is called PIN only while the price is within
+  0.05% of its centre, so the name follows the price. It is not the map's close magnet. The card now says so, with
+  the read time and how often the bands are worked out.
+- **Game plan up and down levels against the bands (R-W15, R-M8).** Three sources on one card. The 0DTE panel
+  lists every set under its own chip, and the card's expiry line now stands apart under its own chip.
+- **NVDA floor 120, turning point 124, ceiling 130, max pain 140 (R-C3).** The 45-day set, call-side and put-side
+  counts. The same numbers as the pivot magnets' "45-day" levels and the Signals scan's walls. The banner carries
+  the 45-day chip and says call wall and put wall, as every other card on that set does.
+- **Outlook's nearest levels (R-O1).** Chart levels from past bars: a different kind of level, named differently.
+
+## The one source: the level book
+
+- `shared/levelBook.ts`: the shared type (`LevelBook`, `LevelBookSet`, `BookLevel`: value, name, basis, set, the time
+  the set was taken), the chip's words (`levelSetChip`), the near-price list (`levelsNearPrice`) and the agreement
+  check (`levelConflicts`). Pure; it computes no level.
+- `server/levelBook.ts`, `GET /api/level-book?symbol=`: gathers each set through the tab's own function or route
+  handler, so the book and a tab cannot hold two numbers for one level. A set that cannot be read is "not read"
+  with the reason.
+- `client/src/components/levels/LevelSetChip.tsx`: the one chip.
+
+No formula was changed. No confirmed formula defect was found: every reported pair is a different set, a different
+read time or a different calculation under a shared word.
+
+## Proof
+
+- `tests/quant/level-book.test.ts`: the naming table (one name per calculation; only the calming kind is a floor or
+  ceiling), the chip in every state, the book's shape, the agreement check on each kind of disagreement including the
+  owner's 7,000 and 6,975, every row of `shared/levelFaces.ts` against the code, R-W13 and R-W15.
+- `tests/ux/level-agreement.mjs`, run on the sample edition in CI: reads `/api/level-book` and each tab's own reply
+  (the option map, the Models views, the opening re-read, the Game plan, Heatseeker, the SPY banner). One set, one
+  read time and two numbers is a FAIL. Two reads of one calculation are printed with both times. It reads replies,
+  not pixels.
+- `tests/quant/level-words-held.ts`: every file whose text holds "ceiling", "floor", "wall", "MOPEX", "pin" or "max pain", with why it may.
+- `tests/quant/level-table.test.ts`, on the sample chain and three bent ones (heavy calls below the price, no floor, short
+  gamma): one chain, every tab, each level's name, set and number side by side
+  (`LEVEL_TABLE=1` prints it). Same name and same set: same number. One name and two numbers: two chips.
+- The strict gate in `tests/quant/level-book.test.ts`: any file that writes a level's name out itself fails, with the few
+  stored keys and sentences that may stay listed with their reason and exact count.
+
+## Open rows
+
+None. The list is gone from `shared/levelFaces.ts` and the tests fail if one comes back.
+
+## Owner decisions this leaves
+
+Settled: the strike the close is drawn to is the "Close magnet" on every card, the owner's own word (December 20, 2026).
+"Magnet" is the table's short form, used where space is tight (Into the close, under that title); "pin" is the trade's term
+on a tap. No name of it holds the word "pin", and each definition says it is not the PIN band.
+
+- **R-D7**: may a call-side or put-side count be called "ceiling" or "floor"? Default built: no; they are "call wall" and "put wall".
+- **R-D8**: new names for the bands. Default built: PIN, EXHAUST, ACCEL, FLIP stay, each with its tap definition.
+- **R-D1**: plain name or the trade's term on the face. Default built: plain name, the term on a tap.
+- **R-W12**: the Greek map's kept pins now read "Saved pin", so they are not taken for the PIN band or the Close magnet.
+
+## The first read, December 20, 2026 (kept for the record)
+
+Written before the change above. Where the two differ, the sections above are right.
+
+### Corrections, 2026-12-20 (after an independent trace and a grader's check)
 
 The first version of this page, below, was a quick read and has errors. Where they differ, this section and
 `docs/review-2026-12-20/plan-signals-shared.md` (R-X1) are right.
@@ -36,14 +247,14 @@ The first version of this page, below, was a quick read and has errors. Where th
 Read from the code on 2026-12-20 with the live site down. Nothing here was checked against a live payload. Rows
 marked "not traced" still need reading.
 
-## The short answer
+### The short answer
 
 The tabs do not disagree by accident. Each panel adds up a different set of expiries, on purpose
 (`shared/levelScope.ts` says so in its first lines), and one block on Models shows a read kept from the morning.
 The reader is not told this on the face of any card: the one-line scope note sits in Details. So the same word
 carries different numbers with nothing on screen to say why. That is the owner's complaint, and it is fair.
 
-## The sets in use
+### The sets in use
 
 | Where it shows | Expiries added up | Source | Names it uses |
 | --- | --- | --- | --- |
@@ -64,7 +275,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 | Workspace, GEX sniper | Not traced | | |
 | Outlook, nearest levels | Chart levels from past daily bars (pivots, prior-day high and low); option levels are a separate list | Outlook | resistance, pivot, support |
 
-## What this explains in the owner's review
+### What this explains in the owner's review
 
 - **Magnet 7,000 on Signals, 6,975 on Models (R-S2).** Signals shows the live pin. Models' block looks like the
   morning's kept read. One definition, two read times, no time shown beside either. To confirm with a payload.
@@ -78,7 +289,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 - **The same word for different things.** `odteMap.ts` has both a pin (Signals calls it the magnet) and a "magnet
   below" (the largest positive strike under the price, shown elsewhere as the floor).
 
-## Proposal: one level sheet
+### Proposal: one level sheet
 
 The owner asked for one calculation and also for levels by horizon (same day, week, month, year). Both are met by
 keeping the horizon sets and making them one named sheet that every tab reads.

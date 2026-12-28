@@ -208,7 +208,7 @@ const ORDERS = [
   "Hold the 5800 calls into the close.", "You should fade the pop.", "Set a target at 5850.",
   "Stops below 5780 make sense.", "Trade 2 contracts per $10k.",
 ];
-const DESCRIPTIVE = ["The put wall at 5700 held twice.", "IV is above realized by 1.3x.", "A short squeeze is possible.", "watch: price relative to zero-gamma 5800."];
+const DESCRIPTIVE = ["The put wall at 5700 held twice.", "IV is above realized by 1.3x.", "A short squeeze is possible.", "watch: price relative to zero-gamma 5800.", "watch: price relative to the turning point 5800."];
 
 test("edge brief: every order / odds phrasing is dropped in both modes; descriptive sentences kept", () => {
   for (const c of ORDERS) {
@@ -563,7 +563,7 @@ test("edge brief verdict: strict allow-list of descriptive labels", () => {
   }
   // Every label the deterministic brief can emit passes unchanged.
   const det = ["insufficient sample", "positive CLV", "negative CLV", "flat CLV", "insufficient data", "IV above RV", "IV below RV",
-    "IV near RV", "above zero-gamma", "below zero-gamma", "puts bid", "calls bid", "balanced", "macro snapshot", "unusual tape",
+    "IV near RV", "above zero-gamma", "below zero-gamma", "above the turning point", "below the turning point", "puts bid", "calls bid", "balanced", "macro snapshot", "unusual tape",
     "baseline", "mild", "in-sample positive", "in-sample weak", "mixed", "broad bull agreement", "partial bear agreement",
     "clean risk-on", "mixed regime", "suspicious rally", "risk-off", "stagflation-flavor", "data only"];
   for (const v of det) assert.equal(scrubVerdict(v), v, v);

@@ -3,7 +3,7 @@
 // walls as persistent price lines. Designed to drop into the Chart tab as an
 // alternative engine to the custom SVG renderer.
 
-import { maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
+import { CHART_LEVEL_WORDS, maxPainName, maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
@@ -74,7 +74,7 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
   labels: Array<LabelBox & { text: string; code: "P" | "S"; mx: number; my: number; mr: number }> = [];
   onLabels: ((r: InsiderLabelReport) => void) | null = null;
   private measure: CanvasRenderingContext2D | null = null;
-  /** The level lines whose name tags sit at the plot's right edge ("Ceiling 7200"): labels keep clear of them. */
+  /** The level lines whose name tags sit at the plot's right edge ("Call wall 7200"): labels keep clear of them. */
   private levels: Array<{ price: number; title: string }> = [];
 
   setLevels(levels: Array<{ price: number; title: string }>) {
@@ -810,10 +810,10 @@ export default function LightweightCandlestick({
       levels.push({ price, title });
     };
     // A wall can be missing (no positive/negative strike): skip it, never call .toFixed on null.
-    if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Ceiling ${gamma.callWall.toFixed(0)}`);
-    if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Floor ${gamma.putWall.toFixed(0)}`);
-    if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
-    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
+    if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `${CHART_LEVEL_WORDS.callWall.label} ${gamma.callWall.toFixed(0)}`);
+    if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `${CHART_LEVEL_WORDS.putWall.label} ${gamma.putWall.toFixed(0)}`);
+    if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `${CHART_LEVEL_WORDS.zeroGamma.label} ${gamma.zeroGamma.toFixed(0)}`);
+    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `${maxPainName(gamma.maxPainScope)} ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);

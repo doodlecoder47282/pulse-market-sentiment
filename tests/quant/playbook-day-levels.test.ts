@@ -88,7 +88,7 @@ test("the owner's case: no scenario names 775 or 737.7, nothing instructs, and t
   for (const x of [above, below]) assert.ok(x.levels.rr1 == null || x.levels.rr1 < 5, `reward/risk ${x.levels.rr1} is not inflated by a far target`);
   const far = pb.gameplan.find((g) => /not scenario levels today/.test(g))!;
   assert.match(far, /call wall 775\.0 \(9\.3% above; beyond 1\.5 one-sigma daily moves\)/);
-  assert.match(far, /zero-gamma 737\.7 \(4\.0% above; beyond 1\.5 one-sigma daily moves\)/);
+  assert.match(far, /turning point 737\.7 \(4\.0% above; beyond 1\.5 one-sigma daily moves\)/);
   assert.doesNotMatch(far, /put wall/, "the put wall is a scenario level here, so it is not listed as unused");
   assert.ok(pb.gameplan.some((g) => /VIX-implied one-sigma daily move \(VIX \/ sqrt\(252\)\): about 12\.5 either way\. An implied figure, not a forecast/.test(g)));
 });
@@ -121,10 +121,10 @@ test("a wall that is close but on the other side of the price is described as th
 
 test("near-zero gamma with a far flip says where the flip is; the key levels keep the walls' own names", () => {
   const pb = pbOf({ gamma: { regime: "neutral" } });
-  assert.ok(pb.gameplan.some((g) => /Zero-gamma 737\.7 lies beyond the day's reach\./.test(g)));
+  assert.ok(pb.gameplan.some((g) => /The turning point 737\.7 lies beyond the day's reach\./.test(g)));
   const res = pb.keyLevels.resistance.map((r) => `${r.label} ${r.level}`);
-  assert.ok(res.includes("Call Wall 775"));
-  assert.ok(!res.some((r) => /^Call Wall 721/.test(r)), "a pivot is not relabelled as the call wall");
+  assert.ok(res.includes("Call wall 775"));
+  assert.ok(!res.some((r) => /^Call wall 721/i.test(r)), "a pivot is not relabelled as the call wall");
   assert.equal(res.filter((r) => /721/.test(r)).length, 1, "no duplicate row for the level");
 });
 

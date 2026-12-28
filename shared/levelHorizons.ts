@@ -2,10 +2,11 @@
 // for the same day, one week, one month, one year"). Pure words and shapes; the server (server/levelHorizons.ts) does
 // the counting with the one function every tab's dealer-gamma levels use (server/gammaProfile.ts gexByStrikeFromChain),
 // over each horizon's own set of expiries. The same definitions at every horizon, so only the set changes:
-//   ceiling: the strike at or above the price whose calls carry the most modelled dealer gamma;
-//   floor: the strike below the price whose puts carry the most;
+//   call wall (`ceiling`): the strike at or above the price whose calls carry the most modelled dealer gamma;
+//   put wall (`floor`): the strike below the price whose puts carry the most;
 //   turning point: the price where the modelled total changes sign.
 import { fullDate } from "./fullDate";
+import { levelCalcName } from "./levelPlainName";
 
 export type HorizonKey = "day" | "week" | "month" | "year";
 export const HORIZON_KEYS: readonly HorizonKey[] = ["day", "week", "month", "year"];
@@ -48,8 +49,8 @@ export function horizonBasis(h: Pick<HorizonLevels, "key" | "state" | "reason" |
 
 /** Why the year set is weaker, said once in Details. */
 export const HORIZON_NOTES = [
-  "The same three definitions at every horizon; only the set of expiries changes. Ceiling: the strike at or above the price whose calls carry the most modelled dealer gamma. Floor: the strike below the price whose puts carry the most. Turning point: the price where the modelled total changes sign.",
-  "Why 45 days elsewhere on this tab: every ticker's option read asks Schwab for expiries within 45 days, so the pivot magnets and the gamma map are the 1 month set.",
+  `The same three definitions at every horizon; only the set of expiries changes. ${levelCalcName("call-side-above")}: the strike at or above the price whose calls carry the most modelled dealer gamma. ${levelCalcName("put-side-below")}: the strike below the price whose puts carry the most. ${levelCalcName("net-zero")}: the price where the modelled total changes sign. Neither wall is the Signals card's ceiling or floor: that count sets calls against puts at each strike.`,
+  "Why 45 days elsewhere on this tab: every ticker's option read asks Schwab for expiries within 45 days, so the pivots and the gamma map are the 1 month set.",
   "The 1 year set is read only when you pick it (up to six requests to Schwab, one for each stretch of expiries). Open interest a year out is thin and far-dated options carry little gamma, so near expiries still dominate it; it is the weakest of the four.",
   "Open interest only, as posted for the last session; who holds each contract is not known, so the signs assume dealers are long calls and short puts. A map of positioning, not a forecast, with no record of its own yet.",
 ];

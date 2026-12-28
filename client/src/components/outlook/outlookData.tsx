@@ -7,6 +7,7 @@
 //   - On the Outlook tab, <OutlookDataProvider> computes once and every card reads it (useOutlook).
 //   - A card on another tab's stack or on a Workspace board has no provider: it brings its own (withOutlookData),
 //     whose requests share the keys above, so a second card there does not read again.
+import { levelCalcWord } from "@shared/levelPlainName";
 import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -209,7 +210,7 @@ function useOutlookCompute(active: boolean) {
     dteRead != null && dteRead < 60 ? `Only the next ${dteRead} days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.` : null,
   ];
   const shareNote = `Share: of the ${px(ahead.reduce((n, e) => n + e.oi, 0))} open contracts in the ${ahead.length} expiries read (next ${dteRead ?? 60} days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read${audit.data?.audit?.chainCoverage && !audit.data.audit.chainCoverage.complete ? " (the strike range read is not complete, so it can sit at the edge of what was read)" : ""}; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.`;
-  const expiryRowText = (e: ExpiryRow) => `${fullDate(e.expiry)} (${e.dte} days): share of open interest ${e.oiShare == null ? "n/a" : `${sharePct(e.oiShare)} (${px(e.oi)} contracts)`}${maxShare > 0 && e.oiShare === maxShare ? ", largest" : ""}; max pain ${e.maxPain != null && e.oi > 0 ? px(e.maxPain) : "n/a"}; implied move ${e.sigmaPts != null ? `±${px(e.sigmaPts)}` : "n/a"}`;
+  const expiryRowText = (e: ExpiryRow) => `${fullDate(e.expiry)} (${e.dte} days): share of open interest ${e.oiShare == null ? "n/a" : `${sharePct(e.oiShare)} (${px(e.oi)} contracts)`}${maxShare > 0 && e.oiShare === maxShare ? ", largest" : ""}; ${levelCalcWord("max-pain-expiry")} ${e.maxPain != null && e.oi > 0 ? px(e.maxPain) : "n/a"}; implied move ${e.sigmaPts != null ? `±${px(e.sigmaPts)}` : "n/a"}`;
   const calNotes = [
     cal.isLoading ? "Reading the event calendar." : null,
     cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : null,

@@ -8,6 +8,11 @@ import { callInternal } from "./internalApi";
 import { getWhaleAlertHistoryOrNull } from "./whalePersistence";
 import { levelsLine } from "../shared/headlineLines";
 import { coverage, whaleCoverageLine } from "../shared/scanCoverage";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 
 type Tab =
   | "signals"
@@ -131,9 +136,9 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         topLine: levels ?? levelsMissing,
         subLine: "SPX cash chart with dealer levels. Levels are estimates from the Schwab option chain.",
         bullets: [
-          "Dealer levels: call wall (resistance), put wall (support), gamma flip (pivot).",
+          `Dealer levels: ${CALL_WALL} above the price, ${PUT_WALL} below it, and the turning point.`,
           "Vanna and charm zeros are second-order levels; they carry more weight near monthly expiry.",
-          "Above gamma flip = positive gamma = mean reversion. Below = negative gamma = momentum.",
+          "Above the turning point = positive gamma = mean reversion. Below = negative gamma = momentum.",
         ],
         asOf: Date.now(),
         whatThisIs: "Live SPX chart with the dealer levels that set support, resistance, and pivot.",
@@ -163,7 +168,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         bullets: [
           "Dealer exposure by strike for the selected expiry (GEX, DEX, vanna, charm), from the Schwab chain.",
           "The 0DTE map: 1-sigma bands to the close from the same-day straddle, with the chain's implied close beside it.",
-          "0DTE alerts post to Discord 9:45-15:45 ET on level breaks and gamma flips.",
+          "0DTE alerts post to Discord 9:45-15:45 ET on level breaks and turning-point crossings.",
         ],
         asOf: Date.now(),
         whatThisIs: "Live 0DTE option scanner — Greeks, hot strikes, sticky zones, real-time.",
@@ -176,7 +181,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         topLine: known ? `${Hedging}.` : regimeMissing,
         subLine: "Trade Desk: the regime as read now, edge tracking and position tools. Heuristic weights, not calibrated probabilities; no forecast is made.",
         bullets: [
-          "The regime read uses the gamma zone, gamma flip distance, vanna, charm, IV term, VIX term and large option prints.",
+          "The regime read uses the gamma zone, turning point distance, vanna, charm, IV term, VIX term and large option prints.",
           "Read strength (the badge) is the top hand-set score scaled by how many samples back it: 70+/100 = the drivers agree strongly with the current read, under 40 = weakly; uncalibrated.",
           "Warming-up state means <5 samples collected: the reading is not formed yet.",
         ],

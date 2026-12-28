@@ -450,7 +450,7 @@ test("the chart: the re-read's ceiling, floor and turning point replace the Toda
   ];
   const v = view(marks(585), 586);
   const out = applyOpeningRead(levels, v, 7000);
-  assert.deepEqual(out.map((l) => [l.kind, l.price, l.label]), [["callWall", 7050, "CALL WALL 7,050"], ["putWall", 6950, "PUT WALL 6,950"], ["dominantMag", 7000, "DOMINANT MAG 7,000"], ["zeroGamma", 6990, "ZERO-Γ FLIP 6,990"]]);
+  assert.deepEqual(out.map((l) => [l.kind, l.price, l.label]), [["callWall", 7050, "CEILING 7,050"], ["putWall", 6950, "FLOOR 6,950"], ["dominantMag", 7000, "DOMINANT MAG 7,000"], ["zeroGamma", 6990, "TURNING POINT 6,990"]]);
   assert.equal(out[0].note, "opening re-read 9:45 AM ET");
   assert.equal((out[0] as any).status, undefined, "the old held/broken status is not carried to a new price");
   assert.equal(levels[0].price, 7040, "the input is not changed");
@@ -505,14 +505,14 @@ test("review must-fix: the Models header line and level tags follow the re-read 
   const ls = openingLevelSource(served, locked)!;
   assert.deepEqual([ls.own, ls.shared.sort(), ls.readAtMs], [[], ["ceiling", "floor", "turning point"], locked.shown!.readAtMs]);
   assert.equal(ls.openingLine, openingSourceLine(locked));
-  assert.equal(modelLevelTagFor("callWall", served), "CEILING · model's own count");
+  assert.equal(modelLevelTagFor("callWall", served), "CALL WALL · model's own count");
   assert.equal(modelLevelTagFor("callWall", ls), "CEILING");
   assert.equal(modelLevelTagFor("putWall", ls), "FLOOR");
   assert.equal(modelLevelIsOwn("putWall", ls), false);
   // A wall the re-read did not read stays the model's own and keeps its tag.
   const ls2 = openingLevelSource(served, noFloor)!;
   assert.deepEqual(ls2.own, ["floor"]);
-  assert.equal(modelLevelTagFor("putWall", ls2), "FLOOR · model's own count");
+  assert.equal(modelLevelTagFor("putWall", ls2), "PUT WALL · model's own count");
   assert.equal(openingLevelSource(served, view([], 9 * 60)), null);
   assert.equal(openingLevelSource(null, locked)!.view, "today");
   // The panel uses it: the header line, the tags and the lead banner's read time.

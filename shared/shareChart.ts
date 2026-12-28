@@ -21,6 +21,7 @@ import { addDays, etClock, etDate, isTradingDay, sessionCloseMs, sessionOpenMs }
 import { sessionsBetween, type Route } from "./modelFractal";
 import { niceScale } from "./modelChartLayout";
 import { fullDate } from "./fullDate";
+import { levelCalcName } from "./levelPlainName";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -100,11 +101,11 @@ export interface ShareChart {
 export const ROUTE_NAME: Record<Route["kind"], string> = { bull: "Upper path", base: "Base path", bear: "Lower path" };
 export const ROUTE_NOTE = "Paths through model levels, not forecasts.";
 
-/** The plain label of a level at the right edge: "Call wall 7,150". */
+/** The plain label of a level at the right edge: "Calming above 7,150". */
 export const levelLabel = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
 /** An older candle's extreme past the drawn range, marked at the frame: "low 7,190 on Dec 7, 2026". */
 export const clipTag = (side: "low" | "high", c: { price: number; iso: string }) => `${side} ${px(c.price)} on ${fullDate(c.iso)}`;
-/** An off-scale level's tag at the plot's edge: "Put wall 7,350 ↓". */
+/** An off-scale level's tag at the plot's edge: "Swing below 7,350 ↓". */
 export const edgeTag = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
 /** A band's edge labels at the end: "90% 7,250" and "90% 6,880". */
 export const bandLabels = (b: { coverage: number; lo: number; hi: number }) => [`${Math.round(b.coverage * 100)}% ${px(b.hi)}`, `${Math.round(b.coverage * 100)}% ${px(b.lo)}`];
@@ -377,9 +378,11 @@ export const ladderLine = (word: "Ladder up" | "Ladder down", prices: readonly n
 
 // ── The scale's pills (third review of #382) ───────────────────────────────
 
+/** The plan's level above and below, under any of their names (shared/levelPlainName.ts). */
+const PLAN_WALLS = new Set((["net-calming-above", "net-calming-below", "call-side-above", "put-side-below"] as const).map(levelCalcName));
 /** How telling a level is on the scale: the hold line, ceiling and floor, then the levels the step cards name, the walls, max pain. */
 export function levelRank(l: ShareLevel): number {
-  return l.tone === "hold" ? 0 : l.style === "solid" && /^(Ceiling|Floor)$/.test(l.name) ? 1 : l.card ? 1.5 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : l.style === "solid" ? 4 : 5;
+  return l.tone === "hold" ? 0 : l.style === "solid" && PLAN_WALLS.has(l.name) ? 1 : l.card ? 1.5 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : l.style === "solid" ? 4 : 5;
 }
 /** A key level (hold line, ceiling, floor, walls, max pain): named on its own pill, never folded into another key level. */
 export const isKeyLevel = (l: ShareLevel) => { const r = levelRank(l); return r !== 1.5 && r <= 3; };
@@ -453,6 +456,6 @@ export function shortLevelNames(name: string): string[] {
   const cap = (s: string) => (/^[a-z]/.test(name) ? s.charAt(0).toLowerCase() + s.slice(1) : s.charAt(0).toUpperCase() + s.slice(1));
   const short = cap(bare.replace(/^prior-day (high|low)$/i, "prior $1").replace(/^shelf below$/i, "shelf").replace(/^hold line$/i, "hold")
     .replace(/^second pin$/i, "pin 2").replace(/^volatility flip$/i, "vol flip"));
-  const least = cap(short.replace(/^(day|week|month) pivot$/i, "pivot").replace(/^max pain$/i, "pain"));
+  const least = cap(short.replace(/^(day|week|month) pivot$/i, "pivot").replace(/^(expiry )?max pain$/i, "$1pain"));
   return [name, short, least];
 }

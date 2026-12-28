@@ -109,7 +109,7 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   assert.match(src("client/src/components/heatseeker/HeatLiveCards.tsx"), /<OdteForward \/>/);
   // Moved, not deleted: sentences that used to be on the main surface are in the Details text.
   for (const s of [
-    "The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days",
+    "The dealer gamma structure panel on Signals and the turning point on the Models pivot chart (its ${levelSetLabel(\"month45\")}) use every expiry out to 45 days",
     "Dealer-positioning assumption (Schwab has no open/close or customer-type data)",
     "Tap any strike to open the contract chart. Hover GEX cells for call/put split.",
     "weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.",

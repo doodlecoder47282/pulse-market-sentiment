@@ -121,7 +121,7 @@
      "kind": "putWall",
      "name": "Floor",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {
@@ -382,7 +382,7 @@
      "kind": "putWall",
      "name": "Floor",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {
@@ -664,7 +664,7 @@
      "kind": "putWall",
      "name": "Floor",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {
@@ -873,7 +873,7 @@
      "kind": "pivot:week:p",
      "name": "Week pivot",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {
@@ -1134,7 +1134,7 @@
      "kind": "pivot:week:p",
      "name": "Week pivot",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {
@@ -1395,7 +1395,7 @@
      "kind": "pivot:week:p",
      "name": "Week pivot",
      "also": [
-      "Magnet"
+      "Strongest pin"
      ]
     },
     {

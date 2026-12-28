@@ -5,6 +5,7 @@
 // sheet is drawn in CI. Made up for layout; labelled sample by the sheet. Built with the same words as the live
 // loop (shared/levelAlertWords.ts), so the sample can never word an alert differently from a real one.
 
+import { levelCalcName } from "../shared/levelPlainName";
 import { etDate, etWallToEpochMs, isTradingDay, prevTradingDay, sessionCloseMs } from "../shared/exchangeCalendar";
 import { alertBody, alertTitle, defaultAlertRules, type AlertEventFact, type LevelAlertRow } from "../shared/levelAlertWords";
 import { APNS_ENV_NAMES } from "./apns";
@@ -34,13 +35,13 @@ export function sampleLevelAlerts(nowMs: number = Date.now()): { session: string
     push: status === "sent" ? notSetUp : { delivery: "held", line: "Held back, so not pushed." }, source,
   });
   const rows: LevelAlertRow[] = [
-    row("sent", null, at(13, 14), 6943.85, ev("CROSSED", "up", true, "turningPoint", "Turning point", 6940)),
-    row("held", "already_sent_this_session", at(12, 31), 6936.2, ev("CROSSED", "down", false, "turningPoint", "Turning point", 6940)),
-    row("held", "not_moved_away", at(11, 52), 6984.1, ev("REACHED", "up", false, "ceiling", "Ceiling", 6985)),
-    row("sent", null, at(10, 42), 6934.4, ev("CROSSED", "down", false, "turningPoint", "Turning point", 6940)),
-    row("held", "returned_inside_hold", at(10, 18), 6941.5, ev("CROSSED", "down", false, "turningPoint", "Turning point", 6940)),
-    row("held", "not_picked", at(10, 5), 6950.4, ev("REACHED", "down", false, "magnet", "Magnet", 6950)),
-    row("sent", null, at(9, 47), 6984.6, ev("REACHED", "up", false, "ceiling", "Ceiling", 6985)),
+    row("sent", null, at(13, 14), 6943.85, ev("CROSSED", "up", true, "turningPoint", levelCalcName("net-zero"), 6940)),
+    row("held", "already_sent_this_session", at(12, 31), 6936.2, ev("CROSSED", "down", false, "turningPoint", levelCalcName("net-zero"), 6940)),
+    row("held", "not_moved_away", at(11, 52), 6984.1, ev("REACHED", "up", false, "ceiling", levelCalcName("net-calming-above"), 6985)),
+    row("sent", null, at(10, 42), 6934.4, ev("CROSSED", "down", false, "turningPoint", levelCalcName("net-zero"), 6940)),
+    row("held", "returned_inside_hold", at(10, 18), 6941.5, ev("CROSSED", "down", false, "turningPoint", levelCalcName("net-zero"), 6940)),
+    row("held", "not_picked", at(10, 5), 6950.4, ev("REACHED", "down", false, "magnet", levelCalcName("pin-near-price"), 6950)),
+    row("sent", null, at(9, 47), 6984.6, ev("REACHED", "up", false, "ceiling", levelCalcName("net-calming-above"), 6985)),
   ];
   return { session, rows, rules: defaultAlertRules(), push: { configured: false, missing: [...APNS_ENV_NAMES], invalid: [], devices: 0 } };
 }

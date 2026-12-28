@@ -8,6 +8,7 @@
 // Nothing here is a forecast or an instruction. A case lists levels in the order price would meet them and
 // names the first level on the other side. No odds are attached because none are measured.
 
+import { levelCalcWord } from "./levelPlainName";
 import { etClock, REGULAR_OPEN_MIN, nextTradingDay, sessionCloseMinutes, isTradingDay } from "./exchangeCalendar";
 
 export interface DayBar { date: string; open: number; high: number; low: number; close: number }
@@ -367,5 +368,5 @@ export function boardScopeLine(optionsState: "ok" | "stale" | "unavailable"): st
   const rest = "are chart levels only: from past daily bars and today's session (ES and NQ: only their quote's previous close and the day's open, high and low; VIX has no pivots). A ticker's own option levels are on the Chart tab, so its next level there can be nearer than the one shown here.";
   return optionsState === "unavailable"
     ? `No row includes option levels just now (they could not be read for SPX, the only row that carries them). All rows ${rest}`
-    : `Only the SPX row includes option levels (pin level, ceiling, floor, turning point, and the top and bottom of the priced move). The other rows ${rest}`;
+    : `Only the SPX row includes option levels (${levelCalcWord("pin-near-price")}, ceiling, floor, turning point, and the top and bottom of the priced move). The other rows ${rest}`;
 }

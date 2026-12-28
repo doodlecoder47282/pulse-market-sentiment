@@ -8,7 +8,7 @@
 // A fact about where the price is, never an instruction. The hedged sentence under it is the level's own
 // definition line (shared/modelLevelWords.ts).
 
-import { MODEL_LEVEL_WORDS, modelLevelTag } from "./modelLevelWords";
+import { modelLevelMeans, modelLevelTag, type LevelSourceLike } from "./modelLevelWords";
 import { chartPoints, chartPrice, fullDate } from "./modelChartWords";
 import { etTime } from "./etTime";
 import { etDate } from "./exchangeCalendar";
@@ -54,7 +54,7 @@ export interface ModelLead {
 }
 
 /** The nearest level to the price and the next one on the other side. */
-export function modelLead(price: number | null | undefined, levels: readonly LeadLevelIn[] | null | undefined, opts?: { skip?: readonly string[]; onFraction?: number }): ModelLead {
+export function modelLead(price: number | null | undefined, levels: readonly LeadLevelIn[] | null | undefined, opts?: { skip?: readonly string[]; onFraction?: number; /** The view's level source, so a ceiling is named by its calculation. */ source?: LevelSourceLike | null }): ModelLead {
   const none: ModelLead = { state: "none", price: fin(price) ? price : null, nearest: null, onIt: false, other: null, above: null, below: null };
   if (!fin(price) || !(price > 0)) return none;
   const px: number = price;
@@ -67,7 +67,7 @@ export function modelLead(price: number | null | undefined, levels: readonly Lea
     .map(({ l, i }) => {
       const d = l.price - px, distance = Math.abs(d);
       const side: LeadLevel["side"] = distance <= onBand ? "on" : d > 0 ? "above" : "below";
-      return { kind: l.kind, name: modelLevelTag(l.kind), price: l.price, side, distance, pct: (distance / px) * 100, i };
+      return { kind: l.kind, name: modelLevelTag(l.kind, opts?.source), price: l.price, side, distance, pct: (distance / px) * 100, i };
     })
     .sort((a, b) => a.distance - b.distance || rank(a.kind) - rank(b.kind) || a.i - b.i);
   if (all.length === 0) return none;
@@ -115,7 +115,7 @@ export interface LeadWords {
 }
 
 /** The banner's words. Sharp and hedged; a statement of where the price is, never an instruction. */
-export function leadWords(l: ModelLead): LeadWords {
+export function leadWords(l: ModelLead, source?: LevelSourceLike | null): LeadWords {
   if (l.state !== "ok" || !l.nearest) {
     return { lead: "", nearest: null, others: [], gap: null, text: "No levels read for this view.", means: null };
   }
@@ -132,7 +132,7 @@ export function leadWords(l: ModelLead): LeadWords {
     ...others.map((o) => `${sentenceName(o.name)} ${o.price} ${o.tail}.`),
     ...(gap ? [gap] : []),
   ].join(" ");
-  return { lead, nearest: { kind: n.kind, name: n.name, price: chartPrice(n.price) }, others, gap, text, means: MODEL_LEVEL_WORDS[n.kind]?.means ?? null };
+  return { lead, nearest: { kind: n.kind, name: n.name, price: chartPrice(n.price) }, others, gap, text, means: modelLevelMeans(n.kind, source) };
 }
 
 export interface LeadStatusIn {
@@ -144,6 +144,8 @@ export interface LeadStatusIn {
   chainStale?: boolean | null;
   /** When the levels were read (epoch ms). */
   levelsAtMs: number | null | undefined;
+  /** When the view's own chain was read: the time of a level the model counted itself. */
+  chainAtMs?: number | null;
   /** When the price in the banner was read (epoch ms), and whether it is the page's live tape or the model's own read. */
   priceAtMs: number | null | undefined;
   priceFrom: "tape" | "model";

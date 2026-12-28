@@ -25,7 +25,6 @@
 // millionth of the peak) would show as a failed check with nothing wrong. Rare, and not handled.
 // Checked: ceiling, floor, pin level and turning point. Not checked: pockets, shelves, the priced range and
 // the with-volume levels.
-
 export interface CheckContract {
   strike: number;
   side: "C" | "P";
@@ -321,7 +320,7 @@ export interface ServedLevels {
 }
 
 export interface LevelCheckRow {
-  name: "ceiling" | "floor" | "pin level" | "turning point";
+  name: string;
   served: number | null;
   checked: number | null;
   match: boolean;
@@ -345,12 +344,13 @@ export const CHECK_EXPOSURE_TOL = 0.005;
 /** The turning point is served to the whole point; within this many points the two agree. */
 export const CHECK_TURNING_TOL_PTS = 1;
 
-export const LEVEL_CHECK_BASIS =
-  "The ceiling, floor, pin level and turning point above are worked out a second time by separate code and the two answers are compared. Agreement means the two calculations agree on the arithmetic. It does not check what they share: Schwab's bid, ask, open interest, volume and volatility for each contract, the index price, which expiry is used, the time left to settlement, how many contracts each one counts for, and the rate and dividend yield. The rules for choosing each level are the same in both by design. Not checked: pockets, shelves, the priced range and the with-volume levels. It does not test the method's assumptions (dealers long every call and short every put), and it says nothing about whether a level will hold.";
+export const levelCheckBasis = (pinName = "pin"): string =>
+  `The ceiling, floor, ${pinName} and turning point above are worked out a second time by separate code and the two answers are compared. Agreement means the two calculations agree on the arithmetic. It does not check what they share: Schwab's bid, ask, open interest, volume and volatility for each contract, the index price, which expiry is used, the time left to settlement, how many contracts each one counts for, and the rate and dividend yield. The rules for choosing each level are the same in both by design. Not checked: pockets, shelves, the priced range and the with-volume levels. It does not test the method's assumptions (dealers long every call and short every put), and it says nothing about whether a level will hold.`;
 
 const lvl = (n: number | null) => (n == null ? "none" : n.toLocaleString("en-US", { maximumFractionDigits: 0 }));
 
-export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelCheck {
+/** `pinName` is the map's pin in the desk's words: the caller passes it from the one naming table, since this file imports nothing. */
+export function compareLevels(served: ServedLevels, re: LevelRecheck, pinName = "pin"): LevelCheck {
   // A near tie: the strike shown is not the one the check picked, but it qualifies for that level under the
   // check's own rules and its exposure, in the check's own numbers, is within a tenth of a percent of the
   // pick's. Which is "largest" then turns on the last decimal place. A strike that does not qualify (wrong
@@ -373,7 +373,7 @@ export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelChec
   const rows: LevelCheckRow[] = [
     strikeRow("ceiling", served.ceiling, re.ceiling, re.ties?.ceiling ?? []),
     strikeRow("floor", served.floor, re.floor, re.ties?.floor ?? []),
-    strikeRow("pin level", served.pin, re.pin, re.ties?.pin ?? []),
+    strikeRow(pinName, served.pin, re.pin, re.ties?.pin ?? []),
     turningRow(),
   ];
   const worst = re.worstStrike;
@@ -384,7 +384,7 @@ export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelChec
   const volPts = re.turningPoint != null && re.turningPointSameVol != null ? Math.abs(re.turningPoint - re.turningPointSameVol) : null;
   let sentence: string;
   if (state === "match") {
-    sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts gives the same ceiling, floor, pin level and turning point.`;
+    sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts gives the same ceiling, floor, ${pinName} and turning point.`;
     if (ties.length) {
       sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts agrees, with a near tie on the ${ties.map((x) => `${x.name} (${lvl(x.served)} shown; ${lvl(x.checked)} is as large to within a tenth of a percent)`).join(" and the ")}.`;
     }
@@ -393,7 +393,7 @@ export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelChec
     if (!exposuresAgree && worst) parts.push(`the exposure at ${lvl(worst.strike)} differs by ${worst.sharePct.toFixed(1)}% of the largest on the map`);
     sentence = `Check failed: the second calculation does not agree (${parts.join("; ")}). The levels shown may be wrong.`;
   }
-  return { state, rows, contracts: re.priced, worstStrike: worst, turningPointVolChoicePts: volPts, sentence, basis: LEVEL_CHECK_BASIS };
+  return { state, rows, contracts: re.priced, worstStrike: worst, turningPointVolChoicePts: volPts, sentence, basis: levelCheckBasis(pinName) };
 }
 
 /** The card's line: the check's own sentence, or a plain statement that these levels were not checked. */

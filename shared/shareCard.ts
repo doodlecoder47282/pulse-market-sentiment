@@ -7,7 +7,8 @@
 // say what the card it came from says: the same figures, the read time, and the settings behind them.
 // Every picture carries its read time and its limits; a stale read says so in the header.
 
-import { tickerHeatView, heatMoney, type HeatIn } from "./tickerHeatmap";
+import { LEVEL_SETS, levelCalcName } from "./levelPlainName";
+import { tickerHeatView, heatMoney, type HeatIn, MAP_LEVEL_WORDS } from "./tickerHeatmap";
 import { UNUSUAL_MULTIPLE } from "./volumeAreas";
 import { fullDate, fullDates } from "./fullDate";
 
@@ -47,7 +48,7 @@ export const SHARE_MAX_ROWS = 60;
 export const SHARE_MAX_COLS = 8;
 
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const TAG_TONE: Record<string, ShareTone> = { ceiling: "up", floor: "down", "turning point": "warn" };
+const TAG_TONE: Record<string, ShareTone> = { [MAP_LEVEL_WORDS.up]: "up", [MAP_LEVEL_WORDS.down]: "down", [MAP_LEVEL_WORDS.turn]: "warn" };
 
 export interface GammaShareIn extends HeatIn {
   /** "Dec 4, 4:00 PM ET": when the option chain was read. */
@@ -119,7 +120,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   const notes = [
     "Each figure is the net dollars dealers would have to hedge for a 1% move in the stock, at that strike and expiration. Total is the row across the expirations shown.",
     `Settings: open interest only (today's trading is not in it), expirations out to ${h.dteMax} days. The model assumes dealers are long the calls and short the puts; who holds each contract is not known, and where that is wrong the colours are wrong with it.`,
-    "Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below it with the most negative total. Turning point: the price nearest the current one where the model's total changes sign. All three are counted over every expiration read, which can be more than the ones shown.",
+    `${levelCalcName("map-calming-above")}: the strike at or above the price with the largest positive total. ${levelCalcName("map-swing-below")}: the strike at or below it with the most negative total, the opposite kind of level to a floor. ${levelCalcName("net-zero")}: the price nearest the current one where the model's total changes sign. All three are the ${LEVEL_SETS.exposureMap.label}: ${LEVEL_SETS.exposureMap.rule}, which can be more than the ones shown.`,
     "This is a map of positioning. It is not a forecast, and it has no record of its own yet.",
   ];
   if (out.strikes > 0 || out.expiries > 0) notes.push(`Not shown: ${out.strikes} strike${out.strikes === 1 ? "" : "s"} further from the price and ${out.expiries} later expiration${out.expiries === 1 ? "" : "s"}.`);
@@ -137,9 +138,9 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
     subtitle: `Option chain read ${h.readLabel || "at a time the feed did not give"}`,
     warning: h.lastSession ? "From the last session: the market is closed" : h.stale ? "This read is old: the chain has not refreshed" : null,
     facts: [
-      { label: "Ceiling", value: level(lv.callWall), tone: "up" },
-      { label: "Floor", value: level(lv.putWall), tone: "down" },
-      { label: "Turning point", value: level(lv.gammaFlip), tone: "warn" },
+      { label: levelCalcName("map-calming-above"), value: level(lv.callWall), tone: "up" },
+      { label: levelCalcName("map-swing-below"), value: level(lv.putWall), tone: "down" },
+      { label: levelCalcName("net-zero"), value: level(lv.gammaFlip), tone: "warn" },
       { label: "Largest strike", value: view.largest ? `${px(view.largest.strike)}  ${heatMoney(view.largest.total)}` : "none", tone: "plain" },
     ],
     head: [

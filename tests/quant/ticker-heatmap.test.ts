@@ -31,12 +31,12 @@ test("trimming keeps the rows nearest the price and says how many were left out"
   assert.equal(v.rows.find((r) => r.strike === 100)!.total, 653_000);
 });
 
-test("a ceiling or floor is marked only on its own strike; the turning point on the nearest row inside the rows shown", () => {
+test("a calming-above or swing-below level is marked only on its own strike; the turning point on the nearest row inside the rows shown", () => {
   const v = tickerHeatView(base, 36, 6);
-  assert.deepEqual(v.marks, { "100": ["ceiling"], "110": ["turning point"], "80": ["floor"] });
+  assert.deepEqual(v.marks, { "100": ["calming above"], "110": ["turning point"], "80": ["swing below"] });
   const trimmed = tickerHeatView(base, 3, 3);
   assert.deepEqual(trimmed.rows.map((r) => r.strike), [95, 93, 90]);
-  assert.deepEqual(trimmed.marks, {}, "ceiling 100, turning point 109.92 and floor 80 are all outside 95 to 90");
+  assert.deepEqual(trimmed.marks, {}, "calming above 100, turning point 109.92 and swing below 80 are all outside 95 to 90");
   // A wall whose strike is not a row (its open interest sits in expiries that are not shown) is not moved to a neighbour.
   const offRow = tickerHeatView({ ...base, levels: { callWall: 105, putWall: 91, gammaFlip: 93.4 } });
   assert.deepEqual(offRow.marks, { "93": ["turning point"] }, "105 holds only a zero so it is not a row; 91 is not a strike here");
@@ -67,7 +67,7 @@ test("the card says what the colours assume, marks the price, and claims no fore
   assert.match(c, /not a forecast, and it has no record of its own yet/);
   assert.match(c, /data-testid="ticker-heatmap-price-row"/);
   assert.match(c, /\/api\/heatmap\/thermal\?symbol=\$\{encodeURIComponent\(symbol\)\}&greek=gex&dte=\$\{MAP_DTE\}/);
-  assert.match(c, /const MAP_DTE = 45;/, "the days asked for are one constant, so the shared picture states the same number");
+  assert.match(c, /const MAP_DTE = EXPOSURE_MAP_DTE;/, "the days asked for are one constant, so the shared picture states the same number");
   assert.match(c, /Open interest only; today's trading is not in these figures\./);
   assert.ok(!/accelerat|dampen|bullish|bearish|smart money|institution/i.test(c), "no claim about what the positioning will do or who holds it");
 });
@@ -87,25 +87,25 @@ test("expiry headers are full dates, and the grid opens on the price row once pe
 });
 
 // ── The one level that matters most now (owner review, Dec 20, 2026, R-C17) ────────────────────────────────────
-test("key level: the nearest of ceiling, floor and turning point; only equal distances go to the largest strike, then the turning point", async () => {
+test("key level: the nearest of calming above, swing below and turning point; only equal distances go to the largest strike, then the turning point", async () => {
   const { keyLevel } = await import("../../shared/tickerHeatmap");
   const { hasBannedWord } = await import("../../shared/activeFlow");
   const near = keyLevel({ spot: 124, levels: { callWall: 130, putWall: 120, gammaFlip: 123 } })!;
   assert.deepEqual([near.name, near.price, near.side], ["turning point", 123, "below"]);
   assert.equal(near.chip, "Nearest level: turning point 123, 0.8% below");
-  assert.match(near.why, /nearest of the ceiling, floor and turning point/);
+  assert.match(near.why, /nearest of the calming above, swing below and turning point/);
   // Clear winner by distance even when another strike is the largest.
-  assert.equal(keyLevel({ spot: 124, levels: { callWall: 125, putWall: 110, gammaFlip: 140 }, largestStrike: 110 })!.name, "ceiling");
+  assert.equal(keyLevel({ spot: 124, levels: { callWall: 125, putWall: 110, gammaFlip: 140 }, largestStrike: 110 })!.name, "calming above");
   // Always the nearest, however close the next one is and whichever strike is the largest (review of PR #389).
   assert.equal(keyLevel({ spot: 600, levels: { callWall: 603, putWall: 590, gammaFlip: 600.5 }, largestStrike: 603 })!.name, "turning point");
-  assert.equal(keyLevel({ spot: 100, levels: { callWall: 100.9, putWall: 99.2, gammaFlip: 101 } })!.name, "floor");
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: 100.9, putWall: 99.2, gammaFlip: 101 } })!.name, "swing below");
   // Exactly as far away: the largest strike, then the turning point.
   const tie = { callWall: 101, putWall: 90, gammaFlip: 101 };
   assert.equal(keyLevel({ spot: 100, levels: tie, largestStrike: 101 })!.price, 101);
   assert.equal(keyLevel({ spot: 100, levels: tie })!.name, "turning point");
   assert.match(keyLevel({ spot: 100, levels: tie })!.why, /2 are equally near/);
   // Missing levels: the ones read are used; none read gives no mark, never a made-up one.
-  assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: 95, gammaFlip: null } })!.name, "floor");
+  assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: 95, gammaFlip: null } })!.name, "swing below");
   assert.equal(keyLevel({ spot: 100, levels: { callWall: null, putWall: null, gammaFlip: null } }), null);
   assert.equal(keyLevel({ spot: 0, levels: { callWall: 1, putWall: 1, gammaFlip: 1 } }), null);
   assert.equal(keyLevel({ spot: 100, levels: { callWall: 100, putWall: 90, gammaFlip: 120 } })!.side, "at");

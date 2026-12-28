@@ -13,6 +13,9 @@
  * Plain-English first: every number explained inline, no jargon required.
  */
 
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
+import { asOfToMs } from "@shared/asOfTime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { spreadLabels } from "@shared/labelStack";
 import { useQuery } from "@tanstack/react-query";
@@ -151,7 +154,7 @@ function pathIcon(k: PathKey) {
  * a fixed right gutter cannot accommodate every label at narrow widths. */
 function MagnetLegend({ magnets }: { magnets: LevelMagnet[] }) {
   return (
-    <ul aria-label="Chart level magnets" data-testid="playbook-magnet-legend"
+    <ul aria-label="Levels on the chart" data-testid="playbook-magnet-legend"
       className="flex min-w-0 flex-wrap gap-2 text-xs">
       {magnets.map(m => (
         <li key={`${m.kind}-${m.level}`}
@@ -573,6 +576,7 @@ export default function DailyPlaybookChart({ symbol = "SPY" }: Props) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+        <LevelSetChip set="month45" from="SPY" note={EXPIRY_PAIN_NOTE} takenAtMs={asOfToMs(inputs.find((x) => x.key === "callWall")?.asOf ?? null)} testId="playbook-set-chip" />
         <MagnetLegend magnets={magnets} />
 
         {/* Drift overlay notes */}

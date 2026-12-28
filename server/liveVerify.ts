@@ -73,7 +73,7 @@ export const REACH_ROUTES: Array<{ id: string; panel: string; path: string }> = 
   { id: "route.odteMap", panel: "Signals", path: "/api/odte/map?symbol=$SPX" },
   { id: "route.heatseeker", panel: "Heatseeker", path: "/api/heatseeker?symbol=$SPX" },
   { id: "route.killbox", panel: "Killbox", path: "/api/killbox/forward?symbol=$SPX&dte=30" },
-  { id: "route.thermal", panel: "Heatseeker", path: "/api/heatmap/thermal?symbol=$SPX&dte=60&greek=gex" },
+  { id: "route.thermal", panel: "Heatseeker", path: "/api/heatmap/thermal?symbol=$SPX&dte=45&greek=gex" },
   { id: "route.chainAudit", panel: "Trade Desk", path: "/api/chain-audit?symbol=$SPX&dte=60" },
   { id: "route.exposures", panel: "Exposure", path: "/api/exposures?symbol=SPY" },
   { id: "route.regimeHeadline", panel: "Regime", path: "/api/regime/headline" },

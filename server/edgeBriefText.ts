@@ -88,7 +88,7 @@ export function isDescriptiveSentence(sentence: string): boolean {
  * ("SELL PREMIUM", "ACCUMULATE", "GO LONG") becomes VERDICT_REMOVED.
  */
 const VERDICT_WORDS = new Set([
-  "iv", "rv", "above", "below", "near", "zero-gamma", "gamma", "positive", "negative", "flat", "clv",
+  "iv", "rv", "above", "below", "near", "zero-gamma", "the", "turning", "point", "gamma", "positive", "negative", "flat", "clv",
   "insufficient", "sample", "data", "only", "risk-on", "risk-off", "clean", "mixed", "regime", "suspicious",
   "rally", "stagflation-flavor", "balanced", "macro", "snapshot", "unusual", "tape", "baseline", "mild",
   "in-sample", "weak", "broad", "partial", "bull", "bear", "agreement", "elevated", "low", "high", "normal",

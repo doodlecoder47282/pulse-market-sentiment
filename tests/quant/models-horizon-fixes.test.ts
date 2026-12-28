@@ -19,15 +19,15 @@ import { envelopeTag, horizonHead } from "../../shared/modelFractal";
 const TARGET = /\btargets?\b/i;
 
 test("no level is named a target: the chart's tags, their meanings, the derivation, the rail and the record", () => {
-  assert.equal(modelLevelTag("upsidePivot"), "ABOVE CEILING");
-  assert.equal(modelLevelTag("downsidePivot"), "BELOW FLOOR");
-  assert.equal(rungName("upsidePivot"), "Above ceiling");
-  assert.equal(rungName("downsidePivot"), "Below floor");
+  assert.equal(modelLevelTag("upsidePivot"), "SECOND LEVEL ABOVE");
+  assert.equal(modelLevelTag("downsidePivot"), "SECOND LEVEL BELOW");
+  assert.equal(rungName("upsidePivot"), "Second level above");
+  assert.equal(rungName("downsidePivot"), "Second level below");
   for (const [k, w] of Object.entries(MODEL_LEVEL_WORDS)) { assert.ok(!TARGET.test(w.tag), `${k} tag ${w.tag}`); assert.ok(!TARGET.test(w.means), `${k}: ${w.means}`); }
   for (const d of DERIVATIONS) for (const s of [...d.names, d.rule, d.inputs, d.handSet ?? ""]) assert.ok(!TARGET.test(s), `${d.id}: ${s}`);
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.ok(!/UPSIDE TARGET|DOWNSIDE TARGET/.test(panel), "the rail and the strip under the chart");
-  assert.ok(panel.includes('<RailRow label="ABOVE CEILING"') && panel.includes('<RailRow label="BELOW FLOOR"'));
+  assert.ok(panel.includes('<RailRow label={modelLevelTag("upsidePivot")}') && panel.includes('<RailRow label={modelLevelTag("downsidePivot")}'));
   const bt = readFileSync(new URL("../../client/src/components/BacktestOverlay.tsx", import.meta.url), "utf8");
   assert.ok(!/"(Upside|Downside) target"/.test(bt));
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
@@ -121,8 +121,9 @@ test("a hold line outside the ceiling and floor is labelled as read, not moved (
 });
 
 test("each horizon card on a Workspace board has its own description (review of #382)", async () => {
-  const src = readFileSync(new URL("../../shared/workspacePanels.ts", import.meta.url), "utf8");
-  const descs = [...src.matchAll(/P\("(models-(?:today|month|quarter)-[a-z]+)",.*?"([^"]+)"\),/g)].map((m) => ({ id: m[1], d: m[2] }));
+  // The registry itself, not its text: a description that takes level names from the one table is read as it is drawn.
+  const { PANELS } = await import("../../shared/workspacePanels");
+  const descs = PANELS.filter((x) => /^models-(?:today|month|quarter)-[a-z]+$/.test(x.key)).map((x) => ({ id: x.key, d: x.blurb }));
   assert.equal(descs.length, 21);
   assert.equal(new Set(descs.map((x) => x.d)).size, 21, "no two horizon cards share a description");
   for (const x of descs) assert.ok(x.d.length <= 62, `${x.id}: ${x.d}`);
@@ -162,7 +163,7 @@ test("the Game plan's level tiles carry the share card's colours, sit beside the
   const { etWallToEpochMs } = await import("../../shared/exchangeCalendar");
   const now = etWallToEpochMs("2026-12-14", 10 * 60 + 30);
   const wi = fixtureInputs("weekly", now);
-  wi.model = { ...wi.model!, today: { ceiling: 7350, floor: 7321, hold: 7318, asOfMs: now - 60_000 } };
+  wi.model = { ...wi.model!, today: { ceiling: 7350, floor: 7321, hold: 7318, asOfMs: now - 60_000, from: "the Signals map of today's expiry" } };
   const w = buildGamePlan(wi);
   const f = gamePlanFace(w);
   assert.deepEqual(f.tiles.map((t) => t.tone), ["hold", "call", "put"]);
@@ -176,7 +177,7 @@ test("the Game plan's level tiles carry the share card's colours, sit beside the
   di.model = { ...di.model!, today: { ceiling: 1, floor: 1, hold: 1, asOfMs: now } };
   assert.ok(gamePlanFace(buildGamePlan(di)).tiles.every((t) => !/0DTE/.test(t.note ?? "")));
   assert.equal(levelSetWord("the 0DTE opening re-read (locked at 10:00 AM ET)"), "re-read");
-  assert.equal(levelSetWord("the Signals map of today's expiry"), "live map");
+  assert.equal(levelSetWord("the Signals map of today's expiry"), null, "the set chip beside the tiles says it");
   // The server reads the 0DTE levels for the longer views (server/gamePlan.ts todayLevels).
   const src = (await import("node:fs")).readFileSync(new URL("../../server/gamePlan.ts", import.meta.url), "utf8");
   assert.match(src, /today: view === "daily" \? null : await todayLevels\(mr\.data\?\.horizons\?\.daily \?\? null, opening\)/);

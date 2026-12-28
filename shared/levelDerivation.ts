@@ -8,6 +8,7 @@
 // change there changes the words here. The read time and the record (where one is kept) are added by the
 // panel from the live replies. Pure.
 
+import { levelCalcTag } from "./levelPlainName";
 import {
   CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, MODEL_DTE_MAX, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP,
   STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
@@ -16,6 +17,11 @@ import { AREAS_RULES_VERSION, CLEAR_PCT, JOIN_SHARE, MAX_AREA_PCT, MIN_OTHER_SES
 import { AT_PRICE_SHARE, MIDDLE_HALF_Z, ROUTE_MAX_STOPS, ROUTE_MIN_GAP_SHARE } from "./modelFractal";
 import { QUARTERLY_MEAN_REVERSION_DAMP, RESIDUAL_SESSION_FACTOR } from "./horizonExpectedMove";
 import { LEVEL_RECORD_RULES } from "./levelRecord";
+import { levelCalcWord } from "./levelPlainName";
+
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 
 export type DerivationSource = "chain" | "daily" | "areas" | "terms" | "none";
 export type DerivationRecord = "levels" | "options" | "areas" | null;
@@ -42,53 +48,53 @@ const SIGMA = `"Sigma" here is the VIX turned into an at-the-money volatility an
 
 export const DERIVATIONS: Derivation[] = [
   {
-    id: "ceiling-floor", names: ["CEILING", "FLOOR"], group: "option levels",
+    id: "ceiling-floor", names: (["net-calming-above", "net-calming-below", "call-side-above", "put-side-below"] as const).map(levelCalcTag), group: "option levels",
     inputs: `Today and Week on SPX: the Signals card's option map for one expiry (the nearest, or the week's last). Month and 3 months, and any view where the Signals card names none: ${CHAIN}`,
     rule: `Signals map: the strike above the price where calls set against puts lean hardest against moves (ceiling), and the same below (floor), within 2% of the price. The model's own count (tagged "model's own count"): among strikes within ${pct(WALL_BAND_PCT)} of the price, the strike at or above the price with the largest call hedging figure, and at or below it with the largest put figure.`,
     handSet: `The ${pct(WALL_BAND_PCT)} strike window is hand-set.`,
     readFrom: "chain", record: "options", recordKeys: ["ceiling", "floor"],
   },
   {
-    id: "turning-point", names: ["TURNING POINT"], group: "option levels",
+    id: "turning-point", names: [levelCalcTag("net-zero")], group: "option levels",
     inputs: "Today and Week on SPX: the Signals card's map. Otherwise the model's own curve from the same chain.",
     rule: "The price at which the modelled dealer gamma of all the counted contracts, worked out again at each trial price, changes sign. Above it the model has hedging calming moves; below it, adding to them.",
     handSet: null, readFrom: "chain", record: "options", recordKeys: ["turning_point"],
   },
   {
-    id: "pins", names: ["STRONGEST PIN", "SECOND PIN"], group: "option levels",
+    id: "pins", names: [levelCalcTag("model-strongest-pin"), levelCalcTag("model-second-pin")], group: "option levels",
     inputs: CHAIN,
     rule: `Among strikes within ${pct(WALL_BAND_PCT)} of the price, the two with the largest positive net hedging figure (calls minus puts).`,
     handSet: `The ${pct(WALL_BAND_PCT)} window is hand-set.`, readFrom: "chain", record: null,
   },
   {
-    id: "fast-move", names: ["FAST-MOVE ZONE", "FASTER ABOVE"], group: "option levels",
+    id: "fast-move", names: [levelCalcTag("model-fast-move"), levelCalcTag("model-faster-above")], group: "option levels",
     inputs: CHAIN,
     rule: `Fast-move zone: the strike with the most negative net hedging figure within ${SEARCH_SIGMAS} sigma of the price. Faster above: walking up from the price, the first strike where the running sum of net hedging figures drops below zero, within ${SEARCH_SIGMAS} sigma. ${SIGMA}.`,
     handSet: `The ${SEARCH_SIGMAS}-sigma window and the VIX handling are hand-set.`, readFrom: "chain", record: null,
   },
   {
-    id: "past-walls", names: ["ABOVE CEILING", "BELOW FLOOR"], group: "option levels",
-    inputs: "The ceiling and floor above, and the model's volatility flip and time-decay flip from the same chain.",
-    rule: `Above ceiling: the volatility flip when it sits above the ceiling, else the ceiling times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, the ceiling times ${UPSIDE_TARGET_X.noFlip}. Below floor: the time-decay flip when it sits below the floor, else the floor times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
-    handSet: `The multipliers ${UPSIDE_TARGET_X.pastFlip}, ${UPSIDE_TARGET_X.noFlip}, ${DOWNSIDE_TARGET_X.pastFlip} and ${DOWNSIDE_TARGET_X.noFlip} are hand-set: these two levels are arithmetic on the ceiling and floor more than a reading of positioning.`,
+    id: "past-walls", names: [levelCalcTag("model-above-ceiling"), levelCalcTag("model-below-floor")], group: "option levels",
+    inputs: `The level above and the level below (ceiling and floor, or ${CALL_WALL} and ${PUT_WALL}), and the model's volatility flip and time-decay flip from the same chain.`,
+    rule: `Second level above: the volatility flip when it sits above the ceiling or ${CALL_WALL}, else that level times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, that level times ${UPSIDE_TARGET_X.noFlip}. Second level below: the time-decay flip when it sits below the floor or ${PUT_WALL}, else that level times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
+    handSet: `The multipliers ${UPSIDE_TARGET_X.pastFlip}, ${UPSIDE_TARGET_X.noFlip}, ${DOWNSIDE_TARGET_X.pastFlip} and ${DOWNSIDE_TARGET_X.noFlip} are hand-set: these two levels are arithmetic on the first level each way more than a reading of positioning.`,
     readFrom: "chain", record: null,
   },
   {
-    id: "max-pain", names: ["MAX PAIN"], group: "option levels",
+    id: "max-pain", names: [levelCalcTag("max-pain")], group: "option levels",
     inputs: `Open interest of every expiry up to ${win}.`,
     rule: "For each listed strike taken as the closing price, add up what every open option in the window would pay; the strike where that total is smallest. Only listed strikes are tested, so the answer is always a strike, never a price between two.",
     handSet: null, readFrom: "chain", record: null,
   },
   {
-    id: "dealer-map", names: ["VOLATILITY FLIP", "TOP LEVEL ABOVE", "SHELF BELOW", "FAR LEVEL ABOVE", "FAR LEVEL BELOW"], group: "option levels",
+    id: "dealer-map", names: [levelCalcTag("model-volatility-flip"), levelCalcTag("model-top-above"), levelCalcTag("model-shelf-below"), levelCalcTag("model-far-above"), levelCalcTag("model-far-below")], group: "option levels",
     inputs: CHAIN,
     rule: `Volatility flip: where the modelled sensitivity of hedging to volatility changes sign, shown within ${VANNA_FLIP_SIGMAS} sigma. Top level above: the strike above the price, within ${CHARM_TARGET_SIGMAS} sigma, with the largest positive net hedging figure (calls minus puts). Shelf below: the point under the price where the modelled gamma curve climbs fastest, within ${SEARCH_SIGMAS} sigma. Far levels: the strike between ${FAR_LEVEL_SIGMAS[0]} and ${FAR_LEVEL_SIGMAS[1]} sigma above or below with the largest net hedging figure by size, positive or negative (its absolute value).`,
     handSet: "Every sigma window here is hand-set.", readFrom: "chain", record: null,
   },
   {
     id: "stretch", names: ["STRETCH 1 UP", "STRETCH 2 UP", "STRETCH 1 DOWN", "STRETCH 2 DOWN"], group: "option levels",
-    inputs: "The ceiling and the floor.",
-    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance from floor to ceiling; none is listed when either is missing. Listed under the chart, not drawn as lines.`,
+    inputs: "The level above and the level below.",
+    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance between the level below and the level above; none is listed when either is missing. Listed under the chart, not drawn as lines.`,
     handSet: `${STRETCH_X.t1} and ${STRETCH_X.t2} are hand-set.`, readFrom: "chain", record: null,
   },
   {

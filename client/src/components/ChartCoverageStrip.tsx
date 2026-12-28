@@ -1,6 +1,7 @@
 // One strip under the ticker: which sections were read for it, which found nothing and which were not read, each chip
 // opening its reason (owner review, Dec 20, 2026, R-C11). It reads the replies the cards already asked for (the same
 // query keys), so it adds no request of its own.
+import { EXPOSURE_MAP_DTE } from "@shared/tickerHeatmap";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -19,7 +20,7 @@ export default function ChartCoverageStrip({ symbol }: { symbol: string }) {
   const s = encodeURIComponent(symbol);
   const opts = { staleTime: 2 * 60_000, retry: false } as const;
   const flow = useQuery<ActiveFlowResponse>({ queryKey: ["/api/active-flow", symbol], queryFn: get(`/api/active-flow?symbol=${s}`), ...opts });
-  const heat = useQuery<any>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", 45], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=45`), ...opts });
+  const heat = useQuery<any>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", EXPOSURE_MAP_DTE], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=${EXPOSURE_MAP_DTE}`), ...opts });
   const areas = useQuery<any>({ queryKey: ["/api/volume-areas", symbol], queryFn: get(`/api/volume-areas?symbol=${s}`), ...opts });
   const prem = useQuery<any>({ queryKey: ["/api/net-premium", symbol.toUpperCase(), "1D"], queryFn: get(`/api/net-premium?symbol=${s}&range=1D`), ...opts });
   const chips = chartCoverage({

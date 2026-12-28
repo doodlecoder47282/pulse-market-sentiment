@@ -9,13 +9,14 @@
 //     is for that period's own expiry; none when the range holds no level on a side (never a zone past the range)
 //   - Downside: the levels under the price, nearest first, down to the range's bottom
 // The levels are the period's floor pivots (Pivot, R1, S1, R2, S2 from its prior period) when that prior period has
-// traded, else the latest pivots, labelled so; with the plan's Ceiling, Floor and Hold line, its named ladder levels
-// (Prior-day high, Second pin...), and the period expiry's Call wall, Put wall and Max pain. No level, range or chance is made up: a missing part says "not read" with why.
+// traded, else the latest pivots, labelled so; with the plan's levels above and below and its Hold line, its named ladder levels
+// (Prior-day high, Second pin...), and the period expiry's Calming above, Swing below and Expiry max pain. No level, range or chance is made up: a missing part says "not read" with why.
 
 import { AT_PRICE_SHARE, chopBox } from "./modelFractal";
 import { periodPivots, type PivotDayBar, type PivotPeriod } from "./floorPivots";
 import { addDays, isTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
+import { isExpiryName } from "./gamePlan";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -267,11 +268,11 @@ export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null |
   const out: ReadLevel[] = [];
   let iso = "";
   // A wall or max pain belongs to one expiry: its date with the year (the chart's tags always carry it).
-  const name = (n: string) => (n === "Pivot" ? `${per} pivot` : /^[RS][12]$/.test(n) ? `${per} ${n}` : /^(Call wall|Put wall|Max pain)$/.test(n) ? `${n} ${fullDate(iso)}` : n);
+  const name = (n: string) => (n === "Pivot" ? `${per} pivot` : /^[RS][12]$/.test(n) ? `${per} ${n}` : isExpiryName(n) ? `${n} ${fullDate(iso)}` : n);
   // Another expiry's wall or max pain stays on its own card (review of #382: two "put wall" tags on one chart); the
   // chart draws the view's own expiry's.
   const add = (l: ReadLevel) => {
-    if (/^(Call wall|Put wall|Max pain)$/.test(l.name) && iso !== ownExpiry) return;
+    if (isExpiryName(l.name) && iso !== ownExpiry) return;
     if (fin(l.price) && !out.some((x) => Math.abs(x.price - l.price) < 0.5)) out.push({ name: name(l.name), price: l.price });
   };
   for (const { read: r, expiryIso } of reads) {

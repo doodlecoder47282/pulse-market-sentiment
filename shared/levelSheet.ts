@@ -7,6 +7,7 @@
 // forecast, and nothing here says what to do. "Broken" and "held" mean what the record measures
 // (shared/levelRecord.ts), so the record on the card is about the same event the sheet names.
 
+import { levelCalcName, levelCalcWord } from "./levelPlainName";
 import { LEVEL_RECORD_RULES } from "./levelRecord";
 
 export interface SheetRungIn { level: number; what: string }
@@ -50,16 +51,16 @@ const n0 = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 }
 export function rungName(what: string, side: "above" | "below"): string {
   const one = (w: string): string => {
     const t = w.trim().toLowerCase();
-    if (t === "wall above") return "ceiling";
-    if (t === "magnet below") return "floor";
-    if (t === "pin") return "pin level";
+    if (t === "wall above") return levelCalcWord("net-calming-above");
+    if (t === "magnet below") return levelCalcWord("net-calming-below");
+    if (t === "pin") return levelCalcWord("pin-near-price");
     if (t === "shelf") return side === "above" ? "smaller ceiling" : "smaller floor";
     if (t === "pocket" || t === "pocket above" || t === "pocket below") return "thin spot";
     if (t === "straddle range top") return "top of the priced move";
     if (t === "straddle range bottom") return "bottom of the priced move";
     if (t === "+1 sigma to the close") return "one typical move up";
     if (t === "-1 sigma to the close") return "one typical move down";
-    if (t === "gamma flip") return "turning point";
+    if (t === "gamma flip") return levelCalcWord("net-zero");
     if (t === "long-gamma band top" || t === "long-gamma band bottom") return "edge of the calmer zone (model)";
     if (t === "gamma turns positive") return "where the calmer zone starts (model)";
     if (t === "session high") return "today's high";
@@ -85,7 +86,7 @@ function buildSide(side: "above" | "below", m: SheetInput): SheetSide {
     .filter((r) => Number.isFinite(r.level) && (up ? r.level > spot : r.level < spot))
     .map((r) => ({ level: r.level, name: rungName(r.what, side) }))
     .sort((a, b) => Math.abs(a.level - spot) - Math.abs(b.level - spot));
-  const word = up ? "Ceiling" : "Floor";
+  const word = levelCalcName(up ? "net-calming-above" : "net-calming-below");
   const dir = up ? "up" : "down";
   const list = (xs: SheetRung[]) => xs.map((r) => `${n0(r.level)} (${r.name})`).join(", ");
 
@@ -93,7 +94,7 @@ function buildSide(side: "above" | "below", m: SheetInput): SheetSide {
     const onTheWay = rungs.filter((r) => Math.abs(r.level - spot) < Math.abs(main - spot) - SAME).slice(0, SHEET_ON_THE_WAY_MAX);
     const beyond = rungs.filter((r) => Math.abs(r.level - spot) > Math.abs(main - spot) + SAME).slice(0, SHEET_BEYOND_MAX);
     const lines = [isPin
-      ? `No ${word.toLowerCase()} stands out within 2%; the pin level ${n0(main)} is ${n0(Math.abs(main - spot))} points ${dir}. The record does not grade the pin level.`
+      ? `No ${word.toLowerCase()} stands out within 2%; the ${levelCalcWord("pin-near-price")} ${n0(main)} is ${n0(Math.abs(main - spot))} points ${dir}. The record does not grade the ${levelCalcWord("pin-near-price")}.`
       : `${word} ${n0(main)}, ${n0(Math.abs(main - spot))} points ${dir}.`];
     if (onTheWay.length) lines.push(`On the way to it: ${list(onTheWay)}.`);
     lines.push(beyond.length ? `Other levels beyond it, in order: ${list(beyond)}.`

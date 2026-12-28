@@ -1,3 +1,4 @@
+import { levelCalcTag } from "@shared/levelPlainName";
 import { useEffect, useRef, useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell,
@@ -113,7 +114,7 @@ export default function GexChart({ gamma }: Props) {
               style={{ filter: "drop-shadow(0 0 6px rgba(253, 224, 71, 0.9)) drop-shadow(0 0 12px rgba(251, 191, 36, 0.55))" }}
               label={
                 <LineLabel
-                  text={`ZERO-Γ FLIP ${gamma.zeroGamma.toFixed(1)}`} row={0} plotLeft={plotLeft} plotRight={plotRight}
+                  text={`${levelCalcTag("net-zero")} ${gamma.zeroGamma.toFixed(1)}`} row={0} plotLeft={plotLeft} plotRight={plotRight}
                   fill="#0a0a0a" halo="#fde047" fontSize={12} weight={800}
                 />
               }

@@ -24,6 +24,10 @@ import { strikeSpacing } from "../shared/odteMap";
 import { charmByTime, type CharmContract } from "./charmByTime";
 import { sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT } from "../shared/gammaBasis";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
 
 export interface OdteForwardResult { status: number; body: any }
 
@@ -532,7 +536,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     netGex: gexValid ? +netGex.toFixed(0) : null, netCharm: gexValid ? +netCharm.toFixed(0) : null, regime,
     // units of the two numbers above (additive fields)
     netGexUnits: "$ per 1% spot move (dealer-signed)", netCharmUnits: "$ dealer delta-notional change to settlement, spot and vol held",
-    gexBasis: `Black-Scholes gamma (r ${(FLIP_RATE * 100).toFixed(2)}%, q ${(FLIP_DIV_YIELD * 100).toFixed(2)}%), time to the real settlement instant, sigma solved from the mid inside 3 days; same rate and yield as this map's gamma flip`,
+    gexBasis: `Black-Scholes gamma (r ${(FLIP_RATE * 100).toFixed(2)}%, q ${(FLIP_DIV_YIELD * 100).toFixed(2)}%), time to the real settlement instant, sigma solved from the mid inside 3 days; same rate and yield as this map's ${TURN}`,
     gexContracts: { priced: validGammaCount, unpriced: unpricedGammaCount },
     levelRecheck,
     levels: gexValid ? { callWall, putWall, gammaFlip: gammaFlip != null ? +gammaFlip.toFixed(0) : null, pin } : { callWall: null, putWall: null, gammaFlip: null, pin: null },

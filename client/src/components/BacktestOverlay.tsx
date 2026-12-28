@@ -9,6 +9,7 @@
  *   - <BacktestPanel defaultHorizon="daily" />           → full collapsible panel
  */
 
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import PlainRead from "@/components/PlainRead";
 import { READ_VOL_BAND_BACKTEST } from "@shared/plainReads";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -84,14 +85,14 @@ const KIND_MAP: Record<string, BacktestLevelKind | null> = {
 };
 
 const LABELS: Record<BacktestLevelKind, string> = {
-  callWall: "Ceiling (call wall)",
-  putWall: "Floor (put wall)",
-  zeroGamma: "Turning point",
-  dominantMag: "Strongest pin",
-  upsidePivot: "Above ceiling",
-  downsidePivot: "Below floor",
-  mopexMaxPain: "Max Pain",
-  extremeVac: "Fast-move zone",
+  callWall: levelCalcName("call-side-above"),
+  putWall: levelCalcName("put-side-below"),
+  zeroGamma: levelCalcName("net-zero"),
+  dominantMag: levelCalcName("model-strongest-pin"),
+  upsidePivot: levelCalcName("model-above-ceiling"),
+  downsidePivot: levelCalcName("model-below-floor"),
+  mopexMaxPain: levelCalcName("max-pain"),
+  extremeVac: levelCalcName("model-fast-move"),
   vommaPocket: "Far level",
 };
 
@@ -236,7 +237,7 @@ export function BacktestPanel({ defaultHorizon = "daily" as BacktestHorizon }: {
             <TooltipContent side="bottom" className="max-w-sm bg-black/95 font-mono text-[11px] leading-relaxed">
               Volatility-band backtest: this contains no options data. Each row
               tests a stand-in named after a dealer level: ATR × VIX bands for
-              the walls, a 20-day EMA for zero-gamma, σ-bands for pivots and a
+              the walls, a 20-day EMA for the {levelCalcWord("net-zero")}, σ-bands for pivots and a
               round-number strike for max pain. The rates say how often price
               reaches those bands, not how dealer levels from the live chain
               behave. Real dealer levels need historical option chains (a paid

@@ -13,6 +13,8 @@
 // Every word comes from shared/weekBoard.ts (weekFaces, weekDetails, weekAi), the same faces the share image draws
 // (client/src/lib/shareCardImage.ts). On the Models tab the cards draw on the Week view of SPX only, so the Today view
 // is as it was; a hidden or collapsed card is not mounted and reads nothing. One read for all of them (weekBoardData.ts).
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import LevelSetChips from "@/components/levels/LevelSetChips";
 import { useMemo, type ReactNode } from "react";
 import CardDetails from "@/components/CardDetails";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -36,7 +38,8 @@ function colsOf(n: number): string {
   if (n === 2) return "minmax(0,1fr) auto";
   if (n === 3) return "minmax(0,1fr) auto auto";
   // A table: the first column as wide as its longest name ("Mon Dec 14" on one line), the figures sharing the rest.
-  return `max-content repeat(${n - 1}, minmax(0,1fr))`;
+  // A column is never narrower than its heading's longest word ("Calming" beside "Expiry" overlapped by a pixel).
+  return `max-content repeat(${n - 1}, minmax(min-content,1fr))`;
 }
 
 /** One face as the tab draws it. The share image draws the same strings. */
@@ -54,18 +57,20 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
     <>
       <div className="space-y-1">
         <h3 className={`bc-poster leading-tight text-foreground ${small ? "text-[14px]" : "text-[16px]"}`} data-testid="week-face-title">{face.title}</h3>
-        {(face.sub || face.chips.length > 0) && (
+        {(face.sub || face.chips.length > 0 || face.set || !!face.sets?.length) && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {face.sub && <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="week-face-sub">{face.sub}</span>}
             {face.chips.map((c) => <span key={c} className={CHIP} data-testid="week-face-chip">{c}</span>)}
+            {!!face.sets?.length && <LevelSetChips groups={face.sets} nameOnly testId="week-face-set-chip" />}
+            {face.set && <LevelSetChip set={face.set.set} takenAtMs={face.set.takenAtMs} nameOnly testId="week-face-set-chip" />}
           </div>
         )}
       </div>
       {face.notRead && <p className="text-[13px] text-amber-300" data-testid="week-face-not-read">{face.notRead}</p>}
       {face.spark && face.spark.length > 1 && <Spark values={face.spark} />}
       {(face.rows.length > 0 || face.head) && (
-        <div className={`grid items-baseline gap-x-2 gap-y-1 ${small || n > 3 ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
-          {face.head?.map((h, i) => <span key={`h${i}`} className={`min-w-0 text-[11px] uppercase tracking-wide text-muted-foreground ${i === 0 ? "" : "text-right"}`}>{h}</span>)}
+        <div className={`grid items-baseline ${n > 3 ? "gap-x-1" : "gap-x-2"} gap-y-1 ${small || n > 3 ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
+          {face.head?.map((h, i) => <span key={`h${i}`} className={`min-w-0 text-[11px] ${n > 3 ? "" : "uppercase tracking-wide"} text-muted-foreground ${i === 0 ? "" : "text-right"}`}>{h}</span>)}
           {face.rows.map((r, ri) => r.map((c, ci) => cell(c, ci, r.length, `${ri}:${ci}`)))}
         </div>
       )}

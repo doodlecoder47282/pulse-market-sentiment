@@ -10,7 +10,7 @@ test("every code the server makes has a whole-word name", () => {
   assert.equal(pivotName("M-PP"), "Monthly pivot");
   assert.equal(pivotName("VN2"), "Busy price 2");
   assert.equal(pivotName("SMA200"), "200-day average");
-  assert.equal(pivotName("callWall"), "45-day ceiling");
+  assert.equal(pivotName("callWall"), "Call wall");
   // Two different levels never share one name.
   assert.notEqual(pivotName("zeroGamma"), pivotName("gammaFlip"));
   const server = readFileSync(new URL("../../server/pivotProjection.ts", import.meta.url), "utf8");
@@ -29,7 +29,7 @@ test("the chart prints the names and explains them", () => {
 test("a sentence carrying level codes reads in whole words", () => {
   assert.equal(
     pivotWords("Drifting toward putWall (7300.00, +0.03%) · stacked with M-S2, Q-S2"),
-    "Drifting toward 45-day floor (7300.00, +0.03%) · stacked with Monthly support 2, Quarterly support 2",
+    "Drifting toward Put wall (7300.00, +0.03%) · stacked with Monthly support 2, Quarterly support 2",
   );
   assert.equal(pivotWords("M-PP rejection, closed lower"), "Monthly pivot rejection, closed lower");
   assert.equal(pivotWords("no codes here, SMA200 aside"), "no codes here, 200-day average aside");
@@ -38,13 +38,13 @@ test("a sentence carrying level codes reads in whole words", () => {
   assert.match(c, /stackedWith\.map\(\(c\) => pivotName\(c, /);
 });
 
-test("a put level above the price is not called a floor, nor a call level below it a ceiling", () => {
-  assert.equal(pivotName("putWall", "above"), "45-day put level");
-  assert.equal(pivotName("putWall", "below"), "45-day floor");
-  assert.equal(pivotName("putWall"), "45-day floor");
-  assert.equal(pivotName("callWall", "below"), "45-day call level");
-  assert.equal(pivotName("callWall", "above"), "45-day ceiling");
-  assert.equal(pivotWords("Drifting toward putWall (7314.32, +0.23%)", (c) => (c === "putWall" ? "above" : null)), "Drifting toward 45-day put level (7314.32, +0.23%)");
+test("the option levels carry the one table's names on either side of the price: a count, never a floor or a ceiling", () => {
+  assert.equal(pivotName("putWall", "above"), "Put wall");
+  assert.equal(pivotName("putWall", "below"), "Put wall");
+  assert.equal(pivotName("putWall"), "Put wall");
+  assert.equal(pivotName("callWall", "below"), "Call wall");
+  assert.equal(pivotName("callWall", "above"), "Call wall");
+  assert.equal(pivotWords("Drifting toward putWall (7314.32, +0.23%)", (c) => (c === "putWall" ? "above" : null)), "Drifting toward Put wall (7314.32, +0.23%)");
 });
 
 test("the pivot route passes its turning point once, so it is not counted as agreeing with itself", () => {

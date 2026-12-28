@@ -12,8 +12,11 @@ test("no abbreviation is drawn on the chart: tags are whole words", () => {
     assert.ok(w.means.length > 25 && /\.$/.test(w.means), `${kind} has a sentence`);
   }
   assert.equal(modelLevelTag("zeroGamma"), "TURNING POINT");
-  assert.equal(modelLevelTag("callWall"), "CEILING");
-  assert.equal(modelLevelTag("putWall"), "FLOOR");
+  assert.equal(modelLevelTag("callWall"), "CALL WALL");
+  assert.equal(modelLevelTag("putWall"), "PUT WALL");
+  // A ceiling or a floor only where the view reads it from the Signals map (or the opening re-read of it).
+  const src = { shared: ["ceiling"], own: ["floor"] };
+  assert.deepEqual([modelLevelTag("callWall", src), modelLevelTag("putWall", src)], ["CEILING", "PUT WALL"]);
 });
 
 test("the chart, the ladder and the legend read the one table", () => {

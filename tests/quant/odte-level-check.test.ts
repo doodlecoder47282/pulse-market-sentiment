@@ -102,9 +102,9 @@ test("the comparison: the same answers match; a moved level or a changed exposur
   const re = recomputeLevels({ spot: 7345, contracts: chain(), r: 0.05, q: 0.013 });
   const sum = summarizeRecheck(re.strikes, re);
   const served = { pin: re.pin, ceiling: re.ceiling, floor: re.floor, turningPoint: Math.round(re.turningPoint!) };
-  const ok = compareLevels(served, sum);
+  const ok = compareLevels(served, sum, "close magnet");
   assert.equal(ok.state, "match");
-  assert.match(ok.sentence, /^Checked: a second, separate calculation from the same [\d,]+ priced contracts gives the same ceiling, floor, pin level and turning point\.$/);
+  assert.match(ok.sentence, /^Checked: a second, separate calculation from the same [\d,]+ priced contracts gives the same ceiling, floor, close magnet and turning point\.$/);
   assert.equal(sum.worstStrike?.sharePct, 0);
 
   const moved = compareLevels({ ...served, ceiling: 7405 }, sum);
@@ -174,7 +174,7 @@ test("two sign changes about equally far from the price: either is accepted as t
 });
 
 test("the basis names what the two calculations share and what is not checked, and claims no proof", async () => {
-  const { LEVEL_CHECK_BASIS } = await import("../../shared/odteLevelCheck");
+  const LEVEL_CHECK_BASIS = (await import("../../shared/odteLevelCheck")).levelCheckBasis("close magnet");
   for (const w of ["open interest", "volume", "volatility", "index price", "which expiry", "time left to settlement", "how many contracts each one counts for", "same in both by design", "pockets", "with-volume levels"]) assert.ok(LEVEL_CHECK_BASIS.includes(w), w);
   assert.doesNotMatch(LEVEL_CHECK_BASIS, /proves|Every level|verified|correct/i);
 });

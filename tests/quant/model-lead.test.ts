@@ -13,13 +13,15 @@ const LEVELS = [
   { kind: "negGammaEntry", price: 7212 }, { kind: "putWall", price: 7161 }, { kind: "callWall", price: 7330 },
   { kind: "zeroGamma", price: 7298 }, { kind: "dominantMag", price: 7412 }, { kind: "t1Up", price: 7211 },
 ];
+/** A view whose levels are the Signals map's: its two walls are the ceiling and the floor. */
+const SHARED = { source: { shared: ["ceiling", "floor", "turning point"], own: [] } };
 const clean = (s: string) => {
   assert.doesNotMatch(s, /\b(buy|sell|long|short|will|should|must)\b/i, s);
   assert.doesNotMatch(s, /!|gamma|delta|vega|charm|vanna/i, s);
 };
 
 test("the owner's example: the nearest level, the side, the distance, then the next level on the other side", () => {
-  const l = modelLead(7210, LEVELS);
+  const l = modelLead(7210, LEVELS, SHARED);
   assert.equal(l.state, "ok");
   assert.deepEqual([l.nearest?.kind, l.nearest?.name, l.nearest?.side, l.nearest?.distance, l.onIt], ["negGammaEntry", "FASTER ABOVE", "above", 2, false]);
   assert.ok(Math.abs((l.nearest?.pct ?? 0) - (2 / 7210) * 100) < 1e-12);
@@ -31,39 +33,41 @@ test("the owner's example: the nearest level, the side, the distance, then the n
   assert.deepEqual(w.others, [{ kind: "putWall", name: "FLOOR", price: "7,161", tail: "sits 49 below" }]);
   assert.equal(w.means, MODEL_LEVEL_WORDS.negGammaEntry.means, "the hedged line is the level table's own");
   clean(w.text);
+  // With no source stated the two walls are the model's own count, and never carry the calming names.
+  assert.equal(leadWords(modelLead(7210, LEVELS)).text, "2 points under Faster above 7,212. Put wall 7,161 sits 49 below.");
   // Over a level, with the next one above.
-  assert.equal(leadWords(modelLead(7164, LEVELS)).text, "3 points over Floor 7,161. Faster above 7,212 sits 48 above.");
-  assert.equal(leadWords(modelLead(7213, LEVELS)).text, "1 point over Faster above 7,212. Turning point 7,298 sits 85 above.");
+  assert.equal(leadWords(modelLead(7164, LEVELS, SHARED)).text, "3 points over Floor 7,161. Faster above 7,212 sits 48 above.");
+  assert.equal(leadWords(modelLead(7213, LEVELS, SHARED)).text, "1 point over Faster above 7,212. Turning point 7,298 sits 85 above.");
 });
 
 test("a stretch level is arithmetic, not a level: it is never the nearest", () => {
   assert.deepEqual([...LEAD_SKIP_KINDS], ["t1Up", "t2Up", "t1Down", "t2Down"]);
-  assert.equal(modelLead(7211, LEVELS).nearest?.kind, "negGammaEntry", "7,211 is STRETCH 1 UP: skipped");
-  assert.equal(modelLead(7211, [{ kind: "t1Up", price: 7211 }]).state, "none");
+  assert.equal(modelLead(7211, LEVELS, SHARED).nearest?.kind, "negGammaEntry", "7,211 is STRETCH 1 UP: skipped");
+  assert.equal(modelLead(7211, [{ kind: "t1Up", price: 7211 }], SHARED).state, "none");
 });
 
 test("on it: within one hundredth of a percent the banner says On, and names the next level on each side", () => {
   assert.equal(ON_LEVEL_FRACTION, 0.0001);
-  const on = modelLead(7212.3, LEVELS);
+  const on = modelLead(7212.3, LEVELS, SHARED);
   assert.deepEqual([on.onIt, on.nearest?.side, on.other, on.above?.kind, on.below?.kind], [true, "on", null, "zeroGamma", "putWall"]);
   assert.equal(leadWords(on).text, "On Faster above 7,212. Turning point 7,298 sits 86 above. Floor 7,161 sits 51 below.");
-  assert.equal(modelLead(7213, LEVELS).onIt, false, "one point away on SPX is not on it");
-  assert.equal(modelLead(721.25, [{ kind: "negGammaEntry", price: 721.2 }]).onIt, true, "SPY: inside 7 cents");
-  assert.equal(modelLead(721.4, [{ kind: "negGammaEntry", price: 721.2 }]).onIt, false);
-  assert.equal(leadWords(modelLead(7212, [{ kind: "negGammaEntry", price: 7212 }])).text, "On Faster above 7,212. No other level read on either side.");
+  assert.equal(modelLead(7213, LEVELS, SHARED).onIt, false, "one point away on SPX is not on it");
+  assert.equal(modelLead(721.25, [{ kind: "negGammaEntry", price: 721.2 }], SHARED).onIt, true, "SPY: inside 7 cents");
+  assert.equal(modelLead(721.4, [{ kind: "negGammaEntry", price: 721.2 }], SHARED).onIt, false);
+  assert.equal(leadWords(modelLead(7212, [{ kind: "negGammaEntry", price: 7212 }], SHARED)).text, "On Faster above 7,212. No other level read on either side.");
 });
 
 test("ties, twins and gaps: key levels win a tie, a second name at the same price is not the other side, an empty side is said", () => {
   // Same distance either way: the key level (floor) is named first.
-  const tie = modelLead(7200, [{ kind: "upperVomma", price: 7210 }, { kind: "putWall", price: 7190 }]);
+  const tie = modelLead(7200, [{ kind: "upperVomma", price: 7210 }, { kind: "putWall", price: 7190 }], SHARED);
   assert.deepEqual([tie.nearest?.kind, tie.other?.kind], ["putWall", "upperVomma"]);
   // Two names on one price: one line on the chart.
-  const twin = modelLead(7325, [{ kind: "charmTarget", price: 7330 }, { kind: "callWall", price: 7330 }, { kind: "putWall", price: 7161 }]);
+  const twin = modelLead(7325, [{ kind: "charmTarget", price: 7330 }, { kind: "callWall", price: 7330 }, { kind: "putWall", price: 7161 }], SHARED);
   assert.deepEqual([twin.nearest?.kind, twin.other?.kind], ["callWall", "putWall"]);
-  assert.equal(leadWords(modelLead(7400, LEVELS.filter((x) => x.kind !== "dominantMag"))).text, "70 points over Ceiling 7,330. No level read above the price.");
-  assert.equal(leadWords(modelLead(7100, LEVELS)).text, "61 points under Floor 7,161. No level read below the price.");
+  assert.equal(leadWords(modelLead(7400, LEVELS.filter((x) => x.kind !== "dominantMag"), SHARED)).text, "70 points over Ceiling 7,330. No level read above the price.");
+  assert.equal(leadWords(modelLead(7100, LEVELS, SHARED)).text, "61 points under Floor 7,161. No level read below the price.");
   // SPY keeps its decimals; a whole number drops the ".0".
-  assert.equal(leadWords(modelLead(720.96, [{ kind: "negGammaEntry", price: 721.2 }, { kind: "putWall", price: 716.1 }])).text, "0.2 points under Faster above 721.20. Floor 716.10 sits 4.9 below.");
+  assert.equal(leadWords(modelLead(720.96, [{ kind: "negGammaEntry", price: 721.2 }, { kind: "putWall", price: 716.1 }], SHARED)).text, "0.2 points under Faster above 721.20. Floor 716.10 sits 4.9 below.");
   assert.equal(leadPoints(2), "2");
   assert.equal(leadPoints(2.44), "2.4");
   assert.equal(leadPoints(48.6), "49");
@@ -160,7 +164,7 @@ test("wiring: one banner above the model, fed by the page's own tape; the same a
   const order = JSON.parse(data.match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
   assert.equal(order[0], "models-lead", "the banner leads the cards");
   assert.ok(order.indexOf("models-lead") < order.indexOf("models-view"), "above the model view and its chart");
-  assert.match(data, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\]\)/);
+  assert.match(data, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\], \{ source: active\?\.levelSource \?\? null \}\)/);
   assert.match(panel, /lead=\{livePrice \? \{ nearestKind: lead\.nearest\?\.kind \?\? null, price: livePrice\.price, atMs: livePrice\.atMs \} : null\}/, "the chart glows the banner's level and draws the banner's price");
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   assert.match(chart, /const px = typeof livePrice === "number" && Number\.isFinite\(livePrice\) && livePrice > 0 \? livePrice : spot;/);

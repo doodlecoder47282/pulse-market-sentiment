@@ -17,14 +17,14 @@ const LEVELS = [
 
 test("plain names: upside and downside pivots by where they sit, pins, numbered from the price out", () => {
   const out = plainLevelNames(LEVELS, 7100);
-  assert.deepEqual(out.map((l) => l.plain), ["Upside pivot 3", "Upside pivot 2", "Upside pivot 1", "Pin 1", "Pin 2", "Downside pivot 1", "Downside pivot 2", "Downside pivot 3"]);
+  assert.deepEqual(out.map((l) => l.plain), ["Upside pivot 3", "Upside pivot 2", "Upside pivot 1", "Saved pin 1", "Saved pin 2", "Downside pivot 1", "Downside pivot 2", "Downside pivot 3"]);
   assert.deepEqual(out.map((l) => l.label), LEVELS.map((l) => l.label), "the technical name is kept");
   // The price above a level saved as "upside": it reads as a downside pivot now.
   const above = plainLevelNames(LEVELS, 7322);
   assert.equal(above[0].plain, "Downside pivot 1");
   assert.ok(above.every((l) => l.side !== "up"));
   // One of a kind: no number.
-  assert.deepEqual(plainLevelNames([{ value: 10, label: "MOPEX", kind: "pin" }], 9).map((l) => l.plain), ["Pin"]);
+  assert.deepEqual(plainLevelNames([{ value: 10, label: "MOPEX", kind: "pin" }], 9).map((l) => l.plain), ["Saved pin"]);
   // No price: named by kind.
   assert.deepEqual(plainLevelNames([{ value: 10, label: "T2 DOWN", kind: "downside" }, { value: 12, label: "T2 UP", kind: "upside" }], NaN).map((l) => l.plain), ["Downside pivot", "Upside pivot"]);
   for (const l of out) assert.ok(!/\b(buy|sell|take|will|target|bias)\b/i.test(l.plain), l.plain);

@@ -40,7 +40,7 @@ test("Models: daily reads Today, weekly reads This week, monthly keeps its own; 
   assert.match(m, /symbol: primarySymbol,[\s\S]{0,700}chainSymbol: "SPY",/);
   assert.doesNotMatch(m, /const sharedView = [^\n]*chainSymbol/);
   assert.match(m, /if \(shared\?\.turningPoint != null\) scaledProfile\.zeroGammaSpot = shared\.turningPoint/);
-  assert.match(m, /wallBucket\(band, band[\s\S]{0,120}shared\?\.ceiling\)/);
+  assert.match(m, /const ownWalls = ownWallPick\(band, spot\);\s+const callWall = wallBucket\(band, ownWalls\.call, shared\?\.ceiling\);/);
   assert.match(read("client/src/components/ModelsPanel.tsx"), /data-testid="models-level-source"/);
   // The hold slots are the route's, so a held map is the one the top card shows.
   const r = read("server/routes.ts");

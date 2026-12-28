@@ -3500,7 +3500,7 @@ const WS_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|
 // The Workspace's own faces (gated on the word budget and the 13 px floor); every other panel hosts a card from a
 // fixed tab, whose own budget comes with that tab's Customize split (HMDI-3): printed for information here. The Game
 // plan is hosted: its face and ladders budgets are Part F's.
-const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "flow-summary"]);
+const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "flow-summary", "levels-near-price"]);
 const wsRows = {};
 async function wsOpen(vp, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -5281,6 +5281,11 @@ function w3Measure(anchors) {
   // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
   const lg = document.querySelector('[data-overlay-legend="1"]');
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
+  const gb = document.querySelector('[data-testid="gamma-context-banner"]');
+  const chipRow = gb?.querySelector('[data-testid="gamma-banner-set"]');
+  // The chip's row as measured, with the banner's own gap between rows (its space-y), so the allowance is that row and no more.
+  boxes.__banner = gb ? { height: Math.round(gb.getBoundingClientRect().height), chip: !!gb.querySelector('[data-testid="gamma-banner-set-chip"]'), chipRow: chipRow ? Math.round(chipRow.getBoundingClientRect().height + (parseFloat(getComputedStyle(chipRow).marginTop) || 0)) : 0 } : null;
   // The last part of the One ticker card before Net premium (its workups): Net premium must follow it at the same
   // distance however tall the parts above it are (owner review, Dec 20, 2026, R-C11 and R-C12 added a coverage strip
   // and the three-step read inside the card).
@@ -5387,6 +5392,11 @@ function w3Compare(h, bs, width) {
       const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
       // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
       const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
+      // The level banner gained one row, its set chip (R-X1): a wider gap passes only when it equals the banner's own
+      // growth, the growth is no more than that row as measured on the page (its height and its gap, 2 px of rounding)
+      // and the chip is drawn on head and not on the base build.
+      const bannerGrew = h.__banner && bs.__banner ? h.__banner.height - bs.__banner.height : 0;
+      const chipRowOnly = k === "chart" && h.__banner?.chip === true && bs.__banner?.chip === false && bannerGrew > 0 && h.__banner.chipRow > 0 && bannerGrew <= h.__banner.chipRow + 2 && Math.abs((gh - gb) - bannerGrew) <= 3;
       // Net premium after the One ticker card's parts (PR #389 added the coverage strip and the three steps and changed the
       // volume areas card). It passes only when all three hold: the strip and the steps are on head and not on base; Net
       // premium moved down inside the frame by exactly what those three blocks grew (3 px); and it still sits the same
@@ -5402,7 +5412,7 @@ function w3Compare(h, bs, width) {
         followsSame = onlyHead && Math.abs(moved - grew) <= 3 && Math.abs(under) <= 3;
         console.log(`  One ticker card at ${width}px: Net premium moved ${moved} px, the strip, steps and volume areas grew ${grew.toFixed(1)} px, distance under the last part changed ${under} px`);
       }
-      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly && !chipRowOnly && !followsSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }
@@ -5971,6 +5981,9 @@ function w5Measure(anchors) {
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // The set chips the card holds (R-X1, #391), each with the row it can take: the pill as drawn and the gap of the line it
+    // wraps on. Used only against a base build whose card holds none (chipRoom).
+    boxes[k].chips = Array.from(el.querySelectorAll("button[data-level-set][data-taken-at]")).filter((x) => x.getClientRects().length).map((x) => { let q = x.parentElement; while (q && q !== el && getComputedStyle(q).flexWrap !== "wrap") q = q.parentElement; return c((x.firstElementChild ?? x).getBoundingClientRect().height + (q && q !== el ? parseFloat(getComputedStyle(q).rowGap) || 0 : 0)); });
     // The Game plan's Hold tile names a hold line outside the ceiling or floor (review of #382): one more note line.
     if (k === "plan") boxes[k].holdPlace = /\b(below floor|above ceiling)\b/.test(el.textContent || "");
     // Owner review R-S2: the Game plan's read line names the level set ("live map 4:00 PM ET"), and the opening card
@@ -6033,6 +6046,9 @@ async function w5Open(vp, url, setup = null) {
 // Per-width bounds of the two parts the horizon boards change on purpose (review of #382: tight and one-directional,
 // about 10% over the largest measured: the model view 1,508 / 505 / 996 px in run 50730996445 and 1,269 / 410 / 976 px
 // in run 50758243767; the 0DTE path card 1,231 / 435 / 381 and 1,231 / 473 / 400 px).
+// The room a card's new set chips can take against a base build without them: their own rows as measured on the page, and no
+// more. It is nothing once both builds hold the chips, so it leaves no allowance behind on main.
+const chipRoom = (x, y) => (x?.chips?.length && !y?.chips?.length ? x.chips.reduce((n, v) => n + v, 0) + 0.5 : 0);
 const W5_VIEW_MAX = { 390: 1660, 1024: 560, 1920: 1100 };
 const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 // The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
@@ -6096,12 +6112,16 @@ function w5Compare(h, bs, width = 1024) {
   if (dWeekly !== 0) parts.push(["weekly record card", dWeekly, Math.abs(dWeekly - W5_WEEKLY[width]) <= 0.5]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
-  if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
+  const planRoom = chipRoom(h.plan, bs.plan), leadRoom = chipRoom(h.lead, bs.lead), openRoom = chipRoom(h.opening, bs.opening);
+  const dLead = h.lead && bs.lead ? h.lead.height - bs.lead.height : 0;
+  if (dLead !== 0 && leadRoom) parts.push(["nearest level card's set chip", dLead, dLead > 0 && dLead <= leadRoom]);
+  if (dPlan !== 0 && (planLines || planRoom)) parts.push([`Game plan ${[planRoom ? "set chips" : "", h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines + planRoom]);
   // The engine's face shows this view's range alone (R-M7): it may only shrink, and keeps at least its heading row.
   const dEng = h.engine && bs.engine ? h.engine.height - bs.engine.height : 0;
   if (dEng !== 0 && foldNew) parts.push(["engine face", dEng, dEng < 0 && h.engine.height >= 40]);
   const dOpen = h.opening && bs.opening ? h.opening.height - bs.opening.height : 0;
-  if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
+  if (dOpen !== 0 && openRoom) parts.push(["opening card's set chip", dOpen, dOpen > 0 && dOpen <= openRoom]);
+  else if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
   const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);
   for (const [name, v, okd] of parts) if (!okd) diffs.push(`${name} changed ${f(v)} px, past its bound`);
   if (both.length >= 2) {
@@ -6902,6 +6922,9 @@ function w7Measure(anchors) {
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // The set chips the card holds (R-X1, #391), each with the row it can take: the pill as drawn and the gap of the line it
+    // wraps on. Used only against a base build whose card holds none (chipRoom).
+    boxes[k].chips = Array.from(el.querySelectorAll("button[data-level-set][data-taken-at]")).filter((x) => x.getClientRects().length).map((x) => { let q = x.parentElement; while (q && q !== el && getComputedStyle(q).flexWrap !== "wrap") q = q.parentElement; return c((x.firstElementChild ?? x).getBoundingClientRect().height + (q && q !== el ? parseFloat(getComputedStyle(q).rowGap) || 0 : 0)); });
   }
   // Each strike row of the grid: its height, and its level chip (the Strike cell's second element) if any, with whether
   // the chip wraps onto two lines (main's chip has no nowrap in its 92 px column).
@@ -6955,7 +6978,7 @@ const w7Notes = [];
 function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
   const diffs = [];
   let max = 0;
-  let gridDelta = 0;
+  let gridDelta = 0, chipDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
@@ -6980,13 +7003,18 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
       if (bBox && bBox.holds > bBox.shows) allowed = Math.min(0, allowed + (bBox.holds - bBox.shows));
       gridDelta = allowed;
       note(k, "height less what the chip rows took off", y.height, x.height - allowed);
-    } else note(k, "height", y.height, x.height);
+    } else {
+      // The header's set chip: its own row as measured, only against a base without it.
+      const d = x.height - y.height, room = k === "header" ? chipRoom(x, y) : 0;
+      if (room && d >= 0.5 && d <= room) { chipDelta += d; w7Notes.push(`header: ${f(d)} px taller, inside its set chip's own row (${f(room)} px as measured)`); }
+      else note(k, "height", y.height, x.height);
+    }
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - spanB)) : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - spanB)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
@@ -7425,8 +7453,20 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // names the section that holds it too:
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
-// log asks for this list to be emptied. Empty it in the next pull request. Empty now: every part is held to 0.5 px.
-const W8_REWORDED = {};
+// log asks for this list to be emptied. Empty it in the next pull request.
+// This list: feat/one-set-of-levels-x1 (PR #391): the set-and-time chip over the SPY gamma map's levels and over the 0DTE
+// map's, each on its own row. Measured in CI on 2026-12-28 (run 52263584854, both builds). Bounds: about 5 px either way.
+//            390 px   1024 px   1920 px
+//   gamma    +54.5    +55.22    +39.85
+//   odte     +53.13   +56.96    +39.84
+//   map      +53.13   +56.96    +37.72   holds odte
+//   charts   +54.5    +55.22    +39.84   holds gamma
+const W8_REWORDED = {
+  gamma: { why: "R-X1 chip", inside: "charts", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
+  charts: { why: "holds gamma", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
+  odte: { why: "R-X1 chip", inside: "map", by: { 390: [48, 58], 1024: [52, 62], 1920: [35, 45] } },
+  map: { why: "holds odte", by: { 390: [48, 58], 1024: [52, 62], 1920: [33, 43] } },
+};
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
 // Head against the base build. Differences are taken on the measured boxes; each must be under 0.5 px, but, with every
@@ -9984,7 +10024,9 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
     await p.locator('[data-testid="ticker-scan-go"]').click();
     const scanned = await p.locator('[data-testid="ticker-scan-structure"]').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
     const tiles = scanned ? ((await p.locator('[data-testid="ticker-scan-structure"]').textContent()) || "").toLowerCase() : "";
-    const pairs = ["ceiling", "call wall", "turning point", "gamma flip (zero gamma)", "floor", "put wall"].filter((x) => !tiles.includes(x));
+    const pairs = ["call wall", "turning point", "gamma flip (zero gamma)", "put wall"].filter((x) => !tiles.includes(x));
+    // The scan's walls are side counts: a "ceiling" or a "floor" among its tiles is a wrong name (shared/levelPlainName.ts).
+    for (const x of ["ceiling", "floor"]) if (tiles.includes(x)) pairs.push(`${x} (a side count is not one)`);
     // No level label over two lines (it wrapped to three at 390 px): the label and the trade's term are a line each.
     const tall = scanned ? await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ticker-scan-reads"] [data-word-budget="data"] > div > div:first-child')).filter((e) => e.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).lineHeight || "15") + 2).map((e) => e.textContent.trim().slice(0, 40))) : [];
     const after = scanned ? await p.evaluate(() => { const c = document.querySelector('[data-testid="ticker-scan-card"]'); const r = c.getBoundingClientRect(); return { right: Math.round(r.right), overflowX: document.documentElement.scrollWidth - innerWidth }; }) : null;

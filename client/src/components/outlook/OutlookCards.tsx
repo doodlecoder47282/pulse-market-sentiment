@@ -4,6 +4,8 @@
 // Customize stack can move, hide and collapse them and a Workspace board can hold them. Their faces, Details, Copy for
 // AI text and card ids are the ones Outlook.tsx drew before the split, word for word; every number comes from
 // outlookData.tsx, which computes it once.
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcWord } from "@shared/levelPlainName";
 import { Fragment, useState } from "react";
 import { plainLevelName } from "@shared/plainLevelName";
 import DataStateChip from "@/components/DataStateChip";
@@ -209,7 +211,7 @@ function LevelsCard() {
 
 // ── expiries: the whole table behind the tap; it scrolls sideways inside its own box on a phone ──
 function ExpiriesCard() {
-  const { ahead, noOi, oi, oiChip, dteChip, coverageChip, chainReadChip, chainReadText, expiriesEmpty, expiryNotes, expiryRowText, shareNote, maxShare, dteRead } = useOutlook();
+  const { ahead, noOi, oi, oiChip, dteChip, coverageChip, chainReadChip, chainReadText, expiriesEmpty, expiryNotes, expiryRowText, shareNote, maxShare, dteRead, audit } = useOutlook();
   const [allRows, setAllRows] = useState(false);
   const shownRows = allRows ? ahead : mainExpiryRows(ahead);
   const hiddenRows = ahead.length - shownRows.length;
@@ -222,6 +224,7 @@ function ExpiriesCard() {
         {dteChip && <span className={CHIP_WARN} data-testid="outlook-dte-chip" title="the longer read failed">{dteChip}</span>}
         {ahead.length > 0 && coverageChip && <span className={CHIP_WARN} data-testid="outlook-coverage-chip" title="The strike range read is not complete, so max pain can sit at the edge of what was read.">{coverageChip}</span>}
         {ahead.length > 0 && chainReadChip && <span className="text-[11px] text-muted-foreground">{chainReadChip}</span>}
+        {ahead.length > 0 && !noOi && <LevelSetChip set="expiryMap" takenAtMs={audit.data?.chainAsOfMs ?? null} nameOnly testId="outlook-expiries-set-chip" />}
       </div>
       {ahead.length === 0 && <p className="text-xs text-muted-foreground" data-testid="outlook-expiries-empty">{expiriesEmpty}</p>}
       <CardDetails id="outlook-expiries" label={`Details · ${ahead.length} ${ahead.length === 1 ? "expiry" : "expiries"}`} lines={[]} aiExtra={ahead.length ? [...expiryNotes.filter((x): x is string => !!x), ...ahead.map(expiryRowText), shareNote] : []} ai={{
@@ -239,7 +242,7 @@ function ExpiriesCard() {
               <table className="w-full min-w-[420px] text-xs">
                 <thead>
                   <tr className="text-left text-[11px] text-muted-foreground">
-                    <th className="pr-2 font-normal">expiry</th><th className="pr-2 font-normal">days</th><th className="pr-2 font-normal">share of open interest (contracts)</th><th className="pr-2 font-normal">max pain</th><th className="font-normal">implied move</th>
+                    <th className="pr-2 font-normal">expiry</th><th className="pr-2 font-normal">days</th><th className="pr-2 font-normal">share of open interest (contracts)</th><th className="pr-2 font-normal">{levelCalcWord("max-pain-expiry")}</th><th className="font-normal">implied move</th>
                   </tr>
                 </thead>
                 <tbody>

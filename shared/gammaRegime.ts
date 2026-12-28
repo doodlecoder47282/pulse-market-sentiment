@@ -12,6 +12,7 @@
 // the server and the client.
 
 /** Sign of dDEX/dS at spot. "flat" only when the slope is exactly 0. */
+import { levelCalcWord } from "./levelPlainName";
 export type DexSlopeSign = "positive" | "negative" | "flat" | "unavailable";
 
 /**
@@ -114,9 +115,9 @@ export function regimeBucketFromAudit(audit: any, liveSpot?: number | null): Gam
   return regimeBucketFor(audit.gammaZone, dist);
 }
 
-/** "0.62 expected moves above the gamma flip" / "gamma flip distance unavailable". */
+/** "0.62 expected moves above the gamma flip" / "turning point distance unavailable". */
 export function flipDistanceText(flipDistEM: number | null | undefined): string {
-  if (flipDistEM == null || !Number.isFinite(flipDistEM)) return "gamma flip distance unavailable";
+  if (flipDistEM == null || !Number.isFinite(flipDistEM)) return "turning point distance unavailable";
   const side = flipDistEM > 0 ? "above" : flipDistEM < 0 ? "below" : "at";
-  return side === "at" ? "at the gamma flip" : `${Math.abs(flipDistEM).toFixed(2)} expected moves ${side} the gamma flip`;
+  return side === "at" ? `at the ${levelCalcWord("net-zero")}` : `${Math.abs(flipDistEM).toFixed(2)} expected moves ${side} the ${levelCalcWord("net-zero")}`;
 }

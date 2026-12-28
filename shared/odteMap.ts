@@ -12,6 +12,7 @@
 // clock. Nothing here is tuned to any published map; the comparison helper
 // at the bottom only reports agreement, it never adjusts.
 
+import { levelCalcWord } from "./levelPlainName";
 import type { WienerMap } from "./odteWiener";
 
 export interface ForwardStrike { strike: number; gex: number; callOI: number; putOI: number }
@@ -171,7 +172,7 @@ export function etDateOf(iso: string): string {
 
 /** The comparison must never take the map down with it: a throw is "not checked" (null), never a match. */
 function safeLevelCheck(served: Parameters<typeof compareLevels>[0], re: Parameters<typeof compareLevels>[1]): ReturnType<typeof compareLevels> | null {
-  try { return compareLevels(served, re); } catch { return null; }
+  try { return compareLevels(served, re, levelCalcWord("pin-near-price")); } catch { return null; }
 }
 
 export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {

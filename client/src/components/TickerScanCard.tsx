@@ -17,12 +17,13 @@ import { useTickers } from "@/components/TickerContext";
 import { tickerProblem, tickerSpelling } from "@shared/tickerFlow";
 import { quoteAge, readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
-import { levelTermFor } from "@shared/levelPlainName";
+import { levelCalcName, levelCalcWord, levelTermFor } from "@shared/levelPlainName";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 
-// The desk's level names with the trade's term under each (shared/levelPlainName.ts: one table for every tab). This scan's
-// ceiling and floor are the call-side and put-side strikes (server/tickerScan.ts structure.callWall, putWall), so "call
-// wall" and "put wall" are the right terms here.
-const LEVELS = { ceiling: levelTermFor("CEILING", "side") ?? "", turning: levelTermFor("TURNING POINT") ?? "", floor: levelTermFor("FLOOR", "side") ?? "" };
+// The desk's level names (shared/levelPlainName.ts: one table for every tab). This scan's two walls are the call-side and
+// put-side strikes (server/tickerScan.ts structure.callWall, putWall), the Chart banner's numbers under the same names.
+const NAMES = { up: levelCalcWord("call-side-above"), turning: levelCalcWord("net-zero"), down: levelCalcWord("put-side-below") };
+const TURNING_TERM = levelTermFor(levelCalcName("net-zero")) ?? "";
 const both = (name: string, term: string) => (term ? `${name} (${term})` : name);
 
 /** Schwab's feed word for the reader: "rest" is a polled quote, "stream" a streamed one. */
@@ -203,10 +204,11 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
 
             <div className="space-y-1.5" data-testid="ticker-scan-structure">
               <SectionHead label="gamma (45 DTE)" s={d.structure} testId="ticker-scan-structure-state" />
+              <div data-testid="ticker-scan-set"><LevelSetChip set="month45" takenAtMs={d.chain.asOf ?? null} replyAtMs={d.asOf} testId="ticker-scan-set-chip" /></div>
               <div data-word-budget="data" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                <Stat label="ceiling" alt={LEVELS.ceiling} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
-                <Stat label="turning point" alt={LEVELS.turning} value={px(d.structure.gammaFlip)} cls="text-amber-200" />
-                <Stat label="floor" alt={LEVELS.floor} value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
+                <Stat label={NAMES.up} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
+                <Stat label={NAMES.turning} alt={TURNING_TERM} value={px(d.structure.gammaFlip)} cls="text-amber-200" />
+                <Stat label={NAMES.down} value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
                 <Stat label="regime" value={d.structure.regime === "positive" ? "long γ" : d.structure.regime === "negative" ? "short γ" : "unknown"} title="positive = dealer hedging dampens moves; negative = dealer hedging adds to moves" />
                 <Stat label="P/C OI · vol" value={`${px(d.structure.pcrOi)} · ${px(d.structure.pcrVol)}`} />
                 <Stat label="ATM IV · skew" value={`${d.structure.atmIv == null ? "—" : (d.structure.atmIv * 100).toFixed(0) + "%"} · ${d.structure.ivSkew25d == null ? "—" : (d.structure.ivSkew25d * 100).toFixed(1) + "pp"}`} title="nearest-strike IV (4 samples, 0-45 DTE); 8% OTM put IV minus 8% OTM call IV, all expiries" />
@@ -246,13 +248,13 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
         )}
         <CardDetails id="ticker-scan" lines={details} ai={{
           title: "Look up a ticker", order: 70,
-          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), ${both("ceiling", LEVELS.ceiling)} ${px(d.structure.callWall)}, ${both("turning point", LEVELS.turning)} ${px(d.structure.gammaFlip)}, ${both("floor", LEVELS.floor)} ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
+          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), ${NAMES.up} ${px(d.structure.callWall)}, ${both(NAMES.turning, TURNING_TERM)} ${px(d.structure.gammaFlip)}, ${NAMES.down} ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
           readAt: d ? readAtText(d.asOf) : null,
           states: [d ? `session ${d.session}` : null, ...sectionStates].filter((x): x is string => !!x),
           figures: d ? [
             { label: "Last", value: px(d.quote.last) }, { label: "Change", value: pct(d.quote.changePct) },
             { label: "Volume vs 20-session average (paced)", value: x(d.volume.relative.relPaced), n: d.volume.relative.sessions },
-            { label: both("ceiling", LEVELS.ceiling), value: px(d.structure.callWall) }, { label: both("turning point", LEVELS.turning), value: px(d.structure.gammaFlip) }, { label: both("floor", LEVELS.floor), value: px(d.structure.putWall) },
+            { label: NAMES.up, value: px(d.structure.callWall) }, { label: both(NAMES.turning, TURNING_TERM), value: px(d.structure.gammaFlip) }, { label: NAMES.down, value: px(d.structure.putWall) },
             { label: "Most active contracts", value: d.chain.contracts.slice(0, 5).map((c) => `${px(c.strike, 2)}${c.type} ${c.expiration} vol ${big(c.volume)} OI ${big(c.openInterest)}`).join("; ") || "none" },
           ] : [],
         }} />
