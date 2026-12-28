@@ -4,6 +4,7 @@ import { gexByStrikeFromChain } from "./gammaProfile";
 import { contractYears } from "./chainClock";
 import { fullDate } from "../shared/fullDate";
 import { chainPricingClock } from "./pricingClock";
+import { maxServeAgeMs } from "./schwabDataPolicy";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels } from "../shared/levelHorizons";
 
 type Maps = Record<string, Record<string, any[]>>;
@@ -60,4 +61,26 @@ export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): Ho
   const keep = key === "day" ? live.filter((k) => dteOf(k) === dteOf(live[0])) : live.filter((k) => dteOf(k) <= max);
   if (!keep.length) return notRead(key, `no expiry with time left within ${max} days`);
   return countKeys(chain, key, keep, Math.max(max, dteOf(live[0]), 1), nowMs);
+}
+
+/** How long the wider (1 year) read is held, and may be called current. */
+export const YEAR_HOLD_MS = 15 * 60_000;
+export interface HeldHorizon { levels: HorizonLevels; spot: number | null; readAtMs: number | null; readState?: "stale" | "last_session" }
+const notHeld = (key: HorizonKey, reason: string): HeldHorizon => ({ levels: notRead(key, reason), spot: null, readAtMs: null });
+const agedOut = (sinceMs: unknown, nowMs: number, limitMs: number): boolean => !(typeof sinceMs === "number" && Number.isFinite(sinceMs) && sinceMs <= nowMs && nowMs - sinceMs <= limitMs);
+/**
+ * Same day or 1 week for the morning record, from a chain reply that is held. The reply keeps the state it had when it
+ * arrived: when later reads fail, nothing marks it old. So its age is measured here, from when it was received, against
+ * the longest a chain is ever served as current (server/schwabDataPolicy.ts).
+ */
+export function heldNear(chain: any, key: "day" | "week", nowMs: number): HeldHorizon {
+  if (!chain) return notHeld(key, "no SPY option chain is held");
+  if (agedOut(chain.receivedAtMs, nowMs, maxServeAgeMs("chains", nowMs))) return notHeld(key, "the SPY option chain held is too old to be called current");
+  return { levels: horizonFromChain(chain, key, nowMs), spot: Number(chain?.underlying?.last) || null, readAtMs: Number.isFinite(chain?.asOfMs) ? chain.asOfMs : null, readState: chain.stale === true ? "stale" : chain.lastSession === true ? "last_session" : undefined };
+}
+/** 1 year from the wider read, only inside its own hold. */
+export function heldYear(w: { at: number; year: HorizonLevels; spot: number | null; readAtMs: number | null; state?: "stale" | "last_session" } | undefined, nowMs: number): HeldHorizon {
+  if (!w) return notHeld("year", "the 1 year set was not read this morning");
+  if (agedOut(w.at, nowMs, YEAR_HOLD_MS)) return notHeld("year", "the 1 year set held is past its 15 minutes");
+  return { levels: w.year, spot: w.spot, readAtMs: w.readAtMs, readState: w.state };
 }

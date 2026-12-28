@@ -8,7 +8,7 @@ import { buildQuarterlyTrajectory } from "../../server/quarterlyTrajectory";
 import { createModelsRecord } from "../../server/modelsRecord";
 import { addDays, etWallToEpochMs, isTradingDay, nextTradingDay, sessionCloseMs } from "../../shared/exchangeCalendar";
 import { FLOW_BANNED } from "../../shared/flowRead";
-import { WEEKS_RULE, weeksToSave, type ModelsJson } from "../../shared/modelsRecord";
+import { WEEKS_RULE, weeksMissed, weeksToSave, type ModelsJson } from "../../shared/modelsRecord";
 import type { DayBar } from "../../shared/outlookWindowRecord";
 import { countRows, setLine, weeklyView, type RangeRow } from "../../shared/weeklyRecord";
 
@@ -43,7 +43,7 @@ test("no look-ahead and nothing old: only this session's option chain, in the mo
 test("one save a week, never changed, graded once on each date's own settled close", () => {
   const s = store(), now = at(MON, 10);
   assert.equal(s.weeksDue(at(MON, 8)), false);
-  assert.match(s.weeksLine(), /none yet\. A week is saved from Jan 4, 2027\.$/);
+  assert.match(s.weeksLine(at(MON, 8)), /none yet\. A week is saved from Jan 4, 2027\.$/);
   assert.equal(s.saveWeeks(build(now), now), null);
   assert.equal(s.saveWeeks(build(at("2027-01-06", 10)), at("2027-01-06", 10)), "not due", "the same week");
   const lohi = s.rows().map((r) => (r as RangeRow).lo);
@@ -69,7 +69,7 @@ test("weeks that overlap: the separate end dates are said, and no percentage sho
   const rows = s.rows() as RangeRow[], c = countRows(rows);
   assert.deepEqual([c.ranges.saved, c.ranges.n, c.rangeDays, c.rangeEnds], [52, 10, 4, 4], "4 + 3 + 2 + 1 ranges about four Fridays");
   assert.equal(setLine(rows), "52 ranges saved, 10 of 10 closes inside (n=10) on 4 separate end dates; 42 waiting.");
-  assert.match(s.weeksLine(), /^Record of this path, 4 weekly saves since Jan 4, 2027: 52 ranges saved, 10 of 10 closes inside \(n=10\) on 4 separate end dates; 42 waiting\. Latest save: Jan 26, 2027, 10:00 AM ET, from an option chain of 9:59 AM ET\.$/);
+  assert.match(s.weeksLine(read), /^Record of this path, 4 weekly saves since Jan 4, 2027: 52 ranges saved, 10 of 10 closes inside \(n=10\) on 4 separate end dates; 42 waiting\. Latest save: Jan 26, 2027, 10:00 AM ET, from an option chain of 9:59 AM ET\.$/);
   assert.match(weeklyView(rows, { asOfMs: read }).sets[0].line, /on 4 separate end dates/);
   // Thirty save days about one date are one close: no percentage.
   const same = Array.from({ length: 40 }, (_, i): RangeRow => ({ ...rows[0], savedDay: addDays(MON, i), outcome: "inside", forDay: "2027-04-02" }));
@@ -77,8 +77,22 @@ test("weeks that overlap: the separate end dates are said, and no percentage sho
   assert.match(setLine(same.map((r, i) => ({ ...r, forDay: addDays("2027-04-02", i % 30) }))), /, 100%/);
 });
 
+test("a week whose save time is over with no save is counted as missed, and is in no count", () => {
+  const s = store(); s.weeksDue(at(MON, 8));
+  const fri = "2027-01-08";
+  assert.doesNotMatch(s.weeksLine(at(fri, 11, 59)), /missed/, "it can still be saved");
+  assert.match(s.weeksLine(at(fri, 12)), /none yet\. .* 1 week was missed and is in no count\.$/);
+  // Saved in the second week; the third (Martin Luther King Day opens it) is missed, the fourth is under way.
+  assert.equal(s.saveWeeks(build(at("2027-01-13", 10)), at("2027-01-13", 10)), null);
+  assert.match(s.weeksLine(at("2027-01-25", 9)), /1 weekly save since Jan 4, 2027: 13 ranges saved.* 2 weeks were missed and are in no count\. Latest save/);
+  assert.equal(weeksMissed(MON, ["2027-01-06", "2027-01-13"], at("2027-01-15", 13)), 0);
+  assert.equal(weeksMissed("2027-01-08", [], at("2027-01-09", 9)), 1, "a record that starts on a Friday owes that week");
+  assert.equal(weeksMissed("2027-03-29", ["2027-03-29"], at("2027-03-29", 13)), 0);
+  assert.equal(weeksMissed("2027-03-22", [], at("2027-03-25", 12)), 1, "Good Friday: that week's last chance is Thursday noon");
+});
+
 test("the words, and where the chain's time comes from", () => {
-  assert.doesNotMatch(WEEKS_RULE, FLOW_BANNED); assert.doesNotMatch(store().weeksLine(), FLOW_BANNED);
+  assert.doesNotMatch(WEEKS_RULE, FLOW_BANNED); assert.doesNotMatch(store().weeksLine(at(MON, 8)), FLOW_BANNED);
   assert.match(WEEKS_RULE, /not independent/);
   const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   assert.match(read("server/routes.ts"), /cone = \{ asOfMs: spxChain\.asOfMs \?\? null, stale: spxChain\.stale === true/);

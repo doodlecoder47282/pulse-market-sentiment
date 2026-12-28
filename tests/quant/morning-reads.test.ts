@@ -9,12 +9,14 @@ import { etWallToEpochMs, sessionCloseMs } from "../../shared/exchangeCalendar";
 import type { IntraBar } from "../../shared/levelBoard";
 import { darkPoolView, type AssembleInput } from "../../shared/activeFlowAssemble";
 import {
-  MORNING_CARDS, MORNING_DISTANCE, firstMorning, gradeMorning, horizonRecordLines, morningCardView, morningDetailLines, morningSaveOf, morningWindow, nextMorningLookMs, type HeldDark, type MorningCardId,
+  MORNING_CARDS, MORNING_DISTANCE, darkNeedsBars, firstMorning, gradeMorning, horizonRecordLines, morningCardView, morningDetailLines, morningSaveOf, morningWindow, nextMorningLookMs, type HeldDark, type MorningCardId,
 } from "../../shared/morningReads";
 import { LEVEL_RECORD_RULES } from "../../shared/levelRecord";
 import { buildPivotProjection } from "../../server/pivotProjection";
 import { WEEKLY_RULE, weeklyView, type LevelRow } from "../../shared/weeklyRecord";
-import { createMorningReads, takeMorning } from "../../server/morningReads";
+import { heldNear, heldYear } from "../../server/levelHorizonMath";
+import { maxServeAgeMs } from "../../server/schwabDataPolicy";
+import { createMorningReads, darkMorning, takeMorning } from "../../server/morningReads";
 import { readRecordRows } from "../../server/weeklyRecordRows";
 
 const D = "2027-01-04", NEXT = "2027-01-05"; // a Monday and a Tuesday
@@ -234,13 +236,50 @@ test("what the levels by horizon block says, on SPY and on another ticker", () =
   const { s } = store(); s.begin(at(D, 8));
   const r = s.reply(at(D, 9)), spy = horizonRecordLines(r, false, "SPY"), other = horizonRecordLines(r, false, "NVDA");
   assert.equal(spy.length, 6);
-  assert.match(spy.join("\n"), /on SPY, same day: none yet[\s\S]*on SPY, 1 week: none yet[\s\S]*1 month is the Chart banner's set, saved once: [\s\S]*on SPY, 1 year: none yet[\s\S]*asks Schwab for nothing extra/);
-  assert.match(other[0], /not on NVDA/); assert.equal(other.length, 7);
+  assert.match(spy.join("\n"), /on SPY, same day: none yet[\s\S]*on SPY, 1 week: none yet[\s\S]*1 month is the Chart banner's set, saved once, .*expiry max pain, from the nearest expiry[\s\S]*on SPY, 1 year: none yet[\s\S]*asks Schwab for nothing extra/);
+  assert.equal(other[0], "The record is kept on SPY only, not on NVDA."); assert.equal(other.length, 7);
   assert.equal(horizonRecordLines(null, true, "SPY").length, 1);
   for (const l of [...other, ...morningDetailLines("dark", r, false, "SPY")]) assert.doesNotMatch(l, FLOW_BANNED, l);
 });
 
-test("the added cards cost no request: only copies already held are read", () => {
+test("an old copy is refused though nothing marked it: 3 minutes for the chain, 15 for the year's own hold", () => {
+  const chain = (receivedAtMs: number | null) => ({ asOfMs: receivedAtMs, receivedAtMs, stale: false, lastSession: false, underlying: { last: 700 }, callExpDateMap: {}, putExpDateMap: {} });
+  const late = at(D, 9, 59), old = /too old to be called current/;
+  assert.equal(maxServeAgeMs("chains", late), 180_000);
+  // Schwab fails at 9:32: the 9:31 reply is still held, unmarked, at 9:59.
+  for (const key of ["day", "week"] as const) {
+    assert.match(heldNear(chain(at(D, 9, 31)), key, late).levels.reason!, old);
+    const t = saved(key === "day" ? "hday" : "hweek", heldNear(chain(at(D, 9, 31)), key, late), late); assert.ok(!t.ok); assert.match(t.why, old);
+    assert.match(heldNear(chain(late - 180_001), key, late).levels.reason!, old);
+    assert.doesNotMatch(heldNear(chain(late - 180_000), key, late).levels.reason ?? "", old);
+    for (const bad of [null, late + 1]) assert.match(heldNear(chain(bad), key, late).levels.reason!, old);
+  }
+  const w = (atMs: number) => ({ at: atMs, year: hz(720, 680, 690).levels as any, spot: 700, readAtMs: atMs });
+  assert.match(heldYear(w(at(D, 9, 43)), late).levels.reason!, /past its 15 minutes/);
+  assert.equal(heldYear(w(at(D, 9, 45)), late).levels.state, "ok");
+  assert.match(heldYear(undefined, late).levels.reason!, /not read this morning/);
+  assert.match(readFileSync(new URL("../../server/levelHorizons.ts", import.meta.url), "utf8"), /key === "year" \? heldYear\(yearHeld\.get\("SPY"\), nowMs\) : heldNear\(heldSpyChain\(\), key, nowMs\)/);
+});
+
+test("the dark pool levels ask for daily bars once a day, and only when bars are the one thing missing", async () => {
+  const none = darkHeld({ barsReadMs: null }, { bars: null }), old = darkHeld({ barsReadMs: FILE_CLOSE - 1 }), noFile = darkHeld({ filed: 3, fileReadMs: null }, { offEx: { ...darkIn().offEx!, through: "2026-12-30", days: darkIn().offEx!.days.slice(0, 3) }, bars: null });
+  assert.deepEqual([none, old, darkHeld(), noFile, null].map((x) => darkNeedsBars(x, NOW)), [true, true, false, false, false]);
+  assert.equal(darkNeedsBars(none, at(D, 10)), false, "not outside the save time");
+  const run = async (before: HeldDark, after: HeldDark, asked: { day: string }, fail = false) => { let n = 0, got = before; const r = await darkMorning(async () => got, async () => { n++; if (fail) throw new Error("x"); got = after; }, asked, () => NOW); return { n, ok: saved("dark", r).ok }; };
+  const asked = { day: "" };
+  assert.deepEqual(await run(none, darkHeld(), asked), { n: 1, ok: true });
+  assert.deepEqual(await run(none, darkHeld(), asked), { n: 0, ok: false }, "once a day");
+  const failed = { day: "" };
+  assert.deepEqual(await run(none, darkHeld(), failed, true), { n: 1, ok: false });
+  assert.deepEqual(await run(none, darkHeld(), failed), { n: 0, ok: false }, "a failed one is not tried again that day");
+  assert.deepEqual(await run(darkHeld(), darkHeld(), { day: "" }), { n: 0, ok: true });
+  assert.deepEqual(await run(noFile, darkHeld(), { day: "" }), { n: 0, ok: false }, "no file: bars would not help");
+  const src = readFileSync(new URL("../../server/morningReads.ts", import.meta.url), "utf8");
+  assert.equal(src.split("getPriceHistory(").length - 1, 1);
+  assert.match(src, /schwabRequestContext\.run\(\{ interactive: false, route: "morning-reads" \}, \(\) => takeMorning\(s, askFor/);
+});
+
+test("the added cards read copies already held", () => {
   const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   const cut = (src: string, from: string, to: string) => { const i = src.indexOf(from), j = src.indexOf(to, i + 1); assert.ok(i >= 0 && j > i, from); return src.slice(i, j); };
   const parts = [cut(read("server/levelHorizons.ts"), "export function heldHorizon", "export function registerLevelHorizonRoutes"), cut(read("server/activeFlow.ts"), "export async function heldDark", "const heldStructures"),

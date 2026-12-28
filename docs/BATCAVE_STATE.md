@@ -4290,14 +4290,14 @@ Next step: on the first live trading day, read /api/weekly-record/mornings after
 
 ## 2026-12-28: the record extended (feat/last-records-2)
 
-Objective: close X7, C7 and R-X4. Same store and rule as feat/last-records; nothing here asks Schwab or FINRA for anything.
+Objective: close X7, C7 and R-X4. Same store and rule as feat/last-records. One request is added: SPY's daily bars, at most
+once a morning, in the background budget, when the dark pool levels lack them.
 
 - Levels by horizon, SPY: same day and 1 week from the chain the banner was just counted from (schwab.ts heldSpyChain).
   1 month is the banner's set and is not saved twice. 1 year is saved only when somebody already picked it that morning.
 - Dark pool levels, SPY: kept under FINRA's file date (morning_reads.file_day), graded only in the next session, from
-  daily bars already held (schwab.ts heldDailyBars). No bars held after the file's session settled: a missed morning.
+  daily bars already held (schwab.ts heldDailyBars), or the one request above. Still none: a missed morning.
 - 13-week path: table models_weeks_record, one save a week from the Models build already made, each range graded on its own
   date's settled close. Counts give the separate end dates; a percentage needs 30 save days and 30 end dates.
 
-Not proven: nothing has met live data. How often 1 year and the dark pool levels are held at 9:45 AM ET is not known; the
-missed count on each card says it. Next step: read /api/weekly-record/mornings after 10:00 AM ET on the first live day.
+Not proven: nothing has met live data. How often 1 year is held at 9:45 AM ET is not known; the missed count says it. Next step: read /api/weekly-record/mornings after 10:00 AM ET on the first live day.

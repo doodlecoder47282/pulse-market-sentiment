@@ -13,10 +13,10 @@
 //   - a level by Outlook's rule (gradeLevel there) carried to the view's end date, and only once that date has settled.
 //     A level reached early is not graded early: the reached ones would otherwise be counted before the others.
 //   - a date the bars have passed without holding is "not graded", never a miss.
-import { etClock, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
+import { addDays, etClock, etDate, etWallToEpochMs, isCovered, isRegularSessionOpen, isTradingDay, nextTradingDay, prevTradingDay, weekLastTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { setLine, type RangeRow } from "./weeklyRecord";
-import { SAVE_FROM_MIN, whyText, type DayBar } from "./outlookWindowRecord";
+import { SAVE_FROM_MIN, weekOf, whyText, type DayBar } from "./outlookWindowRecord";
 import type { PathMark, PricedPath } from "./pricedPaths";
 import { looksLikeSplit } from "./projectionRecord";
 
@@ -103,13 +103,25 @@ export function weeksToSave(m: ModelsJson | null | undefined, nowMs: number): { 
 }
 export const WEEKS_RULE =
   "The rule: all 13 ranges, lower line to upper line, are saved once a week, from the first Models build held between 9:35 AM and noon ET whose width came from that session's option prices, and never changed. Each is graded once, on the settled S&P 500 close of its own last session: inside, edges included, or outside. The lines are set to hold about two closes in three. Each week's save covers mostly the same dates as the one before, so the ranges are not independent; the number of separate end dates is given.";
+/** Weeks from the first recorded one whose save time is over (noon of their last session) and that hold no save. */
+export function weeksMissed(since: string, savedDays: Iterable<string>, nowMs: number): number {
+  const have = new Set([...savedDays].map(weekOf));
+  let n = 0;
+  for (let w = weekOf(since); isCovered(w); w = addDays(w, 7)) {
+    const last = weekLastTradingDay(w);
+    if (last && nowMs < etWallToEpochMs(last, SAVE_UNTIL_MIN)) break;
+    if (last && last >= since && !have.has(w)) n++;
+  }
+  return n;
+}
 /** The count behind the path's Details. `rows` are the path's own; `chainMs`: when the newest save's option chain was read. */
-export function weeksRecordLine(rows: readonly RangeRow[], since: string | null, latest: { savedMs: number; chainMs: number } | null, time: (ms: number) => string): string {
+export function weeksRecordLine(rows: readonly RangeRow[], since: string | null, latest: { savedMs: number; chainMs: number } | null, time: (ms: number) => string, nowMs: number): string {
   if (!since) return "Record of this path: not read, because its start date is not stored.";
-  if (!rows.length) return `Record of this path: none yet. A week is saved from ${fullDate(since)}.`;
+  const missed = weeksMissed(since, rows.map((r) => r.savedDay), nowMs), miss = missed ? ` ${missed} ${missed === 1 ? "week was" : "weeks were"} missed and ${missed === 1 ? "is" : "are"} in no count.` : "";
+  if (!rows.length) return `Record of this path: none yet. A week is saved from ${fullDate(since)}.${miss}`;
   const weeks = new Set(rows.map((r) => r.savedDay)).size, ends = new Set(rows.filter((r) => r.outcome === "inside" || r.outcome === "outside").map((r) => r.forDay)).size;
   const line = setLine(rows);
-  return `Record of this path, ${weeks} ${weeks === 1 ? "weekly save" : "weekly saves"} since ${fullDate(since)}: ${line}${line.includes("separate end") ? "" : ` Separate end dates graded: ${ends}.`}${latest ? ` Latest save: ${fullDate(etDate(latest.savedMs))}, ${time(latest.savedMs)}, from an option chain of ${time(latest.chainMs)}.` : ""}`;
+  return `Record of this path, ${weeks} ${weeks === 1 ? "weekly save" : "weekly saves"} since ${fullDate(since)}: ${line}${line.includes("separate end") ? "" : ` Separate end dates graded: ${ends}.`}${miss}${latest ? ` Latest save: ${fullDate(etDate(latest.savedMs))}, ${time(latest.savedMs)}, from an option chain of ${time(latest.chainMs)}.` : ""}`;
 }
 
 const NO_BAR = "the daily bars hold no price for a session it needs";

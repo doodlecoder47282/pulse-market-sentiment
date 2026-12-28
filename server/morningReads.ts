@@ -3,7 +3,7 @@
 // The store and timer of the morning reads (rules: shared/morningReads.ts). Once a trading day at 9:45 AM ET it asks the
 // cards' own routes, in process, for the replies they draw and saves their levels; later it grades them from the stored
 // 1-minute bars. Costs a morning: the four replies (an option chain is asked for only when no fresh one is held); the levels by horizon
-// and the dark pool levels come from copies already held and cost nothing. Then
+// and the dark pool levels come from copies already held; when finished daily bars of SPY are not, one daily-bar request. Then
 // after a close with ungraded rows one 1-minute-bar request a symbol. Read-only data: no message, no order. Off in the
 // sample edition. The store takes the database it is given, so the tests run it in memory.
 import { editionFromEnv } from "../shared/edition";
@@ -12,7 +12,7 @@ import type { IntraBar } from "../shared/levelBoard";
 import { SETTLE_MARGIN_MS } from "../shared/outlookWindowRecord";
 import {
   MORNING_CARDS, MORNING_RULE, firstMorning, gradeMorning, morningCard, morningCardView, morningRow, morningSaveOf, morningWindow, nextMorningLookMs,
-  type MorningCard, type MorningCardId, type MorningReply, type StoredMorning,
+  darkNeedsBars, type HeldDark, type MorningCard, type MorningCardId, type MorningReply, type StoredMorning,
 } from "../shared/morningReads";
 import type { LevelRow } from "../shared/weeklyRecord";
 import { WEEKS_RULE } from "../shared/modelsRecord";
@@ -165,9 +165,30 @@ export async function getMorningReads(nowMs: number = Date.now()): Promise<Morni
   return out;
 }
 
-/** What a card saves from: its own route, or copies already held (no request to Schwab or FINRA). */
+/**
+ * The dark pool levels from what is held, asking for SPY's daily bars when they are the one thing missing: at most one
+ * request a day. `asked` holds the day it was made, whatever came back.
+ */
+export async function darkMorning(read: () => Promise<HeldDark>, askBars: () => Promise<unknown>, asked: { day: string }, clock: () => number): Promise<HeldDark> {
+  const first = await read(), now = clock(), day = etDate(now);
+  if (asked.day === day || !darkNeedsBars(first, now)) return first;
+  asked.day = day;
+  try { await askBars(); } catch { /* the reason is said by the read below */ }
+  return read();
+}
+const barsAsked = { day: "" };
+
+/** What a card saves from: its own route, or copies already held. The dark pool levels may ask for one daily-bar reply. */
 async function askFor(path: string): Promise<unknown> {
-  if (path === "held:dark") return (await import("./activeFlow")).heldDark();
+  if (path === "held:dark") {
+    const { heldDark } = await import("./activeFlow");
+    // Runs inside the recorder's background context, so it waits behind the screens and is counted under this caller
+    // (/api/schwab/diag requestsByCaller).
+    return darkMorning(heldDark, async function morningDarkBars() {
+      console.log("[morningReads] SPY daily bars were not held: asked for once");
+      return (await import("./schwab")).getPriceHistory("SPY", "month", 2, "daily", 1);
+    }, barsAsked, Date.now);
+  }
   if (path.startsWith("held:")) return (await import("./levelHorizons")).heldHorizon(path.slice(5) as "day" | "week" | "year");
   return (await import("./internalApi")).internalJson(path, { timeoutMs: 60_000 });
 }

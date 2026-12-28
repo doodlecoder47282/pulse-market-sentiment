@@ -4,7 +4,7 @@
 // read, so it waits behind the screens' own reads, and it is kept out of the five-minute volume record: far-dated
 // contracts recorded once would change that ticker's net premium.
 import type { Express } from "express";
-import { expiryFromChain, horizonFromChain, notRead, pickableExpiries } from "./levelHorizonMath";
+import { expiryFromChain, heldNear, heldYear, horizonFromChain, notRead, pickableExpiries, YEAR_HOLD_MS, type HeldHorizon } from "./levelHorizonMath";
 import { pickedExpirySet } from "../shared/levelBook";
 export { horizonFromChain };
 import { getOptionChain, getOptionChainLadder, heldSpyChain, schwabRequestContext } from "./schwab";
@@ -15,7 +15,6 @@ const INDEX = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "OEX", "XSP"]);
 /** The wider read, worked out once: the year set, and each expiry alone, so a later date picked costs no second read. */
 interface Wide { at: number; year: HorizonLevels; byExpiry: Map<string, HorizonLevels>; spot: number | null; readAtMs: number | null; state?: "stale" | "last_session" }
 const yearHeld = new Map<string, Wide>();
-const YEAR_HOLD_MS = 15 * 60_000;
 /** A year read that failed is not tried again for this long. */
 const YEAR_FAIL_HOLD_MS = 3 * 60_000;
 
@@ -77,13 +76,8 @@ export async function pickedExpiry(raw: string, expiry: string, nowMs: number = 
  * One of SPY's horizons for the morning record, from what is already held: same day and 1 week from the chain the Chart
  * banner was just counted from, 1 year from the wider read when somebody picked it. Never asks Schwab.
  */
-export function heldHorizon(key: "day" | "week" | "year", nowMs: number = Date.now()): { levels: HorizonLevels; spot: number | null; readAtMs: number | null; readState?: "stale" | "last_session" } {
-  if (key === "year") {
-    const w = yearHeld.get("SPY");
-    return w ? { levels: w.year, spot: w.spot, readAtMs: w.readAtMs, readState: w.state } : { levels: notRead("year", "the 1 year set was not read this morning"), spot: null, readAtMs: null };
-  }
-  const chain = heldSpyChain();
-  return chain ? { levels: horizonFromChain(chain, key, nowMs), spot: Number(chain.underlying?.last) || null, readAtMs: chainTime(chain), readState: chainState(chain) } : { levels: notRead(key, "no SPY option chain is held"), spot: null, readAtMs: null };
+export function heldHorizon(key: "day" | "week" | "year", nowMs: number = Date.now()): HeldHorizon {
+  return key === "year" ? heldYear(yearHeld.get("SPY"), nowMs) : heldNear(heldSpyChain(), key, nowMs);
 }
 
 export function registerLevelHorizonRoutes(app: Express): void {

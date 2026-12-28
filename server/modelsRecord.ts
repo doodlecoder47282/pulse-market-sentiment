@@ -124,9 +124,9 @@ export function createModelsRecord(db: RecordDb) {
     kind: "range", tab: "Models", set: WEEKS_SET, symbol: "SPX", name: `range to ${fullDate(r.for_day)}`, savedMs: r.saved_ms, savedDay: r.day, lo: r.lower, hi: r.upper, forDay: r.for_day, outcome: r.outcome as RangeOutcome | null, why: r.why,
   }));
   /** The path's own record, for its Details. */
-  function weeksLine(): string {
+  function weeksLine(nowMs: number): string {
     const last = weekRows().pop(), since = (db.prepare("SELECT since FROM models_weeks_start WHERE id = 1").get() as { since: string } | undefined)?.since ?? null;
-    return weeksRecordLine(weeksOut(), since, last ? { savedMs: last.saved_ms, chainMs: last.chain_ms } : null, etTimeLabel);
+    return weeksRecordLine(weeksOut(), since, last ? { savedMs: last.saved_ms, chainMs: last.chain_ms } : null, etTimeLabel, nowMs);
   }
 
   /** The bar symbols with an ungraded row whose date is before today, or today once `settledToday`. */

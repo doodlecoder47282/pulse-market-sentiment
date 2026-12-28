@@ -19,7 +19,7 @@ import type { IntraBar } from "./levelBoard";
 import type { DarkPoolView } from "./activeFlow";
 import type { HorizonLevels } from "./levelHorizons";
 import { LEVEL_RECORD_RULES, MORNING_DISTANCE, type LevelRecordRules } from "./levelRecord";
-import { levelCalcName, type LevelCalcId } from "./levelPlainName";
+import { levelCalcName, levelCalcWord, type LevelCalcId } from "./levelPlainName";
 import { namedSessionTouches } from "./optionLevelRecord";
 import { pivotName } from "./pivotNames";
 import { SETTLE_MARGIN_MS } from "./outlookWindowRecord";
@@ -110,6 +110,13 @@ function darkSaveOf(r: HeldDark | null, nowMs: number): MorningTry {
   return levels.length ? { ok: true, save: { spot: v.lastClose!.close, dataMs: r.fileReadMs, fileDay: before, levels } } : no("it named no level");
 }
 
+/** Whether daily bars are the one thing missing from a morning's dark pool levels: FINRA's file is there, and finished prices for its days are not. */
+export function darkNeedsBars(r: HeldDark | null, nowMs: number): boolean {
+  const before = prevTradingDay(etDate(nowMs)), close = sessionCloseMs(before);
+  if (morningWindow(nowMs) !== "open" || !r || !r.filed || r.view.through !== before || close == null || r.fileReadMs == null) return false;
+  return r.barsReadMs == null || r.barsReadMs < close + SETTLE_MARGIN_MS || r.view.daysUsed !== r.filed;
+}
+
 /** The levels each card's reply draws, with its price, its data time and whether the reply calls itself old. */
 function partsOf(id: MorningCardId, r: any, nowMs: number): { spot: unknown; dataMs: number | null; old: string | null; levels: Array<{ key: string; price: unknown }> } {
   const calc = (x: Array<[LevelCalcId, unknown]>) => x.map(([key, price]) => ({ key, price }));
@@ -198,7 +205,7 @@ export const MORNING_RULE =
   `The rule: levels are saved once each trading day at 9:45 AM ET, or by 10:00 AM ET when the read was late, and never changed. Only 1-minute prices after the save, in that same session, are read. The first touch counts: held is a 1-minute close ${(MORNING_DISTANCE * 100).toFixed(2)}% of the level back from it, broke is one that far through it, whichever came first inside ${LEVEL_RECORD_RULES.horizonMin} minutes; neither is counted as reached only. A level within that distance when saved is not graded. Levels saved together are not independent.`;
 
 /** What only the dark pool levels need said. */
-export const DARK_RULE = "Dark pool levels are kept under the date of FINRA's newest file and graded only in the next session: the file is posted after its own session's close, so that session is never used. They are saved only when that file was read, and only from daily prices already held.";
+export const DARK_RULE = "Dark pool levels are kept under the date of FINRA's newest file and graded only in the next session: the file is posted after its own session's close, so that session is never used. They are saved only when that file was read and finished daily prices for every day in it are held; when they are not, the record asks for them once that morning.";
 const YEAR_RULE = "The 1 year levels are saved only on a morning when somebody had already picked 1 year: the record asks Schwab for nothing extra. The other mornings are counted as missed.";
 
 /** Trading days from the first recorded morning to the last one whose save time is over, that hold no save. */
@@ -228,7 +235,7 @@ export function morningDetailLines(id: MorningCardId, r: MorningReply | null | u
   const c = morningCard(id), v = r?.cards[id];
   if (!v) return [failed || r ? `Record of these levels: not read (${r?.reason ?? "the request failed"}).` : "Record of these levels: being read."];
   const bare = (s: string) => s.replace(/^[$^]/, "").replace(/^GSPC$/, "SPX").toUpperCase();
-  const other = shown && bare(shown) !== c.symbol ? `The record is kept on ${c.name} only, not on ${bare(shown)}.` : null;
+  const other = shown && bare(shown) !== c.symbol ? `The record is kept on ${c.symbol === "SPY" ? "SPY" : c.name} only, not on ${bare(shown)}.` : null;
   return [other, v.line, r!.state === "ok" ? r!.rule : null, r!.state === "ok" && id === "dark" ? DARK_RULE : null].filter((x): x is string => !!x);
 }
 /** The levels by horizon: one line for each horizon, the rule once. */
@@ -236,7 +243,7 @@ export function horizonRecordLines(r: MorningReply | null | undefined, failed = 
   const [first, ...rest] = morningDetailLines("hday", r, failed, shown);
   if (r?.state !== "ok" || !r.cards.hday || !r.cards.hweek || !r.cards.hyear) return [first];
   const lead = rest.length === 2 ? [first] : []; // the ticker shown is not SPY
-  return [...lead, r.cards.hday.line, r.cards.hweek.line, r.cards.banner ? `1 month is the Chart banner's set, saved once: ${r.cards.banner.line}` : null, r.cards.hyear.line, YEAR_RULE, r.rule].filter((x): x is string => !!x);
+  return [...lead, r.cards.hday.line, r.cards.hweek.line, r.cards.banner ? `1 month is the Chart banner's set, saved once, and this is the banner's count: it also holds the banner's ${levelCalcWord("max-pain-expiry")}, from the nearest expiry, which is not one of the three levels here. ${r.cards.banner.line}` : null, r.cards.hyear.line, YEAR_RULE, r.rule].filter((x): x is string => !!x);
 }
 /** The 13-week path's lines. `shown`: the symbol on the Models tab. */
 export function weeksRecordLines(r: MorningReply | null | undefined, failed = false, shown?: string | null): string[] {

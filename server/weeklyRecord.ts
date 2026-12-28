@@ -59,7 +59,7 @@ async function gradeHeld(nowMs: number): Promise<void> {
 /** The path's own count for its Details. */
 export function weeksRecord(nowMs: number = Date.now()): { line: string; rule: string } {
   store().weeksDue(nowMs);
-  return { line: store().weeksLine(), rule: WEEKS_RULE };
+  return { line: store().weeksLine(nowMs), rule: WEEKS_RULE };
 }
 
 const GRADE_EVERY_MS = 30 * 60_000;
