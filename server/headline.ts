@@ -40,20 +40,6 @@ interface BuildArgs {
 
 
 
-function regimeWord(r: string): string {
-  switch (r) {
-    case "TREND_STRONG": return "strong trend";
-    case "TREND_WEAK": return "weak trend";
-    case "NEUTRAL": return "neutral";
-    case "CHOP_WEAK": return "light chop";
-    case "CHOP_STRONG": return "heavy chop";
-    case "GAMMA_UNKNOWN": return "gamma unknown";
-    case "INPUTS_UNAVAILABLE": return "inputs unavailable";
-    case "UNAVAILABLE": return "unavailable";
-    default: return r.toLowerCase();
-  }
-}
-
 // A regime has no direction: TREND is "moves tend to extend", up or down, and it is the short-gamma state.
 // It used to map to the "bull" tone (green, up-arrow) on every tab. Both regimes are neutral in tone now;
 // the copy below still branches on the regime itself.
@@ -91,11 +77,9 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
     : String((mapRes.body as any)?.reason ?? (mapRes.body as any)?.message ?? (mapRes.body as any)?.error ?? (mapRes as any).error ?? `status ${mapRes.status}`);
   const levels = levelsLine(odteMap);
   const levelsMissing = `Dealer levels unavailable${mapWhy ? `: ${mapWhy}` : ": the option-chain map did not answer"}.`;
-  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
   // Missing predictor output is "UNAVAILABLE", never read as NEUTRAL.
   const currentRegime = String(models?.currentRegime ?? "UNAVAILABLE");
-  const headlineRegime = String(models?.headline ?? "");
   const tone = regimeTone(currentRegime);
   // When the regime is unknown, tab copy describes the tab only; it never
   // builds a sentence around "unavailable regime" or implies a neutral read.
@@ -103,17 +87,22 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
   // This read (trend or chop) comes from a scored model: the gamma regime, flip distance, vanna and charm,
   // plus the IV and VIX term structure, the time left in the session and how often the read has flipped
   // (server/regimePredictor.ts). The top strip's market state is a separate model with fixed rules. Both
-  // look at the VIX curve, so they are named apart rather than called different measures: "strong trend"
-  // here beside "No clear setup" there are two models' answers, not one label contradicting itself.
-  const hedgeRead = `trend-or-chop model: ${regimeWord(currentRegime)}`;
-  const HedgeRead = `Trend-or-chop model: ${regimeWord(currentRegime)}`;
-  const withRegime = (base: string) => (known ? `${base} — ${hedgeRead}.` : `${base}.`);
+  // look at the VIX curve, so they are named apart.
+  //
+  // One label (X3, R1): the summary line leads with the strip's own market state, which the client prints from the
+  // strip's own reply (client/src/components/TabHeadline.tsx). So these lines carry no second name for the market
+  // ("strong trend", "heavy chop"): they say what the modelled hedging does, as the separate measure it is, and the
+  // scored model's names stay in the Trade Desk card's "Why".
+  const hedging = isTrend(currentRegime) ? "dealer hedging in the daily model adds to moves, in either direction"
+    : isChop(currentRegime) ? "dealer hedging in the daily model leans against moves"
+    : "dealer hedging in the daily model has no dominant side";
+  const Hedging = hedging.charAt(0).toUpperCase() + hedging.slice(1);
   // Two different "unknown" causes, named apart: the predictor did not answer, or it answered without gamma data.
   const regimeMissing = models == null
-    ? `Regime reading unavailable: ${predictWhy ?? "the predictor did not answer"}.`
+    ? `Dealer hedging read unavailable: ${predictWhy ?? "the predictor did not answer"}.`
     : currentRegime === "INPUTS_UNAVAILABLE" && typeof (models as any)?.headline === "string"
-      ? `Regime: ${(models as any).headline}`
-      : "Regime unknown until Schwab gamma and VIX term data arrive.";
+      ? `Dealer hedging: ${(models as any).headline}`
+      : "Dealer hedging not read until Schwab gamma and VIX term data arrive.";
 
   // Whale flow last hour: quick directional count (shared/headlineLines.ts)
   const whaleSummary = whaleCoverageLine(whaleHist as any[] | null, Date.now(), coverage((flowSnap as any)?.scan, (flowSnap as any)?.running ?? null, Date.now()));
@@ -124,14 +113,12 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: `${whaleSummary}${known ? ` · ${hedgeRead}` : ""}.`,
+        topLine: `${whaleSummary}.`,
         subLine: "Whale flow: fresh large option trades, tracked positions and recent closes.",
         bullets: [
           "Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.",
           known
-            ? (isTrend(currentRegime) ? "Trend read: one-sided whale flow has tended to line up with the move (descriptive)." :
-               isChop(currentRegime) ? "Chop read: whale flow is noisier; closing-line value is the better yardstick than P&L." :
-               "Neutral read: no dominant dealer-hedging pressure.")
+            ? `${Hedging} (a separate measure from the market state).`
             : regimeMissing,
         ],
         asOf: Date.now(),
@@ -143,7 +130,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         tab,
         tone,
         topLine: levels ?? levelsMissing,
-        subLine: withRegime("SPX cash chart with dealer levels. Levels are estimates from the Schwab option chain"),
+        subLine: "SPX cash chart with dealer levels. Levels are estimates from the Schwab option chain.",
         bullets: [
           "Dealer levels: call wall (resistance), put wall (support), gamma flip (pivot).",
           "Vanna and charm zeros are second-order levels; they carry more weight near monthly expiry.",
@@ -157,7 +144,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${HedgeRead}. Composite score and forward path follow.` : regimeMissing,
+        topLine: known ? "Composite score and forward path follow." : regimeMissing,
         subLine: "ML Lab (under More detail on phones) shows forward path scenarios (bull q90, base q50, bear q10).",
         bullets: [
           "Composite score blends gamma zone, IV term, vanna bias, charm pin, flow.",
@@ -173,13 +160,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         tab,
         tone,
         topLine: levels ? `0DTE · ${levels}` : `0DTE · ${levelsMissing}`,
-        subLine: isChop(currentRegime)
-          ? `${HedgeRead}. In the model, estimated dealer hedging leans against moves (descriptive, not a trade call; pinning is not measured here).`
-          : isTrend(currentRegime)
-          ? `${HedgeRead}. In the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).`
-          : currentRegime === "NEUTRAL"
-          ? "Trend-or-chop model: neutral. No dominant estimated hedging pressure."
-          : regimeMissing,
+        subLine: known ? `${Hedging} (descriptive, no edge claimed; a separate measure from the market state).` : regimeMissing,
         bullets: [
           "Dealer exposure by strike for the selected expiry (GEX, DEX, vanna, charm), from the Schwab chain.",
           "The 0DTE map: 1-sigma bands to the close from the same-day straddle, with the chain's implied close beside it.",
@@ -193,7 +174,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${HedgeRead} (heuristic, uncalibrated; a separate model from the market state in the top strip). Its drivers are on the desk.` : regimeMissing,
+        topLine: known ? `${Hedging}.` : regimeMissing,
         subLine: "Trade Desk: the regime as read now, edge tracking and position tools. Heuristic weights, not calibrated probabilities; no forecast is made.",
         bullets: [
           "The regime read uses the gamma zone, gamma flip distance, vanna, charm, IV term, VIX term and large option prints.",
@@ -208,7 +189,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${HedgeRead} · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : regimeMissing,
+        topLine: `${whaleSummary}.`,
         subLine: "Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.",
         bullets: [
           "Sector web shows leadership rotation — risk-on (tech/discretionary) vs risk-off (staples/utilities).",
@@ -283,7 +264,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab: "global",
         tone,
-        topLine: headlineRegime || (known ? `${HedgeRead} · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : `Regime unknown · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.`),
+        topLine: known ? `${Hedging} · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : `Dealer hedging not read · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.`,
         subLine: "",
         bullets: [],
         asOf: Date.now(),

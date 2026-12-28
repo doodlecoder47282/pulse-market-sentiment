@@ -14,6 +14,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { TrendingUp, TrendingDown, Minus, AlertTriangle, Info, ChevronDown } from "lucide-react";
 import { useAiCard } from "@/components/AiContext";
 import { etTimeLabel } from "@shared/etTime";
+import { MarketStateText, useMarketState } from "@/components/MarketStateLabel";
 
 type Tab =
   | "signals" | "chart" | "models" | "heatseeker" | "tradedesk"
@@ -36,6 +37,9 @@ const TONE_STYLES = {
   warning: { border: "border-amber-500/40",   bg: "bg-amber-500/5",    fg: "text-amber-300",   Icon: AlertTriangle },
 };
 
+/** The tabs whose summary line reads the market: each leads with the one market-state label, the strip's own (X3). */
+const MARKET_TABS: readonly Tab[] = ["signals", "chart", "models", "heatseeker", "tradedesk", "regime"];
+
 interface Props {
   tab: Tab;
   /** Show the "what this is" explainer line. Default true on first render. */
@@ -45,6 +49,8 @@ interface Props {
 }
 
 export default function TabHeadline({ tab, showExplainer = true, aside }: Props) {
+  const market = MARKET_TABS.includes(tab);
+  const { face } = useMarketState(market);
   const { data, isLoading, isError } = useQuery<HeadlinePayload>({
     queryKey: ["/api/headline", tab],
     queryFn: async () => {
@@ -60,7 +66,7 @@ export default function TabHeadline({ tab, showExplainer = true, aside }: Props)
   const [open, setOpen] = useState(false);
   // On a tab with "Copy for AI" (AiContext.tsx) the headline and everything behind its tap go into the copied text.
   useAiCard(data ? {
-    id: `headline-${tab}`, order: 0, title: "Tab headline", read: data.topLine, readAt: etTimeLabel(data.asOf) || null,
+    id: `headline-${tab}`, order: 0, title: "Tab headline", read: market ? `Market state: ${face.label}. ${data.topLine}` : data.topLine, readAt: etTimeLabel(data.asOf) || null,
     details: [data.subLine, ...(data.bullets ?? []), data.whatThisIs].filter((x): x is string => !!x),
   } : null);
 
@@ -93,7 +99,7 @@ export default function TabHeadline({ tab, showExplainer = true, aside }: Props)
         data-testid={`headline-toggle-${tab}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${fg}`} />
-        <span className={`min-w-0 flex-1 text-sm font-semibold leading-snug 3xl:max-w-[66ch] ${fg}`}>{data.topLine}</span>
+        <span className={`min-w-0 flex-1 text-sm font-semibold leading-snug 3xl:max-w-[66ch] ${fg}`}>{market && <><MarketStateText face={face} place={tab} className="font-normal text-muted-foreground" /><span className="font-normal text-muted-foreground"> · </span></>}{data.topLine}</span>
         {hasMore && (
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform 3xl:ml-auto ${open ? "rotate-180" : ""}`} aria-label={open ? "Hide details" : "Show details"} />
         )}

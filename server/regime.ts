@@ -20,6 +20,9 @@ import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
 import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
+import { SECTOR_FUNDS, readWashout, rsiSeries, type WashoutRead } from "../shared/washout";
+import { weekMoveOf, type WeekMove } from "../shared/marketState";
+import { prevTradingDay } from "../shared/exchangeCalendar";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
 const REGIME_ALPHA = 0.05;
@@ -230,6 +233,22 @@ export async function ensureUniverseCached(): Promise<RefreshResult> {
   return refreshSettledDailyBars(REGIME_UNIVERSE, fetchSymbol2Y, storage, Date.now());
 }
 
+// ----- Settled closes for the market state and the washout read -----
+
+/** SPY's last five completed sessions, for the market state (shared/marketState.ts). One symbol, and the same stored closes and request as the rotation read. */
+export async function readSpyWeek(nowMs = Date.now()): Promise<WeekMove> {
+  const refresh = await refreshSettledDailyBars(["SPY"], fetchSymbol2Y, storage, nowMs);
+  return weekMoveOf(storage.getDailyBars("SPY", 10), refresh.expected, prevTradingDay(refresh.expected));
+}
+
+/** The washout read (shared/washout.ts): the 11 sector funds and SPY, from the stored completed-session closes. */
+export async function buildWashoutRead(nowMs = Date.now()): Promise<WashoutRead & { asOf: number }> {
+  const symbols = ["SPY", ...SECTOR_FUNDS];
+  const refresh = await refreshSettledDailyBars(symbols, fetchSymbol2Y, storage, nowMs);
+  const bars = Object.fromEntries(symbols.map((s) => [s, storage.getDailyBars(s, 5200)]));
+  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), asOf: nowMs };
+}
+
 // ----- Ratio + stats -----
 
 /** Equal-weighted composite of symbols by aligning on common dates. */
@@ -299,26 +318,9 @@ function pct(now: number, then: number): number {
   return ((now - then) / then) * 100;
 }
 
-/** Wilder's RSI over N periods using the standard SMMA of gains/losses. */
+/** Wilder's RSI at the last close (the series the washout read uses, shared/washout.ts, so the two always agree). */
 function rsi14(closes: number[], period = 14): number | null {
-  if (closes.length < period + 1) return null;
-  let gains = 0, losses = 0;
-  for (let i = 1; i <= period; i++) {
-    const diff = closes[i] - closes[i - 1];
-    if (diff >= 0) gains += diff; else losses += -diff;
-  }
-  let avgG = gains / period;
-  let avgL = losses / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const diff = closes[i] - closes[i - 1];
-    const g = diff >= 0 ? diff : 0;
-    const l = diff < 0 ? -diff : 0;
-    avgG = (avgG * (period - 1) + g) / period;
-    avgL = (avgL * (period - 1) + l) / period;
-  }
-  if (avgL === 0) return 100;
-  const rs = avgG / avgL;
-  return 100 - 100 / (1 + rs);
+  return rsiSeries(closes, period)[closes.length - 1] ?? null;
 }
 
 /** Simple moving average of the last N closes. */
