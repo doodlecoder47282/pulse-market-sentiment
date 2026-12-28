@@ -63,6 +63,7 @@ Labels are in `shared/levelPlainName.ts` (`LEVEL_SETS`). The chip beside a group
 | Month set, 3-month set | SPY's expiries within 45 and 100 days, by the model's own count; the S&P 500 view converts the strikes to index points | With each build of the model | `/api/models` |
 | View set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
 | Picked-horizon set | Every expiry inside the horizon picked on the card | When picked | `/api/level-horizons` |
+| Picked-expiry set | The one expiry picked on the card, every strike read | When picked; an expiry past the first read is asked for on request and held 15 minutes | `/api/level-book?expiry=` (`server/levelHorizons.ts` `pickedExpiry`) |
 | Column sets | The expiries in each column's heading (chain audit) | On every read | `/api/chain-audit` |
 | Off-exchange sample | Sampled off-exchange trades, last 30 days | Added to on each quote read | `/api/offexchange/levels` |
 
@@ -95,6 +96,7 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Chart, Level banner | Call wall, Put wall, Turning point, Max pain, Expiry max pain | 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain`, `max-pain-expiry` |
 | Chart, Lines on the chart | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Chart, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
+| Chart, Option levels for a picked expiry | Call wall, Turning point, Put wall | Picked-expiry set | `call-side-above`, `net-zero`, `put-side-below` |
 | Chart, Pivots and stacked levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Chart, Pivots and stacked levels, tier | Stacked level, Key level | 45-day set | `stacked-readings`, `paired-readings` |
 | Chart, Gamma map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
@@ -119,10 +121,14 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Edge Lab, Key levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Edge Lab, Gamma curve | Turning point | 45-day set | `net-zero` |
 | Outlook, Expiries | Expiry max pain | Single-expiry set | `max-pain-expiry` |
+| Outlook, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
+| Outlook, Option levels for a picked expiry | Call wall, Turning point, Put wall | Picked-expiry set | `call-side-above`, `net-zero`, `put-side-below` |
 | Alerts, Level alerts | Ceiling, Floor, Turning point, Close magnet, Strongest calming strike, Strongest swing strike | none: The picker names the levels and prints no number; a sent alert carries its own time. | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price`, `strongest-calming`, `strongest-swing` |
 
 Outlook's nearest levels (resistance, pivot, support, prior-day high and low) come from past daily bars, not options. They
 keep their own names and are never called floor or ceiling.
+Its prior-quarter and prior-year high, low, close and pivot (`shared/longBarLevels.ts`) are the same kind: from whole
+daily bars only, listed in Details, not in the saved weekly record.
 
 ### Labelled, not forced to agree
 

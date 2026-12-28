@@ -10186,6 +10186,22 @@ if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
     const m = await p.evaluate(rangeMeasure, ["outlook-chart", '[data-testid="outlook-chart-card"]']);
     rangeRows[`outlook-${width}`] = m;
     const bad = rangeBad(m, width, 1);
+    // The picture answers a finger (R-O6): a candle on the left, the range or a level on the right, and the arrow keys.
+    {
+      const plot = p.locator('[data-testid="outlook-chart"] [data-range-plot]:visible').first(), said = p.locator('[data-testid="outlook-chart"] [data-testid="range-readout"]:visible').first();
+      const r = await plot.boundingBox();
+      if (!r) bad.push("no plot to tap");
+      else {
+        const press = async (fx, fy) => { await plot.click({ position: { x: r.width * fx, y: r.height * fy } }); return [await said.getAttribute("data-kind"), (await said.textContent()) || ""]; };
+        const [k1, t1] = await press(0.1, 0.4), [k2, t2] = await press(0.72, 0.02);
+        if (k1 !== "candle" || !/^[A-Z][a-z]{2} \d{1,2}, \d{4}: opened /.test(t1)) bad.push(`a tap on a candle said ${k1}: "${t1}"`);
+        if (k2 === "none" || !/\d/.test(t2)) bad.push(`a tap on the range said ${k2}: "${t2}"`);
+        await plot.press("ArrowRight");
+        if (((await said.textContent()) || "") === t2 && k2 === "range") bad.push("the arrow key moved nothing");
+        await p.locator('[data-testid="outlook-span-week"]').first().click();
+        if ((await p.locator('[data-testid="outlook-span-week"]').first().getAttribute("aria-pressed")) !== "true") bad.push("the span switch did not answer");
+      }
+    }
     // The list beside the picture names each level's set and one read time (R-O1).
     const sets = await p.evaluate(() => ({ chips: document.querySelectorAll('[data-testid="outlook-nearest"] [data-testid^="outlook-set-"]:not([data-testid="outlook-set-time"]):not([data-testid="outlook-set-dropped"])').length, time: (document.querySelector('[data-testid="outlook-set-time"]')?.textContent || "").trim() }));
     if (m.found && (sets.chips < 1 || !/^as of \d{1,2}:\d\d [AP]M ET/.test(sets.time))) bad.push(`set chips ${sets.chips}, read time "${sets.time}"`);

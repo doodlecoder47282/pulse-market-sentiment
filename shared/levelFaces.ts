@@ -84,6 +84,8 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   ...row("Regime", "Exposure map", "exposureMap", chip("ThermalHeatmap.tsx", "thermal-set-chip"), `${C}ThermalHeatmap.tsx`, [["map-calming-above", "up: MAP_UP"], ["map-swing-below", "down: MAP_DOWN"], ["net-zero", "turn: MAP_TURN"]]),
   ...row("Edge Lab", "Key levels", "month45", chip("edgelab/EdgeBriefing.tsx", "briefing-levels-set-chip"), `${C}edgelab/EdgeBriefing.tsx`, [["call-side-above"], ["put-side-below"], ["net-zero"]]),
   ...row("Edge Lab", "Gamma curve", "month45", chip("edgelab/GammaCurvePanel.tsx", "gamma-curve-set-chip"), `${C}edgelab/GammaCurvePanel.tsx`, [["net-zero"]]),
+  ...row("Outlook", "Option levels by horizon", "horizon", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
+  ...row("Outlook", "Option levels for a picked expiry", "pickedExpiry", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
   ...row("Outlook", "Expiries", "expiryMap", chip("outlook/OutlookCards.tsx", "outlook-expiries-set-chip"), `${C}outlook/OutlookCards.tsx`, [["max-pain-expiry"]]),
   ...(["net-calming-above", "net-calming-below", "net-zero", "pin-near-price", "strongest-calming", "strongest-swing"] as const).map((calc): LevelFace => ({
     tab: "Alerts", card: "Level alerts", file: "shared/levelAlertWords.ts", marker: `"${calc}"`, calc, set: "session", chip: null, noChip: "The picker names the levels and prints no number; a sent alert carries its own time.",
