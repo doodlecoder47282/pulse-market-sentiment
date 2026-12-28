@@ -84,6 +84,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
             <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="game-plan-sub">{face.sub}</span>
             {kept && <span className={WARN} data-testid="game-plan-kept">{kept.chip}</span>}
             {face.chips.map((c) => <span key={c} className={c === "partial" || c === "last session" ? QUIET : WARN} data-testid="game-plan-chip">{c}</span>)}
+            {!face.notRead && !!face.sets?.length && <div data-testid="game-plan-set"><LevelSetChips groups={face.sets} nameOnly testId="game-plan-set-chip" /></div>}
           </div>
         </div>
 
@@ -91,7 +92,6 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <p className="text-[13px] text-amber-300" data-testid="game-plan-not-read">{face.notRead}</p>
         ) : (
           <>
-            {!!face.sets?.length && <div data-testid="game-plan-set"><LevelSetChips groups={face.sets} nameOnly testId="game-plan-set-chip" /></div>}
             <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
               {face.tiles.map((t) => (
                 <div key={t.name} className={`min-w-0 rounded-lg border border-l-2 border-border/50 px-2.5 py-2 ${t.tone ? TONE_EDGE[t.tone] : ""}`} data-level={t.name} data-tone={t.tone}>
@@ -120,11 +120,13 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
             {ladders.down && <p className="break-words text-rose-200/90" data-testid="game-plan-ladder-down">{ladders.down}</p>}
             {/* One expiry's levels: another set than the tiles, so its own line and its own chip. */}
             {ladders.expiry && (
-              <p className="border-t border-border/40 pt-1.5 font-sans text-foreground/90" data-testid="game-plan-expiry">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/40 pt-1.5">
+              <p className="font-sans text-foreground/90" data-testid="game-plan-expiry">
                 {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : ladders.expiry}
               </p>
+              {ladders.expirySet && <div data-testid="game-plan-expiry-set"><LevelSetChip set={ladders.expirySet.set} takenAtMs={ladders.expirySet.takenAtMs} expiry={plan.expiry.iso} nameOnly className="font-sans" testId="game-plan-expiry-set-chip" /></div>}
+              </div>
             )}
-            {ladders.expirySet && <div data-testid="game-plan-expiry-set"><LevelSetChip set={ladders.expirySet.set} takenAtMs={ladders.expirySet.takenAtMs} expiry={plan.expiry.iso} nameOnly className="font-sans" testId="game-plan-expiry-set-chip" /></div>}
             {ladders.timing && <p className="font-sans text-foreground/90" data-testid="game-plan-timing">{ladders.timing}</p>}
           </div>
         )}

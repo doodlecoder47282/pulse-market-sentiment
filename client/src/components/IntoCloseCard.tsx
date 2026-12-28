@@ -12,7 +12,7 @@
  * Used on the Signals tab and on the Trade Desk.
  */
 import LevelSetChip from "@/components/levels/LevelSetChip";
-import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
+import { levelCalcWord, levelCalcShort } from "@shared/levelPlainName";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -144,7 +144,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
               the whole definition: where the number comes from and what it is not. */}
           {r.what && (
             <p className="m-0 text-[13px] font-medium leading-[1.4] text-[#D8CFC0]" data-testid={`${testId}-what`}>
-              <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>{levelCalcName("pin-near-price")}</DefineLevel>{r.what.slice(levelCalcName("pin-near-price").length)}
+              <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>{levelCalcShort("pin-near-price")}</DefineLevel>{r.what.slice(levelCalcShort("pin-near-price").length)}
             </p>
           )}
           {pinAt != null && <div className="mt-1.5" data-testid={`${testId}-set`}><LevelSetChip set="session" takenAtMs={pinAt} nameOnly testId={`${testId}-set-chip`} /></div>}

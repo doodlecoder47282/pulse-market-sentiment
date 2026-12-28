@@ -46,7 +46,7 @@ export const MAGNET_IS = `A ${PIN} is the strike in today's expiry where the mod
  * What a magnet is, on the card's face in every state (owner review, December 20, 2026, R-S1: "the card should say what
  * the magnet is"). MAGNET_IS in ten words; the whole sentence, the count and the caveat are in the Details and the tap.
  */
-export const MAGNET_SHORT = `${PIN_NAME}: today's strike where modelled dealer hedging calms moves most.`;
+export const MAGNET_SHORT = `${SHORT_NAME}: today's strike where modelled dealer hedging calms moves most.`;
 /**
  * Whether the magnet is worked out the way the desk's other levels are (owner review, December 20, 2026, R-S8: "do we
  * define it with the correct calculations that we use to get our levels"). It is: the magnet is the map's pin level,

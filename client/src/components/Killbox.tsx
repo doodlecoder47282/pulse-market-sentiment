@@ -339,7 +339,7 @@ function StabilityGauge({
           </span>
         </div>
         <div className="font-mono text-xs tabular-nums text-muted-foreground">
-          wall-to-wall range: <span className="text-foreground">{range}</span>
+          range between the two levels: <span className="text-foreground">{range}</span>
         </div>
       </div>
       <div className="relative h-2 w-full overflow-hidden rounded bg-background">

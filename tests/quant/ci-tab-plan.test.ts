@@ -440,7 +440,10 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
   // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
-  assert.ok(scan.includes("\nconst W8_REWORDED = {};\n"), "no part is let off");
+  // This branch's: the set chip over the gamma map and the 0DTE map (#391), as CI measured it. Nothing else is let off.
+  const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, { inside?: string; by: Record<string, [number, number]> }>;
+  assert.deepEqual(Object.keys(listed), ["gamma", "charts", "odte", "map"], "only the two cards that gained a chip row, and the sections that hold them");
+  for (const [k, r] of Object.entries(listed)) for (const [w, [lo, hi]] of Object.entries(r.by)) assert.ok(lo > 30 && hi < 65 && hi - lo <= 11, `${k} at ${w}px: a floor and a ceiling about 5 px either side of the measured change`);
   // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const said: string[] = [];
@@ -474,10 +477,22 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.equal(said.filter((x) => /EMPTY THE LIST/.test(x)).length, 0);
   // Part W5 (Models) takes a change out of the span only when there is one, so it has no floor that outlives its branch.
   const w5a = scan.indexOf("const W5_ANCHORS = ["), w5b = scan.indexOf("const w5Rows"), w5c = scan.indexOf("const W5_VIEW_MAX"), w5d = scan.indexOf("\nasync function w5Copy", w5c);
-  const w5 = new Function(`${scan.slice(w5a, w5b)}${scan.slice(w5c, w5d)}\nreturn (boxes) => w5Compare(boxes(W5_ANCHORS), boxes(W5_ANCHORS), 390);`)();
+  const w5 = new Function(`${scan.slice(scan.indexOf("const chipRoom ="), w5c)}${scan.slice(w5a, w5b)}${scan.slice(w5c, w5d)}\nreturn (boxes) => w5Compare(boxes(W5_ANCHORS), boxes(W5_ANCHORS), 390);`)();
   for (const folded of [false, true]) {
     const same = w5((an: string[][]) => Object.fromEntries(an.map(([k], i) => [k, { top: i * 320, left: 0, width: 366, height: 300, ...(k === "view" ? { topPart: 200, folded, legend: 40, chartH: 100, sideH: 50, stripH: 30, legendPaths: 2, notesFolded: folded, notes: [] } : {}), ...(k === "plan" ? { holdPlace: true, setWord: true } : {}), ...(k === "opening" ? { levelsRead: true } : {}) }])));
     assert.deepEqual([same.diffs, same.parts, same.span], [[], [], 0], "two builds alike, with every state its bounds are for");
+  }
+  // A card's new set chip (#391) may take its own measured row against a base without it, and nothing once both hold it.
+  {
+    const run = (grow: number, headChips: number[], baseChips: number[] = [], key = "lead") => { let off = 0; const mk = (g: number, chips: number[]) => (an: string[][]) => { off = 0; return Object.fromEntries(an.map(([k]) => { const height = 300 + (k === key ? g : 0), top = off; off += height + 20; return [k, { top, left: 0, width: 366, height, chips: k === key ? chips : [] }]; })); };
+      return new Function("H", "B", `${scan.slice(w5a, w5b)}${scan.slice(w5c - 0, w5d)}\nreturn w5Compare(H(W5_ANCHORS), B(W5_ANCHORS), 390);`.replace(/^/, scan.slice(scan.indexOf("const chipRoom ="), w5c)))(mk(grow, headChips), mk(0, baseChips)); };
+    for (const key of ["lead", "opening", "plan"]) {
+      assert.deepEqual([run(30, [30], [], key).diffs, run(30, [30], [], key).span], [[], 0], `${key}: the chip's own row`);
+      assert.ok(run(32, [30], [], key).diffs.length > 0, `${key}: past the chip's row fails`);
+      assert.ok(run(30, [30], [30], key).diffs.length > 0, `${key}: with the chip in both builds nothing is let off`);
+      assert.ok(run(30, [], [], key).diffs.length > 0, `${key}: without a chip nothing is let off`);
+      assert.ok(run(-10, [30], [], key).diffs.length > 0, `${key}: a shorter card is not the chip's doing`);
+    }
   }
   // Two cards side by side at 1920 px (CI's own heights, run 52244626567): the taller one shrinks under its neighbour, and
   // the section stops at the neighbour. The sizer beside the edge loop is the same case in the last section.

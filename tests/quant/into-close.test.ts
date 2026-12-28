@@ -206,7 +206,7 @@ test("a row given up on (graded with no close) is counted as could not be graded
 
 // Owner review, December 20, 2026, R-S1: "Into the close: magnet 30 points away" did not say what a magnet is.
 test("R-S1: every card state says what a magnet is on its face, and no state's face passes 40 words", () => {
-  assert.equal(MAGNET_SHORT, "Close magnet: today's strike where modelled dealer hedging calms moves.");
+  assert.equal(MAGNET_SHORT, "Magnet: today's strike where modelled dealer hedging calms moves most.");
   assert.ok(wordCount(MAGNET_SHORT) <= 10, "ten words at most");
   // The short line says nothing the full definition does not.
   for (const w of ["strike", "today's", "modelled dealer hedging", "calms moves"]) { assert.ok(MAGNET_SHORT.includes(w), w); assert.ok(MAGNET_IS.replace("the modelled", "modelled").includes(w === "today's" ? "today's expiry" : w), `${w} is in the definition`); }
@@ -258,6 +258,6 @@ test("R-S1: every card state says what a magnet is on its face, and no state's f
   assert.match(card, /\{!r\.sub && r\.state !== "closed" && <p className="bc-close-read"/);
   // The card draws the face list's parts, the level's name as the tap, and keeps the full sentence in Details.
   assert.match(card, /data-testid=\{`\$\{testId\}-what`\}/);
-  assert.match(card, /<DefineLevel label=\{CLOSE_MAGNET_NAME\}[^>]*>\{levelCalcName\("pin-near-price"\)\}<\/DefineLevel>/);
+  assert.match(card, /<DefineLevel label=\{CLOSE_MAGNET_NAME\}[^>]*>\{levelCalcShort\("pin-near-price"\)\}<\/DefineLevel>/);
   assert.match(card, /r\.what && !read\.includes\(MAGNET_IS\) \? MAGNET_IS : null/);
 });

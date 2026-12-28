@@ -53,8 +53,8 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.equal(f.title, "Game plan · Dec 14–18, 2026");
   // The levels' set beside their read time (owner review R-S2, R-M8).
   assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · 10:26 AM ET$/);
-  assert.equal(f.set?.set, "week", "the chip beside the tiles names the set");
-  assert.equal(f.set?.takenAtMs, p.readAtMs);
+  assert.equal(f.sets?.[0]?.set, "week", "the chip beside the tiles names the set");
+  assert.equal(f.sets?.[0]?.takenAtMs, p.readAtMs);
   assert.equal(f.dealer, "Short gamma: moves tend to speed up");
   assert.equal(f.expiry, "Swing below 7,000 · calming above 7,400 · expiry max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
@@ -64,7 +64,7 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.deepEqual(withTie.tiles.map((t) => t.note), ["below price · 0DTE 7,040", "0DTE 7,150", "0DTE not read"]);
   const dt = gamePlanDetails(p);
   assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
-  assert.ok(dt.some((l) => /^Three sets on this card\. The tiles: Week set · 10:26 AM ET, Dec 14, 2026\. The swing below and calming above: Single-expiry set · 10:27 AM ET, Dec 14, 2026, Heatseeker's map\..*opposite kind of level to a floor/.test(l)), "each set with its own read time");
+  assert.ok(dt.some((l) => /^The sets on this card\. The tiles: turning point, ceiling, floor: Week set · 10:26 AM ET, Dec 14, 2026\. The swing below and calming above: Single-expiry set · 10:27 AM ET, Dec 14, 2026, Heatseeker's map\..*opposite kind of level to a floor/.test(l)), "each set with its own read time");
   assert.ok(dt.some((l) => /^The hold line sits below the price \(7,066\): "held" means no daily close below it/.test(l)));
   assert.match(f.odds!, /^Option-priced odds: 50% [\d,]+–[\d,]+ · 80% [\d,]+–[\d,]+$/);
   // No conditional close is built, and the Details say why.

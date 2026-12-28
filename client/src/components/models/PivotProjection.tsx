@@ -76,7 +76,7 @@ function sourceLabel(s: Level["source"]): string {
     {
       monthlyClassic: "monthly classic",
       quarterlyFib: "quarterly fib",
-      gammaWall: "gamma wall",
+      gammaWall: "option level",
       sma: "SMA",
       volumeNode: "volume node",
       rsiExtreme: "RSI",
@@ -217,7 +217,7 @@ export default function PivotProjection({
             </div>
             <div className="text-[11px] text-muted-foreground">
               1-2 month pattern read (hand-set score) · monthly classic + quarterly fib +
-              gamma walls + SMAs + volume nodes
+              option levels + SMAs + volume nodes
             </div>
           </div>
 

@@ -328,7 +328,7 @@ export async function buildTradeEnvironment(): Promise<TradeEnvironment> {
   if (spot && shortGamma) {
     const nearPut = putWall != null && Math.abs(spot - putWall) / spot < 0.003 && spot >= putWall;
     const nearCall = callWall != null && Math.abs(spot - callWall) / spot < 0.003 && spot <= callWall;
-    if (nearPut) { wallPts = 8; wallNote = `price is sitting ON the ${PUT_WALL} (${putWall}) while short gamma — if it gives, the flush accelerates. floor-break watch.`; }
+    if (nearPut) { wallPts = 8; wallNote = `price is sitting ON the ${PUT_WALL} (${putWall}) while short gamma — if it gives, the flush accelerates. watch for a break below it.`; }
     else if (nearCall) { wallPts = 8; wallNote = `price is pressing the ${CALL_WALL} (${callWall}) while short gamma — a break runs, squeeze watch.`; }
   }
   drivers.push({ key: "wall", label: "wall proximity", points: wallPts, max: 8, note: wallNote, dataState: gammaOk ? "ok" : "unavailable" });

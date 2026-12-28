@@ -77,6 +77,17 @@ export function writtenLevelNames(src: string): Found[] {
   return found;
 }
 
+/** The three words a wrong name is built from: "Ceiling price", "Next floor", "Gamma wall", "MOPEX", "The ceiling is ${p}". */
+const HELD_WORD = /\b(?:ceilings?|floors?|walls?|mopex)\b/i;
+/** Text between tags, whatever it holds; code that only looks like it (a type, a comparison, a call) is dropped. */
+const markupTexts = (code: string): string[] => [...code.matchAll(/(?:>|\})\s*([^<>{}]{3,1200}?)\s*(?=[<{])/g)].map((m) => m[1].replace(/\s+/g, " ").trim())
+  .filter((t) => !/=>|&&|\|\||\?\.|[=!]==|\b(?:const|let|return|export|import|function|interface|typeof|number|string|boolean|null|undefined)\b|^[,;:)\]]|"" *[,)\]]|\w\[|\w\.\w+\(/.test(t));
+/** Every string and every piece of markup text in a file that holds one of those words, as a label, a key or a sentence. */
+export function heldWords(src: string): string[] {
+  const { code, literals } = splitCode(src);
+  return [...literals.filter((l) => !/[a-z][A-Z]\w*$/.test(l) || /\s/.test(l)).filter((l) => !/^(?:@|\.{0,2}\/)|^[a-z]+(?:[-_][a-z0-9]+)+$/.test(l)), ...markupTexts(code)].map((t) => t.replace(/\u0000/g, "…").replace(/\s+/g, " ").trim()).filter((t) => HELD_WORD.test(t));
+}
+
 /** Phrases no string on the client side may say any more: a side count under a calming name, or a retired name for a level. */
 export const RETIRED = /\b45-day (?:ceiling|floor|turning point|put level|call level)\b|\bheaviest (?:call|put) strike\b|\bgamma[- ]flip\b|\bzero[- ]gamma\b|\bzero-γ\b|γ[- ]flip|\bmagnets?\b|\bpin level\b|\b0-[ΓG]\b|\b(?:call|put) wall\b/i;
 /** The strings and the text between tags that hold a retired phrase. */

@@ -725,9 +725,10 @@ function HeaderBody({ m }: { m: HeatMap }) {
               {Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—"}
             </div>
             <span className="font-mono text-[12px] text-muted-foreground" data-testid="heatseeker-read-time" title="when this map was read">{tickTime}</span>
+            {/* On the price's own line: the set the three levels under it belong to. */}
+            <span className="ml-auto inline-flex"><LevelSetChip set="expiryMap" takenAtMs={(data as any).chainAsOfMs ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly testId="heatseeker-set-chip" /></span>
           </div>
           {/* The three levels: the read. Each name opens its definition. */}
-          <LevelSetChip set="expiryMap" takenAtMs={(data as any).chainAsOfMs ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly testId="heatseeker-set-chip" />
           <div className="grid grid-cols-3 gap-2" data-testid="heatseeker-levels">
             <LevelTile tone="emerald" testId="heatseeker-calming-above" value={totals.callWall != null ? totals.callWall.toFixed(0) : "n/a"}>
               <DefineLevel label={levelCalcName("map-calming-above")} value={totals.callWall?.toFixed(0)} />

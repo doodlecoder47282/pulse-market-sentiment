@@ -44,10 +44,10 @@ test("every definition says where the number comes from and what it is not; none
 test("Heatseeker's own levels are defined as that screen computes them, and are kept apart from the ceiling and floor", () => {
   const above = defineLevel("Largest calming level above")!, below = defineLevel("Largest bigger-swing level below")!;
   assert.equal(above.name, "CALMING ABOVE");
-  assert.match(above.from, /at or above the price where that figure is largest and above zero/);
-  assert.match(above.from, /within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that/);
+  assert.match(above.from, /at or above the price where the total is largest and above zero/);
+  assert.match(above.from, /Which expiries are counted, and when they were read, is on the chip beside the levels/);
   assert.match(above.not, /not the ceiling on the Signals card/);
-  assert.match(below.from, /at or below the price where that figure is furthest below zero/);
+  assert.match(below.from, /at or below the price where the total is furthest below zero/);
   assert.match(below.not, /not the floor on the Signals card/);
   // The four band kinds, by the chip's own word.
   for (const chip of ["PIN", "EXHAUST", "ACCEL", "FLIP"]) {

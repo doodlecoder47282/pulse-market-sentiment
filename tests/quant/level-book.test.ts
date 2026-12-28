@@ -3,6 +3,7 @@
 // agreement check), shared/levelFaces.ts (every place a tab shows a level), server/levelBook.ts (the one source).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { LEVEL_CALCS, LEVEL_NAME_CHOICES, LEVEL_NAME_DEFAULT, LEVEL_SETS, levelCalcName, levelCalcShort, levelOtherName, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
 import {
@@ -10,7 +11,12 @@ import {
   BANDS_PIN_NOTE, BANDS_RECALC, NEAR_PRICE_PCT, type LevelBookInputs, type LevelSetState, type ShownLevel,
 } from "../../shared/levelBook";
 import { LEVEL_FACES } from "../../shared/levelFaces";
-import { retiredPhrases, splitCode, writtenLevelNames } from "./helpers-level-names";
+import { heldWords, retiredPhrases, splitCode, writtenLevelNames } from "./helpers-level-names";
+import { HELD } from "./level-words-held";
+import { briefingSetGroups, deskBoxSets, modelSetGroups } from "../../shared/modelLevelWords";
+import { faceText, gamePlanFace } from "../../shared/gamePlan";
+import { GAME_PLAN_FIXTURE_STATES, gamePlanFixture } from "../../shared/gamePlanFixture";
+import { buildLevels as briefingLevels } from "../../server/edgeBriefing";
 import { defineLevel } from "../../shared/levelGlossary";
 import { composeOdteMap } from "../../shared/odteMap";
 import { wordCount, CARD_WORD_BUDGET } from "../../shared/aiContext";
@@ -73,7 +79,7 @@ test("the naming table: one plain name per calculation, and only the calming kin
   assert.doesNotMatch(read("shared/levelBook.ts"), /name: "(Ceiling|Floor|Turning point|Close magnet)"/);
   // One measure, one name: max pain pooled over 45 days (the Chart banner) is not one expiry's (Outlook, the Game plan).
   assert.notEqual(levelCalcName("max-pain"), levelCalcName("max-pain-expiry"));
-  assert.match(LEVEL_CALCS["max-pain"].basis, /every expiry within 45 days, counted together/);
+  assert.match(LEVEL_CALCS["max-pain"].basis, /the set's expiries, counted together/);
   assert.match(read("server/tickerAlpha.ts"), /Max pain over the same 0-45 DTE open interest/);
 });
 
@@ -223,7 +229,7 @@ test("every place a tab shows a level takes its name from the one table and its 
       // The near-price list is the one caller that keeps the chip's default id.
       assert.ok(f.chip.testId === "level-set-chip" ? /<LevelSetChip /.test(src) : src.includes(id), `${at}: no chip ${id} in ${f.chip.file}`);
     } else assert.ok(f.noChip && f.noChip.length > 20, `${at}: a place with no chip says why`);
-    if (f.from) { const src = read(f.chip!.file); assert.ok(src.includes('"SPY"') && /<LevelSetChip [^>]*?\bfrom=/.test(src), `${at}: the chip says whose options`); }
+    if (f.from) { const src = read(f.chip!.file); assert.ok((src.includes('"SPY"') || src.includes("from={g.from ?? null}")) && /<LevelSetChip [^>]*?\bfrom=/.test(src), `${at}: the chip says whose options`); }
     sets.set(`${f.tab} · ${f.card}`, (sets.get(`${f.tab} · ${f.card}`) ?? new Set()).add(f.set));
   }
   // One set per card row: a card with two sets has two rows, and two chips.
@@ -288,7 +294,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "client/src/components/heatseeker/heatData.tsx": { "pin": 3, "flip": 1 },
   "client/src/components/models/PivotProjection.tsx": { "magnet": 7 },
   "client/src/lib/surfaceDraw.ts": { "flip": 1 },
-  "shared/gamePlan.ts": { "turning point": 4, "ceiling": 2, "floor": 2 },
+  "shared/gamePlan.ts": { "turning point": 5, "ceiling": 3, "floor": 3 },
   "shared/horizonBoard.ts": { "ceiling": 3, "floor": 3 },
   "shared/levelActionRules.ts": { "floor": 15, "ceiling": 6, "turning point": 2 },
   "shared/levelAlertWords.ts": { "ceiling": 2, "floor": 2, "magnet": 2 },
@@ -298,7 +304,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/levelDerivation.ts": { "ceiling": 1, "floor": 1 },
   "shared/levelGlossary.ts": { "ceiling": 2, "floor": 2 },
   "shared/levelSheet.ts": { "ceiling": 2, "floor": 2, "pin": 3 },
-  "shared/modelLevelWords.ts": { "ceiling": 2, "floor": 2 },
+  "shared/modelLevelWords.ts": { "ceiling": 3, "floor": 3, "turning point": 1 },
   "shared/morningSheet.ts": { "ceiling": 5, "floor": 5, "turning point": 1 },
   "shared/odteLevelCheck.ts": { "pin": 2, "floor": 3, "turning point": 1, "ceiling": 1 },
   "shared/odteMap.ts": { "pin": 2, "flip": 1 },
@@ -314,6 +320,31 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/snipr.ts": { "ceiling": 6, "turning point": 4, "floor": 3, "pin": 2 },
   "shared/weekBoard.ts": { "ceiling": 5, "floor": 5 },
   "shared/workspacePanels.ts": { "ceiling": 1, "floor": 1, "pin": 1 },
+  "server/alphaFusion.ts": { "pin": 2 },
+  "server/convexityFit.ts": { "wall": 1 },
+  "server/deskBoard.ts": { "pin": 2, "flip": 1 },
+  "server/discord.ts": { "wall": 1 },
+  "server/edgeBriefText.ts": { "pin": 1 },
+  "server/edgeLabBrief.ts": { "wall": 2 },
+  "server/gamePlan.ts": { "turning point": 1 },
+  "server/gammaCurve.ts": { "magnet": 2 },
+  "server/heatseeker.ts": { "pin": 3, "flip": 3 },
+  "server/heatseekerLevels.ts": { "pin": 3 },
+  "server/intoCloseRecord.ts": { "pin": 1 },
+  "server/levelActions.ts": { "turning point": 1 },
+  "server/levelAlertLoop.ts": { "ceiling": 1, "floor": 1, "magnet": 1 },
+  "server/levelAlertSample.ts": { "ceiling": 2, "magnet": 1 },
+  "server/mlAccuracy.ts": { "pin": 5 },
+  "server/mmMatrix.ts": { "pin": 8 },
+  "server/mmPredictions.ts": { "pin": 5 },
+  "server/odteAlertEngine.ts": { "ceiling": 4, "floor": 4 },
+  "server/odteProjection.ts": { "pin": 2 },
+  "server/openingReadStore.ts": { "floor": 1, "turning point": 1, "magnet": 1 },
+  "server/pivotProjection.ts": { "magnet": 5 },
+  "server/routes.ts": { "hvl": 1 },
+  "server/sharedLevels.ts": { "ceiling": 3, "floor": 3, "turning point": 3 },
+  "server/sizingMath.ts": { "ceiling": 1 },
+  "server/tradeEnvironment.ts": { "wall": 1 },
 };
 const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
   "client/src/components/ChartLevelsCard.tsx": { why: "The confluence rule in words: \"a level the map named (pin, wall, magnet, pocket, flip)\".", n: 1 },
@@ -352,13 +383,20 @@ const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
 };
 
 test("strict: a level name written outside the one table fails, on the client, in the shared words and on the server", () => {
-  const names: Record<string, Record<string, number>> = {}, keyed: Record<string, Record<string, number>> = {}, retired: Record<string, number> = {};
+  const names: Record<string, Record<string, number>> = {}, keyed: Record<string, Record<string, number>> = {}, retired: Record<string, number> = {}, held: string[] = [], seenHeld = new Set<string>();
   for (const f of [...walk("client/src"), ...walk("shared"), ...walk("server")]) {
     if (f === "shared/levelPlainName.ts" || f === "shared/levelFaces.ts") continue;
     const src = read(f), found = writtenLevelNames(src).map((x) => x.text);
     const w = found.filter((x) => !KEY_WORD.test(x)), k = found.filter((x) => KEY_WORD.test(x));
     if (w.length) names[f] = count(w);
-    if (k.length && !f.startsWith("server/")) keyed[f] = count(k);
+    if (k.length) keyed[f] = count(k);
+    // Any label or sentence that holds "ceiling", "floor", "wall" or "MOPEX", whatever stands beside it.
+    const h = heldWords(src);
+    if (h.length) {
+      const was = HELD[f], now = [h.length, createHash("sha1").update([...h].sort().join("\n")).digest("hex").slice(0, 8)] as const;
+      if (!was || was[1] !== now[0] || (was[2] !== undefined && was[2] !== now[1])) held.push(`${f}: ${was ? `listed as ${was[1]}${was[2] ? `, "${was[2]}"` : ""}` : "not listed"}, now ${now[0]}, "${now[1]}": ${h.map((x) => JSON.stringify(x.slice(0, 90))).join(" | ")}`);
+      seenHeld.add(f);
+    }
     // Inside a sentence too, on the server as well: a retired name, or a side count's name typed out instead of taken from the table.
     const r = retiredPhrases(src).length; if (r) retired[f] = r;
   }
@@ -367,6 +405,8 @@ test("strict: a level name written outside the one table fails, on the client, i
   assert.deepEqual(names, Object.fromEntries(Object.entries(WRITTEN).map(([f, x]) => [f, x.names])), `a level name is written out: ${rule}`);
   assert.deepEqual(keyed, KEYED, `a new "ceiling", "floor", "pin", "wall", "magnet" or "turning point" string: if it is printed, ${rule}; if it is a key, count it here`);
   assert.deepEqual(retired, Object.fromEntries(Object.entries(RETIRED_KEPT).map(([f, x]) => [f, x.n])), "a level is named by hand inside a sentence: take the name from the table");
+  assert.deepEqual(held, [], `a "ceiling", "floor", "wall" or "MOPEX" text is new or changed: if it names a level, ${rule}; if it is right, list it in tests/quant/level-words-held.ts`);
+  assert.deepEqual(Object.keys(HELD).filter((f) => !seenHeld.has(f)), [], "a listed file holds none of the words any more");
   for (const x of [...Object.values(WRITTEN), ...Object.values(RETIRED_KEPT)]) assert.ok(x.why.length > 20);
 });
 
@@ -381,6 +421,9 @@ test("the strict gate catches a new name in every shape it can be written in", (
   assert.deepEqual(hit("{ name: \"Heaviest call strike\" }"), ["Heaviest call strike"]);
   assert.deepEqual(hit("// the \"put wall\" in a comment\nconst a = Math.floor(x); type K = \"callWall\" | \"max-pain\";"), []);
   assert.deepEqual(hit("import x from \"./floorPivots\"; const u = \"https://a.b/c\"; const re = /\"put wall\"/;"), []);
+  // The review's misses (#391): a name with a word beside it, a sentence, and a lower-case name on the server.
+  for (const src of ["const l = { name: \"ceiling\" };", "<Stat label=\"Ceiling price\" />", "<b>Next floor</b>", "{ label: \"Gamma wall\" }", "<span className=\"x\">Upper wall</span>", "<FieldRow label=\"MOPEX\">", "const t = `The ceiling is ${p}`;", "<p>Ceiling: the strike (at or above; six shown) with the most. Floor: the most negative.</p>"]) assert.equal(heldWords(src).length, 1, src);
+  assert.deepEqual(heldWords("const n = Math.floor(x); type K = { callWall: number; floor: number | null }; // the floor\nif (a.floor > b) {}"), []);
   assert.equal(retiredPhrases("const s = \"Drifting toward the 45-day ceiling today\";").length, 1);
   assert.equal(retiredPhrases("<p>the magnet is near</p>").length, 1);
   assert.equal(retiredPhrases("const magnetBelow = m.magnetBelow; const k = \"magnet-row\";").length, 0);
@@ -405,9 +448,9 @@ test("the open owner decisions are one switch each, and the shipped choices are 
 
 test("the set chip is on the face of each tab's level group, from the one component", () => {
   const chip = read("client/src/components/levels/LevelSetChip.tsx");
-  assert.match(chip, /levelSetChip\(set, takenAtMs, state, from\)/);
+  assert.match(chip, /levelSetChip\(set, at, state, from\)/);
   assert.match(chip, /data-level-set=\{set\}/);
-  assert.match(read("client/src/components/TodayCard.tsx"), /<LevelSetChip set="session" takenAtMs=\{m\.chainAsOfMs \?\? \(Date\.parse\(m\.asOf\) \|\| null\)\}/);
+  assert.match(read("client/src/components/TodayCard.tsx"), /<LevelSetChip set="session" takenAtMs=\{m\.chainAsOfMs \?\? null\} replyAtMs=\{Date\.parse\(m\.asOf\) \|\| null\}/);
   // The Today card's face is held to 60 words and already shows the read's age: the set's name alone, the time on the tap.
   assert.match(read("client/src/components/TodayCard.tsx"), /expiry=\{m\.expiry\} nameOnly testId="today-set-chip"/);
   assert.match(chip, /nameOnly \? `\$\{from \? `\$\{from\} ` : ""\}\$\{levelSetLabel\(set\)\}` : text/);
@@ -415,12 +458,40 @@ test("the set chip is on the face of each tab's level group, from the one compon
   for (const w of Object.values(LEVEL_SETS)) assert.ok(wordCount(w.label) <= 3, w.label);
   assert.equal(levelSetChip("month45", T, "ok", "SPY"), "SPY 45-day set · 9:35 AM ET, Dec 21, 2026");
   assert.match(levelSetSheet("month45", T, "ok", null, null, "SPY").counts, /read from SPY options\. A level with the same name under another set counts other expiries/);
-  assert.match(read("client/src/components/GammaContextBanner.tsx"), /<LevelSetChip set="month45" takenAtMs=\{asOfToMs\(asOf\)\}/);
+  assert.match(read("client/src/components/GammaContextBanner.tsx"), /<LevelSetChip set="month45" note=\{levels\.maxPainScope === "nearest" \? EXPIRY_PAIN_NOTE : null\} takenAtMs=\{asOfToMs\(asOf\)\}/);
   assert.match(read("client/src/components/Heatseeker.tsx"), /<LevelSetChip set="expiryMap" takenAtMs=\{takenAtMs\} state=\{state\} expiry=\{expiry\}/);
   assert.match(read("client/src/components/levels/LevelsNearPrice.tsx"), /<LevelSetChip set=\{g\.set\} takenAtMs=\{g\.takenAtMs\} state=\{g\.state\}/);
   // One component: no file writes a set's label itself.
   const labels = new RegExp(Object.values(LEVEL_SETS).map((w) => w.label.replace(/[-']/g, "\\$&")).join("|"));
   for (const f of walk("client/src")) if (f !== "client/src/components/levels/LevelSetChip.tsx") for (const l of splitCode(read(f)).literals) assert.doesNotMatch(l, labels, `${f} takes the set's words from the table`);
+});
+
+test("review of #391: the set and the time go with each level, on every card that reads a Models view", async () => {
+  const at = { sharedAtMs: T, ownAtMs: T - 1_800_000 };
+  // The Week view when the map names a floor alone: the call wall and the turning point are the model's own count.
+  const src = { view: "week", shared: ["floor"], own: ["ceiling", "turning point"] };
+  assert.deepEqual(modelSetGroups("weekly", ["callWall", "putWall", "zeroGamma"], src, at), [
+    { set: "viewOwn", takenAtMs: at.ownAtMs, names: ["call wall", "turning point"] }, { set: "week", takenAtMs: at.sharedAtMs, names: ["floor"] }]);
+  assert.deepEqual(modelSetGroups("weekly", ["callWall", "putWall", "zeroGamma"], { shared: ["ceiling", "floor", "turning point"], own: [] }, at, true).map((g) => [g.set, g.takenAtMs, g.names.length]), [["week", at.sharedAtMs, 3], ["viewOwn", at.ownAtMs, 0]], "every other level on the view is its own count");
+  assert.deepEqual(modelSetGroups("monthly", ["callWall", "zeroGamma"], null, at).map((g) => [g.set, g.takenAtMs]), [["viewMonth", at.ownAtMs]]);
+  // Trade Desk: a box the week view did not fill is SPY's 45-day read, and says so by itself.
+  const d = deskBoxSets({ horizon: "weekly", levels: [{ kind: "putWall", price: 6900 }, { kind: "dominantMag", price: 7000 }, { kind: "mopexMaxPain", price: 6950 }], levelSource: { ...src, readAtMs: T }, chainAsOfMs: at.ownAtMs }, { gammaAsOf: 5, gamma: { callWall: 700, putWall: 670, zeroGamma: 688 } });
+  assert.deepEqual(d.positioning, [{ set: "month45", takenAtMs: 5, names: ["call wall", "turning point"], from: "SPY" }, { set: "week", takenAtMs: T, names: ["floor"] }, { set: "viewOwn", takenAtMs: at.ownAtMs, names: ["strongest pin"] }]);
+  assert.deepEqual([d.up, d.down, d.weekly.map((g) => [g.set, g.names])], ["Call wall", "Floor", [["viewOwn", ["max pain"]]]]);
+  // Edge Lab: with no playbook the turning point still says whose options it is and when they were read.
+  assert.deepEqual(briefingSetGroups("SPX", { callWall: null, putWall: null, zeroGamma: 6913, readAtMs: null, zeroGammaFrom: { symbol: "SPX", readAtMs: T } }), [{ set: "month45", takenAtMs: T, names: ["turning point"], from: "SPX" }]);
+  const lv = briefingLevels("SPX", null, null, { symbol: "SPX", zeroGamma: 6913, chainAsOfMs: T });
+  assert.deepEqual([lv.zeroGamma, lv.zeroGammaFrom], [6913, { symbol: "SPX", readAtMs: T }]);
+  // The game plan and the boards: two chips when the three come from two sets, still 40 words at most.
+  for (const view of ["daily", "weekly"] as const) for (const state of GAME_PLAN_FIXTURE_STATES) for (const own of ["ceiling", "floor", "turning point", "ceiling and floor", "ceiling and turning point", "floor and turning point"]) {
+    const p = { ...gamePlanFixture(view, state), levelsFrom: `the Signals map of ${view === "weekly" ? "this week's" : "today's"} expiry; ${own}: the model's own count` };
+    const f = gamePlanFace(p);
+    if (f.tiles.length && p.ceiling && p.floor && p.hold?.kind === "turning point") assert.deepEqual(f.sets!.map((g) => g.set).sort(), ["viewOwn", view === "weekly" ? "week" : "session"].sort(), `${view} ${state}`);
+    assert.ok(wordCount(faceText(f)) <= CARD_WORD_BUDGET, `${view} ${state}: ${wordCount(faceText(f))} words: ${faceText(f)}`);
+  }
+  // A read with no time of its own says the time shown is the desk's reply.
+  assert.match(levelSetSheet("days30", T, "ok", null, null, null, { replied: true }).when, /this is the desk's reply time\.$/);
+  assert.match(levelSetSheet("month45", T, "ok", null, null, "SPY", { note: "One more." }).counts, / One more\.$/);
 });
 
 test("R-W13: the bands card says when the read was taken, how often bands are worked out, and what the PIN band is", () => {

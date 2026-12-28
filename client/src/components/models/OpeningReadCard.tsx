@@ -171,18 +171,18 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
             {locked && <LockIcon className="shrink-0" />}
             <span className="min-w-0">{face.title}</span>
           </h3>
-          {(showSteps || face.chips.length > 0 || kept) && (
+          {(showSteps || face.chips.length > 0 || kept || face.levels.length > 0) && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               {showSteps && <Progress v={view} />}
               {kept && <span className={WARN} data-testid="opening-read-kept">{kept.chip}</span>}
               {face.chips.map((c) => (
                 <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
               ))}
+              {face.levels.length > 0 && <span className="inline-flex" data-testid="opening-read-set"><LevelSetChip set="session" takenAtMs={readMs} state={view.state === "stale" ? "stale" : "ok"} nameOnly testId="opening-read-set-chip" /></span>}
             </div>
           )}
         </div>
 
-        {face.levels.length > 0 && <div data-testid="opening-read-set"><LevelSetChip set="session" takenAtMs={readMs} state={view.state === "stale" ? "stale" : "ok"} nameOnly testId="opening-read-set-chip" /></div>}
         {face.levels.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="opening-read-levels">
             {face.levels.map((l) => (

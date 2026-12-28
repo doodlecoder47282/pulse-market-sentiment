@@ -61,7 +61,7 @@ Labels are in `shared/levelPlainName.ts` (`LEVEL_SETS`). The chip beside a group
 | 12-expiry set | Up to 12 expiries, strikes within 15% of the price | Worked out on every read | `/api/heatmap/thermal`, asked for 45 days by every card (Regime asked for 60 before) |
 | 30-day set | Every expiry within 30 days, added together; trading volume is added when open interest is thin | Worked out on every read | `/api/killbox/forward` |
 | Month set, 3-month set | SPY's expiries within 45 and 100 days, by the model's own count; the S&P 500 view converts the strikes to index points | With each build of the model | `/api/models` |
-| View's own set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
+| View set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
 | Picked-horizon set | Every expiry inside the horizon picked on the card | When picked | `/api/level-horizons` |
 | Column sets | The expiries in each column's heading (chain audit) | On every read | `/api/chain-audit` |
 | Off-exchange sample | Sampled off-exchange trades, last 30 days | Added to on each quote read | `/api/offexchange/levels` |
@@ -81,7 +81,7 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Models, Week view, S&P 500 | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
 | Models, Month view | Call wall, Put wall, Turning point, Strongest pin, Max pain | Month set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin`, `max-pain` |
 | Models, 3 Months view | Call wall, Put wall, Turning point, Strongest pin, Max pain | 3-month set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin`, `max-pain` |
-| Models, 0DTE and Week views when the map names none | Call wall, Put wall | View's own set | `call-side-above`, `put-side-below` |
+| Models, 0DTE and Week views when the map names none | Call wall, Put wall, Turning point, Strongest pin | View set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin` |
 | Models, Nearest level | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
 | Models, Opening re-read | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
 | Models, Game plan tiles and ladder | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
@@ -103,8 +103,10 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Heatseeker, Killbox | Calming above, Swing below, Turning point | 30-day set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Heatseeker, 0DTE Wiener map, level odds | Strongest calming strike, Strongest swing strike, Turning point, Close magnet | Session set | `strongest-calming`, `strongest-swing`, `net-zero`, `pin-near-price` |
 | Trade Desk, 0DTE map | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
-| Trade Desk, Gamma fields | Ceiling, Floor, Turning point, Strongest pin | Week set | `net-calming-above`, `net-calming-below`, `net-zero`, `model-strongest-pin` |
-| Trade Desk, Gamma fields when the week view was not read | Call wall, Put wall | SPY 45-day set | `call-side-above`, `put-side-below` |
+| Trade Desk, Gamma fields | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
+| Trade Desk, Gamma fields, the model's own count | Call wall, Put wall, Turning point, Strongest pin | View set | `call-side-above`, `put-side-below`, `net-zero`, `model-strongest-pin` |
+| Trade Desk, Gamma fields when the week view was not read | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Trade Desk, Weekly levels | Second level above, Second level below, Max pain | View set | `model-above-ceiling`, `model-below-floor`, `max-pain` |
 | Trade Desk, Gamma map | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Trade Desk, Daily playbook chart | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
 | Workspace, Level bands | PIN band, EXHAUST band, ACCEL band, FLIP band | Single-expiry set | `band-pin`, `band-exhaust`, `band-accel`, `band-flip` |
@@ -127,6 +129,10 @@ Moving these numbers would change what they measure, so each keeps its number an
 
 - **Models, Month and 3 Months.** The model's own count on SPY's chain, converted to index points. Reading the shared map
   instead would replace a 45- or 100-day measure with a one-expiry one.
+- **A Models view whose map names only some of the three.** The set and the read time go with each level, not with the
+  view: the ceiling, floor and turning point the Signals map names carry its set and time, and a call wall, put wall or
+  turning point the model counted itself carries the View set and its own chain's time. Models, the Game plan, the boards
+  and the Trade Desk's boxes all take their chips from `shared/modelLevelWords.ts` (`modelSetGroups`, `deskBoxSets`).
 - **Edge Lab, S&P 500.** The two walls are SPY's 45-day levels converted; the turning point is read from S&P 500 options.
   The chip says "SPY 45-day set" and the card says where the turning point comes from. For SPY all three are now the Chart
   banner's own numbers.
@@ -178,7 +184,9 @@ read time or a different calculation under a shared word.
   (the option map, the Models views, the opening re-read, the Game plan, Heatseeker, the SPY banner). One set, one
   read time and two numbers is a FAIL. Two reads of one calculation are printed with both times. It reads replies,
   not pixels.
-- `tests/quant/level-table.test.ts`: one sample chain, every tab, each level's name, set and number side by side
+- `tests/quant/level-words-held.ts`: every file whose text holds "ceiling", "floor", "wall" or "MOPEX", with why it may.
+- `tests/quant/level-table.test.ts`, on the sample chain and three bent ones (heavy calls below the price, no floor, short
+  gamma): one chain, every tab, each level's name, set and number side by side
   (`LEVEL_TABLE=1` prints it). Same name and same set: same number. One name and two numbers: two chips.
 - The strict gate in `tests/quant/level-book.test.ts`: any file that writes a level's name out itself fails, with the few
   stored keys and sentences that may stay listed with their reason and exact count.

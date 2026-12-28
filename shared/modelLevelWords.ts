@@ -172,9 +172,11 @@ export function briefingSetGroups(symbol: string, l: { callWall: number | null; 
   return groupLevelSets([...walls, ...(l.zeroGamma != null ? [{ set: "month45" as const, takenAtMs: z ? z.readAtMs : l.readAtMs ?? null, name: levelCalcWord("net-zero"), from: z ? (from ? z.symbol : null) : from }] : [])]);
 }
 
-/** The words the chips add to a face: the set's name, and which levels it holds when there is more than one set. */
+/** On a face short of words the first chip stands bare, the map's before the model's own count, and each other chip names its levels. */
+export const faceSetGroups = (groups: readonly LevelSetGroup[]): LevelSetGroup[] => [...groups].sort((a, b) => Number(a.set === "viewOwn") - Number(b.set === "viewOwn"));
+/** The words the chips add to a face, as client/src/components/levels/LevelSetChips.tsx draws them with `nameOnly`. */
 export const setGroupsText = (groups: readonly LevelSetGroup[] | null | undefined): string =>
-  (groups ?? []).map((g) => `${(groups ?? []).length > 1 ? `${g.names.length ? g.names.join(", ") : "other levels"} ` : ""}${g.from ? `${g.from} ` : ""}${levelSetLabel(g.set)}`).join(" ");
+  faceSetGroups(groups ?? []).map((g, i) => `${i > 0 ? `${g.names.length ? g.names.join(", ") : "other levels"} ` : ""}${g.from ? `${g.from} ` : ""}${levelSetLabel(g.set)}`).join(" ");
 
 /**
  * A view's chips: the Signals map's levels under the map's set and the map's read time, the model's own under its own set

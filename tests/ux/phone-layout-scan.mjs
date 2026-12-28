@@ -5979,6 +5979,9 @@ function w5Measure(anchors) {
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // The set chips the card holds (R-X1, #391), each with the row it can take: the pill as drawn and the gap of the line it
+    // wraps on. Used only against a base build whose card holds none (chipRoom).
+    boxes[k].chips = Array.from(el.querySelectorAll("button[data-level-set][data-taken-at]")).filter((x) => x.getClientRects().length).map((x) => { let q = x.parentElement; while (q && q !== el && getComputedStyle(q).flexWrap !== "wrap") q = q.parentElement; return c((x.firstElementChild ?? x).getBoundingClientRect().height + (q && q !== el ? parseFloat(getComputedStyle(q).rowGap) || 0 : 0)); });
     // The Game plan's Hold tile names a hold line outside the ceiling or floor (review of #382): one more note line.
     if (k === "plan") boxes[k].holdPlace = /\b(below floor|above ceiling)\b/.test(el.textContent || "");
     // Owner review R-S2: the Game plan's read line names the level set ("live map 4:00 PM ET"), and the opening card
@@ -6041,6 +6044,9 @@ async function w5Open(vp, url, setup = null) {
 // Per-width bounds of the two parts the horizon boards change on purpose (review of #382: tight and one-directional,
 // about 10% over the largest measured: the model view 1,508 / 505 / 996 px in run 50730996445 and 1,269 / 410 / 976 px
 // in run 50758243767; the 0DTE path card 1,231 / 435 / 381 and 1,231 / 473 / 400 px).
+// The room a card's new set chips can take against a base build without them: their own rows as measured on the page, and no
+// more. It is nothing once both builds hold the chips, so it leaves no allowance behind on main.
+const chipRoom = (x, y) => (x?.chips?.length && !y?.chips?.length ? x.chips.reduce((n, v) => n + v, 0) + 0.5 : 0);
 const W5_VIEW_MAX = { 390: 1660, 1024: 560, 1920: 1100 };
 const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
 function w5Compare(h, bs, width = 1024) {
@@ -6099,12 +6105,16 @@ function w5Compare(h, bs, width = 1024) {
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
-  if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
+  const planRoom = chipRoom(h.plan, bs.plan), leadRoom = chipRoom(h.lead, bs.lead), openRoom = chipRoom(h.opening, bs.opening);
+  const dLead = h.lead && bs.lead ? h.lead.height - bs.lead.height : 0;
+  if (dLead !== 0 && leadRoom) parts.push(["nearest level card's set chip", dLead, dLead > 0 && dLead <= leadRoom]);
+  if (dPlan !== 0 && (planLines || planRoom)) parts.push([`Game plan ${[planRoom ? "set chips" : "", h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines + planRoom]);
   // The engine's face shows this view's range alone (R-M7): it may only shrink, and keeps at least its heading row.
   const dEng = h.engine && bs.engine ? h.engine.height - bs.engine.height : 0;
   if (dEng !== 0 && foldNew) parts.push(["engine face", dEng, dEng < 0 && h.engine.height >= 40]);
   const dOpen = h.opening && bs.opening ? h.opening.height - bs.opening.height : 0;
-  if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
+  if (dOpen !== 0 && openRoom) parts.push(["opening card's set chip", dOpen, dOpen > 0 && dOpen <= openRoom]);
+  else if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
   const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);
   for (const [name, v, okd] of parts) if (!okd) diffs.push(`${name} changed ${f(v)} px, past its bound`);
   if (both.length >= 2) {
@@ -6905,6 +6915,9 @@ function w7Measure(anchors) {
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // The set chips the card holds (R-X1, #391), each with the row it can take: the pill as drawn and the gap of the line it
+    // wraps on. Used only against a base build whose card holds none (chipRoom).
+    boxes[k].chips = Array.from(el.querySelectorAll("button[data-level-set][data-taken-at]")).filter((x) => x.getClientRects().length).map((x) => { let q = x.parentElement; while (q && q !== el && getComputedStyle(q).flexWrap !== "wrap") q = q.parentElement; return c((x.firstElementChild ?? x).getBoundingClientRect().height + (q && q !== el ? parseFloat(getComputedStyle(q).rowGap) || 0 : 0)); });
   }
   // Each strike row of the grid: its height, and its level chip (the Strike cell's second element) if any, with whether
   // the chip wraps onto two lines (main's chip has no nowrap in its 92 px column).
@@ -6958,7 +6971,7 @@ const w7Notes = [];
 function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
   const diffs = [];
   let max = 0;
-  let gridDelta = 0;
+  let gridDelta = 0, chipDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
@@ -6983,13 +6996,18 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
       if (bBox && bBox.holds > bBox.shows) allowed = Math.min(0, allowed + (bBox.holds - bBox.shows));
       gridDelta = allowed;
       note(k, "height less what the chip rows took off", y.height, x.height - allowed);
-    } else note(k, "height", y.height, x.height);
+    } else {
+      // The header's set chip: its own row as measured, only against a base without it.
+      const d = x.height - y.height, room = k === "header" ? chipRoom(x, y) : 0;
+      if (room && d >= 0.5 && d <= room) { chipDelta += d; w7Notes.push(`header: ${f(d)} px taller, inside its set chip's own row (${f(room)} px as measured)`); }
+      else note(k, "height", y.height, x.height);
+    }
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - spanB)) : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - spanB)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
