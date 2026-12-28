@@ -101,6 +101,8 @@ const MIN_PX: Record<string, number> = {
   "flow-structures": 320,
   // Big orders: the coverage line, the DTE filter and two rows.
   "flow-big-orders": 340,
+  // Long-dated positions: the note, the filter and three rows.
+  "flow-long-dated": 340,
   // Flow summary (R-W9): six tiles in a row (two rows on a tablet), the closing line and Details.
   "flow-summary": 230,
 };
@@ -244,6 +246,9 @@ export const PANELS: readonly PanelMeta[] = [
   // reads, ranked by premium. A market panel (it lists every ticker; a ticker typed in is read now). The scanner reads
   // the chains on its own request budget, so the panel reads no chain of its own (chain: false).
   P("flow-big-orders", "Big orders", "market", false, [4, 8], [6, 12], 16, 64, [], "Signals", "large option orders on every expiry, every ticker scanned"),
+  // Long-dated positions (shared/longFlow.ts; owner review, Dec 20, 2026, R-S6): what Big orders finds 60 days or more
+  // out, kept until it expires. It reads the stored record (chain: false). Also a card on the Signals tab.
+  P("flow-long-dated", "Long-dated positions", "market", false, [4, 8], [6, 12], 16, 63, ["signals"], "Signals", "big orders months to years out, followed day to day"),
   // Flow summary (shared/flowSummary.ts; owner review, Dec 20, 2026, R-W9): a map of the flow kinds the terminal reads
   // for the board ticker, each with its count and a jump to its panel. It reads the stored records the other flow
   // panels read (the same requests, shared), never an option chain of its own (chain: false).

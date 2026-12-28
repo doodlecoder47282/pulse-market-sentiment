@@ -33,6 +33,7 @@ export interface AssembleInput {
     /** Raw detail for Details, capped. */
     detail?: string | null;
     gate?: string | null;
+    gateShort?: string | null;
     scanner?: string | null;
     alerts: RawAlert[];
     /** The alert read hit its cap (ALERT_READ_CAP): the newest were read, older ones were not. */
@@ -147,6 +148,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
   // ── Dark pool ──
   const d = x.dark;
+  const lastCloseOf = (b: NonNullable<typeof d.bars>) => { const l = b.reduce((m, q) => (q.day > m.day ? q : m), b[0]); return l && l.close > 0 ? { day: l.day, close: l.close } : null; };
   const darkBase: DarkPoolView = { state: "not_read", reason: null, detail: d.detail ?? null, levels: [], through: d.offEx?.through ?? null, expected: d.expected, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly: d.weekly };
   let dark: DarkPoolView;
   if (!d.applicable) dark = { ...darkBase, state: "not_applicable", reason: d.reason ?? "an index has no share volume" };
@@ -162,7 +164,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
     const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
     const lagged = !!d.offEx.through && d.offEx.through < d.expected;
     dark = {
-      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
+      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null, lastClose: lastCloseOf(d.bars),
       state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
       reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
       detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
@@ -171,7 +173,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
   return {
     symbol: x.symbol, readAtMs: x.nowMs, sample: x.sample || undefined, sessionOpen: x.sessionOpen, windowDays: WINDOW_DAYS,
-    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped,
+    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, gateShort: w.gateShort ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped,
       expired: { alerts: expiredAlerts, whales: expiredWhales.sort((a, b) => b.expiry.localeCompare(a.expiry) || b.premium - a.premium) } },
     structures,
     darkPool: dark,

@@ -34,10 +34,11 @@ test("S2/S13: the closed count does not claim 'today'; an unavailable scan is no
   const w = read("client/src/components/WhaleFlowPanel.tsx");
   assert.doesNotMatch(w, /closed today/);
   assert.match(w, /\{closedPositions\.length\} closed or expired \(stored\)/);
-  const i = w.indexOf('data-testid="fresh-whales-unavailable"');
-  const j = w.indexOf('data-testid="fresh-whales-empty"');
+  const i = w.indexOf('data-testid="look-unavailable"');
+  const j = w.indexOf('data-testid="look-empty"');
   assert.ok(i > 0 && j > i, "the unavailable branch comes before the empty one");
-  assert.match(w, /whaleGroups\.length === 0 && previewQuery\.data\?\.dataState === "unavailable"/);
+  assert.match(w, /rows\.length === 0 && unavailable \?/);
+  assert.match(w, /unavailable=\{previewQuery\.isError \|\| whaleState === "unavailable"/);
 });
 
 test("S3/S4: a dismissed alert is not re-added by the next poll; a symbol change clears the comparison baseline", () => {

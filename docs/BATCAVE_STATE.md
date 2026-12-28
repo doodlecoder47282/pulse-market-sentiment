@@ -4153,3 +4153,18 @@ exit arithmetic was checked by hand on three coins. Intake proposals and the sou
 to 12. Sample data only: the site was down. After the review: the exit's move to the entry after the first trim is on
 the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
 plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
+
+## 2026-12-28: long-dated flow followed day to day, and flow lists read at a glance (feat/flow-longdated, Build G)
+
+Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389 and #392 left.
+- Long-dated positions (`shared/longFlow.ts`, `server/longFlow.ts`, `server/longFlowStore.ts`, `/api/flow/long-dated`): a
+  contract 60 days or more out with $1M or more in a day ($5M on an index product), and inferred spreads of two or three
+  such legs, kept in SQLite until they expire: still open, smaller, closed or not known, from the open interest posted each
+  morning. Fed by the chain observer: 0 extra Schwab requests. Splits are settled on open interest before anything is
+  recorded. Thresholds are set by hand.
+- One "worth a look" list (`shared/worthALook.ts`) in place of fresh whales, repeat-volume clusters and tracking. This opens
+  a list that was folded shut on 2026-11-30 because of its record; the record table stays above it.
+- Evidence: made-up multi-day chains (`tests/quant/long-dated.test.ts`), `tests/quant/flow-glance.test.ts`, pictures from a
+  local harness at 390, 768 and 1440 px.
+- Known risks: no live data has been read. The browser scan has not run on this branch (parts W2 and W11 name the new card).
+- Next step: push, read CI, then watch one live session's list against a chain by hand.

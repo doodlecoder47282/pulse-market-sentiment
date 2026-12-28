@@ -4329,7 +4329,7 @@ if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsR
 // 800 ms wait with its collapsed set, and a board save that names its version, is refused with 409 once (said in
 // words) and lands on the second try. SCAN_OUT/33-customize-*.
 const W2_TABS = {
-  signals: { defaults: ["whale-flow", "tracked-signals", "pc-flow"], quick: "signals-flow" },
+  signals: { defaults: ["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"], quick: "signals-flow" },
   regime: { defaults: ["regime-panel", "canary", "thermal-heatmap", "order-flow"] },
   outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
 };
@@ -8315,7 +8315,7 @@ if (PARTS.has("W9") || PARTS.has("W9W")) writeFileSync(`${OUT}/40-copy-image${PA
 // and Active Flow carries its Big orders card. Screenshots SCAN_OUT/42-flow-<card>-<width>.png (and -before from
 // the base build when it is served); SCAN_OUT/42-flow-read.json.
 const W11_BANNED = /\b(buy\w*|bought|sell\w*|sold|sale|sales|take|takes|taken|taking|took|will|target\w*|bias\w*)\b/i;
-const W11_ADD = ["flow-big-orders", "flow-structures", "ticker-flow", "whale-flow", "flow-tide", "odte-tracker"];
+const W11_ADD = ["flow-big-orders", "flow-long-dated", "flow-structures", "ticker-flow", "whale-flow", "flow-tide", "odte-tracker"];
 const W11_CARDS = ["options-flow", "flow-alerts", "net-premium", "contract-chart", ...W11_ADD];
 const w11Rows = [];
 /** In the page: chips and their colours, green or red calls and puts, banned words, structure rows, the TIME column. */

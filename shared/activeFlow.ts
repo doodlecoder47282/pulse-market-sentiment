@@ -376,6 +376,8 @@ export interface DarkPoolView {
   lastOffEx?: number | null;
   lastVolume?: number | null;
   weekly: DarkWeekly;
+  /** Schwab's last daily close held: how far each level sits from the price (R-C20). */
+  lastClose?: { day: string; close: number } | null;
   /** Each trade day used, oldest first, with the days that stand out marked (R-C9: the notable volume spikes). */
   daily?: DarkDaily[];
 }
@@ -436,6 +438,8 @@ export interface ActiveFlowResponse {
     detail?: string | null;
     /** The whale gate in one sentence. */
     gate: string | null;
+    /** The gate for the card's face, built from the live settings ("$2.5M+ a day, 1–3 days to expiry, 15 tickers"; R-C21). */
+    gateShort?: string | null;
     alerts: AlertRow[];
     rows: WhaleRow[];
     /** The scanner's coverage now ("fresh", "closed", "failed", ...); null when not known. */
@@ -619,10 +623,29 @@ export const DARK_SOURCES = [
   "Neither source gives a trade's price or time. The levels are inferred and never real prints.",
 ];
 
+/** What the alerts table lists, for its face, from the live whale settings (R-C21). At most ten words. */
+export function gateShort(g: { premiumFloor: number; minDte: number; maxDte: number }, tickers: number): string {
+  const m = `$${(g.premiumFloor / 1e6).toFixed(1).replace(/\.0$/, "")}M+`;
+  return `${m} a day, ${g.minDte === g.maxDte ? g.minDte : `${g.minDte}–${g.maxDte}`} day${g.maxDte === 1 ? "" : "s"} to expiry, ${tickers} tickers`;
+}
+
+/** The session a Schwab daily candle belongs to: its time is midnight Central, so half a day later is the same Eastern date all year. */
+export const barDay = (candleMs: number): string => etDate(candleMs + 12 * 3_600_000);
+
+/** A level this far from the last close sits on days the price has since left (R-C20). */
+export const FAR_LEVEL_PCT = 0.1;
+/** "3% above the last close"; `far` past FAR_LEVEL_PCT. Null without a close. */
+export function levelDistance(price: number, last: { close: number } | null | undefined): { text: string; far: boolean } | null {
+  if (!last || !(last.close > 0) || !(price > 0)) return null;
+  const d = price / last.close - 1, pct = Math.round(Math.abs(d) * 100);
+  return { text: pct === 0 ? "at the last close" : `${pct}% ${d > 0 ? "above" : "below"} the last close`, far: Math.abs(d) > FAR_LEVEL_PCT };
+}
+
 /** Every Details and Copy-for-AI sentence for the section, by block. */
 export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: string[]; structures: string[]; dark: string[] } {
   const alerts = [
     r.whales.gate ? `Whale gate: ${r.whales.gate}` : null,
+    "How to read it: it shows where unusually large short-dated trading was and where it sat against the quote. Check the open interest the next day: a rise says new positions, no rise says the volume closed or turned over. It is not a signal.",
     "Each row is one whale alert: when it fired, the contract, the print side the scanner read (at ask n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).",
     r.whales.detail ? `Read detail: ${r.whales.detail}` : null,
     "Expired: alerts whose contract expired before today are not in the list; they sit in the Expired group with the date.",
@@ -631,6 +654,7 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
   ];
   const whales = [
     WHALE_KEY,
+    "How to read it: the share left says how much of that day's opening is still held; a falling share says the positions are being closed. Longer-dated orders are in Big orders, and followed for months in Long-dated positions on Signals.",
     "Still open: whale contracts flagged in the window that have not expired, open ones first. A contract expiring today or tomorrow says so, with the date. Expired ones leave this list and sit in the Expired group under it.",
     "Rolled: open interest fell on this contract and rose on another of the same type the next day, each by at least half the size (the structures reader's roll). Closed: open interest fell and no such pair was read.",
     `%LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.`,
@@ -656,7 +680,7 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     ...(d.daily ?? []).filter((x) => x.spike).map((x) => `Spike: ${fullDate(x.day)}, ${compactNum(x.offExVolume)} shares off exchange, ${(x.multiple as number).toFixed(1)} times the median of the other days; typical price that day ${price2(x.price)}.`),
     d.daily?.length ? `Spike rule: a day whose off-exchange volume is at least ${SPIKE_MULTIPLE} times the median of the other days held (at least ${SPIKE_MIN_DAYS} others).` : null,
     d.state !== "not_applicable" ? DARK_YEAR_WHY : null,
-    ...d.levels.map((l, i) => `Level ${i + 1}: ${price2(l.price)}, ${compactUsd(l.dollars)} (${compactNum(l.shares)} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"}: ${l.days.map(fullDate).join("; ")}.`),
+    ...d.levels.map((l, i) => `Level ${i + 1}: ${price2(l.price)}, ${compactUsd(l.dollars)} (${compactNum(l.shares)} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"}: ${l.days.map(fullDate).join("; ")}.${levelDistance(l.price, d.lastClose) ? ` ${levelDistance(l.price, d.lastClose)!.text}, ${fullDate(d.lastClose!.day)}${levelDistance(l.price, d.lastClose)!.far ? ": old, the price has left those days" : ""}.` : ""}`),
     d.weekly.state === "ok" ? `FINRA weekly (week of ${d.weekly.weekOf ? fullDate(d.weekly.weekOf) : "n/a"}, ${d.weekly.tier ?? "tier n/a"}): ${compactNum(d.weekly.atsShares)} shares in alternative trading systems, ${compactNum(d.weekly.otcShares)} in other off-exchange trading; ATS ${d.weekly.atsShare != null ? Math.round(d.weekly.atsShare * 100) : "n/a"}% of the ${compactNum((d.weekly.atsShares ?? 0) + (d.weekly.otcShares ?? 0))} together.` : `FINRA weekly: ${d.weekly.reason ?? d.weekly.state}.`,
   ];
   const clean = (a: Array<string | null>) => a.filter((x): x is string => !!x && x.trim().length > 0);

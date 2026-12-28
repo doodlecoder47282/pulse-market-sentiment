@@ -160,6 +160,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "flow-structures": panel(() => import("@/components/panels/StructuresPanel"), (p) => ({ ...p })),
   // Big orders: every expiry, every scanned ticker, a ticker search (/api/flow/big-orders).
   "flow-big-orders": panel(() => import("@/components/panels/BigOrdersPanel"), (p) => ({ ...p })),
+  // Long-dated positions: the biggest orders 60 days or more out, followed from day to day (/api/flow/long-dated).
+  "flow-long-dated": panel(() => import("@/components/panels/LongDatedPanel"), (p) => ({ ...p })),
   // Flow summary (R-W9): a map of the flow kinds read for the board ticker, each a jump to its panel.
   "flow-summary": panel(() => import("@/components/panels/FlowSummaryPanel"), (p) => ({ ...p })),
 };
