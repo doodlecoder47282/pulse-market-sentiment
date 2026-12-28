@@ -9264,7 +9264,7 @@ async function xState(st, name, { open = false } = {}) {
     await Promise.all(pages.map((p) => p.evaluate(xSweep).catch(() => {})));
     if (open) await xOpenEvery(pages);
     const still = await xSettle(pages, k === 0 ? GLASS_X.settleMs : 5000);
-    const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false) : null]);
+    const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false).catch((e) => { xLose(st, e); return null; }) : null]);
     const cmp = bs ? xCompare(bs, hd) : { total: 0, structural: false, diffs: [] };
     const glassOn = hd.glass.dark && !hd.glass.solid && (!bs || (bs.glass.dark && !bs.glass.solid));
     res = { name, tries: k + 1, still, elements: hd.n, count: hd.count, marked: hd.marked, holders: hd.holders, differences: cmp.total, diffs: cmp.diffs, badMarks: hd.badMarks, badPlates: hd.badPlates, badFades: hd.badFades, wrappers: hd.wrappers, compared: !!bs, glassOn, glass: hd.glass, fonts: hd.fonts, baseCount: bs?.count ?? null };
@@ -9313,7 +9313,20 @@ async function xOpenEvery(pages) {
   }
 }
 const xStopped = (what, e) => ({ name: `stopped${what}: ` + String((e && e.message) || e).split("\n")[0].slice(0, 160), ok: false, tries: 0, still: false, elements: 0, count: { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 }, marked: 0, holders: 0, differences: 0, diffs: [], badMarks: [], badPlates: [], badFades: [], wrappers: 0, compared: false, same: true, glassOn: false, glass: { value: "" }, fonts: "" });
-const xBoth = (st, fn) => Promise.all([st.head, st.base].filter(Boolean).map((o) => fn(o.p)));
+// The base build's page is compared with, never gated on, so when it cannot be used the head is measured alone, and the
+// log says so. It is given the head server's replies: when a branch takes a field out of one, the old app can fall over
+// on it (December 28, 2026: /api/regime without compositeZ blanked the old page, and every tab "stopped" on its click).
+function xLose(st, e) {
+  if (!st.base) return;
+  console.log(`  NOTE glass as before: the base build's page stopped at ${st.tab ?? "the first tab"}, ${st.width ?? "?"}px (${String((e && e.message) || e).split("\n")[0].slice(0, 160)}); from here the head is measured alone at this width`);
+  st.lost = st.base; st.base = null;
+}
+const xBoth = async (st, fn) => {
+  const base = st.base ? fn(st.base.p).then((v) => ({ v }), (e) => ({ e })) : null;
+  const out = [await fn(st.head.p)], bs = base ? await base : null;
+  if (bs && "e" in bs) xLose(st, bs.e); else if (bs) out.push(bs.v);
+  return out;
+};
 const xClick = (st, sel) => xBoth(st, (p) => p.evaluate((s) => { const el = document.querySelector(s); if (el) el.click(); return !!el; }, sel).catch(() => false));
 async function xTab(st, t) {
   await xBoth(st, async (p) => { await gotoTab(p, t); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 20000 }); });
@@ -9360,7 +9373,7 @@ async function xWidth(width, attach) {
     }
   } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
   const withData = st?.byTab ?? {};
-  if (st) { st.pair.closed = true; for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  if (st) { st.pair.closed = true; for (const o of [st.head, st.base, st.lost]) if (o) await closeCtx(o.ctx); }
   // 2. Every tab before its reads answer (loading), then with them failed. Signals is the tab the page opens on: its
   //    reads are the ones answered, so it is drawn as served here.
   const noData = {};
@@ -9386,7 +9399,7 @@ async function xWidth(width, attach) {
       noData[t] = [...(noData[t] ?? []), ...st.states];
     }
   } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px (loading and failed reads) stopped: ` + String((e && e.message) || e).split("\n")[0]); }
-  if (st) { st.pair.closed = true; for (const res of st.pair.held.splice(0)) res(); for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  if (st) { st.pair.closed = true; for (const res of st.pair.held.splice(0)) res(); for (const o of [st.head, st.base, st.lost]) if (o) await closeCtx(o.ctx); }
   for (const t of tabs) lineOf(t, [...(withData[t] ?? []), ...(noData[t] ?? [])]);
 }
 // Not gated: long tasks over GLASS_X.perfMs on a tab at 390 px with the CPU 4x slower, at the top and scrolled half way
