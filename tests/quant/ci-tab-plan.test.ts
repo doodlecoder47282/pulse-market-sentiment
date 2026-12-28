@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
   const wf = src(".github/workflows/quant-fixes.yml");

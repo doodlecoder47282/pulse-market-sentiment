@@ -255,18 +255,22 @@ export function glassBaseWanted(changed, scanBefore = "", scanNow = "") {
 // The run's clock (run-clock.mjs): one moment for the whole run, in turn by run number. Every sample-edition shard
 // counts from it, but for the ones named here, each with the reason.
 //   HELD_PARTS      compare the base build with head: the servers are held at the moment, so both pages read one market.
+//                   Also Part D: a card's kept shape belongs to a part of the day (modelsStandIn.ts phaseOf), so a clock
+//                   that crossed 9:35 AM between two loads failed it.
 //   GROWN_PARTS     read a session that has been running (candles, minute bars, premium classified since the open). In
 //                   the first minutes there is none to read, on any build, so a run at the open gives them midday.
 //                   What a reader sees at the open is Part O's to check, on every run.
+//                   The demo API checks (smoke) too: they want the sample's whales.
+//   Part S          always at midday: a session with contracts followed since today and since an earlier day.
 //   Part O          always at the open, held at 9:31 AM Eastern.
 //   Part H          moves its own server into the session (demo_clock).
-export const HELD_PARTS = ["W3", "W5", "W7", "W8", "O"];
-export const GROWN_PARTS = ["I", "G", "C5"];
+export const HELD_PARTS = ["D", "W3", "W5", "W7", "W8", "O"];
+export const GROWN_PARTS = ["I", "G", "C5", "W3"];
 export function clockFor(shard, moment) {
   if (shard.kind !== "demo" || shard.demo_clock || !moment) return { run_moment: "", run_held: "" };
   const parts = String(shard.scan_parts ?? "").split(",");
   const has = (list) => parts.some((p) => list.includes(p));
-  const run_moment = parts.includes("O") ? "open" : moment === "open" && has(GROWN_PARTS) ? "midday" : moment;
+  const run_moment = parts.includes("O") ? "open" : parts.includes("S") ? "midday" : moment === "open" && (has(GROWN_PARTS) || shard.smoke === "1") ? "midday" : moment;
   return { run_moment, run_held: has(HELD_PARTS) ? "1" : "" };
 }
 export function shardsFor(tabs, { glassBase = false, moment = "" } = {}) {
@@ -371,6 +375,9 @@ export function shardsFor(tabs, { glassBase = false, moment = "" } = {}) {
     // Part O (the open: the main tabs at 390 px at 9:31 AM Eastern, on every run whatever its moment; a card with little
     // to read yet says so, blames no source, and shows no broken figure; one page load).
     { shard: "phone-at-the-open", kind: "demo", scan_parts: "O" },
+    // Part S (mid-session, 12:10 PM Eastern on every run: every tab at 390 and 1440 px with every section open, and the Whale
+    // Flow list holding a contract followed since today and one from an earlier day; an error card on any tab fails).
+    { shard: "phone-mid-session", kind: "demo", scan_parts: "S" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });

@@ -90,19 +90,14 @@ function pageClock({ at, off }) {
   D.prototype = R.prototype; D.now = () => R.now() + o; D.parse = R.parse; D.UTC = R.UTC;
   window.Date = D;
 }
-/** Every page of this browser counts from the run's clock. newContext({ clock: "restart" }): each load starts at the moment. */
+/** Every page of this browser counts from the run's clock. */
 export function clockBrowser(browser) {
-  if (!on) {
-    const make = browser.newContext.bind(browser);
-    browser.newContext = (o) => { const { clock: _clock, ...rest } = o ?? {}; return make(rest); };
-    return browser;
-  }
+  if (!on) return browser;
   const make = browser.newContext.bind(browser);
   browser.newContext = async (o) => {
-    const { clock, ...rest } = o ?? {};
     restartScriptClock();
-    const ctx = await make(rest);
-    await ctx.addInitScript(pageClock, HELD || clock === "restart" ? { at: AT, off: 0 } : { at: null, off: offset });
+    const ctx = await make(o);
+    await ctx.addInitScript(pageClock, HELD ? { at: AT, off: 0 } : { at: null, off: offset });
     return ctx;
   };
   return browser;

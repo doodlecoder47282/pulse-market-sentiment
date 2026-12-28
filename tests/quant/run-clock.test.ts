@@ -75,9 +75,9 @@ test("the plan gives one moment to every sample shard, holds the base comparison
     for (const s of shards) {
       const parts = s.scan_parts.split(",");
       if (s.kind !== "demo" || parts.includes("H")) { assert.equal(s.run_moment, "", s.shard); continue; }
-      const grown = parts.some((x: string) => ["I", "G", "C5"].includes(x));
-      assert.equal(s.run_moment, parts.includes("O") ? "open" : grown && moment === "open" ? "midday" : moment, `${s.shard} at ${moment}`);
-      assert.equal(s.run_held, parts.some((x: string) => ["W3", "W5", "W7", "W8", "O"].includes(x)) ? "1" : "", s.shard);
+      const grown = parts.some((x: string) => ["I", "G", "C5", "W3"].includes(x)) || s.smoke === "1";
+      assert.equal(s.run_moment, parts.includes("O") ? "open" : parts.includes("S") ? "midday" : grown && moment === "open" ? "midday" : moment, `${s.shard} at ${moment}`);
+      assert.equal(s.run_held, parts.some((x: string) => ["D", "W3", "W5", "W7", "W8", "O"].includes(x)) ? "1" : "", s.shard);
     }
   }
   const o = plan.shardsFor([], { moment: "weekend" }).filter((s: any) => s.scan_parts === "O");
@@ -96,6 +96,15 @@ test("the workflow states the clock once and gives it to both servers, the scrip
   const held = wf.indexOf('touch "$HOLD_FILE"');
   assert.ok(held > wf.indexOf('"$BASE_DEMO_URL$pth"') && held < wf.indexOf('BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT='), "held after both are warmed, before the first page");
   for (const t of ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "workspace"]) assert.ok(new RegExp(`for t in [a-z ]*\\b${t}\\b[a-z ]*; do grep -q "at the open`).test(wf), t);
+});
+
+test("Copy image waits for a card that is still reading, longer than the read may last", () => {
+  const btn = src("client/src/components/CardImageButton.tsx"), scan = src("tests/ux/phone-layout-scan.mjs");
+  assert.match(btn, /then\(\(\) => onceRead\(/);
+  assert.ok(Number(btn.match(/READ_WAIT_MS = ([\d_]+)/)![1].replace(/_/g, "")) > 25_000);
+  // Part S: a followed contract from today and one from an earlier day, on every run, in a session.
+  assert.match(scan, /older = own \? \{ \.\.\.own,/, "the earlier row is the server's own shape");
+  assert.equal(plan.shardsFor([], { moment: "weekend" }).find((s: any) => s.scan_parts === "S").run_moment, "midday");
 });
 
 const trend = (dataState: "ok" | "unavailable") => ({ bars: [], cumulativeNow: 0, slope15m: 0, slope5m: 0, trend: "NEUTRAL", acceleration: "FLAT", method: "tick-rule-1m", dataState, volumeMissingBars: 0 }) as any;

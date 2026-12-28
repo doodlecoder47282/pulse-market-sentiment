@@ -1537,6 +1537,7 @@ jobs:
           fi
           DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 2400 node $NODE_CLOCK --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
           grep -q '^FAIL' "$SCAN_LOG" && fail=1
+          case ",$SCAN_PARTS," in *,S,*) for w in 390 1440; do for t in signals outlook chart models heatseeker tradedesk regime cosmos news takefive edgelab crypto workspace; do grep -q "mid-session $t at ${w}px:" "$SCAN_LOG" || { echo "FAIL mid-session $t at ${w}px did not run"; fail=1; }; done; done ;; esac
           case ",$SCAN_PARTS," in *,O,*) for t in signals outlook chart models heatseeker tradedesk regime workspace; do grep -q "at the open $t at 390px:" "$SCAN_LOG" || { echo "FAIL at the open $t did not run"; fail=1; }; done ;; esac
           case ",$SCAN_PARTS," in *,A,*) grep -q 'unusual option activity rows at 390px' "$SCAN_LOG" || { echo "FAIL phone layout scan did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,A2,*) grep -qE 'models path chart at 390px(, 3-month view| \(3-month view\))' "$SCAN_LOG" || { echo "FAIL models 3-month chart check did not run"; fail=1; } ;; esac
