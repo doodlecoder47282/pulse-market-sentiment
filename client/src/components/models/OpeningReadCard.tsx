@@ -18,6 +18,7 @@ import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { faceText, markIndexOf, openingDetails, openingFace, type LevelsLike, type OpeningView } from "@shared/openingRead";
 import { openingShape, openingShapeOf, openingStandIn, shapeId } from "@shared/modelsStandIn";
+import { keptRead } from "@shared/keptRead";
 import { readAtText } from "@shared/signalsCompact";
 import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
@@ -120,19 +121,21 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
   standIn?: boolean;
 }) {
   const face = useMemo(() => (view ? openingFace(view, premarketLevels) : null), [view, premarketLevels]);
-  const details = useMemo(() => (view ? openingDetails(view) : []), [view]);
   const readMs = view?.shown?.readAtMs ?? view?.mapNow?.readAtMs ?? null;
+  // The newest read failed and the last good one is still drawn: said on the face, with the reason in Details.
+  const kept = useMemo(() => (face ? keptRead({ failed, readAtMs: readMs, nowMs: Date.now(), faceText: faceText(face) }) : null), [failed, readMs, face]);
+  const details = useMemo(() => (view ? [...(kept ? [kept.line] : []), ...openingDetails(view)] : []), [view, kept]);
   const ai = useMemo(() => (face && view ? {
     title: "Opening re-read",
     order: 1,
     read: faceText(face),
     readAt: readAtText(readMs, view.nowMs),
-    states: [view.state.replace(/_/g, " "), ...face.chips, ...(view.contextMissing.length ? [`${view.contextMissing.join(" and ")} not read`] : [])],
+    states: [...(kept ? [kept.chip] : []), view.state.replace(/_/g, " "), ...face.chips, ...(view.contextMissing.length ? [`${view.contextMissing.join(" and ")} not read`] : [])],
     figures: [
       ...face.levels.map((l) => ({ label: l.name, value: l.value, tag: view.inCharge ? "re-read" : "pre-market map" })),
       ...(view.record ? [{ label: "Locked levels touched", value: `${view.record.held} held, ${view.record.broke} broke`, n: view.record.touches, tag: "in testing" }] : []),
     ],
-  } : null), [face, view, readMs]);
+  } : null), [face, view, readMs, kept]);
 
   useKeepShape(shapeId("opening"), view && face && !standIn ? openingShapeOf(view, face.levels.length > 0) : null);
 
@@ -166,9 +169,10 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
             {locked && <LockIcon className="shrink-0" />}
             <span className="min-w-0">{face.title}</span>
           </h3>
-          {(showSteps || face.chips.length > 0) && (
+          {(showSteps || face.chips.length > 0 || kept) && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               {showSteps && <Progress v={view} />}
+              {kept && <span className={WARN} data-testid="opening-read-kept">{kept.chip}</span>}
               {face.chips.map((c) => (
                 <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
               ))}

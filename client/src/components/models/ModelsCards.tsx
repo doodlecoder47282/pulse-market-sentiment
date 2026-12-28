@@ -106,7 +106,7 @@ function ScorecardBody() {
   if (!planShown) return null;
   return (
         <ErrorBoundary label="Plans vs outcome">
-          <PlanScorecardCard view={horizon} sc={scoreQ.data} failed={failedText(scoreQ)} loading={scoreQ.isLoading} />
+          <PlanScorecardCard view={horizon} sc={scoreQ.data} failed={failedText(scoreQ)} readAtMs={scoreQ.dataUpdatedAt || null} loading={scoreQ.isLoading} />
         </ErrorBoundary>
   );
 }
