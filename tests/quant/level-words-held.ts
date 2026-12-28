@@ -45,7 +45,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "client/src/components/edgelab/GammaCurvePanel.tsx": [SIDES, 1, "cfd57978"],
   "client/src/components/heatseeker/heatData.tsx": [PINNED, 3, "e03473a7"],
   "client/src/components/models/MLAccuracyCard.tsx": [PINNED, 1, "12ce4b61"],
-  "client/src/components/models/PivotProjection.tsx": [SIDES, 1, "2b6f0032"],
+  "client/src/components/models/PivotProjection.tsx": [SIDES, 1, "b086bad7"],
   "client/src/components/outlook/OutlookCards.tsx": [PAIN, 3, "9ee01b25"],
   "client/src/components/outlook/outlookData.tsx": [PAIN, 2, "7d41974c"],
   "client/src/lib/deskStack.ts": [SIDES, 1, "adc7ba4c"],

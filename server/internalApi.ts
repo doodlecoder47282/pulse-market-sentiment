@@ -67,6 +67,8 @@ export const INTERNAL_ROUTES = [
   "/api/gamma-levels",
   // And the 12-expiry map through the handler every exposure map asks.
   "/api/heatmap/thermal",
+  // The morning reads save the pivot card's levels from the card's own reply (server/morningReads.ts).
+  "/api/pivot-projection",
 ] as const;
 export type InternalRoutePath = (typeof INTERNAL_ROUTES)[number];
 

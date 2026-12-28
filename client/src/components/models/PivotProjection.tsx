@@ -18,6 +18,7 @@
 // historical reactions it has triggered in the last 90 days.
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { levelCalcWord } from "@shared/levelPlainName";
 import { pivotName, pivotWords, PIVOT_FAMILIES } from "@shared/pivotNames";
 import PlainRead from "@/components/PlainRead";
@@ -137,6 +138,9 @@ export default function PivotProjection({
 }) {
   const [symbol, setSymbol] = useState<string>(defaultSymbol);
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
+  // Behind the tap that opens the plain read: the card keeps its height.
+  const record = useMorningRecord("pivot", symbol);
+  const plain = useMemo(() => ({ ...READ_PIVOT_PROJECTION, detail: [READ_PIVOT_PROJECTION.detail, ...record].filter(Boolean).join(" ") }), [record]);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery<Resp>({
     queryKey: ["/api/pivot-projection", symbol],
@@ -204,11 +208,11 @@ export default function PivotProjection({
   return (
     <Card className="border-amber-500/20 bg-gradient-to-b from-amber-950/5 to-card">
       <CardContent className="p-4">
-        <PlainRead read={READ_PIVOT_PROJECTION} testId="pivot-plain" className="mb-2" />
+        <PlainRead read={plain} testId="pivot-plain" className="mb-2" />
         {(symbol === "SPY" || symbol === "^GSPC") && <div className="mb-2" data-testid="pivot-projection-set"><LevelSetChip set="month45" from="SPY" takenAtMs={(data as any)?.gammaWallsAtMs ?? null} state={(data as any)?.gammaWallsAtMs ? "ok" : "not_read"} reason={(data as any)?.gammaWallsReason ?? null} testId="pivot-projection-set-chip" /></div>}
         {(symbol === "SPY" || symbol === "^GSPC") && <LevelScopeNote panel="pivotProjection" className="mb-3" />}
         {/* Owner review R-M5: what is in these levels, and what is not. */}
-        <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-projection-scope">From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. No record of past pivots is stored: the reaction counts lay today's levels over the last 90 closes, so they are not a test.</p>
+        <p className="mb-3 text-[12px] text-muted-foreground" data-testid="pivot-projection-scope">From prices, ordinary volume, averages and option walls. Off-exchange and unusual-volume levels are not included. The morning record is in the tap above: reaction counts lay today's levels over the last 90 closes, so they are not a test.</p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Activity className="h-4 w-4 text-amber-400" />
           <div>

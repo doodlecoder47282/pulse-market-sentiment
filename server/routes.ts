@@ -1654,6 +1654,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // How often each lean has been the saved one: up, down, none and not made, by ticker, with n. Reads only.
+  app.get("/api/ticker-lean/counts", async (_req, res) => {
+    try { const { leanCounts } = await import("./tickerLean"); res.json(leanCounts()); }
+    catch (e: any) { res.status(500).json({ message: `lean counts not read: ${String(e?.message ?? e).slice(0, 160)}` }); }
+  });
+
   // A ticker's projection for the Models tab: its own priced bands, the market link, the gamma map's levels.
   app.get("/api/stock-projection", async (req, res) => {
     try {
@@ -1828,7 +1834,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Pivot Point Projection — monthly classic + quarterly fib pivots, layered
   // with gamma walls, SMAs, volume nodes. Confluence scoring + pattern tags.
   // 1-2 month directional outlook with named setup recognition.
-  app.get("/api/pivot-projection", async (req, res) => {
+  app.get("/api/pivot-projection", internalRoute("/api/pivot-projection", async (req: ExRequest, res: ExResponse) => {
     try {
       const rawSymbol = String(req.query.symbol ?? "SPY").toUpperCase();
       // Schwab uses $SPX for the S&P 500 cash index, not ^GSPC (Yahoo's symbol).
@@ -1936,7 +1942,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });
     }
-  });
+  }));
 
   // WEF theme mapper — scans weforum.org content, maps themes to ticker baskets,
   // filters each basket by 1M relative strength vs SPY to surface "stocks
@@ -4199,6 +4205,16 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
     }
   });
+  // MORNING READS (server/morningReads.ts): the count behind the Details of the Chart banner, the 12-expiry map, the
+  // Heatseeker strike map and the pivot card, or "none yet" and since when. The same rows are in the weekly record.
+  app.get("/api/weekly-record/mornings", async (_req, res) => {
+    try {
+      const { getMorningReads } = await import("./morningReads");
+      res.json(await getMorningReads());
+    } catch (e: any) {
+      res.status(500).json({ error: "morning_reads_failed", message: String(e?.message ?? e).slice(0, 200) });
+    }
+  });
   // WEEKLY RECORD (server/weeklyRecord.ts): what each tab's saved levels and ranges did, week by week, and whether a
   // trained forecast may show. Reads the records above; counts first, a percentage only past one gate.
   app.get("/api/weekly-record", async (_req, res) => {
@@ -5824,6 +5840,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   // Big orders: every expiry of a wide list on a third of the request budget, on-screen tickers first.
   try { startBigOrdersScan(); } catch (e: any) { console.warn(`[bigOrders] not started: ${e?.message ?? e}`); }
+  // One read a morning of the four cards no record kept, graded after the close (shared/morningReads.ts).
+  void import("./morningReads").then((m) => m.startMorningReads()).catch((e: any) => console.warn(`[morningReads] not started: ${e?.message ?? e}`));
   void import("./outlookWindowRecord").then((m) => m.startOutlookWeekRecorder()).catch((e: any) => console.warn(`[outlookWeekRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   // FINRA's free daily off-exchange files for the Chart tab's dark pool levels (owner approval 2026-12-13); not in the demo edition.

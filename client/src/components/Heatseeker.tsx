@@ -12,6 +12,7 @@ import { labelLanes } from "@shared/chartLabels";
 import { BAND_GAP_PCT, bandRangeText, groupBands } from "@shared/bandGroups";
 import EdgeInfo, { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { AiContextButton, definitionLines, useAiCard } from "@/components/AiContext";
 import { cleanLines } from "@shared/aiContext";
 import { pricingInputsLine } from "@shared/pricingInputs";
@@ -654,6 +655,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
   // The same state in fewer words on the phone (word budget, Part C); the AI text keeps oiFlag.
   const oiChip = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI pending" : null;
   const signFragile = data.dealerSensitivity?.regimeSignRobust === false;
+  const record = useMorningRecord("heat", symbol);
   const headerDetails = cleanLines([
     `${gexLabel}: ${gexValue}.`,
     `${dexStatLabel(totals.dexState, totals.dexCoverage)}: ${dexValue}.`,
@@ -673,6 +675,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
     pricingInputsLine(data.symbol, Date.now(), data.spot),
     data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 &&
       `Dealer-positioning assumption (Schwab has no open/close or customer-type data): ${data.dealerSensitivity.conventions.map((c) => `${c.label}: net GEX ${c.gexAtSpot != null ? `${fmtM(c.gexAtSpot)}${c.gexSign == null ? " (no material γ)" : ""}` : "n/a"}, flip ${c.zeroGamma != null ? c.zeroGamma.toFixed(0) : "none in range"}`).join(" | ")}. ${data.dealerSensitivity.note}`,
+    ...record,
   ]);
   // What the stamp in the Details says, as text for the AI (the stamp itself is drawn in the Details).
   const basisLines = cleanLines([
@@ -915,6 +918,7 @@ function GridBody({ m }: { m: HeatMap }) {
   }, [allRows]);
 
   // The strike grid: its plain-words read and how to use it are its Details; the AI text carries every row shown.
+  const record = useMorningRecord("heat", m.symbol);
   const gridDetails = cleanLines([
     `In plain words: ${READ_HEATSEEKER.answer}`,
     READ_HEATSEEKER.detail,
@@ -926,6 +930,7 @@ function GridBody({ m }: { m: HeatMap }) {
     (callWall ?? putWall ?? turningAt) != null && `Named on the strike nearest each, the header's levels: ${[[callWall, "map-calming-above"], [turningAt, "net-zero"], [putWall, "map-swing-below"]].filter((x): x is [number, LevelCalcId] => x[0] != null).map(([v, c]) => `${levelCalcName(c)} ${v.toFixed(0)}`).join("; ")}. Tap a name for what it is.`,
     namedLevels.length > 0 && `Saved levels on their strikes, in plain words (tap a name for its technical name): ${namedLevels.map((l) => `${l.plain} ${fmtStrike(l.value)} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}. An upside pivot is a saved level above the price, a downside pivot one at or below it, a pin a strike where large open interest or dealer hedging tends to hold the price; numbered from the price out.`,
     savedNote,
+    ...record,
   ]);
   useAiCard({
     id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${fullDate(expiry)}`,

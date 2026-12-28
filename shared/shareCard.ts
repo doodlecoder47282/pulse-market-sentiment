@@ -121,7 +121,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
     "Each figure is the net dollars dealers would have to hedge for a 1% move in the stock, at that strike and expiration. Total is the row across the expirations shown.",
     `Settings: open interest only (today's trading is not in it), expirations out to ${h.dteMax} days. The model assumes dealers are long the calls and short the puts; who holds each contract is not known, and where that is wrong the colours are wrong with it.`,
     `${levelCalcName("map-calming-above")}: the strike at or above the price with the largest positive total. ${levelCalcName("map-swing-below")}: the strike at or below it with the most negative total, the opposite kind of level to a floor. ${levelCalcName("net-zero")}: the price nearest the current one where the model's total changes sign. All three are the ${LEVEL_SETS.exposureMap.label}: ${LEVEL_SETS.exposureMap.rule}, which can be more than the ones shown.`,
-    "This is a map of positioning. It is not a forecast, and it has no record of its own yet.",
+    "This is a map of positioning. It is not a forecast. Only the S&P 500's morning read of it is recorded.",
   ];
   if (out.strikes > 0 || out.expiries > 0) notes.push(`Not shown: ${out.strikes} strike${out.strikes === 1 ? "" : "s"} further from the price and ${out.expiries} later expiration${out.expiries === 1 ? "" : "s"}.`);
   if (h.oiNote) notes.push(`Open interest: ${h.oiNote}`);

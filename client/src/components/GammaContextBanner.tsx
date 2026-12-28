@@ -11,6 +11,7 @@ import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { pricingInputsLine } from "@shared/pricingInputs";
 import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainName, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote, EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 
@@ -103,6 +104,7 @@ export default function GammaContextBanner({
   timeframe,
   engine,
 }: Props) {
+  const record = useMorningRecord("banner", symbol);
   // Non-SPY ticker: show a muted note so user knows why no levels appear
   if (!supported) {
     return (
@@ -227,6 +229,7 @@ export default function GammaContextBanner({
             </li>
           ))}
           <li>{CHART_LEVELS_CONVENTION}</li>
+          {record.map((l) => <li key={l} data-testid="gamma-banner-record">{l}</li>)}
           <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>
       </details>

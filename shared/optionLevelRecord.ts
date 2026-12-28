@@ -47,6 +47,16 @@ export type OptionSessionTouches = SessionTouches & {
 };
 
 export function optionSessionTouches(date: string, bars: IntraBar[], plan: MorningPlan, nowMs: number, rules: LevelRecordRules = LEVEL_RECORD_RULES): OptionSessionTouches {
+  const levels = OPTION_LEVEL_KINDS.map((k) => ({ key: k.key as string, label: k.label, price: k.of(plan) }));
+  return namedSessionTouches(date, bars, levels, plan.takenAtMs, nowMs, () => rules, "the morning map named no ceiling, floor or turning point", rules);
+}
+
+/**
+ * The same reading for any list of levels saved at `takenAtMs` (this record's three, and the morning reads of
+ * shared/morningReads.ts): the first touch of each from the first whole minute after the save. `rulesFor` gives the
+ * distances for a price; the minimum share of bars is `rules`'.
+ */
+export function namedSessionTouches(date: string, bars: IntraBar[], levels: ReadonlyArray<{ key: string; label: string; price: number | null }>, takenAtMs: number, nowMs: number, rulesFor: (price: number) => LevelRecordRules, noneReason: string, rules: LevelRecordRules = LEVEL_RECORD_RULES): OptionSessionTouches {
   const skip = (reason: string): SessionTouches => ({ date, skipped: reason, touches: null });
   const closeMin = sessionCloseMinutes(date);
   if (closeMin == null) return skip("not a trading session");
@@ -58,27 +68,27 @@ export function optionSessionTouches(date: string, bars: IntraBar[], plan: Morni
   const expected = closeMin - REGULAR_OPEN_MIN;
   if (bars[0].t !== openMs) return skip("no 1-minute bar starting at 09:30");
   if (bars.length < expected * rules.minCoverage) return skip(`${bars.length} of ${expected} 1-minute bars present`);
-  if (!Number.isFinite(plan.takenAtMs) || plan.takenAtMs < openMs || plan.takenAtMs >= closeMs) return skip("the morning map was not taken inside that session");
+  if (!Number.isFinite(takenAtMs) || takenAtMs < openMs || takenAtMs >= closeMs) return skip("the morning map was not taken inside that session");
   // The first whole minute after the map was taken: the bar the map was taken in holds trading from before it.
-  const fromMs = Math.floor(plan.takenAtMs / 60_000) * 60_000 + 60_000;
+  const fromMs = Math.floor(takenAtMs / 60_000) * 60_000 + 60_000;
   const from = bars.findIndex((b) => b.t >= fromMs);
   if (from < 0) return skip("no 1-minute bar after the morning map was taken");
 
   const groups: Array<{ keys: string[]; labels: string[]; price: number }> = [];
-  for (const k of OPTION_LEVEL_KINDS) {
-    const price = k.of(plan);
+  for (const k of levels) {
+    const price = k.price;
     if (price == null || !Number.isFinite(price) || !(price > 0)) continue;
     const g = groups.find((x) => Math.abs(x.price - price) < SAME_PRICE);
     if (g) { g.keys.push(k.key); g.labels.push(k.label); } else groups.push({ keys: [k.key], labels: [k.label], price });
   }
-  if (!groups.length) return skip("the morning map named no ceiling, floor or turning point");
+  if (!groups.length) return skip(noneReason);
 
   const touches: LevelTouch[] = [];
   let startedNear = 0;
   const named = groups.flatMap((g) => g.keys);
   const nearKeys: string[] = [];
   for (const g of groups) {
-    const r = gradeFirstTouch(bars, from, g.price, rules);
+    const r = gradeFirstTouch(bars, from, g.price, rulesFor(g.price));
     if (r === "started_near") { startedNear++; nearKeys.push(...g.keys); continue; }
     if (r == null) continue;
     touches.push({ date, key: g.keys.join("+"), label: g.labels.join(" + "), keys: g.keys, price: g.price, side: r.side, touchedAt: r.touchedAt, outcome: r.outcome });

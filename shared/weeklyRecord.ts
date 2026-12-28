@@ -22,8 +22,8 @@ export const RATE_MIN_SESSIONS = 30;
 /** Weeks listed in the Details, newest first. */
 export const WEEKS_LISTED = 6;
 
-export type RecordTab = "Signals" | "Outlook" | "Chart" | "Models" | "Trade Desk";
-export const RECORD_TABS: readonly RecordTab[] = ["Signals", "Outlook", "Chart", "Models", "Trade Desk"];
+export type RecordTab = "Signals" | "Outlook" | "Chart" | "Models" | "Heatseeker" | "Trade Desk" | "Regime";
+export const RECORD_TABS: readonly RecordTab[] = ["Signals", "Outlook", "Chart", "Models", "Heatseeker", "Trade Desk", "Regime"];
 export type LevelOutcome = "reached" | "held" | "broke" | "not reached" | "not graded";
 export type RangeOutcome = "inside" | "outside" | "not graded";
 
@@ -114,12 +114,12 @@ export function rangeText(r: Counts["ranges"], days = 0): string {
 export interface NotRecorded { where: string; why: string }
 /** What gives a level or a path and has no rows here, in plain words. Pinned by tests/quant/weekly-record.test.ts. */
 export const NOT_RECORDED: readonly NotRecorded[] = [
-  { where: "Heatseeker", why: "its strike map and path change with every read and no read is saved. The morning's 0DTE levels come from the same map and are recorded under Signals" },
+  { where: "Heatseeker after the morning", why: "its strike map changes with every read, and only the read of 9:45 AM ET is saved. Its path, its level bands and its Killbox are not saved" },
   { where: "Trade Desk level board", why: "its own record counts prior-day, pivot and opening-range levels by kind and keeps no row for each week" },
-  { where: "Chart banner and dark pool levels", why: "they are not saved. Only the play card's trigger and the unusual-volume areas are" },
-  { where: "Regime", why: "its strike map and level bands are not saved. Its trend or chop calls are graded on their own card and are not levels" },
+  { where: "Chart banner on other tickers, levels by horizon and dark pool levels", why: "they are not saved. The banner's morning read is saved on SPY only" },
+  { where: "Regime calls", why: "its trend or chop calls are graded on their own card and are not levels" },
   { where: "Models VIX paths", why: "VIX options settle on a special opening price that the daily bars do not hold, so they could not be graded" },
-  { where: "Models opening re-read, pivot projection, forward cone and 13-week path", why: "the re-reads are saved but not graded, and the other three are not saved" },
+  { where: "Models opening re-read, forward cone and 13-week path", why: "the re-reads are saved but not graded, and the other two are not saved" },
   { where: "Edge Lab", why: "its gamma curve, skew and volatility readings are not saved as levels" },
   { where: "Crypto", why: "it keeps its own graded record, on other markets and other rules" },
 ];
@@ -143,7 +143,7 @@ export interface WeeklyView {
 }
 
 export const WEEKLY_RULE =
-  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. Levels saved together, and windows that overlap, are not independent.`;
+  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. Levels saved together, and windows that overlap, are not independent.`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const px = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
