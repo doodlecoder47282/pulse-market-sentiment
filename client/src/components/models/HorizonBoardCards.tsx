@@ -27,7 +27,7 @@ import { BOARD_ROOM_KEY, boardRoom, keepRoom, type RoomKind } from "@shared/boar
 import type { Face } from "@shared/weekBoard";
 import type { PanelProps } from "@/workspace/registry";
 import { ModelsCardShell, failedText, useModels } from "./modelsData";
-import { FaceBody } from "./WeekBoardCards";
+import { FaceBody, SampleChip } from "./WeekBoardCards";
 
 type CardProps = Partial<PanelProps>;
 const CHIP = "inline-flex min-h-[22px] items-center rounded border border-border/50 px-1.5 py-0.5 text-[11px] leading-tight text-muted-foreground";
@@ -120,7 +120,7 @@ function makePeriods(want: BoardHorizon) {
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1" data-word-budget="face" data-board-face={card}>
                   <h3 className="bc-poster text-[16px] leading-tight text-foreground">{P.title}</h3>
                   <span className="text-[12px] tabular-nums text-muted-foreground">{P.sub}</span>
-                  {g.board.sample && <span className={CHIP}>sample data</span>}
+                  {g.board.sample && <SampleChip />}
                 </div>
                 {P.notRead
                   ? <p className="text-[13px] text-amber-300" data-testid="board-face-not-read">{P.notRead}</p>

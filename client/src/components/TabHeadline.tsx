@@ -95,7 +95,7 @@ export default function TabHeadline({ tab, showExplainer = true, aside }: Props)
         type="button"
         onClick={() => hasMore && setOpen((v) => !v)}
         data-ws-fold="" aria-expanded={open}
-        className="flex min-h-[44px] w-full min-w-0 flex-1 items-center gap-2.5 px-4 py-2 text-left"
+        className={`flex min-h-[44px] w-full min-w-0 flex-1 items-center gap-2.5 px-4 py-2 text-left${tab === "models" ? " max-sm:px-3 max-sm:py-1" : ""}`}
         data-testid={`headline-toggle-${tab}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${fg}`} />

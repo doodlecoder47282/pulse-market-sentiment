@@ -144,6 +144,12 @@ export function livePriceNote(price: number | null | undefined, modelPrice: numb
   return `The price line is ${chartPrice(price)}, read${at(priceAtMs) || " after the model was built"}. The paths and the shaded band start from ${chartPrice(modelPrice)}, the price when the model was last built${at(modelAtMs)}. Distances beside the levels are from the price line.`;
 }
 
+/** The same in one short line, for a phone's chart face: the axis price and the Base path's start print two numbers. */
+export function livePriceGap(price: number | null | undefined, modelPrice: number | null | undefined, modelAtMs?: number | null): string | null {
+  if (!fin(price) || !fin(modelPrice) || chartPrice(price) === chartPrice(modelPrice)) return null;
+  return `Price now ${chartPrice(price)}; the paths start at ${chartPrice(modelPrice)}${fin(modelAtMs) && etTime(modelAtMs) ? `, read ${etTime(modelAtMs)} ET` : ""}.`;
+}
+
 /** "49 pts past the move": the note on a level that sits outside the move band; null inside it or when the move is not known. */
 export function levelPastMove(outsideBy: number | null | undefined): string | null {
   return fin(outsideBy) && outsideBy > 0.5 ? `${chartPoints(outsideBy)} pts past the move` : null;

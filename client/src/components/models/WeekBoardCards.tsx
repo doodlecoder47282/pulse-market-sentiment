@@ -15,7 +15,7 @@
 // is as it was; a hidden or collapsed card is not mounted and reads nothing. One read for all of them (weekBoardData.ts).
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import CardDetails from "@/components/CardDetails";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { readAtText } from "@shared/signalsCompact";
 import { weekAi, weekDetails, weekFaces, type Cell, type Face, type Tone, type WeekBoard, type WeekCard, type WeekFaces } from "@shared/weekBoard";
 import type { PanelProps } from "@/workspace/registry";
 import { ModelsCardShell, failedText, useModels } from "./modelsData";
+import { PageStateSaid } from "./pageStateSaid";
 import { useWeekBoard } from "./weekBoardData";
 
 type CardProps = Partial<PanelProps>;
@@ -42,9 +43,17 @@ function colsOf(n: number): string {
   return `max-content repeat(${n - 1}, minmax(min-content,1fr))`;
 }
 
+/** "sample data" on a card of period cards, unless the page has said it. */
+export function SampleChip() {
+  return useContext(PageStateSaid).includes("sample data") ? null : <span className={CHIP}>sample data</span>;
+}
+
 /** One face as the tab draws it. The share image draws the same strings. */
 export function FaceBody({ face, small = false }: { face: Face; small?: boolean }) {
   const n = Math.max(1, face.head?.length ?? 0, ...face.rows.map((r) => r.length));
+  // On a phone the Models bar says the board's state once; a day's own card (`small`) keeps its own word.
+  const said = useContext(PageStateSaid);
+  const chips = small ? face.chips : face.chips.filter((c) => !said.includes(c));
   const cell = (c: Cell, i: number, len: number, key: string) => (
     <span
       key={key}
@@ -57,10 +66,10 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
     <>
       <div className="space-y-1">
         <h3 className={`bc-poster leading-tight text-foreground ${small ? "text-[14px]" : "text-[16px]"}`} data-testid="week-face-title">{face.title}</h3>
-        {(face.sub || face.chips.length > 0 || face.set || !!face.sets?.length) && (
+        {(face.sub || chips.length > 0 || face.set || !!face.sets?.length) && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {face.sub && <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="week-face-sub">{face.sub}</span>}
-            {face.chips.map((c) => <span key={c} className={CHIP} data-testid="week-face-chip">{c}</span>)}
+            {chips.map((c) => <span key={c} className={CHIP} data-testid="week-face-chip">{c}</span>)}
             {!!face.sets?.length && <LevelSetChips groups={face.sets} nameOnly testId="week-face-set-chip" />}
             {face.set && <LevelSetChip set={face.set.set} takenAtMs={face.set.takenAtMs} nameOnly testId="week-face-set-chip" />}
           </div>
@@ -162,7 +171,7 @@ export function WeekDaysCard({ size = null }: CardProps) {
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1" data-word-budget="face" data-week-face="models-week-days">
               <h3 className="bc-poster text-[16px] leading-tight text-foreground">{g.faces.days.title}</h3>
               <span className="text-[12px] tabular-nums text-muted-foreground">{g.faces.days.sub}</span>
-              {g.board.sample && <span className={CHIP}>sample data</span>}
+              {g.board.sample && <SampleChip />}
             </div>
             {g.faces.days.cards.length === 0
               ? <p className="text-[13px] text-amber-300" data-testid="week-face-not-read">{g.faces.trend.notRead ?? "Not read"}</p>

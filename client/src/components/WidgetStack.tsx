@@ -71,7 +71,13 @@ const SAVE_TONE: Record<string, string> = {
 /** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
 export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
 
-export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, wide, spacing = "space-y-4 sm:space-y-6", onEditingChange, imageLabel }: {
+export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, wide, spacing = "space-y-4 sm:space-y-6", onEditingChange, imageLabel, drawOrder, headFirst = false, toolsHidden = false }: {
+  /** The order drawn while not customizing (the phone's Models tab puts its chart first); the saved order is untouched. */
+  drawOrder?: (order: readonly string[]) => string[];
+  /** The head above the toolbar: the tab's own bar then opens and closes the toolbar. */
+  headFirst?: boolean;
+  /** The toolbar put away (never while customizing, saving or after a failed save: those are said there). */
+  toolsHidden?: boolean;
   /** The word on the toolbar's image button ("One card" where the tab has a picture of its own). */
   imageLabel?: string;
   tab: string;
@@ -254,8 +260,9 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
 
   return (
     <div ref={rootRef} className={wide ? `${spacing} bc-wide-grid` : spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
+      {headFirst && head}
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`widgets-toolbar-${tab}`}>
+      <div className={toolsHidden && !showState ? "hidden" : headFirst ? "flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card/40 p-2 [&>button]:flex-1 [&>button]:justify-center [&>[data-widgets-lead]]:w-full" : "flex flex-wrap items-center justify-end gap-2"} data-testid={`widgets-toolbar-${tab}`}>
         {lead ? <div className="mr-auto" data-widgets-lead="">{lead}</div> : null}
         {showState && (
           <span className={`inline-flex min-h-[28px] items-center rounded border px-2 text-[13px] ${SAVE_TONE[state] ?? "border-emerald-500/40 text-emerald-300"}`} data-testid={`widgets-save-${tab}`} role="status" title={error ?? undefined}>
@@ -302,10 +309,10 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
       {error && (state === "retrying" || state === "refused") && (
         <p className="text-[13px] text-amber-200" data-testid={`widgets-save-error-${tab}`}>Last save failed: {error}</p>
       )}
-      {head}
+      {!headFirst && head}
 
       {/* Widgets, one row each, or two side by side for a pair; a frame's cards inside its box */}
-      {stackBlocks(layout.order, pairs, frames).map((block, i, all) => {
+      {stackBlocks(drawOrder && !editing ? drawOrder(layout.order) : layout.order, pairs, frames).map((block, i, all) => {
         const rows = block.rows.map((ids) => ({ ids, node: row(ids) }));
         const f = block.frame ? frames?.find((x) => x.id === block.frame) : null;
         if (!f) return rows[0].node;

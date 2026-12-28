@@ -127,7 +127,7 @@ test("the chart is drawn from these rules, and the tab still names levels from t
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   for (const fn of ["niceScale", "pickTiered", "layoutLabels", "pointsOutsideMove", "axisTickLabel", "xTickIndexes"]) assert.match(chart, new RegExp(`${fn}\\(`), fn);
   assert.match(chart, /<DefineLevel label=\{tag\}/, "a level's name on the chart is a tap target");
-  assert.match(chart, /const PHONE_LEVELS = 5;/);
+  assert.match(chart, /const PHONE_LEVELS = 4;/, "a phone's chart names at most four (owner, December 28, 2026); the rest are in the list");
   // 2026-12-07: no path is cut or drawn faint, and none is named after a level; the nearest level glows and is tagged.
   assert.doesNotMatch(chart, /splitPathAtBand|pathAim|baseOutsideEnds|MAGNET/);
   // The key levels and the nearest first, then the levels the routes turn at (review of PR #344), then the rest.

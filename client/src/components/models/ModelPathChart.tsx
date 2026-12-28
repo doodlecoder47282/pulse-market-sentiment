@@ -34,7 +34,7 @@ import {
   pickTiered, pointsOutsideMove, wrapWords, xTickIndexes, type LabelIn,
 } from "@shared/modelChartLayout";
 import {
-  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
+  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, levelPastMove, livePriceGap, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
   pathLegendLine, pathsCaption, type MoveHorizon, type MoveSource, type OddsSource, type PathKind,
 } from "@shared/modelChartWords";
 import { dimLabelColor, modelLead } from "@shared/modelLead";
@@ -130,7 +130,7 @@ const LABEL_GAP = 3;
 const CHART_BG = "#030712";
 /** The NEAREST tag is its own row on the label: 10 px capitals on a 12 px line, plus 1 px under it. */
 const NEAR_TAG_H = 13;
-const PHONE_LEVELS = 5; // owner, 2026-12-07
+const PHONE_LEVELS = 4; // owner, December 28, 2026 (five from December 7): the rest are in the list under the chart
 /** A name that is its own tap target (the first name of two levels at one price) is at least this tall. */
 const TAP_MIN = 24;
 /** Arrow and box labels: at least 12 px (owner, 2026-12-07, 9:20 PM: "make it readable"). */
@@ -196,6 +196,14 @@ function Swatch({ kind }: { kind: PathKind }) {
   );
 }
 
+/** Opens the list of every level under the chart (ModelsPanel.tsx models-working) and brings it into view. */
+function openLevelList(e: { currentTarget: HTMLElement }) {
+  const list = e.currentTarget.closest('[data-testid="batcave-model-view"]')?.querySelector<HTMLDetailsElement>('[data-testid="models-working"]');
+  if (!list) return;
+  list.open = true;
+  (list.querySelector('[data-testid="models-levels-list"]') ?? list).scrollIntoView({ block: "start" });
+}
+
 const pctText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p) >= 10 ? Math.abs(p).toFixed(0) : Math.abs(p).toFixed(1)}%`;
 
 export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, moveWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal, levelSource = null }: ModelPathChartProps) {
@@ -244,7 +252,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const headLine = fractal
     ? `Left of now: real ${fractal.view === "daily" ? "30-minute" : fractal.view === "weekly" ? "daily" : fractal.view === "monthly" ? "weekly" : "monthly"} candles. Right: projected ranges from option prices, not prices. Time: labelled steps, not to scale.`
     : "";
-  const headLines = fractal && box.w > 0 ? wrapWords(headLine, box.w - plotL - 4, (t) => textWidth(t, HEAD_PX, 500, family)) : [];
+  // A phone says it under "How to read this chart": over the chart it took three lines (owner, December 28, 2026).
+  const headLines = fractal && box.w > 0 && !phone ? wrapWords(headLine, box.w - plotL - 4, (t) => textWidth(t, HEAD_PX, 500, family)) : [];
   const headH = headLines.length * 14;
 
   // The x axis (worked out before the tags, which point at the envelope ends).
@@ -279,12 +288,13 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // Envelope tags: two lines each, in rows so none touches another (stackTags).
   const tagIn = envRanges.filter((e) => !e.set.secondary).map((e) => {
     const t = envelopeTag(e.r, fractal!.todayIso);
-    const w = Math.max(textWidth(t.head, 11, 600, family), textWidth(t.range, 12, 600, family)) + 6;
+    // A phone writes each on one line, with no box and no leader.
+    const w = phone ? textWidth(`${t.head} ${t.range}`, 12, 600, family) + 10 : Math.max(textWidth(t.head, 11, 600, family), textWidth(t.range, 12, 600, family)) + 6;
     return { id: `${e.set.id}:${e.r.seg}`, xRight: e.xe + 4, w, t, e };
   });
   // Wide: each tag over its envelope's end, in rows so none touches another. Phone: in reading order, wrapped.
   const tagRows = phone ? flowTags(tagIn.map(({ id, w }) => ({ id, w })), 2, box.w - 2) : stackTags(tagIn.map(({ id, xRight, w }) => ({ id, xRight, w })), 2, box.w - 2);
-  const TAG_H = 30;
+  const TAG_H = phone ? 16 : 30;
   const nTagRows = tagRows.length ? Math.max(...tagRows.map((r) => r.row)) + 1 : 0;
   const tagsTop = 6 + headH;
   const top = 8 + headH + nTagRows * (TAG_H + 4) + (fractal ? 6 : 4);
@@ -329,10 +339,11 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     // levels (the longer "UPPER PATH" and "LOWER PATH" names can wrap there, and the ceiling must keep its label).
     const head = fitAlways(lbl.head, 600), aimL = phone && fractal ? [] : fitAlways(aim, 400);
     const aim2 = fractal ? [...(move1 ? fitAlways(move1, 600) : []), ...(odd ? fitAlways(odd, 600) : [])] : lbl.aim2 ? fitAlways(lbl.aim2, 400) : [];
-    return { e, head, aim: aimL, aim2, routed: !!fractal, h: type.nameLine * (head.length + aimL.length + aim2.length) + 2 };
+    return { e, head, aim: aimL, aim2, move1, odd, routed: !!fractal, h: type.nameLine * (head.length + aimL.length + aim2.length) + 2 };
   });
   // The path ends and the PRICE label; the NEAREST tag's row is reserved on top of that when counting how many levels fit.
-  const baseH = endLabels.reduce((s, l) => s + l.h + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
+  // A phone names the ends in the row under the chart and the price on the price axis, so its gutter is the levels' alone.
+  const baseH = phone ? 0 : endLabels.reduce((s, l) => s + l.h + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
   const fixedH = baseH + NEAR_TAG_H;
   // A wide chart names as many as fit, counting each as if it carried the "past the move" line.
   const maxLevels = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
@@ -361,6 +372,12 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     return { ...picked, groups, total };
   };
   let pick = pickFor(maxLevels);
+  // On a phone the cap is on labels, not names: a level printing a named one's price shares its label and is named too.
+  if (phone) for (let cap = maxLevels + 1; cap <= candidates.length; cap++) {
+    const wider = pickFor(cap);
+    if (wider.groups.length > PHONE_LEVELS || wider.total > plotH + 8) break;
+    pick = wider;
+  }
   for (let cap = maxLevels - 1; cap >= 0 && pick.total > plotH + 8; cap--) pick = pickFor(cap);
   // A key level (ceiling, floor, turning point) is named before any other. When a phone's gutter is too short for all of them, the
   // "past the move" lines go first (at the open on December 28, 2026 a phone's chart left out a ceiling the card named).
@@ -434,8 +451,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   // Gutter labels: path ends, the price, and the named levels, spaced so none touches another.
   const labelIn: LabelIn[] = [
-    ...endLabels.map((l) => ({ id: `path:${l.e.path.kind}`, y: yOf(l.e.path.target), h: l.h })),
-    { id: "price", y: yOf(px), h: LEVEL_ROW },
+    ...(phone ? [] : [...endLabels.map((l) => ({ id: `path:${l.e.path.kind}`, y: yOf(l.e.path.target), h: l.h })), { id: "price", y: yOf(px), h: LEVEL_ROW }]),
     ...groups.map((g) => ({ id: `level:${g.id}`, y: yOf(g.price), h: g.h })),
   ];
   const placed = new Map(layoutLabels(labelIn, plotT - 4, plotB + 4, LABEL_GAP).map((p) => [p.id, p]));
@@ -452,7 +468,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   })();
   // Labels at the turns, so every level a route turns at is named where it turns (re-review of PR #344). Wide: the
   // level, its price and the leg's change ("WEEK R1 7,480 · +1.5%"), the last leg the total by the chart's date.
-  // Phone: the level's name at the turn. A level two routes turn at is named once. Kept off each other; a label
+  // Phone: no label on the routes (the gutter names the key levels, the "Turns:" list every turn). Kept off each other; a label
   // with no free spot is left out and the turn is named in the legend instead.
   // An area's edge is named with the area's own tag, the same words as the gutter ("UNUSUAL-VOLUME AREA LOW EDGE").
   const turnName = (st: { kind: string | null; edge?: "low" | "high" }) => (st.kind ? (st.edge ? `${modelLevelTag(st.kind, levelSource)} ${st.edge === "low" ? "LOW" : "HIGH"} EDGE` : modelLevelTag(st.kind, levelSource)) : "");
@@ -462,7 +478,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     { x: px0 + g, y: py0 - h - g }, { x: px0 + g, y: py0 + g }, { x: px0 - w - g, y: py0 - h - g }, { x: px0 - w - g, y: py0 + g },
   ]);
   const turnItems: Array<{ id: string; w: number; h: number; text: string; kind: PathKind; namesTurn: boolean; spots: Array<{ x: number; y: number }> }> = [];
-  if (fractal) {
+  if (fractal && !phone) {
     const named = new Set<string>();
     for (const { r, pts } of routeGeo) r.legs.forEach((lg, i) => {
       const a = pts[i], b = pts[i + 1], stop = r.stops[i + 1];
@@ -471,10 +487,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       const first = key != null && !named.has(key);
       if (key) named.add(key);
       let text: string;
-      // A label that names the level turned at (every phone label; on wider screens a level's first turn).
+      // A label that names the level turned at (a level's first turn).
       let namesTurn = false;
-      if (phone) { if (!first) return; text = turnName(stop); namesTurn = true; }
-      else if (last && r.kind !== "base") text = `${pctText(r.totalPct)} ${byWords}`.trim();
+      if (last && r.kind !== "base") text = `${pctText(r.totalPct)} ${byWords}`.trim();
       else { text = first ? `${turnName(stop)} ${chartPrice(stop.price)} · ${pctText(lg.pct)}` : pctText(lg.pct); namesTurn = first; }
       const w = textWidth(text, ROUTE_LABEL_PX, 700, family) + 8, h = 17;
       const atTurn = spotsNear(b.x, b.y, w, h, [9, 16, 26]);
@@ -504,7 +519,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const scaledAny = zoomRanges.some((r) => r.scaled);
   const areas = levels.filter((l) => l.band);
   const boxTag = box3 ? `Middle range ${chartPrice(box3.lo)} to ${chartPrice(box3.hi)}: ${box3.widthPct.toFixed(1)}% wide${boxOdds != null ? ` · option prices imply ${boxOdds}% odds of a close inside ${oddsBy}` : " · close odds not read"}` : null;
-  const boxTagLines = boxTag && box.w > 0 ? wrapWords(boxTag, Math.max(120, Math.min(plotW - 8, 420)), (t) => textWidth(t, ROUTE_LABEL_PX, 600, family)) : [];
+  // On a phone the middle range is said under "How to read this chart", not on the routes.
+  const boxTagLines = boxTag && box.w > 0 && !phone ? wrapWords(boxTag, Math.max(120, Math.min(plotW - 8, 420)), (t) => textWidth(t, ROUTE_LABEL_PX, 600, family)) : [];
   // The middle-range box's label sits inside the box when it fits there, else just above or below it.
   const boxLabelPos = (() => {
     if (!box3 || !boxTagLines.length) return null;
@@ -525,7 +541,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   return (
     <div className="min-w-0" data-testid="batcave-chart-block">
-      <div ref={ref} data-bc-chart-host="" className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] lg:h-[820px] xl:h-[880px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
+      <div ref={ref} data-bc-chart-host="" className={`relative w-full ${fractal ? "h-[440px] sm:h-[680px] lg:h-[820px] xl:h-[880px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
             {moveWhy ? `No paths drawn: the expected move was not read (${moveWhy}).` : "No paths to draw. The model sent no price or no path for this view."}
@@ -558,6 +574,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 if (!r) return null;
                 const y0 = tagsTop + r.row * (TAG_H + 4);
                 const ax = t.e.xe, ay = yOf(t.e.r.hi);
+                if (phone) return (
+                  <text key={`tag-${t.id}`} data-testid={`batcave-chart-envelope-tag-${t.e.r.seg}`} x={r.x + 3} y={y0 + 12} fontSize={12} fontWeight={600} fill="#cbd5e1" style={{ fontVariantNumeric: "tabular-nums" }}>{t.t.head} <tspan fill="#f8fafc">{t.t.range}</tspan><title>{t.t.full}</title></text>
+                );
                 return (
                   <g key={`tag-${t.id}`} data-testid={`batcave-chart-envelope-tag-${t.e.r.seg}`}>
                     <line x1={Math.min(Math.max(ax, r.x + 4), r.x + t.w - 4)} y1={y0 + TAG_H} x2={ax} y2={ay} stroke={ENV_COLOR} strokeOpacity={0.35} strokeDasharray="2 3" />
@@ -581,7 +600,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               {scale.ticks.map((t) => (
                 <g key={`tick-${t}`}>
                   <line x1={plotL} x2={plotR} y1={yOf(t)} y2={yOf(t)} stroke="#1e293b" strokeWidth={1} />
-                  <text x={plotL - 6} y={yOf(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8" style={{ fontVariantNumeric: "tabular-nums" }}>{chartPrice(t)}</text>
+                  <text x={plotL - 6} y={yOf(t) + 4} opacity={phone && Math.abs(yOf(t) - yOf(px)) < 16 ? 0 : undefined} textAnchor="end" fontSize={11} fill="#94a3b8" style={{ fontVariantNumeric: "tabular-nums" }}>{chartPrice(t)}</text>
                 </g>
               ))}
               {/* The plot's own box, drawn empty: CI measures it against the chart's width (at least 55% on a phone). */}
@@ -797,6 +816,10 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
             })}
             {(() => {
               const p = placed.get("price");
+              // A phone carries the price on the price axis, as a trading app does, so it takes no label's room.
+              if (phone) return (
+                <div className="absolute rounded bg-amber-400 text-center font-bold tabular-nums text-black" style={{ left: 0, top: yOf(px) - 9, width: plotL - 3, height: 18, fontSize: 11, lineHeight: "18px" }} data-testid="batcave-chart-price" aria-label={`Price ${chartPrice(px)}`}><span className="block">{chartPrice(px)}</span></div>
+              );
               return p ? (
                 <div className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid="batcave-chart-price">
                   <span className="block whitespace-nowrap font-bold tracking-wide text-amber-400" style={nameStyle}>PRICE</span>
@@ -839,6 +862,29 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
         )}
       </div>
 
+      {phone && !empty && (
+        // Where each path ends, its change and its odds: three tiles under the chart, each line's own dash and shape.
+        <div className="mt-2 grid grid-cols-3 gap-1.5" data-testid="batcave-chart-ends">
+          {[...endLabels].sort((x, y) => y.e.path.target - x.e.path.target).map((l) => {
+            const k = l.e.path.kind;
+            const tile = (
+              <span className="block min-w-0 text-left tabular-nums">
+                <Swatch kind={k} />
+                <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{k === "bull" ? "Upper path" : k === "bear" ? "Lower path" : "Base path"}</span>
+                <span className="block text-[15px] font-semibold leading-snug text-foreground">{chartPrice(l.e.path.target)}</span>
+                {l.move1 && <span className="block text-[11px] leading-snug" style={{ color: PATH_COLOR[k] }}>{l.move1}</span>}
+                {l.odd && <span className="block text-[11px] leading-snug text-muted-foreground">{l.odd}</span>}
+              </span>
+            );
+            const defined = k !== "base" && moveSource === "0dte-straddle" && horizon === "daily";
+            return (
+              <div key={k} className="min-w-0 rounded-lg border border-border/50 bg-white/[0.02] px-2.5 py-2" data-testid={`batcave-chart-end-${k}`}>
+                {defined ? <DefineLevel label={k === "bull" ? "TOP OF THE PRICED MOVE" : "BOTTOM OF THE PRICED MOVE"} value={chartPrice(l.e.path.target)} sub={`${l.e.path.target >= spot ? "+" : "-"}${chartPoints(l.e.path.target - spot)} points`} color={PATH_COLOR[k]} wrap>{tile}</DefineLevel> : tile}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {/* Copy image: a long card's picture ends after the chart (its legend and notes stay in the app); hidden, no layout.
           The caveats that qualify the chart (data-bc-image-caveat below) are drawn under the picture instead. */}
       <div hidden data-bc-image-key-end="" />
@@ -846,7 +892,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
         // From 1920 px the notes go in two columns (three from 2560 px), each line short, where one thin column left the
         // rest of the card empty.
         <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground wide:columns-2 wide:gap-x-8 ultra:columns-3 wide:[&>*]:break-inside-avoid" data-testid="batcave-chart-legend">
-          {ends.map((e) => (
+          {!phone && ends.map((e) => (
             <div key={`lg-${e.path.kind}`} className="flex gap-2">
               <Swatch kind={e.path.kind} />
               <span className="3xl:max-w-[66ch]"><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
@@ -854,15 +900,22 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           ))}
           {!odds && oddsWhy && <p data-testid="batcave-chart-odds-why">Odds not read: {oddsWhy}.</p>}
           {bandGap && <p>{bandGap}</p>}
-          {priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
+          {phone && priceNote && <p className="text-foreground" data-testid="batcave-chart-price-gap">{livePriceGap(px, spot, modelAtMs)}</p>}
+          {!phone && priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
           {fractal && <p><span className="text-foreground" data-bc-image-caveat="">Projected ranges from option prices, not prices.</span> <span className="text-foreground" data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span></p>}
+          {phone && more && (
+            <button type="button" onClick={openLevelList} className="-mb-1.5 flex min-h-[44px] w-full items-center text-left text-[13px] font-semibold text-sky-200" data-testid="batcave-chart-more-levels">{more}</button>
+          )}
           {/* How the chart is drawn is one tap away (R-M7); each path's line, its odds and the two caveats stay on the face. */}
           <details data-testid="batcave-chart-how">
           <summary className="flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[28px]">How to read this chart</summary>
           <div className="space-y-1.5">
+          {phone && fractal && <p>{headLine}</p>}
+          {phone && priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
+          {phone && ends.map((e) => <p key={`lp-${e.path.kind}`}><span className="text-foreground">{e.legend}</span> ({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</p>)}
           {fractal ? (
             <>
-              <p data-testid="batcave-chart-route-note"><span className="text-foreground">Routes through the model's levels, not a forecast.</span> Each arrow runs from the price to the nearest level drawn on the chart (an unusual-volume area at its edge nearest the price), on through levels at least a quarter of the move apart, to the end the odds are for. The base route visits the nearest level above and below and comes back to the price; the shaded box between those two levels is the middle range.{boxTag ? ` Middle range ${chartPrice(box3!.lo)} to ${chartPrice(box3!.hi)} · ${box3!.widthPct.toFixed(1)}% wide · ${boxOdds != null ? `${boxOdds}% implied for a close inside it${oddsByFull ? ` ${oddsByFull}` : ""}${oddsDate && viewEndIso ? ` (the expiry those prices are for; the chart runs to ${fullDay(viewEndIso)})` : ""}, read from the same option-implied distribution as the base odds and checked against them${boxRead.excess != null ? `; it reads above them, a fault in the distribution that is flagged, not hidden` : boxRead.overShown != null ? `; it prints ${boxRead.overShown} points above the base odds shown, though a range inside the move cannot hold more, so the two figures do not agree: flagged, not hidden` : ""}` : `close odds not read: ${oddsSource === "risk-neutral-implied" ? "the option-implied distribution behind this view's odds was not sent with this build, or does not reach the box" : "this view's odds are not priced by options"}`}.` : ""} Routes and the middle range use every level drawn, so they are the same on every screen; {droppedTurns ? "turns are labelled where they fit, each" : "each turn is labelled"} with its level{phone ? "" : ", its price and the leg's change"}. Turns: {turnWords.join("; ")}.{droppedTurns ? ` ${droppedTurns} turn label${droppedTurns === 1 ? "" : "s"} did not fit on the chart at this width; ${droppedTurns === 1 ? "it is" : "they are"} named in this list.` : ""} Arrows are spread evenly in time; the spacing says nothing about when.</p>
+              <p data-testid="batcave-chart-route-note"><span className="text-foreground">Routes through the model's levels, not a forecast.</span> Each arrow runs from the price to the nearest level drawn on the chart (an unusual-volume area at its edge nearest the price), on through levels at least a quarter of the move apart, to the end the odds are for. The base route visits the nearest level above and below and comes back to the price; the shaded box between those two levels is the middle range.{boxTag ? ` Middle range ${chartPrice(box3!.lo)} to ${chartPrice(box3!.hi)} · ${box3!.widthPct.toFixed(1)}% wide · ${boxOdds != null ? `${boxOdds}% implied for a close inside it${oddsByFull ? ` ${oddsByFull}` : ""}${oddsDate && viewEndIso ? ` (the expiry those prices are for; the chart runs to ${fullDay(viewEndIso)})` : ""}, read from the same option-implied distribution as the base odds and checked against them${boxRead.excess != null ? `; it reads above them, a fault in the distribution that is flagged, not hidden` : boxRead.overShown != null ? `; it prints ${boxRead.overShown} points above the base odds shown, though a range inside the move cannot hold more, so the two figures do not agree: flagged, not hidden` : ""}` : `close odds not read: ${oddsSource === "risk-neutral-implied" ? "the option-implied distribution behind this view's odds was not sent with this build, or does not reach the box" : "this view's odds are not priced by options"}`}.` : ""} Routes and the middle range use every level drawn, so they are the same on every screen; {phone ? "each turn is named in this list" : `${droppedTurns ? "turns are labelled where they fit, each" : "each turn is labelled"} with its level, its price and the leg's change`}. Turns: {turnWords.join("; ")}.{droppedTurns ? ` ${droppedTurns} turn label${droppedTurns === 1 ? "" : "s"} did not fit on the chart at this width; ${droppedTurns === 1 ? "it is" : "they are"} named in this list.` : ""} Arrows are spread evenly in time; the spacing says nothing about when.</p>
               <p data-testid="batcave-chart-envelope-note"><span className="text-foreground">Envelopes:</span> each horizon's priced range{primaryEnv ? ` (${primaryEnv.label.replace(/^Priced range \(|\)$/g, "")}, ${coverageWords(primaryEnv.coverage)} if moves are normal; the same move the bull and bear routes end on)` : ""}, opening from the price to its date, tagged at its end. {primaryEnv ? primaryEnv.ranges.filter((r) => axis.bands.some((b) => b.key === r.seg)).map((r) => `${envelopeTag(r, fractal.todayIso).full} (${r.sizeFrom}${listedOnly.includes(r) ? "; listed here, not drawn at this width" : ""}).`).join(" ") : ""}{fractal.envelopes.filter((s) => s.secondary).map((s) => ` Thin dotted yellow, clipped to the chart and not used to scale it: ${s.label} from ${s.source}, ${coverageWords(s.coverage)}${s.inTesting ? ", in testing" : ""}.`).join("")}</p>
               {pricedBands.length > 0 && <p data-testid="batcave-chart-band-note"><span className="text-foreground">Shaded bands:</span> the central {pricedBands.map((b) => `${Math.round(b.coverage * 100)}%`).reverse().join(", ")} of the option-priced distribution of the close{oddsExpiry ? ` on ${fullDay(oddsExpiry)}` : ""} (risk-neutral, not a forecast), opened from the price with the square root of trading time: {pricedBands.slice().reverse().map((b) => `${Math.round(b.coverage * 100)}% ${chartPrice(b.lo)} to ${chartPrice(b.hi)}`).join(", ")} at the end.</p>}
               <p data-testid="batcave-chart-candle-note"><span className="text-foreground">Projected ranges from option prices, not prices.</span> Each hollow hatched box is one {fractal.view === "daily" ? "hour" : fractal.view === "weekly" ? "session" : fractal.view === "monthly" ? "week" : "month"}'s own priced swing: the dashed whiskers are one expected move either way, the box its middle half, centred on the price (no direction assumed).{zoomRanges.length ? (scaledAny ? ` ${zoomRanges.filter((r) => r.scaled).length} of ${zoomRanges.length} are scaled from the nearest expiry by the square root of trading time (finer dashes); the rest come from the expiry on that date.` : " Each comes from the expiry on that date.") : " The per-expiry moves were not read, so no boxes are drawn."} Trading time counts sessions: a half day (1:00 PM close) counts as one whole session. Filled candles left of NOW are real prices.</p>
@@ -875,7 +928,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
             {gammaZone === "y-" ? "Red tint: under the turning point, where swings tend to be bigger. " : gammaZone === "y+" ? "Green tint: over the turning point, where swings tend to be smaller. " : ""}
             {nearest && shown.some((l) => l.kind === nearest) ? "The level nearest the price glows and is tagged NEAREST; the others are dimmed. " : ""}
             {fractal ? "Line patterns: option levels dashed, pivots dash-dot, recent highs and lows dotted, unusual-volume areas hatched orange bands. " : ""}
-            Tap a level's name for what it is.{more ? ` ${more}` : ""}
+            Tap a level's name for what it is.{more && !phone ? ` ${more}` : ""}
           </p>
           </div>
           </details>
