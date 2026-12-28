@@ -4207,3 +4207,12 @@ Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389
   local harness at 390, 768 and 1440 px.
 - Known risks: no live data has been read.
 - Next step: watch one live session's list against a chain by hand.
+
+## 2026-12-28: one pricing clock for the 12-expiry gamma map (feat/one-pricing-clock, off PR #412's branch)
+
+- The GEX heatmap, the Chart gamma map and Regime price options at the chain's own receive time in the session and at the
+  last settle outside it (`server/odteForward.ts` `chainPricingClock`). They used the moment of each request.
+- The sample's options are priced at their quotes' time; its open interest is held over weekends and holidays.
+- `tests/ux/level-agreement.mjs` is exact again and compares the map and the book on one chain (`pricedAtMs`).
+- Still priced at the wall clock: the 45-day levels, exposures, the models, the chain audit and the killbox routes.
+- Evidence: `tests/quant/one-pricing-clock.test.ts`. Not read on live Schwab data.

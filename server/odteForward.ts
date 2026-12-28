@@ -124,6 +124,17 @@ export function pricingClockAt(nowMs: number): number {
   return pricingClockMs(state, nowMin, nowMs);
 }
 
+/**
+ * The pricing clock of one chain, for a map built again on every request (the 12-expiry gamma map): while option quotes
+ * are live, the time the chain itself was received, so every reply built from one chain gives one number; outside the
+ * session, the last settle, as every other map. A chain with no receive time, or one from the future, is priced now.
+ */
+export function chainPricingClock(receivedAtMs: number | null | undefined, nowMs: number): number {
+  const clock = pricingClockAt(nowMs);
+  if (clock !== nowMs) return clock;
+  return receivedAtMs != null && Number.isFinite(receivedAtMs) && receivedAtMs > 0 && receivedAtMs < nowMs ? pricingClockAt(receivedAtMs) : nowMs;
+}
+
 /** Which contract count the gamma figures use: open interest plus a quarter of today's volume (as served
  *  today), or open interest alone (the standard notional-gamma measure; master list X15). */
 export type GammaWeightMode = "hybrid" | "oi";

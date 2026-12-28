@@ -631,8 +631,9 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   // The sample-edition check reads the tabs' own replies, not only the book's sources.
   const script = read("tests/ux/level-agreement.mjs");
   for (const route of ["/api/models?symbol=%5EGSPC", "/api/models/opening-read", "/api/models/game-plan?view=daily", "/api/gamma-levels?symbol=SPY", "/api/odte/map?symbol=", "/api/heatseeker?symbol="]) assert.ok(script.includes(route), route);
-  // One allowance, on one number, and no other: the S&P 500's 12-expiry turning point, 0.05.
-  assert.ok(script.includes('compareToBook(t.bk, t, t.calc === "net-zero" && t.set === "exposureMap" && t.symbol === "$SPX" ? 0.05 : undefined)'));
+  // No allowance on any number (the 0.05 on the 12-expiry turning point went when its map got the chain's own clock).
+  assert.ok(script.includes("const r = compareToBook(t.bk, t);"));
+  assert.match(script, /pricedApart\(\)/, "the 12-expiry map and the book are compared on one chain");
   assert.equal(script.match(/compareToBook\(/g)?.length, 1);
   assert.match(script, /What it cannot detect:/);
 });
