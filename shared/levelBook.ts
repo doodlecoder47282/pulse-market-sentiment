@@ -378,31 +378,14 @@ export function composeLevelBook(i: LevelBookInputs): LevelBook {
 
 export const bookSet = (b: LevelBook | null | undefined, set: LevelSetId): LevelBookSet | null => b?.sets.find((s) => s.set === set) ?? null;
 
-// ── All levels near the price (R-W15) ─────────────────────────────────────────────────────────────────────────────
+// ── The plan board's sets and words (R-W15; the board itself is shared/planBoard.ts) ───────────────────────────────
 
-export interface NearRow { set: LevelSetId; name: string; value: number; awayPct: number | null; basis: string }
-export interface NearGroup { set: LevelSetId; chip: string; chipTitle: string; takenAtMs: number | null; expiry: string | null; symbol: string; state: LevelSetState; reason: string | null; rows: NearRow[] }
-
-/** Levels further than this from their set's price are left to their own tab. */
+/** Levels further than this from the price are left to their own tab. */
 export const NEAR_PRICE_PCT = 3;
-/** The sets the near-price list shows. The 12-expiry map and the two longer Models views are on their own cards: with them the list ran past its panel and its 40 words. */
+/** The sets the plan board shows. The 12-expiry map and the two longer Models views are on their own cards: with them the list ran past its panel and its 40 words. */
 export const NEAR_SETS: readonly LevelSetId[] = ["session", "week", "month45", "expiryMap", "offExchange"];
-const inNear = (s: LevelBookSet) => s.applies && NEAR_SETS.includes(s.set);
-
-/**
- * Every set's levels within NEAR_PRICE_PCT of that set's own price, highest first, each group under its set chip.
- * A set with no price of its own (the off-exchange sample) lists all its levels. Read-only: nothing is merged,
- * averaged or converted between sets or tickers.
- */
-export function levelsNearPrice(b: LevelBook, maxPct: number = NEAR_PRICE_PCT): NearGroup[] {
-  return b.sets.filter(inNear).map((s) => ({
-    set: s.set, chip: levelSetChip(s.set, s.takenAtMs, s.state), chipTitle: levelSetChipTitle(s.set, s.state, s.reason, s.expiry), takenAtMs: s.takenAtMs, expiry: s.expiry, symbol: s.symbol, state: s.state, reason: s.reason,
-    rows: s.levels.filter((l) => l.awayPct == null || Math.abs(l.awayPct) <= maxPct).sort((x, y) => y.value - x.value).map((l) => ({ set: s.set, name: l.name, value: l.value, awayPct: l.awayPct, basis: l.basis })),
-  }));
-}
-
-/** The sets the near-price list leaves to their own cards, in one line for its Details. */
-export const NEAR_LEFT_OUT = `Not in this list: the ${LEVEL_SETS.exposureMap.label} (the GEX heatmap, the Chart gamma map and Regime), and the ${LEVEL_SETS.viewMonth.label} and ${LEVEL_SETS.viewQuarter.label} (Models). Each is on its own card under its own chip.`;
+/** The sets the plan board leaves to their own cards, in one line for its Details. */
+export const NEAR_LEFT_OUT = `Not on this board: the ${LEVEL_SETS.exposureMap.label} (the GEX heatmap, the Chart gamma map and Regime), and the ${LEVEL_SETS.viewMonth.label} and ${LEVEL_SETS.viewQuarter.label} (Models). Each is on its own card under its own chip.`;
 
 /** The VIX condition in one short line for a card's face, in the Signals VIX line's own words (shared/signalsCompact.ts). */
 export function vixFace(v: BookVix): string {
@@ -410,12 +393,7 @@ export function vixFace(v: BookVix): string {
   return vixShortLine({ state: v.state, vix: v.vix, move: null, low: v.low, high: v.high, sentence: v.sentence });
 }
 
-export const NEAR_TITLE = "All levels near price";
-/** Every word on the list's face outside its number rows, for the 40-word budget (tested over every state). */
-export function levelsNearFaceText(b: LevelBook): string {
-  const index = b.symbol === "$SPX";
-  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.filter(inNear).map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
-}
+export const NEAR_TITLE = "0DTE plan board";
 
 // ── Agreement: one name, one number ───────────────────────────────────────────────────────────────────────────────
 

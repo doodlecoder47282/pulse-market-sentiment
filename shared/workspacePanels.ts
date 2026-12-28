@@ -92,7 +92,7 @@ const MIN_PX: Record<string, number> = {
   // The Heatseeker tab's cards: the header's price, level tiles and totals; the heatmap's header row and eight strikes;
   // a ladder's first bands; the profile's 300 px chart with its title and Details; the zones' first row; the path's read
   // and chart.
-  "heat-header": 300, "heat-grid": 360, "heat-bands": 200, "heat-profile": 440, "heat-sticky": 300, "odte-forward": 360,
+  "heat-header": 300, "heat-grid": 360, "heat-odds": 280, "heat-bands": 200, "heat-profile": 440, "heat-sticky": 300, "odte-forward": 360,
   // The Trade Desk tab's cards: the close card's headline, number and band; the board's two cases and first rows; the
   // playbook's headline, levels and scenarios; two 240 px charts with their headers (one for the VIX); the gamma map's
   // tiles and curve; a rule book's or a log's first rows; the level record's sentence; the 0DTE map's strikes; the
@@ -198,6 +198,7 @@ export const PANELS: readonly PanelMeta[] = [
   // ticker through one request. The path to the close is built by the server for the S&P 500 index only ("market").
   P("heat-header", "Map header", "board", true, [4, 6], [6, 8], 9, 68, ["heatseeker"], "Heatseeker", "the price, three levels and four net totals"),
   P("heat-grid", "Greek heatmap", "board", true, [6, 8], [12, 12], 14, 66, ["heatseeker"], "Heatseeker", "GEX, DEX, Vanna and Charm for every strike"),
+  P("heat-odds", "Level odds", "market", false, [4, 6], [6, 10], 11, 40, ["heatseeker"], "Heatseeker", "each level's distance, touch odds and record, S&P 500"),
   P("heat-bands", "Level bands", "board", true, [4, 5], [6, 8], 9, 35, ["heatseeker"], "Heatseeker", "weighted centres of gamma, volume and open interest"),
   P("heat-profile", "Greek profile", "board", true, [6, 9], [12, 10], 11, 30, ["heatseeker"], "Heatseeker", "exposure curves across strikes"),
   P("heat-sticky", "Sticky zones", "board", true, [4, 6], [12, 8], 10, 30, ["heatseeker"], "Heatseeker", "the five strikes with the highest scores"),
@@ -225,12 +226,12 @@ export const PANELS: readonly PanelMeta[] = [
   P("desk-edge", "Edge loop", "market", false, [6, 7], [12, 12], 14, 16, ["tradedesk"], "Trade Desk", "the graded record of alerts and regime calls"),
   P("desk-sizer", "Position sizer", "market", false, [4, 7], [6, 10], 14, 14, ["tradedesk"], "Trade Desk", "risk math on your own inputs"),
   // Workspace panels built from components already on main.
-  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 11, 90, [], "Chart", "candles with ceiling, floor and turning point"),
+  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 11, 90, [], "Chart", "candles with the option levels and level bands"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
   // The level book's list (R-W15): it reads no chain of its own, only the reads the other tabs' routes already make.
-  P("levels-near-price", "All levels near price", "market", false, [4, 7], [12, 9], 13, 90, [], "Models", "every set of S&P 500 levels, each with its read time"),
+  P("levels-near-price", "0DTE plan board", "market", false, [4, 7], [12, 13], 13, 90, [], "Models", "S&P 500 levels, bands, off-exchange and VIX on one ladder"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
   P("flow-alerts", "Flow alerts", "board", true, [7, 5], [7, 9], 10, 65, [], "Signals", "alerts from the chain reads"),
@@ -570,7 +571,7 @@ export const PRESETS: readonly Preset[] = [
       { key: "gex-heatmap", desktop: [0, 19, 5, 10], tablet: [3, 0, 3, 9], phone: 2 },
       { key: "flow-alerts", desktop: [5, 19, 7, 10], tablet: [0, 29, 6, 10], phone: 4 },
       { key: "flow-tide", desktop: [0, 29, 12, 10], tablet: [0, 39, 6, 10], phone: 5 },
-      { key: "levels-near-price", desktop: [0, 39, 12, 9], tablet: [0, 49, 6, 12], phone: 6 },
+      { key: "levels-near-price", desktop: [0, 39, 12, 13], tablet: [0, 49, 6, 14], phone: 6 },
     ],
   },
   {

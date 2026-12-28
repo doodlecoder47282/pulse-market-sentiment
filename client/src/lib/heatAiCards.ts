@@ -130,7 +130,7 @@ export function dsfAiCard(a: { heat: DsfHeat | null | undefined; tracker: DsfTra
       { label: "ATM put IV", value: fmtPct(f.atmStrike?.putIV) },
       { label: "ATM smirk (P−C, pp = percentage points)", value: f.atmSkew != null ? `${f.atmSkew.toFixed(2)}pp` : "—" },
       ...(a.tracker ? [{ label: "Net flow, $SPX 0DTE tracker ($, last poll)", value: fmtDollars(f.flowNet) }, { label: "Active strikes, $SPX 0DTE tracker", value: String(f.flow.length) }] : []),
-      { label: "Spot", value: f.spot != null ? f.spot.toFixed(2) : "—" },
+      { label: "Price", value: f.spot != null ? f.spot.toFixed(2) : "—" },
     ],
     details: [...dsfDetailLines(f.heatUnavailable), ...(a.extraDetails ?? [])],
   };
@@ -183,7 +183,7 @@ export function trackerAiCard(data: TrackerSnapshotLite, o: { sizeMultiple: numb
     read: `${data.contracts.length} contracts tracked near the price; ${buyCount} at the ask at or over the flag size (${fmtMoney(minNotional)} notional); ${armed} armed.`,
     readAt: etTimeLabel(data.asOf),
     figures: [
-      { label: "Spot", value: data.spot.toFixed(2) },
+      { label: "Price", value: data.spot.toFixed(2) },
       ...shown.slice(0, 40).map((r) => ({ label: `${r.strike.toFixed(0)}${r.side === "call" ? "C" : "P"}`, value: `bid ${r.bid?.toFixed(2) ?? "—"} ask ${r.ask?.toFixed(2) ?? "—"} last ${r.last?.toFixed(2) ?? "—"} · vol ${r.volume} (Δ ${r.deltaVol}) · OI ${r.openInterest} · notional ${fmtMoney(r.notional)} · ${r.classification === "buy" ? "at ask" : r.classification === "sell" ? "at bid" : "between"}` })),
     ],
     details: [...trackerDetailLines(minNotional, o.sizeMultiple), ...(o.extraDetails ?? [])],

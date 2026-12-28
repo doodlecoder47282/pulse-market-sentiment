@@ -75,6 +75,23 @@
 [data-heat-split] [data-testid="heatseeker-levels"] { grid-template-columns: minmax(0, 1fr); }
 [data-heat-split] [data-testid="heatseeker-totals"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
+/* The Greek heatmap's strike grid (Heatseeker.tsx) by its own width, so a phone, a tablet and a narrow Workspace place each
+   get what fits (owner review 2026-12-20, R-W12; master list H7). Under 640 px: the strike and four figures, nothing
+   scrolling sideways; "OI and Vol" swaps DEX, Vanna and Charm for open interest and volume. A saved level's name goes on
+   its own line under its strike there, over the row's free foot. No row is drawn again for any of this. */
+.bc-heat-host { container-type: inline-size; }
+.bc-heat-swap { display: none; }
+@container (max-width: 639px) {
+  .bc-heat-swap { display: inline-block; }
+  /* The three controls on one line; the count is in Details and the control's title. */
+  .bc-heat-count { display: none; }
+  .bc-heat-row, .bc-heat-grid[data-wide-strike="1"] .bc-heat-row { grid-template-columns: 52px repeat(4, minmax(0, 1fr)); }
+  .bc-heat-grid[data-cols="size"] .bc-heat-row { grid-template-columns: 52px minmax(0, 3fr) minmax(0, 2fr); }
+  .bc-heat-grid[data-cols="greeks"] .bc-heat-size, .bc-heat-grid[data-cols="size"] .bc-heat-greek { display: none; }
+  .bc-heat-strike { flex-wrap: wrap; column-gap: 4px; }
+  .bc-heat-grid[data-cols="greeks"] :is(.bc-heat-delta, .bc-heat-side) { display: none; }
+}
+
 /* Flow alerts (review of #380): the rows go two across in a panel at least 1,100 px wide and three from 1,700 px, by
    the panel's own width, so the same panel in a narrow Workspace place keeps one column. */
 .flow-alerts-host { container-type: inline-size; }

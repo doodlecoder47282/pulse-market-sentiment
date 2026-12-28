@@ -993,7 +993,7 @@ if (PARTS.has("C")) try {
     if (!tag && vp.width === 390) {
       // The copied text holds every card on screen, with its Details, and nothing claims the desk called an AI.
       const t = r.copied || "";
-      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
+      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-odds": "## Level odds", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
       const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
       const missing = shownIds.filter((id) => !t.includes(ids[id]));
       const c = r.copy || {};
@@ -5105,11 +5105,21 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const pb = ovJudge(m, { wantMarkers: 6 });
     if (!drawn) pb.push("overlays not drawn");
     const tg = await ovToggles(p, pc);
-    if (tg.length !== 3 || !tg.every((x) => x.h >= floor && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // Four switches here: the Chart tab's three and the Workspace's level bands. Each says its state; one that is off says "off".
+    const stateOk = (x) => (x.pressed === "true" ? ["drawn", "none", "not_read", "too_few", "not_applicable", "reading", "not_scanned"].includes(x.state) : x.pressed === "false" && x.state === "off");
+    if (tg.map((x) => x.key).join(",") !== "flow,finra,schwab,bands" || !tg.every((x) => x.h >= floor && stateOk(x) && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // The bands' switch works: on, it settles on drawn, or on none or not read with its reason; then off again.
+    const bandsSel = `${pc} [data-testid="overlay-toggle-bands"]`;
+    await p.locator(bandsSel).first().click().catch(() => pb.push("the bands switch could not be clicked"));
+    await p.waitForFunction((s) => /^(drawn|none|not_read)$/.test(document.querySelector(s)?.getAttribute("data-state") || ""), bandsSel, { timeout: 30000 }).catch(() => {});
+    const bandsOn = (await ovToggles(p, pc)).find((x) => x.key === "bands");
+    if (!bandsOn || bandsOn.pressed !== "true" || !/^(drawn|none|not_read)$/.test(bandsOn.state || "")) pb.push(`bands switched on ${JSON.stringify(bandsOn)}`);
+    await p.locator(bandsSel).first().click().catch(() => {});
+    await p.waitForTimeout(500);
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 
@@ -6901,7 +6911,7 @@ if (PARTS.has("W10")) writeFileSync(`${OUT}/41-models-horizons.json`, JSON.strin
 //   6. Add to a board: a Heatseeker card onto a Workspace board (a new one, Confluence, Flow), opened there, showing data
 //      for the board's ticker with its one line.
 // SCAN_OUT/37-customize-heatseeker-*.
-const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
+const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
 const W7_MAP = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "heat-profile", "heat-sticky"];
 // The tab's sections in reading order (the base build has no stack).
 const W7_ANCHORS = [
@@ -6910,6 +6920,7 @@ const W7_ANCHORS = [
   ["expiry", '[data-testid="heatseeker-expiry-picker"]'],
   ["header", '[data-testid="heatseeker-header"]'],
   ["grid", '[data-testid="heatseeker-grid-card"]'],
+  ["odds", '[data-testid="level-odds-card"]'],
   ["bands", '[data-testid="quick-details-heat-levels"]'],
   ["live", '[data-testid="quick-details-heat-live"]'],
   ["curves", '[data-testid="quick-details-heat-profiles"]'],
@@ -6978,18 +6989,53 @@ async function w7Open(vp, url, setup = null) {
 // (70% of the window) keeps its height when its rows get shorter, until they no longer fill it. Every other section and
 // the gaps stay strict.
 const w7Notes = [];
-function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
+// A strike row's height (Heatseeker.tsx HEAT_ROW_PX: a 24 px cell, 2 px either side, a 1 px rule), one whose level name is
+// on its own line under the strike (narrow cards), and the most one more row of controls above the grid takes.
+const W7_ROW = 29, W7_ROW_NAMED = 58, W7_GRID_HEAD = 40;
+const w7RowsAreNew = (hRows, bRows) => hRows.length > 0 && bRows.length > 0 && Math.min(...hRows.map((r) => r.h)) < Math.min(...bRows.map((r) => r.h)) - 0.5;
+// A card this tab gained (master list H4, the level odds): while the base build does not draw it, it takes exactly its own
+// height and one stack gap, and every section after it is held as if it were not there. Drawn by both: compared like any.
+const W7_NEW = new Set(["odds"]);
+function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
   const diffs = [];
   let max = 0;
   let gridDelta = 0, chipDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
+  let added = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
   for (const [k] of W7_ANCHORS) {
     const x = h[k], y = bs[k];
+    if (x && !y && W7_NEW.has(k) && ph) {
+      const grid = h.grid;
+      if (grid) { note(k, "left", grid.left, x.left); note(k, "width", grid.width, x.width); }
+      const gap = x.top - (ph.top + ph.height);
+      added = { gap, height: x.height };
+      w7Notes.push(`${k}: a new card, ${f(x.height)} px tall, ${f(gap)} px under the one before it`);
+      ph = x;
+      continue;
+    }
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    if (k === "grid") {
+    if (k === "grid" && w7RowsAreNew(hRows, bRows)) {
+      // The shorter rows (feat/heat-workspace), against a base build with the tall ones. Every row is held to its own
+      // height, not to the base's: W7_ROW, or a named row on a narrow card with its name on a line of its own. The card
+      // may differ by its scroll box as shown and by what stands above it (one more row of controls, W7_GRID_HEAD), and
+      // by nothing else. Once both builds have the short rows this branch is never entered and the strict one below holds.
+      for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
+      const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
+      const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 0 to 0.5 px at 1024 and 1920
+      // No strike the base build shows may be missing here (more are fine: a strike a level is named on is always kept).
+      // In the session the sample's price moves between the two reads and with it the ends of the strike window, so up to
+      // three may leave past either end; one missing between the strikes still shown fails, whatever the hour.
+      const no = (r) => Number(String(r.strike).replace(/\D/g, "")), kept = new Set(hRows.map((r) => r.strike)), lo = Math.min(...hRows.map(no)), hi = Math.max(...hRows.map(no));
+      const gone = bRows.filter((r) => !kept.has(r.strike)), inside = gone.filter((r) => no(r) > lo && no(r) < hi), lost = (gone.length > 3 ? gone : inside).map((r) => r.strike);
+      if (lost.length) diffs.push(`grid: ${lost.length} strike row(s) lost: ${lost.slice(0, 5).join(", ")}`);
+      if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
+      if (head < -0.5 || head > most + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${most} meant)`);
+      gridDelta = x.height - y.height;
+      w7Notes.push(`grid: rows ${W7_ROW} px (${bRows[0]?.h} before), ${hRows.length} strikes (${bRows.length} before); its box ${f(box)} px and its controls ${f(head)} px different`);
+    } else if (k === "grid") {
       // Row by row: what the chip rows may take off, and any row that differs without leave.
       let allowed = 0;
       const byStrike = new Map(bRows.map((r) => [r.strike, r]));
@@ -7013,11 +7059,13 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
       else note(k, "height", y.height, x.height);
     }
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    // The new card's own gap is the stack's, the one the section after it has in both builds.
+    if (added && !added.checked) { added.checked = true; if (pb) note("odds", "gap to the section before", y.top - (pb.top + pb.height), added.gap); }
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - spanB)) : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - (added ? added.gap + added.height : 0) - spanB)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
@@ -7080,7 +7128,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
     w7Notes.length = 0;
-    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox, now.gridBox) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     if (cmp.diffs.length) cmpDiagPrint(`W7 heatseeker at ${width}px`, cmpDiagStore.get(`w7-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
@@ -7457,18 +7505,8 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
 // log asks for this list to be emptied. Empty it in the next pull request.
-// This list: feat/one-set-of-levels-x1 (PR #391): the set-and-time chip over the SPY gamma map's levels and over the 0DTE
-// map's, each on its own row. Measured in CI on 2026-12-28 (run 52263584854, both builds). Bounds: about 5 px either way.
-//            390 px   1024 px   1920 px
-//   gamma    +54.5    +55.22    +39.85
-//   odte     +53.13   +56.96    +39.84
-//   map      +53.13   +56.96    +37.72   holds odte
-//   charts   +54.5    +55.22    +39.84   holds gamma
+// Empty: #391's set chips are on main, so both builds draw them.
 const W8_REWORDED = {
-  gamma: { why: "R-X1 chip", inside: "charts", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  charts: { why: "holds gamma", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  odte: { why: "R-X1 chip", inside: "map", by: { 390: [48, 58], 1024: [52, 62], 1920: [35, 45] } },
-  map: { why: "holds odte", by: { 390: [48, 58], 1024: [52, 62], 1920: [33, 43] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -9418,10 +9456,12 @@ async function w4Strip() {
       return st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) > 0.5 && r.width >= 8 && r.height >= 8 && st.backgroundImage !== "none";
     };
     const was = box.scrollLeft;
-    box.scrollTo({ left: 0, behavior: "instant" }); await wait();
-    const atStart = fade("right");
-    box.scrollTo({ left: box.scrollWidth, behavior: "instant" }); await wait();
-    const atEnd = fade("left");
+    // The fade follows the scroll event, which a busy page can answer late: up to 2 s for it, then it is missing.
+    const until = async (side) => { for (let k = 0; k < 8; k++) { await wait(); if (fade(side)) return true; } return false; };
+    box.scrollTo({ left: 0, behavior: "instant" });
+    const atStart = await until("right");
+    box.scrollTo({ left: box.scrollWidth, behavior: "instant" });
+    const atEnd = await until("left");
     const endAt = { scrollLeft: box.scrollLeft, more: box.scrollWidth - box.clientWidth, mark: box.getAttribute("data-more") };
     box.scrollTo({ left: was, behavior: "instant" });
     fades = { atStart, atEnd };
@@ -9502,6 +9542,10 @@ async function w4Width([width, height, touch]) {
       try {
         if (view === "models-week") await p.locator('[data-testid="btn-horizon-weekly"]').first().click({ timeout: 8000 });
         else { await gotoTab(p, view); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), view, { timeout: 25000, polling: 100 }); }
+        // The Workspace asks the server for its boards first: until they come the page is still and empty, and "settled" was
+        // measured there (768 and 834 px, December 28, 2026: 0 texts, the window's own height). A board that never comes
+        // still fails below, as no width used.
+        if (view === "workspace") await p.locator('[data-testid="ws-panel"]').first().waitFor({ timeout: 25000 }).catch(() => {});
         await p.waitForTimeout(1500);
         await w4Settle(p);
         // Panels built when they come near the screen are brought into view once, then the page is measured from the top.

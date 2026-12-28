@@ -885,7 +885,13 @@ jobs:
             if (panel && !unavailable) {
               await wp.locator('[data-testid="odte-cone"] canvas').waitFor({ timeout: 20000 });
               const cv = await wp.locator('[data-testid="odte-cone"] canvas').boundingBox();
-              const rows = await wp.locator('[data-testid="odte-level-map"] tbody tr').count();
+              // The level odds have a card of their own under the strike map (LevelOddsCard); the path's own table is one tap
+              // away under its Odds switch, and holds the same levels.
+              await wp.locator('[data-testid="level-odds-table"] tbody tr').first().waitFor({ timeout: 20000 }).catch(() => {});
+              const rows = await wp.locator('[data-testid="level-odds-table"] tbody tr').count();
+              await wp.locator('[data-testid="button-toggle-levelmap"]').click();
+              const pathRows = await wp.locator('[data-testid="odte-level-map"] tbody tr').count();
+              await wp.locator('[data-testid="button-toggle-levelmap"]').click();
               const sigma = (await wp.locator('[data-testid="odte-em-sigma"]').innerText()).trim();
               const btns = await wp.evaluate(() => ["button-toggle-levelmap", "button-toggle-overlay"].map((id) => { const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r ? Math.round(r.height) : 0; }));
               const overflowX = await wp.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -901,8 +907,8 @@ jobs:
               await wp.locator('[data-testid="button-toggle-overlay"]').click();
               const note = noteOn === 1 && noteOff === 1 && lineOn === "on" && lineOff === "off" && dimOff < 1 && proj === 1 ? 1 : 0;
               await wp.locator('[data-testid="odte-forward-panel"]').screenshot({ path: "rep/demo/19-odte-wiener-402.png" });
-              okW = !!cv && cv.height >= 300 && rows > 0 && /^±[0-9]/.test(sigma) && btns.every((h) => h >= 44) && !overflowX && note === 1;
-              detail = `chart ${cv ? Math.round(cv.width) + "x" + Math.round(cv.height) : "missing"}, ${rows} level rows, sigma ${sigma}, toggles ${btns.join("/")}px, centre block ${proj}, dealer tag on/off ${noteOn}/${noteOff} (line ${lineOn}/${lineOff}, opacity off ${dimOff}), overflowX ${overflowX}`;
+              okW = !!cv && cv.height >= 300 && rows > 0 && pathRows === rows && /^±[0-9]/.test(sigma) && btns.every((h) => h >= 44) && !overflowX && note === 1;
+              detail = `chart ${cv ? Math.round(cv.width) + "x" + Math.round(cv.height) : "missing"}, ${rows} level rows (${pathRows} in the path's own table), sigma ${sigma}, toggles ${btns.join("/")}px, centre block ${proj}, dealer tag on/off ${noteOn}/${noteOff} (line ${lineOn}/${lineOff}, opacity off ${dimOff}), overflowX ${overflowX}`;
             } else {
               const why = panel ? (await wp.locator('[data-testid="odte-wiener-unavailable"]').innerText()).trim() : (await wp.locator('[data-testid="odte-forward-error"]').innerText()).trim();
               // Unavailable is only the honest answer between Friday's close and Monday's open (the
