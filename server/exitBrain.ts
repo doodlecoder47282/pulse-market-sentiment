@@ -412,6 +412,7 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
       // Counted from the whole minute, as before, so a full day gives the same number it always did.
       const minutesRemaining = Math.max(1, sessionLengthAt(asOf) - nowMod);
       const dayUnit = hz.currentDayUnit();
+      if (dayUnit == null) throw new Error("no measured minute move: no hazard read"); // caught below: the hazard adds nothing
       const optSide = pos.side === "call" ? "C" as const : "P" as const;
       const absDelta = hz.estimateOdteDelta({ spot, strike: pos.strike, side: optSide, minutesRemaining, dayUnitPts: dayUnit });
       const TGT_PCT = 50, STP_PCT = 20; // matches sizer + hard stop convention

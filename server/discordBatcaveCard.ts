@@ -275,7 +275,10 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
   const spot = daily.spot ?? 0;
   const audit = daily.audit ?? {};
   const sp = audit.scenarioProb ?? { bull: 0, base: 0, bear: 0 };
-  const st = audit.scenarioTargets ?? { bull: spot, base: spot, bear: spot, oneDayEM: spot * 0.005 };
+  const st = audit.scenarioTargets;
+  // The card's triggers and close levels all rest on the expected move. Not read: nothing is posted (half a percent of
+  // the price stood in for it, and the price itself for the close levels).
+  if (!(spot > 0) || !st || !(Number(st.oneDayEM) > 0)) return { ok: false, preview: `not posted: ${spot > 0 ? "the 1-day expected move" : "the SPX price"} was not read` };
   // Sign of the dealer delta-exposure slope. A sign only (the old "DFI +499 (BULLISH)" was this sign at a display ceiling).
   const dexSlope = dexSlopeSignFromAudit(audit);
   const rb = daily.rangeBox;
@@ -429,8 +432,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
     supportBelow.find((l) => l.kind === "zeroGamma")?.price ??
     (auditGammaZero != null && auditGammaZero < spot ? auditGammaZero : null);
 
-  // EM-based hard fallback so triggers are NEVER null/0
-  const oneDayEM = (st.oneDayEM ?? spot * 0.005) as number;
+  // Where no level gives a trigger, one expected move from the price.
+  const oneDayEM = st.oneDayEM as number;
 
   // Calls path: γ-zero+ trigger, then 2 ascending resistances above it, then
   // call wall as terminal target — only if wall is genuinely above the last

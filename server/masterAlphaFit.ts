@@ -238,6 +238,11 @@ export function resolveMasterAlphaRiskBudget(b: {
  * gamma-target count). Null without a Schwab ask or a fee (index root with no
  * configured fee): no size, never a guessed premium.
  */
+/** Why no size can be given for want of a VIX, or null when there is one. (A VIX of 20 used to stand in for a missing one.) */
+export function sizeNeedsVix(vix: number | null | undefined): string | null {
+  return typeof vix === "number" && Number.isFinite(vix) && vix > 0 ? null : "VIX not read, so the option volatility a size is worked out from is unknown";
+}
+
 export function contractsFromAsk(args: { budgetDollars: number; ask: number | null; fee: number | null; multiplier?: number; cap?: number | null }): {
   contracts: number; costPerContract: number; premiumAtRisk: number; binding: "budget" | "cap";
 } | null {

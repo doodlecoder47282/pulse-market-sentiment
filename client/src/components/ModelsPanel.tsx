@@ -269,6 +269,8 @@ export interface ModelHorizon {
   targetIso?: string;
   priceRange: [number, number];
   levels: ModelLevel[];
+  /** Levels left out because a figure they need was not read, and why (server/models.ts). */
+  levelsNotRead?: string | null;
   paths: ModelPath[];
   audit: ModelAudit;
   vol: { vix: number | null; vixChangePct: number | null; termRatio: number | null; termLabel: string };
@@ -1120,7 +1122,7 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
   // One clock per render of the chart; the chart re-renders when the model or the fractal reply changes.
   const nowMs = useMemo(() => Date.now(), [horizon, fractal, all]);
   const extra = useMemo(() => extraLevelsFor(horizon.horizon, fractal, nowMs), [horizon.horizon, fractal, nowMs]);
-  const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
+  const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, horizon.levelsNotRead ? [...extra.notes, horizon.levelsNotRead] : extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
   // One array per model or reply, not per price tick: the chart keeps its routes and envelopes while the tape moves.
   const levels = useMemo(() => [...horizon.levels, ...extra.levels], [horizon.levels, extra.levels]);
   return (

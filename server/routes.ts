@@ -5302,15 +5302,15 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         entryMod = (hh - 9) * 60 + mm - 30 - minutesHeld;
       }
       entryMod = Math.max(0, Math.min(374, entryMod));
-      // Delta: explicit, or estimated from strike+spot, or ATM default 0.5
+      // Delta: explicit, or estimated from strike+spot
       let absDelta = Number(b.delta);
       if (!Number.isFinite(absDelta) || absDelta <= 0) {
         const strike = Number(b.strike), spot = Number(b.spot);
-        if (Number.isFinite(strike) && Number.isFinite(spot) && strike > 0 && spot > 0) {
-          absDelta = hz.estimateOdteDelta({ spot, strike, side: side === "call" ? "C" : "P", minutesRemaining: Math.max(1, sessionLengthAt(Date.now()) - entryMod - minutesHeld), dayUnitPts: hz.currentDayUnit() });
-        } else {
-          absDelta = 0.5;
-        }
+        // No delta is assumed: without one the option's targets cannot be turned into index points.
+        if (!(strike > 0 && spot > 0)) return res.status(400).json({ error: "bad_input", message: "delta not read: send the option's delta, or its strike and the index price" });
+        const dayUnitPts = hz.currentDayUnit();
+        if (dayUnitPts == null) return res.status(422).json({ error: "delta not read: no whole session of minute bars is on file to estimate it from", sampleSize: 0 });
+        absDelta = hz.estimateOdteDelta({ spot, strike, side: side === "call" ? "C" : "P", minutesRemaining: Math.max(1, sessionLengthAt(Date.now()) - entryMod - minutesHeld), dayUnitPts });
       }
       absDelta = Math.min(0.9, Math.max(0.1, Math.abs(absDelta)));
       const targetPts = hz.optionPctToPoints(targetPct, entryPrice, absDelta);

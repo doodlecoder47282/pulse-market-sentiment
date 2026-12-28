@@ -62,8 +62,8 @@ import { pathEndRule, pathEventText, pathsAtPricedMove, type PathEndRule } from 
 import { cdfGrid } from "../shared/modelFractal";
 import { fetchOHLC } from "./ohlc";
 import {
-  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP, SIGMA_VIX_MISSING,
-  STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
+  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS,
+  STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT, levelsNotRead, viewSigma,
 } from "../shared/modelLevelRules";
 import { buildMMMatrix } from "./mmMatrix";
 
@@ -301,6 +301,8 @@ export interface ModelHorizon {
     anchorLow:  { name: string; kind: ModelLevel["kind"] } | null;  // which level seeds the low
   } | null;
   levels: ModelLevel[];
+  /** Levels left out because a figure they need was not read, with the reason; null when none is. */
+  levelsNotRead?: string | null;
   paths: ModelPath[];
   /** Which rule set the path ends (shared/modelPathEnds.ts). Absent on builds stored before 2026-12-07, whose paths ended on levels. */
   pathEnds?: PathEndRule;
@@ -419,16 +421,6 @@ function maxPain(rows: ExposureRow[]): number | null {
 // Level extraction — finds the key magnets, walls, vacuum, pivots.
 // ──────────────────────────────────────────────────────────────────────────
 
-// sigmaBand — expected one-sigma move from VIX and horizon.
-// vix is in annualized %; returns a price delta.
-// VIX overstates true ATM vol (it prices the whole put wing), so convert
-// via VIX_TO_ATM before building the band — otherwise "1σ" is really ~1.15σ.
-function sigmaBand(spot: number, vix: number | null, horizon: Horizon): number {
-  const vol = vixToAtmPct(Math.max(SIGMA_VIX_CLAMP[0], Math.min(SIGMA_VIX_CLAMP[1], vix ?? SIGMA_VIX_MISSING))) / 100;  // clamp for sanity
-  const days = SIGMA_DAYS[horizon]; // 1, 5, 21, 63 trading days
-  return spot * vol * Math.sqrt(days / 252);
-}
-
 function extractLevels(
   buckets: StrikeBucket[],
   profile: ExposureProfile,
@@ -443,9 +435,11 @@ function extractLevels(
 
   // ±2σ search window (constrains DOWNSIDE PIVOT + EXTREME VAC so they
   // don't wander to far-OTM tail strikes with almost no OI).
-  const sigma = sigmaBand(spot, vix, horizon);
-  const twoSigmaUp = spot + SEARCH_SIGMAS * sigma;
-  const twoSigmaDown = spot - SEARCH_SIGMAS * sigma;
+  // With no VIX there is no window (NaN: every comparison below is false), so the levels found inside it are not
+  // named; the view says which and why (levelsNotRead).
+  const sigma = viewSigma(spot, vix, horizon);
+  const twoSigmaUp = sigma != null ? spot + SEARCH_SIGMAS * sigma : NaN;
+  const twoSigmaDown = sigma != null ? spot - SEARCH_SIGMAS * sigma : NaN;
 
   // Call wall — highest positive call GEX within reasonable band (±15%)
   const band = buckets.filter((b) => Math.abs(b.strike - spot) / spot < WALL_BAND_PCT);
@@ -568,7 +562,7 @@ function extractLevels(
   let downPivotRaw = profile.zeroCharmSpot && putWall
     ? (profile.zeroCharmSpot < putWall.strike ? profile.zeroCharmSpot : putWall.strike * DOWNSIDE_TARGET_X.pastFlip)
     : putWall ? putWall.strike * DOWNSIDE_TARGET_X.noFlip : null;
-  if (downPivotRaw != null) {
+  if (downPivotRaw != null && sigma != null) {
     const downPivot = Math.max(downPivotRaw, twoSigmaDown);
     out.push({
       label: `DOWNSIDE PIVOT ${fmtK(downPivot)}`,
@@ -582,7 +576,7 @@ function extractLevels(
   // ─── Experimental dealer-map levels (behind ?experimental=1) ───
   // These replicate the @OptionsDepth / Green-Room output: vanna flip,
   // zomma bridge, charm target, negative-gamma entry, upper/lower vomma.
-  if (experimental) {
+  if (experimental && sigma != null) {
     // VANNA FLIP — the profile's zero-vanna spot, constrained to within 1σ
     // of spot (otherwise it's not the "nearest-to-spot flip" traders watch).
     if (profile.zeroVannaSpot && Math.abs(profile.zeroVannaSpot - spot) <= sigma * VANNA_FLIP_SIGMAS) {
@@ -701,7 +695,9 @@ function extractLevels(
 
   // T1/T2 up/down — simple ATR-ish targets from GEX profile range
   const rng = profile.ranges.gex.max - profile.ranges.gex.min;
-  const spread = Math.abs(callWall && putWall ? callWall.strike - putWall.strike : spot * STRETCH_X.missingSpreadPct);
+  // Measured from the floor to the ceiling: with either missing there is nothing to measure, so none is listed.
+  if (callWall && putWall) {
+  const spread = Math.abs(callWall.strike - putWall.strike);
   const t1Up = spot + spread * STRETCH_X.t1;
   const t2Up = spot + spread * STRETCH_X.t2;
   const t1Down = spot - spread * STRETCH_X.t1;
@@ -710,6 +706,7 @@ function extractLevels(
   out.push({ label: `T2 UP ${fmtK(t2Up)}`, name: "T2 UP", price: t2Up, kind: "t2Up" });
   out.push({ label: `T1 DOWN ${fmtK(t1Down)}`, name: "T1 DOWN", price: t1Down, kind: "t1Down" });
   out.push({ label: `T2 DOWN ${fmtK(t2Down)}`, name: "T2 DOWN", price: t2Down, kind: "t2Down" });
+  }
 
   return out.sort((a, b) => b.price - a.price);
 }
@@ -1407,6 +1404,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     priceRange: [yMin, yMax],
     rangeBox,
     levels: enrichedLevels,
+    levelsNotRead: levelsNotRead({ vix, ceiling: levels.some((l) => l.kind === "callWall"), floor: levels.some((l) => l.kind === "putWall") }),
     paths,
     pathEnds: pathEndRule(),
     audit,
