@@ -4,6 +4,7 @@
 // its trigger, the outcome its author states, what cancels it, a structure type, which conditions are met right
 // now, and a counts-only record. Below it, the log of board levels each ticker crossed today.
 import { plainLevelName } from "@shared/plainLevelName";
+import { splitHits } from "@shared/protocols";
 import { etTimeLabel, etTime } from "@shared/etTime";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ interface Log {
   protocols: Proto[];
   recent: Array<{ id: number; bookVersion: string; protocol: string; armedAt: number; entry: number | null; levelLabel: string | null; levelPrice: number | null; expectPrice: number | null; cancelPrice: number | null; status: string; reason: string | null }>;
   contextLog?: { rows: number; sessions: number; mapCurrent: number; withWall: number; firstSession: string | null; error: string | null };
-  hits: Array<{ at: number; firstAt?: number; count?: number; fromBefore?: boolean; symbol: string; label: string; levelPrice: number; direction: string; price: number; watchedBy: string[] }>;
+  hits: Array<{ at: number; firstAt?: number; count?: number; fromBefore?: boolean; symbol: string; levelKey?: string; label: string; levelPrice: number; direction: string; price: number; watchedBy: string[] }>;
   note: string;
 }
 
@@ -81,6 +82,18 @@ export default function DeskProtocols() {
   if (q.isLoading) return <Card data-testid="desk-protocols"><CardContent className="p-4 text-sm text-muted-foreground">Reading the protocol book…</CardContent></Card>;
   if (q.isError || !q.data) return <UnavailablePanel title="Protocols" error={q.error} testId="desk-protocols-unavailable" />;
   const l = q.data;
+  // The log's lines, those that matter on the face and every other one a tap away (shared/protocols.ts splitHits, T4).
+  const hits = splitHits(l.hits);
+  const hitLine = (h: Log["hits"][number], i: number) => (
+    <li key={`${h.at}-${h.symbol}-${i}`} className="break-words">
+      <span className="font-mono text-muted-foreground">{day(h.at)} {hhmm(h.at)}</span>{" "}
+      <span className="font-semibold">{h.symbol.replace(/^[$/]/, "")}</span>{" "}
+      {(h.count ?? 1) > 1 && h.firstAt != null
+        ? <>crossed <span className="font-mono">{px(h.levelPrice)}</span> <span className="text-muted-foreground">({plainLevelName(h.label)})</span> {h.fromBefore ? `at least ${h.count} times, from before ${hhmm(h.firstAt)}` : `${h.count} times from ${hhmm(h.firstAt)}`}, last {h.direction}</>
+        : <>{h.fromBefore ? "crossed (earlier crossings may precede the log) " : "crossed "}{h.direction} through <span className="font-mono">{px(h.levelPrice)}</span> <span className="text-muted-foreground">({plainLevelName(h.label)})</span></>}
+      {h.watchedBy.length > 0 && <span className="text-violet-300"> · watched by: {h.watchedBy.join("; ")}</span>}
+    </li>
+  );
   const nameOf = (id: string) => l.protocols.find((p) => p.id === id)?.name ?? id;
   return (
     <Card className="border-violet-500/20" data-testid="desk-protocols">
@@ -167,13 +180,16 @@ export default function DeskProtocols() {
             )}
         </div>
         {l.contextLog && l.running && (
-          <p className="break-words text-[11px] text-muted-foreground" data-testid="desk-protocols-context-log">
-            The wall rule cannot be replayed from bars: it reads the option wall, tech and VIX as they were. Each time the rules are checked in session, the desk now writes down what they were given.{" "}
-            {l.contextLog.rows > 0
-              ? `So far: ${l.contextLog.rows} checks over ${l.contextLog.sessions} session${l.contextLog.sessions === 1 ? "" : "s"} since ${l.contextLog.firstSession}; the option map was current at ${l.contextLog.mapCurrent} of them and a wall above was on the board at ${l.contextLog.withWall}. Nothing is replayed from this yet.`
-              : "Nothing is written yet; the first rows come with the next session check."}
-            {l.contextLog.error ? <span className="text-amber-400"> The last write failed: {l.contextLog.error}</span> : null}
-          </p>
+          <details className="text-[11px] text-muted-foreground" data-testid="desk-protocols-context">
+            <summary className="flex min-h-[44px] cursor-pointer items-center underline lg:min-h-0">What the desk writes down for a later replay{l.contextLog.error ? " · the last write failed" : ""}</summary>
+            <p className="break-words text-[11px] text-muted-foreground" data-testid="desk-protocols-context-log">
+              The wall rule cannot be replayed from bars: it reads the option wall, tech and VIX as they were. Each time the rules are checked in session, the desk now writes down what they were given.{" "}
+              {l.contextLog.rows > 0
+                ? `So far: ${l.contextLog.rows} checks over ${l.contextLog.sessions} session${l.contextLog.sessions === 1 ? "" : "s"} since ${l.contextLog.firstSession}; the option map was current at ${l.contextLog.mapCurrent} of them and a wall above was on the board at ${l.contextLog.withWall}. Nothing is replayed from this yet.`
+                : "Nothing is written yet; the first rows come with the next session check."}
+              {l.contextLog.error ? <span className="text-amber-400"> The last write failed: {l.contextLog.error}</span> : null}
+            </p>
+          </details>
         )}
         {l.recent.length > 0 && (
           <div data-testid="desk-protocols-recent">
@@ -194,18 +210,17 @@ export default function DeskProtocols() {
           {l.hits.length === 0 ? (
             <p className="text-[12px] text-muted-foreground">{l.running ? "No board level has been crossed since the desk started watching this session." : "The level watch is not running on this edition."}</p>
           ) : (
-            <ul className="space-y-0.5 text-[12px]">
-              {l.hits.map((h, i) => (
-                <li key={`${h.at}-${h.symbol}-${i}`} className="break-words">
-                  <span className="font-mono text-muted-foreground">{day(h.at)} {hhmm(h.at)}</span>{" "}
-                  <span className="font-semibold">{h.symbol.replace(/^[$/]/, "")}</span>{" "}
-                  {(h.count ?? 1) > 1 && h.firstAt != null
-                    ? <>crossed <span className="font-mono">{px(h.levelPrice)}</span> <span className="text-muted-foreground">({plainLevelName(h.label)})</span> {h.fromBefore ? `at least ${h.count} times, from before ${hhmm(h.firstAt)}` : `${h.count} times from ${hhmm(h.firstAt)}`}, last {h.direction}</>
-                    : <>{h.fromBefore ? "crossed (earlier crossings may precede the log) " : "crossed "}{h.direction} through <span className="font-mono">{px(h.levelPrice)}</span> <span className="text-muted-foreground">({plainLevelName(h.label)})</span></>}
-                  {h.watchedBy.length > 0 && <span className="text-violet-300"> · watched by: {h.watchedBy.join("; ")}</span>}
-                </li>
-              ))}
-            </ul>
+            <>
+              {hits.face.length > 0
+                ? <ul className="space-y-0.5 text-[12px]" data-testid="desk-level-hits-face">{hits.face.map(hitLine)}</ul>
+                : <p className="text-[12px] text-muted-foreground" data-testid="desk-level-hits-none">No crossing of a rule's level, an option level, or a prior high or low.</p>}
+              {hits.rest.length > 0 && (
+                <details className="text-[12px]" data-testid="desk-level-hits-rest">
+                  <summary className="flex min-h-[44px] cursor-pointer items-center text-[11px] text-muted-foreground underline lg:min-h-0">{hits.rest.length} more {hits.rest.length === 1 ? "crossing" : "crossings"}: opens, closes, pivots, today's ranges and older lines</summary>
+                  <ul className="mt-1 space-y-0.5">{hits.rest.map(hitLine)}</ul>
+                </details>
+              )}
+            </>
           )}
         </div>
       </CardContent>

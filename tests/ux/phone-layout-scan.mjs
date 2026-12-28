@@ -1110,6 +1110,7 @@ const SIG_GROUPS = {
   "into-close line": '[data-testid="into-close-line"]',
   "into-close card": '[data-testid="into-close-card"]',
   "VIX line": '[data-testid="today-vix-line"]',
+  "time-decay line": '[data-testid="today-charm-line"]',
   "calendar": '[data-testid="today-calendar"]',
   "scoreboard": '[data-testid="scoreboard"], [data-testid="scoreboard-unavailable"]',
   "look up a ticker (base only)": '[data-testid="ticker-lookup"]',
@@ -1122,7 +1123,7 @@ const SIG_GROUPS = {
 };
 // The Today card as a whole (owner, 2026-12-12: board E is about 57 words): checked beside the per-part budget.
 const TODAY_WHOLE_MAX = 60, TODAY_WHOLE_WORST_MAX = 75;
-// On a phone the three strips fold into one line (ShellFold.tsx); the heat card starts within this many px under it.
+// The three strips fold into one line (ShellFold.tsx, at every width from X10); the heat card starts within this many px under it.
 const HEAT_UNDER_FOLD_MAX = 300;
 async function signalsCards(vp, server, tag, fixture = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -1203,7 +1204,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy, geo: m.geo };
 }
 // The title each card is copied under (AiContext.tsx): a card on screen must be in the copied text.
-const SIG_TITLES = [[/^shell-fold$/, "## Market state strip"], [/^today-vix$/, "## VIX"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
+const SIG_TITLES = [[/^shell-fold$/, "## Market state strip"], [/^today-vix$/, "## VIX"], [/^today-charm$/, "## Time-decay hedging by hour"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
 const sigRows = {};
 if (PARTS.has("C2")) try {
   const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", signalsWorst()], [{ width: 390, height: 844 }, base, "-worst-close", signalsWorst({ close: true })]];
@@ -1220,9 +1221,9 @@ if (PARTS.has("C2")) try {
     const gate = gated && vp.width === 390;
     // The cards that must be on the tab in every state (review of #351), so a page that drew only some cards fails.
     const ids = new Set(r.rows.map((x) => x.id));
-    // The morning sheet is in the Today card's Details (owner, 2026-12-12). On a phone the two strips are folded into
-    // one line (ShellFold.tsx); from 768 px they are drawn as before.
-    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "signals-rotation", ...(vp.width < 768 ? ["shell-fold"] : ["shell-regime-headline", "shell-trade-environment"])];
+    // The morning sheet is in the Today card's Details (owner, 2026-12-12). The strips above the tabs are folded into
+    // one line at every width (ShellFold.tsx; X10).
+    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "signals-rotation", "shell-fold"];
     const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
     // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
     // failure for it to be drawn on Signals again.
@@ -7413,15 +7414,41 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   return { ctx, p };
 }
 // The parts whose height differs from the base build by design on the branch that reworded them. The list is here, in the
-// scan, and nowhere in the product; a part not named here is held to 0.5 px. Empty: every part is held. A branch that
-// rewords a card names it here with a stated bound, and the next pull request after it merges empties the list again
-// (#388's close, protocols and rules went that way: the base build draws those cards now).
-const W8_REWORDED = {};
-// Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
-// first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
-// but for the parts in W8_REWORDED, whose heights are bounded as said there; the span must then move by exactly the sum
-// of those parts' changes.
-function w8Compare(anchors, h, bs, width) {
+// scan, and nowhere in the product. It is used only where every section is open (the cards are not on screen in the tab as
+// it opens, so there nothing may move by 0.5 px); a part or a width not named here is held to 0.5 px. by: at each width, a
+// floor and a ceiling on the change in px. A branch that changes how a card is drawn names it here, and the next pull
+// request after it merges EMPTIES THE LIST AGAIN: the base build then draws those cards too.
+// This list: feat/signals-desk-tidy on top of batch 2. Both builds get one server's replies (W8_SHARED), so only the drawing
+// is compared. Measured in CI on 2026-12-28 (run 52244626567, full builds): the changes below. Bounds: about 5 px either
+// way; the playbook's row, whose text wraps differently with the day's figures, 20 px at 1024 px and 0 to 30 at 390 px.
+//             390 px   1024 px   1920 px
+//   odte      -54      -69.12    -92.37    the settle record, units and notes behind one tap
+//   sizer     -229     -98.9     -107.75   six inputs with working values behind one tap
+//   playbook  +10      -6.88     0         a scenario's weight on its own line, a wider label column
+//   squeeze   0        the playbook's row  0
+// Protocols, the regime read and the squeeze dial's own drawing measured 0. A section moves with the card it holds, but at
+// 1920 px, where two cards share a row, the row stops at its neighbour: the map's at the chart levels (914 to 823.75, -90.25)
+// and the sizer's at the edge loop (435.75 to 415.5, -20.25).
+const W8_REWORDED = {
+  odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-97, -87] } },
+  map: { why: "holds odte", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-95, -85] } },
+  sizer: { why: "X14", inside: "research", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-113, -103] } },
+  research: { why: "holds the sizer", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-22, -18] } },
+  playbook: { why: "colliding columns", inside: "charts", by: { 390: [0, 30], 1024: [-17, 23] } },
+  squeeze: { why: "the playbook's row", inside: "charts", by: { 1024: [-17, 23] } },
+  charts: { why: "holds the playbook", by: { 390: [0, 30], 1024: [-17, 23] } },
+};
+// The parts that stand one under the other at every width; every other part is a card inside the section named before it.
+const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
+// Head against the base build. Differences are taken on the measured boxes; each must be under 0.5 px, but, with every
+// section open, for the heights of the parts in W8_REWORDED, whose change must lie inside its two bounds.
+//   every part         its left, width and height
+//   a stacked part     its gap from the bottom of the stacked part before it
+//   a card             its place after the part before it
+//   an open section    the space from its lowest card to its own bottom: two cards can share a row (from 1920 px), so the
+//                      lowest one is not always the last, and the section must follow whichever it is
+//   the span           from the first part's top to the last stacked part's bottom: it moves by the listed changes only
+function w8Compare(anchors, h, bs, width, { open = false } = {}) {
   const diffs = [];
   const reworded = [];
   let prevMoved = false;
@@ -7430,32 +7457,41 @@ function w8Compare(anchors, h, bs, width) {
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
+  let sec = null; // the stacked part last seen: its two boxes, and the lowest bottom of the cards seen in it
+  const endSection = () => { if (sec && sec.lowH != null) note(sec.k, "space under its lowest card", sec.b.top + sec.b.height - sec.lowB, sec.h.top + sec.h.height - sec.lowH); };
   for (const [k] of anchors) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    const rule = W8_REWORDED[k], delta = x.height - y.height;
+    const rule = open ? W8_REWORDED[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
     let moved = false;
-    if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);
+    if (!by) note(k, "height", y.height, x.height);
     else {
-      moved = true;
-      if (rule.shorter && delta > 0.5) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may only be shorter)`);
-      if (rule.cap && x.height > rule.cap(width)) diffs.push(`${k}: height ${f(x.height)} now, over its cap of ${rule.cap(width)} px at ${width} px (reworded, ${rule.why})`);
+      moved = Math.abs(delta) >= 0.5;
+      if (delta < by[0] - 0.01 || delta > by[1] + 0.01) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px (reworded, ${rule.why}: from ${by[0]} to ${by[1]} px at ${width}px)`);
       // A part inside another listed part moves that part with it: counted once, on the outer one.
-      if (!(rule.inside && anchors.some(([a]) => a === rule.inside))) allowed += delta;
-      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.cap ? `, cap ${rule.cap(width)}` : ", shorter only"}`);
+      if (!(rule.inside && W8_REWORDED[rule.inside]?.by[width] && anchors.some(([a]) => a === rule.inside))) allowed += delta;
+      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px, allowed ${by[0]} to ${by[1]}`);
     }
-    // A part drawn inside the part before (a card in its section) is placed from that section's top when the section's
-    // height moved: its bottom moved with the card inside it, its top did not.
-    if (ph && pb) {
-      if (prevMoved && x.top < ph.top + ph.height && y.top < pb.top + pb.height) note(k, "offset from the top of the part before", y.top - pb.top, x.top - ph.top);
-      else note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    if (W8_STACKED.has(k)) {
+      endSection();
+      if (sec) note(k, "gap to the section before", y.top - (sec.b.top + sec.b.height), x.top - (sec.h.top + sec.h.height));
+      sec = { k, h: x, b: y, lowH: null, lowB: null };
+    } else {
+      // A card placed inside the part before, or beside it, is measured from that part's top when that part's height moved:
+      // its bottom moved, its top did not.
+      if (ph && pb) {
+        if (prevMoved && x.top < ph.top + ph.height && y.top < pb.top + pb.height) note(k, "offset from the top of the part before", y.top - pb.top, x.top - ph.top);
+        else note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+      }
+      if (sec) { sec.lowH = Math.max(sec.lowH ?? -Infinity, x.top + x.height); sec.lowB = Math.max(sec.lowB ?? -Infinity, y.top + y.height); }
     }
     prevMoved = moved;
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
-  const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
+  endSection();
+  const spanH = fh && sec ? sec.h.top + sec.h.height - fh.top : null, spanB = fb && sec ? sec.b.top + sec.b.height - fb.top : null;
   // The span is still gated: it may move by the listed parts' own changes and by nothing else.
   const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now${allowed ? `, of which ${f(allowed)} px is the reworded parts'` : ""}`);
@@ -7520,7 +7556,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const nowOpenDiag = await evenDigits(q, () => q.evaluate(cmpDiag, W8_OPEN_ANCHORS)).catch(cmpDiagFailed);
     const dOpen = await w2State(q, "tradedesk");
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
-    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes, width) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes, width, { open: true }) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
     if (cmpOpen.diffs.length) cmpDiagPrint(`W8 trade desk, every section open, at ${width}px`, cmpDiagStore.get(`w8open-${width}`), nowOpenDiag);
     await q.evaluate(() => window.scrollTo(0, 0));
     await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});

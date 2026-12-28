@@ -4,6 +4,7 @@ import { stockSessionAt } from "@shared/stockSession";
 import { vixLine } from "@shared/vixLine";
 import TodayCalendarLines from "@/components/TodayCalendarLines";
 import VixLineCard from "@/components/VixLineCard";
+import CharmLineCard from "@/components/CharmLineCard";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Snapshot_Public, Composite, GammaStructure, SocialSentiment } from "@shared/schema";
@@ -86,6 +87,7 @@ import QuickDetails from "@/components/QuickDetails";
 
 // Signals sections that mount only when opened: named in the copied AI text when not read.
 const SIGNALS_AI_EXPECTED = [
+  { id: "today-charm", title: "Time-decay hedging by hour", why: "the 0DTE map it is worked out from had not been read yet" },
   { id: "signals-spx-moves", title: "What followed past S&P 500 moves like today's", why: "its section was closed, so its counts were not read on this screen" },
   { id: "signals-flow", title: "Option flow (largest trades, tracked signals, put/call flow)", why: "its section was closed, so its data was not read on this screen" },
   { id: "signals-detail", title: "Breadth, sentiment, gamma, term structure, social, Fear & Greed", why: "its section was closed, so its data was not read on this screen" },
@@ -641,8 +643,8 @@ export default function Dashboard() {
       {/* Straight alpha (owner, 2026-12-08): "Copy for AI" on Signals copies every card on the opening screen, the
           two strips above the tabs included, with what each card's Details holds. Heatseeker has its own (nested). */}
       <AiContextProvider tab="Signals" expected={SIGNALS_AI_EXPECTED}>
-      {/* On a phone the three strips fold into one tappable line (owner, 2026-12-12), with Signals' Copy for AI on
-          it; a tap opens them in place. From 768 px they are drawn as before (ShellFold.tsx). */}
+      {/* The three strips fold into one tappable line at every width (owner, 2026-12-12, for phones; X10 and V14 for the
+          rest), with Signals' Copy for AI on it on a phone; a tap opens them in place (ShellFold.tsx). */}
       {/* The line has its own error guard inside ShellFold; the strips keep theirs, so neither takes the other down. */}
       <ShellFold copy={isPhone && activeTab === "signals" ? <AiContextButton testId="ai-context-copy-signals" compact /> : null}>
       {/* Regime headline — one-sentence read on current market state */}
@@ -732,6 +734,8 @@ export default function Dashboard() {
               });
               return line.sentence ? <div className="mt-2 px-1" data-testid="today-vix-line" data-state={line.state} data-card="today-vix"><VixLineCard line={line} closed={!(o != null && c != null && now >= o && now < c)} stale={vol.vix.stale === true || vol.vvix.stale === true} readAtMs={data?.capturedAt ?? null} /></div> : null;
             })()}
+            {/* Time-decay hedging by hour to the close, from the 0DTE map the Today card already reads (V21). */}
+            <ErrorBoundary label="Time-decay hedging"><CharmLineCard active={activeTab === "signals"} /></ErrorBoundary>
             {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
             <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
             {/* Owner, 2026-12-01: "when SPX drops a certain percent, the chances of it going up are this much". The same

@@ -1,7 +1,9 @@
 /**
- * ShellFold.tsx: on a phone (under 768 px) the three strips above every tab (the market state strip, the
- * trade environment strip and the ticker tape) fold into one tappable line, so board E's heat starts near the
- * top of the screen (owner, 2026-12-12: "fold the strips above the cards into one line on phones").
+ * ShellFold.tsx: the three strips above every tab (the market state strip, the trade environment strip and the
+ * ticker tape) fold into one tappable line, so the tab starts near the top of the screen (owner, 2026-12-12: "fold
+ * the strips above the cards into one line on phones"). From December 28, 2026 the same line stands above every tab
+ * at every width (master list X10, less page furniture: the strips held about 120 px on a desktop; and V14, one shared
+ * header strip: the price, the state and the time of the read in the same place on every tab).
  *
  * - The line reads the strips' own replies (the same react-query keys, so no second request) and says them in
  *   their own words: the trade environment state, the market state label, the VIX and the read time.
@@ -9,7 +11,9 @@
  *   UNAVAILABLE), "degraded", a read that failed, the tape's session when it is not live, and quotes not ok.
  * - A tap opens the full strips in place, under the line. Open or closed is remembered on this device.
  * - The strips stay mounted while folded (hidden), so Copy for AI still holds them.
- * - From 768 px up the line is not drawn and the strips are as they were.
+ * - The price is in the header from 1024 px and from 640 to 767 px (LiveQuoteStrip). Between them the header has no room
+ *   for it, so from 768 to 1023 px the line leads with SPY's price and change from the tape's own reply. Never both: the
+ *   two come from different reads and could differ by a tick.
  * - The line has its own error guard: if it fails, it is dropped and the strips are shown open at every width,
  *   so a fault in the line never takes the strips down with it.
  */
@@ -53,9 +57,9 @@ export default function ShellFold({ copy, children }: { copy?: ReactNode; childr
       <FoldGuard onFail={() => setFailed(true)}>
         <FoldLine open={open} onToggle={toggle} copy={copy} />
       </FoldGuard>
-      {/* The strips themselves: always mounted (Copy for AI reads them); on a phone shown only when opened, or when the
+      {/* The strips themselves: always mounted (Copy for AI reads them); shown only when opened, or when the
           line failed. display: contents keeps them direct children of the page, so the tall-screen sticky strip still sticks. */}
-      <div id="shell-strips" className={open || failed ? "contents" : "hidden md:contents"} data-testid="shell-strips">
+      <div id="shell-strips" className={open || failed ? "contents" : "hidden"} data-testid="shell-strips">
         {children}
       </div>
     </>
@@ -103,21 +107,25 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
     const notOk = tape.data.tape.filter((q) => q.dataState && q.dataState !== "ok").length;
     if (notOk > 0) chips.push({ text: `${notOk} not ok`, cls: WARN, title: `${notOk} tape rows are not ok`, testId: "shell-fold-tape-not-ok" });
   }
+  // The one price every tab shares: the S&P 500 fund's row on the tape, and nothing when that row is not ok or not there.
+  const row = tape.data?.tape.find((q) => q.symbol === "SPY" && (!q.dataState || q.dataState === "ok") && q.stale !== true && q.price != null);
+  const spy = row && row.price != null ? `SPY ${row.price.toFixed(2)}${row.changePct != null ? ` ${row.changePct >= 0 ? "+" : ""}${row.changePct.toFixed(2)}%` : ""}` : null;
   const line = parts.join(" · ");
 
   return (
-      <div className="flex min-h-[44px] items-stretch gap-1 border-b border-border/60 bc-glass-strip md:hidden" data-testid="shell-fold" data-open={open ? "1" : "0"}>
+      <div className="flex min-h-[44px] items-stretch gap-1 border-b border-border/60 bc-glass-strip lg:min-h-[36px]" data-testid="shell-fold" data-open={open ? "1" : "0"}>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls="shell-strips"
           title={[line, ...chips.map((c) => c.text), age && `market state ${age}`].filter(Boolean).join(" · ")}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 py-1 pl-3 pr-1 text-left text-[12px]"
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 py-1 pl-3 pr-3 text-left text-[12px] max-md:pr-1 md:px-6 md:text-[13px] lg:min-h-[36px]"
           data-testid="shell-fold-toggle"
         >
           {/* Never clipped: on a narrow phone the parts wrap between themselves, each part kept whole. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-foreground/90" data-testid="shell-fold-line">
+            {spy && <span className="hidden whitespace-nowrap font-mono tabular-nums md:inline lg:hidden" data-testid="shell-fold-price">{spy}{" "}·</span>}
             {parts.map((p, i) => <span key={p} className="whitespace-nowrap">{p}{i < parts.length - 1 ? " ·" : ""}{" "}</span>)}
             {chips.map((c) => (
               <span key={c.testId + c.text} className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-tight tracking-wide ${c.cls}`} title={c.title} data-testid={c.testId}>{c.text}</span>

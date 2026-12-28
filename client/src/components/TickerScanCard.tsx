@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useTickers } from "@/components/TickerContext";
-import { tickerSpelling } from "@shared/tickerFlow";
+import { tickerProblem, tickerSpelling } from "@shared/tickerFlow";
 import { quoteAge, readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
 import { levelTermFor } from "@shared/levelPlainName";
@@ -92,11 +92,19 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
     retry: false,
   });
   const d = q.data;
-  const submit = () => { const s = draft.trim().toUpperCase().replace(/^\$/, ""); if (/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) { setSymbol(s); setDraft(""); setOpen(true); } };
+  // A submit that cannot be used says why, and typing clears it: never a dead button (owner review, R-S9).
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = () => {
+    const bad = tickerProblem(draft); setProblem(bad); if (bad) return;
+    const s = draft.trim().toUpperCase().replace(/^[$^]/, "");
+    if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) { setProblem("Scan reads stocks, ETFs and cash indexes, for example NVDA or SPX."); return; }
+    setSymbol(s); setDraft(""); setOpen(true);
+  };
   // With the box empty, Chart opens the ticker already scanned here (review of #351).
   const chartSym = tickerSpelling(draft) || (symbol ? tickerSpelling(symbol) : "");
   const openChart = () => {
-    if (!chartSym) return;
+    const bad = tickerProblem(draft, symbol); setProblem(bad);
+    if (bad || !chartSym) return;
     focusChart(chartSym);
     setDraft("");
     // The chart can be a screen below this box (on a phone the watchlist is between them): bring it into view, clear of
@@ -136,12 +144,13 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
             <CardTitle className="text-sm font-semibold tracking-tight">Look up a ticker</CardTitle>
           </div>
           <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); openChart(); }}>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={symbol || "NVDA"} aria-label="ticker" autoCapitalize="characters"
+            <input value={draft} onChange={(e) => { setDraft(e.target.value); setProblem(null); }} placeholder={symbol || "NVDA"} aria-label="ticker" aria-invalid={!!problem} aria-describedby={problem ? "ticker-problem" : undefined} autoCapitalize="characters"
               className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:w-32 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
             {/* Enter shows the ticker on the chart and brings the chart into view; Scan is the second action. */}
-            <button type="submit" disabled={!chartSym} className="h-[44px] rounded-md border border-border/60 px-4 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50" data-testid="ticker-lookup-go" title="Show it on the chart">Chart</button>
+            <button type="submit" className="h-[44px] rounded-md border border-border/60 px-4 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50" data-testid="ticker-lookup-go" title="Show it on the chart">Chart</button>
             <button type="button" onClick={submit} className="h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
           </form>
+          {problem && <p id="ticker-problem" role="status" className="w-full text-[12px] text-amber-300" data-testid="ticker-problem">{problem}</p>}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

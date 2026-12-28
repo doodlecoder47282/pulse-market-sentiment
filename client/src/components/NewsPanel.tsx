@@ -7,6 +7,9 @@
 // not configured.
 
 import { weekStart } from "@/lib/newsWeek";
+import CardDetails from "@/components/CardDetails";
+import { eventNote } from "@shared/eventNotes";
+import { fullDate } from "@shared/fullDate";
 import { groupHeadlines } from "@shared/newsGroups";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { useMemo, useState } from "react";
@@ -233,9 +236,9 @@ const KIND_LABEL: Record<CalendarKind, string> = {
 };
 
 // ──────────────────────────────────────────────────────────────────────────
-// Event link resolver + impact bios
+// Event link resolver + notes
 // Each event gets a clickable source link (official calendar / data page)
-// and a "how this moves the market" brief tailored to the event kind/title.
+// and a plain note on what the release is, one tap away.
 // ──────────────────────────────────────────────────────────────────────────
 
 function resolveEventUrl(e: CalendarEvent): string {
@@ -289,99 +292,9 @@ function resolveEventUrl(e: CalendarEvent): string {
   return "https://www.nasdaq.com/market-activity/economic-calendar";
 }
 
-/**
- * A short hand-written note on how a KIND of release tends to trade: shown only
- * where the note is specific to the release. Single-name earnings and unknown
- * events get null, so forty cards in a week do not repeat one generic paragraph.
- */
+/** What this kind of release or expiry is (shared/eventNotes.ts); null where there is nothing specific to say. */
 function resolveEventBio(e: CalendarEvent): string | null {
-  const t = e.title.toLowerCase();
-
-  // -- High-signal specific releases --
-  if (/\bcpi\b|consumer price/.test(t)) {
-    return "Inflation print. Hot vs. est → rate-cut odds fade, USD + yields up, duration + growth/tech sell, dealer γ compresses moves post-print. Cool print → risk-on pop, breadth expands, vol crush into close.";
-  }
-  if (/\bppi\b|producer price/.test(t)) {
-    return "Leading indicator for CPI and margins. Hot → supports sticky-inflation narrative, pressures financials + consumer discretionary. Cool → tailwind for rate-sensitive sectors (housing, small-caps).";
-  }
-  if (/\bpce\b|personal consumption/.test(t)) {
-    return "Fed's preferred inflation gauge. A hot core PCE re-prices the dot plot; a cool one green-lights risk-on. Expect outsized reaction in 2y yields and gold.";
-  }
-  if (/nonfarm|payroll|\bnfp\b/.test(t)) {
-    return "Jobs Friday. Strong headline + low unemployment = hawkish repricing, yields and USD up, small-caps can still rally on growth. Weak print → softens Fed path, helps duration + tech but can ignite recession fears if too weak.";
-  }
-  if (/unemployment|jobless|initial claims|continuing claims/.test(t)) {
-    return "Weekly labor pulse. Claims drifting higher above ~250k → recession watch, supports bonds + defensives. Benign prints extend the Goldilocks bid.";
-  }
-  if (/\bjolts\b/.test(t)) {
-    return "Job openings + quits rate. Falling openings = labor cooling, bond-friendly. Sticky openings keep Fed on hold and cap rate-cut hopes.";
-  }
-  if (/\bism\b|manufacturing pmi|services pmi|\bpmi\b/.test(t)) {
-    return "Diffusion index around 50 = expansion/contraction threshold. Above 50 with rising new orders = cyclicals / industrials / energy bid. Below 50 rotates into defensives and duration.";
-  }
-  if (/retail sales/.test(t)) {
-    return "Consumer pulse. Upside surprise supports discretionary, banks (credit demand), and the reflation trade. Miss → defensive rotation, staples and utilities outperform.";
-  }
-  if (/\bgdp\b/.test(t)) {
-    return "Growth snapshot, backward-looking but market-moving on surprises. Strong growth + cooling inflation = soft-landing dream, everything rips. Stagflation prints (high growth / high inflation) crush multiples.";
-  }
-  if (/housing|starts|permits|new home|existing home/.test(t)) {
-    return "Rate-sensitive sector gauge. Higher starts / permits on falling rates = homebuilders, materials, regional banks rally. Weakness bleeds into consumer discretionary.";
-  }
-  if (/consumer confidence|michigan|umich|sentiment/.test(t)) {
-    return "Soft data, but inflation-expectations sub-index matters to the Fed. A jump in 5y expectations can re-price the long end even if hard data is quiet.";
-  }
-  if (/empire|philly|philadelphia|richmond|kansas|regional/.test(t)) {
-    return "Regional Fed survey — early read on national ISM. Prices-paid component is the tell: rising prices-paid = inflation sticky, hawkish bias.";
-  }
-  if (/durable goods/.test(t)) {
-    return "Capex proxy via non-defense ex-aircraft. Strong print = industrials + semis bid, signals business investment. Weakness flags late-cycle slowdown.";
-  }
-
-  // -- Fed events --
-  if (e.kind === "FED") {
-    if (/decision|rate|fomc statement|fomc meeting/.test(t)) {
-      return "FOMC decision day. The move lives in the SEP dots + the Chair's press conference, not the statement. Hawkish surprise → yields up, duration + mega-cap tech get hit, dollar rips. Dovish → everything-rally, especially small-caps and junk credit.";
-    }
-    if (/minute/.test(t)) {
-      return "FOMC minutes — hunt for the distribution of views (how many hawks, how many doves). Reveals internal split and quietly resets rate-path odds.";
-    }
-    if (/speech|speaks|remarks/.test(t)) {
-      return "Fed-speak window. Watch for tone shift vs. the last statement — voters move markets more than non-voters. Expect intraday vol around the headline crossing.";
-    }
-    return "Fed event. Drives front-end rates, dollar, and the dealer-γ regime. Dovish tape = wider 1σ ranges; hawkish tape = compressed-but-violent pin behavior.";
-  }
-
-  // -- Treasury auctions --
-  if (e.kind === "TREASURY") {
-    if (/30.?y|30[- ]?year/.test(t)) {
-      return "Long-bond auction. Weak bid-to-cover or tail → long end sells off, breaks duration trades, pressures utilities / REITs / mega-cap multiples. Strong stop-through → bid for duration, tech catches a bid.";
-    }
-    if (/10.?y|10[- ]?year/.test(t)) {
-      return "Benchmark supply. Tail vs. WI matters more than headline. A sloppy 10y reprices the curve, hits growth stocks, lifts USD. A screaming auction = risk-on.";
-    }
-    if (/7.?y|5.?y|3.?y|2.?y|belly/.test(t)) {
-      return "Belly of the curve. Indirect bidder share (foreign demand) is the tell. Weak demand = yields creep higher, pressure on risk through the session.";
-    }
-    if (/bill|4w|8w|13w|26w|52w/.test(t)) {
-      return "T-bill auction. Watches money-market demand and RRP drain. Less market-moving than coupons but can flag cash-management stress at month/quarter-end.";
-    }
-    return "Treasury auction. Demand metrics (bid-to-cover, indirects, tail) drive the curve for the rest of the session and bleed into equity dealer flows.";
-  }
-
-  // -- Structural expirations --
-  if (e.kind === "OPEX") {
-    return "Monthly SPX / equity options expiration. Dealer γ rolls off — the gravitational pin around the biggest OI strike weakens post-close, often releasing pent-up directional moves into the following week. Watch for vol-of-vol expansion Mon/Tue.";
-  }
-  if (e.kind === "VIX_EXP") {
-    return "VIX expiration (Wed AM settlement). VIX cash can dislocate from futures into the settle; post-settle, vega gets repriced. Vol-control / CTA rebalances often key off this anchor.";
-  }
-  if (e.kind === "WITCH") {
-    return "Triple Witching — quarterly expiry of index options, index futures, and single-stock options/futures stacked on the same day. Massive dealer hedging + passive rebalancing = headline volume spike, pin behavior into PM, regime reset the following Monday.";
-  }
-
-  // Single-name earnings and unrecognised events: nothing specific to say per card.
-  return null;
+  return eventNote(e);
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -412,7 +325,7 @@ function AlphaSkeleton() {
   return (
     <div className="space-y-2" data-testid="alpha-skeleton">
       <div className="text-[11px] font-mono tracking-wider text-amber-400/60 animate-pulse">
-        ALPHA is analyzing the tape...
+        Scoring the headlines...
       </div>
       <Skeleton className="h-4 w-full bg-amber-500/10" />
       <Skeleton className="h-4 w-5/6 bg-amber-500/10" />
@@ -492,9 +405,6 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Scores the headlines in the feed by keyword rules: category, score, direction tag. When a model key is configured, a model writes a descriptive summary from them.
-          </p>
         </div>
         <Button
           data-testid="button-alpha-generate"
@@ -502,9 +412,16 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
           disabled={mutation.isPending}
           className="ml-3 flex-shrink-0 bg-amber-500 text-black hover:bg-amber-400 font-mono tracking-wider text-xs"
         >
-          {mutation.isPending ? "ANALYZING..." : "RUN ALPHA"}
+          {mutation.isPending ? "SCORING..." : "RUN ALPHA"}
         </Button>
       </CardHeader>
+
+      <div className="px-[var(--card-pad)] pb-3">
+        <CardDetails id="news-alpha" lines={[
+          "Scores the headlines in the feed by keyword rules: category, score, direction tag.",
+          "When a model key is set on the server (ANTHROPIC_API_KEY or OPENAI_API_KEY), a model writes a descriptive summary from them.",
+        ]} />
+      </div>
 
       {(mutation.isPending || mutation.data || mutation.isError) && (
         <CardContent className="pt-0">
@@ -526,12 +443,12 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
             <div className="space-y-2">
               {mutation.data.mode === "knowledge_only" && (
                 <div className="text-xs text-amber-400/70 border border-amber-500/20 rounded px-2 py-1">
-                  Live web search unavailable — brief based on news feed + model knowledge.
+                  No web search: written from this feed and what the model already knew.
                 </div>
               )}
               {mutation.data.mode === "deterministic" && (
                 <div className="text-xs text-cyan-400/70 border border-cyan-500/20 rounded px-2 py-1">
-                  Rules-based brief — set ANTHROPIC_API_KEY or OPENAI_API_KEY for LLM-enhanced narrative.
+                  Written by the keyword rules alone, with no model summary.
                 </div>
               )}
               <div
@@ -691,7 +608,7 @@ export default function NewsPanel() {
     return (
       <Card>
         <CardContent className="p-4 text-sm text-muted-foreground">
-          news feed down — retry in a moment
+          News: not read. The server did not send the feed; it is asked again every 25 seconds.
         </CardContent>
       </Card>
     );
@@ -869,9 +786,10 @@ function FilingsCard({ filings, sources }: { filings: NonNullable<NewsResponse["
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm">
           SEC filings <TierBadge label="official" />
-          <span className="text-[11px] font-normal text-muted-foreground">{filings.note}</span>
+          {filings.state !== "ok" && <span className="text-[11px] font-normal text-muted-foreground">{filings.note}</span>}
         </CardTitle>
         <SourceStrip title="Filing sources" sources={sources} />
+        {filings.state === "ok" && <CardDetails id="news-filings" lines={[filings.note]} />}
       </CardHeader>
       <CardContent className="space-y-3">
         {filings.state === "unavailable" ? (
@@ -999,10 +917,14 @@ function ImpliedMoveCell({ ticker, enabled, date, timing }: { ticker: string; en
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (!enabled) return <span className="text-muted-foreground">—</span>;
+  if (!enabled) return <span className="text-muted-foreground" title="Asked for on high-impact reports only">—</span>;
   if (isLoading) return <span className="text-muted-foreground">…</span>;
-  if (isError || !data || data.impliedMove == null || data.impliedMovePct == null) {
-    return <span className="text-muted-foreground">—</span>;
+  // A failed request, and a reply with no chain behind it (the server then names no source), are both a read that failed.
+  if (isError || !data || ((data.impliedMove == null || data.impliedMovePct == null) && !data.source)) {
+    return <span className="whitespace-nowrap text-muted-foreground" title="The option chain could not be read">not read</span>;
+  }
+  if (data.impliedMove == null || data.impliedMovePct == null) {
+    return <span className="text-muted-foreground" title="The chain was read; it had no usable at-the-money call and put for this report">—</span>;
   }
   return (
     <span className="font-mono text-sky-300" title={`ATM straddle, $ per share, expiry ${data.expiry ?? "—"} · ${data.source ?? "—"}`}>
@@ -1063,7 +985,7 @@ function EarningsTab() {
     return (
       <Card>
         <CardContent className="p-4 text-sm text-muted-foreground">
-          earnings calendar offline — Nasdaq rate-limited, try again shortly
+          Earnings calendar: not read. The server did not send it; it is asked again every 30 minutes.
         </CardContent>
       </Card>
     );
@@ -1091,7 +1013,7 @@ function EarningsTab() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Upcoming reports {horizon === "weekly" ? "(next 7 days)" : "(next 30 days)"} · consensus EPS, market cap, timing. Refresh 30m.
+                Upcoming reports {horizon === "weekly" ? "(next 7 days)" : "(next 30 days)"}
               </p>
             </div>
 
@@ -1135,7 +1057,7 @@ function EarningsTab() {
                     data-testid={`mag7-${r.ticker}`}
                   >
                     <span className="font-mono font-semibold text-violet-200">{r.ticker}</span>
-                    <span className="ml-1.5 text-violet-300/70">{r.date}</span>
+                    <span className="ml-1.5 text-violet-300/70">{fullDate(r.date)}</span>
                     <span className="ml-1.5 text-violet-200/80">{r.timingLabel}</span>
                     {r.epsForecast != null && (
                       <span className="ml-1.5 text-violet-300/60">est {formatEps(r.epsForecast)}</span>
@@ -1330,9 +1252,12 @@ function EarningsTab() {
         ))
       )}
 
-      <div className="text-[11px] text-muted-foreground text-center pt-2">
-        Data: Nasdaq earnings calendar (undocumented API, unofficial; no free official forward earnings-date source exists) · consensus EPS as listed by Nasdaq · LY EPS = same fiscal quarter prior year · reported results are filed on SEC EDGAR
-      </div>
+      <CardDetails id="news-earnings" lines={[
+        "Data: the Nasdaq earnings calendar, an undocumented and unofficial source. No free official list of coming earnings dates exists. Read again every 30 minutes.",
+        "EPS Est is the consensus as listed by Nasdaq, with the number of estimates in brackets. LY EPS is the same fiscal quarter a year earlier, with the change to the estimate when it is 5% or more.",
+        "BMO is before the open, AMC after the close, DMH during market hours. Impl Move is what the at-the-money call plus put costs for the first expiry after the report. It is asked for on high-impact reports only; a dash there means the chain had no usable pair.",
+        "Reported results are filed on SEC EDGAR.",
+      ]} />
     </div>
   );
 }
@@ -1503,17 +1428,12 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
                   const url = resolveEventUrl(e);
                   const bio = resolveEventBio(e);
                   return (
-                    <a
+                    <div
                       key={e.id}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`vault-card group block rounded-md p-2.5 ${
-                        e.importance === "HIGH" ? "!border-rose-500/50" : ""
-                      }`}
+                      className={`vault-card group rounded-md p-2.5 ${e.importance === "HIGH" ? "!border-rose-500/50" : ""}`}
                       data-testid={`cal-full-${e.id}`}
-                      title={`Open source → ${url}`}
                     >
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="block" title={`Open source → ${url}`}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1">
                           <div className="flex items-center gap-1.5 text-[11px]">
@@ -1559,25 +1479,21 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
                           {e.notes}
                         </div>
                       )}
-                      {/* Impact bio — how this kind of release tends to trade (specific releases only) */}
-                      {bio && (
-                        <div
-                          className="vault-bio mt-2 pt-1.5 text-[11px] leading-snug text-[#eaff66]/85"
-                          data-testid={`cal-bio-${e.id}`}
-                        >
-                          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#39ff14]">
-                            Market Impact
-                          </span>
-                          {bio}
-                        </div>
-                      )}
                       <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-[#9eff2e]/55">
                         <TierBadge label={e.tierLabel} />
                         <span>{e.source}</span>
                         {e.timeExact === false && <span>· time not exact</span>}
                         <span>· tap to open</span>
                       </div>
-                    </a>
+                      </a>
+                      {/* What the release is (specific releases only): a tap away, and no claim about how it trades. */}
+                      {bio && (
+                        <details className="vault-bio mt-1.5 text-[11px] leading-snug text-[#eaff66]/85" data-testid={`cal-bio-${e.id}`}>
+                          <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">What it is</summary>
+                          <p className="pb-1">{bio}</p>
+                        </details>
+                      )}
+                    </div>
                   );
                 })}
               </div>
