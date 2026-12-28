@@ -321,6 +321,8 @@ test("house words: no buy, sell, take, will, target or bias (any form) in any fl
     "client/src/components/FlowAlertsPanel.tsx", "client/src/components/ActiveFlowSection.tsx", "client/src/components/flow/StructuresList.tsx",
     "client/src/components/flow/FlowBits.tsx", "client/src/components/panels/StructuresPanel.tsx", "client/src/components/panels/PremiumCard.tsx",
     "client/src/components/panels/ContractChartPanel.tsx", "client/src/components/ContractBuildList.tsx", "client/src/components/FlowPanel.tsx",
+    "client/src/components/flow/LongDated.tsx", "client/src/components/flow/CallPutChart.tsx", "client/src/components/panels/LongDatedPanel.tsx",
+    "shared/longFlow.ts", "shared/worthALook.ts", "shared/flowChart.ts", "shared/flowFeed.ts", "server/longFlowSample.ts",
     "shared/structures.ts", "shared/flowRead.ts", "shared/oiFollowThrough.ts", "shared/whaleWords.ts",
   ];
   const ident = /^["'`](buy|sell|sell_inferred|buyVol|sellVol|sellVolNeg)["'`]$/;

@@ -14,7 +14,7 @@
 import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
-import { expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type ActiveFlowResponse } from "../shared/activeFlow";
+import { barDay, gateShort, expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type ActiveFlowResponse } from "../shared/activeFlow";
 import { assembleStructures, LEG_MIN_CONTRACTS, type StructuresView } from "../shared/structures";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
@@ -42,7 +42,8 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
     const { getFlowConfig } = await import("./flowConfig");
     const cfg = getFlowConfig();
     whales.gate = gateSentence(cfg).replace(/^A contract is listed here only when all of these hold: /, "");
-    const universe = new Set([...cfg.priority, ...cfg.watchlist].map((s) => s.toUpperCase()));
+    const universe: Set<string> = new Set([...cfg.priority, ...cfg.watchlist].map((s) => s.toUpperCase()));
+    whales.gateShort = gateShort(cfg, universe.size);
     try {
       const { getFlowSnapshot } = await import("./flowAlertEngine");
       const snap = getFlowSnapshot();
@@ -87,7 +88,7 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
       try {
         const { getPriceHistory } = await import("./schwab");
         const h = await getPriceHistory(symbol, "month", 2, "daily", 1);
-        if (h.candles?.length) dark.bars = h.candles.map((c) => ({ day: etDate(c.datetime + 12 * 3600_000), high: c.high, low: c.low, close: c.close, volume: Number.isFinite(c.volume) ? c.volume : null }));
+        if (h.candles?.length) dark.bars = h.candles.map((c) => ({ day: barDay(c.datetime), high: c.high, low: c.low, close: c.close, volume: Number.isFinite(c.volume) ? c.volume : null }));
         else dark.barsReason = detailOf((h as any).reason ?? h.dataState ?? "no bars");
       } catch (e) { dark.barsReason = detailOf(e); }
     }
