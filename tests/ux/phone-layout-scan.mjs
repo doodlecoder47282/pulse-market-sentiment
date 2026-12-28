@@ -335,9 +335,10 @@ async function routeLiveTracker(ctx, { radius = 0, seen = null } = {}) {
 // px runs had passed (a worst-state fixture's /api/odte/forward fetch was in flight when heatCards closed the context).
 // So every context is closed with its routes removed first, not waiting for handlers in flight and ignoring their errors.
 // The same for any other error in a handler: a route.fetch() the server reset (ECONNRESET) ended the shard once
-// (run of 2026-12-08, 10:12 AM ET). Every handler here goes through guardRoute: on an error the request goes on to
-// the server untouched (or is dropped quietly if the page is gone), and the check that needed the fixture reports
-// it as not applied instead of the whole scan stopping.
+// (run of 2026-12-08, 10:12 AM ET). So every handler that reads with route.fetch goes through guardRoute: on an error the
+// request goes on to the server untouched (or is dropped quietly if the page is gone), and the check that needed the
+// fixture reports it as not applied instead of the whole scan stopping. A handler that only asks for a fixed state uses
+// passOn below: the browser reads it, so there is no such error.
 async function guardRoute(ctx, match, handler) {
   await ctx.route(match, async (route, request) => {
     try { await handler(route, request); }
@@ -348,6 +349,11 @@ async function guardRoute(ctx, match, handler) {
     }
   });
 }
+// A card's read is passed on by the browser itself, with the fixed state asked for. It used to be read by route.fetch
+// (Node's connection pool), which now and then reused a connection the sample server was just closing (idle for about
+// 6 s): "read ECONNRESET", swallowed, so the page's request was never answered and the card read "loading" until the
+// 45 s wait ran out (December 27, 2026). A browser asks again on a new connection when a reused one is reset.
+const passOn = (route, url) => route.continue({ url });
 // The wide tier (HMDI-5, Part W4): from 1920 px a Customize tab's page is wider than on a build from before it (1440 px
 // there), on purpose. Parts W3, W5, W7 and W8 measure a tab's default against the base build at 390, 1024 and 1920 px.
 // While the base build is from before the wide tier, its page at 1920 px is the narrower one and every box differs by
@@ -1274,7 +1280,7 @@ function outlookWorst(variant) {
     };
     if (failed) { await fail("audit", "/api/chain-audit"); await fail("calendar", "/api/vol-calendar"); return; }
     const prev = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    await ctx.route((u) => u.pathname === "/api/chain-audit", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/chain-audit", (route) => json(route, (d) => {
       if (!d.audit || !Array.isArray(d.audit.expiries)) return;
       const t = Date.now() - (17 * 60 + 4) * 60_000;
       d.chainLastSession = true; d.chainStale = false; d.chainAsOfMs = t; d.asOf = t;
@@ -1287,7 +1293,7 @@ function outlookWorst(variant) {
       d.audit.chainCoverage = { belowPct: 0.4, abovePct: 0.4, complete: false };
       OUTLOOK_ST.applied.audit = kept.length > 0;
     }));
-    await ctx.route((u) => u.pathname === "/api/desk/board", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/desk/board", (route) => json(route, (d) => {
       const t = (d.tickers || []).find((x) => x.symbol === "$SPX");
       if (!t) return;
       t.quoteState = "stale"; t.quoteReason = "the quote is older than two minutes in session, or was re-served after a failed refresh";
@@ -1296,7 +1302,7 @@ function outlookWorst(variant) {
       if (d.cases) { d.cases.optionsState = "stale"; d.cases.optionsReason = "the option map is from the last session (fixture)"; }
       OUTLOOK_ST.applied.board = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/vol-calendar", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/vol-calendar", (route) => json(route, (d) => {
       d.events = [];
       d.warnings = ["FOMC schedule ends 2027-01-27: meetings after that date inside the next 90 days are not listed. (fixture)"];
       OUTLOOK_ST.applied.calendar = true;
@@ -1546,7 +1552,7 @@ const INS = { applied: null };
 function insiderFixture(kind) {
   return async (ctx) => {
     INS.applied = false;
-    await ctx.route((u) => u.pathname === "/api/insiders", async (route) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/insiders", async (route) => {
       if (kind === "failed") { INS.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "insider filings read failed (fixture)" }) }); }
       const r = await route.fetch();
       let d = null;
@@ -2241,14 +2247,10 @@ const READ_STATES = ["sample", "before", "rereading", "locked", "moved", "chain_
 const readRows = {};
 async function openingCard(vp, state) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  let fx = null;
-  if (state !== "sample") await ctx.route((u) => u.pathname === "/api/models/opening-read" && !u.searchParams.has("demoState"), async (route) => {
-    const r = await route.fetch({ url: `${base}/api/models/opening-read?demoState=${state}` });
-    const body = await r.text();
-    try { fx = JSON.parse(body); } catch { fx = null; }
-    await route.fulfill({ status: r.status(), contentType: "application/json", body });
-  });
+  if (state !== "sample") await guardRoute(ctx, (u) => u.pathname === "/api/models/opening-read" && !u.searchParams.has("demoState"), (route) => passOn(route, `${base}/api/models/opening-read?demoState=${state}`));
   const p = await ctx.newPage();
+  let fxRead = null; // the fixed example the card was given, read from the page's own reply
+  if (state !== "sample") p.on("response", (r) => { if (new URL(r.url()).pathname === "/api/models/opening-read") fxRead = r.json().catch(() => null); });
   await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   await gotoTab(p, "models");
@@ -2290,6 +2292,7 @@ async function openingCard(vp, state) {
       copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-models"]'); return el ? { text: el.getAttribute("data-ai-copied"), path: el.getAttribute("data-ai-path") } : null; }).catch(() => null);
     }
   }
+  const fx = await fxRead;
   await ctx.close();
   return { ...m, words: wordCount(m.text), tokens: tokenCount(m.text), fx, copy };
 }
@@ -2328,11 +2331,6 @@ if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.str
 const ROOM_CARDS = [["opening", "models-opening-read"], ["plan:daily", "models-game-plan"], ["score:daily", "models-plan-scorecard"]];
 const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
 const ROOM_PX = 4, ROOM_SHIFT = 0.02;
-// A card's read is passed on by the browser itself, with the fixed state asked for. It used to be read by route.fetch
-// (Node's connection pool), which now and then reused a connection the sample server was just closing (idle for about
-// 6 s): "read ECONNRESET", swallowed, so the page's request was never answered and the card read "loading" until the
-// 45 s wait ran out (December 27, 2026). A browser asks again on a new connection when a reused one is reset.
-const passOn = (route, url) => route.continue({ url });
 async function roomKept(width) {
   const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
   let forced = null, gate = Promise.resolve();
@@ -2598,15 +2596,13 @@ Dealers are short this week. Hedging flows can speed up moves both ways, so resp
 const planRows = {};
 async function planPage(vp, { view, planState = null, sample = false }) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  if (planState) await ctx.route((u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
+  if (planState) await guardRoute(ctx, (u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
     const v = new URL(request.url()).searchParams.get("view") || view;
-    const r = await route.fetch({ url: `${base}/api/models/game-plan?view=${v}&demoState=${planState}` });
-    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+    await passOn(route, `${base}/api/models/game-plan?view=${v}&demoState=${planState}`);
   });
-  if (sample) await ctx.route((u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
+  if (sample) await guardRoute(ctx, (u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
     const v = new URL(request.url()).searchParams.get("view") || view;
-    const r = await route.fetch({ url: `${base}/api/models/plan-scorecard?view=${v}&demoState=sample` });
-    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+    await passOn(route, `${base}/api/models/plan-scorecard?view=${v}&demoState=sample`);
   });
   const p = await ctx.newPage();
   await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
