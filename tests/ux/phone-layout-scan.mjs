@@ -206,6 +206,7 @@
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
@@ -2331,19 +2332,36 @@ if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.str
 const ROOM_CARDS = [["opening", "models-opening-read"], ["plan:daily", "models-game-plan"], ["score:daily", "models-plan-scorecard"]];
 const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
 const ROOM_PX = 4, ROOM_SHIFT = 0.02;
+// A card's read is passed on by the browser itself, with the fixed state asked for. It used to be read by route.fetch
+// (Node's connection pool), which now and then reused a connection the sample server was just closing (idle for about
+// 6 s): "read ECONNRESET", swallowed, so the page's request was never answered and the card read "loading" until the
+// 45 s wait ran out (December 27, 2026). A browser asks again on a new connection when a reused one is reset.
+const passOn = (route, url) => route.continue({ url });
 async function roomKept(width) {
   const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
   let forced = null, gate = Promise.resolve();
-  await ctx.route((u) => /^\/api\/models\/(opening-read|game-plan|plan-scorecard)$/.test(u.pathname), async (route) => {
+  const isCardRead = (u) => /^\/api\/models\/(opening-read|game-plan|plan-scorecard)$/.test(u.pathname);
+  // The last read of each card, for a wait that runs out: when it was asked, and how it ended.
+  const reads = new Map(), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1);
+  const ended = (q, how) => { const x = reads.get(new URL(q.url()).pathname); if (x && x.q === q) x.how = `${how} at ${sec()} s`; };
+  await ctx.route(isCardRead, async (route) => {
     const u = new URL(route.request().url()), f = forced;
     if (f) u.searchParams.set("demoState", u.pathname.endsWith("opening-read") ? f.opening : u.pathname.endsWith("game-plan") ? f.plan : "sample");
     await gate;
-    try { const r = await route.fetch({ url: u.href }); await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() }); } catch { /* the page moved on */ }
+    try { await passOn(route, u.href); } catch (e) { ended(route.request(), `not passed on (${String((e && e.message) || e).split("\n")[0]})`); }
   });
   const p = await ctx.newPage();
+  p.on("request", (q) => { const u = new URL(q.url()); if (isCardRead(u)) reads.set(u.pathname, { q, at: sec(), how: "not answered" }); });
+  p.on("response", (q) => ended(q.request(), `status ${q.status()}, body not finished`));
+  p.on("requestfinished", (q) => { void q.response().then((x) => ended(q, `answered ${x?.status()}`)).catch(() => {}); });
+  p.on("requestfailed", (q) => ended(q, `failed (${q.failure()?.errorText})`));
   await p.addInitScript(() => { window.__roomShift = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__roomShift.push([e.startTime, e.value]); }).observe({ type: "layout-shift", buffered: true }); } catch {} });
   const read = () => p.evaluate((cards) => cards.map(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c ? { h: Math.round(c.getBoundingClientRect().height * 10) / 10, state: c.getAttribute("data-state"), shape: c.getAttribute("data-shape") } : null; }), ROOM_CARDS);
-  const settled = (loading) => p.waitForFunction(([cards, want]) => cards.every(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c && (c.getAttribute("data-state") === "loading") === want; }), [ROOM_CARDS, loading], { timeout: 45000 });
+  const settled = (loading) => p.waitForFunction(([cards, want]) => cards.every(([, id]) => { const c = document.querySelector(`[data-testid="${id}"]`); return c && (c.getAttribute("data-state") === "loading") === want; }), [ROOM_CARDS, loading], { timeout: 45000 }).catch(async (e) => {
+    const cards = await read().catch(() => null);
+    const tab = await p.evaluate(() => document.querySelector('[role="tabpanel"][data-state="active"]')?.id.split("-").pop() ?? "none").catch(() => "not read");
+    throw new Error(`waited for every card ${loading ? "loading" : "drawn"} (${forced ? `opening ${forced.opening}, plan ${forced.plan}` : "first opening"}): ${ROOM_CARDS.map(([, id], i) => `${id} ${cards ? cards[i]?.state ?? "absent" : "not read"}`).join(", ")}; last reads: ${[...reads].map(([k, x]) => `${k} asked at ${x.at} s, ${x.how}`).join("; ") || "none"}; now ${sec()} s, tab ${tab}, ${p.url()}; ${String((e && e.message) || e).split("\n")[0]}`);
+  });
   const open = async () => {
     await p.goto(`${base}/#/`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
     await p.reload({ waitUntil: "load", timeout: 60000 }).catch(() => {});
@@ -2376,6 +2394,53 @@ async function roomKept(width) {
   } finally { await ctx.close(); }
   return out;
 }
+// The reads above over a server that resets every connection the second time it is used, as one closing an idle connection
+// does: each must still be answered, with the fixed state asked for.
+if (PARTS.has("D")) try {
+  let resets = 0;
+  const srv = createServer((q, s) => {
+    if (!q.url.startsWith("/api/")) { s.setHeader("content-type", "text/html"); return s.end("<p>reads</p>"); }
+    if (q.socket.usedOnce) { resets++; return q.socket.resetAndDestroy(); }
+    q.socket.usedOnce = true;
+    return s.end(q.url);
+  });
+  await new Promise((done) => srv.listen(0, "127.0.0.1", done));
+  const ctx = await b.newContext();
+  try {
+    await ctx.route((u) => u.pathname === "/api/read", async (route) => { const u = new URL(route.request().url()); u.searchParams.set("demoState", "ok"); try { await passOn(route, u.href); } catch { /* counted as never answered */ } });
+    const p = await ctx.newPage();
+    await p.goto(`http://127.0.0.1:${srv.address().port}/`);
+    const got = [];
+    for (let i = 0; i < 6; i++) got.push(await p.evaluate((n) => Promise.race([fetch(`/api/read?n=${n}`).then((x) => x.text(), (e) => `failed: ${e.message}`), new Promise((x) => setTimeout(() => x("never answered"), 5000))]), i));
+    const ok = resets > 0 && got.every((x, i) => x === `/api/read?n=${i}&demoState=ok`);
+    console.log(`${ok ? "PASS" : "FAIL"} models card reads over reset connections: ${got.filter((x) => x.startsWith("/api/read")).length} of ${got.length} answered, ${resets} connections reset${ok ? "" : ` (${got.join(", ")})`}`);
+    if (!ok) failed = true;
+  } finally { await ctx.close(); srv.closeAllConnections(); srv.close(); }
+} catch (e) { failed = true; console.log("FAIL models card reads over reset connections: " + String((e && e.message) || e).split("\n")[0]); }
+
+// A reply that never comes: the opening re-read says "not read" with the reason once its 25 s are up, then asks again by
+// itself (client/src/components/models/modelsReads.ts) and draws when the answer comes.
+if (PARTS.has("D")) try {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    let asked = 0;
+    await ctx.route((u) => u.pathname === "/api/models/opening-read", async (route) => { if (++asked > 1) await route.continue().catch(() => {}); });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 });
+    await gotoTab(p, "models");
+    const card = p.locator('[data-testid="models-opening-read"]').first();
+    await card.waitFor({ timeout: 60000 });
+    const first = await card.getAttribute("data-state");
+    await p.locator('[data-testid="models-opening-read"][data-state="unavailable"]').waitFor({ timeout: 35000 }).catch(() => {});
+    const words = ((await card.textContent()) || "").replace(/\s+/g, " ").trim(), state = await card.getAttribute("data-state");
+    if (state === "unavailable") await p.locator('[data-testid="models-opening-read"]:not([data-state="unavailable"]):not([data-state="loading"])').waitFor({ timeout: 45000 }).catch(() => {});
+    const last = await card.getAttribute("data-state");
+    const ok = first === "loading" && state === "unavailable" && /not read: no answer in 25 seconds/.test(words) && asked >= 2 && !["loading", "unavailable"].includes(last);
+    console.log(`${ok ? "PASS" : "FAIL"} models opening re-read with no answer at 390px: ${first}, then ${state} ("${words.slice(0, 120)}"), then ${last}; asked ${asked} times`);
+    if (!ok) failed = true;
+  } finally { await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {}); await ctx.close(); }
+} catch (e) { failed = true; console.log("FAIL models opening re-read with no answer at 390px: " + String((e && e.message) || e).split("\n")[0]); }
+
 if (PARTS.has("D")) for (const width of [390, 820, 1280]) {
   try {
     for (const r of await roomKept(width)) {
