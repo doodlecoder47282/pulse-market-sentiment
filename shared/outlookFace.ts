@@ -187,7 +187,7 @@ export function outlookRangeInput(chart: OutlookChart, spot: number, candles: re
     const set = levelSetOf(l.source)!;
     return {
       name: visibleLevelName(l.short), shortName: shortTagName(l.short), price: l.price, tone: l.side,
-      untilIso: set === "oi" ? untilOf(l) : set === "options" ? today : null,
+      untilIso: set === "oi" ? untilOf(l) : set === "options" ? untilOf(l) ?? today : null,
       acrossPast: set === "bars",
     };
   });

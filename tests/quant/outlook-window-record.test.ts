@@ -7,6 +7,7 @@ import {
   ASIDE_UNTIL_MIN, LOOK_AFTER_BUSY_MS, LOOK_EVERY_MS, MAP_WAIT_UNTIL_MIN, NO_WEEKS, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, nextLookMs, saveDue, settledBars, standsAside, weekLine, weekOf, weekRowsFrom,
   type DayBar, type WeekRecord,
 } from "../../shared/outlookWindowRecord";
+const EXPIRED_THAT_DAY = "its options expired on the save day, and a daily bar cannot say whether that day's high or low came after the save";
 import { collarLevels, expirySummary } from "../../shared/outlook";
 import { sessionCloseMs } from "../../shared/exchangeCalendar";
 
@@ -85,17 +86,17 @@ test("a level is reached on the first later session whose low-to-high holds it; 
   assert.deepEqual(levelSessions("2026-12-14"), ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]);
   assert.deepEqual(levelSessions("2026-12-18"), [], "saved on the week's last session: nothing left to grade on");
   assert.deepEqual(levelSessions("2026-12-22"), ["2026-12-23", "2026-12-24"], "Christmas week ends on Thursday");
-  assert.equal(gradeLevel({ value: 7352, side: "above" }, "2026-12-14", week.slice(0, 4)), null, "not graded until the week's last session has settled");
-  assert.deepEqual(gradeLevel({ value: 7352, side: "above" }, "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-16" }, "Monday's 7,400 high is the save day's and does not count");
-  assert.deepEqual(gradeLevel({ value: 7250, side: "below" }, "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-17" });
-  assert.deepEqual(gradeLevel({ value: 7500, side: "above" }, "2026-12-14", week), { outcome: "not reached", reachedDay: null });
-  assert.deepEqual(gradeLevel({ value: 7340, side: "at" }, "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "at the price when saved" });
-  assert.deepEqual(gradeLevel({ value: 7352, side: "above" }, "2026-12-18", week), { outcome: "not graded", reachedDay: null, why: "no session left in the week" });
+  assert.equal(gradeLevel({ value: 7352, side: "above", set: "past bars" }, "2026-12-14", week.slice(0, 4)), null, "not graded until the week's last session has settled");
+  assert.deepEqual(gradeLevel({ value: 7352, side: "above", set: "past bars" }, "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-16" }, "Monday's 7,400 high is the save day's and does not count");
+  assert.deepEqual(gradeLevel({ value: 7250, side: "below", set: "past bars" }, "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-17" });
+  assert.deepEqual(gradeLevel({ value: 7500, side: "above", set: "past bars" }, "2026-12-14", week), { outcome: "not reached", reachedDay: null });
+  assert.deepEqual(gradeLevel({ value: 7340, side: "at", set: "past bars" }, "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "at the price when saved" });
+  assert.deepEqual(gradeLevel({ value: 7352, side: "above", set: "past bars" }, "2026-12-18", week), { outcome: "not graded", reachedDay: null, why: "no session left in the week" });
   // A level the index gapped over between two sessions was passed through: reached on the day of the gap.
   const gap = [bar("2026-12-14", 7290, 7320, 7300), bar("2026-12-15", 7380, 7420, 7400), bar("2026-12-16", 7390, 7410, 7400), bar("2026-12-17", 7390, 7410, 7400), bar("2026-12-18", 7150, 7200, 7180)];
-  assert.deepEqual(gradeLevel({ value: 7350, side: "above" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-15" }, "gapped up over 7,350 from Monday's 7,300 close");
-  assert.deepEqual(gradeLevel({ value: 7250, side: "below" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-18" }, "gapped down over 7,250 on Friday");
-  assert.deepEqual(gradeLevel({ value: 7450, side: "above" }, "2026-12-14", gap), { outcome: "not reached", reachedDay: null });
+  assert.deepEqual(gradeLevel({ value: 7350, side: "above", set: "past bars" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-15" }, "gapped up over 7,350 from Monday's 7,300 close");
+  assert.deepEqual(gradeLevel({ value: 7250, side: "below", set: "past bars" }, "2026-12-14", gap), { outcome: "reached", reachedDay: "2026-12-18" }, "gapped down over 7,250 on Friday");
+  assert.deepEqual(gradeLevel({ value: 7450, side: "above", set: "past bars" }, "2026-12-14", gap), { outcome: "not reached", reachedDay: null });
   assert.match(RECORD_RULE, /a level gapped over between two sessions counts as reached that day/);
   assert.match(RECORD_RULE, /waits for the option map until 10:30 AM ET/);
 });
@@ -124,7 +125,7 @@ test("the record shown: counts with their n, full dates with the weekday, never 
   assert.equal(line, "Week of Dec 14, 2026 (saved Mon, Dec 14, 2026, SPX 7,330): range to Dec 18, 2026 7,215 to 7,445: close 7,301, inside, 86 points from the nearer edge; high 7,392 on Tue, Dec 15, 2026, low 7,240 on Wed, Dec 16, 2026. range to Jan 15, 2027 7,000 to 7,660: not graded yet. Reached: prior-day high 7,352 on Wed, Dec 16, 2026. Not reached: ceiling above 7,500. Not graded: pin level 7,330 (at the price when saved).");
   const open: WeekRecord = { ...WEEK, save: { ...WEEK.save, week: "2026-12-21", day: "2026-12-21" }, windows: [{ ...WEEK.windows[0], grade: { close: 7460, high: 7470, highDay: "2026-12-23", low: 7300, lowDay: "2026-12-22" } }], levels: [{ ...WEEK.levels[0], grade: null }] };
   const v = outlookRecordView([WEEK, open]);
-  assert.equal(v.header, "2 weeks saved (n=2). Ranges: the close landed inside 1 of 2 graded (n=2). Levels: 1 of 2 graded were reached (n=2).");
+  assert.equal(v.header, "2 weeks saved (n=2). Ranges: the close landed inside 1 of 2 graded (n=2). Levels: 1 of 2 graded were reached (n=2); 1 not graded, left out of the count.");
   assert.match(v.lines[0], /^Week of Dec 21, 2026/, "newest first");
   assert.match(v.lines[0], /outside by 15 points/);
   assert.match(v.lines[0], /1 level not graded yet\./);
@@ -189,7 +190,7 @@ test("a level that expires is graded only up to its expiry; none left after the 
   // Saved Monday, Dec 14. The index touches 7,250 only on Thursday, Dec 17.
   const week = [bar("2026-12-14", 7290, 7350, 7340), bar("2026-12-15", 7300, 7349, 7345), bar("2026-12-16", 7310, 7353, 7350), bar("2026-12-17", 7245, 7360, 7290), bar("2026-12-18", 7280, 7330, 7301)];
   const pain = (expiry: string | null) => ({ value: 7250, side: "below" as const, set: "open interest", expiry });
-  assert.deepEqual(gradeLevel(pain("2026-12-14"), "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "it expired on the save day" }, "not reached on Dec 17: the level was gone by then");
+  assert.deepEqual(gradeLevel(pain("2026-12-14"), "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: EXPIRED_THAT_DAY }, "not reached on Dec 17: the level was gone by then");
   assert.deepEqual(gradeLevel(pain("2026-12-16"), "2026-12-14", week), { outcome: "not reached", reachedDay: null }, "through Wednesday's expiry only");
   assert.deepEqual(gradeLevel(pain("2026-12-17"), "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-17" }, "the expiry's own session counts");
   assert.deepEqual(gradeLevel(pain("2027-01-15"), "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-17" }, "a later expiry is graded to the week's end");
@@ -202,23 +203,23 @@ test("a level that expires is graded only up to its expiry; none left after the 
   assert.deepEqual(rows.levels.filter((l) => l.expiry).map((l) => [l.name, l.expiry]), [["collar short call", "2026-12-16"], ["max pain, Dec 14 expiry", "2026-12-14"], ["max pain, Jan 15 expiry", "2027-01-15"]]);
   // The record line gives the expiry in full and says why a level is not graded.
   const rec = (l: any, grade: any): WeekRecord => ({ ...WEEK, windows: [], levels: [{ week: "2026-12-14", name: "max pain, Dec 14 expiry", value: 7250, ...l, grade }] });
-  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", week))), /Not graded: max pain, Dec 14, 2026 expiry 7,250 \(it expired on the save day\)\./);
+  assert.match(weekLine(rec(pain("2026-12-14"), gradeLevel(pain("2026-12-14"), "2026-12-14", week))), /Not graded: max pain, Dec 14, 2026 expiry 7,250 \(its options expired on the save day, and a daily bar cannot say whether that day's high or low came after the save\)\./);
 });
 
 test("a level the index closed at or beyond on the save day is reached that day; that day's high and low stay out", () => {
   // Above: Monday closes over 7,352 and never comes back to it.
   const up = [bar("2026-12-14", 7330, 7380, 7370), bar("2026-12-15", 7375, 7400, 7390), bar("2026-12-16", 7380, 7410, 7400), bar("2026-12-17", 7390, 7420, 7410), bar("2026-12-18", 7400, 7430, 7420)];
-  assert.deepEqual(gradeLevel({ value: 7352, side: "above" }, "2026-12-14", up), { outcome: "reached", reachedDay: "2026-12-14" });
-  assert.deepEqual(gradeLevel({ value: 7370, side: "above" }, "2026-12-14", up), { outcome: "reached", reachedDay: "2026-12-14" }, "at the close exactly");
+  assert.deepEqual(gradeLevel({ value: 7352, side: "above", set: "past bars" }, "2026-12-14", up), { outcome: "reached", reachedDay: "2026-12-14" });
+  assert.deepEqual(gradeLevel({ value: 7370, side: "above", set: "past bars" }, "2026-12-14", up), { outcome: "reached", reachedDay: "2026-12-14" }, "at the close exactly");
   const down = up.map((b) => bar(b.date, 14660 - b.high, 14660 - b.low, 14660 - b.close));
-  assert.deepEqual(gradeLevel({ value: 7308, side: "below" }, "2026-12-14", down), { outcome: "reached", reachedDay: "2026-12-14" });
+  assert.deepEqual(gradeLevel({ value: 7308, side: "below", set: "past bars" }, "2026-12-14", down), { outcome: "reached", reachedDay: "2026-12-14" });
   // Monday's high alone (7,380) proves nothing: it may have come before the save.
   const wick = [bar("2026-12-14", 7300, 7380, 7320), ...["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"].map((d) => bar(d, 7300, 7340, 7320))];
-  assert.deepEqual(gradeLevel({ value: 7375, side: "above" }, "2026-12-14", wick), { outcome: "not reached", reachedDay: null });
+  assert.deepEqual(gradeLevel({ value: 7375, side: "above", set: "past bars" }, "2026-12-14", wick), { outcome: "not reached", reachedDay: null });
   // Saved on the week's last session, or on the level's expiry: the close still settles it when it is at or beyond.
-  assert.deepEqual(gradeLevel({ value: 7415, side: "above" }, "2026-12-18", up), { outcome: "reached", reachedDay: "2026-12-18" });
+  assert.deepEqual(gradeLevel({ value: 7415, side: "above", set: "past bars" }, "2026-12-18", up), { outcome: "reached", reachedDay: "2026-12-18" });
   assert.deepEqual(gradeLevel({ value: 7352, side: "above", set: "open interest", expiry: "2026-12-14" }, "2026-12-14", up), { outcome: "reached", reachedDay: "2026-12-14" });
-  assert.equal(gradeLevel({ value: 7352, side: "above" }, "2026-12-14", up.slice(1)), null, "without the save day's bar there is no grade yet");
+  assert.equal(gradeLevel({ value: 7352, side: "above", set: "past bars" }, "2026-12-14", up.slice(1)), null, "without the save day's bar there is no grade yet");
   assert.match(RECORD_RULE, /at or beyond it on the save day counts as reached that day/);
   assert.match(RECORD_RULE, /save day's high and low are left out/);
 });
@@ -240,4 +241,54 @@ test("the store: the expiry and the reason are saved and read back, and a table 
   assert.deepEqual([row.name, row.value, row.expiry, row.why], ["max pain, Dec 14 expiry", 7250, null, null], "the old row is kept, twice over");
   db.prepare("INSERT OR IGNORE INTO outlook_week_levels (week, name, level_set, value, side, expiry) VALUES (?, ?, ?, ?, ?, ?)").run("2026-12-21", "max pain, Dec 21 expiry", "open interest", 7300, "below", "2026-12-21");
   assert.equal((db.prepare("SELECT expiry FROM outlook_week_levels WHERE week = '2026-12-21'").get() as any).expiry, "2026-12-21");
+});
+
+// Coordinator's decision, 2026-12-27: a level is graded no further than the last expiry it was worked out from.
+test("a level of a same-day option map: reached on the save day's close, else not graded with the reason, never not reached", () => {
+  // Monday touches 7,380 and closes 7,340; the ceiling at 7,360 is passed on Tuesday, when Monday's map is gone.
+  const week = [bar("2026-12-14", 7290, 7380, 7340), bar("2026-12-15", 7345, 7390, 7385), bar("2026-12-16", 7380, 7410, 7400), bar("2026-12-17", 7390, 7420, 7410), bar("2026-12-18", 7400, 7430, 7420)];
+  const map = (value: number, side: "above" | "below", expiry: string | null) => ({ value, side, set: "option map", expiry });
+  assert.deepEqual(gradeLevel(map(7360, "above", "2026-12-14"), "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: EXPIRED_THAT_DAY }, "not Tuesday's: the map had expired");
+  assert.deepEqual(gradeLevel(map(7335, "above", "2026-12-14"), "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-14" }, "Monday closed over it");
+  assert.deepEqual(gradeLevel(map(7345, "below", "2026-12-14"), "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-14" });
+  for (let v = 7000; v <= 7700; v += 5) for (const side of ["above", "below"] as const) assert.notEqual(gradeLevel(map(v, side, "2026-12-14"), "2026-12-14", week)!.outcome, "not reached", "missing evidence is never not reached");
+  // A set that runs longer: through its own last expiry, capped at the week's end.
+  assert.deepEqual(gradeLevel(map(7395, "above", "2026-12-15"), "2026-12-14", week), { outcome: "not reached", reachedDay: null });
+  assert.deepEqual(gradeLevel(map(7395, "above", "2026-12-18"), "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-16" });
+  assert.deepEqual(gradeLevel(map(7500, "above", "2027-01-15"), "2026-12-14", week), { outcome: "not reached", reachedDay: null }, "capped at the week's end");
+  // What is not known is not graded, with the reason, even where the price was plainly passed.
+  assert.deepEqual(gradeLevel(map(7360, "above", null), "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "its expiry was not saved" });
+  assert.deepEqual(gradeLevel({ value: 7360, side: "above", set: "collar", expiry: null }, "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "its expiry was not saved" });
+  assert.deepEqual(gradeLevel({ value: 7360, side: "above", set: "something else", expiry: null }, "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "its set is not known" });
+  assert.deepEqual(gradeLevel(map(7335, "above", "2026-12-11"), "2026-12-14", week), { outcome: "not graded", reachedDay: null, why: "it had expired before the save" });
+  // A level from past bars has no expiry and is graded through the week.
+  assert.deepEqual(gradeLevel({ value: 7360, side: "above", set: "past bars", expiry: null }, "2026-12-14", week), { outcome: "reached", reachedDay: "2026-12-15" });
+});
+
+test("the option map's expiry comes from the map, through the board, to the saved row; an unknown one stays unknown", () => {
+  const c = (side: "call" | "put") => ({ expiry: "2027-01-15", dte: 32, tYears: 32 / 365, side, strike: 7100, oi: 500, iv: 0.2 });
+  const audit = { audit: { expiries: expirySummary([c("call"), c("put")], 7330) } };
+  const board = (extra: object) => ({ tickers: [{ symbol: "$SPX", price: 7330, quoteState: "ok", levels: [{ key: "wallAbove", price: 7400, label: "wall above 7,400" }, { key: "pdl+magnetBelow", price: 7290, label: "prior-day low 7,290 + magnet below 7,290" }] }], cases: { symbol: "$SPX", levelsWithoutOptions: [{ key: "pdh", price: 7352, label: "prior-day high 7,352" }], optionsState: "ok", ...extra } });
+  const saved = (extra: object) => Object.fromEntries(weekRowsFrom(audit, board(extra), et("2026-12-14", 9, 36))!.levels.map((l) => [l.name, l.expiry]));
+  assert.deepEqual(saved({ optionsExpiry: "2026-12-14" }), { "ceiling above": "2026-12-14", "prior-day high": null, "floor below": "2026-12-14", "max pain, Jan 15 expiry": "2027-01-15" });
+  assert.equal(saved({ optionsExpiry: "2026-12-16" })["ceiling above"], "2026-12-16", "the map's own expiry, not the save day's date");
+  assert.equal(saved({})["ceiling above"], null);
+  assert.equal(saved({ optionsExpiry: "today" })["ceiling above"], null);
+  const desk = read("server/deskBoard.ts");
+  assert.match(desk, /expiry: map\.expiry \?\? null/);
+  assert.match(desk, /optionsExpiry: opt\.expiry \?\? null/);
+});
+
+test("the rule is said in RECORD_RULE and in the Details before any week is saved, and ungraded levels stay out of the count", () => {
+  assert.match(RECORD_RULE, /no further than the last expiry it was worked out from/);
+  assert.match(RECORD_RULE, /same-day options/);
+  assert.match(RECORD_RULE, /left out of the count/);
+  assert.equal(outlookRecordView([]).rule, RECORD_RULE);
+  const o = read("client/src/components/outlook/OutlookCards.tsx");
+  assert.doesNotMatch(o, /weekRecordView\.weeks > 0/, "the rule does not wait for a first week");
+  const lv = (outcome: "reached" | "not reached" | "not graded") => ({ week: "2026-12-14", name: "ceiling above", set: "option map", value: 7400, side: "above" as const, expiry: "2026-12-14", grade: { outcome, reachedDay: outcome === "reached" ? "2026-12-14" : null, ...(outcome === "not graded" ? { why: EXPIRED_THAT_DAY } : {}) } });
+  const v = outlookRecordView([{ ...WEEK, windows: [], levels: [lv("reached"), lv("not graded"), lv("not graded"), lv("not reached")] }]);
+  assert.match(v.header, /Levels: 1 of 2 graded were reached \(n=2\); 2 not graded, left out of the count\.$/);
+  const none = outlookRecordView([{ ...WEEK, windows: [], levels: [lv("not graded")] }]);
+  assert.match(none.header, /Levels: none graded yet \(n=0\); 1 not graded, left out of the count\.$/);
 });

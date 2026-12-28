@@ -41,7 +41,7 @@ interface AuditResp {
 interface BoardResp {
   asOf?: number; forSession?: string; sessionOpen?: boolean;
   tickers?: Array<{ symbol: string; price: number | null; quoteState: string; quoteReason: string | null; levels?: BoardLine[]; levelsState?: string; levelsReason?: string | null }>;
-  cases?: { symbol: string; levelsWithoutOptions?: BoardLine[]; optionsState?: string; optionsReason?: string | null } | null;
+  cases?: { symbol: string; levelsWithoutOptions?: BoardLine[]; optionsState?: string; optionsReason?: string | null; optionsExpiry?: string | null } | null;
 }
 interface CalResp { events?: Array<{ date: string; type: string; label: string }>; warnings?: string[] }
 interface CollarResp { current?: CollarIn }
@@ -116,7 +116,7 @@ function useOutlookCompute(active: boolean) {
   // Bar levels from the board's list merged without option landmarks; option-map levels only while the board says its map is current.
   const cases = board.data?.cases && board.data.cases.symbol === SYMBOL ? board.data.cases : null;
   const fromBoard = useMemo(
-    () => (spx ? boardOutlookLevels({ all: spx.levels, withoutOptions: cases?.levelsWithoutOptions ?? null, optionsState: cases?.optionsState ?? null, optionsReason: cases?.optionsReason ?? null }) : { levels: [], optionsNote: null }),
+    () => (spx ? boardOutlookLevels({ all: spx.levels, withoutOptions: cases?.levelsWithoutOptions ?? null, optionsState: cases?.optionsState ?? null, optionsReason: cases?.optionsReason ?? null, optionsExpiry: cases?.optionsExpiry ?? null }) : { levels: [], optionsNote: null }),
     [spx, cases],
   );
   const levels = useMemo(() => rankLevels(outlookLevelInputs(fromBoard.levels, expiries, today, col.levels), spot), [fromBoard, expiries, col, spot, today]);

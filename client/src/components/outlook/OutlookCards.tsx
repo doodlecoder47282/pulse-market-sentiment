@@ -283,7 +283,7 @@ function WindowsCard() {
   // The face, within the card's budget in every state: its one line says the ranges are implied volatility only (R-O5).
   const face = windowsFace(shownWindows, eventsChip);
   // The week-by-week record (R-O4), behind Details (R-X3): counts with n, or "not read" with the reason.
-  const recordLines = [`Record, week by week: ${weekRecordHeader}`, ...(weekRecordView?.lines ?? []), ...(weekRecordView && weekRecordView.weeks > 0 ? [weekRecordView.rule] : [])];
+  const recordLines = [`Record, week by week: ${weekRecordHeader}`, ...(weekRecordView?.lines ?? []), ...(weekRecordView ? [weekRecordView.rule] : [])];
   return (
     <div className={CARD} data-testid="outlook-windows" data-card="outlook-windows">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -335,7 +335,7 @@ function WindowsCard() {
           <div className="mb-1 text-[11px] font-mono font-bold uppercase tracking-widest text-foreground">Record, week by week</div>
           <p className="text-xs text-foreground" data-testid="outlook-week-record-header">{weekRecordHeader}</p>
           {(weekRecordView?.lines ?? []).map((ln) => <p key={ln} className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{ln}</p>)}
-          {weekRecordView && weekRecordView.weeks > 0 && <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{weekRecordView.rule}</p>}
+          {weekRecordView && <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{weekRecordView.rule}</p>}
         </div>
       </CardDetails>
     </div>

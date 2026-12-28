@@ -80,7 +80,7 @@ export interface OutlookLevelIn {
   price: number; label: string; source: string;
   /** The level board's keys for the names in `label`, in the same order ("pdh", "pp", "wallAbove"); the records are counted by them. */
   keys?: string[];
-  /** The date the level belongs to (max pain of an expiry: that expiry). */
+  /** The last expiry the level was worked out from (max pain: that expiry; the option map: the map's; the collar: its roll); null for a level from past bars. */
   untilIso?: string | null;
 }
 export interface OutlookLevel extends OutlookLevelIn {
@@ -300,6 +300,9 @@ export function outlookChart(today: string, spot: number | null | undefined, exp
   };
 }
 
+/** An ISO date, or null for anything else: an expiry that cannot be read is unknown, never guessed. */
+const isoDate = (d: string | null | undefined): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(d ?? "") ? d! : null);
+
 /** The collar as the terminal holds it: live strikes, or the reason there are none to show. */
 export interface CollarIn { quarter?: string; rollDate?: string; longPut?: number; shortPut?: number; shortCall?: number; verification?: string; expired?: boolean; staleNote?: string | null }
 /**
@@ -339,7 +342,7 @@ export function collarLevels(c: CollarIn | null | undefined): { levels: OutlookL
   if (c.expired) return { levels: [], note: `the strikes on file expired at the ${c.rollDate ?? "last"} roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.` };
   const src = `JPM collar to ${c.rollDate ?? "its roll"}${c.verification && c.verification !== "verified" ? ` (${c.verification})` : ""}`;
   // The strikes stand until the roll: the picture and the weekly record both need the date.
-  const roll = /^\d{4}-\d{2}-\d{2}$/.test(c.rollDate ?? "") ? c.rollDate! : null;
+  const roll = isoDate(c.rollDate);
   const out: OutlookLevelIn[] = [];
   if (finite(c.shortCall)) out.push({ price: c.shortCall, label: "collar short call", source: src, untilIso: roll });
   if (finite(c.longPut)) out.push({ price: c.longPut, label: "collar long put", source: src, untilIso: roll });
@@ -357,6 +360,8 @@ export interface BoardLevelsIn {
   /** The option map's own state on the board: "ok", "stale" or "unavailable". */
   optionsState?: string | null;
   optionsReason?: string | null;
+  /** The expiry the option map was worked out from, as the board sends it (ISO date): its levels stand no longer than that. */
+  optionsExpiry?: string | null;
 }
 /** Keys of the option-map landmarks on the board (shared/protocols.ts OPTION_LEVEL_KEYS). */
 export const LANDMARK_KEYS = ["pin", "wallAbove", "magnetBelow", "flip", "straddleHigh", "straddleLow"];
@@ -379,7 +384,7 @@ export function boardOutlookLevels(i: BoardLevelsIn): { levels: OutlookLevelIn[]
   if (i.optionsState !== "ok") {
     return { levels: out, optionsNote: `Option-map levels (walls, pin, flip, straddle range) are left out: the board's option map is ${i.optionsState ?? "not current"}${i.optionsReason ? ` (${i.optionsReason})` : ""}.` };
   }
-  for (const l of withLandmark) out.push({ price: l.price, label: l.label, source: keysOf(l).every(isLandmark) ? "option map" : "option map, joined with board levels within a few points", keys: keysOf(l) });
+  for (const l of withLandmark) out.push({ price: l.price, label: l.label, source: keysOf(l).every(isLandmark) ? "option map" : "option map, joined with board levels within a few points", keys: keysOf(l), untilIso: isoDate(i.optionsExpiry) });
   return { levels: out, optionsNote: null };
 }
 
