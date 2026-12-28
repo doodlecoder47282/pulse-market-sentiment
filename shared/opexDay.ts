@@ -24,6 +24,21 @@ export function monthlyExpirationDay(iso: string, open: (d: string) => boolean =
   return d;
 }
 
+/**
+ * The monthly VIX expiration in `iso`'s month: the Wednesday 30 days before the next month's third Friday. When that
+ * Wednesday or that Friday is an exchange holiday, the business day before the Wednesday. Cboe's rule:
+ * https://www.cboe.com/tradable_products/vix/vix_options/specifications (read December 27, 2026). Checked on
+ * Tuesday, May 19, 2026 (Cboe notice 59779) and Tuesday, May 18, 2027 (Cboe's August 2026 futures expirations file).
+ */
+export function vixExpirationDay(iso: string, open: (d: string) => boolean = isTradingDay): string {
+  const friday = thirdFriday(shift(`${iso.slice(0, 8)}01`, 32));
+  let d = shift(friday, -30);
+  if (open(d) && open(friday)) return d;
+  d = shift(d, -1);
+  for (let i = 0; i < 5 && !open(d); i++) d = shift(d, -1);
+  return d;
+}
+
 export const isMonthlyExpirationDay = (iso: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(iso) && monthlyExpirationDay(iso) === iso;
 
 export interface ExpiryPick { label: string; date: string; tag?: string }

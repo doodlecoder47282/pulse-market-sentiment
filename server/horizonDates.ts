@@ -6,7 +6,7 @@
 
 import { etDate, weekLastTradingDay } from "../shared/exchangeCalendar";
 import { planSession } from "../shared/gamePlan";
-import { monthlyTargetAt } from "../shared/monthlyRoll";
+import { monthlyExpiryIso, monthlyTargetAt } from "../shared/monthlyRoll";
 
 export type HorizonKey = "daily" | "weekly" | "monthly" | "quarterly";
 
@@ -88,27 +88,19 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
 
   // quarterly — target 3rd Friday three months out
   const m3 = new Date(now.getFullYear(), now.getMonth() + 3, 1);
-  const target = thirdFridayOf(m3);
+  const target = monthlyExpiryOf(m3);
   // Waypoints: each monthly OPEX along the path (this month, +1mo, +2mo, +3mo)
   const labels: string[] = [spotAnchorDate];
   for (let i = 1; i <= 3; i++) {
     const midMonth = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    const opex = thirdFridayOf(midMonth);
+    const opex = monthlyExpiryOf(midMonth);
     labels.push(fmt(opex));
   }
   return { spotAnchorDate, targetDate: fmt(target), targetDateLong: fmtLong(target), targetIso: iso(target), waypointLabels: labels };
 }
 
-function thirdFridayOf(ref: Date): Date {
-  const d = new Date(ref.getFullYear(), ref.getMonth(), 1);
-  let fridays = 0;
-  while (d.getMonth() === ref.getMonth()) {
-    if (d.getDay() === 5) {
-      fridays += 1;
-      if (fridays === 3) return new Date(d);
-    }
-    d.setDate(d.getDate() + 1);
-  }
-  // Fallback — last day of month
-  return new Date(ref.getFullYear(), ref.getMonth() + 1, 0);
+/** The month's monthly expiry: its third Friday, or the trading day before when that Friday is a holiday. */
+function monthlyExpiryOf(ref: Date): Date {
+  const [y, m, d] = monthlyExpiryIso(ref.getFullYear(), ref.getMonth()).split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
 }

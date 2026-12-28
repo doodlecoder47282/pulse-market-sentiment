@@ -374,7 +374,7 @@ export function buildStockTradeBrief(
       "Reuse server/pivots.ts classicPivots: PP=(H+L+C)/3; S1=2*PP-H; R1=2*PP-L. Retain full calculation precision; display rounded prices only.",
       "Intraday last-trade/volume maximum age is one minute; swing is five minutes. Quotes without explicit real-time entitlement never become current price. No CBOE fallback is used until its true cache-age contract is verified.",
       "FRED observations use their published date at daily precision, not a fabricated release time. Daily macro context expires after seven calendar days and never supplies trade levels.",
-      `Published common NYSE/Nasdaq core schedule: ${session.schedule.version}, coverage 2026 only, reviewed ${session.schedule.reviewed_at}. DST-aware ET times and scheduled early closes applied. A schedule is not proof of live exchange status, adjusted-price provenance or absence of halts.`,
+      `Published NYSE core schedule: ${session.schedule.version}, coverage ${session.schedule.coverage_from} to ${session.schedule.coverage_through}, reviewed ${session.schedule.reviewed_at}. DST-aware ET times and scheduled early closes applied. A schedule is not proof of live exchange status, adjusted-price provenance or absence of halts.`,
       ...enrichment.methodology,
       "Enrichment uses exact expected scheduled-session windows. ATR includes shortened-session ranges as observed; full-day volume comparisons are suppressed when today or a baseline session is shortened. Today’s bar is never treated as completed.",
       "Calendar review time is not a historical known-at time. This version is not approved for point-in-time backtesting or forecasting; unknown years and unexpected missing sessions fail closed.",

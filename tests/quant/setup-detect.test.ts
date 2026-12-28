@@ -139,7 +139,7 @@ test("macro calendar: next tier-1 event from a fixed instant, unknown after vali
   assert.equal(r.known, true);
   assert.equal(r.next?.name, "FOMC");
   assert.equal(r.minutes, 120);
-  const after = minutesToNextTier1(toMs("2027-01-05", 12, 0), toMs, MACRO_EVENTS);
+  const after = minutesToNextTier1(toMs("2028-01-05", 12, 0), toMs, MACRO_EVENTS);
   assert.equal(after.known, false);
   assert.equal(after.minutes, null);
 });

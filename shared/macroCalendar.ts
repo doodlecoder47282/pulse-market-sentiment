@@ -2,9 +2,12 @@
 //
 // Tier-1 scheduled releases the setup rules keep clear of. A static list,
 // keyless, checked against the agencies' own calendars (BLS schedule, BEA
-// schedule, FOMC calendar) on 2026-10-20; it is valid through the date
+// schedule, FOMC calendar) on 2026-12-27; 2027 comes from the desk's one copy
+// of those schedules (shared/releaseDates.ts). It is valid through the date
 // below and reports itself unknown after that, so a stale calendar is never
 // mistaken for "no event". Times are America/New_York wall clock.
+
+import { BEA_MONTHLY, CPI_RELEASES, FED_DECISIONS, FED_MEETINGS, JOBS_REPORT } from "./releaseDates";
 
 export interface MacroEvent {
   /** YYYY-MM-DD, ET. */
@@ -16,27 +19,31 @@ export interface MacroEvent {
   note?: string;
 }
 
-export const MACRO_CALENDAR_VALID_THROUGH = "2026-12-31";
+export const MACRO_CALENDAR_VALID_THROUGH = "2027-12-31";
 
 /**
- * Coverage note for the event replay: NFP is complete for 2026 (BLS
- * schedule); FOMC decision days are the Federal Reserve's published 2026
- * meetings; CPI and PCE are loaded from the fourth quarter only, so a
+ * Coverage note for the event replay: NFP is complete for 2026 and 2027 (BLS
+ * schedule); FOMC decision days are the Federal Reserve's published 2026 and
+ * 2027 meetings; CPI and PCE are loaded from the fourth quarter only, so a
  * replay of those two before October 2026 is "not loaded", never empty.
- * Sources disagreed on one PCE date (Nov 4 vs Nov 25); the agency-cited
- * Nov 25 is kept and flagged for verification against bea.gov.
+ * The November 25, 2026 PCE date, once in doubt, is on bea.gov's schedule
+ * (https://www.bea.gov/news/schedule/full, read 2026-12-27).
  */
 export const MACRO_COVERAGE: Record<MacroEvent["name"], string> = {
-  NFP: "all 2026 releases",
-  FOMC: "all 2026 decision days",
+  NFP: "all 2026 and 2027 releases",
+  FOMC: "all 2026 and 2027 decision days",
   CPI: "November 2026 onward",
-  PCE: "October 2026 onward (Nov 25 to verify against bea.gov)",
+  PCE: "October 2026 onward",
 };
 
 /** First date from which all four tier-1 releases are loaded (CPI is the last, from November 2026). A session before it cannot have its release window checked. */
 export const MACRO_COMPLETE_FROM = "2026-11-01";
 
-export const MACRO_EVENTS: MacroEvent[] = [
+/** After the hand-kept 2026 rows and up to the valid-through date, from the shared lists. */
+const later = (dates: readonly string[], time: string, name: MacroEvent["name"], note?: (d: string) => string): MacroEvent[] =>
+  dates.filter((d) => d > "2026-12-31" && d <= MACRO_CALENDAR_VALID_THROUGH).map((date) => ({ date, time, name, tier: 1, ...(note ? { note: note(date) } : {}) }));
+
+const EVENTS_2026: MacroEvent[] = [
   { date: "2026-01-09", time: "08:30", name: "NFP", tier: 1, note: "December 2025 data" },
   { date: "2026-01-28", time: "14:00", name: "FOMC", tier: 1, note: "decision; meeting Jan 27-28" },
   { date: "2026-02-11", time: "08:30", name: "NFP", tier: 1, note: "January data (delayed release)" },
@@ -62,6 +69,16 @@ export const MACRO_EVENTS: MacroEvent[] = [
   { date: "2026-12-09", time: "14:00", name: "FOMC", tier: 1, note: "decision; meeting Dec 8-9" },
   { date: "2026-12-10", time: "08:30", name: "CPI", tier: 1, note: "November data" },
   { date: "2026-12-23", time: "08:30", name: "PCE", tier: 1, note: "November data" },
+];
+
+export const MACRO_EVENTS: MacroEvent[] = [
+  ...EVENTS_2026,
+  ...[
+    ...later(JOBS_REPORT.dates, "08:30", "NFP"),
+    ...later(FED_DECISIONS.dates, "14:00", "FOMC", (d) => `decision; meeting starts ${FED_MEETINGS.find((m) => m.end === d)!.start}`),
+    ...later(CPI_RELEASES.dates, "08:30", "CPI"),
+    ...later(BEA_MONTHLY.dates, "08:30", "PCE"),
+  ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
 ];
 
 /**

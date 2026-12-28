@@ -46,7 +46,7 @@ test("a release whose time has passed is marked already out; one with no clock t
 });
 
 test("more than five releases: the most important are kept, in time order, and the rest are counted", () => {
-  const many = [1, 2, 3, 4, 5, 6, 7].flatMap((i) => nq(`10:0${i}`, `Release ${i}`, i === 7 ? 3 : i > 4 ? 1 : 2));
+  const many = [1, 2, 3, 4, 5, 6, 7].flatMap((i) => nq(`10:0${i}`, `Release ${i}`).map((e) => ({ ...e, importance: i === 7 ? ("HIGH" as const) : i > 4 ? ("LOW" as const) : ("MED" as const) })));
   const c = todayCalendar(week(many), DAY, NINE);
   assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more on the Models tab.");
 });

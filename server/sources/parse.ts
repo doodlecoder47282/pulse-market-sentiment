@@ -337,6 +337,34 @@ export function classifyRelease(title: string): ReleaseClass {
   return { family: null, importance: "LOW", short: title };
 }
 
+/** Said wherever an importance is shown: no calendar the desk reads sends one. */
+export const IMPORTANCE_BASIS = "Importance is Batcave's own ranking by release type; the calendars send none.";
+
+/** Release types only the Nasdaq calendar carries (no BLS or BEA family). First match wins. */
+const NASDAQ_ONLY: Array<{ re: RegExp; importance: ReleaseClass["importance"] }> = [
+  { re: /minutes/, importance: "MED" }, // before the decision test: "FOMC Meeting Minutes"
+  { re: /fomc (statement|press|economic projections)|(fed|federal funds) interest rate (decision|projection)/, importance: "HIGH" },
+  { re: /\badp\b/, importance: "MED" },
+  { re: /\bism\b/, importance: "MED" },
+  { re: /jobless claims/, importance: "MED" },
+  { re: /retail sales/, importance: "MED" },
+  { re: /durable goods/, importance: "MED" },
+  { re: /consumer (confidence|sentiment)/, importance: "MED" },
+];
+
+/**
+ * The importance of a Nasdaq row, from its release type. Nasdaq sends none (its rows carry no importance field, so
+ * every release read LOW and the filter hid CPI and payrolls), and any number it did send is not used. A type on
+ * neither list is LOW: not ranked by the desk. A regional or nowcast version of a national release is not that release.
+ */
+export function importanceOfEventName(name: string): ReleaseClass["importance"] {
+  const n = name.toLowerCase();
+  if (/cleveland|nowcast|expectations/.test(n)) return "LOW";
+  const family = familyOfEventName(name);
+  if (family) return RELEASE_FAMILIES.find((f) => f.family === family)?.importance ?? "LOW";
+  return NASDAQ_ONLY.find((f) => f.re.test(n))?.importance ?? "LOW";
+}
+
 /** Map a secondary (e.g. Nasdaq) event name to the same family keys. */
 export function familyOfEventName(name: string): string | null {
   const n = name.toLowerCase();
