@@ -38,6 +38,8 @@ test("afternoon times read the normal way, never 24-hour (X6)", () => {
   assert.match(text, /met at 3:05 PM ET/);
   assert.match(text, /2 times from 1:07 PM ET/);
   assert.doesNotMatch(text, /1[35]:0/);
+  const card = readFileSync("server/discordBatcaveCard.ts", "utf8");
+  assert.match(card, /\$\{etDate\(\)\}  \|  \$\{etTimeLabel\(Date\.now\(\)\)\}/, "the daily model post's heading");
 });
 
 test("index and VIX crossings and rule arms are announced; SPY and QQQ repeats are listed only; newest first", () => {

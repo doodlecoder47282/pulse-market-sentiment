@@ -13,6 +13,7 @@
 import { SETTLE_MARGIN_MS, settledThrough } from "./breadthMath";
 export { SETTLE_MARGIN_MS, settledThrough };
 import { etClock, etDate, sessionCloseMinutes } from "./exchangeCalendar";
+import { etDayTimeLabel } from "../shared/etTime";
 
 /** A symbol whose fetch came back without the expected session is not asked again sooner than this (the retry skips the request cache). */
 export const BEHIND_RETRY_MS = 20 * 60_000;
@@ -101,7 +102,6 @@ export async function refreshSettledDailyBars(
   const behind: string[] = [];
   const need: string[] = [];
   const why: Record<string, string> = {};
-  const hhmm = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
   for (const sym of symbols) {
     const mark = store.getBarsMark(sym);
     if (mark && mark.through >= expected) cached.push(sym);
@@ -126,7 +126,7 @@ export async function refreshSettledDailyBars(
       let got: FetchedBars;
       try { got = await pending; } catch (e: any) { failed.push(sym); why[sym] = `request failed: ${String(e?.message ?? e).slice(0, 80)}`; return; }
       // An old copy served because the refresh failed is a failed read, and an answer with no known time cannot be judged.
-      if (got.stale) { failed.push(sym); why[sym] = `old copy served${got.asOfMs != null ? ` (from ${hhmm(got.asOfMs)} ET)` : ""}: ${got.reason ?? "refresh failed"}`; return; }
+      if (got.stale) { failed.push(sym); why[sym] = `old copy served${got.asOfMs != null ? ` (from ${etDayTimeLabel(got.asOfMs)})` : ""}: ${got.reason ?? "refresh failed"}`; return; }
       if (got.asOfMs == null || !Number.isFinite(got.asOfMs)) { failed.push(sym); why[sym] = got.reason ?? (got.rows.length ? "answer without a time" : "no answer"); return; }
       if (got.rows.length < MIN_ROWS) { failed.push(sym); why[sym] = `${got.rows.length} rows returned`; return; }
       const asOfSession = settledThrough(Math.min(got.asOfMs, nowMs));
@@ -144,7 +144,7 @@ export async function refreshSettledDailyBars(
       behind.push(sym);
       const rawNewest = got.rows.reduce((m, r) => (r.date > m ? r.date : m), got.rows[0].date);
       const hasExpected = got.rows.some((r) => r.date === expected);
-      why[sym] = `answer from ${hhmm(got.asOfMs)} ET${retry ? " (cache skipped)" : ""}: completed sessions to ${newest}, newest row ${rawNewest}, ` +
+      why[sym] = `answer from ${etDayTimeLabel(got.asOfMs)}${retry ? " (cache skipped)" : ""}: completed sessions to ${newest}, newest row ${rawNewest}, ` +
         (hasExpected ? `${expected} present but the answer predates its settle` : `no ${expected} row`) +
         (got.noClose?.length ? `, no close on ${got.noClose.join(" ")}` : "");
     }));
