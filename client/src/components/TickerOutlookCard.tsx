@@ -15,6 +15,7 @@
 // TanStack v5 object form + array query keys + apiRequest.
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { flipNear } from "@shared/flipNear";
 import { asOfToMs } from "@shared/asOfTime";
 import { levelCalcName } from "@shared/levelPlainName";
 import DefineLevel from "@/components/DefineLevel";
@@ -466,6 +467,9 @@ function OutlookDetail({ ticker }: { ticker: string }) {
                     title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. The two can be different expiries."
                     value={q.data.alpha.positioning.ivSkew25d != null ? `${(q.data.alpha.positioning.ivSkew25d * 100).toFixed(1)} points` : "not read"} />
                 </div>
+                {(q.data.alpha.positioning.regime === "positive" || q.data.alpha.positioning.regime === "negative") && (
+                  <p className="mt-2 text-[12px] tabular-nums text-muted-foreground" data-testid="outlook-flip-near">Hedging {q.data.alpha.positioning.regime === "positive" ? "calms moves" : "adds to moves"} here; {flipNear(q.data.alpha.positioning.spot, q.data.alpha.positioning.gammaFlip)}.</p>
+                )}
                 {v.positioningNote && (
                   <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="outlook-positioning-note">None of these is part of the direction call or of the tone. The hedging side says how large moves tend to be, not which way; puts outnumber calls on an index fund every day.</p>
                 )}

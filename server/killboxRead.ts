@@ -94,7 +94,8 @@ export function killboxRead(chain: any, symbol: string, nowMs: number) {
     return { callWall, callWallValue, putWall, putWallValue, gammaFlip: any ? repricedFlipFromChain(chain, spot, { nowMs: pricedAtMs, r: FLIP_RATE, q, weight }).zeroGamma : null };
   };
   const levels = levelsFor("gex", oiOf);
-  const wideLevels = totalVolume > 0 ? levelsFor("gexWithVolume", withVolumeOf) : null;
+  // With no open interest this reading would be volume alone, a stand-in under another name: there is none.
+  const wideLevels = totalOI > 0 && totalVolume > 0 ? levelsFor("gexWithVolume", withVolumeOf) : null;
 
   const gex = profiles.gex, totalAbs = gex.reduce((s, p) => s + Math.abs(p.exposure), 0), totalNetGex = gex.reduce((s, p) => s + p.exposure, 0);
   let stability = 0.5;

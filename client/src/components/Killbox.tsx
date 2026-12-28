@@ -144,7 +144,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   const oiFlag = data && (!oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null);
   const kbDetails = cleanLines([
     data?.flipInputs?.label && `Turning point inputs: ${data.flipInputs.label}. Heatseeker's turning point uses one expiry, so the two can differ.`,
-    data && killboxVolumeLine(data.levels, data.withVolume ?? null),
+    data && killboxVolumeLine(data.levels, data.withVolume ?? null, data.totalOI),
     "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.",
     `Stability runs from short-γ near the price (left) to long-γ near the price (right); the range under it runs from the ${levelCalcWord("map-swing-below")} to the ${levelCalcWord("map-calming-above")}. The ${levelCalcWord("map-swing-below")} is the opposite kind of level to the Signals floor.`,
     `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,

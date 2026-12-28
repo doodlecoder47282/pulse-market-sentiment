@@ -24,7 +24,7 @@
 //   • Magnet Drift     — price grinding toward stacked level (≥3 confluence)
 //   • Stack Break      — clean break of 3+ confluence level on >1.5σ volume
 
-import { addDays, etDate, nextTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
+import { addDays, etDate, isCovered, nextTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
 import { fullDate } from "../shared/fullDate";
 
 export type PivotSystem = "monthlyClassic" | "quarterlyFib";
@@ -149,8 +149,9 @@ function priorPeriod(kind: "month" | "quarter", nowMs: number): { from: string; 
   return { from: day(new Date(Date.UTC(y, start - span, 1))), to: day(new Date(Date.UTC(y, start, 0))) };
 }
 /**
- * The open, high, low and close of the last finished month or quarter, from the daily bars alone. The bars must hold it
- * from its first session to its last: part of a period is not its range. Otherwise the reason, and no range.
+ * The open, high, low and close of the last finished month or quarter, from the daily bars alone. The bars must hold
+ * every session of it, counted against the exchange calendar: a range with days missing can leave out its high or its
+ * low. Otherwise the reason, and no range.
  */
 export function priorPeriodOhlc(bars: readonly DailyBar[], kind: "month" | "quarter", nowMs: number = Date.now()): { ohlc: PeriodOHLC; reason: null } | { ohlc: null; reason: string } {
   const { from, to } = priorPeriod(kind, nowMs), dated = bars.map((b) => ({ b, d: etDate(b.t * 1000) }));
@@ -160,7 +161,11 @@ export function priorPeriodOhlc(bars: readonly DailyBar[], kind: "month" | "quar
   const first = dated[0].d, last = dated[dated.length - 1].d;
   if (first > nextTradingDay(addDays(from, -1))) return none(`the daily bars start on ${fullDate(first)}`);
   if (last < prevTradingDay(addDays(to, 1))) return none(`the daily bars end on ${fullDate(last)}`);
-  if (!slice.length) return none("the daily bars skip it");
+  if (!isCovered(from) || !isCovered(to)) return none("the exchange calendar does not reach it, so its sessions cannot be counted");
+  const held = new Set(dated.map((x) => x.d)), missing: string[] = [];
+  let sessions = 0;
+  for (let d = nextTradingDay(addDays(from, -1)); d <= to; d = nextTradingDay(d)) { sessions++; if (!held.has(d)) missing.push(d); }
+  if (missing.length) return none(`${missing.length} of its ${sessions} sessions ${missing.length === 1 ? "has" : "have"} no daily bar, the first ${fullDate(missing[0])}`);
   return { reason: null, ohlc: {
     o: slice[0].open ?? slice[0].close, c: slice[slice.length - 1].close,
     h: Math.max(...slice.map((b) => b.high ?? b.close)), l: Math.min(...slice.map((b) => b.low ?? b.close)),

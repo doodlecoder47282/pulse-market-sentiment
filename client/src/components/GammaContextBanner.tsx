@@ -7,6 +7,7 @@
 // Critical for the TradingView engine, where our custom gamma overlay is
 // stripped away. This component preserves the GEX context regardless of engine.
 
+import { flipNear } from "@shared/flipNear";
 import { asOfToMs } from "@shared/asOfTime";
 import { sessionBanner } from "@shared/bookLines";
 import type { LevelBook } from "@shared/levelBook";
@@ -231,6 +232,7 @@ export default function GammaContextBanner({
               <span className="font-semibold text-foreground/80">{k === "maxPain" ? maxPainName(levels.maxPainScope) : CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.{k === "maxPain" && maxPainCounts(levels.maxPainScope, levels.maxPainExpiry) ? ` ${maxPainCounts(levels.maxPainScope, levels.maxPainExpiry)}.` : ""}
             </li>
           ))}
+          {(regimePositive || regimeNegative) && <li data-testid="gamma-banner-flip-near">Dealer hedging {regimePositive ? "leans against moves" : "adds to moves"} here; {flipNear(spot, levels.zeroGamma)}.</li>}
           <li>{CHART_LEVELS_CONVENTION}</li>
           <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>

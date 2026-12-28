@@ -43,12 +43,14 @@ export function sinceLastSessionWords(label: string | null | undefined): string 
 }
 /** Whose options a view's dollars count. */
 export const dollarBasis = (chain: string | null | undefined): string | null => (chain === "$SPX" ? "S&P 500 options" : chain === "SPY" ? "SPY options" : null);
+/** The same on a view whose levels are the Signals map's (0DTE and Week): the dollars are another count, and say so. */
+export const ownCountBasis = (chain: string | null | undefined, mapLevels: boolean): string | null => { const by = dollarBasis(chain); return mapLevels && by ? `the model's own count of ${by}, which can differ from the map's` : by; };
 /** A dollar figure in its own unit, signed: "-$22.20 billion", "+$950 million". */
 export const signedSize = (n: number | null | undefined): string => (n != null && Math.abs(n) >= 1e9 ? signedDollars(n / 1e9, "B") : signedDollars(n == null ? null : n / 1e6, "M"));
 /** The view's modelled hedging as a figure, its share of everything counted, and whose options: no size word. */
-export function hedgingSizeLine(h: { net: number; gross: number; chain: string } | null | undefined): string {
+export function hedgingSizeLine(h: { net: number; gross: number; chain: string } | null | undefined, mapLevels = false): string {
   if (!h || !Number.isFinite(h.net) || !(h.gross > 0)) return "modelled hedging for a 1% move: not read";
-  return `modelled hedging for a 1% move: ${signedSize(h.net)}, ${(Math.abs(h.net) / h.gross * 100).toFixed(1)}% of all calls and puts counted (${dollarBasis(h.chain) ?? "chain not stated"})`;
+  return `modelled hedging for a 1% move: ${signedSize(h.net)}, ${(Math.abs(h.net) / h.gross * 100).toFixed(1)}% of all calls and puts counted (${ownCountBasis(h.chain, mapLevels) ?? "chain not stated"})`;
 }
 /** How far the time-decay pull moved since the last session, in billions, with whose options; null with nothing to compare. */
 export function decayChangeLine(nowB: number | null | undefined, prevB: number | null | undefined, chain: string | null | undefined): string | null {

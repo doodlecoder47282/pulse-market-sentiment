@@ -4,9 +4,9 @@
 // days, counted by the function every other ticker's 45-day set uses (server/levelHorizonMath.ts), in index points. Until
 // 2026-12-28 the card took SPY's strikes and converted them at the live price ratio.
 //
-// Requests: the four near segments of the shared chain ladder, the same cached reads the Models views and the regime
-// headline make, so opening the card beside them asks Schwab for nothing more. Read alone it is at most four, and an
-// answer is held five minutes, as a ticker's 45-day read is. A chain that was not read gives no levels and the reason.
+// Requests: the four near segments of the shared chain ladder. Inside the chain cache's 60 seconds after the Models views
+// or the regime headline read them, none; otherwise up to four. An answer is held five minutes, as a ticker's 45-day read
+// is, so at most 48 an hour. A chain that was not read gives no levels and the reason (held one minute).
 import { horizonFromChain } from "./levelHorizonMath";
 import type { OptionChainResponse } from "./schwab";
 

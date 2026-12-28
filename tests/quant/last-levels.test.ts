@@ -147,6 +147,16 @@ test("a prior month or quarter the bars do not cover is not read, with the reaso
   assert.deepEqual([newer.monthlyPriorOhlc, newer.quarterlyPriorOhlc, newer.notRead.map((x) => x.family)], [null, null, ["monthly", "quarterly"]]);
   assert.ok(!newer.levels.some((l) => /^[MQ]-/.test(l.label)) && !newer.patterns.some((p) => /M-PP|[MQ]-/.test(p.message)));
   assert.ok(newer.levels.length > 0, "what the bars do hold still shows");
+  // A gap inside the month, first and last sessions there: the review's case (the gap held the month's own high and low).
+  const gap = barsFrom("2026-06-26", "2026-12-28"), inGap = (b: any) => { const d = etDate(b.t * 1000); return d >= "2026-11-05" && d <= "2026-11-20"; };
+  gap.filter(inGap)[3].high = 790; gap.filter(inGap)[6].low = 610;
+  assert.deepEqual([priorPeriodOhlc(gap, "month", NOW).ohlc!.h, priorPeriodOhlc(gap, "month", NOW).ohlc!.l], [790, 610]);
+  const holed = gap.filter((b) => !inGap(b));
+  assert.match(priorPeriodOhlc(holed, "month", NOW).reason!, /12 of its 20 sessions have no daily bar, the first Nov 5, 2026/);
+  assert.equal(priorPeriodOhlc(holed, "quarter", NOW).reason, null, "the third quarter is whole");
+  assert.match(priorPeriodOhlc(gap.filter((b) => etDate(b.t * 1000) !== "2026-11-12"), "month", NOW).reason!, /1 of its 20 sessions has no daily bar, the first Nov 12, 2026/);
+  // A holiday is not a missing session (Thanksgiving; the sample's own bars leave it out).
+  assert.equal(priorPeriodOhlc(gap.filter((b) => etDate(b.t * 1000) !== "2026-11-26"), "month", NOW).reason, null);
   // Bars that stop early, and none at all.
   assert.match(priorPeriodOhlc(barsFrom("2026-06-26", "2026-11-20"), "month", NOW).reason!, /the daily bars end on Nov 20, 2026/);
   assert.match(priorPeriodOhlc([], "quarter", NOW).reason!, /no daily bars were read/);
@@ -184,6 +194,8 @@ test("the pivot card's face is 40 words or fewer in every state", () => {
 
 test("no size word on dollars: the figure, its share of its own chain's total, and whose options", () => {
   assert.equal(hedgingSizeLine({ net: -22.2e9, gross: 2428e9, chain: "$SPX" }), "modelled hedging for a 1% move: -$22.20 billion, 0.9% of all calls and puts counted (S&P 500 options)");
+  assert.equal(hedgingSizeLine({ net: 9.5e8, gross: 37.9e9, chain: "SPY" }, true), "modelled hedging for a 1% move: +$950 million, 2.5% of all calls and puts counted (the model's own count of SPY options, which can differ from the map's)", "0DTE and Week, whose levels are the map's");
+  assert.equal((src("client/src/components/ModelsPanel.tsx").match(/hedgingSizeLine\(horizon\.hedging, !!horizon\.levelSource\)/g) ?? []).length, 2);
   assert.equal(hedgingSizeLine(null), "modelled hedging for a 1% move: not read");
   assert.equal(hedgingSizeLine({ net: 0, gross: 0, chain: "SPY" }), "modelled hedging for a 1% move: not read");
   const m = src("server/models.ts"), p = src("client/src/components/ModelsPanel.tsx");
@@ -227,4 +239,12 @@ test("the four Models views and the Signals sentences never say calming or addin
   assert.match(today({ weekExpiryLabel: "Thu Dec 24", atSpot: "short", flip: 7467 }), /\(bigger swings in this model\)\. That changes above 7,467, 3 points away\./);
   assert.match(today({ flip: null }), /\. The turning point, where that changes, was not read\./);
   assert.doesNotMatch(today({ atSpot: "indeterminate" }), /changes (above|below)|was not read/);
+});
+
+test("the other cards that name the hedging side say how near it changes, outside a face already at its words", () => {
+  const has = (f: string, re: RegExp) => assert.match(src(`client/src/components/${f}.tsx`), re, f);
+  has("OdteForward", /flipNear\(data\.spot, levels\.gammaFlip\)/);
+  has("TickerScanCard", /flipNear\(d\.structure\.spot, d\.structure\.gammaFlip\)/);
+  has("TickerOutlookCard", /data-testid="outlook-flip-near"/);
+  has("GammaContextBanner", /data-testid="gamma-banner-flip-near"/);
 });

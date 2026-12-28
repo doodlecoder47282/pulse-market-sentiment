@@ -2,6 +2,7 @@
 // volume, or to open interest plus a quarter of the volume, so its levels moved when no position had changed.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { demoChain } from "../../server/demoMarket";
 import { addDays, etDate, etWallToEpochMs } from "../../server/exchangeCalendar";
 import { killboxRead, KILLBOX_NO_OI } from "../../server/killboxRead";
@@ -38,6 +39,12 @@ test("no open interest: no level, and the reason; volume never stands in", () =>
     const r = killboxRead(chain("$SPX", (c) => { c.openInterest = none; }), "$SPX", T);
     assert.deepEqual([r.dataState, r.reason, r.levels.callWall, r.levels.putWall, r.levels.gammaFlip, r.regime], ["no_oi", KILLBOX_NO_OI, null, null, null, "indeterminate"]);
     assert.deepEqual(r.profiles.gex, []);
+    // Volume is on the chain, and still no level comes from it: not in the reply, not in Details or Copy for AI.
+    assert.ok(r.totalVolume > 0);
+    assert.equal(r.withVolume, null);
+    assert.equal(killboxVolumeLine(r.levels, r.withVolume, r.totalOI), "Open interest not read: there are no levels, with volume or without.");
+    // An older reply that still carries such levels is not printed either.
+    assert.doesNotMatch(killboxVolumeLine(r.levels, { callWall: 7465, putWall: 7455, gammaFlip: 7459.7 }, 0), /\d/);
   }
 });
 
@@ -48,9 +55,13 @@ test("open interest that cannot be priced says so, and is not called a missing c
   assert.ok(r.contracts.unpriced > 100);
 });
 
+test("the card gives the line the open interest it rests on", () => {
+  assert.match(readFileSync(new URL("../../client/src/components/Killbox.tsx", import.meta.url), "utf8"), /killboxVolumeLine\(data\.levels, data\.withVolume \?\? null, data\.totalOI\)/);
+});
+
 test("the with-volume line in all three states", () => {
   const a = { callWall: 7550, putWall: 7300, gammaFlip: 7462.82 };
-  assert.match(killboxVolumeLine(a, null), /no trading volume right now/);
-  assert.match(killboxVolumeLine(a, { ...a, gammaFlip: 7463.1 }), /does not move them/);
-  assert.match(killboxVolumeLine(a, { callWall: 7465, putWall: null, gammaFlip: 7459.94 }), /With 25% of the day's volume added: calming above 7,465, swing below none, turning point 7,459\.9\. Volume is not position/);
+  assert.match(killboxVolumeLine(a, null, 9), /no trading volume right now/);
+  assert.match(killboxVolumeLine(a, { ...a, gammaFlip: 7463.1 }, 9), /does not move them/);
+  assert.match(killboxVolumeLine(a, { callWall: 7465, putWall: null, gammaFlip: 7459.94 }, 9), /With 25% of the day's volume added: calming above 7,465, swing below none, turning point 7,459\.9\. Volume is not position/);
 });

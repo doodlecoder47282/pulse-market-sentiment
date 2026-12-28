@@ -7,7 +7,8 @@ type Three = { callWall: number | null; putWall: number | null; gammaFlip: numbe
 const n = (v: number | null) => (v == null ? "none" : v.toLocaleString("en-US", { maximumFractionDigits: 1 }));
 const near = (a: number | null, b: number | null) => (a == null || b == null ? a === b : Math.round(a) === Math.round(b));
 
-export function killboxVolumeLine(served: Three, withVolume: Three | null): string {
+export function killboxVolumeLine(served: Three, withVolume: Three | null, openInterest: number | null | undefined): string {
+  if (!(typeof openInterest === "number" && openInterest > 0)) return "Open interest not read: there are no levels, with volume or without.";
   const basis = "These levels count open interest alone: positions as of the last close.";
   if (!withVolume) return `${basis} The chain reports no trading volume right now, so there is no with-volume reading.`;
   if (near(served.callWall, withVolume.callWall) && near(served.putWall, withVolume.putWall) && near(served.gammaFlip, withVolume.gammaFlip)) return `${basis} Adding ${HYBRID_VOLUME_WEIGHT * 100}% of the day's volume does not move them.`;

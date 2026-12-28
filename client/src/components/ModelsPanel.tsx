@@ -78,7 +78,7 @@ import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
-import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decayChangeLine, decaySlopeWords, dollarBasis, hedgingHere, hedgingSizeLine, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, signedSize, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
+import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decayChangeLine, decaySlopeWords, dollarBasis, hedgingHere, hedgingSizeLine, matrixHere, matrixSummary, modelRulePath, ownCountBasis, positionSlopeWords, signedDollars, signedSize, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
 import { fullDate } from "@shared/fullDate";
 import { flipNear } from "@shared/flipNear";
 
@@ -707,7 +707,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
           If the price rises 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
             {signedSize(a.gexTotal)}
-          </span>{" "}({basis ? `${basis}, ` : ""}every expiry in this view)
+          </span>{" "}({basis ? `${ownCountBasis((horizon as any).chainSymbol, !!horizon.levelSource)}; ` : ""}every expiry in this view)
         </span>
         <span>|</span>
         <span>
@@ -1909,7 +1909,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           zeroGamma: horizon.levels.find((l) => l.kind === "zeroGamma")?.price,
           callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
           putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
-          net: horizon.hedging ? `The ${hedgingSizeLine(horizon.hedging)}` : null,
+          net: horizon.hedging ? `The ${hedgingSizeLine(horizon.hedging, !!horizon.levelSource)}` : null,
         })} />
         {horizon.levelsNotRead && (
           <details className="px-1 text-[13px] text-amber-300" data-testid="models-levels-not-read">
@@ -1957,7 +1957,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <><span>·</span><span>VIX not read, so no word on volatility</span></>
         )}
         <span>·</span>
-        <span data-testid="models-hedging-size">{hedgingSizeLine(horizon.hedging)}</span>
+        <span data-testid="models-hedging-size">{hedgingSizeLine(horizon.hedging, !!horizon.levelSource)}</span>
         <span>·</span>
         <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">{oddsTriple(odds)}{probs && a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
