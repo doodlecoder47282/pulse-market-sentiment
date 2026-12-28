@@ -184,7 +184,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "3 (2026-12-28)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
@@ -445,7 +445,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "3 (2026-12-28)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
@@ -727,7 +727,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "3 (2026-12-28)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
