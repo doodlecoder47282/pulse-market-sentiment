@@ -9,6 +9,20 @@
 // in the daily card spec ("path opens to X then γ-WALL Y", "dealer long
 // premium max — hard ceiling", "charm drag loses grip", etc).
 
+import { levelCalcTag, levelCalcWord } from "../shared/levelPlainName";
+import { modelLevelTag, type LevelSourceLike } from "../shared/modelLevelWords";
+
+// The names are the site's, from the one naming table (shared/levelPlainName.ts by way of shared/modelLevelWords.ts): the
+// two levels each side of the price are named by where the view read them. Only the levels this card adds itself, and the
+// audit's middle line, are named here.
+const CARD_ONLY: Record<string, string> = {
+  charmFlip: levelCalcTag("model-time-decay-flip"), charmFloor: levelCalcTag("model-time-decay-flip"), charmCeiling: levelCalcTag("model-time-decay-flip"),
+  gammaZero: levelCalcTag("net-zero"), mainPivot: "MIDDLE LINE",
+};
+export const cardLevelName = (kind: string, source?: LevelSourceLike | null): string => CARD_ONLY[kind] ?? modelLevelTag(kind, source);
+
+const TURN = levelCalcWord("net-zero");
+
 export type LevelLite = {
   name: string;
   kind: string;
@@ -84,7 +98,7 @@ export function playbookCopy(
         return `charm drag loses grip — downside opens · ${dnTo}`;
       }
       if (k.includes("gammazero") || k.includes("zero")) {
-        return `γ-zero broken — volatility regime flips, expect range expansion · ${dnTo}`;
+        return `${TURN} lost: the model has hedging lean with moves below it, so swings tend to be bigger · ${dnTo}`;
       }
       return `support broken — sellers in control · ${dnTo}`;
     }
@@ -93,7 +107,7 @@ export function playbookCopy(
   if (status === "approaching") {
     if (isRes) {
       if (k.includes("callwall")) {
-        return `dealer call wall — dealer hedging tends to damp moves here; breaks usually need heavy volume · if it breaks: ${upTo}`;
+        return `level above the price: dealer hedging tends to damp moves here; breaks usually need heavy volume · if it breaks: ${upTo}`;
       }
       if (k.includes("vanna")) {
         return `vanna peak — dealer long premium max, hard ceiling unless held · if breaks ${upTo}`;
@@ -107,13 +121,13 @@ export function playbookCopy(
       return `resistance test — a breakout needs a hold above · if it breaks: ${upTo}`;
     } else {
       if (k.includes("putwall")) {
-        return `dealer put wall — dealer hedging tends to damp moves here; breakdowns usually need heavy flow · if it breaks: ${dnTo}`;
+        return `level below the price: dealer hedging tends to damp moves here; breakdowns usually need heavy flow · if it breaks: ${dnTo}`;
       }
       if (k.includes("charm")) {
         return `charm floor — break = drag releases · if breaks ${dnTo}`;
       }
       if (k.includes("gammazero") || k.includes("zero")) {
-        return `γ-zero floor — sticky here, but break = volatility unlock · if breaks ${dnTo}`;
+        return `${TURN}: below it swings tend to be bigger · if it breaks: ${dnTo}`;
       }
       if (k.includes("pivot") || k.includes("main")) {
         return `bull/bear line — break + hold below = trend flip · if breaks ${dnTo}`;

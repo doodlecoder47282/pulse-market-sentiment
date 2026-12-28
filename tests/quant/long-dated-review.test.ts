@@ -134,7 +134,7 @@ test("7: every not-known row gives its own short, true reason; pending is said o
 test("8: an unread whale scan is said above the rows the other scans gave", () => {
   const ui = readFileSync("client/src/components/WhaleFlowPanel.tsx", "utf8");
   assert.match(ui, /whaleState === "unavailable" \? `Large contracts not read: the whale scan is unavailable/);
-  assert.ok(ui.indexOf("{notes.map((n)") < ui.indexOf("{loading ? ("), "above the rows, whatever the rows are");
+  assert.ok(ui.includes("{reading && rows.length === 0 ? (") && ui.indexOf("{notes.map((n)") < ui.indexOf("{reading && rows.length === 0 ? ("), "above the rows, whatever the rows are");
 });
 
 test("9: volume from hours that were not read is in no bar and never the busiest", () => {

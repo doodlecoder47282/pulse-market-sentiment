@@ -1493,7 +1493,7 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, copy, table };
 }
 // The title each card is copied under (Outlook.tsx): a card on screen must be in the copied text.
-const OUTLOOK_TITLES = { "outlook-header": "## Outlook header", "outlook-chart": "## Price and time", "outlook-nearest": "## Price and time", "outlook-levels": "## Every mapped level, highest first", "outlook-expiries": "## Option expiries ahead", "outlook-windows": "## Windows ahead" };
+const OUTLOOK_TITLES = { "outlook-header": "## Outlook header", "outlook-chart": "## Price and time", "outlook-nearest": "## Price and time", "outlook-stretch": "## Stretch check", "outlook-levels": "## Every mapped level, highest first", "outlook-expiries": "## Option expiries ahead", "outlook-windows": "## Windows ahead" };
 // House rules for what the cards show and what is copied (owner): no buy, sell, take or will.
 const OUTLOOK_BANNED = /\b(buy|sell|take|will)\b/i;
 const outlookRows = {};
@@ -1514,8 +1514,8 @@ if (PARTS.has("C3")) try {
     const gate = gated && vp.width === 390;
     const ids = new Set(r.rows.map((x) => x.id));
     // The cards that must be on the tab in each state, so a page that drew only some cards fails.
-    const core = tag === "-worst-failed" ? ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"]
-      : ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+    const core = tag === "-worst-failed" ? ["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"]
+      : ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"];
     const missingCore = isBase ? [] : core.filter((id) => !ids.has(id));
     // Each worst state must show its states as chips, kept apart (not read, none listed, last session, partial).
     const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
@@ -4355,12 +4355,12 @@ if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsR
 const W2_TABS = {
   signals: { defaults: ["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"], quick: "signals-flow" },
   regime: { defaults: ["regime-panel", "canary", "thermal-heatmap", "order-flow"] },
-  outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
+  outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"] },
 };
 // The Outlook tab's card ids in the order the tab drew them before the split (Part C3's core list).
 // Leaving the Workspace this soon after a change is inside its 800 ms wait (the change would have been dropped).
 const STACK_LEAVE_MS = 800;
-const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"];
 const w2Rows = {};
 async function w2Open(vp, tab, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -4640,7 +4640,7 @@ if (PARTS.has("W2")) {
     const savedText = (await w2State(p, "outlook")).save;
     const put = stub.layoutPuts.find((x) => x.method === "PUT");
     const waited = put ? put.at - stub.clickAt : null;
-    const layoutOk = !!put && Array.isArray(put.body?.collapsed) && put.body.collapsed.includes("outlook-windows") && put.body.order?.length === 5 && waited >= 600 && savedText === "saved" && savingSeen === "saving";
+    const layoutOk = !!put && Array.isArray(put.body?.collapsed) && put.body.collapsed.includes("outlook-windows") && put.body.order?.length === W2_TABS.outlook.defaults.length && waited >= 600 && savedText === "saved" && savingSeen === "saving";
     // The board: refused once (409), said in words, read again; the second try names the new version and lands.
     await w2Click(p, "widget-board-outlook-chart");
     await p.locator('[data-testid="widget-board-pick-preset-gex-sniper"]').waitFor({ timeout: 15000 });
@@ -7693,8 +7693,14 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
 // log asks for this list to be emptied. Empty it in the next pull request.
-// Empty: #391's set chips are on main, so both builds draw them.
+// S4: the "Why levels differ" line is gone from the 0DTE map (its set chip says it). Its height was measured on the line itself
+// in the card at each width before the first CI run (103.0, 69.8 and 71.3 px), 5 px either way. From 1920 px the taller Levels
+// card stands beside the map, so the section keeps its height there.
 const W8_REWORDED = {
+  // CI measured -122.14, -69.75 and -90.75 px (run on d81e161b): in its fonts the note is one row longer at 390 and
+  // 1920 than in the local harness these were first taken from. The only text that differs is S4's line and its "(differs by tab)" note.
+  odte: { why: "S4", inside: "map", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-96, -86] } },
+  map: { why: "holds odte", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-1, 0] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -9887,6 +9893,13 @@ async function w4Width([width, height, touch]) {
       try {
         await gotoTab(p, "models");
         await p.waitForTimeout(1500);
+        // The two share a row while closed; an open one takes the whole row (QuickDetails `ownRowOpen`), and the pass above
+        // left every section open.
+        for (const id of ["models-record", "models-longer"]) {
+          const t = p.locator(`[data-testid="quick-details-toggle-${id}"]`).first();
+          if ((await t.getAttribute("aria-expanded", { timeout: 8000 })) === "true") await t.click({ timeout: 8000 });
+        }
+        await p.waitForTimeout(500);
         const box = (sel) => p.evaluate((q) => { const el = document.querySelector(q); if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }; }, sel);
         const stack = await box('[data-testid="widgets-models"]');
         const before = { record: await box('[data-testid="quick-details-models-record"]'), longer: await box('[data-testid="quick-details-models-longer"]') };
@@ -10579,6 +10592,8 @@ if (PARTS.has("S")) {
         let list = "";
         if (t === "signals" && own) {
           const key = (x) => `${x.symbol}-${x.type}-${x.strike}-${x.expiration}`;
+          // The list is folded behind the line that gives its record (S7): open it as a reader would.
+          await p.locator('[data-testid="look-toggle"][aria-expanded="false"]').first().click({ timeout: 30000 }).catch(() => {});
           await p.locator('[data-testid="look-list"]').first().waitFor({ timeout: 30000 }).catch(() => {});
           await p.evaluate(() => { const more = Array.from(document.querySelectorAll('[data-testid="look-list"] ~ button, [data-testid="look-list"] + * button')).find((x) => /show all/i.test(x.textContent || "")); more?.click(); });
           await p.waitForTimeout(500);

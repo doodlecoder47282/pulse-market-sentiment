@@ -21,6 +21,7 @@ import { PROJECTION_RECORD_RULES } from "../shared/projectionRecord";
 import { sessionsOf } from "../shared/protocolReplay";
 import type { LevelOutcome, LevelRow, RangeOutcome, RangeRow, RecordRow } from "../shared/weeklyRecord";
 import type { RecordDb } from "./modelsRecord";
+import { readMorningRows } from "./morningReads";
 
 const NAME = (s: string) => levelLabel(s.toUpperCase()).toLowerCase();
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
@@ -190,7 +191,9 @@ const picker: Source = {
   }),
 };
 
-export const SOURCES: readonly Source[] = [optionLevels, morningRange, intoClose, outlook, plays, areas, gamePlans, projections, engine, picker];
+const mornings: Source = { source: "Morning reads of the banner, the maps and the pivot card", read: (db) => readMorningRows(db) };
+
+export const SOURCES: readonly Source[] = [optionLevels, morningRange, intoClose, outlook, plays, areas, gamePlans, projections, engine, picker, mornings];
 
 export async function readRecordRows(db: RecordDb, nowMs: number): Promise<{ rows: RecordRow[]; unread: Array<{ source: string; why: string }> }> {
   const rows: RecordRow[] = [], unread: Array<{ source: string; why: string }> = [];

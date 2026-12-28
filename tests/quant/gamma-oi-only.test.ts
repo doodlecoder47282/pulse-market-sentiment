@@ -2,6 +2,7 @@
 // beside the levels it serves today, so the change can be measured on live data before it is made.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { LOOK_EARLIER_COUNT, LOOK_RECORD } from "../../shared/worthALook";
 import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -97,10 +98,19 @@ test("a list without a record is not put in front of the reader as a signal", ()
   const w = read("client/src/components/WhaleFlowPanel.tsx");
   // Master list S6 (one "worth a look" list): it opens saying it is not a signal, and its record is in the same card.
   assert.match(w, /data-testid="look-note">\{LOOK_NOTE\}</);
-  assert.match(w, /lines=\{\[LOOK_RECORD, REPEAT_LIMIT,/);
+  // S7: folded behind the line that gives its record; the one hand count, of another list, is in Details with its date.
+  assert.match(w, /const \[open, setOpen\] = useState\(false\);\n  const \[all, setAll\] = useState\(false\);/, "closed by default");
+  assert.ok(w.indexOf('data-testid="look-record">{LOOK_RECORD}<') > 0 && w.indexOf('data-testid="look-record"') < w.indexOf('{open && <div id="look-body"') && w.indexOf('{open && <div id="look-body"') < w.indexOf('data-testid="look-list"'));
+  assert.ok(w.indexOf("{notes.map(") < w.indexOf('{open && <div id="look-body"'), "a scan that was not read is said outside the fold");
+  assert.match(w, /lines=\{\[LOOK_EARLIER_COUNT, REPEAT_LIMIT,/);
   assert.ok(w.indexOf("<PerformanceCard />") < w.indexOf("<WorthALook rows={lookRows}"), "the record of past alerts comes first");
   assert.match(read("shared/worthALook.ts"), /Not a signal\./);
-  assert.match(read("shared/worthALook.ts"), /Of the 5 of these that had closed when last counted \(Nov 24, 2026\), 1 finished ahead after costs/);
+  assert.equal(LOOK_RECORD, "No record of its own yet. Its large contracts, counted Nov 24, 2026: 1 of 5 ahead after costs.");
+  // No count, and never a 0, until all three lists have answered.
+  assert.match(w, /reading=\{previewQuery\.isLoading \|\| uoaQuery\.isLoading \|\| activeQuery\.isLoading\}/);
+  assert.match(w, /counted = !reading && \(rows\.length > 0 \|\| !unavailable\)/);
+  assert.match(w, /\{counted \? rows\.length : reading \? "reading" : "not read"\}/);
+  assert.match(LOOK_EARLIER_COUNT, /Nov 24, 2026, was of the day's largest contracts alone.*\(n=5\) and 1 finished ahead after costs/);
   const n = read("client/src/components/NewsPanel.tsx");
   assert.match(n, /const \[showOther, setShowOther\] = useState\(false\);/);
   assert.match(n, /data-testid="news-toggle-other"/);

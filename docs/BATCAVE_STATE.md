@@ -4258,3 +4258,32 @@ Evidence: the quant suite, and CI's phone checks of the tab and the boards (Part
 Not verified: nothing was seen live. The site is down, so every figure looked at is the sample edition's.
 
 Next step: the owner's five choices in PR #411, then the merge is his.
+
+## 2026-12-28: the last small rows (`feat/last-small-rows`, local, not pushed)
+
+Built: S4, S6, S7, X5, X20, R-X3, R5, E2, V14, and two wrong statements in the code (the week's levels are saved and graded;
+the daily playbook chart is on no tab). No level, odds, score or grade changed: the closing brief's saved plays hold types,
+directions and prices, no level names, so its record is the same one.
+
+Evidence: `tests/quant/last-small-rows.test.ts` and the quant suite; the changed cards drawn alone in Chromium at 360, 390 and
+1440 px on made-up replies. Not verified: the whole page, CI's scan, live data. `W8_REWORDED` in the phone scan holds the 0DTE
+map's removed line with bounds measured outside CI: check them on the first run, and empty the list once this is on main.
+
+Next step: merge main once the four builds are on it, then push and read the first CI run.
+
+## 2026-12-28: the last record rows (feat/last-records)
+
+Objective: X7, C7 and R-X4 as one build; O4; what was left of R-S6, R-W10 and R-C4.
+
+- Morning reads: shared/morningReads.ts (rules, words), server/morningReads.ts (tables morning_reads,
+  morning_read_levels, morning_reads_start; its own timer). Four cards saved at 9:45 AM ET, by 10:00 at the latest, never
+  written again. Graded with gradeFirstTouch on 1-minute bars that start after the save; the distance is 0.15% of the level.
+- SPY's 1-minute bars are now stored too (protocolReplay.ts storeMinuteBars): one more price-history request a day.
+- Stretch check: shared/stretch.ts, server/stretchRead.ts. Factors are a default; the owner has not named his.
+- Long-dated ranges: server/longRange.ts, table long_flow_ranges, from chains already read, on the chain's clock.
+- Mag 7 inferred spreads: shared/structures.ts spreadSet, from the stored chain reads.
+- Saved lean calls counted: shared/tickerLean.ts countLeans. "Not made" cannot tell a ticker nobody opened from a read
+  with too few inputs: neither leaves a row.
+
+Not proven: nothing here has met live data. No morning has been saved or graded by a running server.
+Next step: on the first live trading day, read /api/weekly-record/mornings after 10:00 AM ET and again after 4:20 PM ET.

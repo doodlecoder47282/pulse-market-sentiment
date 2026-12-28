@@ -9,6 +9,8 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { demoChain, demoPriceHistory } from "../../server/demoMarket";
 import { addDays, etDate, etWallToEpochMs } from "../../server/exchangeCalendar";
+import { killboxRead } from "../../server/killboxRead";
+import { pivotLevelsFromChain } from "../../server/pivotLevels";
 import { buildOdteForward } from "../../server/odteForward";
 import { levelSourceOf, ownWallPick, sharedLevels, sharedTurningPointFor, wallBucket, type SharedLevels } from "../../server/sharedLevels";
 import { buildHeatseeker } from "../../server/heatseeker";
@@ -23,6 +25,7 @@ import { buildDailyPlaybook, setSnapshotProvider } from "../../server/dailyPlayb
 import { buildLevels as briefingLevels } from "../../server/edgeBriefing";
 import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { WALL_BAND_PCT } from "../../shared/modelLevelRules";
+import { buildAlphaMarket } from "../../shared/alphaMarket";
 import { MODEL_DTE_MAX } from "../../shared/levelScope";
 import { levelsFromWords } from "../../server/gamePlan";
 import { composeOdteMap } from "../../shared/odteMap";
@@ -39,7 +42,7 @@ import { EXPOSURE_MAP_DTE, keyLevel, MAP_LEVEL_WORDS } from "../../shared/ticker
 import { LEVEL_FACES, faceName } from "../../shared/levelFaces";
 import { LEVEL_SETS, levelCalcName, levelCalcShort, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
 import { planBoard } from "../../shared/planBoard";
-import { bookLines } from "../../shared/bookLines";
+import { bookLines, sessionBanner } from "../../shared/bookLines";
 
 const DAY = "2026-10-13";
 const T = etWallToEpochMs(DAY, 11 * 60);
@@ -81,7 +84,6 @@ const NOT_READ: Record<string, string> = {
   "Models · 13-week trajectory": "SPY's 45-day read converted to index points by its route; the read itself is compared under the Chart banner.",
   "Models · Pivot projection, stacked tier": "How many readings share a price, not a level of its own.",
   "Chart · Pivots and stacked levels, tier": "How many readings share a price, not a level of its own.",
-  "Heatseeker · Killbox": "Worked out inside its route (server/routes.ts), which does not load without the database package. It is the only card on the 30-day set.",
   "Trade Desk · Gamma fields when the week view was not read": "The stand-in for a week view that was not read; the numbers are SPY's 45-day read, compared under Gamma map.",
   "Workspace · 0DTE plan board, off-exchange": "The sample edition has no off-exchange trades; the board lists the book's own numbers (tests/quant/heat-workspace.test.ts).",
   "Workspace · 0DTE Greek map, saved levels": "Kept prices, not read from a chain.",
@@ -116,11 +118,12 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   add("Trade Desk", "0DTE map", "$SPX", { ...session, "pin-near-price": lm.pin });
   for (const card of ["0DTE Wiener map, level odds", "Level odds"]) add("Heatseeker", card, "$SPX", { "strongest-calming": fwd.levels.callWall, "strongest-swing": fwd.levels.putWall, "net-zero": fwd.levels.gammaFlip, "pin-near-price": fwd.levels.pin });
 
-  // ── Models: the 0DTE and Week views read the shared map; Month and 3 Months are the model's own count on SPY, converted ──
+  // ── Models: the 0DTE and Week views read the shared map; Month and 3 Months are the model's own count on S&P 500 options ──
   const spx = chainOf("$SPX", 45), S = spotOf(spx);
   const spy45 = chainOf("SPY", 45), P = spotOf(spy45), ratio = S / P;
-  const viewLevels = (dte: number, scale: number, sh: SharedLevels | null) => {
-    const { rows } = exposureRowsFromSchwabChain(chainOf("SPY", dte), { maxDte: dte, spot: P, r: PRICING_RATE, q: SP500_YIELD });
+  const viewLevels = (dte: number, scale: number, sh: SharedLevels | null, sym: "SPY" | "$SPX" = "SPY") => {
+    const P = sym === "SPY" ? spotOf(spy45) : S;
+    const { rows } = exposureRowsFromSchwabChain(chainOf(sym, dte), { maxDte: dte, spot: P, r: PRICING_RATE, q: SP500_YIELD });
     const buckets = bucketByStrike(rows, P, PRICING_RATE, SP500_YIELD).map((b) => ({ ...b, strike: b.strike * scale }));
     const spot = P * scale, band = buckets.filter((b) => Math.abs(b.strike - spot) / spot < WALL_BAND_PCT), own = ownWallPick(band, spot);
     const flip = buildExposureProfile("SPY", rows, P, { r: PRICING_RATE, q: SP500_YIELD }).zeroGammaSpot;
@@ -150,7 +153,8 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   addView("Models", "0DTE view, S&P 500", OWN, "daily", dSrc, kindsOf(daily));
   addView("Models", "Week view, S&P 500", OWN, "weekly", wSrc, kindsOf(weekly));
   addView("Trade Desk", "Gamma fields", "Gamma fields, the model's own count", "weekly", wSrc, kindsOf(weekly));
-  const month = viewLevels(MODEL_DTE_MAX.monthly, ratio, null), quarter = viewLevels(MODEL_DTE_MAX.quarterly, ratio, null);
+  const month = viewLevels(MODEL_DTE_MAX.monthly, 1, null, "$SPX"), quarter = viewLevels(MODEL_DTE_MAX.quarterly, 1, null, "$SPX");
+  for (const v of [month, quarter]) for (const x of [v.callWall, v.putWall, v.strongest, v.maxPain]) assert.ok(x == null || x % 5 === 0, `${x} is a listed S&P 500 strike, not a converted one`);
   for (const [card, key, v] of [["Month view", "monthly", month], ["3 Months view", "quarterly", quarter]] as const)
     add("Models", card, "$SPX", { ...view(key, null, v), "model-strongest-pin": v.strongest, "max-pain": v.maxPain }, tags(null), { set: modelLevelSet(key, "callWall", null) });
   if (dSrc.shared.includes("ceiling")) add("Models", "Nearest level", "$SPX", { "net-calming-above": daily.callWall }, tags(dSrc) as any);
@@ -236,12 +240,27 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   add("Signals", "Dealer gamma structure", "SPY", { ...spyDay, "max-pain-expiry": g.maxPain });
   add("Trade Desk", "Gamma map", "SPY", spyDay);
   add("Models", "Pivot projection", "SPY", spyDay, pivots);
+  const pv = pivotLevelsFromChain({ ...spx, source: "schwab" } as any, T);
+  add("Models", "Pivot projection", "$SPX", { "call-side-above": pv.callWall, "put-side-below": pv.putWall, "net-zero": pv.gammaFlip }, pivots);
+  // The Killbox: the only card on the 30-day set, on open interest alone.
+  const kb = killboxRead(chainOf("$SPX", 30), "$SPX", T);
+  add("Heatseeker", "Killbox", "$SPX", { "map-calming-above": kb.levels.callWall, "map-swing-below": kb.levels.putWall, "net-zero": kb.levels.gammaFlip });
+
+  // Edge Lab's Today and Week sets, as the shared builder prints them from the two maps (master list E2).
+  const wkMap = composeOdteMap(wk.body, { edition: "demo" as any }), noRead = { ok: false as const, why: "not in this test" };
+  const alpha = buildAlphaMarket({ state: noRead, today: { ok: true, body: map as any }, week: { ok: true, body: wkMap as any }, record: noRead }).sets;
+  const num = (v: string) => (v === "none" ? null : Number(v.replace(/,/g, "")));
+  const alphaValues = (s: (typeof alpha)[number]): Values => Object.fromEntries(s.levels.map((l) => [(["net-calming-above", "net-zero", "net-calming-below", "pin-near-price"] as const).find((c) => levelCalcName(c) === l.name)!, num(l.value)]));
+  assert.deepEqual(alpha.map((s) => s.state), ["ok", "ok"]);
+  add("Edge Lab", "S&P 500 levels, today", "$SPX", alphaValues(alpha[0]));
+  add("Edge Lab", "S&P 500 levels, this week", "$SPX", alphaValues(alpha[1]));
 
   // ── Trade Desk's playbook and Edge Lab ──
   setSnapshotProvider(async () => ({ capturedAt: T / 1000, gammaAsOf: T / 1000, spy: { price: P }, spxSpot: S, spxOverSpy: ratio, gamma: { spot: P, totalGex: g.totalGex, callWall: g.callWall, putWall: g.putWall, zeroGamma: g.zeroGamma, maxPain: g.maxPain }, vol: { vix: { value: 18 } } }) as any);
   for (const sym of ["SPY", "SPX"] as const) {
     const pb = await buildDailyPlaybook(sym), mag = (k: string) => pb.magnets.find((m) => m.kind === k)?.level;
-    if (sym === "SPY") add("Trade Desk", "Daily playbook chart", "SPY", { "call-side-above": mag("callWall"), "put-side-below": mag("putWall"), "net-zero": mag("gammaFlip"), "max-pain-expiry": mag("maxPain") });
+    // The playbook's chart is drawn on no tab; its reply still feeds the briefing below, from the same read.
+    if (sym === "SPY") assert.deepEqual([mag("callWall"), mag("putWall"), mag("gammaFlip")], [g.callWall, g.putWall, g.zeroGamma]);
     const ownFlip = gexByStrikeFromChain(sym === "SPY" ? spy45 : spx, T).zeroGamma, b = briefingLevels(sym, null, pb, { symbol: sym, zeroGamma: ownFlip }, T);
     if (sym === "SPY") add("Edge Lab", "Key levels", "SPY", { "call-side-above": b.callWall, "put-side-below": b.putWall, "net-zero": b.zeroGamma });
     else {
@@ -267,6 +286,9 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
     const calc = calcOf(x.set, l.price, x.name);
     add("Workspace", x.set === "expiryMap" ? "Price chart, level bands" : "Price chart, S&P 500 lines", x.set === "expiryMap" ? one(heat.expiry) : "$SPX", { [calc]: l.price }, { [calc]: x.name });
   }
+  // The Chart tab on the S&P 500: its strip and its lines, from the same book.
+  for (const p of sessionBanner(book, "^GSPC", S).pills) add("Chart", "Level banner and lines, S&P 500", "$SPX", { [p.id]: p.value }, { [p.id]: p.name });
+  for (const l of bookLines(book, "^GSPC", { bands: false })) for (const x of l.levels) add("Chart", "Level banner and lines, S&P 500", "$SPX", { [calcOf(x.set, l.price, x.name)]: l.price }, { [calcOf(x.set, l.price, x.name)]: x.name });
   for (const l of book.sets.find((s) => s.set === "expiryMap")!.levels.filter((x) => x.calc.startsWith("band-")))
     cells.push({ where: "Workspace · Level bands", card: "Workspace · Level bands", symbol: one(heat.expiry), set: "expiryMap", calc: l.calc, name: l.name, value: l.value, from: "" });
   return { cells, book };

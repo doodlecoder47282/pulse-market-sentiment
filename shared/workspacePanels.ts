@@ -71,7 +71,7 @@ const MIN_PX: Record<string, number> = {
   "ml-accuracy": 220, canary: 140,
   // The Outlook cards: the header's two chip rows; the picture (300 px) with its sentence and title; a list card's
   // chips and its Details line.
-  "outlook-header": 150, "outlook-chart": 440, "outlook-levels": 200, "outlook-expiries": 200, "outlook-windows": 160,
+  "outlook-header": 150, "outlook-chart": 440, "outlook-stretch": 200, "outlook-levels": 200, "outlook-expiries": 200, "outlook-windows": 160,
   // The Chart tab's cards: the chart's header and switches over a chart; Active Flow's first two cards; the insider
   // card's headline and rows; the wider market's closed row; the One ticker bar and read.
   "chart-price": 440, "chart-active-flow": 420, "chart-insiders": 300, "chart-market": 120, "chart-ticker": 420, "ticker-scan": 120,
@@ -128,6 +128,7 @@ export const PANELS: readonly PanelMeta[] = [
   // They read the S&P 500 index ($SPX) on its own, not the board ticker ("market"), through the shared queries.
   P("outlook-header", "Outlook header", "market", false, [4, 4], [12, 4], 5, 45, ["outlook"], "Outlook", "the S&P 500 price and the chain's state"),
   P("outlook-chart", "Price and time", "market", false, [6, 10], [12, 11], 18, 50, ["outlook"], "Outlook", "implied range to each expiry, nearest levels"),
+  P("outlook-stretch", "Stretch check", "market", false, [4, 5], [12, 5], 9, 30, ["outlook"], "Outlook", "washout, VIX curve and expiry week, with past cases"),
   P("outlook-levels", "Every mapped level", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "every mapped level, highest first"),
   P("outlook-expiries", "Option expiries ahead", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "each expiry's open interest and max pain"),
   P("outlook-windows", "Windows ahead", "market", false, [4, 4], [12, 6], 8, 30, ["outlook"], "Outlook", "dated windows with events and ranges"),

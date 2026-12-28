@@ -330,7 +330,7 @@ test("the whale gate is unchanged: constants as locked, and the same fixtures gi
   assert.match(gate.isWhale(c({ tag: "AT_BID" })).reason, /not ask-side/);
   assert.match(gate.isWhale(c({ dte: 21 })).reason, /dte=21 > max 3/);
   assert.match(gate.isWhale(c({ notional: 630_000 })).reason, /premium \$630K < \$2\.50M/);
-  assert.match(gate.isWhale(c({ volOiRatio: 6 })).reason, /vol\/OI=6\.0x < 15x/);
+  assert.match(gate.isWhale(c({ volOiRatio: 6 })).reason, /volume 6\.0x open interest < 15x/);
   for (const o of sampleBigOrders(null, T0).rows) {
     const r = gate.isWhale(c({ dte: o.dte, notional: o.premium, tag: o.side === "ask" ? "ABOVE_ASK" : o.side === "bid" ? "AT_BID" : "MID", volOiRatio: o.oi ? o.cum / o.oi : 0, openInterest: o.oi ?? 0, isNewStrike: o.oi === 0, delta: o.delta ?? 0 }));
     assert.equal(r.whale, false, `${orderLine(o)}: ${r.reason}`);

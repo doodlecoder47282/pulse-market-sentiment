@@ -998,6 +998,7 @@ export default function LightweightCandlestick({
       data-testid={`lightweight-${symbol}`}
       data-chart-engine="lightweight"
       data-gamma-callwall={showGamma && gamma && gamma.callWall != null ? String(gamma.callWall) : ""}
+      data-book-levels={(bookLines ?? []).map((l) => l.price).join(",")}
       data-last-close={candles.length ? String(candles[candles.length - 1].c) : ""}
       data-insider-markers={insiderPlaced}
     >

@@ -27,6 +27,8 @@ import type { CardBundle } from "@shared/cryptoBundle";
 import type { DerivsSnapshot, DerivsRow } from "@shared/cryptoFunding";
 import type { Gate, GateSummary, HolderStress } from "@shared/cryptoAutopsy";
 import QuickDetails from "@/components/QuickDetails";
+import CardDetails from "@/components/CardDetails";
+import { CRYPTO_RECORD_METHOD, cryptoRecordFace, type CryptoRecordRead } from "@shared/cryptoRecordWords";
 import type { LaunchEvidence } from "@shared/cryptoLaunch";
 import { apiJson } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -35,7 +37,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import {
-  Flame, Radar, Newspaper, Activity, ShieldAlert, Skull,
+  Flame, Radar, Newspaper, Activity, Skull,
   Eye, XCircle, Zap, HeartPulse, TrendingUp, Clock,
 } from "lucide-react";
 import MemeStructureSection, { CategoryChip, LineChip } from "@/components/MemeStructure";
@@ -488,14 +490,13 @@ function MajorsStrip({ majors, loaded }: { majors: MajorsSnapshot | null; loaded
 
 // ─── desk brief: the one-glance read for someone with no time ────────────
 
-function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
-  feed?: FeedResp; feedError?: boolean; health?: HealthResp; sig?: SignalsResp;
+function DeskBrief({ feed, feedError, health, record, desk, enters, watches, onPick }: {
+  feed?: FeedResp; feedError?: boolean; health?: HealthResp; record: CryptoRecordRead; desk: StepDesk | null;
   enters: Candidate[]; watches: Candidate[]; onPick: (c: Candidate) => void;
 }) {
   const engines = (health?.engines ?? []).filter((e) => e.name !== "watchdog");
   const notOk = engines.filter((e) => e.status !== "ok");
   const picks = [...enters, ...[...watches].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))].slice(0, 3);
-  const rec = sig?.stats.enterCoins;
   const headline = !feed ? (feedError ? "Desk feed unavailable: the server did not answer" : "Reading the desk…")
     : feed.trackedCount === 0 ? "No pools scanned yet: the scanner is warming up"
     : enters.length > 0 ? `${enters.length} coin${enters.length === 1 ? "" : "s"} clear${enters.length === 1 ? "s" : ""} every ENTER rule right now`
@@ -514,6 +515,8 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
         </div>
         <AgentStrip health={health} />
       </div>
+      {/* The warning and the losses stay on the face; only the method is behind Details (review of December 28, 2026). */}
+      <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2 text-[13px] leading-snug tabular-nums text-amber-200" data-testid="crypto-record-face">{cryptoRecordFace(record)}</p>
       {picks.length > 0 && (
         <ul className="mt-3 grid gap-2 sm:grid-cols-3" data-testid="crypto-brief-picks">
           {picks.map((c) => (
@@ -526,18 +529,15 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
                 <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
                   cap {capText(c)} · liq {c.liquidityUsd != null ? fmtUsd(c.liquidityUsd) : "n/a"}
                 </div>
-                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">First: {firstToSee(c, sig?.desk ?? null, feed?.asOf ?? Date.now())}</div>
+                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">First: {firstToSee(c, desk, feed?.asOf ?? Date.now())}</div>
               </button>
               <CoinLinks chain={c.chain} mint={c.tokenAddress} symbol={c.symbol} />
             </li>
           ))}
         </ul>
       )}
-      <div className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground" data-testid="crypto-brief-record">
-        {rec
-          ? `Record so far: ${rec.graded} of ${rec.minGradedForSample} graded first-ENTER coins needed${rec.sampleReady ? " (sample reached)" : ""}; ${rec.hit5m} reached the $${(CRYPTO_RULES.universe.targetMcapUsd / 1e6).toLocaleString("en-US")}M market-cap target, ${rec.doubled} doubled, ${rec.rugged} rugged, ${rec.dead} dead. Heuristic scores, not calibrated odds. The desk never places orders.`
-          : "Record so far: loading. Heuristic scores, not calibrated odds. The desk never places orders."}
-      </div>
+      {/* How the record is kept, behind Details (owner review, December 20, 2026, R-X3). */}
+      <CardDetails id="crypto-brief" className="mt-3" lines={[...CRYPTO_RECORD_METHOD]} />
     </div>
   );
 }
@@ -590,9 +590,10 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
       {/* New coins: the launch scanner, its brief, tools and record */}
       <div className="pt-2" data-testid="crypto-new-coins-heading">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">New coins</h2>
-        <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now, and the record so far.</p>
+        <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now.</p>
       </div>
-      <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data} sig={sigQ.data} enters={enters} watches={watches}
+      <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data}
+        record={sigQ.data ? { state: "ok", counts: sigQ.data.stats.enterCoins ?? null, stale: sigQ.isError } : { state: sigQ.isError ? "failed" : "loading" }} desk={sigQ.data?.desk ?? null} enters={enters} watches={watches}
         onPick={(c) => {
           setView("feed"); setExpanded(`${c.chain}:${c.pairAddress}`);
           setTimeout(() => document.getElementById(`crypto-card-${c.chain}-${c.pairAddress}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
@@ -606,9 +607,6 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
 
       {/* paste any Solana token address: every desk rule, gate by gate, plus a holder-dump stress test */}
       <AutopsyCard />
-
-      {/* tracking-mode banner until the graded sample is large enough */}
-      <TrackingBanner sig={sigQ.data} view={view} />
 
       <QuickDetails id="crypto-context" startClosed label="BTC, ETH and SOL prices, funding and open interest, narrative heat">
       <>
@@ -736,22 +734,6 @@ function AgentStrip({ health }: { health?: HealthResp }) {
       {(health?.engines ?? []).length === 0 && (
         <span className="text-[11px] text-muted-foreground">agents booting…</span>
       )}
-    </div>
-  );
-}
-
-// ─── tracking banner ────────────────────────────────────────────────────
-
-function TrackingBanner({ sig, view }: { sig?: SignalsResp; view: string }) {
-  // Round 3: the gate a trader cares about is on first-ENTER coins.
-  const enter = sig?.stats.enterCoins;
-  const graded = enter ? enter.graded : sig ? sig.stats.graded : null;
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2">
-      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-      <p className="text-[11px] leading-snug text-amber-200/90">
-        <span className="font-semibold">Tracking mode.</span> Every ENTER and WATCH is logged and graded, but nothing here is stakeable until the audited hit rate exists (n≥50 distinct first-ENTER coins, no-data share 20% or less{graded != null ? `; ${graded} graded so far${sig?.stats.sampleReady ? ", sample-ready" : ""}` : ""}). Sub-$1M memes are a &gt;90% loss-rate arena.
-      </p>
     </div>
   );
 }

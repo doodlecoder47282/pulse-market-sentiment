@@ -6,6 +6,7 @@
 // move, calls counted as dealer-long and puts as dealer-short: a model convention, said on the card).
 // shared/tickerHeatmap.ts only chooses which rows and columns fit.
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import DefineLevel from "@/components/DefineLevel";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -67,6 +68,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
     staleTime: 2 * 60_000,
     retry: false,
   });
+  const record = useMorningRecord("map12", symbol);
   const d = q.data;
   // The ticker's unusual-volume areas (the same read the areas card makes), marked on the copied picture.
   const areasQ = useQuery<{ state: string; sessions: number; areas: Array<{ low: number; high: number; dollars: number; dayList: string[] }> }>({
@@ -189,7 +191,8 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                 {key && <p data-testid="ticker-heatmap-key-why">{key.why}</p>}
                 <p>{sentenceCase(MAP_LEVEL_WORDS.up)}: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). {sentenceCase(MAP_LEVEL_WORDS.down)}: the strike at or below the price with the most negative total, counted the same way; hedging adds to moves there, the opposite of a floor. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. {sentenceCase(MAP_LEVEL_WORDS.turn)}: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A level whose strike is not among the rows shown is not marked.</p>
                 <p>In the cells, blue: calls outweigh puts at that strike and expiry; amber: puts outweigh calls; darker is larger within its expiry; each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.</p>
-                <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>
+                <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast.</p>
+                {record.map((l) => <p key={l} data-testid="ticker-heatmap-record">{l}</p>)}
                 {d.method?.dealerSignNote && <p>{d.method.dealerSignNote}</p>}
                 {d.oiState?.note && <p>Open interest: {d.oiState.note}</p>}
                 {d.method?.contractsNoSigma ? <p>{d.method.contractsNoSigma.toLocaleString("en-US")} contracts with open interest had no usable implied volatility and are not in the figures.</p> : null}

@@ -58,7 +58,18 @@ test("O2: the next level is the nearest of all the lists together, and a list th
   }
   // A hole in the prior year's bars alone: "no level" is not said, and the levels that were read keep their names.
   assert.equal(outlookLead(one, 0, null, [], null, "not read").paths[0].then, "next level not read");
-  assert.deepEqual(outlookLead(FULL, 19, null, [], null, "not read"), outlookLead(FULL, 19)); assert.match(outlookLead(FULL, 19).read, /floor 7,460 and ceiling 7,500/);
+// It can hold the nearest level, so whatever is named as next is "of those read", with the names kept.
+  for (const used of [0, 10, 19, 25]) {
+    const l = outlookLead(FULL, used, null, [], null, "not read"), text = leadText(l);
+    assert.match(text, /of those read/, `${used} words used: ${text}`);
+    assert.ok(used + l.words <= 40 || used > 20, text);
+  }
+  assert.match(outlookLead(FULL, 19, null, [], null, "not read").read, /floor 7,460 and ceiling 7,500/);
+  // The reviewer's case: 7,600 is the prior quarter's high. Not read, 7,700 is only the next of those read.
+  const near = [{ side: "above" as const, price: 7500, distPts: 14, short: "ceiling" }, { side: "above" as const, price: 7700, distPts: 214, short: "prior-month high" }, { side: "below" as const, price: 7460, distPts: -26, short: "floor" }];
+  const q = { side: "above" as const, price: 7600, distPts: 114, short: "prior-quarter high" };
+  assert.match(outlookLead(near, 0, null, [q]).paths[0].then, /7,600 is next$/);
+  assert.match(outlookLead(near, 0, null, [], null, "not read").paths[0].then, /7,700 is next of those read$/);
   const d = read("client/src/components/outlook/outlookData.tsx");
   assert.match(d, /levelsFailed = board\.isError \|\| collar\.isError \|\| bars\.isError/); assert.match(d, /\], levelsMissing, longHole \? "not read" : null\);/);
 });

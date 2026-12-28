@@ -99,6 +99,8 @@ export interface PositioningSnapshot {
   /** When the chain's market data was current (Schwab's underlying quote time, else receive time), epoch ms;
    *  null when no chain was read. Not the response time: this snapshot is cached up to 5 min. */
   chainAsOfMs: number | null;
+  /** That chain was a copy served after a failed refresh. */
+  chainStale?: boolean;
 }
 
 export interface TickerAlpha {
@@ -480,7 +482,7 @@ export async function gatherPositioningForTicker(ticker: string): Promise<Positi
   const warnings: string[] = [];
   let spot: number | null = null;
   let gamma: PerTickerGamma | null = null;
-  let chainAsOfMs: number | null = null;
+  let chainAsOfMs: number | null = null, chainStale = false;
 
   try {
     const quotes = await getQuotes([wire]);
@@ -494,6 +496,7 @@ export async function gatherPositioningForTicker(ticker: string): Promise<Positi
     const chain = await getOptionChain(wire, 45);
     if (chain && !("error" in chain)) {
       chainAsOfMs = Number.isFinite(chain.asOfMs) ? chain.asOfMs : null;
+      chainStale = chain.stale === true;
       gamma = buildPerTickerGamma(chain, wire);
       if (!gamma) warnings.push("Chain returned but gamma build failed");
     } else {
@@ -527,6 +530,7 @@ export async function gatherPositioningForTicker(ticker: string): Promise<Positi
     profile: gamma?.profile ?? [],
     warnings,
     chainAsOfMs: gamma ? chainAsOfMs : null,
+    chainStale: gamma ? chainStale : false,
   };
   _posCache.set(t, { ts: Date.now(), data });
   return data;

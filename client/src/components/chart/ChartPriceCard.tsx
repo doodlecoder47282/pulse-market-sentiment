@@ -17,7 +17,8 @@ import ExposurePanel from "@/components/ExposurePanel";
 import UnusualFlowPanel from "@/components/UnusualFlowPanel";
 import { useTickers } from "@/components/TickerContext";
 import { Zap, CandlestickChart as CsIcon, Activity, Layers, Sigma, Flame } from "lucide-react";
-import GammaContextBanner from "@/components/GammaContextBanner";
+import GammaContextBanner, { SessionLevelsBanner } from "@/components/GammaContextBanner";
+import type { BookLine } from "@shared/bookLines";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { AlphaNewsPanel, AlphaNewsToggle } from "@/components/AlphaNewsOverlay";
 import TickerOutlookCard from "@/components/TickerOutlookCard";
@@ -29,6 +30,8 @@ import type { PanelProps } from "@/components/panels/panelKit";
 import { TIMEFRAMES, INTERVAL_OPTIONS, useChartView } from "./chartData";
 import { useChartSymbol, useChartTab } from "./chartTab";
 
+const NO_LINES: BookLine[] = [];
+
 export default function ChartPriceCard({ ticker = null, size = null }: Partial<PanelProps>) {
   const { recents, focusChart } = useTickers();
   const { activeChart, onBoard } = useChartSymbol(ticker);
@@ -38,7 +41,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
   const {
     tf, interval, setIntervalState, onTfChange, engine, setEngine, showGamma, setShowGamma, viewMode, pickView,
     showAlphaNews, setShowAlphaNews, selectedAlphaId, setSelectedAlphaId, alphaNews, insiderMarks, setInsiderDropped,
-    ohlcQuery, gammaQuery, gammaSupported, unusualCount, ohlc, gamma, overlayOn, ov, ovReport, setOvReport, priceDisplay,
+    ohlcQuery, gammaQuery, gammaSupported, isIndex, sessionQ, sessionLines, hasLevels, unusualCount, ohlc, gamma, overlayOn, ov, ovReport, setOvReport, priceDisplay,
   } = useChartView(activeChart);
   // On a board the chart takes the panel's height less the header and switches above it, in 20 px steps; on the tab, 460 px.
   const chartH = size ? Math.max(220, Math.floor((size.heightPx - 240) / 20) * 20) : 460;
@@ -111,7 +114,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
                 <EngineButton active={engine === "tv"} onClick={() => setEngine("tv")} icon={<Layers className="h-3 w-3" />} label="TV" />
               </div>
               )}
-              {viewMode === "price" && gammaSupported && engine !== "tv" && (
+              {viewMode === "price" && hasLevels && engine !== "tv" && (
                 <button
                   aria-pressed={showGamma}
                   onClick={() => setShowGamma((v) => !v)}
@@ -183,13 +186,17 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
           {/* 503 (Schwab chain unavailable) or failed request: state + reason,
               not the "chain wired for SPX/SPY only" note meant for other tickers. */}
           {/* In a picture the chart comes first and this banner after it (GammaContextBanner's data-bc-image-after-chart). */}
-          {viewMode === "price" && showGamma && gammaQuery.isError && (
+          {/* The S&P 500: the Session set from the level book, as Signals shows it. Every other ticker: its own 45-day set. */}
+          {viewMode === "price" && showGamma && isIndex && (sessionQ.data || sessionQ.isError) && (
+            <SessionLevelsBanner book={sessionQ.data ?? null} symbol={activeChart} spot={engine === "tv" ? null : ohlc?.price ?? null} timeframe={tf} engine={engine} />
+          )}
+          {viewMode === "price" && showGamma && !isIndex && gammaQuery.isError && (
             <UnavailablePanel compact title={`Option levels (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
           )}
           {/* Wait for this symbol's levels reply: while it is in flight there is no
               answer yet, so nothing is said (the CI acceptance test caught a
               "no levels were returned" note flashing before the reply). */}
-          {viewMode === "price" && showGamma && !gammaQuery.isError && gamma != null && (
+          {viewMode === "price" && showGamma && !isIndex && !gammaQuery.isError && gamma != null && (
             <GammaContextBanner
               spot={
                 engine === "tv"
@@ -255,6 +262,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
                 onInsiderLabels={setInsiderDropped}
                 flowMarkers={ov.markers}
                 levelLines={ov.lines}
+                bookLines={showGamma ? sessionLines : NO_LINES}
                 onOverlayReport={setOvReport}
               />
               {showAlphaNews && selectedAlphaId && (
@@ -281,6 +289,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               height={chartH}
               showVolume
               showGamma={showGamma}
+              bookLines={showGamma ? sessionLines : NO_LINES}
             />
           )}
 

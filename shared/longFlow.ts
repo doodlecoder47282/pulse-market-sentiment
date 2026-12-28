@@ -16,11 +16,11 @@
 //
 // House words: no buy, sell, take, will, target or bias in any form (shared/flowRead.ts FLOW_BANNED).
 
-import { addDays, expiryPassed, nextTradingDay } from "./exchangeCalendar";
+import { addDays, etDate, expiryPassed, nextTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { daysTo, strikeText } from "./flowRead";
 import { FOLLOW_SHARE } from "./oiFollowThrough";
-import { INDEX_PRODUCTS, bare, bucketOf, premiumText, type DteBucket } from "./bigOrders";
+import { BUCKET_LABEL, DTE_BUCKETS, INDEX_PRODUCTS, bare, bucketOf, premiumText, type DteBucket } from "./bigOrders";
 import { printSide, type PrintSide } from "./printSide";
 import { sizesMatch, TIME_TOL_MS } from "./structures";
 import { etTime } from "./etTime";
@@ -59,6 +59,7 @@ export const LONG_LIMITS: string[] = [
   "Open interest is posted once a day, in the morning, and counts every holder: it says contracts were opened or closed, not by whom. Every state here is inferred from it.",
   "Other holders share the count: someone else opening can hide a close, and someone else closing can look like one.",
   "Price is the middle of the quote then and now. A spread's net adds the legs last traded at the ask and subtracts those at the bid: above zero reads as paid, below zero as received. It is not a result: which side anyone is on is not known.",
+  "Priced range: one standard deviation each way from the at-the-money call and put of that expiry, about two closes in three if options are priced fairly. One volatility stands for every strike, and early exercise is left out. It is the market's pricing, not a forecast, and says nothing about the position.",
   "A contract is only seen when a chain the terminal read held it: strikes far outside the read's band, and volume after the last read of a day, are missed.",
 ];
 
@@ -460,7 +461,15 @@ export function legState(l: LongLeg, splitCheck: LongItem["splitCheck"], today: 
 /** "2,000 of the 10,000 rise remains", "the whole 9,000 rise remains". */
 export const riseText = (left: number, opened: number) => (Math.round(left) >= Math.round(opened) ? `the whole ${n0(opened)} rise remains` : `${n0(left)} of the ${n0(opened)} rise remains`);
 
+/** The range options price to one expiry, from its at-the-money call and put (server/longRange.ts): one standard deviation each way, about two closes in three. */
+export interface LongRange { expiry: string; lo: number; hi: number; /** The volatility behind it, a decimal. */ vol: number; spot: number; readMs: number }
+/** The ranges kept by ticker and expiry, and why one was not read. */
+export type RangeBook = ReadonlyMap<string, { range: LongRange | null; why: string | null }>;
+export const rangeKey = (symbol: string, expiry: string) => `${bare(symbol)}|${expiry}`;
+
 export interface LongView {
+  /** The options-priced range to the position's last expiry; null when it was not read, with why. */
+  range: LongRange | null; rangeWhy: string | null; /** The day it was read, when that is not the reply's day. */ rangeDay?: string | null;
   id: string; symbol: string; kind: LongKind; bucket: DteBucket; dte: number;
   legs: Array<{ occ: string; type: "C" | "P"; strike: number; strikeSeen: number; expiry: string; side: PrintSide; ratio: 1 | 2; volume: number; state: LongState; opened: number | null; left: number | null; oi: number | null }>;
   seenDay: string; seenMs: number; premium: number;
@@ -488,7 +497,16 @@ function netOf(legs: readonly LongLeg[], at: (l: LongLeg) => number | null): num
   return Math.round(v * 1e6) / 1e6;
 }
 
-export function viewLong(it: LongItem, today: string, nowMs: number): LongView {
+/** A position's range from the kept ones: only one read within the last STALE_SESSIONS sessions, else why not. */
+function rangeFor(ranges: RangeBook | undefined, symbol: string, expiry: string, today: string): Pick<LongView, "range" | "rangeWhy" | "rangeDay"> {
+  const k = ranges?.get(rangeKey(symbol, expiry));
+  if (!k) return { range: null, rangeWhy: "no chain holding this expiry has been read since it was followed" };
+  if (!k.range) return { range: null, rangeWhy: k.why ?? "no reason kept" };
+  const day = etDate(k.range.readMs);
+  return sessionsAfter(day, today) > STALE_SESSIONS ? { range: null, rangeWhy: `last read ${fullDate(day)}` } : { range: k.range, rangeWhy: null, rangeDay: day === today ? null : day };
+}
+
+export function viewLong(it: LongItem, today: string, nowMs: number, ranges?: RangeBook): LongView {
   const st = it.legs.map((l) => legState(l, it.splitCheck, today, nowMs, it.done === "untraced"));
   const lastExp = it.legs.reduce((m, l) => (l.expiry > m ? l.expiry : m), "");
   // Once a leg has expired the spread is no longer one: what is shown is the leg that is left (or that expired last).
@@ -518,6 +536,7 @@ export function viewLong(it: LongItem, today: string, nowMs: number): LongView {
   const sessions = sessionsAfter(it.seenDay, until, 900);
   const spots = first.days.filter((d) => d.spot != null);
   return {
+    ...(it.done || expiryPassed(lastExp, nowMs) ? { range: null, rangeWhy: null } : rangeFor(ranges, it.symbol, lastExp, today)),
     id: it.id, symbol: it.symbol, kind: it.kind, dte: Math.max(0, daysTo(lastExp, today) ?? 0), bucket: bucketOf(Math.max(0, daysTo(lastExp, today) ?? 0)),
     legs: it.legs.map((l, i) => ({ occ: l.occ, type: l.type, strike: l.strike, strikeSeen: l.strikeSeen, expiry: l.expiry, side: l.side, ratio: l.ratio, volume: l.events[0].volume, state: st[i].state, opened: st[i].opened, left: st[i].left, oi: lastOi(l) })),
     seenDay: it.seenDay, seenMs: it.seenMs, premium: it.premium, state, why, short, expiredLegs, opened: cnt("opened"), left: state === "unknown" ? null : cnt("left"), asOf: use.map((u) => u.s.asOf).filter((d): d is string => !!d).sort()[0] ?? null,
@@ -561,13 +580,13 @@ export interface LongFlowResponse {
 
 export const PAST_DAYS = 30;
 /** The reply from a book. A contract that is a leg of a spread seen the same day, for most of its volume, is not listed twice. */
-export function longResponse(book: LongBook, x: { symbol: string | null; day: string; nowMs: number; since?: string | null; sample?: boolean; limit?: number }): LongFlowResponse {
+export function longResponse(book: LongBook, x: { symbol: string | null; day: string; nowMs: number; since?: string | null; sample?: boolean; limit?: number; ranges?: RangeBook }): LongFlowResponse {
   const sym = x.symbol ? bare(x.symbol) : null;
   const items = Array.from(book.items.values()).filter((it) => it.done !== "dropped" && it.done !== "merged" && (!sym || it.symbol === sym));
   const inSpread = new Map<string, number>();
   for (const it of items) if (it.legs.length > 1) for (const l of it.legs) inSpread.set(`${it.seenDay}|${l.occ}`, (inSpread.get(`${it.seenDay}|${l.occ}`) ?? 0) + l.events[0].volume);
   const listed = items.filter((it) => it.legs.length > 1 || (inSpread.get(`${it.seenDay}|${it.legs[0].occ}`) ?? 0) < 0.5 * it.legs[0].events[0].volume);
-  const views = listed.map((it) => viewLong(it, x.day, x.nowMs)).sort((a, b) => b.premium - a.premium || (a.seenDay < b.seenDay ? 1 : -1));
+  const views = listed.map((it) => viewLong(it, x.day, x.nowMs, x.ranges)).sort((a, b) => b.premium - a.premium || (a.seenDay < b.seenDay ? 1 : -1));
   const now = views.filter((v) => !v.done && v.state !== "not_opened" && v.state !== "expired");
   const cutoff = new Date(Date.parse(`${x.day}T12:00:00Z`) - PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
   const endOf = (v: LongView) => book.items.get(v.id)?.doneDay ?? v.asOf ?? v.seenDay;
@@ -598,7 +617,27 @@ export function leftText(v: LongView): string {
   return riseText(v.left, v.opened);
 }
 /** The card's one sentence, and the rows on its face. */
-export const LONG_FACE_NOTE = `Big orders ${LONG_MIN_DTE} days or more out, followed by the open interest posted each morning. It cannot say who traded.`;
+export const LONG_FACE_NOTE = `Big orders ${LONG_MIN_DTE}+ days out, by daily open interest; who traded is not known. Priced range: about 2 closes in 3.`;
+const rpx = (n: number) => (n >= 1000 ? n0(n) : n >= 100 ? n.toFixed(0) : n.toFixed(2));
+const readOn = (v: Pick<LongView, "rangeDay">) => (v.rangeDay ? `, read ${fullDate(v.rangeDay)}` : "");
+/** "priced range 118 to 231", with its date when it was not read today, or that it was not read; null for a finished position. */
+export function rangeText(v: Pick<LongView, "range" | "rangeWhy" | "rangeDay">): string | null {
+  return v.range ? `priced range ${rpx(v.range.lo)} to ${rpx(v.range.hi)}${readOn(v)}` : v.rangeWhy ? "priced range not read" : null;
+}
+/** The same in one sentence, with the date it is for, when it was read and why it was not. */
+export function rangeLine(v: Pick<LongView, "range" | "rangeWhy">): string | null {
+  const r = v.range;
+  if (!r) return v.rangeWhy ? `the options-priced range to its expiry is not read (${v.rangeWhy})` : null;
+  return `options priced about two closes in three between ${rpx(r.lo)} and ${rpx(r.hi)} by ${fullDate(r.expiry)}, from a price of ${rpx(r.spot)} and an at-the-money volatility of ${Math.round(r.vol * 100)}% a year, read ${fullDate(etDate(r.readMs))}, ${etTime(r.readMs)} ET`;
+}
+/** The horizons present, each with its positions' priced ranges: the longest-dated last. */
+export function horizonRanges(rows: readonly LongView[]): string[] {
+  return DTE_BUCKETS.flatMap((b) => {
+    const seen = new Map<string, string>();
+    for (const v of rows) if (v.bucket === b && !v.done) { const e = v.legs.reduce((m, l) => (l.expiry > m ? l.expiry : m), ""); seen.set(rangeKey(v.symbol, e), `${v.symbol} by ${fullDate(e)} ${v.range ? `${rpx(v.range.lo)} to ${rpx(v.range.hi)}${readOn(v)}` : "not read"}`); }
+    return seen.size ? [`${BUCKET_LABEL[b]}, the range options price for each expiry followed: ${[...seen.values()].join("; ")}.`] : [];
+  });
+}
 export const LONG_FACE_ROWS = 6;
 export const px = (n: number | null) => (n == null ? "not read" : n.toFixed(2));
 const signed = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}`;
@@ -627,6 +666,7 @@ export function longLine(v: LongView): string {
     `${v.symbol} ${strikesText(v)} ${expiriesText(v)}${v.legs.length > 1 ? ` (inferred ${KIND_WORD[v.kind]})` : ""}: seen ${fullDate(v.seenDay)}, ${etTime(v.seenMs)} ET, about ${premiumText(v.premium)} traded that day (${v.legs.map((l) => `${n0(l.volume)} ${strikeText(l.strikeSeen)}${l.type}${l.side === "ask" ? " at ask" : l.side === "bid" ? " at bid" : ""}`).join(", ")})`,
     `${STATE_WORD[v.state].toLowerCase()}${v.state === "unknown" ? "" : " (inferred)"}: ${v.why}${v.asOf && v.state !== "unknown" ? `, open interest of ${fullDate(v.asOf)}` : ""}`,
     `${v.net ? "net price a share" : v.expiredLegs ? "price of the leg shown" : "price"} ${seenPrice(v)} then, ${nowPrice(v)}${v.priceDay ? ` on ${fullDate(v.priceDay)}` : ""}${ch ? ` (${ch})` : ""}`,
+    ...(rangeLine(v) ? [rangeLine(v)!] : []),
     `read on ${v.read} of ${v.sessions} sessions since`,
     ...(v.again ? [`met the size rule again on ${v.again} later day${v.again === 1 ? "" : "s"}`] : []),
     ...v.splits.map((s) => `${s.n}-for-1 split on ${fullDate(s.day)}, inferred from the price, the strikes and open interest; figures are in the units of the day it was seen`),
@@ -635,6 +675,7 @@ export function longLine(v: LongView): string {
 export function longDetailLines(r: LongFlowResponse): string[] {
   return [
     r.since ? `Following ${r.followed} position${r.followed === 1 ? "" : "s"}${r.symbol ? ` on ${r.symbol}` : ""}. The record starts ${fullDate(r.since)}: nothing before that day was seen.${r.dropped ? ` ${n0(r.dropped)} of the smallest were dropped at the limit of ${MAX_FOLLOWED}.` : ""}` : "Nothing is followed yet. The record starts with the first chain read of a session.",
+    ...horizonRanges(r.rows),
     ...LONG_RULES.map((x) => `${x.name}: ${x.text}.`),
     ...LONG_LIMITS,
     "It reads the chains the terminal already asks Schwab for and sends no request of its own. The desk never places orders.",

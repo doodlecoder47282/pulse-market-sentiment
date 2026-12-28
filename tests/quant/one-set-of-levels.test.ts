@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { closeOdds, ONE_ODDS_NOTE } from "../../shared/scenarioRegions";
-import { levelScopeText, MODEL_DTE_MAX } from "../../shared/levelScope";
+import { levelSetSheet } from "../../shared/levelBook";
+import { MODEL_DTE_MAX } from "../../shared/levelScope";
+import { pivotDetails, PIVOT_SCOPE } from "../../shared/pivotFace";
 
 // 2026-12-07: this file used to pin two sets of odds told apart by name ("UPPER range 0%" beside "BULL 30%"), the
 // range that held the price, and a note explaining the two. The paths now end at the prices the headline odds are
@@ -36,19 +38,12 @@ test("the note says there is one set of odds and what each is for, without calli
   assert.doesNotMatch(ONE_ODDS_NOTE, /\bwill\b|forecast|halfway/);
 });
 
-test("each panel states which expiries its levels add up, and the Models limits match the server", () => {
-  assert.equal(levelScopeText("models", "daily"), "These levels add up every expiry within 2 days, so they differ from other tabs. The Today card on Signals uses the nearest expiry only.");
-  assert.match(levelScopeText("models", "quarterly"), /within 100 days/);
-  assert.match(levelScopeText("models", "unknown"), /inside this view's limit/);
-  assert.equal(levelScopeText("today"), levelScopeText("odteMap"));
-  assert.match(levelScopeText("today"), /nearest expiry only\. The daily and weekly SPX models on the Models tab use the same ceiling, floor and turning point[\s\S]*The monthly model and the chain audit add up more expiries/);
-  assert.match(levelScopeText("chainAudit"), /Each column adds up its own group of expiries/);
-  assert.match(levelScopeText("pivotProjection"), /main gamma snapshot \(the SPY chain, expiries within 45 days\), not the nearest-expiry map/);
+test("the Models limits match the server", () => {
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
   for (const [h, d] of Object.entries(MODEL_DTE_MAX)) assert.match(models, new RegExp(`\\b${h}: ${d},`), `server DTE_MAX.${h} is ${d}`);
 });
 
-test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range odds, and every panel carries its scope line", () => {
+test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range odds, and the set chip says why a level differs (S4)", () => {
   const read = (f: string) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
   const m = read("ModelsPanel.tsx");
   assert.doesNotMatch(m, /BULL region|BEAR region|BASE region \{|MIDDLE region \{/);
@@ -59,15 +54,15 @@ test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range od
   assert.doesNotMatch(m, /rangeOdds|TWO_ODDS_NOTE|HOLDS_PRICE_TAG|UPPER range|LOWER range/, "the second set of odds is gone");
   assert.match(m, /data-testid="models-headline-odds"/);
   assert.match(m, /data-testid="close-chip-odds-bear">\{chipOdds\("bear"\)\}/);
-  assert.match(m, /<LevelScopeNote panel="models" horizon=\{horizon\.horizon\}/);
-  {
-    // The scope line sits in the card's "how these levels are counted" details, inside the branch that draws the levels.
-    const tc = read("TodayCard.tsx");
-    const levels = tc.slice(tc.indexOf("{!priced ? ("), tc.indexOf("{priced && symbol === \"$SPX\" && ("));
-    assert.ok(levels.indexOf('data-testid="today-about"') > 0 && levels.indexOf('<LevelScopeNote panel="today" />') > levels.indexOf('data-testid="today-about"'), "no scope line when there are no levels to scope");
-    assert.equal(tc.split('<LevelScopeNote panel="today" />').length - 1, 1);
+  // Master list S4: "Why levels differ" is gone from its five panels. Each has a set chip, whose tap says what it counts.
+  for (const [f, id] of [["TodayCard.tsx", "today-set-chip"], ["OdteMapCard.tsx", "odte-map-set-chip"], ["ChainAudit.tsx", "gex-decay-set-chip"], ["ModelsPanel.tsx", "models-view-set-chip"], ["models/PivotProjection.tsx", "pivot-projection-set-chip"]] as const) {
+    assert.doesNotMatch(read(f), /LevelScopeNote|Why levels differ/, f);
+    assert.ok(read(f).includes(`testId="${id}"`), `${f}: ${id}`);
   }
-  assert.match(read("ChainAudit.tsx"), /<LevelScopeNote panel="chainAudit" \/>/);
-  assert.match(read("OdteMapCard.tsx"), /<LevelScopeNote panel="odteMap" \/>/);
-  assert.match(read("models/PivotProjection.tsx"), /symbol === "SPY" \|\| symbol === "\^GSPC"\) && <LevelScopeNote panel="pivotProjection"/);
+  for (const set of ["session", "week", "viewOwn", "viewMonth", "viewQuarter", "columns", "month45"] as const) assert.match(levelSetSheet(set, 1).counts, /^These levels count .+\. A level with the same name under another set counts other expiries, so its number can differ\./, set);
+  // The pivot card's scope line is in its Details (40 words on its face), and only when it has option levels.
+  assert.match(read("models/PivotProjection.tsx"), /pivotDetails\(data\)/);
+  assert.match(PIVOT_SCOPE, /this chart's own options \(S&P 500 options on SPX, SPY's on SPY\), every expiry within 45 days, not the nearest-expiry map/);
+  assert.ok(pivotDetails({ levels: [], patterns: [] }).includes(PIVOT_SCOPE));
+  assert.ok(!pivotDetails({ levels: [], patterns: [], gammaWallsReason: "not read for QQQ" }).includes(PIVOT_SCOPE));
 });

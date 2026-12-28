@@ -15,7 +15,7 @@ import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
 import { barDay, gateShort, expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type ActiveFlowResponse } from "../shared/activeFlow";
-import { assembleStructures, LEG_MIN_CONTRACTS, type StructuresView } from "../shared/structures";
+import { assembleStructures, LEG_MIN_CONTRACTS, spreadSet, type SpreadSet, type StructuresView } from "../shared/structures";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
 import { alertsSince, WHALE_SINCE_MAX_ROWS, type WhaleSinceReply } from "../shared/chartOverlays";
@@ -129,6 +129,31 @@ export async function readStructuresInput(rawSymbol: string, nowMs: number): Pro
 }
 
 const heldStructures = new Map<string, { at: number; r: StructuresView }>();
+/** One ticker's structures from the stored chain reads, held a few seconds. Database reads only. */
+async function structuresOf(symbol: string): Promise<StructuresView> {
+  const key = whaleSymbol(symbol), hit = heldStructures.get(key);
+  if (hit && Date.now() - hit.at < HOLD_MS) return hit.r;
+  const nowMs = Date.now(), input = await readStructuresInput(symbol, nowMs);
+  const r = assembleStructures({ symbol: key, nowMs, windowDays: WINDOW_DAYS, ...input });
+  heldStructures.set(key, { at: Date.now(), r });
+  if (heldStructures.size > 200) heldStructures.delete(heldStructures.keys().next().value as string);
+  return r;
+}
+
+/** The set held a minute: the record grows every five, and the seven are read one after another. */
+const SET_HOLD_MS = 60_000;
+let heldSet: { at: number; r: SpreadSet } | null = null, setFlying: Promise<SpreadSet> | null = null;
+async function mag7Spreads(): Promise<SpreadSet> {
+  if (heldSet && Date.now() - heldSet.at < SET_HOLD_MS) return heldSet.r;
+  return (setFlying ??= (async () => {
+    const { MAG7_TIDE_SYMBOLS } = await import("./flow");
+    const views: StructuresView[] = [];
+    for (const s of MAG7_TIDE_SYMBOLS) { views.push(await structuresOf(s)); await new Promise<void>((f) => { setImmediate(f); }); }
+    const r = spreadSet(views, Date.now());
+    heldSet = { at: Date.now(), r };
+    return r;
+  })().finally(() => { setFlying = null; }));
+}
 
 export function registerActiveFlowRoutes(app: Express): void {
   // The per-read record's size (server/chainReads.ts): rows, distinct reads and bytes on disk (null when SQLite has no
@@ -151,17 +176,24 @@ export function registerActiveFlowRoutes(app: Express): void {
         return res.json(sampleActiveFlow(symbol, st as any).structures);
       }
       if (req.query.demoState != null) return res.status(404).json({ message: "demoState is a sample-edition example only" });
-      const key = whaleSymbol(symbol);
-      const hit = heldStructures.get(key);
-      if (hit && Date.now() - hit.at < HOLD_MS) return res.json(hit.r);
-      const nowMs = Date.now();
-      const input = await readStructuresInput(symbol, nowMs);
-      const r = assembleStructures({ symbol: key, nowMs, windowDays: WINDOW_DAYS, ...input });
-      heldStructures.set(key, { at: Date.now(), r });
-      if (heldStructures.size > 200) heldStructures.delete(heldStructures.keys().next().value as string);
-      res.json(r);
+      res.json(await structuresOf(symbol));
     } catch (e: any) {
       console.warn("[structures] read failed:", String(e?.message ?? e).slice(0, 200));
+      res.status(500).json({ message: "structures read failed" });
+    }
+  });
+  // The Mag 7 panel's inferred spreads (R-W10): the same reader on each of the seven names' stored chain reads.
+  app.get("/api/flow/structures/mag7", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (editionFromEnv() === "demo") {
+        const { sampleActiveFlow } = await import("./activeFlowSample");
+        const { MAG7_TIDE_SYMBOLS } = await import("./flow");
+        return res.json(spreadSet(MAG7_TIDE_SYMBOLS.map((s) => sampleActiveFlow(s).structures), Date.now()));
+      }
+      res.json(await mag7Spreads());
+    } catch (e: any) {
+      console.warn("[structures] mag 7 read failed:", String(e?.message ?? e).slice(0, 200));
       res.status(500).json({ message: "structures read failed" });
     }
   });

@@ -16,7 +16,8 @@
 // are to be checked first. Pure, no I/O.
 
 import { levelCalcWord } from "./levelPlainName";
-import { etDate, isRegularSessionOpen, isTradingDay, sessionOpenMs } from "./exchangeCalendar";
+import { etDate, isCovered, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionOpenMs } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
 import { etDayTimeLabel, etFullLabel } from "./etTime";
 
 export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime" | "charm" | "vanna";
@@ -243,6 +244,29 @@ export function summarizeLeans(rows: ReadonlyArray<{ direction: "up" | "down" | 
   const few = right + wrong < LEAN_RECORD_MIN ? ` Too few to read (under ${LEAN_RECORD_MIN}).` : "";
   const wait = `${calls.length - lostN > graded.length ? ` ${calls.length - lostN - graded.length} more waiting.` : ""}${lost}`;
   return `${head}: right in ${right} and wrong in ${wrong} of ${right + wrong} decided${flat ? ` (${flat} more closed flat)` : ""}.${few}${wait}`;
+}
+
+export interface LeanCounts { up: number; down: number; none: number; notMade: number; /** Trading sessions counted: the four together. */ n: number; since: string | null }
+/**
+ * How often each lean has been the saved one, over the sessions from the first saved call to `through` (today once a call
+ * is saved in it, else the last finished session). A session with no saved call is "not made": the ticker was not opened
+ * in it, or fewer than LEAN_MIN_READ inputs were read. The store keeps no row for either, so the two are not told apart,
+ * and neither is counted as "none".
+ */
+export function countLeans(rows: ReadonlyArray<{ day: string; direction: "up" | "down" | "none" }>, today: string): LeanCounts {
+  const c: LeanCounts = { up: 0, down: 0, none: 0, notMade: 0, n: 0, since: null }, by = new Map(rows.filter((r) => r.day <= today).map((r) => [r.day, r.direction]));
+  const days = [...by.keys()].sort();
+  if (!days.length) return c;
+  c.since = days[0];
+  for (const d of by.values()) c[d]++;
+  for (let d = nextTradingDay(days[0]); d < today && isCovered(d); d = nextTradingDay(d)) if (!by.has(d)) c.notMade++;
+  c.n = c.up + c.down + c.none + c.notMade;
+  return c;
+}
+/** The counts as one line. Counts only: no share is given. */
+export function leanCountLine(c: LeanCounts, scope: string): string {
+  if (!c.n) return `Saved calls for ${scope}: none yet (n=0).`;
+  return `Saved calls for ${scope} since ${fullDate(c.since!)}, on the rules in use: up ${c.up}, down ${c.down}, no lean ${c.none}, not made ${c.notMade} (n=${c.n} sessions). Not made: the ticker was not opened that session, or fewer than ${LEAN_MIN_READ} inputs were read.`;
 }
 
 // ── the plain version, for someone new to this ───────────────────────────────────────────────────────────

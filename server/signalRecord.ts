@@ -114,7 +114,7 @@ export const SOURCE_META: Record<string, SourceMeta> = {
     },
   },
   tracked_signals: {
-    id: "tracked_signals", name: "Tracked signals (flow alerts, UOA, manual)", kind: "counts_only",
+    id: "tracked_signals", name: "Tracked signals (flow alerts, unusual volume, manual)", kind: "counts_only",
     basis: {
       entry: "the mark captured when the signal was tracked",
       exit: "the live mark at the manual close or at expiry (mid to mid)",

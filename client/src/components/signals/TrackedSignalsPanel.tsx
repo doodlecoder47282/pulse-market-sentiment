@@ -48,7 +48,7 @@ interface TrackedResponse {
 
 const SOURCE_LABELS: Record<string, string> = {
   "flow-alert": "Flow Alert",
-  "unusual-flow": "UOA",
+  "unusual-flow": "Unusual volume",
   whale: "Whale",
   manual: "Manual",
 };
