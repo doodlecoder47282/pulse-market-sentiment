@@ -24,13 +24,15 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   assert.match(sig, /<QuickDetails id="signals-flow" startClosed label="option flow: /);
   assert.match(sig, /<QuickDetails id="signals-detail" startClosed /);
   assert.ok(sig.indexOf('<QuickDetails id="signals-flow"') < sig.indexOf('<WidgetStack tab="signals"') && sig.indexOf('<WidgetStack tab="signals"') < cut);
-  for (const keep of ['<TabHeadline tab="signals"', "<TickerScanCard", "<WidgetStack tab=\"signals\""]) {
+  for (const keep of ['<TabHeadline tab="signals"', "<WidgetStack tab=\"signals\""]) {
     const at = sig.indexOf(keep);
     assert.ok(at > 0 && at < cut, `${keep} stays above the fold`);
   }
   // The Today card is the first thing on the opening tab: above the stock search and everything in the tab body.
   const today = d.indexOf("<TodayCard");
-  assert.ok(today > 0 && today < d.indexOf('data-testid="stock-research-workspace"') && today < d.indexOf('<TabsContent value="signals"'), "Today comes first");
+  assert.ok(today > 0 && today < d.indexOf('<TabsContent value="signals"'), "Today comes first");
+  // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab, which it opens.
+  assert.doesNotMatch(sig, /TickerScanCard/, "no ticker box on Signals");
   assert.match(d, /<div hidden=\{activeTab !== "signals"\} className="mb-4" data-testid="today-block">/);
   const models = d.slice(d.indexOf('<TabsContent value="models"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="models"')));
   // Owner review, Sunday, December 20, 2026: one chart per view (R-M2, the daily playbook stays on the Trade Desk) and

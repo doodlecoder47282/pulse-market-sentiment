@@ -15,8 +15,18 @@ import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useTickers } from "@/components/TickerContext";
 import { tickerSpelling } from "@shared/tickerFlow";
-import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { quoteAge, readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
+import { levelTermFor } from "@shared/levelPlainName";
+
+// The desk's level names with the trade's term under each (shared/levelPlainName.ts: one table for every tab). This scan's
+// ceiling and floor are the call-side and put-side strikes (server/tickerScan.ts structure.callWall, putWall), so "call
+// wall" and "put wall" are the right terms here.
+const LEVELS = { ceiling: levelTermFor("CEILING", "side") ?? "", turning: levelTermFor("TURNING POINT") ?? "", floor: levelTermFor("FLOOR", "side") ?? "" };
+const both = (name: string, term: string) => (term ? `${name} (${term})` : name);
+
+/** Schwab's feed word for the reader: "rest" is a polled quote, "stream" a streamed one. */
+const feedWord = (f: string | null | undefined) => (f === "rest" ? "polled" : f === "stream" ? "streamed" : f ?? "—");
 
 interface Section { dataState: string; reason: string | null }
 interface Scan {
@@ -39,10 +49,12 @@ const pct = (f: number | null | undefined, d = 2) => (f == null ? "—" : `${f >
 const big = (n: number | null | undefined) => (n == null ? "—" : n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)));
 const x = (n: number | null | undefined) => (n == null ? "—" : `${n.toFixed(1)}x`);
 
-function Stat({ label, value, title, cls, sub }: { label: string; value: string; title?: string; cls?: string; sub?: string }) {
+function Stat({ label, alt, value, title, cls, sub }: { label: string; alt?: string; value: string; title?: string; cls?: string; sub?: string }) {
   return (
     <div className="rounded border border-border/40 bg-muted/10 px-2 py-1.5" title={title}>
       <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+      {/* The trade's term for the level, on its own short line (it wrapped the label to three lines on a phone). */}
+      {alt && <div className="font-mono text-[10px] text-muted-foreground/80">{alt}</div>}
       <div className={`break-words font-mono text-sm font-semibold tabular-nums ${cls ?? ""}`}>{value}</div>
       {sub && <div className="font-mono text-[10px] text-muted-foreground">{sub}</div>}
     </div>
@@ -58,13 +70,18 @@ function SectionHead({ label, s, testId }: { label: string; s: Section; testId: 
   );
 }
 
-export default function TickerScanCard() {
+export default function TickerScanCard(_props: { ticker?: string | null } = {}) {
   // One box, two actions (straight alpha, owner 2026-12-08; it replaces the separate "Look up a ticker" box):
-  // "Chart" opens the ticker on the Chart tab, where its read, levels and play card are; "Scan" reads it here.
+  // "Chart" shows the ticker on the Chart tab, where its read, levels and play card are; "Scan" reads it here.
+  // The card sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
   const { focusChart } = useTickers();
   const [draft, setDraft] = useState("");
   const [symbol, setSymbol] = useState<string>(() => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } });
-  useEffect(() => { try { if (symbol) localStorage.setItem(KEY, symbol); } catch { /* per-viewer convenience */ } }, [symbol]);
+  useEffect(() => { try { if (symbol) localStorage.setItem(KEY, symbol); else localStorage.removeItem(KEY); } catch { /* per-viewer convenience */ } }, [symbol]);
+  // The scan's reads start folded to one line (review of #388: a ticker scanned once came back 980 px tall above the
+  // chart on a phone at every later visit); the reader opens them, and Clear takes the scan away.
+  const [open, setOpen] = useState(false);
+  const clear = () => { setSymbol(""); setOpen(false); };
 
   const q = useQuery<Scan>({
     queryKey: ["/api/scan", symbol],
@@ -75,16 +92,29 @@ export default function TickerScanCard() {
     retry: false,
   });
   const d = q.data;
-  const submit = () => { const s = draft.trim().toUpperCase().replace(/^\$/, ""); if (/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) { setSymbol(s); setDraft(""); } };
+  const submit = () => { const s = draft.trim().toUpperCase().replace(/^\$/, ""); if (/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) { setSymbol(s); setDraft(""); setOpen(true); } };
   // With the box empty, Chart opens the ticker already scanned here (review of #351).
   const chartSym = tickerSpelling(draft) || (symbol ? tickerSpelling(symbol) : "");
-  const openChart = () => { if (chartSym) { focusChart(chartSym); setDraft(""); } };
+  const openChart = () => {
+    if (!chartSym) return;
+    focusChart(chartSym);
+    setDraft("");
+    // The chart can be a screen below this box (on a phone the watchlist is between them): bring it into view, clear of
+    // the pinned header, so pressing Chart shows what it did.
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="text-chart-symbol"]');
+      if (!el) return;
+      const head = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const top = el.getBoundingClientRect().top;
+      if (top < head + 8 || top > window.innerHeight * 0.6) window.scrollTo({ top: Math.max(0, top + window.scrollY - head - 16), behavior: "auto" });
+    }, 60);
+  };
 
   // Everything the card used to print under its tables (the method notes, the volume notes, the server's note)
   // is in its one Details, word for word, and in the tab's Copy for AI text.
   const details = [
     !symbol ? "Type a symbol Schwab serves. Five reads come back, each with its own state: instrument, quote, volume against its 20-session pace, per-name dealer gamma, and the chain's most active contracts." : null,
-    "Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.",
+    "Chart shows the ticker on the chart and brings the chart into view: the read, every mapped level, where options price the week, and what followed past moves. Scan reads it here; Show scan opens its reads and Clear removes them.",
     d?.instrument.description ? `Instrument: ${d.symbol} · ${d.instrument.description}${d.instrument.exchange ? ` · ${d.instrument.exchange}` : ""}.` : null,
     d?.instrument.found === false ? `Schwab lists no instrument called ${d.symbol}; the reads below are for whatever the quote service returned, if anything.` : null,
     symbol && q.isError ? `scan unavailable: ${String((q.error as any)?.message ?? "error").slice(0, 120)}` : null,
@@ -97,26 +127,45 @@ export default function TickerScanCard() {
   return (
     <Card data-testid="ticker-scan-card" data-card="ticker-scan">
       <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* The title and the box stay together at every width (review of #388: at 2560 px the title sat 2,300 px from the
+            input). Controls are 44 px tall at every width (h-[44px], a set
+            height: the site's 24 px floor for buttons from 1024 px, index.css, wins over a min-height class). */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-amber-400" />
             <CardTitle className="text-sm font-semibold tracking-tight">Look up a ticker</CardTitle>
-            {d && <span className="font-mono text-[11px] text-muted-foreground" title={d.instrument.description ?? undefined} data-testid="ticker-scan-read-at">{d.symbol} · {d.session} · {readAtChip(d.asOf)}</span>}
           </div>
           <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); openChart(); }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={symbol || "NVDA"} aria-label="ticker" autoCapitalize="characters"
-              className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:min-h-[36px] sm:w-28 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
-            {/* Enter opens the ticker on the Chart tab, as the "Look up a ticker" box did on main; Scan is the second action. */}
-            <button type="submit" disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50 sm:min-h-[36px]" data-testid="ticker-lookup-go" title="Open it on the Chart tab">Chart</button>
-            <button type="button" onClick={submit} className="min-h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 sm:min-h-[36px] sm:px-3" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
+              className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:w-32 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
+            {/* Enter shows the ticker on the chart and brings the chart into view; Scan is the second action. */}
+            <button type="submit" disabled={!chartSym} className="h-[44px] rounded-md border border-border/60 px-4 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50" data-testid="ticker-lookup-go" title="Show it on the chart">Chart</button>
+            <button type="button" onClick={submit} className="h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
           </form>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {symbol && q.isLoading && <p className="text-[11px] text-muted-foreground">scanning {symbol}…</p>}
-        {symbol && q.isError && <p className="text-[11px] text-rose-300" data-testid="ticker-scan-error">scan unavailable</p>}
+        {symbol && q.isError && (
+          <p className="flex flex-wrap items-center gap-2 text-[12px] text-rose-300" data-testid="ticker-scan-error">scan unavailable for {symbol}
+            <button type="button" onClick={clear} className="h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground" data-testid="ticker-scan-clear">Clear</button>
+          </p>
+        )}
+        {/* The scan in one line: the ticker, its last price and change, and when it was read; the reads open on a tap. */}
         {d && (
-          <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="ticker-scan-line">
+            <span className="min-w-0 font-mono text-[13px] text-foreground" title={d.instrument.description ?? undefined}>
+              <span className="font-semibold">{d.symbol}</span> {px(d.quote.last)} <span className={d.quote.changePct == null ? "text-muted-foreground" : d.quote.changePct >= 0 ? "text-emerald-300" : "text-rose-300"}>{pct(d.quote.changePct)}</span>
+              <span className="text-[11px] text-muted-foreground" data-testid="ticker-scan-read-at"> · {d.session} · {readAtChip(d.asOf)}</span>
+            </span>
+            <span className="ml-auto flex items-center gap-2">
+              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ticker-scan-reads" className="h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card" data-testid="ticker-scan-toggle">{open ? "Hide scan" : "Show scan"}</button>
+              <button type="button" onClick={clear} className="h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="ticker-scan-clear">Clear</button>
+            </span>
+          </div>
+        )}
+        {d && open && (
+          <div id="ticker-scan-reads" className="space-y-4" data-testid="ticker-scan-reads">
             {d.instrument.found === false && <p className="text-[11px] text-amber-300" data-testid="ticker-scan-notfound">no such instrument at Schwab</p>}
 
             <div className="space-y-1.5" data-testid="ticker-scan-quote">
@@ -127,7 +176,7 @@ export default function TickerScanCard() {
                 <Stat label="bid / ask" value={`${px(d.quote.bid)} / ${px(d.quote.ask)}`} />
                 <Stat label="spread" value={pct(d.quote.spreadPct, 3)} title="round-trip cost model for the underlying" />
                 <Stat label="volume" value={big(d.quote.volume)} />
-                <Stat label="feed" value={`${d.quote.feed ?? "—"}${d.quote.ageMs != null ? ` · ${Math.round(d.quote.ageMs / 1000)}s` : ""}`} />
+                <Stat label="quote" value={[feedWord(d.quote.feed), quoteAge(d.quote.ageMs)].filter(Boolean).join(" · ")} title="How Schwab served this quote, and how old it was when read" />
               </div>
             </div>
 
@@ -146,9 +195,9 @@ export default function TickerScanCard() {
             <div className="space-y-1.5" data-testid="ticker-scan-structure">
               <SectionHead label="gamma (45 DTE)" s={d.structure} testId="ticker-scan-structure-state" />
               <div data-word-budget="data" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                <Stat label="call wall" value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
-                <Stat label="gamma flip" value={px(d.structure.gammaFlip)} cls="text-amber-200" />
-                <Stat label="put wall" value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
+                <Stat label="ceiling" alt={LEVELS.ceiling} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
+                <Stat label="turning point" alt={LEVELS.turning} value={px(d.structure.gammaFlip)} cls="text-amber-200" />
+                <Stat label="floor" alt={LEVELS.floor} value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
                 <Stat label="regime" value={d.structure.regime === "positive" ? "long γ" : d.structure.regime === "negative" ? "short γ" : "unknown"} title="positive = dealer hedging dampens moves; negative = dealer hedging adds to moves" />
                 <Stat label="P/C OI · vol" value={`${px(d.structure.pcrOi)} · ${px(d.structure.pcrVol)}`} />
                 <Stat label="ATM IV · skew" value={`${d.structure.atmIv == null ? "—" : (d.structure.atmIv * 100).toFixed(0) + "%"} · ${d.structure.ivSkew25d == null ? "—" : (d.structure.ivSkew25d * 100).toFixed(1) + "pp"}`} title="nearest-strike IV (4 samples, 0-45 DTE); 8% OTM put IV minus 8% OTM call IV, all expiries" />
@@ -184,17 +233,17 @@ export default function TickerScanCard() {
               )}
             </div>
 
-          </>
+          </div>
         )}
         <CardDetails id="ticker-scan" lines={details} ai={{
           title: "Look up a ticker", order: 70,
-          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), call wall ${px(d.structure.callWall)}, gamma flip ${px(d.structure.gammaFlip)}, put wall ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
+          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), ${both("ceiling", LEVELS.ceiling)} ${px(d.structure.callWall)}, ${both("turning point", LEVELS.turning)} ${px(d.structure.gammaFlip)}, ${both("floor", LEVELS.floor)} ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
           readAt: d ? readAtText(d.asOf) : null,
           states: [d ? `session ${d.session}` : null, ...sectionStates].filter((x): x is string => !!x),
           figures: d ? [
             { label: "Last", value: px(d.quote.last) }, { label: "Change", value: pct(d.quote.changePct) },
             { label: "Volume vs 20-session average (paced)", value: x(d.volume.relative.relPaced), n: d.volume.relative.sessions },
-            { label: "Call wall", value: px(d.structure.callWall) }, { label: "Gamma flip", value: px(d.structure.gammaFlip) }, { label: "Put wall", value: px(d.structure.putWall) },
+            { label: both("ceiling", LEVELS.ceiling), value: px(d.structure.callWall) }, { label: both("turning point", LEVELS.turning), value: px(d.structure.gammaFlip) }, { label: both("floor", LEVELS.floor), value: px(d.structure.putWall) },
             { label: "Most active contracts", value: d.chain.contracts.slice(0, 5).map((c) => `${px(c.strike, 2)}${c.type} ${c.expiration} vol ${big(c.volume)} OI ${big(c.openInterest)}`).join("; ") || "none" },
           ] : [],
         }} />
