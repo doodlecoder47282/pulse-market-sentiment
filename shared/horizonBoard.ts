@@ -26,6 +26,7 @@ import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFrac
 import { eventLine, eventShort, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
+import { FED_TENTATIVE } from "./releaseDates";
 import { fullDate } from "./fullDate";
 import { monthlyTargetAt } from "./monthlyRoll";
 import { etFullLabel, etTimeLabel } from "./etTime";
@@ -612,6 +613,7 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
     head,
     E(b),
     `Events come from ${b.events.from}; an estimated date says so.`,
+    FED_TENTATIVE,
     h === "monthly" ? gap("Earnings beyond") : h === "quarterly" ? gap("Earnings in the window") : "",
   ];
   const S = b.strip;

@@ -32,7 +32,7 @@ test("S15: the status pill follows the exchange calendar: holiday closed, half d
 });
 
 test("S5: a news week starts on the ET calendar's Monday and its label prints that Monday", () => {
-  const src = read("client/src/components/NewsPanel.tsx");
+  const src = read("client/src/lib/newsWeek.ts");
   const weekStart = fn(src, /export function weekStart\(epoch: number\): number \{([\s\S]*?)\n\}/, ["epoch"]) as (e: number) => number;
   const label = (e: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "numeric", day: "numeric" }).format(new Date(e * 1000));
   const sec = (iso: string) => Date.parse(iso) / 1000;

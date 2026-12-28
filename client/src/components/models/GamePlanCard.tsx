@@ -15,6 +15,8 @@ import { gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } 
 import type { PlanView } from "@shared/gamePlanRules";
 import { planShape, planStandIn, shapeId } from "@shared/modelsStandIn";
 import { readAtText } from "@shared/signalsCompact";
+import LevelActionLabels, { LevelActionRoom } from "./LevelActionLabels";
+import type { LevelActionsReply } from "@shared/levelActionRules";
 import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
@@ -104,6 +106,10 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
             </div>
           </>
         )}
+
+        {/* Rule labels on the levels: personal edition only (the server sends null elsewhere). Their words stay out of this
+            card's face, its Details, Copy for AI and its picture. */}
+        {standIn ? <LevelActionRoom view={view} /> : <LevelActionLabels actions={(plan as { actions?: LevelActionsReply | null }).actions} />}
 
         {/* The ladders: their own measured part (as the Signals Today card's sheet). */}
         {ladderOn && (

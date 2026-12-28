@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { livePoll } from "@/lib/pollInterval";
 import { etTimeLabel } from "@shared/etTime";
+import { savedLevelsMissing, type SavedLevelsState } from "@shared/savedLevels";
 import { useQuickOpen, type QuickOpen } from "@/components/QuickDetails";
 import { HEAT_LEVEL_CARDS, HEAT_MAP_CARDS, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { joinPoll, leavePoll, pollOwns, subscribePolls } from "@/lib/pollOwners";
@@ -46,7 +47,7 @@ export interface OdteContract {
 // ─── User's SPX weekly targets ─────────────────────────────────────────────
 // No hard-coded fallback levels: the user's saved levels (server store) are the
 // only source; with none saved, no reference lines are drawn.
-export type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" };
+export type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma"; updatedAt?: number };
 export const LOCKED_LEVELS: LockedLevel[] = [];
 
 // ─── Types matching /api/heatseeker ────────────────────────────────────────
@@ -153,6 +154,8 @@ export interface ServerLevelsResp {
   version: number;
   updatedAt: number;
   levels: ServerLevel[];
+  state?: SavedLevelsState;
+  reason?: string | null;
 }
 
 // ─── One poll per request ────────────────────────────────────────────────────
@@ -194,7 +197,7 @@ export function useOdteSnapshot(selected: boolean) {
 // ─── The map read and what the cards share from it ───────────────────────────
 
 /** What every map card reads off one reply (moved from Heatseeker.tsx's view as it was). */
-function mapOf(data: HeatseekerData, serverLevels: ServerLevelsResp | undefined, effectiveLevels: LockedLevel[]) {
+function mapOf(data: HeatseekerData, serverLevels: ServerLevelsResp | undefined, effectiveLevels: LockedLevel[], levelsFailed: boolean) {
   const { strikes, stickyZones, totals, spot, expiry, dte, symbol, asOf } = data;
   const pivotBands = data.pivotBands ?? [];
   // The live 0DTE tracker covers $SPX's nearest expiry only (ATM ±20 strikes).
@@ -219,7 +222,9 @@ function mapOf(data: HeatseekerData, serverLevels: ServerLevelsResp | undefined,
   const visibleLevels = isSpx
     ? effectiveLevels.filter((l) => l.value >= minStrike && l.value <= maxStrike)
     : [];
-  return { data, strikes, stickyZones, totals, spot, expiry, dte, symbol, asOf, pivotBands, isNearestExpiry, dsfExpiry, chainDead, tickTime, minStrike, maxStrike, visibleLevels, serverLevels, effectiveLevels };
+  // Where saved levels would be: "not read" with the reason. They are SPX prices, so only SPX says it.
+  const savedNote = isSpx ? savedLevelsMissing(serverLevels, levelsFailed) : null;
+  return { savedNote, data, strikes, stickyZones, totals, spot, expiry, dte, symbol, asOf, pivotBands, isNearestExpiry, dsfExpiry, chainDead, tickTime, minStrike, maxStrike, visibleLevels, serverLevels, effectiveLevels };
 }
 export type HeatMap = ReturnType<typeof mapOf>;
 
@@ -268,7 +273,7 @@ function useHeatCompute(controlled: string | undefined, drawn: ReadonlySet<strin
   const read = status === "ok" ? data! : null;
 
   // Server-persisted user-editable sticky levels; none saved = none drawn.
-  const { data: serverLevels } = useQuery<ServerLevelsResp>({
+  const { data: serverLevels, isError: levelsFailed } = useQuery<ServerLevelsResp>({
     queryKey: ["/api/heatseeker/levels"],
     queryFn: async () => {
       const r = await apiRequest("GET", "/api/heatseeker/levels");
@@ -280,13 +285,13 @@ function useHeatCompute(controlled: string | undefined, drawn: ReadonlySet<strin
   });
   const effectiveLevels = useMemo(() => {
     if (serverLevels?.levels?.length) {
-      return serverLevels.levels.map((l) => ({ value: l.value, label: l.label, kind: l.kind }));
+      return serverLevels.levels.map((l) => ({ value: l.value, label: l.label, kind: l.kind, updatedAt: l.updatedAt }));
     }
     return LOCKED_LEVELS;
   }, [serverLevels]);
 
   /** The map as the cards read it; null unless it has been read and the live view is on. */
-  const map = read ? mapOf(read, serverLevels, effectiveLevels) : null;
+  const map = read ? mapOf(read, serverLevels, effectiveLevels, levelsFailed) : null;
 
   // The two "More detail" sections that hold two cards each (lib/heatStack.ts): one saved choice per section.
   const liveSection = useQuickOpen("heat-live", true);

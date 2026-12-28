@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildUnderperformers, avgDollarVolume, MIN_ADV_USD } from "../../server/underperformers";
 import { SECTORS } from "../../server/sector-web";
-import { emptyListLine, dollarsPerDay } from "../../shared/bounceList";
+import { emptyListLine, dollarsPerDay, setupBadges } from "../../shared/bounceList";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 
 // 60 sessions rising from 80 to about 110 with a little noise, then one sharp down day to 106: still above
@@ -67,4 +67,19 @@ test("today's partial bar is not part of the average while the session is open",
 
 test("dollars per day in a cell", () => {
   assert.deepEqual([null, 400_000, 340_400_000, 999_700_000, 1_240_000_000].map((v) => dollarsPerDay(v)), ["not read", "<$1M", "$340M", "$1.0B", "$1.2B"]);
+});
+
+test("R8: in all dumps, a large drop carries the stretched badge beside its trend, and a small one does not", () => {
+  const [knife, mild] = SECTORS[0].leaders;
+  // A month-long slide that ends in a drop many times its usual day: under both averages, and stretched.
+  const slide = (last: number) => Array.from({ length: 61 }, (_, i) => ({ t: i, close: i === 60 ? last : 120 - i * 0.5 + (i % 2 ? 0.2 : -0.2), volume: 5_000_000 }));
+  const all = buildUnderperformers(new Map<string, any>([[knife, slide(80)], [mild, slide(89.9)]]), { mode: "all" });
+  const badges = (s: string) => setupBadges(all.rows.find((r) => r.symbol === s)!).map((b) => b.text);
+  assert.deepEqual(badges(knife), ["stretched", "falling knife"]);
+  assert.deepEqual(badges(mild), ["falling knife"]);
+  // A small drop between the two averages is not called stretched.
+  assert.deepEqual(setupBadges({ setup: "stretched-below", stretched: false }).map((b) => b.text), ["between averages"]);
+  // Every name on the bounce list is stretched: that is its entry rule.
+  const up = buildUnderperformers(new Map<string, any>([[knife, bars(3_000_000)]]), { mode: "bounce" });
+  assert.deepEqual(setupBadges(up.rows[0]).map((b) => b.text), ["stretched", "pullback / uptrend"]);
 });

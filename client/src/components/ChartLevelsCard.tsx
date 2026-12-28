@@ -107,7 +107,7 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-muted-foreground">
             add your own levels (comma or space separated)
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="7686, 7643, 7600" inputMode="decimal"
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="prices from your chart" inputMode="decimal"
               className="min-h-[40px] w-full rounded-md border border-border/60 bg-background px-2 font-mono text-sm" data-testid="chart-levels-input" />
           </label>
           <button type="submit" disabled={!parseLevels(draft).length}
