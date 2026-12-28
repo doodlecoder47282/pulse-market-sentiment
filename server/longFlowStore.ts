@@ -1,6 +1,6 @@
 // server/longFlowStore.ts
 // The long-dated positions' two tables (server/longFlow.ts), against any SQLite handle so the tests run them in memory.
-import { MEMORY_DAYS, newLongBook, type LongBook, type LongDay, type LongItem } from "../shared/longFlow";
+import { MEMORY_DAYS, newLongBook, rangeKey, type LongBook, type LongDay, type LongItem, type LongRange } from "../shared/longFlow";
 
 export interface LongDb { exec(q: string): unknown; prepare(q: string): { run(...a: any[]): any; all(...a: any[]): any[]; get(...a: any[]): any }; transaction?: (fn: () => void) => () => void }
 
@@ -23,6 +23,13 @@ export function initLongFlow(db: LongDb): void {
       id TEXT NOT NULL, leg INTEGER NOT NULL, day TEXT NOT NULL,
       oi REAL, mid REAL, spot REAL, vol REAL, read_ms INTEGER NOT NULL,
       PRIMARY KEY (id, leg, day)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS long_flow_ranges (
+      symbol TEXT NOT NULL, expiry TEXT NOT NULL,
+      lo REAL, hi REAL, vol REAL, spot REAL,
+      why TEXT,                   -- why the range was not read; null when it was
+      read_ms INTEGER NOT NULL,
+      PRIMARY KEY (symbol, expiry)
     ) WITHOUT ROWID;
   `);
 }
@@ -69,4 +76,19 @@ export function loadLong(db: LongDb, today: string): LongBook {
     } catch (e) { console.warn("[longFlow] a kept position could not be read:", (e as Error).message); }
   }
   return book;
+}
+
+export type KeptRange = { range: LongRange | null; why: string | null };
+/** The latest priced range of a ticker's expiry. A failed read never replaces a range that was read: that one ages out. */
+export function saveRange(db: LongDb, symbol: string, expiry: string, k: KeptRange, readMs: number): void {
+  const r = k.range;
+  db.prepare(`INSERT INTO long_flow_ranges (symbol, expiry, lo, hi, vol, spot, why, read_ms) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(symbol, expiry) DO UPDATE SET lo = excluded.lo, hi = excluded.hi, vol = excluded.vol, spot = excluded.spot, why = excluded.why, read_ms = excluded.read_ms`)
+    .run(symbol, expiry, r?.lo ?? null, r?.hi ?? null, r?.vol ?? null, r?.spot ?? null, r ? null : k.why, readMs);
+}
+export function loadRanges(db: LongDb, today: string): Map<string, KeptRange> {
+  db.prepare(`DELETE FROM long_flow_ranges WHERE expiry < ?`).run(today);
+  return new Map((db.prepare(`SELECT * FROM long_flow_ranges`).all() as any[]).map((r) => [rangeKey(r.symbol, r.expiry), {
+    range: r.lo != null && r.hi != null ? { expiry: r.expiry, lo: r.lo, hi: r.hi, vol: r.vol, spot: r.spot, readMs: r.read_ms } : null, why: r.why ?? null,
+  }]));
 }

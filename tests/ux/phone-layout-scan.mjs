@@ -1472,7 +1472,7 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, copy, table };
 }
 // The title each card is copied under (Outlook.tsx): a card on screen must be in the copied text.
-const OUTLOOK_TITLES = { "outlook-header": "## Outlook header", "outlook-chart": "## Price and time", "outlook-nearest": "## Price and time", "outlook-levels": "## Every mapped level, highest first", "outlook-expiries": "## Option expiries ahead", "outlook-windows": "## Windows ahead" };
+const OUTLOOK_TITLES = { "outlook-header": "## Outlook header", "outlook-chart": "## Price and time", "outlook-nearest": "## Price and time", "outlook-stretch": "## Stretch check", "outlook-levels": "## Every mapped level, highest first", "outlook-expiries": "## Option expiries ahead", "outlook-windows": "## Windows ahead" };
 // House rules for what the cards show and what is copied (owner): no buy, sell, take or will.
 const OUTLOOK_BANNED = /\b(buy|sell|take|will)\b/i;
 const outlookRows = {};
@@ -1493,8 +1493,8 @@ if (PARTS.has("C3")) try {
     const gate = gated && vp.width === 390;
     const ids = new Set(r.rows.map((x) => x.id));
     // The cards that must be on the tab in each state, so a page that drew only some cards fails.
-    const core = tag === "-worst-failed" ? ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"]
-      : ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+    const core = tag === "-worst-failed" ? ["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"]
+      : ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"];
     const missingCore = isBase ? [] : core.filter((id) => !ids.has(id));
     // Each worst state must show its states as chips, kept apart (not read, none listed, last session, partial).
     const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
@@ -4334,12 +4334,12 @@ if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsR
 const W2_TABS = {
   signals: { defaults: ["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"], quick: "signals-flow" },
   regime: { defaults: ["regime-panel", "canary", "thermal-heatmap", "order-flow"] },
-  outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
+  outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"] },
 };
 // The Outlook tab's card ids in the order the tab drew them before the split (Part C3's core list).
 // Leaving the Workspace this soon after a change is inside its 800 ms wait (the change would have been dropped).
 const STACK_LEAVE_MS = 800;
-const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"];
 const w2Rows = {};
 async function w2Open(vp, tab, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -4619,7 +4619,7 @@ if (PARTS.has("W2")) {
     const savedText = (await w2State(p, "outlook")).save;
     const put = stub.layoutPuts.find((x) => x.method === "PUT");
     const waited = put ? put.at - stub.clickAt : null;
-    const layoutOk = !!put && Array.isArray(put.body?.collapsed) && put.body.collapsed.includes("outlook-windows") && put.body.order?.length === 5 && waited >= 600 && savedText === "saved" && savingSeen === "saving";
+    const layoutOk = !!put && Array.isArray(put.body?.collapsed) && put.body.collapsed.includes("outlook-windows") && put.body.order?.length === W2_TABS.outlook.defaults.length && waited >= 600 && savedText === "saved" && savingSeen === "saving";
     // The board: refused once (409), said in words, read again; the second try names the new version and lands.
     await w2Click(p, "widget-board-outlook-chart");
     await p.locator('[data-testid="widget-board-pick-preset-gex-sniper"]').waitFor({ timeout: 15000 });

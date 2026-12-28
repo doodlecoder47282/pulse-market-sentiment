@@ -2,7 +2,10 @@
 // rules (shared/longFlow.ts observeLong), so the card shows what the live record would. Every row is sample data and
 // says so. No Schwab request.
 import { etDate, etWallToEpochMs, isTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
-import { longResponse, newLongBook, observeLong, settleLong, type LongBook, type LongFlowResponse, type LongRow } from "../shared/longFlow";
+import { longResponse, newLongBook, observeLong, rangeKey, settleLong, type LongBook, type LongFlowResponse, type LongRow, type RangeBook } from "../shared/longFlow";
+import { bsPrice } from "./greeks";
+import { longRange } from "./longRange";
+import { timeToExpiry } from "./timeToExpiry";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** The Friday on or before a date, moved back to a trading day. */
@@ -63,9 +66,23 @@ function build(today: string): LongBook {
   return book;
 }
 
-let kept: { today: string; book: LongBook } | null = null;
+/** Made-up yearly volatilities, and the priced ranges the real function reads from made-up quotes at them. */
+const VOL: Record<string, number> = { NVDA: 0.42, SPY: 0.17, QQQ: 0.21, AMZN: 0.31, TSLA: 0.55, META: 0.34, AAPL: 0.26, MSFT: 0.25 };
+function sampleRanges(today: string): RangeBook {
+  const out = new Map<string, { range: any; why: string | null }>(), readMs = etWallToEpochMs(today, 15 * 60 + 50);
+  for (const m of MADE) {
+    const expiry = friday(addDays(today, m.dte)), T = timeToExpiry(expiry, { nowMs: readMs }).years, k = Math.round(m.spot / 5) * 5;
+    if (!(T > 0)) continue;
+    const quotes = [0, 1, 2, 3, 4, 5].flatMap((n) => (["C", "P"] as const).map((side) => { const strike = k + n * 5, p = bsPrice(m.spot, strike, VOL[m.symbol] ?? 0.3, T, 0.04, 0, side); return { side, strike, expiry, bid: p * 0.99, ask: p * 1.01 }; }));
+    const t = longRange(expiry, quotes, m.spot, readMs, readMs);
+    out.set(rangeKey(m.symbol, expiry), t.ok ? { range: t.range, why: null } : { range: null, why: t.why });
+  }
+  return out;
+}
+
+let kept: { today: string; book: LongBook; ranges: RangeBook } | null = null;
 export function sampleLongFlow(symbol: string | null, nowMs = Date.now()): LongFlowResponse {
   const cal = etDate(nowMs), today = isTradingDay(cal) ? cal : prevTradingDay(cal);
-  if (!kept || kept.today !== today) kept = { today, book: build(today) };
-  return longResponse(kept.book, { symbol, day: today, nowMs, sample: true });
+  if (!kept || kept.today !== today) kept = { today, book: build(today), ranges: sampleRanges(today) };
+  return longResponse(kept.book, { symbol, day: today, nowMs, sample: true, ranges: kept.ranges });
 }

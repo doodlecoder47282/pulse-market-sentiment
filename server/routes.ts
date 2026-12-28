@@ -4205,6 +4205,16 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
     }
   });
+  // THE STRETCH READ (server/stretchRead.ts): washout, VIX curve and the week's expiry, each with what followed.
+  app.get("/api/outlook/stretch", async (_req, res) => {
+    try {
+      const { buildStretchRead } = await import("./stretchRead");
+      res.json(await buildStretchRead());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "stretch_failed", message: String(e?.message ?? e).slice(0, 200) });
+    }
+  });
   // MORNING READS (server/morningReads.ts): the count behind the Details of the Chart banner, the 12-expiry map, the
   // Heatseeker strike map and the pivot card, or "none yet" and since when. The same rows are in the weekly record.
   app.get("/api/weekly-record/mornings", async (_req, res) => {
