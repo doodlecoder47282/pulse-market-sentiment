@@ -23,7 +23,9 @@ import DefineLevel from "@/components/DefineLevel";
 import { etClock, etDate } from "@shared/exchangeCalendar";
 import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelMeans, modelLevelTag, modelLevelTagFor, modelOwnWindowWords, modelSetGroups, modelWallWord } from "@shared/modelLevelWords";
 import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
+import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
@@ -1714,7 +1716,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
 
       <div className="h-[280px] w-full" data-testid="weekly-trajectory-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 10, right: 60, bottom: 10, left: 10 }}>
+          <ComposedChart data={chartData} margin={{ top: 10, right: 16, bottom: 10, left: 10 }}>
             <XAxis
               dataKey="wk"
               tick={{ fill: "#94a3b8", fontSize: 10, fontFamily: "monospace" }}
@@ -1740,16 +1742,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
                 strokeDasharray={a.strength === "primary" ? "4 2" : "2 4"}
                 strokeWidth={a.strength === "primary" ? 1.5 : 1}
                 strokeOpacity={a.strength === "primary" ? 0.7 : 0.45}
-              >
-                <Label
-                  value={`${a.label} ${fmtPrice(a.level)}`}
-                  position="right"
-                  fill={anchorColor(a.kind)}
-                  fontSize={10}
-                  fontFamily="monospace"
-                  offset={5}
-                />
-              </ReferenceLine>
+              />
             ))}
 
             {/* Spot reference */}
@@ -1823,6 +1816,16 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+
+      {/* The dashed lines by name, colour and price: at the chart's edge the names were cut and ran into each other. */}
+      {visibleAnchors.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]" data-testid="weekly-trajectory-levels">
+          {visibleAnchors.map((x) => (
+            <span key={x.kind} className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t border-dashed" style={{ borderColor: anchorColor(x.kind) }} aria-hidden="true" />{x.label} <span className="tabular-nums text-foreground">{fmtPrice(x.level)}</span></span>
+          ))}
+          <LevelSetChip set="month45" from="SPY" takenAtMs={null} replyAtMs={traj.asOf < 1e12 ? traj.asOf * 1000 : traj.asOf} note={EXPIRY_PAIN_NOTE} className="font-sans" testId="weekly-trajectory-set-chip" />
+        </div>
+      )}
 
       {/* Endpoint summary + drivers footer */}
       <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">

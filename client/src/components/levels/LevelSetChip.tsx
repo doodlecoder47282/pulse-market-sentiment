@@ -18,7 +18,7 @@ const TONE: Record<LevelSetState, string> = {
 };
 const DOT: Record<LevelSetState, string> = { ok: "bg-sky-300", last_session: "bg-slate-400", stale: "bg-amber-300", not_read: "bg-amber-300" };
 
-export default function LevelSetChip({ set, takenAtMs, replyAtMs, note, state = "ok", reason, expiry, from, nameOnly = false, className = "", testId = "level-set-chip" }: {
+export default function LevelSetChip({ set, takenAtMs, replyAtMs, note, state = "ok", reason, expiry, from, nameOnly = false, onBright = false, className = "", testId = "level-set-chip" }: {
   set: LevelSetId;
   /** When the data behind the levels was read: epoch ms or seconds. Null: the chip says "not read". */
   takenAtMs: number | null | undefined;
@@ -35,6 +35,8 @@ export default function LevelSetChip({ set, takenAtMs, replyAtMs, note, state = 
   /** For a face that already shows the read's age in a state chip beside this one and has no words to spare: the set's
    *  name alone on the face; the time and full date are in the sheet the chip opens. */
   nameOnly?: boolean;
+  /** On a bright band (the Nearest level card): a dark pill with white words, so it can be read there. */
+  onBright?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -52,7 +54,7 @@ export default function LevelSetChip({ set, takenAtMs, replyAtMs, note, state = 
         data-testid={testId} data-level-set={set} data-state={shown} data-taken-at={text}
       >
         {/* The pill is 26 px tall; on a phone the button around it is 44 px, and the margin takes the difference back. */}
-        <span className={`inline-flex min-h-[26px] max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium leading-tight tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:brightness-125 ${TONE[shown]}`}>
+        <span className={`inline-flex min-h-[26px] max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium leading-tight tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:brightness-125 ${onBright ? "border-white/25 bg-black/65 text-white" : TONE[shown]}`}>
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[shown]}`} aria-hidden="true" />
         <span className="min-w-0">{nameOnly ? `${from ? `${from} ` : ""}${levelSetLabel(set)}` : text}</span>
         </span>

@@ -88,6 +88,7 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Models, Game plan expiry line | Calming above, Swing below, Expiry max pain | Single-expiry set | `map-calming-above`, `map-swing-below`, `max-pain-expiry` |
 | Models, Board, levels and odds | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
 | Models, Board, expiries | Calming above, Swing below, Expiry max pain | Single-expiry set | `map-calming-above`, `map-swing-below`, `max-pain-expiry` |
+| Models, 13-week trajectory | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
 | Models, Pivot projection | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Models, Pivot projection, stacked tier | Stacked level, Key level | SPY 45-day set | `stacked-readings`, `paired-readings` |
 | Models, Chain audit, by days to expiry | Call wall, Put wall, Turning point | Column sets | `call-side-above`, `put-side-below`, `net-zero` |

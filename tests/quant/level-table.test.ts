@@ -76,6 +76,7 @@ type Values = Partial<Record<LevelCalcId, number | null | undefined>>;
 /** Places whose number is not read here, each with the reason. A place in neither list fails. */
 const NOT_READ: Record<string, string> = {
   "Trade Desk · Weekly levels": "The Models week view's own levels under the Models names; no other card but Models prints them, from the same reply.",
+  "Models · 13-week trajectory": "SPY's 45-day read converted to index points by its route; the read itself is compared under the Chart banner.",
   "Models · Pivot projection, stacked tier": "How many readings share a price, not a level of its own.",
   "Chart · Pivots and stacked levels, tier": "How many readings share a price, not a level of its own.",
   "Heatseeker · Killbox": "Worked out inside its route (server/routes.ts), which does not load without the database package. It is the only card on the 30-day set.",

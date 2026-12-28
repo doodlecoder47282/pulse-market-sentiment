@@ -53,7 +53,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
             <span className={`bc-plate bc-plate--text${st.state === "live" ? "" : " bc-lead-warn"}`} data-testid="models-lead-state">{st.pill}</span>
           </div>
           <span className="bc-plate bc-plate--text">nearest level · {viewLabel} view</span>
-          {n && nearSet && <LevelSetChip set={nearSet} takenAtMs={nearSet === "session" || nearSet === "week" ? (levelSource as any)?.readAtMs ?? null : status.chainAtMs ?? null} nameOnly testId="models-lead-set-chip" />}
+          {n && nearSet && <LevelSetChip set={nearSet} takenAtMs={nearSet === "session" || nearSet === "week" ? (levelSource as any)?.readAtMs ?? null : status.chainAtMs ?? null} nameOnly onBright testId="models-lead-set-chip" />}
         </div>
         {n && w.nearest ? (
           <>
