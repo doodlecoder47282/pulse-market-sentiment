@@ -75,8 +75,8 @@ export function rangeBar(i: { spot: number | null; today: string; bands: readonl
     off: good.filter((l) => !on(l)).map((l) => ({ ...l, side: l.price > max ? "above" as const : "below" as const })),
   };
 }
-/** The bar's one line: "By Jan 27, 2027: priced for 8 closes in 10." With past swings behind it nothing says "priced". */
-export const rangeBarLine = (iso: string, source: string | null | undefined): string => `By ${fullDate(iso)}, ${source === "realized_30d" ? "past swings" : "option prices"} allow 8 closes in 10.`;
+/** The bar's one line: "Priced to Jan 27, 2027: 8 closes in 10." With past swings behind it nothing says "priced". */
+export const rangeBarLine = (iso: string, source: string | null | undefined): string => `${source === "realized_30d" ? "Past swings" : "Priced"} to ${fullDate(iso)}: 8 closes in 10.`;
 export const RANGE_NOT_READ = "Range not read.";
 
 /** The bar in words, for a reader who cannot see it and for the levels it has no room for. */
@@ -94,14 +94,23 @@ export interface OutlookFace {
   rangeLine: string;
   words: number;
 }
+/** The words on the bar itself: the price's own tag. */
+const BAR_WORD = "now";
+/** What the levels block shows at its longest, used until the block has said what it holds. */
+export const LEVEL_WORDS_MAX = 24;
 const faceStrings = (f: Omit<OutlookFace, "words">) => [f.title, f.event, f.call.line, f.call.change, f.rangeLine];
-/** Every word the card draws of its own with Details closed, at most 40 in every state (the levels card inside it is data and its controls). */
-export function outlookFace(i: { name: string; call: OneCall; earnings?: { date: string; daysOut: number } | null; rangeLine: string }): OutlookFace {
+/**
+ * Every word the card draws with Details closed, at most 40 in every state, the levels block inside it included
+ * (`levelWords`, counted by shared/levelHorizons.ts levelsBlockText). What gives way, in order, each kept in Details: what
+ * would change the call, the earnings date, the grade, the ticker over a sentence that names it, then the bar's line.
+ */
+export function outlookFace(i: { name: string; call: OneCall; earnings?: { date: string; daysOut: number } | null; rangeLine: string; levelWords?: number }): OutlookFace {
   const e = i.earnings && i.earnings.daysOut >= 0 && i.earnings.daysOut <= BAR_DAYS ? `Earnings ${fullDate(i.earnings.date)}` : null;
-  const f = { title: `${i.name} outlook`, call: i.call, event: e, rangeLine: i.rangeLine };
-  const n = (x: Omit<OutlookFace, "words">) => wordCount([...faceStrings(x), "Details"].filter(Boolean).join(" "));
-  // The line on what would change it gives way first; it is in Details too.
-  const fit = n(f) <= CARD_WORD_BUDGET ? f : { ...f, call: { ...f.call, change: null } };
+  const f = { title: i.name, call: i.call, event: e, rangeLine: i.rangeLine }, bare = { ...i.call, change: null };
+  const n = (x: Omit<OutlookFace, "words">) => (i.levelWords ?? LEVEL_WORDS_MAX) + wordCount([...faceStrings(x), BAR_WORD, "Details"].filter(Boolean).join(" "));
+  const forms = [f, { ...f, call: bare }, { ...f, call: bare, event: null }, { ...f, call: { ...bare, line: bare.line.replace(/, grade \w+\.$/, ".") }, event: null }];
+  forms.push({ ...forms[3], title: "" }, { ...forms[3], title: "", rangeLine: "" });
+  const fit = forms.find((x) => n(x) <= CARD_WORD_BUDGET) ?? forms[forms.length - 1];
   return { ...fit, words: n(fit) };
 }
 

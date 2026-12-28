@@ -13,7 +13,7 @@ export function hedgingWords(zone: string | null | undefined): string {
   return zone === "y+" ? "hedging calms moves" : zone === "y-" ? "hedging adds to moves" : "hedging side not read";
 }
 /** The sign of the modelled position's change as the price rises. A sign only, no size. */
-export const positionSlopeWords = (s: DexSlopeSign): string => ({ positive: "grows", negative: "shrinks", flat: "stays about the same", unavailable: "not read" })[s];
+export const positionSlopeWords = (s: DexSlopeSign): string => ({ positive: "moves up", negative: "moves down", flat: "stays about the same", unavailable: "not read" })[s];
 /** Stored path label to words. It is a hand-set rule, so the screen says that beside it. */
 export function modelRulePath(path: string | null | undefined): string {
   const p = String(path ?? "");
@@ -28,9 +28,14 @@ export function decaySlopeWords(label: string, rate: number): string {
   const how = label === "DECEL" ? "changes fast near this price" : label === "EXPANDING" ? "changes little near this price" : "steady";
   return `${how} (${rate.toFixed(1)} times its average)`;
 }
+/** How much modelled hedging sits on each named wall, for a level that carries its size; null when none does. Dollars per 1% move. */
+export function wallSizesLine(ls: ReadonlyArray<{ name: string; gex: number | null | undefined }>): string | null {
+  const got = ls.filter((l) => l.gex != null && Number.isFinite(l.gex));
+  return got.length ? `Modelled hedging on each, for a 1% move: ${got.map((l) => `${l.name} ${dollars(Math.abs(l.gex!) / 1e6, "M", 1).slice(1)}`).join(", ")}.` : null;
+}
 /** What moved since the last session ("Vol Bid Up", "Charm Pressing"); null when nothing did. */
 export function sinceLastSessionWords(label: string | null | undefined): string | null {
-  const m: Record<string, string> = { "Vol Bid Up": "VIX up a point or more", "Vol Offered": "VIX down a point or more", "Charm Lifting": "time-decay pull turned upward", "Charm Pressing": "time-decay pull turned downward" };
+  const m: Record<string, string> = { "Vol Bid Up": "VIX up a point or more", "Vol Offered": "VIX down a point or more", "Charm Lifting": "time-decay pull up $0.5 billion or more", "Charm Pressing": "time-decay pull down $0.5 billion or more" };
   return m[String(label ?? "")] ?? null;
 }
 /** The three-month VIX against the VIX. */

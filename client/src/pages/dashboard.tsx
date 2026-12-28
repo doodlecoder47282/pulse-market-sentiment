@@ -72,7 +72,6 @@ import {
 } from "lucide-react";
 import SchwabSettings, { SchwabStatusPill } from "@/components/SchwabSettings";
 import SchwabRequiredNotice from "@/components/SchwabRequiredNotice";
-import ModelsConnectNotice from "@/components/models/ModelsConnectNotice";
 import DemoStrip from "@/components/DemoStrip";
 import WhaleFlowPanel from "@/components/WhaleFlowPanel";
 import TodayCard from "@/components/TodayCard";
@@ -800,7 +799,6 @@ export default function Dashboard() {
           {/* ── Models tab (lazy) ── */}
           <TabsContent value="models" className="space-y-6">
             <Suspense fallback={null}><TabHeadline tab="models" /></Suspense>
-            <ModelsConnectNotice onConnect={() => setSettingsOpen(true)} />
             <GlobalEdgeBanner
               vix={vol.vix.value}
               vix9d={vol.vix9d.value}
@@ -811,7 +809,7 @@ export default function Dashboard() {
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <ModelsPanel onCustomizingChange={setWsArranging} onOpenWalkMap={openHeatPath} />
+                <ModelsPanel onCustomizingChange={setWsArranging} onOpenWalkMap={openHeatPath} onConnect={() => setSettingsOpen(true)} />
               </Suspense>
             </ErrorBoundary>
             {/* The same kind of projection for any ticker (docs/MASTER_FIX_LIST.md, "Stock projections on the Models tab"). */}

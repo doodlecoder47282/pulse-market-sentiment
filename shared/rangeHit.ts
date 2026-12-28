@@ -36,6 +36,21 @@ export function rangeHit(c: RangeChart, fx: number, fy: number, w: number, h: nu
   return b ? { kind: "range", i: b.i, x: pts[b.i].x } : null;
 }
 
+/**
+ * The same thing on a newer drawing (another span, a fresh read): found by its date or its name and price, at its new place.
+ * Null when the new drawing no longer holds it, so a marker is never left where nothing is.
+ */
+export function rangeKeep(from: RangeChart, hit: RangeHit | null, to: RangeChart): RangeHit | null {
+  if (!hit || from === to) return hit;
+  const at = (i: number, x: (i: number) => number): RangeHit | null => (i >= 0 ? { kind: hit.kind, i, x: x(i) } : null);
+  if (hit.kind === "candle") { const k = from.candles[hit.i]; return at(k ? to.candles.findIndex((q) => q.iso === k.iso) : -1, (i) => to.candles[i].x); }
+  if (hit.kind === "level") { const l = from.levels[hit.i]; return at(l ? to.levels.findIndex((q) => q.name === l.name && q.price === l.price) : -1, () => to.nowX); }
+  if (hit.kind === "expiry") { const e = from.expiries[hit.i]; return at(e ? to.expiries.findIndex((q) => q.iso === e.iso) : -1, (i) => to.expiries[i].x); }
+  if (hit.kind === "event") { const e = from.events[hit.i]; return at(e ? to.events.findIndex((q) => q.iso === e.iso && q.label === e.label) : -1, (i) => to.events[i].x); }
+  const p = from.bands[0]?.pts[hit.i], pts = to.bands[0]?.pts ?? [];
+  return at(p ? pts.findIndex((q) => q.iso === p.iso) : -1, (i) => pts[i].x);
+}
+
 /** The line under the picture for what was hit, with its full date and prices. `px` writes a price as the card does. */
 export function rangeHitWords(c: RangeChart, hit: RangeHit, px: (n: number) => string): string {
   if (hit.kind === "candle") { const k = c.candles[hit.i]; return `${fullDate(k.iso)}: opened ${px(k.o)}, high ${px(k.h)}, low ${px(k.l)}, closed ${px(k.c)}.`; }

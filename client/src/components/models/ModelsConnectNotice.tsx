@@ -1,16 +1,16 @@
-// The Models tab's "Connect Schwab" notice (M12): drawn only when no model below it has built. It watches the tab's own
-// reads (the same keys, never a request of its own) and hands what it finds to the one notice every tab uses.
-import { useQuery } from "@tanstack/react-query";
+// The Models tab's Schwab notice (M12), for the symbol on screen: the full "Connect Schwab" notice when that symbol has no
+// model, one thin "feed is off" line when it has (an expired sign-in is never hidden by a model that is still drawn), and
+// nothing while the read is out. It reads the tab's own state (useModels) and asks for nothing itself.
 import SchwabRequiredNotice from "@/components/SchwabRequiredNotice";
-import { modelsBuilt, type BuiltRead } from "@shared/modelsBuilt";
-
-function useWatched(symbol: string): BuiltRead {
-  const experimental = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("experimental") === "1";
-  const q = useQuery<BuiltRead["data"]>({ queryKey: ["/api/models", symbol, experimental], enabled: false });
-  return { data: q.data ?? null, failed: q.isError };
-}
+import { modelsBuilt } from "@shared/modelsBuilt";
+import { etTimeLabel } from "@shared/etTime";
+import { etDate } from "@shared/exchangeCalendar";
+import { fullDate } from "@shared/fullDate";
+import { useModels } from "@/components/models/modelsData";
 
 export default function ModelsConnectNotice({ onConnect }: { onConnect: () => void }) {
-  const spx = useWatched("^GSPC"), spy = useWatched("SPY");
-  return <SchwabRequiredNotice onConnect={onConnect} what="option-chain data" built={modelsBuilt([spx, spy])} />;
+  const { symbol, data, isError } = useModels();
+  const at = data?.asOf ? data.asOf * 1000 : null, name = symbol === "SPY" ? "SPY" : "SPX";
+  return <SchwabRequiredNotice onConnect={onConnect} what="option-chain data" built={modelsBuilt([{ data: data ?? null, failed: isError }])}
+    builtLine={at ? `This ${name} model was built ${etTimeLabel(at)}, ${fullDate(etDate(at))}.` : `This ${name} model is from an earlier build.`} />;
 }

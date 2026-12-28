@@ -1,4 +1,4 @@
-// Whether the Models tab has anything built (M12): the "Connect Schwab" notice looked at the sign-in alone and stood over a
+// Whether the Models tab has anything built for the symbol on screen (M12): the "Connect Schwab" notice looked at the sign-in alone and stood over a
 // model that had built from its stored copy. Pure.
 export interface BuiltRead { data: { horizons?: Record<string, unknown> | null } | null | undefined; failed: boolean }
 

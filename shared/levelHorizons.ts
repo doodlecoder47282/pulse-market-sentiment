@@ -40,6 +40,11 @@ export interface LevelHorizonsResponse {
   spot: number | null;
   /** When Schwab produced the chain behind day, week and month; the year set has its own read. */
   readAtMs: number | null;
+  /** That chain's own state when it is not current. */
+  readState?: "stale" | "last_session";
+  /** The year set's own read: its time, and its state when it is not current. */
+  yearReadAtMs?: number | null;
+  yearState?: "stale" | "last_session";
   horizons: HorizonLevels[];
   /** The expiries a reader can pick, nearest first: those within 45 days, and the later ones once the year was read. */
   expiries?: string[];
@@ -55,8 +60,27 @@ export function thinNote(h: Pick<HorizonLevels, "state" | "openInterest">): stri
   if (h.state !== "ok" || h.openInterest == null || h.openInterest >= THIN_OPEN_INTEREST) return null;
   return `Few open contracts (${h.openInterest.toLocaleString("en-US")}): read these as weak.`;
 }
+/** The same warning on the face, where words are few: the full one is in the block's own Details. */
+export const THIN_CHIP = "few contracts";
+export const LEVELS_NOT_READ = "Levels not read.";
+/** The block's own Details. */
+export const LEVELS_BASIS = "Basis";
+/** A level's distance on its tile: "▲ 5.10", said in full to a screen reader. */
+export function tileDistance(level: number | null, spot: number | null, px: (n: number) => string): { text: string; said: string } | null {
+  if (level == null || !spot) return null;
+  const d = level - spot, far = px(Math.abs(d));
+  return Math.abs(d) < 0.005 ? { text: "= 0", said: "at the price" } : { text: `${d > 0 ? "▲" : "▼"} ${far}`, said: `${far} points ${d > 0 ? "above" : "below"} the price` };
+}
+/** Every word the levels block shows with its Details closed, for the budget of the card that holds it. */
+export function levelsBlockText(i: { picked: string | null; state: "ok" | "not_read" | "reading"; values: ReadonlyArray<string>; distances: ReadonlyArray<string>; chip: string; thin: boolean }): string {
+  const switches = [...HORIZON_KEYS.map((k) => HORIZON_LABEL[k]), i.picked ? fullDate(i.picked) : PICK_EXPIRY];
+  const tiles = i.state === "ok" ? [...TILE_CALCS.map(levelCalcName), ...i.values, ...i.distances, i.chip, i.thin ? THIN_CHIP : ""] : i.state === "not_read" ? [LEVELS_NOT_READ] : [];
+  return [...switches, ...tiles, LEVELS_BASIS].filter(Boolean).join(" ");
+}
+/** The three tiles, left to right as the prices run. */
+export const TILE_CALCS = ["put-side-below", "net-zero", "call-side-above"] as const;
 /** The picker's words. */
-export const PICK_EXPIRY = "Pick an expiry";
+export const PICK_EXPIRY = "Pick expiry";
 export const LATER_EXPIRIES = "Later dates, up to a year";
 
 /** The basis of one horizon in a line, under 20 words: "Nearest expiry only, Dec 21, 2026 (n=412 contracts)." */

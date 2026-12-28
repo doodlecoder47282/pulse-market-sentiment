@@ -31,6 +31,7 @@ import { buildRangeChart, pillGap } from "@shared/rangeChart";
 import { rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle, rangeWords } from "@shared/rangeByDate";
 import { etDate } from "@shared/exchangeCalendar";
 import { fullDate } from "@shared/fullDate";
+import { signedDollars } from "@shared/modelPlainWords";
 
 import AsOfNote from "@/components/AsOfNote";
 import { pivotName } from "@shared/pivotNames";
@@ -276,12 +277,12 @@ function OutlookFaceCard({ ticker }: { ticker: string }) {
     ...(shown?.above != null ? [{ key: "above" as const, name: levelCalcName("call-side-above"), price: shown.above }] : []),
   ];
   const bar = p?.bands?.length ? rangeBar({ spot, today: etDate(p.asOfTs ?? now), bands: p.bands, levels }) : null;
-  const face = outlookFace({ name, call, earnings: cal.data?.nextEarnings ?? null, rangeLine: bar ? rangeBarLine(bar.iso, p?.sigmaSource) : proj.isLoading ? "Reading the range." : RANGE_NOT_READ });
+  const face = outlookFace({ name, call, earnings: cal.data?.nextEarnings ?? null, rangeLine: bar ? rangeBarLine(bar.iso, p?.sigmaSource) : proj.isLoading ? "Reading the range." : RANGE_NOT_READ, levelWords: shown?.words });
   const ink = INK[call.kind];
   return (
     <section
       className={`rounded-2xl border border-border/60 bg-gradient-to-b ${ink.edge} to-transparent p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] sm:p-5`}
-      data-testid="card-ticker-outlook" data-call={call.kind} aria-label={face.title}
+      data-testid="card-ticker-outlook" data-call={call.kind} aria-label={`${name} outlook`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[13px] font-medium text-muted-foreground">{face.title}{spot != null && <span className="ml-2 font-mono tabular-nums text-foreground/80">{rangeMoney(spot)}</span>}</span>
@@ -295,15 +296,16 @@ function OutlookFaceCard({ ticker }: { ticker: string }) {
       <div className="mt-4"><LevelHorizons ticker={ticker} onShown={setShown} /></div>
 
       <div className="mt-3 border-t border-border/40 pt-3" data-testid="outlook-range">
-        <p className="mb-1 text-[13px] text-muted-foreground" data-testid="outlook-range-line">{face.rangeLine}</p>
+        {face.rangeLine && <p className="mb-1 text-[13px] text-muted-foreground" data-testid="outlook-range-line">{face.rangeLine}</p>}
         {bar && <RangeBar bar={bar} px={rangeMoney} label={rangeBarWords(bar, rangeMoney)} />}
       </div>
 
       <CardDetails id="ticker-outlook" className="mt-3" lines={[
+        call.line !== face.call.line ? call.line : null,
         call.change && !face.call.change ? call.change : null,
         "The direction call is one score for this ticker, the same on every card. What is behind it, what is against it and its record are in the read, below the chart.",
         bar ? rangeBarWords(bar, rangeMoney) : null,
-        bar ? `Darker band: half of closes. ${rangeWords(p?.sigmaSource).ungraded}.` : null,
+        bar ? `Darker band: half of closes; ${rangeWords(p?.sigmaSource).ungraded}.` : null,
       ]}>
         <OutlookDetail ticker={ticker} />
       </CardDetails>
@@ -416,6 +418,9 @@ function OutlookDetail({ ticker }: { ticker: string }) {
                   <RangeChart chart={rangePicture.wide} narrow={rangePicture.narrow} px={rangeMoney} testId="chart-projection"
                     ariaLabel={`${ticker}: daily candles, then the range by date for the next ${proj.data.sessionsForward} sessions, with lines to ${rangePicture.wide.levels.length} named levels`} />
                 )}
+                {proj.data && rangePicture && !rangePicture.wide.levels.length && (
+                  <p className="text-[12px] text-muted-foreground" data-testid="chart-range-levels" data-state={q.isLoading ? "reading" : q.isError || !q.data?.pivots ? "not_read" : "none"}>{q.isLoading ? "Reading levels." : q.isError || !q.data?.pivots ? "Levels not read." : "No level near the price."}</p>
+                )}
                 {proj.data && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                     <span className="flex items-center gap-1">
@@ -451,6 +456,7 @@ function OutlookDetail({ ticker }: { ticker: string }) {
                 <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Options now, as facts</div>
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
                   <KV label="hedging, by the model" value={q.data.alpha.positioning.regime === "positive" ? "calms moves" : q.data.alpha.positioning.regime === "negative" ? "adds to moves" : "not read"} />
+                  <KV label="net gamma, dollars for a 1% move" title="The model's total over every expiry inside 45 days: how much stock dealers would need to trade if the price moved 1%. A model figure from open interest, not a flow measure." value={signedDollars(q.data.alpha.positioning.totalGex == null ? null : q.data.alpha.positioning.totalGex / 1e6, "M")} />
                   <KV label="open puts for each open call" value={fmtRatio(q.data.alpha.positioning.pcrOi)} />
                   <KV label="puts traded for each call" value={fmtRatio(q.data.alpha.positioning.pcrVol)} />
                   <KV label="volatility near the price"

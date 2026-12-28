@@ -7,9 +7,9 @@
 // The shapes are one stretched SVG (strokes keep their width); every word and number is ordinary HTML text placed over
 // it, so type keeps its size on a phone and nothing is squeezed. Nothing is computed here: the geometry is the pure
 // module's, the words are the caller's.
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { clipMark, type RangeChart as Geometry, type RangeTone } from "@shared/rangeChart";
-import { HIT_HINT, rangeHit, rangeHitWords, rangeStep, type RangeHit } from "@shared/rangeHit";
+import { HIT_HINT, rangeHit, rangeHitWords, rangeKeep, rangeStep, type RangeHit } from "@shared/rangeHit";
 
 const TONE: Record<RangeTone, { line: string; text: string; edge: string }> = {
   above: { line: "rgba(52,211,153,0.75)", text: "#6ee7b7", edge: "rgba(52,211,153,0.42)" },
@@ -32,16 +32,20 @@ export const RANGE_BOX = { narrow: 340, wide: 380 } as const;
  * the picture (a row of the list beside it); `onPick` says which level is under the finger.
  */
 export default function RangeChart({ chart, narrow, px, testId, ariaLabel, picked = null, onPick }: { chart: Geometry; narrow: Geometry; px: (n: number) => string; testId?: string; ariaLabel: string; picked?: number | null; onPick?: (price: number | null) => void }) {
-  const [on, setOn] = useState<{ which: "narrow" | "wide"; hit: RangeHit } | null>(null);
+  const [on, setOn] = useState<{ which: "narrow" | "wide"; hit: RangeHit; on: Geometry } | null>(null);
+  const said = useRef<number | null>(picked);
   const set = (which: "narrow" | "wide", hit: RangeHit | null) => {
-    setOn(hit ? { which, hit } : null);
-    const g = which === "narrow" ? narrow : chart;
-    onPick?.(hit?.kind === "level" ? g.levels[hit.i]?.price ?? null : null);
+    const g = which === "narrow" ? narrow : chart, level = hit?.kind === "level" ? g.levels[hit.i]?.price ?? null : null;
+    setOn(hit ? { which, hit, on: g } : null);
+    if (onPick) { said.current = level; onPick(level); }
   };
-  // A fresh read can hold fewer things than the one the finger was on.
+  // The last touch wins: a row picked (or let go) outside the picture replaces what was tapped on the picture before it.
+  useEffect(() => { if (picked !== said.current) { said.current = picked; setOn(null); } }, [picked]);
+  // Another span or a fresh read moves things: what was picked is found again on the new drawing, or let go.
   const words = (which: "narrow" | "wide", g: Geometry) => {
-    const outside = picked != null && !on ? g.levels.findIndex((l) => l.price === picked) : -1;
-    const hit = on && on.which === which ? on.hit : outside >= 0 ? { kind: "level" as const, i: outside, x: g.nowX } : null;
+    const own = on && on.which === which ? rangeKeep(on.on, on.hit, g) : null;
+    const outside = picked != null && !own ? g.levels.findIndex((l) => l.price === picked) : -1;
+    const hit = own ? own : outside >= 0 ? { kind: "level" as const, i: outside, x: g.nowX } : null;
     try { return { hit, text: hit ? rangeHitWords(g, hit, px) : HIT_HINT }; } catch { return { hit: null, text: HIT_HINT }; }
   };
   const n = words("narrow", narrow), w = words("wide", chart);

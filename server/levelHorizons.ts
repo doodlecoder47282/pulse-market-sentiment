@@ -13,12 +13,14 @@ import { HORIZON_DTE, type HorizonKey, type HorizonLevels, type LevelHorizonsRes
 
 const INDEX = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "OEX", "XSP"]);
 /** The wider read, worked out once: the year set, and each expiry alone, so a later date picked costs no second read. */
-interface Wide { at: number; year: HorizonLevels; byExpiry: Map<string, HorizonLevels>; spot: number | null; readAtMs: number | null }
+interface Wide { at: number; year: HorizonLevels; byExpiry: Map<string, HorizonLevels>; spot: number | null; readAtMs: number | null; state?: "stale" | "last_session" }
 const yearHeld = new Map<string, Wide>();
 const YEAR_HOLD_MS = 15 * 60_000;
 /** A year read that failed is not tried again for this long. */
 const YEAR_FAIL_HOLD_MS = 3 * 60_000;
 
+/** A chain that Schwab did not serve as current says so; the chip carries it (near and far reads alike). */
+export const chainState = (chain: any): "stale" | "last_session" | undefined => (chain?.stale === true ? "stale" : chain?.lastSession === true ? "last_session" : undefined);
 const chainTime = (chain: any): number | null => (Number.isFinite(chain?.asOfMs) ? chain.asOfMs : null);
 
 /** The chain up to a year out, held: one read of up to six requests, in the background, kept out of the volume record. */
@@ -30,7 +32,7 @@ async function wideRead(t: string, wire: string, nowMs: number): Promise<Wide> {
     const chain: any = await schwabRequestContext.run({ interactive: false }, () => getOptionChainLadder(wire, HORIZON_DTE.year, { unrecorded: true }));
     w = !chain || "error" in chain
       ? { year: notRead("year", String(chain?.reason ?? "the wider Schwab read was not available")), byExpiry: new Map(), spot: null, readAtMs: null }
-      : { year: horizonFromChain(chain, "year", nowMs), byExpiry: new Map(pickableExpiries(chain, nowMs).map((e) => [e, expiryFromChain(chain, e, nowMs)])), spot: Number(chain?.underlying?.last) || null, readAtMs: chainTime(chain) };
+      : { year: horizonFromChain(chain, "year", nowMs), byExpiry: new Map(pickableExpiries(chain, nowMs).map((e) => [e, expiryFromChain(chain, e, nowMs)])), spot: Number(chain?.underlying?.last) || null, readAtMs: chainTime(chain), state: chainState(chain) };
   } catch (e: any) { w = { year: notRead("year", `the wider Schwab read failed (${String(e?.message ?? e).slice(0, 80)})`), byExpiry: new Map(), spot: null, readAtMs: null }; }
   if (yearHeld.size > 100) yearHeld.clear();
   const kept = { at: Date.now(), ...w };
@@ -50,8 +52,9 @@ export async function levelHorizons(raw: string, withYear: boolean, nowMs: numbe
   const spot = Number(chain?.underlying?.last) || null;
   const horizons: HorizonLevels[] = (["day", "week", "month"] as const).map((k) => horizonFromChain(chain, k, nowMs));
   const expiries = new Set(pickableExpiries(chain, nowMs));
-  if (withYear) { const w = await wideRead(t, wire, nowMs); horizons.push(w.year); for (const e of w.byExpiry.keys()) expiries.add(e); }
-  return { symbol: t, state: "ok", reason: null, spot, readAtMs: chainTime(chain), horizons, expiries: Array.from(expiries).sort() };
+  let far: Wide | null = null;
+  if (withYear) { const w = far = await wideRead(t, wire, nowMs); horizons.push(w.year); for (const e of w.byExpiry.keys()) expiries.add(e); }
+  return { symbol: t, state: "ok", reason: null, spot, readAtMs: chainTime(chain), readState: chainState(chain), ...(far ? { yearReadAtMs: far.readAtMs, yearState: far.state } : {}), horizons, expiries: Array.from(expiries).sort() };
 }
 
 /**
@@ -64,10 +67,10 @@ export async function pickedExpiry(raw: string, expiry: string, nowMs: number = 
   let chain: any = null, why = "Schwab option chain not available";
   try { chain = await getOptionChain(wire, 45); } catch (e: any) { why = `Schwab option chain failed (${String(e?.message ?? e).slice(0, 80)})`; }
   if (!chain || "error" in chain) return answer(notRead("expiry", String(chain?.reason ?? why)), null, null);
-  if (pickableExpiries(chain, nowMs).includes(expiry)) return answer(expiryFromChain(chain, expiry, nowMs), Number(chain?.underlying?.last) || null, chainTime(chain), chain.stale === true ? "stale" : chain.lastSession === true ? "last_session" : undefined);
+  if (pickableExpiries(chain, nowMs).includes(expiry)) return answer(expiryFromChain(chain, expiry, nowMs), Number(chain?.underlying?.last) || null, chainTime(chain), chainState(chain));
   const w = await wideRead(t, wire, nowMs);
   if (w.year.state !== "ok" && !w.byExpiry.size) return answer(notRead("expiry", w.year.reason ?? "the wider Schwab read was not available"), null, null);
-  return answer(w.byExpiry.get(expiry) ?? notRead("expiry", "Schwab lists no options for that date with time left"), w.spot, w.readAtMs);
+  return answer(w.byExpiry.get(expiry) ?? notRead("expiry", "Schwab lists no options for that date with time left"), w.spot, w.readAtMs, w.state);
 }
 
 export function registerLevelHorizonRoutes(app: Express): void {

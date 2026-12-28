@@ -8,17 +8,19 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { etDayTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
+import { wordCount } from "@shared/aiContext";
+import { levelSetChip } from "@shared/levelBook";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import LevelSetChip from "@/components/levels/LevelSetChip";
-import { horizonBasis, thinNote, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES, LATER_EXPIRIES, PICK_EXPIRY, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse, type PickedExpiryResponse } from "@shared/levelHorizons";
+import { horizonBasis, levelsBlockText, thinNote, tileDistance, LEVELS_BASIS, LEVELS_NOT_READ, THIN_CHIP, TILE_CALCS, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES, LATER_EXPIRIES, PICK_EXPIRY, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse, type PickedExpiryResponse } from "@shared/levelHorizons";
 
 const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: 2 });
 const LATER = "later";
 
 /** The levels on the tiles now, for a card that draws them again (the outlook card's range bar). */
-export interface ShownLevels { spot: number | null; above: number | null; turn: number | null; below: number | null }
+export interface ShownLevels { /** The words this block shows with its Details closed: they count in the card's budget. */ words: number; spot: number | null; above: number | null; turn: number | null; below: number | null }
 
-export default function LevelHorizons({ ticker, onShown }: { ticker: string; onShown?: (l: ShownLevels | null) => void }) {
+export default function LevelHorizons({ ticker, onShown }: { ticker: string; onShown?: (l: ShownLevels) => void }) {
   const [key, setKey] = useState<HorizonKey | "expiry">("month");
   const [expiry, setExpiry] = useState<string | null>(null);
   const [later, setLater] = useState(false);
@@ -48,12 +50,17 @@ export default function LevelHorizons({ ticker, onShown }: { ticker: string; onS
   const failed = picked ? one.isError : q.isError, waiting = picked ? !one.data : !d || (!h && q.isFetching);
   const ok = !failed && h?.state === "ok";
   const above = ok ? h!.ceiling : null, turn = ok ? h!.turningPoint : null, below = ok ? h!.floor : null;
-  useEffect(() => { onShown?.(ok ? { spot, above, turn, below } : null); }, [ok, spot, above, turn, below]); // eslint-disable-line react-hooks/exhaustive-deps
-  const points = (v: number | null) => (v != null && spot ? (Math.abs(v - spot) < 0.005 ? "at the price" : `${px(Math.abs(v - spot))} points ${v > spot ? "up" : "down"}`) : null);
+  // The 1 month set is the Chart banner's 45-day set; every other pick is a set of its own, and the year has its own read.
+  const chip = { set: picked ? "pickedExpiry" as const : key === "month" ? "month45" as const : "horizon" as const,
+    at: picked ? one.data?.set.takenAtMs ?? null : key === "year" ? d?.yearReadAtMs ?? d?.readAtMs ?? null : d?.readAtMs ?? null,
+    state: (picked ? one.data?.set.state : key === "year" && d?.yearReadAtMs !== undefined ? d?.yearState : d?.readState) ?? "ok" as const };
+  const note = ok ? thinNote(h!) : null, value = (v: number | null) => (v != null ? px(v) : "none");
+  const words = wordCount(levelsBlockText({ picked: picked ? expiry : null, state: waiting && !failed ? "reading" : ok ? "ok" : "not_read", values: [below, turn, above].map(value), distances: [below, turn, above].map((v) => tileDistance(v, spot, px)?.text ?? ""), chip: levelSetChip(chip.set, chip.at, chip.state), thin: !!note }));
+  useEffect(() => { onShown?.(ok ? { words, spot, above, turn, below } : { words, spot: null, above: null, turn: null, below: null }); }, [words, ok, spot, above, turn, below]); // eslint-disable-line react-hooks/exhaustive-deps
   const tiles: Array<{ name: string; v: number | null; ink: string; ring: string; dot: string }> = [
-    { name: levelCalcName("put-side-below"), v: below, ink: "text-[rgb(var(--bc-put))]", ring: "border-[rgb(var(--bc-put)/0.35)]", dot: "bg-[rgb(var(--bc-put))]" },
-    { name: levelCalcName("net-zero"), v: turn, ink: "text-foreground", ring: "border-border/50", dot: "bg-foreground/80" },
-    { name: levelCalcName("call-side-above"), v: above, ink: "text-[rgb(var(--bc-call))]", ring: "border-[rgb(var(--bc-call)/0.35)]", dot: "bg-[rgb(var(--bc-call))]" },
+    { name: levelCalcName(TILE_CALCS[0]), v: below, ink: "text-[rgb(var(--bc-put))]", ring: "border-[rgb(var(--bc-put)/0.35)]", dot: "bg-[rgb(var(--bc-put))]" },
+    { name: levelCalcName(TILE_CALCS[1]), v: turn, ink: "text-foreground", ring: "border-border/50", dot: "bg-foreground/80" },
+    { name: levelCalcName(TILE_CALCS[2]), v: above, ink: "text-[rgb(var(--bc-call))]", ring: "border-[rgb(var(--bc-call)/0.35)]", dot: "bg-[rgb(var(--bc-call))]" },
   ];
   // The dates inside 45 days come with every read; the later ones once the wider read was asked for.
   const dates = d?.expiries ?? [], cut = new Date(Date.now() + HORIZON_DTE.month * 86_400_000).toISOString().slice(0, 10);
@@ -63,7 +70,6 @@ export default function LevelHorizons({ ticker, onShown }: { ticker: string; onS
     if (!v) return;
     setExpiry(v); setKey("expiry");
   };
-  const note = ok ? thinNote(h!) : null;
   const notRead = failed ? "Not read: the request to this server failed." : !picked && d && d.state !== "ok" ? `Not read: ${d.reason ?? "this horizon was not returned"}.` : h ? horizonBasis(h) : "Not read: this set was not returned.";
   return (
     <div className="min-w-0" data-testid="level-horizons" data-horizon={key} data-expiry={picked ? expiry ?? undefined : undefined} data-state={h?.state ?? (failed ? "not_read" : "loading")}>
@@ -85,28 +91,29 @@ export default function LevelHorizons({ ticker, onShown }: { ticker: string; onS
       {waiting && !failed ? (
         <div className="mt-3 h-[86px] animate-pulse rounded-xl bg-muted/20" aria-hidden="true" />
       ) : !ok ? (
-        <p className="mt-3 text-[13px] text-muted-foreground" data-testid="level-horizons-not-read">{notRead}</p>
+        <p className="mt-3 text-[13px] text-muted-foreground" data-testid="level-horizons-not-read">{LEVELS_NOT_READ}</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-3 gap-2" data-word-budget="data" data-testid="level-horizons-tiles">
+          <div className="mt-3 grid grid-cols-3 gap-2" data-testid="level-horizons-tiles">
             {tiles.map((t) => (
               <div key={t.name} className={`min-w-0 rounded-xl border bg-background/40 px-1.5 py-2.5 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ${t.ring}`}>
                 <div className="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] tracking-tight text-muted-foreground"><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${t.dot}`} aria-hidden="true" />{t.name}</div>
-                <div className={`bc-poster mt-0.5 truncate text-[1.2rem] leading-tight tabular-nums sm:text-[1.5rem] ${t.ink}`}>{t.v != null ? px(t.v) : "none found"}</div>
-                <div className="text-[11px] leading-tight tabular-nums text-muted-foreground">{points(t.v) ?? "—"}</div>
+                <div className={`bc-poster mt-0.5 truncate text-[1.2rem] leading-tight tabular-nums sm:text-[1.5rem] ${t.ink}`}>{value(t.v)}</div>
+                <div className="text-[11px] leading-tight tabular-nums text-muted-foreground">{((q) => (q ? <span role="img" aria-label={q.said}>{q.text}</span> : null))(tileDistance(t.v, spot, px))}</div>
               </div>
             ))}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {/* The 1 month set is the Chart banner's 45-day set; every other pick is a set of its own. */}
-            <span data-testid="level-horizons-set"><LevelSetChip set={picked ? "pickedExpiry" : key === "month" ? "month45" : "horizon"} expiry={picked ? expiry : null} takenAtMs={picked ? one.data?.set.takenAtMs ?? null : d?.readAtMs} state={picked && one.data ? one.data.set.state : undefined} testId="level-horizons-set-chip" /></span>
-            {note && <span className="text-[12px] text-amber-200" data-testid="level-horizons-thin">{note}</span>}
+            <span data-testid="level-horizons-set"><LevelSetChip set={chip.set} expiry={picked ? expiry : null} takenAtMs={chip.at} state={chip.state} testId="level-horizons-set-chip" /></span>
+            {note && <span className="text-[12px] text-amber-200" data-testid="level-horizons-thin" title={note}>{THIN_CHIP}</span>}
           </div>
         </>
       )}
       <details className="mt-1 text-[12px] text-muted-foreground" data-testid="level-horizons-details">
-        <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">What these levels count</summary>
+        <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">{LEVELS_BASIS}</summary>
         <div className="mt-1 space-y-1">
+          {!waiting && !ok && <p data-testid="level-horizons-why">{notRead}</p>}
+          {note && <p>{note}</p>}
           {ok && <p data-testid="level-horizons-basis">{horizonBasis(h!)}{h!.openInterest != null ? ` ${h!.openInterest.toLocaleString("en-US")} contracts open.` : ""}</p>}
           {d?.readAtMs ? <p>Option chain read {etDayTimeLabel(d.readAtMs)}{d.spot ? `, with the price at ${px(d.spot)}` : ""}. Distances are from that price.</p> : null}
           {d?.horizons.filter((x) => x.key !== "expiry").map((x) => <p key={x.key}>{HORIZON_LABEL[x.key as HorizonKey]}: {x.state === "ok" ? `${levelCalcWord("call-side-above")} ${x.ceiling != null ? px(x.ceiling) : "none found"}, ${levelCalcWord("net-zero")} ${x.turningPoint != null ? px(x.turningPoint) : "none found"}, ${levelCalcWord("put-side-below")} ${x.floor != null ? px(x.floor) : "none found"}. ` : ""}{horizonBasis(x)}</p>)}

@@ -67,33 +67,46 @@ test("the Models files print no shorthand of their own", () => {
 
 test("M12: no 'Connect Schwab' over a model that has built; nothing said while it reads; the notice when nothing built", async () => {
   const built = { data: { horizons: { daily: null, weekly: { spot: 7000 } } }, failed: false }, empty = { data: { horizons: { daily: null, weekly: null } }, failed: false }, reading = { data: null, failed: false }, failed = { data: null, failed: true };
-  assert.equal(modelsBuilt([built, reading]), true);
-  assert.equal(modelsBuilt([reading, built]), true, "SPY's build counts when SPX was never read");
-  assert.equal(modelsBuilt([empty, reading]), false);
-  assert.equal(modelsBuilt([failed, reading]), false);
-  assert.equal(modelsBuilt([reading, reading]), null);
+  assert.equal(modelsBuilt([built]), true);
+  assert.equal(modelsBuilt([empty]), false);
+  assert.equal(modelsBuilt([failed]), false);
+  assert.equal(modelsBuilt([reading]), null);
   const src = read("client/src/components/SchwabRequiredNotice.tsx");
-  const kind = new Function("status", "built", src.slice(src.indexOf("{", src.indexOf('"connect" | "reconnect" | null')) + 1, src.indexOf("\n}\n", src.indexOf("schwabNoticeKind")))) as (s: unknown, b?: boolean | null) => string | null;
+  const kind = new Function("status", "built", src.slice(src.indexOf("{", src.indexOf('"connect" | "reconnect" | "thin" | null')) + 1, src.indexOf("\n}\n", src.indexOf("schwabNoticeKind")))) as (s: unknown, b?: boolean | null) => string | null;
   const off = { connected: false, needsReauth: false }, expired = { connected: true, needsReauth: true }, on = { connected: true, needsReauth: false };
-  assert.deepEqual([off, expired, on, null].map((s) => kind(s, true)), [null, null, null, null], "built: never");
+  assert.deepEqual([off, expired, on, null].map((s) => kind(s, true)), ["thin", "thin", null, null], "built: one thin line, never silence over an expired sign-in");
   assert.deepEqual([off, expired, on, null].map((s) => kind(s, null)), [null, null, null, null], "reading: not yet");
   assert.deepEqual([off, expired, on, null].map((s) => kind(s, false)), ["connect", "reconnect", null, null], "not built: as before");
   assert.deepEqual([off, expired, on, null].map((s) => kind(s, undefined)), ["connect", "reconnect", null, null], "every other tab: as before");
   const dash = read("client/src/pages/dashboard.tsx"), tab = dash.slice(dash.indexOf('<TabsContent value="models"'), dash.indexOf('<TabsContent value="heatseeker"'));
-  assert.match(tab, /<ModelsConnectNotice /); assert.doesNotMatch(tab, /<SchwabRequiredNotice /);
-  // It watches the tab's own read under the same key and asks for nothing itself.
+  assert.match(tab, /onConnect=\{\(\) => setSettingsOpen\(true\)\}/); assert.doesNotMatch(tab, /<SchwabRequiredNotice /);
+  assert.match(read("client/src/components/ModelsPanel.tsx"), /\{onConnect && <ModelsConnectNotice onConnect=\{onConnect\} \/>\}/);
+  assert.match(src, /Schwab feed is off\./); assert.match(src, /data-testid="button-reconnect-schwab">Reconnect</);
+  // It judges the symbol on screen from the tab's own state and asks for nothing itself.
   const n = read("client/src/components/models/ModelsConnectNotice.tsx");
-  assert.match(n, /queryKey: \["\/api\/models", symbol, experimental\], enabled: false/);
+  assert.match(n, /const \{ symbol, data, isError \} = useModels\(\)/); assert.doesNotMatch(n, /useQuery|\/api\//);
   assert.match(read("client/src/components/models/modelsData.tsx"), /queryKey: \["\/api\/models", symbol, experimental\]/);
 });
 
 test("R-M12: Models leads to the random-walk map on Heatseeker, on every view, with a 44 px button", () => {
   const p = read("client/src/components/ModelsPanel.tsx"), dash = read("client/src/pages/dashboard.tsx");
-  assert.match(dash, /<ModelsPanel onCustomizingChange=\{setWsArranging\} onOpenWalkMap=\{openHeatPath\} \/>/);
+  assert.match(dash, /<ModelsPanel onCustomizingChange=\{setWsArranging\} onOpenWalkMap=\{openHeatPath\} onConnect=\{\(\) => setSettingsOpen\(true\)\} \/>/);
   assert.match(dash, /const openHeatPath = \(\) => \{\s*requestReveal\("heatseeker", "odte-forward"/);
   const head = p.slice(p.indexOf("function ModelsHead("), p.indexOf("function ModelsHead(") + 900);
   assert.match(head, /\{onOpenWalkMap && <WalkMapLink onOpen=\{onOpenWalkMap\} \/>\}/);
   assert.match(p, /data-testid="models-open-walk-map"\s*className="flex min-h-\[44px\]/);
   assert.match(W.WALK_MAP_NAME, /Wiener/, "the name the owner looked for");
   assert.ok(wordCount(`${W.WALK_MAP_NAME} ${W.WALK_MAP_LINE} Open`) <= 20);
+});
+
+test("the words are true of every value: a pull that moved, not one that turned; a rise, not a move; no colour rule the rows break", () => {
+  assert.equal(W.sinceLastSessionWords("Charm Lifting"), "time-decay pull up $0.5 billion or more"); assert.equal(W.sinceLastSessionWords("Charm Pressing"), "time-decay pull down $0.5 billion or more");
+  assert.match(read("server/models.ts"), /Math\.abs\(charmDelta\) >= 0\.5/, "the size said is the size tested");
+  assert.deepEqual((["positive", "negative"] as const).map(W.positionSlopeWords), ["moves up", "moves down"]);
+  const p = read("client/src/components/ModelsPanel.tsx");
+  assert.match(p, /If the price rises 1%, it changes by/); assert.doesNotMatch(p, /Red: above the price/);
+  // Each wall's size is kept; a level without one adds nothing, and none is made up.
+  assert.equal(W.wallSizesLine([{ name: "CALL WALL", gex: 320_400_000 }, { name: "PUT WALL", gex: -90_000_000 }, { name: "PIN", gex: null }]), "Modelled hedging on each, for a 1% move: CALL WALL $320.4 million, PUT WALL $90.0 million.");
+  assert.equal(W.wallSizesLine([{ name: "CALL WALL", gex: undefined }]), null);
+  assert.match(p, /data-testid="models-wall-sizes"/);
 });

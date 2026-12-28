@@ -24,30 +24,46 @@ const nearest = (ls: readonly Lv[], side: "above" | "below") => ls.filter((l) =>
 type Named = "full" | "tag" | "none";
 const named = (l: Lv, how: Named) => (how !== "none" ? `${(how === "tag" ? shortTagName(l.short) : visibleLevelName(l.short)).replace(/ (above|below)$/, "")} ${px(l.price)}` : px(l.price));
 
+/** A list of levels the tab could not read, or is still reading: what "none" may not be said over. */
+export type LevelsMissing = "not read" | "reading" | null;
+
+/**
+ * The nearest levels on one side, nearest first, one for each line (levels within OUTLOOK_GROUP_PCT of the line's first
+ * one share it, as on the picture). Every level the tab maps is sorted together BEFORE the lines are made, so a nearer
+ * level can never be passed over for one from another list. A line the picture draws keeps the picture's name and price.
+ */
+function linesOn(side: "above" | "below", drawn: readonly Lv[], further: readonly Lv[]): Lv[] {
+  const all = nearest([...drawn, ...further], side), out: Lv[] = [];
+  let first: Lv | null = null, line: Lv[] = [];
+  const close = () => { if (line.length) out.push(line.find((l) => drawn.includes(l)) ?? line[0]); };
+  for (const l of all) {
+    if (first && Math.abs(l.price - first.price) <= first.price * OUTLOOK_GROUP_PCT) { line.push(l); continue; }
+    close(); first = l; line = [l];
+  }
+  close();
+  return out;
+}
+
 /**
  * The read: which two mapped levels the price sits between. The path: past each of them, the next one. `usedWords` is what
  * the card already shows (its chips and controls); over the budget the names shorten, then leave the path, then the read.
- * `further` is every other level the tab maps (the full list, the prior quarter and year): it fills in the next level only
- * where the nearest lines hold none, so "no level is mapped past it" is true of the whole tab.
+ * `further` is every other level the tab maps (the full list, the prior quarter and year). `missing` says that one of the
+ * lists was not read or is being read: then nothing says "no level", and a next level is the next of those read.
  */
-export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null, further: readonly Lv[] = []): OutlookLead {
+export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null, further: readonly Lv[] = [], missing: LevelsMissing = null): OutlookLead {
   if (notRead) return { read: notRead, paths: [], words: wordCount(notRead) };
-  const withNext = (side: "above" | "below") => {
-    const near = nearest(levels, side), last = near[near.length - 1];
-    if (near.length > 1) return near;
-    // A level on the same line as the nearest one (within a few points) is not the next one.
-    return [...near, ...nearest(further, side).filter((f) => !last || Math.abs(f.distPts) > Math.abs(last.distPts) + last.price * OUTLOOK_GROUP_PCT)].slice(0, 2);
-  };
-  const up = withNext("above"), dn = withNext("below"), on = levels.filter((l) => l.side === "at")[0] ?? null;
+  const up = linesOn("above", levels, further), dn = linesOn("below", levels, further), on = levels.find((l) => l.side === "at") ?? further.find((l) => l.side === "at") ?? null;
+  const none = (side: string) => (missing === "reading" ? `reading the levels ${side}` : missing ? `the levels ${side} not all read` : `no mapped level ${side}`);
   const build = (readNames: Named, pathNames: Named, long: boolean): OutlookLead => {
     const u = up[0], d = dn[0];
     const read = u && d ? `Between ${named(d, readNames)} and ${named(u, readNames)}.`
-      : u ? `Under ${named(u, readNames)}, with no mapped level below.`
-      : d ? `Over ${named(d, readNames)}, with no mapped level above.`
-      : on ? `On ${named(on, readNames)}, with no other level near.` : "No mapped level near the price.";
+      : u ? `Under ${named(u, readNames)}, ${missing === "reading" ? "" : "with "}${none("below")}.`
+      : d ? `Over ${named(d, readNames)}, ${missing === "reading" ? "" : "with "}${none("above")}.`
+      : on ? `On ${named(on, readNames)}, ${missing === "reading" ? "reading the others" : missing ? "with the others not all read" : "with no other level near"}.`
+      : missing === "reading" ? "Reading the levels." : missing ? "Levels near the price not read." : "No mapped level near the price.";
     const path = (dir: "up" | "down", ls: Lv[]): LeadPath | null => (ls[0] ? {
       dir, when: `${long ? "If it closes" : "If"} ${dir === "up" ? "above" : "below"} ${px(ls[0].price)}`,
-      then: ls[1] ? `${named(ls[1], pathNames)} is next` : "no level is mapped past it",
+      then: ls[1] ? `${named(ls[1], pathNames)} is next${missing ? " of those read" : ""}` : missing === "reading" ? "reading the next level" : missing ? "next level not read" : "no level is mapped past it",
     } : null);
     const paths = [path("up", up), path("down", dn)].filter((x): x is LeadPath => !!x);
     return { read, paths, words: wordCount([read, ...paths.flatMap((x) => [x.when, x.then])].join(" ")) };

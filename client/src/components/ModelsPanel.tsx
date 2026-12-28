@@ -64,6 +64,7 @@ import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS } from "@shared/modelLead";
 import { LeadRoom, Unseen, useShapeIn } from "@/components/models/CardGhost";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
+import ModelsConnectNotice from "@/components/models/ModelsConnectNotice";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
@@ -77,7 +78,7 @@ import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
-import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decaySlopeWords, hedgingWords, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, sinceLastSessionWords, vixTermWords, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
+import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decaySlopeWords, hedgingWords, matrixHere, matrixSummary, modelRulePath, positionSlopeWords, signedDollars, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
 import { fullDate } from "@shared/fullDate";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -525,6 +526,8 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
   };
 
   const odds = viewOdds(a), probs = odds.probs;
+  // The sizes that used to sit beside each wall. A level from the shared map comes without one, and none is made up.
+  const sizes = wallSizesLine([[callWall, modelLevelTagFor("callWall", horizon.levelSource)], [putWall, modelLevelTagFor("putWall", horizon.levelSource)], [domMag, modelLevelTag("dominantMag")]].flatMap(([l, name]) => (l && typeof l === "object" ? [{ name: String(name), gex: l.gex }] : [])));
 
   // Double zero zone
   const dzLow  = a.doubleZeroLow;
@@ -588,7 +591,8 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {byKind("mopexMaxPain") && <RailRow label={modelLevelTag("mopexMaxPain")} value={pFmt(byKind("mopexMaxPain")?.price)} color={COLORS.amber} backtestKind="mopexMaxPain" backtestHorizon={horizon.horizon as BacktestHorizon} />}
 
       <div className="mt-2 text-[11px] text-muted-foreground leading-tight [column-span:all]">
-        Red: above the price. Green: below it. Yellow: turning point to time-decay flip.<br />
+        Each row's percent says how far it is from the price: plus is above, minus is below.<br />
+        {sizes && <span data-testid="models-wall-sizes">{sizes}<br /></span>}
         Above the turning point hedging calms moves; below it hedging adds to them.
       </div>
     </div>
@@ -699,7 +703,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>
           {/* One figure, once (it was printed twice under two names). With shared levels the side of the turning
               point is the map's; this is the model's own sum over its window, so it carries no side colour then. */}
-          If the price moves 1%, it changes by{" "}
+          If the price rises 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
             {signedDollars(a.gexTotal / 1e6, "M")}
           </span>{" "}(every expiry in this view)
@@ -2353,9 +2357,10 @@ function WalkMapLink({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function ModelsHead({ onOpenWalkMap }: { onOpenWalkMap?: () => void }) {
+function ModelsHead({ onOpenWalkMap, onConnect }: { onOpenWalkMap?: () => void; onConnect?: () => void }) {
   return (
     <>
+      {onConnect && <ModelsConnectNotice onConnect={onConnect} />}
       {/* Cross-tab regime conditioning chip */}
       <div className="flex flex-wrap items-center gap-2">
         <RegimeChip origin="models" />
@@ -2377,7 +2382,7 @@ function ModelsHead({ onOpenWalkMap }: { onOpenWalkMap?: () => void }) {
  * so the tab keeps the elements, and with them the look, it had. A collapsed or hidden card is not mounted and reads
  * nothing. "Copy for AI" holds every card drawn and names each hidden or collapsed card.
  */
-export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void; /** Opens the 0DTE random-walk map on Heatseeker. */ onOpenWalkMap?: () => void }) {
+export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap, onConnect }: { /** Opens the Schwab sign-in in Settings. */ onConnect?: () => void; /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void; /** Opens the 0DTE random-walk map on Heatseeker. */ onOpenWalkMap?: () => void }) {
   const { layout } = useWidgetLayout("models", DEFAULTS);
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
@@ -2390,7 +2395,7 @@ export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap }: { /*
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead onOpenWalkMap={onOpenWalkMap} />} imageLabel="One card" onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead onOpenWalkMap={onOpenWalkMap} onConnect={onConnect} />} imageLabel="One card" onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

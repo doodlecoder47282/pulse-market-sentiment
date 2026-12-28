@@ -7,7 +7,7 @@ import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { expiryRemovals, leadText, outlookLead, removalFace, removalLine, spanEnd, REMOVAL_MEANS, REMOVAL_NOT_READ } from "../../shared/outlookLead";
 import type { ExpiryRow } from "../../shared/outlook";
 import { buildRangeChart } from "../../shared/rangeChart";
-import { rangeHit, rangeHitWords, rangeStep, HIT_HINT } from "../../shared/rangeHit";
+import { rangeHit, rangeHitWords, rangeKeep, rangeStep, HIT_HINT } from "../../shared/rangeHit";
 import { longPeriodRead, longPeriods, longSpan, LONG_NOTE } from "../../shared/longBarLevels";
 import { tradingDaysBetween, floorPivots } from "../../shared/floorPivots";
 import { sessionCloseMs } from "../../shared/exchangeCalendar";
@@ -37,6 +37,25 @@ test("O2: where the nearest lines hold one level on a side, the next comes from 
   assert.equal(l.paths[0].then, "prior-quarter high 7,620 is next", "past the nearest line, not on it");
   assert.match(l.paths[1].then, /7,431 is next$/, "a nearest line always comes first");
   assert.match(outlookLead([], 0, null, far).read, /7,502, with no mapped level|and prior-day high 7,502\./);
+});
+
+test("O2: the next level is the nearest of all the lists together, and a list that was not read is never 'no level'", () => {
+  // The review's case: two lines drawn, and a nearer one on the longer list between them.
+  const l = outlookLead([L("above", 7500, "wall above"), L("above", 7700, "prior-month high")], 0, null, [L("above", 7600, "prior-quarter high")]);
+  assert.equal(l.paths[0].then, "prior-quarter high 7,600 is next");
+  // Nearer than every drawn line: it is the first; on a drawn line: the line keeps its own name.
+  assert.match(outlookLead([L("above", 7541, "prior-week high")], 0, null, [L("above", 7500, "prior-year high")]).paths[0].when, /7,500$/);
+  assert.match(outlookLead([L("above", 7503, "wall above")], 0, null, [L("above", 7500, "prior-year high"), L("above", 7900, "prior-quarter high")]).read, /ceiling 7,503/);
+  const one = [L("above", 7500, "wall above")];
+  for (const [missing, then, read] of [["not read", "next level not read", /not all read/], ["reading", "reading the next level", /reading the levels below/]] as const) {
+    const m = outlookLead(one, 0, null, [], missing);
+    assert.equal(m.paths[0].then, then); assert.match(m.read, read); assert.doesNotMatch(leadText(m), /no level|no mapped|no other/i);
+    assert.match(outlookLead(FULL, 0, null, [], missing).paths[0].then, / is next of those read$/);
+    for (const ls of [[], [L("at", 7486, "gamma flip")]]) assert.doesNotMatch(outlookLead(ls, 0, null, [], missing).read, /\bno\b/i);
+    for (const used of [14, 20, 24]) { const w = outlookLead(FULL, used, null, [], missing); assert.ok(used + w.words <= CARD_WORD_BUDGET, `${used} + ${w.words}`); }
+  }
+  const d = read("client/src/components/outlook/outlookData.tsx");
+  assert.match(d, /levelsFailed = board\.isError \|\| collar\.isError \|\| bars\.isError/); assert.match(d, /\], levelsMissing\);/);
 });
 
 test("O2: the header stays inside 40 words whatever its chips hold and whatever the levels are called", () => {
@@ -109,6 +128,20 @@ test("R-O6: the arrow keys walk from the last candle into the range and stop at 
   const rc = read("client/src/components/RangeChart.tsx");
   assert.match(rc, /touchAction: "pan-y"/, "a finger still scrolls the page up and down, and a slide does not change tab");
   assert.match(rc, /tabIndex=\{0\}/); assert.match(rc, /aria-live="polite"/);
+});
+
+test("R-O6: after a span change or a fresh read the marker is on the same thing at its new place, or gone; the last touch wins", () => {
+  const all = pic(), short = buildRangeChart({ today: TODAY, spot: 7330, candles: candles.slice(-20), bands: [{ ...band, pts: band.pts.slice(0, 2) }], levels: [{ name: "ceiling", price: 7400, tone: "above" }], events: [], expiries: [{ iso: "2026-12-24", weight: 0.3 }] })!;
+  const id = (c: typeof all, h: NonNullable<ReturnType<typeof rangeHit>>) => rangeHitWords(c, h, px).split(":")[0];
+  for (const h of [{ kind: "candle", i: 30, x: 0 }, { kind: "range", i: 1, x: 0 }, { kind: "level", i: 0, x: 0 }, { kind: "expiry", i: 0, x: 0 }] as const) {
+    const k = rangeKeep(all, h, short)!; assert.equal(k.kind, h.kind); assert.equal(id(short, k), id(all, h), "the same date or level");
+    if (h.kind === "candle") assert.equal(k.x, short.candles[k.i].x); if (h.kind === "range") assert.equal(k.x, short.bands[0].pts[k.i].x);
+  }
+  for (const h of [{ kind: "candle", i: 0, x: 0 }, { kind: "range", i: 2, x: 0 }, { kind: "level", i: 1, x: 0 }, { kind: "expiry", i: 1, x: 0 }, { kind: "event", i: 0, x: 0 }] as const) assert.equal(rangeKeep(all, h, short), null, `${h.kind} is not on the new drawing`);
+  assert.equal(rangeKeep(all, null, short), null);
+  const rc = read("client/src/components/RangeChart.tsx");
+  assert.match(rc, /if \(picked !== said\.current\) \{ said\.current = picked; setOn\(null\); \}/, "a row picked after the picture was tapped replaces it");
+  assert.match(rc, /rangeKeep\(on\.on, on\.hit, g\)/);
 });
 
 const bar = (date: string, k: number) => ({ date, open: 6800, high: 6810 + (k % 50), low: 6790 - (k % 40), close: 6800 + (k % 7) });

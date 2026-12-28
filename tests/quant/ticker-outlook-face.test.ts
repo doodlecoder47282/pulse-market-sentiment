@@ -4,7 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { tickerLean, leanDisplay, leanMade, type Lean, type LeanInput } from "../../shared/tickerLean";
-import { headlineTone, oneCall, outlookFace, rangeBar, rangeBarLine, rangeBarWords, toneLine, toneRecordLine, whatChanges, RANGE_NOT_READ, type BarLevel } from "../../shared/tickerOutlookFace";
+import { headlineTone, oneCall, outlookFace, rangeBar, rangeBarLine, rangeBarWords, toneLine, toneRecordLine, whatChanges, LEVEL_WORDS_MAX, RANGE_NOT_READ, type BarLevel } from "../../shared/tickerOutlookFace";
+import { levelSetChip } from "../../shared/levelBook";
+import { levelsBlockText, tileDistance } from "../../shared/levelHorizons";
 import { leanRead } from "../../shared/leanRead";
 import { readSteps } from "../../shared/readSteps";
 import { tickerReadShareCard } from "../../shared/shareCard";
@@ -62,19 +64,40 @@ test("missing is never neutral: too few inputs, a failed read and a call being r
   assert.match(t, /^News and chatter tone on XYZ: none scored\. Not read: none of 6/); assert.match(t, /not part of the direction call\.$/);
 });
 
-test("the face is at most 40 words in every state, clean, with the change line giving way first", () => {
+test("the face is at most 40 words in every state, the levels block counted in it, with the change line giving way first", () => {
   let most = 0;
+  const px = (n: number) => n.toFixed(2);
+  const blocks: string[] = [];
+  for (const picked of [null, "2026-12-31"]) for (const state of ["reading", "not_read", "ok"] as const) for (const thin of [true, false]) for (const none of [true, false])
+    for (const chip of (["month45", "horizon", "pickedExpiry"] as const).flatMap((set) => (["ok", "stale", "last_session", "not_read"] as const).map((x) => levelSetChip(set, NOW, x))))
+      blocks.push(levelsBlockText({ picked, state, values: none ? ["none", "none", "none"] : ["200.00", "199.06", "207.50"], distances: (none ? [null, null, null] : [200, 202.4, 207.5]).map((v) => tileDistance(v, 202.4, px)?.text ?? ""), chip, thin }));
+  assert.ok(Math.max(...blocks.map(wordCount)) <= LEVEL_WORDS_MAX, `the longest block is ${Math.max(...blocks.map(wordCount))} words`);
+  for (const levelWords of [...new Set(blocks.map(wordCount)), undefined])
   for (const name of ["NVDA", "BRK.B"]) for (const lean of [L(1), L(-1), L(0), tickerLean(empty), null]) for (const when of [LIVE, OLD]) for (const loading of [true, false])
     for (const earnings of [null, { date: "2027-01-14", daysOut: 24 }, { date: "2027-03-14", daysOut: 83 }]) for (const rangeLine of [rangeBarLine("2027-01-20", "atm_iv_term"), rangeBarLine("2027-01-20", "realized_30d"), RANGE_NOT_READ]) {
-      const f = outlookFace({ name, call: oneCall({ name, lean, when, loading }), earnings, rangeLine });
-      const text = [f.title, f.event, f.call.line, f.call.change, f.rangeLine, "Details"].filter(Boolean).join(" ");
-      assert.equal(f.words, wordCount(text)); assert.ok(f.words <= 40, `${f.words}: ${text}`);
+      const call = oneCall({ name, lean, when, loading }), f = outlookFace({ name, call, earnings, rangeLine, levelWords });
+      const text = [f.title, f.event, f.call.line, f.call.change, f.rangeLine, "now", "Details"].filter(Boolean).join(" ");
+      assert.equal(f.words, wordCount(text) + (levelWords ?? LEVEL_WORDS_MAX)); assert.ok(f.words <= 40, `${f.words} with ${levelWords}: ${text}`);
       assert.ok(!hasBannedWord(text), text); assert.doesNotMatch(text, /undefined|NaN|null|—/, text);
+      assert.ok(call.line.startsWith(f.call.line.replace(/\.$/, "")), "the verdict itself is never the part that goes");
       if (earnings?.daysOut === 83) assert.equal(f.event, null, "earnings past the bar's month are in Details");
       most = Math.max(most, f.words);
     }
-  assert.ok(most >= 28 && most <= 40, String(most));
-  assert.equal(outlookFace({ name: "NVDA", call: oneCall({ name: "NVDA", lean: L(1), when: LIVE, loading: false }), earnings: { date: "2027-01-14", daysOut: 24 }, rangeLine: "" }).event, "Earnings Jan 14, 2027");
+  assert.ok(most >= 34 && most <= 40, String(most));
+  assert.equal(outlookFace({ name: "NVDA", call: oneCall({ name: "NVDA", lean: L(1), when: LIVE, loading: false }), earnings: { date: "2027-01-14", daysOut: 24 }, rangeLine: "", levelWords: 20 }).event, "Earnings Jan 14, 2027");
+  // Nothing on the card or its bar is marked as data any more: every word the reader sees is counted.
+  for (const c of ["TickerOutlookCard", "RangeBar", "LevelHorizons"]) assert.doesNotMatch(read(`client/src/components/${c}.tsx`).split("function OutlookDetail(")[0], /data-word-budget/, c);
+  assert.deepEqual([tileDistance(207.5, 202.4, px), tileDistance(200, 202.4, px), tileDistance(202.4, 202.4, px), tileDistance(null, 1, px)], [{ text: "▲ 5.10", said: "5.10 points above the price" }, { text: "▼ 2.40", said: "2.40 points below the price" }, { text: "= 0", said: "at the price" }, null]);
+});
+
+test("the dollar net gamma and the levels' reading state are in Details; a far read keeps its own state on the chip", async () => {
+  const c = read("client/src/components/TickerOutlookCard.tsx"), d = c.slice(c.indexOf("function OutlookDetail("));
+  assert.match(d, /label="net gamma, dollars for a 1% move"/); assert.match(d, /signedDollars\(q\.data\.alpha\.positioning\.totalGex/);
+  assert.match(d, /"Reading levels\."/); assert.match(d, /"Levels not read\."/);
+  const s = read("server/levelHorizons.ts");
+  assert.match(s, /readAtMs: chainTime\(chain\), state: chainState\(chain\) \};/); assert.match(s, /w\.spot, w\.readAtMs, w\.state\)/); assert.match(s, /yearState: far\.state/);
+  const h = read("client/src/components/LevelHorizons.tsx");
+  assert.match(h, /state=\{chip\.state\}/); assert.match(h, /key === "year" && d\?\.yearReadAtMs !== undefined \? d\?\.yearState : d\?\.readState/);
 });
 
 test("what would change the call is the read card's own sum, in a few words", () => {

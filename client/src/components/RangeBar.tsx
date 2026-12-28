@@ -10,7 +10,7 @@ export default function RangeBar({ bar, px, label }: { bar: Bar; px: (n: number)
   // The price's tag stays inside the bar at either end.
   const at = Math.min(0.9, Math.max(0.1, bar.x.now));
   return (
-    <div data-testid="outlook-range-bar" data-word-budget="data" role="img" aria-label={label}>
+    <div data-testid="outlook-range-bar" role="img" aria-label={label}>
       <div className="relative h-5"><span className="absolute -translate-x-1/2 whitespace-nowrap font-mono text-[12px] font-semibold tabular-nums text-foreground" style={{ left: pc(at) }}>now {px(bar.nowPrice)}</span></div>
       <div className="relative h-4 rounded-full bg-foreground/[0.06] shadow-[inset_0_1px_2px_rgb(0_0_0/0.35)]">
         <div className="absolute inset-y-0 rounded-full bg-sky-400/25" style={{ left: pc(bar.x.lo), width: pc(bar.x.hi - bar.x.lo) }} />
