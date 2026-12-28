@@ -917,10 +917,14 @@ function ImpliedMoveCell({ ticker, enabled, date, timing }: { ticker: string; en
     refetchOnWindowFocus: false,
     retry: false,
   });
-  if (!enabled) return <span className="text-muted-foreground">—</span>;
+  if (!enabled) return <span className="text-muted-foreground" title="Asked for on high-impact reports only">—</span>;
   if (isLoading) return <span className="text-muted-foreground">…</span>;
-  if (isError || !data || data.impliedMove == null || data.impliedMovePct == null) {
-    return <span className="text-muted-foreground">—</span>;
+  // A failed request, and a reply with no chain behind it (the server then names no source), are both a read that failed.
+  if (isError || !data || ((data.impliedMove == null || data.impliedMovePct == null) && !data.source)) {
+    return <span className="whitespace-nowrap text-muted-foreground" title="The option chain could not be read">not read</span>;
+  }
+  if (data.impliedMove == null || data.impliedMovePct == null) {
+    return <span className="text-muted-foreground" title="The chain was read; it had no usable at-the-money call and put for this report">—</span>;
   }
   return (
     <span className="font-mono text-sky-300" title={`ATM straddle, $ per share, expiry ${data.expiry ?? "—"} · ${data.source ?? "—"}`}>
@@ -1251,7 +1255,7 @@ function EarningsTab() {
       <CardDetails id="news-earnings" lines={[
         "Data: the Nasdaq earnings calendar, an undocumented and unofficial source. No free official list of coming earnings dates exists. Read again every 30 minutes.",
         "EPS Est is the consensus as listed by Nasdaq, with the number of estimates in brackets. LY EPS is the same fiscal quarter a year earlier, with the change to the estimate when it is 5% or more.",
-        "BMO is before the open, AMC after the close, DMH during market hours. Impl Move is what the at-the-money call plus put costs for the first expiry after the report.",
+        "BMO is before the open, AMC after the close, DMH during market hours. Impl Move is what the at-the-money call plus put costs for the first expiry after the report. It is asked for on high-impact reports only; a dash there means the chain had no usable pair.",
         "Reported results are filed on SEC EDGAR.",
       ]} />
     </div>
