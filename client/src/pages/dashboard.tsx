@@ -4,6 +4,7 @@ import { stockSessionAt } from "@shared/stockSession";
 import { vixLine } from "@shared/vixLine";
 import TodayCalendarLines from "@/components/TodayCalendarLines";
 import VixLineCard from "@/components/VixLineCard";
+import CharmLineCard from "@/components/CharmLineCard";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Snapshot_Public, Composite, GammaStructure, SocialSentiment } from "@shared/schema";
@@ -730,6 +731,8 @@ export default function Dashboard() {
               });
               return line.sentence ? <div className="mt-2 px-1" data-testid="today-vix-line" data-state={line.state} data-card="today-vix"><VixLineCard line={line} closed={!(o != null && c != null && now >= o && now < c)} stale={vol.vix.stale === true || vol.vvix.stale === true} readAtMs={data?.capturedAt ?? null} /></div> : null;
             })()}
+            {/* Time-decay hedging by hour to the close, from the 0DTE map the Today card already reads (V21). */}
+            <ErrorBoundary label="Time-decay hedging"><CharmLineCard active={activeTab === "signals"} /></ErrorBoundary>
             {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
             <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
             {/* Owner, 2026-12-01: "when SPX drops a certain percent, the chances of it going up are this much". The same

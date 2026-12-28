@@ -1093,6 +1093,7 @@ const SIG_GROUPS = {
   "into-close line": '[data-testid="into-close-line"]',
   "into-close card": '[data-testid="into-close-card"]',
   "VIX line": '[data-testid="today-vix-line"]',
+  "time-decay line": '[data-testid="today-charm-line"]',
   "calendar": '[data-testid="today-calendar"]',
   "scoreboard": '[data-testid="scoreboard"], [data-testid="scoreboard-unavailable"]',
   "look up a ticker (base only)": '[data-testid="ticker-lookup"]',
@@ -1186,7 +1187,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy, geo: m.geo };
 }
 // The title each card is copied under (AiContext.tsx): a card on screen must be in the copied text.
-const SIG_TITLES = [[/^shell-fold$/, "## Market state strip"], [/^today-vix$/, "## VIX"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
+const SIG_TITLES = [[/^shell-fold$/, "## Market state strip"], [/^today-vix$/, "## VIX"], [/^today-charm$/, "## Time-decay hedging by hour"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
 const sigRows = {};
 if (PARTS.has("C2")) try {
   const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", signalsWorst()], [{ width: 390, height: 844 }, base, "-worst-close", signalsWorst({ close: true })]];
@@ -7183,20 +7184,26 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   }
   return { ctx, p };
 }
-// The parts whose height differs from the base build by design on the branch that reworded them (owner review, December
-// 20, 2026). The list is here, in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever.
-// TO BE EMPTIED in the first pull request after #388 merges (the base build then draws the same cards).
-//   close      "Into the close" says what a magnet is (R-S1): one more line. Its height also turns on the clock (a quiet
-//              line before the card's hour, a card with a band in the last hour, a short card after the close), so it is
-//              held under a stated cap per width in place of the base build's height. Measured: 325.95 px at 390, 266.08
-//              at 1024 and 269.58 at 1920 after the close with the read line still drawn (run 50920545473); the live card
-//              with its band 332 px at 390 (Part C2's 3:25 PM picture). Caps: 360 px under 768 px, 320 px from there.
-//   protocols  each rule's "Record:" line moved into the rule's opened body (R-X3): it may only be SHORTER than the base.
-//   rules      the section that holds the protocols card: it moves with it, so it too may only be shorter.
+// The parts whose height differs from the base build by design on this branch (feat/signals-desk-tidy). The list is here,
+// in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever. The entries of #388 (close,
+// protocols and rules as reworded there) are gone: the base build draws those cards now, so they are held again.
+// TO BE EMPTIED in the first pull request after this one merges.
+//   protocols, odte, regime, sizer   records, notes, hand-set numbers and inputs with working values moved behind a tap:
+//              each may only be SHORTER than the base; so may the sections that hold them (rules, map, research).
+//   playbook   a scenario's long name puts its weight on a line of its own, where the two printed over each other. It may
+//              grow by at most 40 px (measured on the sample's three scenarios: 10 px at 390, 14 at 1024, 0 at 1440 and
+//              1920); so may the squeeze card beside it, as tall as its row, and the charts section that holds both.
 const W8_REWORDED = {
-  close: { why: "r-s1", cap: (width) => (width < 768 ? 360 : 320) },
-  protocols: { why: "r-x3", shorter: true, inside: "rules" },
-  rules: { why: "r-x3", shorter: true },
+  protocols: { why: "T4, R-X3", shorter: true, inside: "rules" },
+  rules: { why: "T4, R-X3", shorter: true },
+  odte: { why: "R-X3", shorter: true, inside: "map" },
+  map: { why: "R-X3", shorter: true },
+  regime: { why: "X8", shorter: true, inside: "research" },
+  sizer: { why: "X14", shorter: true, inside: "research" },
+  research: { why: "X8, X14", shorter: true },
+  playbook: { why: "colliding columns", grow: 40, inside: "charts" },
+  squeeze: { why: "the playbook's row", grow: 40, inside: "charts" },
+  charts: { why: "holds the playbook", grow: 40 },
 };
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
@@ -7221,10 +7228,10 @@ function w8Compare(anchors, h, bs, width) {
     else {
       moved = true;
       if (rule.shorter && delta > 0.5) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may only be shorter)`);
-      if (rule.cap && x.height > rule.cap(width)) diffs.push(`${k}: height ${f(x.height)} now, over its cap of ${rule.cap(width)} px at ${width} px (reworded, ${rule.why})`);
+      if (rule.grow != null && (delta < -0.5 || delta > rule.grow)) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may grow by at most ${rule.grow} px)`);
       // A part inside another listed part moves that part with it: counted once, on the outer one.
       if (!(rule.inside && anchors.some(([a]) => a === rule.inside))) allowed += delta;
-      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.cap ? `, cap ${rule.cap(width)}` : ", shorter only"}`);
+      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.grow != null ? `, at most ${rule.grow} px more` : ", shorter only"}`);
     }
     // A part drawn inside the part before (a card in its section) is placed from that section's top when the section's
     // height moved: its bottom moved with the card inside it, its top did not.

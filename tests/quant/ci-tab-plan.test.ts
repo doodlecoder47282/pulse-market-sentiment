@@ -434,12 +434,12 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
-  // and the span moves by their changes alone. The list is emptied in the first pull request after #388 merges.
+  // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
   const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
-  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["close", "protocols", "rules"], "three parts and no other");
-  assert.match(list, /close: \{ why: "r-s1", cap: \(width\) => \(width < 768 \? 360 : 320\) \}/);
-  assert.match(list, /protocols: \{ why: "r-x3", shorter: true, inside: "rules" \}/);
-  assert.match(list, /rules: \{ why: "r-x3", shorter: true \}/);
+  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["protocols", "rules", "odte", "map", "regime", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
+  // Every entry is bounded one way: shorter only, or growing by at most 40 px; #388's own entries are gone.
+  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) assert.match(l, /shorter: true|grow: 40\b/, l);
+  assert.doesNotMatch(list, /cap:|close:/);
   assert.ok(scan.includes('if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
   assert.doesNotMatch(scan, /data-face-rev/);

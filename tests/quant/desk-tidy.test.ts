@@ -1,0 +1,94 @@
+// Build L, the desk tidy: what moved behind a tap is all still there, what is on the face is the part that matters.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { HIT_FACE_MAX, hitMatters, splitHits } from "../../shared/protocols";
+import { tickerProblem } from "../../shared/tickerFlow";
+import { magnetSourceLine } from "../../shared/intoClose";
+import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, constituentNote } from "../../shared/regimeCopy";
+
+const read = (f: string) => readFileSync(f, "utf8");
+const HOUSE = /\b(buy\w*|sell\w*|take\w*|will|target\w*|bias\w*)\b/i;
+
+test("T4: the crossings that matter are on the face, every other one a tap away, none dropped", () => {
+  const h = (levelKey: string, watchedBy: string[] = []) => ({ levelKey, watchedBy });
+  for (const k of ["pin", "wallAbove", "flip", "pdh", "pwl", "pmh", "h20", "lAll", "open+pdl"]) assert.equal(hitMatters(h(k)), true, k);
+  for (const k of ["open", "qop", "qpc", "pdc", "pp", "r1", "wo", "mo", "orh", "qhi", ""]) assert.equal(hitMatters(h(k)), false, k);
+  assert.equal(hitMatters(h("open", ["a rule"])), true, "a rule's level always matters");
+  assert.equal(hitMatters({}), false, "an older server sends no key");
+  const log = [...Array(20)].map((_, i) => h(i % 3 === 0 ? "pdh" : "open"));
+  const { face, rest } = splitHits(log);
+  assert.equal(face.length, HIT_FACE_MAX); assert.equal(face.length + rest.length, log.length);
+  assert.deepEqual(new Set([...face, ...rest]).size, log.length, "each line once");
+  assert.ok(face.every(hitMatters));
+  assert.deepEqual(splitHits([h("open")]), { face: [], rest: [h("open")] });
+  const ui = read("client/src/components/DeskProtocols.tsx");
+  assert.match(ui, /hits\.face\.map\(hitLine\)/); assert.match(ui, /<details[^>]*data-testid="desk-level-hits-rest">[\s\S]{0,420}hits\.rest\.map\(hitLine\)/);
+});
+
+test("R-S9: a ticker box that cannot be used says why", () => {
+  assert.equal(tickerProblem(""), "Type a ticker first, for example NVDA."); assert.equal(tickerProblem("   "), "Type a ticker first, for example NVDA.");
+  assert.equal(tickerProblem("", "QQQ"), null, "an empty box stands for the ticker scanned last");
+  for (const ok of ["nvda", "SPX", "$SPX", "^GSPC", "BRK.B", "BRK/B", "BTC-USD"]) assert.equal(tickerProblem(ok), null, ok);
+  for (const bad of ["!!!", "12", "NV DA", "$", "NVDA!"]) assert.match(tickerProblem(bad)!, /is not a ticker symbol\. Use letters/, bad);
+  assert.doesNotMatch(tickerProblem("")! + tickerProblem("?")!, HOUSE);
+  const box = read("client/src/components/TickerScanCard.tsx");
+  assert.doesNotMatch(box, /disabled=\{!chartSym\}/, "no dead button");
+  assert.match(box, /role="status" className="w-full text-\[12px\] text-amber-300" data-testid="ticker-problem"/);
+});
+
+test("R-S8: the magnet's Details say it is the ceiling and floor's calculation, and claim a check only when one ran", () => {
+  const same = "The magnet comes from the same calculation as the ceiling and floor on the Today card, strike by strike.";
+  assert.equal(magnetSourceLine({ state: "match", contracts: 1240 }, true), `${same} A second, separate calculation of this read agrees (1,240 contracts).`);
+  assert.match(magnetSourceLine({ state: "differs", contracts: 9 }, true), /does not agree; the Today card's Details say which level differs\.$/);
+  assert.match(magnetSourceLine(null, true), /did not run on this read\.$/);
+  assert.doesNotMatch(magnetSourceLine({ state: "match", contracts: 9 }, false), /agrees/, "the saved magnet claims no check of a live read");
+  // The fact behind the words: the pin is one of the levels compared.
+  assert.match(read("shared/odteMap.ts"), /safeLevelCheck\(\{ pin: pinRow\?\.strike/);
+});
+
+test("X8: the catch-up total is the sum of four measured inputs, unchanged, and is off the face", () => {
+  // The old formula, written out again as the check.
+  const old = (rsi: number | null, dma: number | null, dd: number | null, gap: number) => Math.round(
+    (rsi == null ? 0 : rsi <= 30 ? 30 : rsi <= 35 ? 25 : rsi <= 40 ? 18 : rsi <= 45 ? 10 : 0)
+    + (dma == null ? 0 : dma <= -5 ? 20 : dma <= -2 ? 15 : dma <= -0.5 ? 8 : 0)
+    + (dd == null ? 0 : dd <= -20 ? 25 : dd <= -10 ? 20 : dd <= -5 ? 12 : dd <= -2 ? 5 : 0)
+    + (gap >= 15 ? 25 : gap >= 10 ? 20 : gap >= 6 ? 15 : gap >= 3 ? 8 : 0));
+  for (const rsi of [null, 25, 30, 32, 35, 38, 40, 45, 46]) for (const dma of [null, -6, -5, -3, -2, -1, -0.5, 0, 3]) for (const dd of [null, -25, -20, -12, -10, -6, -5, -3, -2, 0]) for (const gap of [0, 2.9, 3, 6, 9.9, 10, 15, 22]) {
+    const inputs = catchupInputs({ rsi, pctFrom20DMA: dma, pctFrom52WHigh: dd, gapToLeader: gap });
+    assert.equal(catchupTotal(inputs), old(rsi, dma, dd, gap), `${rsi} ${dma} ${dd} ${gap}`);
+    assert.ok(inputs.every((x) => x.points <= x.max));
+  }
+  assert.equal(CATCHUP_CANDIDATE_MIN, 55);
+  assert.equal(catchupInputs({ rsi: null, pctFrom20DMA: null, pctFrom52WHigh: null, gapToLeader: 0 })[0].value, "not read");
+  const note = constituentNote({ role: "laggard", rank: 9, of: 9, rocPct: -4, rsi: 33, pctFrom20DMA: -3, pctFrom52WHigh: -12, gapToLeader: 9, catchupScore: 75, catchupCandidate: true } as never, "1M" as never);
+  assert.match(note, /^Catch-up candidate\. /); assert.doesNotMatch(note, /of 100/);
+  const panel = read("client/src/components/RegimePanel.tsx");
+  assert.doesNotMatch(panel, /catchupScore\}\/100/); assert.match(panel, /Total \{p\.catchupScore\} of 100; named here from 55/);
+  const now = read("client/src/components/RegimePredictPanel.tsx");
+  assert.doesNotMatch(now, /badge-regime-confidence|\/100</);
+  assert.ok(now.indexOf('data-testid="regime-scores"') > now.indexOf("{showWhy && ("), "the scores are inside Why");
+});
+
+test("X14, T2: inputs with working values are folded, all of them still there", () => {
+  const s = read("client/src/components/PositionSizer.tsx"), more = s.indexOf('data-testid="sizer-more-inputs"');
+  const at = (id: string) => { const i = s.indexOf(`data-testid="input-${id}"`); assert.ok(i > 0, id); return i; };
+  for (const id of ["account-size", "max-risk-pct", "entry-price", "stop-price", "product", "fee-per-contract"]) assert.ok(at(id) < more, `${id} on the face`);
+  for (const id of ["grade-score", "target-pct", "kelly-fraction", "spread", "gap-pct", "hold-min"]) assert.ok(at(id) > more && at(id) < s.indexOf("</details>", more), `${id} behind the tap`);
+  const c = read("client/src/components/CryptoPanel.tsx"), box = c.indexOf('data-testid="crypto-autopsy-box"');
+  assert.ok(box > 0 && c.indexOf('placeholder="token contract address"') > box && c.indexOf('data-testid="crypto-autopsy-body"') > c.indexOf("</details>", box), "the address box folds, a result does not");
+});
+
+test("R-X3: the 0DTE map's settle record, units and notes are one tap away, whole", () => {
+  const s = read("client/src/components/OdteMapCard.tsx"), a = s.indexOf('data-testid="odte-map-record"'), z = s.indexOf("plan as text</summary>");
+  assert.ok(a > 0 && a < z);
+  for (const t of ['data-testid="odte-map-ledger"', 'data-testid="odte-map-ledger-earlier"', 'data-testid="odte-map-ledger-unavailable"', 'data-testid="odte-map-zones-note"', "labelled and largest shown"]) { const i = s.indexOf(t); assert.ok(i > a && i < z, t); assert.equal(s.split(t).length, 2, `${t} once`); }
+  assert.match(s, /settle record\{ledger\.data \? ` · \$\{ledger\.data\.tally\.days\}/, "the closed line keeps the count of days");
+});
+
+test("the playbook's labels and names have room, and the Cosmos card keeps its footer row in every state", () => {
+  const d = read("client/src/components/TradeDesk.tsx");
+  assert.match(d, /className="w-\[60px\] flex-shrink-0 font-mono/); assert.match(d, /mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1/);
+  const c = read("client/src/components/CosmosPanel.tsx");
+  assert.match(c, /data-testid="cosmos-outlook-footer"/); assert.doesNotMatch(c, /\{!claudeAvailable && !gptAvailable && \(/);
+});
