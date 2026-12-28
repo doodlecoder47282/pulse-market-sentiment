@@ -355,6 +355,9 @@ test("the phone scan refuses a part it does not know", () => {
   // The gate is the head's own checks; the base comparison is printed.
   assert.ok(scan.includes("res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;"), "what Part X gates on");
   assert.ok(!/res\.ok = [^;]*cmp\.total/.test(scan), "the base comparison does not gate");
+  // A base page that falls over is let go, and the head is still measured and gated.
+  assert.ok(scan.includes('if (bs && "e" in bs) xLose(st, bs.e);') && scan.includes("[st.head, st.base, st.lost]"), "a dead base page never stops the head's checks");
+  assert.match(src("client/src/pages/dashboard.tsx"), /<ErrorBoundary compact label="Rotation"><RegimeChip origin="signals"/);
   assert.ok(scan.includes("differences from the base build (not gated)") && !scan.includes("FAIL glass as before: the base build"), "printed, and no failure when the base is not served");
   assert.ok(scan.includes("glass as before ${t} at ${width}px:") && scan.includes("glass as before, all tabs and widths:"), "the X lines");
   assert.ok(wf.includes('case ",$SCAN_PARTS," in *,X,*)') && wf.includes('grep -q "glass as before $t at ${w}px:" "$SCAN_LOG"'), "the workflow checks the X lines");

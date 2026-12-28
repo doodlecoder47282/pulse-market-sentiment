@@ -931,7 +931,8 @@ export default function Dashboard() {
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
             <div className="flex items-center gap-2" data-card="signals-rotation">
-              <RegimeChip origin="signals" showTime />
+              {/* Its own boundary: outside one, a reply it could not read blanked the whole page. */}
+              <ErrorBoundary compact label="Rotation"><RegimeChip origin="signals" showTime /></ErrorBoundary>
             </div>
 
             {/* Sticky alert strip — surfaces VIX9D inversion / VVIX spike / Kp storm / GEX flip */}
