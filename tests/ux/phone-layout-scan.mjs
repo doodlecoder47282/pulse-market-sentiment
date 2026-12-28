@@ -6558,6 +6558,9 @@ if (PARTS.has("W5")) for (const [state, want] of [["failed", /^Not read: \S/], [
     const warn = p.locator('[data-testid="phone-fold-warn-board"]');
     await warn.waitFor({ timeout: 60000 }).catch(() => {});
     const text = ((await warn.textContent({ timeout: 2000 }).catch(() => "")) || "").trim();
+    // The fold's line comes with the reply; the cards are drawn a moment later (0 of 5 on fb558665, 5 on ad6d91b2). They are
+    // waited for, and none in 20 seconds still fails.
+    if (state === "stale") await p.waitForFunction(() => Array.from(document.querySelectorAll('details[data-phone-fold="board"] [data-testid="week-face-chip"]')).some((x) => x.textContent === "stale"), null, { timeout: 20000 }).catch(() => {});
     const m = await p.evaluate(() => { const d = document.querySelector('details[data-phone-fold="board"]'); return { closed: !!d && !d.open, chips: Array.from(d?.querySelectorAll('[data-testid="week-face-chip"]') ?? []).filter((x) => x.textContent === "stale").length }; });
     const ok = m.closed && want.test(text) && (state === "failed" || m.chips > 0);
     console.log(`${ok ? "PASS" : "FAIL"} ${label}: closed ${m.closed}, the fold says "${text}", ${m.chips} cards say stale`);
