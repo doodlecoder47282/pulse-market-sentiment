@@ -204,7 +204,7 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
 
             <div className="space-y-1.5" data-testid="ticker-scan-structure">
               <SectionHead label="gamma (45 DTE)" s={d.structure} testId="ticker-scan-structure-state" />
-              <div data-testid="ticker-scan-set"><LevelSetChip set="month45" takenAtMs={d.chain.asOf ?? d.asOf} testId="ticker-scan-set-chip" /></div>
+              <div data-testid="ticker-scan-set"><LevelSetChip set="month45" takenAtMs={d.chain.asOf ?? null} replyAtMs={d.asOf} testId="ticker-scan-set-chip" /></div>
               <div data-word-budget="data" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 <Stat label={NAMES.up} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
                 <Stat label={NAMES.turning} alt={TURNING_TERM} value={px(d.structure.gammaFlip)} cls="text-amber-200" />

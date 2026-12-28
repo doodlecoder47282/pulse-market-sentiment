@@ -26,7 +26,7 @@
 import { GRID_NARROW_WHY, gridHoldsMiddle } from "./viewOdds";
 import { FED_TENTATIVE } from "./releaseDates";
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
-import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planLevelSet, planWallNames, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { DAY_SHORT, weekdayOf, type DayTable } from "./dowTiming";
@@ -35,6 +35,7 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import type { SetRef } from "./levelBook";
+import { setGroupsText, type LevelSetGroup } from "./modelLevelWords";
 import { levelSetLabel } from "./levelPlainName";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
 import { eventLine, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
@@ -427,6 +428,8 @@ export interface Face {
   notRead: string | null;
   /** The set the face's levels belong to, for its chip (shared/levelBook.ts). */
   set?: SetRef | null;
+  /** The same when they come from the plan: one chip a set (shared/modelLevelWords.ts). */
+  sets?: LevelSetGroup[];
   /** How the face's odds figures are backed: counted over n, or priced by options for one expiry. */
   odds: { basis: "counted"; n: number } | { basis: "option-priced"; expiry: string | null } | null;
   /** Closes for the small line under the VIX face. */
@@ -486,7 +489,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
     notes: L.rows.length ? [] : ["No level read for the week"],
-    set: L.rows.length ? { set: planLevelSet(b.plan), takenAtMs: b.readAtMs } : null,
+    sets: L.rows.length ? planSetGroups(b.plan) : [],
     odds: L.oddsWhy ? null : { basis: "option-priced", expiry: L.expiry },
   });
 
@@ -549,7 +552,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
 
 /** Every string of a face, in reading order (the word budget and the banned-word check read this). */
 export function faceStrings(f: Face): string[] {
-  return [f.title, f.sub ?? "", ...f.chips, f.set ? levelSetLabel(f.set.set) : "", ...(f.head ?? []), ...f.rows.flatMap((r) => r.map((c) => c.t)), ...f.notes, f.notRead ?? ""].filter(Boolean);
+  return [f.title, f.sub ?? "", ...f.chips, f.set ? levelSetLabel(f.set.set) : "", setGroupsText(f.sets), ...(f.head ?? []), ...f.rows.flatMap((r) => r.map((c) => c.t)), ...f.notes, f.notRead ?? ""].filter(Boolean);
 }
 export const faceWords = (f: Face) => wordCount(faceStrings(f).join(" "));
 

@@ -18,10 +18,14 @@ const TONE: Record<LevelSetState, string> = {
 };
 const DOT: Record<LevelSetState, string> = { ok: "bg-sky-300", last_session: "bg-slate-400", stale: "bg-amber-300", not_read: "bg-amber-300" };
 
-export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, expiry, from, nameOnly = false, className = "", testId = "level-set-chip" }: {
+export default function LevelSetChip({ set, takenAtMs, replyAtMs, note, state = "ok", reason, expiry, from, nameOnly = false, className = "", testId = "level-set-chip" }: {
   set: LevelSetId;
   /** When the data behind the levels was read: epoch ms or seconds. Null: the chip says "not read". */
   takenAtMs: number | null | undefined;
+  /** The desk's own reply time, used only when the option data came with no time of its own; the chip's sheet says so. */
+  replyAtMs?: number | null;
+  /** One more sentence for the sheet: a level on the card that counts something else. */
+  note?: string | null;
   state?: LevelSetState;
   /** Why the set was not read, for the sheet. */
   reason?: string | null;
@@ -35,19 +39,23 @@ export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, exp
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const text = levelSetChip(set, takenAtMs, state, from);
-  const shown: LevelSetState = /not read$/.test(text) ? "not_read" : setStateAt(state, takenAtMs, Date.now());
-  const sheet = levelSetSheet(set, takenAtMs, shown, reason, expiry, from);
+  const replied = takenAtMs == null && replyAtMs != null, at = takenAtMs ?? replyAtMs ?? null;
+  const text = levelSetChip(set, at, state, from);
+  const shown: LevelSetState = /not read$/.test(text) ? "not_read" : setStateAt(state, at, Date.now());
+  const sheet = levelSetSheet(set, at, shown, reason, expiry, from, { replied, note });
   return (
     <>
       <button
         type="button" onClick={() => setOpen(true)} data-tap-exempt
-        aria-label={`${text}. What this set counts`}
-        className={`inline-flex min-h-[26px] max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-left text-[13px] font-medium leading-tight tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:brightness-125 ${TONE[shown]} ${className}`}
+        aria-label={`${text}${replied ? " (the desk's reply time)" : ""}. What this set counts`}
+        className={`-my-[9px] inline-flex min-h-[44px] max-w-full items-center py-[9px] text-left lg:my-0 lg:min-h-[26px] lg:py-0 ${className}`}
         data-testid={testId} data-level-set={set} data-state={shown} data-taken-at={text}
       >
+        {/* The pill is 26 px tall; on a phone the button around it is 44 px, and the margin takes the difference back. */}
+        <span className={`inline-flex min-h-[26px] max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium leading-tight tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:brightness-125 ${TONE[shown]}`}>
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[shown]}`} aria-hidden="true" />
         <span className="min-w-0">{nameOnly ? `${from ? `${from} ` : ""}${levelSetLabel(set)}` : text}</span>
+        </span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="bc-define mx-auto max-w-xl rounded-t-2xl border-x border-primary/30 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="level-set-sheet" data-level-set={set}>

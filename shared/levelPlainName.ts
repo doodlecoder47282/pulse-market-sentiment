@@ -123,7 +123,7 @@ export const LEVEL_CALCS: Readonly<Record<LevelCalcId, LevelCalcWords>> = {
   "pin-near-price": { name: pick(LEVEL_NAME_CHOICES.pin, { pin: "Pin level", magnet: "Close magnet" }), short: pick(LEVEL_NAME_CHOICES.pin, { pin: "Pin level", magnet: "Magnet" }), basis: "largest calming strike within 1.5% of the price" },
   "call-side-above": { name: pick(LEVEL_NAME_CHOICES.sideCounts, { wall: "Call wall", heaviest: "Heaviest call strike" }), basis: "strike at or above the price with the most call positioning; puts not counted against it" },
   "put-side-below": { name: pick(LEVEL_NAME_CHOICES.sideCounts, { wall: "Put wall", heaviest: "Heaviest put strike" }), basis: "strike below the price with the most put positioning; calls not counted against it" },
-  "max-pain": { name: "Max pain", basis: "strike where every expiry within 45 days, counted together, pays out least" },
+  "max-pain": { name: "Max pain", basis: "strike where the set's expiries, counted together, pay out least" },
   "max-pain-expiry": { name: "Expiry max pain", basis: "strike where one expiry's options pay out least" },
   "map-calming-above": { name: "Calming above", basis: "where hedging calms moves most, at or above the price" },
   "map-swing-below": { name: "Swing below", basis: "where hedging adds to moves most, at or below the price; the opposite of a floor" },

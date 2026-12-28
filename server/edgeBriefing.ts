@@ -27,6 +27,9 @@ export interface BriefingLevels {
   spot: number | null;
   /** When the option data behind the two walls (and SPY's turning point) was read; null when it was not. */
   readAtMs: number | null;
+  /** Where the turning point was read when it is not the walls' set: this symbol's own options out to 45 days (the gamma
+   *  curve), and its chain's time. Null when it is the snapshot's own, under the walls' chip, or was not read. */
+  zeroGammaFrom: { symbol: string; readAtMs: number | null } | null;
   /** Where upside/downside/vomma/charm came from: the user's weekly SPX targets
    *  (Heatseeker levels store). Null values mean not shown, with the reason. */
   targets: { source: string; symbolScale: "SPX"; updatedAt: number | null; shown: boolean; note: string };
@@ -182,6 +185,8 @@ export function buildLevels(symbol: string, heatseeker: any, playbook: any, gamm
     // SPY's turning point is the snapshot's own, the number the Chart banner shows for SPY (one 45-day set, one read). The
     // S&P 500's is read from its own options: converting SPY's would change what it measures, so it is labelled instead.
     zeroGamma: (symbol.toUpperCase() === "SPY" ? safe((playbook?.magnets ?? []).find((m: any) => m?.kind === "gammaFlip")?.level) : null) ?? safe(gammaCurve?.zeroGamma),
+    zeroGammaFrom: (symbol.toUpperCase() === "SPY" && safe((playbook?.magnets ?? []).find((m: any) => m?.kind === "gammaFlip")?.level) != null) || safe(gammaCurve?.zeroGamma) == null ? null
+      : { symbol: symbol.toUpperCase().replace(/^\$|^\^GSPC$/, (x) => (x === "$" ? "" : "SPX")), readAtMs: safe(gammaCurve?.chainAsOfMs) },
     vomma: { up: find("upper-vomma"), down: find("lower-vomma") },
     charm: find("charm"),
     upside: find("upside"),

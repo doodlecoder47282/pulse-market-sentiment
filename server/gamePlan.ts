@@ -119,6 +119,7 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
     cdf: a?.impliedCdfGrid?.points?.length ? { expiry: a.impliedCdfGrid.expiry ?? null, points: a.impliedCdfGrid.points } : null,
     oddsSource: a?.scenarioProbSource ?? null,
     levelsFrom: levelsFromWords(h.levelSource, openingLine),
+    levelsAtMs: openingLine && fin(opening?.shown?.readAtMs) ? opening!.shown!.readAtMs : num(h.levelSource?.readAtMs),
     today: view === "daily" ? null : await todayLevels(mr.data?.horizons?.daily ?? null, opening),
   } : null;
   const window = planWindow(view, nowMs, h?.targetIso ?? null);

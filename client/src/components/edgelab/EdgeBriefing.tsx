@@ -6,7 +6,8 @@
  *
  * Hits /api/edgelab/briefing?symbol=SPY (server-side aggregator).
  */
-import LevelSetChip from "@/components/levels/LevelSetChip";
+import LevelSetChips from "@/components/levels/LevelSetChips";
+import { briefingSetGroups } from "@shared/modelLevelWords";
 import { levelCalcWord } from "@shared/levelPlainName";
 import { defineLevel } from "@shared/levelGlossary";
 import MarketStateLabel from "@/components/MarketStateLabel";
@@ -69,6 +70,8 @@ interface Briefing {
     upside: number | null;
     downside: number | null;
     spot: number | null;
+    readAtMs?: number | null;
+    zeroGammaFrom?: { symbol: string; readAtMs: number | null } | null;
     targets?: { source: string; symbolScale: string; updatedAt: number | null; shown: boolean; note: string };
   };
   panelHealth: { name: string; ok: boolean }[];
@@ -292,7 +295,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
             {/* Levels strip */}
             <div className="space-y-1">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">key levels · {d.symbol}{d.spot != null ? ` · price ${d.spot.toFixed(2)}` : ""}</div>
-              {(d.levels.callWall != null || d.levels.putWall != null || d.levels.zeroGamma != null) && <LevelSetChip set="month45" from={/^(\$?SPX|\^GSPC)/i.test(String(d.symbol)) ? "SPY" : null} takenAtMs={d.levels.readAtMs ?? null} testId="briefing-levels-set-chip" />}
+              <LevelSetChips groups={briefingSetGroups(d.symbol, d.levels)} testId="briefing-levels-set-chip" />
               <div className="flex flex-wrap gap-1.5">
                 <LevelChip label={levelCalcWord("call-side-above")} value={d.levels.callWall} hint="the strike with the most call positioning above the price" />
                 <LevelChip label={levelCalcWord("put-side-below")} value={d.levels.putWall} hint="the strike with the most put positioning below the price" />

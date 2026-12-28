@@ -11,7 +11,7 @@ import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { chartPrice } from "@shared/modelChartWords";
 import { leadPoints, leadStatus, leadWords, type LeadStatusIn, type ModelLead } from "@shared/modelLead";
-import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTagFor, modelViewSet, type LevelSourceLike } from "@shared/modelLevelWords";
+import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelSet, modelLevelTagFor, type LevelSourceLike } from "@shared/modelLevelWords";
 import { defineLevel } from "@shared/levelGlossary";
 
 export interface ModelLeadBannerProps {
@@ -39,6 +39,8 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
   const otherLevels = lead.onIt ? [lead.above, lead.below] : [lead.other];
   const nOwn = !!n && modelLevelIsOwn(n.kind, levelSource);
   const means = n && nOwn ? defineLevel(modelLevelTagFor(n.kind, levelSource))?.means ?? w.means : w.means;
+  // The set this one level was read from: the map's, or the model's own count with its own chain's time.
+  const nearSet = n && viewKey ? modelLevelSet(viewKey, n.kind, levelSource) : null;
   return (
     <section className="bc-surface bc-lead" data-testid="models-lead" data-state={st.state} data-nearest={n?.kind ?? ""} aria-label={`Nearest level. ${w.text}`}>
       <div className="bc-heat bc-lead-heat">
@@ -51,7 +53,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
             <span className={`bc-plate bc-plate--text${st.state === "live" ? "" : " bc-lead-warn"}`} data-testid="models-lead-state">{st.pill}</span>
           </div>
           <span className="bc-plate bc-plate--text">nearest level · {viewLabel} view</span>
-          {n && viewKey && <LevelSetChip set={modelViewSet(viewKey, levelSource)} takenAtMs={status.levelsAtMs ?? null} nameOnly testId="models-lead-set-chip" />}
+          {n && nearSet && <LevelSetChip set={nearSet} takenAtMs={nearSet === "session" || nearSet === "week" ? (levelSource as any)?.readAtMs ?? null : status.chainAtMs ?? null} nameOnly testId="models-lead-set-chip" />}
         </div>
         {n && w.nearest ? (
           <>

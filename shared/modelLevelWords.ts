@@ -3,7 +3,7 @@
 // full, and one sentence on what the line means. The chart, the ladder under it and the legend all read it.
 
 import { fractalTag } from "./fractalLevels";
-import { levelCalcTag, levelCalcWord, type LevelCalcId, type LevelSetId } from "./levelPlainName";
+import { levelCalcTag, levelCalcWord, levelSetLabel, type LevelCalcId, type LevelSetId } from "./levelPlainName";
 
 /** The side counts' names inside a sentence, from the one table. */
 const CALL_WALL = levelCalcWord("call-side-above");
@@ -101,12 +101,93 @@ export function modelLevelMeans(kind: string, source?: LevelSourceLike | null): 
   return (modelLevelIsShared(kind, source) ? SHARED_MEANS[kind as "callWall" | "putWall"] : null) ?? MODEL_LEVEL_WORDS[kind]?.means ?? null;
 }
 
-/** The set a Models view's levels belong to, for the chip. */
-export function modelViewSet(horizon: string, source: LevelSourceLike | null | undefined): LevelSetId {
+/** One group of a card's levels under one chip: the set, when that set was read, and the levels in it. */
+export interface LevelSetGroup {
+  set: LevelSetId;
+  takenAtMs: number | null;
+  /** The levels, in the table's words ("ceiling", "turning point"). Empty: every other level on the card. */
+  names: string[];
+  /** Whose options, when they are not the ticker on screen's own. */
+  from?: string | null;
+}
+
+const SHARED_WORD: Record<string, string> = { callWall: "ceiling", putWall: "floor", zeroGamma: "turning point" };
+
+/**
+ * The set ONE level of a Models view belongs to. Never the view as a whole: when the Signals map names a floor and no
+ * ceiling, the floor is the map's and the call wall beside it is the model's own count, over other expiries.
+ */
+export function modelLevelSet(horizon: string, kind: string, source: LevelSourceLike | null | undefined): LevelSetId {
   if (horizon === "monthly") return "viewMonth";
   if (horizon === "quarterly") return "viewQuarter";
-  if (!source || (Array.isArray(source.shared) && !source.shared.length)) return "viewOwn";
-  return horizon === "weekly" ? "week" : "session";
+  const word = SHARED_WORD[kind];
+  const shared = !!word && !!source && (Array.isArray(source.shared) ? source.shared.includes(word) : Array.isArray(source.own) && !source.own.includes(word));
+  return shared ? (horizon === "weekly" ? "week" : "session") : "viewOwn";
+}
+
+/** A level's name inside a sentence, by its source: "ceiling", "call wall", "strongest pin", "stretch 2 up". */
+export const modelLevelWord = (kind: string, source?: LevelSourceLike | null): string => modelLevelTag(kind, source).toLowerCase();
+
+/** Levels gathered under their sets, first met first: one chip for each set and read time. */
+export function groupLevelSets(rows: ReadonlyArray<{ set: LevelSetId; takenAtMs: number | null; name: string; from?: string | null }>): LevelSetGroup[] {
+  const out: LevelSetGroup[] = [];
+  for (const r of rows) {
+    const g = out.find((x) => x.set === r.set && x.takenAtMs === r.takenAtMs && (x.from ?? null) === (r.from ?? null));
+    if (!g) out.push({ set: r.set, takenAtMs: r.takenAtMs, names: [r.name], ...(r.from ? { from: r.from } : {}) });
+    else if (!g.names.includes(r.name)) g.names.push(r.name);
+  }
+  return out;
+}
+
+/** A level's name on a row: "Ceiling", "Call wall", "Second level above", "Stretch 2 up", "Max pain". */
+export const modelLevelName = (kind: string, source?: LevelSourceLike | null): string => { const w = modelLevelWord(kind, source); return w.charAt(0).toUpperCase() + w.slice(1); };
+
+/** The levels the Trade Desk's boxes take from the Models week view, by the box's group. */
+export const DESK_BOX_KINDS = { positioning: ["callWall", "putWall", "zeroGamma", "dominantMag"], weekly: ["upsidePivot", "downsidePivot", "t2Up", "t2Down", "mopexMaxPain"] } as const;
+type DeskView = { horizon?: string; levels?: ReadonlyArray<{ kind: string; price: number | null }>; levelSource?: (LevelSourceLike & { readAtMs?: number | null }) | null; chainAsOfMs?: number | null } | null;
+type DeskSnap = { gammaAsOf?: number | null; gamma?: { callWall?: number | null; putWall?: number | null; zeroGamma?: number | null } | null } | null;
+
+/**
+ * The Trade Desk's boxes: the names of the two walls and the chips over each group of boxes. A box the week view did not
+ * fill is SPY's 45-day read (the walls and the turning point only), so one group can hold three sets.
+ */
+export function deskBoxSets(view: DeskView, snap: DeskSnap): { up: string; down: string; positioning: LevelSetGroup[]; weekly: LevelSetGroup[] } {
+  const src = view?.levelSource ?? null, h = String(view?.horizon ?? "weekly");
+  const has = (k: string) => (view?.levels ?? []).some((l) => l.kind === k && l.price != null);
+  const g = snap?.gamma ?? null, back: Record<string, number | null | undefined> = { callWall: g?.callWall, putWall: g?.putWall, zeroGamma: g?.zeroGamma };
+  const rowsOf = (kinds: readonly string[]) => kinds.flatMap((k) => {
+    if (has(k)) {
+      const set = modelLevelSet(h, k, src);
+      return [{ set, takenAtMs: set === "session" || set === "week" ? src?.readAtMs ?? null : view?.chainAsOfMs ?? null, name: modelLevelWord(k, src) }];
+    }
+    return back[k] != null ? [{ set: "month45" as const, takenAtMs: snap?.gammaAsOf ?? null, name: modelLevelWord(k), from: "SPY" }] : [];
+  });
+  return { up: modelLevelName("callWall", has("callWall") ? src : null), down: modelLevelName("putWall", has("putWall") ? src : null), positioning: groupLevelSets(rowsOf(DESK_BOX_KINDS.positioning)), weekly: groupLevelSets(rowsOf(DESK_BOX_KINDS.weekly)) };
+}
+
+/** Edge Lab's three levels by where each was read: the walls from SPY's options, the turning point from its own chain. */
+export function briefingSetGroups(symbol: string, l: { callWall: number | null; putWall: number | null; zeroGamma: number | null; readAtMs?: number | null; zeroGammaFrom?: { symbol: string; readAtMs: number | null } | null }): LevelSetGroup[] {
+  const from = /^(\$?SPX|\^GSPC)/i.test(symbol) ? "SPY" : null, z = l.zeroGammaFrom ?? null;
+  const walls = (["callWall", "putWall"] as const).filter((k) => l[k] != null).map((k) => ({ set: "month45" as const, takenAtMs: l.readAtMs ?? null, name: modelLevelWord(k), from }));
+  return groupLevelSets([...walls, ...(l.zeroGamma != null ? [{ set: "month45" as const, takenAtMs: z ? z.readAtMs : l.readAtMs ?? null, name: levelCalcWord("net-zero"), from: z ? (from ? z.symbol : null) : from }] : [])]);
+}
+
+/** The words the chips add to a face: the set's name, and which levels it holds when there is more than one set. */
+export const setGroupsText = (groups: readonly LevelSetGroup[] | null | undefined): string =>
+  (groups ?? []).map((g) => `${(groups ?? []).length > 1 ? `${g.names.length ? g.names.join(", ") : "other levels"} ` : ""}${g.from ? `${g.from} ` : ""}${levelSetLabel(g.set)}`).join(" ");
+
+/**
+ * A view's chips: the Signals map's levels under the map's set and the map's read time, the model's own under its own set
+ * and its own chain's time. `others`: the card also lists levels only the model counts (the strongest pin, the stretch
+ * levels), so the own-count chip is there even when the map names all three.
+ */
+export function modelSetGroups(horizon: string, kinds: readonly string[], source: LevelSourceLike | null | undefined, at: { sharedAtMs: number | null; ownAtMs: number | null }, others = false): LevelSetGroup[] {
+  const groups = groupLevelSets(kinds.map((k) => {
+    const set = modelLevelSet(horizon, k, source);
+    return { set, takenAtMs: set === "session" || set === "week" ? at.sharedAtMs : at.ownAtMs, name: modelLevelWord(k, source) };
+  }));
+  if (others && !groups.some((g) => g.set !== "session" && g.set !== "week")) groups.push({ set: modelLevelSet(horizon, "dominantMag", source), takenAtMs: at.ownAtMs, names: [] });
+  return groups;
 }
 
 /** Which expiries the model's own count covers, by the Signals view it stands in for (server/models.ts DTE_MAX: daily 2, weekly 7). */

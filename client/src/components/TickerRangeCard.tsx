@@ -29,7 +29,7 @@ interface Resp {
   record: { ticker: RangeRecordSummary; all: RangeRecordSummary } | null;
   basis: string;
 }
-interface Heat { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
+interface Heat { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null }; chain?: { asOfMs: number | null; stale?: boolean; lastSession?: boolean } | null }
 
 /** The strip: the middle 80% as a light band, the middle half darker, a tick at the price. */
 function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | null; q50: number | null; q75: number | null; q90: number; spot: number }) {

@@ -24,11 +24,12 @@ import { buildLevels as briefingLevels } from "../../server/edgeBriefing";
 import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { WALL_BAND_PCT } from "../../shared/modelLevelRules";
 import { MODEL_DTE_MAX } from "../../shared/levelScope";
+import { levelsFromWords } from "../../server/gamePlan";
 import { composeOdteMap } from "../../shared/odteMap";
 import { composeLevelBook, bookShown, levelConflicts, levelSetChip, type ShownLevel } from "../../shared/levelBook";
-import { buildGamePlan, EXPIRY_NAMES, planLevelSet, planWallNames } from "../../shared/gamePlan";
+import { buildGamePlan, EXPIRY_NAMES, planSetGroups, planWallNames } from "../../shared/gamePlan";
 import { planReadLevels } from "../../shared/weekBoard";
-import { modelLevelTag, modelViewSet, modelWallCalc, type LevelSourceLike } from "../../shared/modelLevelWords";
+import { deskBoxSets, modelLevelName, modelLevelSet, modelLevelTag, modelSetGroups, modelWallCalc, type LevelSourceLike } from "../../shared/modelLevelWords";
 import { openingFace } from "../../shared/openingRead";
 import { intoClose } from "../../shared/intoClose";
 import { maxPainStrike } from "../../shared/outlook";
@@ -41,10 +42,24 @@ import { LEVEL_SETS, levelCalcName, levelCalcShort, type LevelCalcId, type Level
 const DAY = "2026-10-13";
 const T = etWallToEpochMs(DAY, 11 * 60);
 
+/** The S&P 500 chain's open interest as a case bends it; the sample's own when null. */
+type Bend = (side: "call" | "put", strike: number, spot: number, oi: number) => number;
+let bend: Bend | null = null;
+const CASES: Record<string, Bend | null> = {
+  "the sample chain": null,
+  // The review's case: nothing calming above the price, so the map names no ceiling and the model's own call wall stands in.
+  "heavy calls below the price": (side, k, spot, oi) => (side === "call" ? (k < spot ? oi * 60 : 0) : k > spot ? oi * 4 : 0),
+  "no floor": (side, k, spot, oi) => (side === "call" && k <= spot ? 0 : oi),
+  "short gamma": (side, _k, _spot, oi) => (side === "put" ? oi * 8 : Math.round(oi / 4)),
+};
+
 /** One chain per ticker: every tab's window is a cut of the same sample chain at the same instant. */
 const chainOf = (symbol: string, dte: number): any => {
   const ch = demoChain({ symbol, contractType: "ALL", strikeCount: 120, includeUnderlyingQuote: "true", fromDate: DAY, toDate: addDays(DAY, Math.max(dte, 1)) }, T);
   assert.ok(ch, `${symbol}: the sample market has a chain`);
+  if (bend && symbol === "$SPX") for (const [side, map] of [["call", ch.callExpDateMap], ["put", ch.putExpDateMap]] as const)
+    for (const strikes of Object.values(map) as any[]) for (const [k, cs] of Object.entries(strikes) as Array<[string, any[]]>)
+      strikes[k] = cs.map((c) => ({ ...c, openInterest: bend!(side, Number(k), ch.underlying?.last ?? ch.underlyingPrice, Number(c.openInterest) || 0), totalVolume: 0 }));
   return { ...ch, underlying: { ...(ch.underlying ?? {}), symbol }, source: "demo", asOfMs: T, ageMs: 0, servedFromCache: false, stale: false };
 };
 const spotOf = (ch: any): number => ch.underlying?.last ?? ch.underlyingPrice;
@@ -53,12 +68,14 @@ const deps: any = {
   getPriceHistory: async (symbol: string, periodType: string, period: number, frequencyType: string, frequency: number) => demoPriceHistory({ symbol, periodType, period, frequencyType, frequency, endDate: T }, T),
 };
 
+const KIND_CALC: Record<string, LevelCalcId> = { zeroGamma: "net-zero", dominantMag: "model-strongest-pin" };
+
 interface Cell extends ShownLevel { card: string; from: string }
 type Values = Partial<Record<LevelCalcId, number | null | undefined>>;
 
 /** Places whose number is not read here, each with the reason. A place in neither list fails. */
 const NOT_READ: Record<string, string> = {
-  "Models · 0DTE and Week views when the map names none": "Drawn only when the shared map names no ceiling or floor; the sample map names both. Its own test: tests/quant/model-level-words.test.ts.",
+  "Trade Desk · Weekly levels": "The Models week view's own levels under the Models names; no other card but Models prints them, from the same reply.",
   "Models · Pivot projection, stacked tier": "How many readings share a price, not a level of its own.",
   "Chart · Pivots and stacked levels, tier": "How many readings share a price, not a level of its own.",
   "Heatseeker · Killbox": "Worked out inside its route (server/routes.ts), which does not load without the database package. It is the only card on the 30-day set.",
@@ -116,18 +133,39 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   };
   const view = (key: string, src: LevelSourceLike | null, v: typeof daily): Values => ({ [modelWallCalc("callWall", src)!]: v.callWall, [modelWallCalc("putWall", src)!]: v.putWall, "net-zero": v.zeroGamma });
   const dSrc = levelSourceOf(today), wSrc = levelSourceOf(week);
-  assert.deepEqual([dSrc.own, wSrc.own], [[], []], "the sample map names all three levels on both expiries");
-  add("Models", "0DTE view, S&P 500", "$SPX", view("daily", dSrc, daily), tags(dSrc), { set: modelViewSet("daily", dSrc) });
-  add("Models", "Week view, S&P 500", "$SPX", view("weekly", wSrc, weekly), tags(wSrc), { set: modelViewSet("weekly", wSrc) });
+  if (!bend) assert.deepEqual([dSrc.own, wSrc.own], [[], []], "the sample map names all three levels on both expiries");
+  /** One level of a view goes under the row of its own set: the map's card row, or the row of the model's own count. */
+  const addView = (tab: string, mapCard: string, ownCard: string, key: string, src: LevelSourceLike | null, kinds: Array<[string, number | null]>) => {
+    for (const [kind, value] of kinds) {
+      if (value == null) continue;
+      const set = modelLevelSet(key, kind, src), own = set === "viewOwn", calc = modelWallCalc(kind, src) ?? KIND_CALC[kind];
+      add(tab, own ? ownCard : mapCard, own ? `$SPX, ${key} view` : "$SPX", { [calc]: value }, { [calc]: modelLevelTag(kind, src) }, { set });
+    }
+  };
+  const kindsOf = (v: typeof daily): Array<[string, number | null]> => [["callWall", v.callWall], ["putWall", v.putWall], ["zeroGamma", v.zeroGamma], ["dominantMag", v.strongest]];
+  const OWN = "0DTE and Week views when the map names none";
+  addView("Models", "0DTE view, S&P 500", OWN, "daily", dSrc, kindsOf(daily));
+  addView("Models", "Week view, S&P 500", OWN, "weekly", wSrc, kindsOf(weekly));
+  addView("Trade Desk", "Gamma fields", "Gamma fields, the model's own count", "weekly", wSrc, kindsOf(weekly));
   const month = viewLevels(MODEL_DTE_MAX.monthly, ratio, null), quarter = viewLevels(MODEL_DTE_MAX.quarterly, ratio, null);
   for (const [card, key, v] of [["Month view", "monthly", month], ["3 Months view", "quarterly", quarter]] as const)
-    add("Models", card, "$SPX", { ...view(key, null, v), "model-strongest-pin": v.strongest, "max-pain": v.maxPain }, tags(null), { set: modelViewSet(key, null) });
-  add("Models", "Nearest level", "$SPX", { "net-calming-above": daily.callWall, "net-calming-below": daily.putWall }, tags(dSrc) as any);
-  add("Trade Desk", "Gamma fields", "$SPX", { ...view("weekly", wSrc, weekly) }, tags(wSrc), { set: modelViewSet("weekly", wSrc) });
+    add("Models", card, "$SPX", { ...view(key, null, v), "model-strongest-pin": v.strongest, "max-pain": v.maxPain }, tags(null), { set: modelLevelSet(key, "callWall", null) });
+  if (dSrc.shared.includes("ceiling")) add("Models", "Nearest level", "$SPX", { "net-calming-above": daily.callWall }, tags(dSrc) as any);
+  if (dSrc.shared.includes("floor")) add("Models", "Nearest level", "$SPX", { "net-calming-below": daily.putWall }, tags(dSrc) as any);
+  // The chips themselves: each set's own time, and never the map's on a level the model counted.
+  const MAP_AT = T - 60_000, OWN_AT = T - 1_800_000;
+  for (const [key, src] of [["daily", dSrc], ["weekly", wSrc]] as const) {
+    const groups = modelSetGroups(key, ["callWall", "putWall", "zeroGamma"], src, { sharedAtMs: MAP_AT, ownAtMs: OWN_AT }, true);
+    for (const g of groups) assert.equal(g.takenAtMs, g.set === "viewOwn" ? OWN_AT : MAP_AT, `${key}: ${g.names.join(", ")} carry their own read time`);
+    for (const g of groups) for (const n of g.names) assert.equal(g.set !== "viewOwn", ["ceiling", "floor"].includes(n) || (n === "turning point" && src.shared.includes("turning point")), `${key}: "${n}" is under ${g.set}`);
+    const box = deskBoxSets({ horizon: key, levels: ["callWall", "putWall", "zeroGamma", "dominantMag"].map((kind) => ({ kind, price: 1 })), levelSource: { ...src, readAtMs: MAP_AT }, chainAsOfMs: OWN_AT }, null);
+    for (const g of box.positioning) assert.equal(g.takenAtMs, g.set === "viewOwn" ? OWN_AT : MAP_AT);
+    assert.deepEqual([box.up, box.down], [modelLevelName("callWall", src), modelLevelName("putWall", src)]);
+  }
   // The opening re-read before 9:35 AM ET and after the close: the map as read now, under the same four names.
   const levels: any = { spot: map.spot, expiry: map.expiry, ceiling: today.ceiling, floor: today.floor, turningPoint: today.turningPoint, magnet: today.pin, chainAsOfMs: T, chainStale: false, strikeStep: 5 };
   const of = openingFace({ state: "before", premarket: null, shown: null, lock: null, moved: null, missed: [], attempts: [], record: null, recordNote: null, nextSession: null, mapNow: { levels, readAtMs: T, reason: null } } as any);
-  const printed = (calc: LevelCalcId) => { const r = of.levels.find((l) => l.name === levelCalcName(calc)); assert.ok(r, `the re-read names the ${calc}`); return Number(r!.value.replace(/,/g, "")); };
+  const printed = (calc: LevelCalcId) => { const r = of.levels.find((l) => l.name === levelCalcName(calc)); assert.ok(r, `the re-read names the ${calc}`); return r!.value === "none" ? null : Number(r!.value.replace(/,/g, "")); };
   add("Models", "Opening re-read", "$SPX", { "net-calming-above": printed("net-calming-above"), "net-calming-below": printed("net-calming-below"), "net-zero": printed("net-zero"), "pin-near-price": printed("pin-near-price") });
 
   // ── The one-expiry map: Heatseeker, the Workspace bands, the Game plan's expiry line, the boards, Outlook ──
@@ -140,14 +178,18 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   add("Heatseeker", "Map header", one(heat.expiry), { "map-calming-above": heat.totals.callWall, "map-swing-below": heat.totals.putWall, "net-zero": heatFlip });
   const plan = buildGamePlan({
     view: "daily", nowMs: T, modelReason: null, priorClose: null, fractal: { levels: [], notes: [], reason: null }, record: { state: "none", reason: null, turningPoint: null }, timing: null,
-    model: { spot: S, asOfMs: T, targetIso: DAY, session: "live", stale: false, chainStale: false, chainLastSession: false, chainAsOfMs: T, vix: 18, pricedMove: null, cdf: null, oddsSource: null, levelsFrom: "the Signals map",
-      levels: [{ kind: "callWall", price: daily.callWall! }, { kind: "putWall", price: daily.putWall! }, { kind: "zeroGamma", price: daily.zeroGamma! }] },
+    model: { spot: S, asOfMs: T, targetIso: DAY, session: "live", stale: false, chainStale: false, chainLastSession: false, chainAsOfMs: T, vix: 18, pricedMove: null, cdf: null, oddsSource: null, levelsFrom: levelsFromWords(dSrc, null), levelsAtMs: T,
+      levels: kindsOf(daily).filter(([, p]) => p != null).map(([kind, price]) => ({ kind, price: price! })) },
     heat: { state: "ok", reason: null, expiry: heat.expiry, callWall: heat.totals.callWall, putWall: heat.totals.putWall, sign: 1, readAtMs: T, stale: false, lastSession: false },
     maxPain: { state: "ok", reason: null, expiry: heat.expiry, value: pain, readAtMs: T },
   });
   const W = planWallNames(plan), read = planReadLevels(plan), at = (name: string) => read.find((r) => r.name === name)?.price;
-  add("Models", "Game plan tiles and ladder", "$SPX", { "net-calming-above": plan.ceiling?.price, "net-calming-below": plan.floor?.price }, { "net-calming-above": W.up, "net-calming-below": W.down }, { set: planLevelSet(plan) });
-  add("Models", "Board, levels and odds", "$SPX", { "net-calming-above": at(W.up), "net-calming-below": at(W.down) }, { "net-calming-above": W.up, "net-calming-below": W.down }, { set: planLevelSet(plan) });
+  for (const [calc, name, a, b] of [["net-calming-above", W.up, plan.ceiling?.price, at(W.up)], ["net-calming-below", W.down, plan.floor?.price, at(W.down)]] as const) {
+    if (name !== levelCalcName(calc)) continue;
+    add("Models", "Game plan tiles and ladder", "$SPX", { [calc]: a }, { [calc]: name });
+    add("Models", "Board, levels and odds", "$SPX", { [calc]: b }, { [calc]: name });
+  }
+  for (const g of planSetGroups(plan)) for (const n of g.names) if (["call wall", "put wall"].includes(n)) assert.equal(g.set, "viewOwn", `the plan's ${n} is the model's own count`);
   const ex = { "map-calming-above": plan.expiry.callWall, "map-swing-below": plan.expiry.putWall }, exNames = { "map-calming-above": EXPIRY_NAMES.above, "map-swing-below": EXPIRY_NAMES.below, "max-pain-expiry": EXPIRY_NAMES.pain };
   add("Models", "Game plan expiry line", one(plan.expiry.iso), { ...ex, "max-pain-expiry": plan.expiry.maxPain }, exNames);
   add("Models", "Board, expiries", one(plan.expiry.iso), { ...ex, "max-pain-expiry": plan.expiry.maxPain }, exNames);
@@ -160,8 +202,8 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
     const v: Values = { "map-calming-above": h.levels.callWall, "map-swing-below": h.levels.putWall, "net-zero": h.levels.gammaFlip };
     const words = { "map-calming-above": MAP_LEVEL_WORDS.up, "map-swing-below": MAP_LEVEL_WORDS.down, "net-zero": MAP_LEVEL_WORDS.turn };
     for (const [tab, card] of [["Chart", "Gamma map"], ["Chart", "The read for one ticker"], ["Chart", "Priced range"], ["Workspace", "GEX heatmap"], ["Regime", "Exposure map"]] as const) add(tab, card, sym, v, words);
-    const k = keyLevel({ spot: spotOf(ch), levels: h.levels })!;
-    assert.ok(Object.entries(words).some(([c, w]) => w === k.name && v[c as LevelCalcId] === k.price), `${sym}: the gamma map's nearest level is one of its three, by the same name`);
+    const k = keyLevel({ spot: spotOf(ch), levels: h.levels });
+    assert.ok(!k ? Object.values(h.levels).every((x) => x == null || typeof x !== "number" || x === 0) || h.levels.callWall == null :Object.entries(words).some(([c, w]) => w === k.name && v[c as LevelCalcId] === k.price), `${sym}: the gamma map's nearest level is one of its three, by the same name`);
     const audit = buildChainAudit(ch, spotOf(ch), T).gexDecay;
     for (const col of ["zerodte", "short", "weekly", "monthly", "combined"] as const) add("Models", "Chain audit, by days to expiry", `${sym}, ${col} column`, { "call-side-above": audit[col].callWall, "put-side-below": audit[col].putWall, "net-zero": audit[col].zeroGamma });
   }
@@ -215,18 +257,22 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
 const plain = (s: string) => s.trim().toLowerCase().replace(/ \d+$/, "");
 const chipOf = (c: Cell) => levelSetChip(c.set, T, "ok", c.from || null);
 
-test("one sample chain, every tab: where the name and the set are equal the number is equal, and every other difference is named on the chip", async () => {
+for (const [caseName, how] of Object.entries(CASES)) test(`${caseName}, every tab: where the name and the set are equal the number is equal, and every other difference is named on the chip`, async () => {
+  bend = how;
   mock.timers.enable({ apis: ["Date"], now: T });
   let out: Awaited<ReturnType<typeof readEveryTab>>;
-  try { out = await readEveryTab(); } finally { mock.timers.reset(); setSnapshotProvider(async () => { throw new Error("no snapshot"); }); }
+  try { out = await readEveryTab(); } finally { bend = null; mock.timers.reset(); setSnapshotProvider(async () => { throw new Error("no snapshot"); }); }
   const { cells, book } = out;
 
   // Every place in the list of faces is read, or says why not.
   const seen = new Set(cells.map((c) => c.card)), listed = new Set(LEVEL_FACES.map((f) => `${f.tab} · ${f.card}`));
-  assert.deepEqual([...listed].filter((k) => !seen.has(k) && !(k in NOT_READ)), [], "a place with levels is neither read here nor explained");
+  // A bent chain leaves some places without a level, so only the sample's own chain has to fill them all.
+  if (!how) assert.deepEqual([...listed].filter((k) => !seen.has(k) && !(k in NOT_READ)), [], "a place with levels is neither read here nor explained");
   for (const [k, why] of Object.entries(NOT_READ)) { assert.ok(listed.has(k), `${k} is a listed place`); assert.ok(!seen.has(k), `${k} is read here: take it off the list`); assert.ok(why.length > 20); }
   assert.ok(seen.size >= 30, `${seen.size} cards read`);
 
+  // The bent chains do bend the map: each leaves a level unnamed, and the model's own count is on the page beside the map's.
+  if (how) assert.ok(cells.some((c) => c.set === "viewOwn" && c.calc !== "model-strongest-pin"), `${caseName}: the model's own count stands in for a level the map does not name`);
   // Every name is the one table's name for its calculation, whatever case the card draws it in.
   for (const c of cells) assert.ok([levelCalcName(c.calc), levelCalcShort(c.calc)].some((n) => plain(n) === plain(c.name)), `${c.where}: ${c.name}`);
 
@@ -243,7 +289,7 @@ test("one sample chain, every tab: where the name and the set are equal the numb
   }
   assert.deepEqual(wrong, []);
   assert.ok(pairs >= 60, `${pairs} pairs of cards compared`);
-  assert.ok(cells.filter((c) => c.value == null).length <= cells.length / 10, `most levels carry a number: ${cells.filter((c) => c.value == null).map((c) => `${c.where} ${c.name}`).join("; ")}`);
+  if (!how) assert.ok(cells.filter((c) => c.value == null).length <= cells.length / 10, `most levels carry a number: ${cells.filter((c) => c.value == null).map((c) => `${c.where} ${c.name}`).join("; ")}`);
   // The book, asked by the Workspace and the audit, holds the same names and numbers (a one-expiry set is keyed by its expiry).
   const flat = cells.map((c) => ({ ...c, symbol: c.symbol.replace(/ 20\d\d-\d\d-\d\d$/, "") + (c.from ? ` from ${c.from}` : ""), name: levelCalcName(c.calc) + (/ \d+$/.exec(c.name)?.[0] ?? "") })).filter((c) => !c.symbol.includes("from"));
   const bk = bookShown(book).filter((b) => !(b.set === "expiryMap" && b.calc === "net-zero"));

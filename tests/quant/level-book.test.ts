@@ -219,7 +219,7 @@ test("every place a tab shows a level takes its name from the one table and its 
     const at = `${f.tab} · ${f.card} · ${f.calc}`;
     assert.ok(read(f.file).includes(f.marker), `${at}: ${f.file} no longer contains ${JSON.stringify(f.marker)}`);
     if (f.chip) {
-      const src = read(f.chip.file), id = f.chip.testId.startsWith("`") ? `testId={${f.chip.testId}}` : `testId="${f.chip.testId}"`;
+      const src = read(f.chip.file), id = /^[`i] ?/.test(f.chip.testId) && !/^[a-z-]+$/.test(f.chip.testId) ? `testId={${f.chip.testId}}` : `testId="${f.chip.testId}"`;
       // The near-price list is the one caller that keeps the chip's default id.
       assert.ok(f.chip.testId === "level-set-chip" ? /<LevelSetChip /.test(src) : src.includes(id), `${at}: no chip ${id} in ${f.chip.file}`);
     } else assert.ok(f.noChip && f.noChip.length > 20, `${at}: a place with no chip says why`);

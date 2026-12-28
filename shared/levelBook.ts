@@ -106,14 +106,14 @@ export interface SetRef { set: LevelSetId; takenAtMs: number | null }
 
 /** What the chip opens (the definition sheet): the set, when it was read, what it counts and how often it is redone. */
 export interface LevelSetSheet { title: string; when: string; counts: string; state: string | null; recalc: string }
-export function levelSetSheet(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null, from?: string | null): LevelSetSheet {
+export function levelSetSheet(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null, from?: string | null, more: { replied?: boolean; note?: string | null } = {}): LevelSetSheet {
   const w = LEVEL_SETS[set];
   const chip = levelSetChip(set, takenAtMs, state);
   const when = chip.slice(w.label.length + 3);
   return {
     title: w.label,
-    when: when === "not read" ? "Not read" : `Read ${when}`,
-    counts: `These levels count ${w.rule}${expiry ? ` (expiry ${fullDate(expiry)})` : ""}${from ? `, read from ${from} options` : ""}. A level with the same name under another set counts other expiries, so its number can differ.`,
+    when: when === "not read" ? "Not read" : more.replied ? `Answered ${when}. The option data came with no time of its own, so this is the desk's reply time.` : `Read ${when}`,
+    counts: `These levels count ${w.rule}${expiry ? ` (expiry ${fullDate(expiry)})` : ""}${from ? `, read from ${from} options` : ""}. A level with the same name under another set counts other expiries, so its number can differ.${more.note ? ` ${more.note}` : ""}`,
     state: state === "last_session" ? "This is the last session's read." : state === "stale" ? "This read is not current: the last refresh failed." : state === "not_read" || when === "not read" ? `Not read${reason ? `: ${reason}` : ""}.` : null,
     recalc: w.recalc,
   };

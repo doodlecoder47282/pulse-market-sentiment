@@ -497,7 +497,7 @@ export default function ThermalHeatmap() {
         </div>
       )}
       {showLevels && data && (
-        <div className="mb-1.5" data-testid="thermal-set"><LevelSetChip set="exposureMap" takenAtMs={data.chain?.asOfMs ?? data.asOf} state={data.chain?.lastSession ? "last_session" : data.chain?.stale ? "stale" : "ok"} reason={data.chain?.staleReason ?? null} testId="thermal-set-chip" /></div>
+        <div className="mb-1.5" data-testid="thermal-set"><LevelSetChip set="exposureMap" takenAtMs={data.chain?.asOfMs ?? null} replyAtMs={data.asOf} state={data.chain?.lastSession ? "last_session" : data.chain?.stale ? "stale" : "ok"} reason={data.chain?.staleReason ?? null} testId="thermal-set-chip" /></div>
       )}
       {showLevels && data && (
         <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums text-[12px]" data-testid="thermal-levels">

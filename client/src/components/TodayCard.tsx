@@ -358,7 +358,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             date is the chip's tap. */}
         {priced && (
           <div className="flex" data-testid="today-set">
-            <LevelSetChip set="session" takenAtMs={m.chainAsOfMs ?? (Date.parse(m.asOf) || null)} state={m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale" : "ok"} expiry={m.expiry} nameOnly testId="today-set-chip" />
+            <LevelSetChip set="session" takenAtMs={m.chainAsOfMs ?? null} replyAtMs={Date.parse(m.asOf) || null} state={m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale" : "ok"} expiry={m.expiry} nameOnly testId="today-set-chip" />
           </div>
         )}
         {priced && (checkInView || compareChip || unpricedChip) && (

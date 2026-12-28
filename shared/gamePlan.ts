@@ -14,7 +14,7 @@
 // Every rule is in shared/gamePlanRules.ts. The card's words come only from here (gamePlanFace, gamePlanDetails).
 
 import { routeLevels } from "./modelFractal";
-import { modelLevelTag, modelViewSet, modelWallCalc, type LevelSourceLike } from "./modelLevelWords";
+import { modelLevelTag, modelSetGroups, modelWallCalc, setGroupsText, type LevelSetGroup, type LevelSourceLike } from "./modelLevelWords";
 import { levelCalcName, levelCalcWord, levelSetLabel } from "./levelPlainName";
 import { levelSetChip, type SetRef } from "./levelBook";
 import { fullDate } from "./fullDate";
@@ -131,6 +131,8 @@ export interface GamePlanInputs {
     oddsSource: string | null;
     /** Where the ceiling, floor and turning point come from, in words ("the Signals map", "the opening re-read locked at 10:00 AM ET"). */
     levelsFrom: string | null;
+    /** When the Signals map (or the re-read) behind the shared levels was read; left out by an older caller. */
+    levelsAtMs?: number | null;
     /** Week, Month and 3M (owner review, Sunday, December 20, 2026, R-M11): the 0DTE view's own ceiling, floor and
      *  turning point with their read time, so the view's levels sit beside today's. Null on the 0DTE view or unread. */
     today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; /** Where they come from, in the words of levelsFrom. */ from?: string | null } | null;
@@ -179,6 +181,9 @@ export interface GamePlan {
   dealer: { sign: 1 | -1 | null; atMs: number | null; expiry: string | null; why: string | null };
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
+  /** When the Signals map's levels were read, and when the view's own chain was: two sets, two times. */
+  levelsAtMs?: number | null;
+  chainAsOfMs?: number | null;
   /** The 0DTE view's levels beside this view's (Week, Month and 3M only), as read; null when not read. */
   today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; /** Where they come from, in the words of levelsFrom. */ from?: string | null } | null;
   notReadWhy: string | null;
@@ -245,8 +250,10 @@ export const EXPIRY_NAMES = { above: levelCalcName("map-calming-above"), below: 
 export const EXPIRY_WORDS = { above: levelCalcWord("map-calming-above"), below: levelCalcWord("map-swing-below"), pain: levelCalcWord("max-pain-expiry") } as const;
 /** True for one expiry's level: it belongs to that expiry, so its tag carries the date. */
 export const isExpiryName = (name: string): boolean => name === EXPIRY_NAMES.above || name === EXPIRY_NAMES.below || name === EXPIRY_NAMES.pain;
-/** The plan's own set, for the chip: which levels, read when. */
-export const planLevelSet = (p: Pick<GamePlan, "view" | "levelsFrom">) => modelViewSet(p.view, planLevelSource(p.levelsFrom));
+/** The plan's tiles by the set each level was read from, for the chips: the Signals map's levels at the map's time, the model's own count at its chain's. */
+export const planSetGroups = (p: Pick<GamePlan, "view" | "levelsFrom" | "hold" | "ceiling" | "floor" | "levelsAtMs" | "chainAsOfMs" | "readAtMs">): LevelSetGroup[] =>
+  modelSetGroups(p.view, [...(p.hold?.kind === "turning point" ? ["zeroGamma"] : []), ...(p.ceiling ? ["callWall"] : []), ...(p.floor ? ["putWall"] : [])], planLevelSource(p.levelsFrom),
+    { sharedAtMs: p.levelsAtMs !== undefined ? p.levelsAtMs : p.readAtMs, ownAtMs: p.chainAsOfMs !== undefined ? p.chainAsOfMs : p.readAtMs });
 
 /** A level's name on the ladder: the chart's own tag in sentence case ("WEEK R1" stays, "CEILING" reads "Ceiling"). */
 export function rungName(kind: string, source?: LevelSourceLike | null): string {
@@ -308,6 +315,7 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
     ceiling: null, floor: null, ladders: { up: [], down: [] },
     expiry: { iso: null, putWall: null, callWall: null, maxPain: null, wallsWhy: null, maxPainWhy: null, wallsAtMs: null, maxPainAtMs: null },
     dealer: { sign: null, atMs: null, expiry: null, why: "not read" }, timing: i.view === "weekly" ? i.timing : null, levelsFrom: m?.levelsFrom ?? null,
+    ...(m && m.levelsAtMs !== undefined ? { levelsAtMs: m.levelsAtMs, chainAsOfMs: m.chainAsOfMs } : {}),
     notReadWhy: null, staleWeek: null,
   };
   if (!m || !fin(m.spot) || !(m.spot > 0)) return { ...base, notReadWhy: i.modelReason ?? "the view was not built" };
@@ -404,8 +412,8 @@ export interface GamePlanFace {
   expiry: string | null;
   dealer: string;
   notRead: string | null;
-  /** The tiles' set, for the chip beside them (shared/levelBook.ts). */
-  set?: SetRef | null;
+  /** The tiles' sets, one chip each (shared/modelLevelWords.ts): two when the map names only some of the three. */
+  sets?: LevelSetGroup[];
 }
 /**
  * The card's second measured part: the ladders, and one expiry's levels under their own set chip. The expiry line is
@@ -530,7 +538,7 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
       ...(e.maxPain != null ? [{ t: ` · ${EXPIRY_WORDS.pain} ` }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
     : null;
   return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null,
-    set: p.hold || p.ceiling || p.floor ? { set: planLevelSet(p), takenAtMs: p.readAtMs } : null };
+    sets: planSetGroups(p) };
 }
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
@@ -552,7 +560,7 @@ function shortWhy(w: string | null): string {
 
 /** Every face string, in reading order (the word budget and the banned-word check read this). */
 export function faceText(f: GamePlanFace): string {
-  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", f.set ? levelSetLabel(f.set.set) : "", f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
+  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", setGroupsText(f.sets), f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
 }
 export function ladderText(l: LadderPart): string {
   return [l.up, l.down, l.expiry, l.expirySet ? levelSetLabel(l.expirySet.set) : null, l.timing].filter(Boolean).join(" ");
@@ -610,7 +618,7 @@ export function gamePlanDetails(p: GamePlan): string[] {
   out.push(p.ladders.up.length ? `Ladder up, nearest first: ${p.ladders.up.map(rungLine).join("; ")}.` : "Ladder up: no level above the price read.");
   out.push(p.ladders.down.length ? `Ladder down, nearest first: ${p.ladders.down.map(rungLine).join("; ")}.` : "Ladder down: no level below the price read.");
   const e = p.expiry;
-  out.push(`Three sets on this card. The tiles: ${levelSetChip(planLevelSet(p), p.readAtMs)}. The ${EXPIRY_WORDS.below} and ${EXPIRY_WORDS.above}: ${levelSetChip("expiryMap", e.wallsAtMs)}, Heatseeker's map. The ${EXPIRY_WORDS.pain}: ${levelSetChip("expiryMap", e.maxPainAtMs)}, Outlook's read. The ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. Different measures, so they can differ; none is adjusted to match another.`);
+  out.push(`The sets on this card. The tiles: ${planSetGroups(p).map((g) => `${g.names.join(", ")}: ${levelSetChip(g.set, g.takenAtMs)}`).join("; ")}. The ${EXPIRY_WORDS.below} and ${EXPIRY_WORDS.above}: ${levelSetChip("expiryMap", e.wallsAtMs)}, Heatseeker's map. The ${EXPIRY_WORDS.pain}: ${levelSetChip("expiryMap", e.maxPainAtMs)}, Outlook's read. The ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. Different measures, so they can differ; none is adjusted to match another.`);
   out.push(`Expiry ${e.iso ? fullDate(e.iso) : "not read"}: ${EXPIRY_WORDS.below} ${e.putWall != null ? px(e.putWall) : "n/a"} and ${EXPIRY_WORDS.above} ${e.callWall != null ? px(e.callWall) : "n/a"} on Heatseeker's map of that expiry (${e.wallsWhy ? `not read: ${e.wallsWhy}` : when(e.wallsAtMs, p.nowMs)}); ${EXPIRY_WORDS.pain} ${e.maxPain != null ? px(e.maxPain) : "n/a"} from Outlook's open interest read (${e.maxPainWhy ? `not read: ${e.maxPainWhy}` : when(e.maxPainAtMs, p.nowMs)}).`);
   out.push(p.dealer.sign === -1
     ? `Dealers short gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`

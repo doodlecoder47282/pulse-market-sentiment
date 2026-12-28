@@ -1,7 +1,8 @@
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import LevelSetChips from "@/components/levels/LevelSetChips";
 import { asOfToMs } from "@shared/asOfTime";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
-import { modelViewSet, modelWallCalc } from "@shared/modelLevelWords";
+import { deskBoxSets, modelLevelName } from "@shared/modelLevelWords";
 import { SlowNote } from "@/components/ui/panel-skeleton";
 import { etTimeLabel, etTime } from "@shared/etTime";
 import { isMonthlyExpirationDay } from "@shared/opexDay";
@@ -1724,10 +1725,14 @@ const FIELD_TOOLTIPS: Record<string, string> = {
   [levelCalcName("net-zero")]: "The price level where net dealer gamma flips from positive to negative. Above = positive gamma (dampened moves); below = negative gamma (amplified moves).",
   [levelCalcName("model-strongest-pin")]: "The Models tab's strongest pin: the strike with the largest calming total in the week view's expiries. The brief below calls it HVL.",
   [FLIP_FIELD]: "The same turning point as above, kept as a second box because the breakout play in the brief reads it.",
-  "MOPEX": "Max-pain strike over all expiries in the model's window (the strike minimising total intrinsic value across open interest), kept under its old MOPEX name. A level the model describes, not a pull the desk measures.",
-  "Vanna": "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol adds dealer delta demand above the Vanna strike; falling vol removes it. Amplifies vol-driven moves.",
-  "Zomma": "Zomma level: rate of change of gamma with respect to vol (dΓ/dσ). High zomma = gamma changes significantly when vol moves. Used to anticipate dealer re-hedging flows.",
-  "Charm": "Charm (delta decay) level: rate of change of delta over time (dΔ/dt). Increases near expiry. Dealers must re-hedge as time passes — drives directional flows into close.",
+  [modelLevelName("mopexMaxPain")]: "The strike where the options of the week view's expiries, counted together, pay out least. The brief below calls it MOPEX. A level the model describes, not a pull the desk measures.",
+  [modelLevelName("upsidePivot")]: "The Models tab's next level past the one above the price. The brief below calls it UPSIDE T1.",
+  [modelLevelName("downsidePivot")]: "The Models tab's next level past the one below the price. The brief below calls it DOWNSIDE T1.",
+  [modelLevelName("t2Up")]: "The price plus 1.6 times the distance between the level below and the level above. The brief below calls it T2 UP.",
+  [modelLevelName("t2Down")]: "The price minus 1.6 times the distance between the level below and the level above. The brief below calls it T2 DOWN.",
+  [modelLevelName("vannaFlip")]: "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol adds dealer delta demand above the Vanna strike; falling vol removes it. Amplifies vol-driven moves.",
+  [modelLevelName("zommaBridge")]: "Zomma level: rate of change of gamma with respect to vol (dΓ/dσ). High zomma = gamma changes significantly when vol moves. Used to anticipate dealer re-hedging flows.",
+  [modelLevelName("charmTarget")]: "Charm (delta decay) level: rate of change of delta over time (dΔ/dt). Increases near expiry. Dealers must re-hedge as time passes — drives directional flows into close.",
   "1D IV %": "Implied daily move derived from the nearest-expiry options chain. The market's priced-in ±1 standard deviation range for the session.",
 };
 
@@ -1886,16 +1891,9 @@ function EodPlayMaker() {
       pcRatio: g?.pcrOi != null ? g.pcrOi.toFixed(2) : null,
     } as Record<string, string | null>;
   }, [snap.data, models.data, spxOhlc.data]);
-  // The two walls are the Models week view's when it was read (its ceiling and floor on the Signals map, or its own
-  // count), else SPY's 45-day call wall and put wall: the name and the set follow whichever filled the boxes.
-  const wallNames = useMemo(() => {
-    const w = models.data?.horizons?.weekly || models.data?.horizons?.daily;
-    const has = (k: string) => (w?.levels ?? []).some((l: any) => l?.kind === k && l.price != null);
-    const name = (k: "callWall" | "putWall") => levelCalcName(has(k) ? modelWallCalc(k, w?.levelSource ?? null)! : k === "callWall" ? "call-side-above" : "put-side-below");
-    const model = has("callWall") || has("putWall");
-    return { up: name("callWall"), down: name("putWall"), set: model ? modelViewSet(String(w?.horizon ?? "weekly"), w?.levelSource ?? null) : ("month45" as const),
-      atMs: model ? w?.levelSource?.readAtMs ?? w?.chainAsOfMs ?? null : (snap.data as any)?.gammaAsOf ?? null, from: model ? null : "SPY" };
-  }, [models.data, snap.data]);
+  // The boxes are the Models week view's levels when it was read; the walls and the turning point fall back to SPY's 45-day
+  // read, one by one. Each box's name and set follow whatever filled it (shared/modelLevelWords.ts deskBoxSets).
+  const boxSets = useMemo(() => deskBoxSets(models.data?.horizons?.weekly || models.data?.horizons?.daily || null, snap.data as any), [models.data, snap.data]);
 
   // —— override state: user-typed values shadow live values until cleared
   type OverrideMap = Record<string, string | undefined>;
@@ -2025,14 +2023,14 @@ function EodPlayMaker() {
             {/* Dealer positioning */}
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Dealer Positioning</div>
-              <LevelSetChip set={wallNames.set} takenAtMs={wallNames.atMs} from={wallNames.from} testId="eod-levels-set-chip" />
+              <LevelSetChips groups={boxSets.positioning} testId="eod-levels-set-chip" />
               <FieldRow label="Total GEX ($B)">
                 <LiveField value={resolve("gex")} onChange={(v) => setOverride("gex", v)} onClear={() => clearOverride("gex")} status={isOverridden("gex") ? "edit" : isLive("gex") ? "live" : isLocked("gex") ? "lock" : "cold"} testId="input-gex" placeholder="+2.1" />
               </FieldRow>
-              <FieldRow label={wallNames.up}>
+              <FieldRow label={boxSets.up}>
                 <LiveField value={resolve("callWall")} onChange={(v) => setOverride("callWall", v)} onClear={() => clearOverride("callWall")} status={isOverridden("callWall") ? "edit" : isLive("callWall") ? "live" : isLocked("callWall") ? "lock" : "cold"} testId="input-call-wall" />
               </FieldRow>
-              <FieldRow label={wallNames.down}>
+              <FieldRow label={boxSets.down}>
                 <LiveField value={resolve("putWall")} onChange={(v) => setOverride("putWall", v)} onClear={() => clearOverride("putWall")} status={isOverridden("putWall") ? "edit" : isLive("putWall") ? "live" : isLocked("putWall") ? "lock" : "cold"} testId="input-put-wall" />
               </FieldRow>
               <FieldRow label={levelCalcName("net-zero")}>
@@ -2048,38 +2046,40 @@ function EodPlayMaker() {
 
             {/* Weekly targets */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Weekly levels (locked)</div>
-              <FieldRow label="Upside">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Weekly levels</div>
+              {boxSets.weekly.length > 0 && <LevelSetChips groups={boxSets.weekly} testId="eod-weekly-set-chip" />}
+              <FieldRow label={modelLevelName("upsidePivot")}>
                 <LiveField value={resolve("upside")} onChange={(v) => setOverride("upside", v)} onClear={() => clearOverride("upside")} status={isOverridden("upside") ? "edit" : isLive("upside") ? "live" : isLocked("upside") ? "lock" : "cold"} testId="input-upside" />
               </FieldRow>
-              <FieldRow label="Downside">
+              <FieldRow label={modelLevelName("downsidePivot")}>
                 <LiveField value={resolve("downside")} onChange={(v) => setOverride("downside", v)} onClear={() => clearOverride("downside")} status={isOverridden("downside") ? "edit" : isLive("downside") ? "live" : isLocked("downside") ? "lock" : "cold"} testId="input-downside" />
               </FieldRow>
-              <FieldRow label="T2 Up">
+              <FieldRow label={modelLevelName("t2Up")}>
                 <LiveField value={resolve("t2up")} onChange={(v) => setOverride("t2up", v)} onClear={() => clearOverride("t2up")} status={isOverridden("t2up") ? "edit" : isLive("t2up") ? "live" : isLocked("t2up") ? "lock" : "cold"} testId="input-t2up" />
               </FieldRow>
-              <FieldRow label="T2 Down">
+              <FieldRow label={modelLevelName("t2Down")}>
                 <LiveField value={resolve("t2down")} onChange={(v) => setOverride("t2down", v)} onClear={() => clearOverride("t2down")} status={isOverridden("t2down") ? "edit" : isLive("t2down") ? "live" : isLocked("t2down") ? "lock" : "cold"} testId="input-t2down" />
               </FieldRow>
-              <FieldRow label="MOPEX">
+              <FieldRow label={modelLevelName("mopexMaxPain")}>
                 <LiveField value={resolve("mopex")} onChange={(v) => setOverride("mopex", v)} onClear={() => clearOverride("mopex")} status={isOverridden("mopex") ? "edit" : isLive("mopex") ? "live" : isLocked("mopex") ? "lock" : "cold"} testId="input-mopex" />
               </FieldRow>
-              <FieldRow label="VANNA">
+              <p className="pt-1 text-[11px] text-muted-foreground" data-testid="eod-typed-note">Typed in by you; the desk does not fill these.</p>
+              <FieldRow label={modelLevelName("vannaFlip")}>
                 <LiveField value={resolve("vanna")} onChange={(v) => setOverride("vanna", v)} onClear={() => clearOverride("vanna")} status={isOverridden("vanna") ? "edit" : isLive("vanna") ? "live" : isLocked("vanna") ? "lock" : "cold"} testId="input-vanna" />
               </FieldRow>
-              <FieldRow label="ZOMMA">
+              <FieldRow label={modelLevelName("zommaBridge")}>
                 <LiveField value={resolve("zomma")} onChange={(v) => setOverride("zomma", v)} onClear={() => clearOverride("zomma")} status={isOverridden("zomma") ? "edit" : isLive("zomma") ? "live" : isLocked("zomma") ? "lock" : "cold"} testId="input-zomma" />
               </FieldRow>
-              <FieldRow label="CHARM">
+              <FieldRow label={modelLevelName("charmTarget")}>
                 <LiveField value={resolve("charm")} onChange={(v) => setOverride("charm", v)} onClear={() => clearOverride("charm")} status={isOverridden("charm") ? "edit" : isLive("charm") ? "live" : isLocked("charm") ? "lock" : "cold"} testId="input-charm" />
               </FieldRow>
-              <FieldRow label="NEG γ">
+              <FieldRow label={modelLevelName("negGammaEntry")}>
                 <LiveField value={resolve("negGamma")} onChange={(v) => setOverride("negGamma", v)} onClear={() => clearOverride("negGamma")} status={isOverridden("negGamma") ? "edit" : isLive("negGamma") ? "live" : isLocked("negGamma") ? "lock" : "cold"} testId="input-neg-gamma" />
               </FieldRow>
-              <FieldRow label="Upper Vomma">
+              <FieldRow label={modelLevelName("upperVomma")}>
                 <LiveField value={resolve("upperVomma")} onChange={(v) => setOverride("upperVomma", v)} onClear={() => clearOverride("upperVomma")} status={isOverridden("upperVomma") ? "edit" : isLive("upperVomma") ? "live" : isLocked("upperVomma") ? "lock" : "cold"} testId="input-upper-vomma" />
               </FieldRow>
-              <FieldRow label="Lower Vomma">
+              <FieldRow label={modelLevelName("lowerVomma")}>
                 <LiveField value={resolve("lowerVomma")} onChange={(v) => setOverride("lowerVomma", v)} onClear={() => clearOverride("lowerVomma")} status={isOverridden("lowerVomma") ? "edit" : isLive("lowerVomma") ? "live" : isLocked("lowerVomma") ? "lock" : "cold"} testId="input-lower-vomma" />
               </FieldRow>
             </div>
@@ -2155,7 +2155,7 @@ function EodPlayMaker() {
                 <p className="text-[11px] text-muted-foreground" data-testid="text-eod-read-at">{result.meta.readLine}</p>
               )}
               {/* The brief keeps its own trade words (its text is graded and copied as written); this line ties them to the boxes. */}
-              <p className="text-[11px] text-muted-foreground" data-testid="eod-words-key">In the brief, "call wall" is the {wallNames.up.toLowerCase()} above, "put wall" the {wallNames.down.toLowerCase()}, "zero gamma" and "gamma flip" the {levelCalcWord("net-zero")}, and "HVL" the {levelCalcWord("model-strongest-pin")}.</p>
+              <p className="text-[11px] text-muted-foreground" data-testid="eod-words-key">In the brief, "call wall" is the {boxSets.up.toLowerCase()} above, "put wall" the {boxSets.down.toLowerCase()}, "zero gamma" and "gamma flip" the {levelCalcWord("net-zero")}, "HVL" the {levelCalcWord("model-strongest-pin")}, "MOPEX" {levelCalcWord("max-pain")}, "UPSIDE T1" and "DOWNSIDE T1" the second levels above and below, and "T2" stretch 2.</p>
               {/* Primary: deterministic brief from dealer-gamma inputs */}
               <ModelOutputPanel
                 label="DETERMINISTIC BRIEF"
@@ -2264,7 +2264,7 @@ const LEGEND_GROUPS: Array<{
     items: [
       { swatch: "bg-purple-500/20 border-purple-500/40", label: "Regime forecast", meaning: "Forward-looking regime transition estimates" },
       { swatch: "bg-cyan-500/20 border-cyan-500/40", label: "News / catalyst", meaning: "Per-event reaction map" },
-      { swatch: "bg-emerald-500/40", label: "Positive γ", meaning: "Dampening — pin to walls" },
+      { swatch: "bg-emerald-500/40", label: "Positive γ", meaning: "Dampening — moves pull back" },
       { swatch: "bg-red-500/40", label: "Negative γ", meaning: "Acceleration — moves extend" },
     ],
   },

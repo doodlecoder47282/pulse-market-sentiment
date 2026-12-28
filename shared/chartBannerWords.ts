@@ -49,6 +49,8 @@ export const CHART_LEVEL_WORDS = {
  */
 export type MaxPainScope = "nearest" | "pooled";
 /** The calculation behind a max pain, by the expiries it counts, and its name: one expiry's is not the pooled one. */
+/** Said on the tap of a 45-day chip whose card also lists SPY's Expiry max pain. */
+export const EXPIRY_PAIN_NOTE = `${levelCalcName("max-pain-expiry")} is not in this set: it counts the nearest expiry alone.`;
 export const maxPainCalc = (scope: MaxPainScope | null | undefined): LevelCalcId => (scope === "nearest" ? "max-pain-expiry" : "max-pain");
 export const maxPainName = (scope: MaxPainScope | null | undefined): string => levelCalcName(maxPainCalc(scope));
 /** Short, for a line on the chart: "nearest expiry" or "0-45 days"; empty when an older server does not say. */

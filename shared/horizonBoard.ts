@@ -21,7 +21,7 @@
 // Every word on a face, in Details, in Copy for AI and on the image comes from here (tests/quant/horizon-board.test.ts).
 
 import { BANNED_WORDS_RE } from "./gamePlanRules";
-import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planLevelSet, planWallNames, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
 import { eventLine, eventShort, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
@@ -459,7 +459,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.slice(0, h === "daily" ? 5 : 6).map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
     notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace === "below floor" ? `below ${planWallNames(b.plan).down.toLowerCase()}` : `above ${planWallNames(b.plan).up.toLowerCase()}`}`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
-    set: L.rows.length ? { set: planLevelSet(b.plan), takenAtMs: b.readAtMs } : null,
+    sets: L.rows.length ? planSetGroups(b.plan) : [],
     odds: L.oddsWhy || !L.rows.some((r) => r.odds != null) ? null : { basis: "option-priced", expiry: L.expiry },
   });
 

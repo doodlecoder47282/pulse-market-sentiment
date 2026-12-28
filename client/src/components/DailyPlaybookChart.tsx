@@ -14,6 +14,7 @@
  */
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 import { asOfToMs } from "@shared/asOfTime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { spreadLabels } from "@shared/labelStack";
@@ -575,7 +576,7 @@ export default function DailyPlaybookChart({ symbol = "SPY" }: Props) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <LevelSetChip set="month45" from="SPY" takenAtMs={asOfToMs(inputs.find((x) => x.key === "callWall")?.asOf ?? null)} testId="playbook-set-chip" />
+        <LevelSetChip set="month45" from="SPY" note={EXPIRY_PAIN_NOTE} takenAtMs={asOfToMs(inputs.find((x) => x.key === "callWall")?.asOf ?? null)} testId="playbook-set-chip" />
         <MagnetLegend magnets={magnets} />
 
         {/* Drift overlay notes */}

@@ -12,7 +12,7 @@ import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { pricingInputsLine } from "@shared/pricingInputs";
-import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainName, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
+import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainName, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote, EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
   /** null when the chain had no positive (negative) strike: the pill is not shown. */
@@ -113,7 +113,7 @@ export default function GammaContextBanner({
       >
         <Zap className="h-3 w-3 text-muted-foreground" />
         <span className="font-semibold uppercase tracking-wider text-muted-foreground">
-          Ceiling and floor
+          Option levels
         </span>
         <span className="text-muted-foreground" data-testid="gamma-banner-unsupported-reason">
           {unsupportedReason
@@ -183,7 +183,7 @@ export default function GammaContextBanner({
       {/* Which set these four levels belong to and when it was taken (owner review 2026-12-20, R-X1, R-C3): every
           expiry within 45 days, the same read the pivot magnets name "45-day". */}
       <div className="flex" data-testid="gamma-banner-set">
-        <LevelSetChip set="month45" takenAtMs={asOfToMs(asOf)} testId="gamma-banner-set-chip" />
+        <LevelSetChip set="month45" note={levels.maxPainScope === "nearest" ? EXPIRY_PAIN_NOTE : null} takenAtMs={asOfToMs(asOf)} testId="gamma-banner-set-chip" />
       </div>
       <div className="flex flex-wrap gap-2">
         <LevelPill

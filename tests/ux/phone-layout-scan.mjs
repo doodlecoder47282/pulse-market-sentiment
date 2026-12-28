@@ -7428,8 +7428,20 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // names the section that holds it too:
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
-// log asks for this list to be emptied. Empty it in the next pull request. Empty now: every part is held to 0.5 px.
-const W8_REWORDED = {};
+// log asks for this list to be emptied. Empty it in the next pull request.
+// This list: feat/one-set-of-levels-x1 (PR #391): the set-and-time chip over the SPY gamma map's levels and over the 0DTE
+// map's, each on its own row. Measured in CI on 2026-12-28 (run 52263584854, both builds). Bounds: about 5 px either way.
+//            390 px   1024 px   1920 px
+//   gamma    +54.5    +55.22    +39.85
+//   odte     +53.13   +56.96    +39.84
+//   map      +53.13   +56.96    +37.72   holds odte
+//   charts   +54.5    +55.22    +39.84   holds gamma
+const W8_REWORDED = {
+  gamma: { why: "R-X1 chip", inside: "charts", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
+  charts: { why: "holds gamma", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
+  odte: { why: "R-X1 chip", inside: "map", by: { 390: [48, 58], 1024: [52, 62], 1920: [35, 45] } },
+  map: { why: "holds odte", by: { 390: [48, 58], 1024: [52, 62], 1920: [33, 43] } },
+};
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
 // Head against the base build. Differences are taken on the measured boxes; each must be under 0.5 px, but, with every

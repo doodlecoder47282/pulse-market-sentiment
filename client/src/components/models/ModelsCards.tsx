@@ -61,6 +61,7 @@ function LeadBody() {
             levelSource={active.levelSource ?? null}
             status={{
               session: data!.session, stale: (data as any).stale === true, chainStale: (active as any).chainStale ?? null,
+              chainAtMs: (active as any).chainAsOfMs ?? null,
               levelsAtMs: openingReadAtMs ?? (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,
               // The 30-second clock that already drives "UPDATED Xm ago": the pill stops saying LIVE when the price goes old.
               nowMs: now,

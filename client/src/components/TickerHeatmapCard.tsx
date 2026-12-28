@@ -20,6 +20,8 @@ import { gammaMapShareCard } from "@shared/shareCard";
 import { fullDate } from "@shared/fullDate";
 import ShareImageButtons from "@/components/ShareImageButtons";
 
+const sentenceCase = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
 interface Resp extends HeatIn {
   symbol: string; asOf: number; dataState?: "ok" | "no_iv" | "empty"; reason?: string | null;
   method?: { dealerSignNote?: string; contractsUsed?: number; contractsNoSigma?: number };
@@ -185,7 +187,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <summary className="bc-sum inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">
                 {key && <p data-testid="ticker-heatmap-key-why">{key.why}</p>}
-                <p>Ceiling: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). Floor: the strike at or below the price with the most negative total, counted the same way. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. Turning point: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A ceiling or floor whose strike is not among the rows shown is not marked.</p>
+                <p>{sentenceCase(MAP_LEVEL_WORDS.up)}: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). {sentenceCase(MAP_LEVEL_WORDS.down)}: the strike at or below the price with the most negative total, counted the same way; hedging adds to moves there, the opposite of a floor. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. {sentenceCase(MAP_LEVEL_WORDS.turn)}: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A level whose strike is not among the rows shown is not marked.</p>
                 <p>In the cells, blue: calls outweigh puts at that strike and expiry; amber: puts outweigh calls; darker is larger within its expiry; each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.</p>
                 <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>
                 {d.method?.dealerSignNote && <p>{d.method.dealerSignNote}</p>}

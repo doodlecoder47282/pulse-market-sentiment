@@ -185,7 +185,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
 
       {oiFlag && <span className="inline-block rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">{oiFlag}</span>}
 
-      {data && <div data-testid="killbox-set"><LevelSetChip set="days30" takenAtMs={(data as any).chainAsOfMs ?? data.asOf} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="killbox-set-chip" /></div>}
+      {data && <div data-testid="killbox-set"><LevelSetChip set="days30" takenAtMs={(data as any).chainAsOfMs ?? null} replyAtMs={data.asOf} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="killbox-set-chip" /></div>}
 
       {/* Key levels strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded border border-border bg-card/40 p-2">

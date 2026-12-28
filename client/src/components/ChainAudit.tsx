@@ -510,7 +510,7 @@ export default function ChainAudit() {
 
           {/* Row 2: GEX Decay Ladder */}
           <Section title="GEX Decay Ladder — by DTE Bucket" testId="section-gex-decay" plain={readGexLadder(audit.gexDecay, data.spot, audit.oiState)}>
-            <div className="mb-2" data-testid="gex-decay-set"><LevelSetChip set="columns" takenAtMs={(data as any).chainAsOfMs ?? data.asOf ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="gex-decay-set-chip" /></div>
+            <div className="mb-2" data-testid="gex-decay-set"><LevelSetChip set="columns" takenAtMs={(data as any).chainAsOfMs ?? null} replyAtMs={data.asOf ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="gex-decay-set-chip" /></div>
             <LevelScopeNote panel="chainAudit" />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <GEXBucketCard label="0DTE" bucket={audit.gexDecay.zerodte} testId="gex-bucket-0dte" />

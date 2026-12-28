@@ -1,4 +1,5 @@
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 import { asOfToMs } from "@shared/asOfTime";
 import { levelCalcName } from "@shared/levelPlainName";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -1043,7 +1044,7 @@ export default function Dashboard() {
                   <UnavailablePanel title="Dealer gamma" state="unavailable" reason={sectionReason("gamma")} testId="unavailable-gamma" />
                 ) : (
                 <>
-                  <div className="mb-2" data-testid="dealer-gamma-set"><LevelSetChip set="month45" from="SPY" takenAtMs={asOfToMs(data?.gammaAsOf ?? null)} state={data?.gammaStale ? "stale" : "ok"} testId="dealer-gamma-set-chip" /></div>
+                  <div className="mb-2" data-testid="dealer-gamma-set"><LevelSetChip set="month45" from="SPY" note={EXPIRY_PAIN_NOTE} takenAtMs={asOfToMs(data?.gammaAsOf ?? null)} state={data?.gammaStale ? "stale" : "ok"} testId="dealer-gamma-set-chip" /></div>
                   <div className="mb-3 flex flex-wrap gap-2 text-xs sm:gap-3">
                     {/* TODO(threshold-context): no baseline for Net GEX in the API. To satisfy
                         North Star rule 5 ("$1.2B (vs 30D avg $0.8B, p25 ...)"), GammaStructure

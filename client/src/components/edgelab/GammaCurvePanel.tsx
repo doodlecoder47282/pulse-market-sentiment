@@ -119,7 +119,7 @@ export default function GammaCurvePanel() {
             </Badge>
           </div>
 
-          {data.zeroGamma != null && <div data-testid="gamma-curve-set"><LevelSetChip set="month45" takenAtMs={data.chainAsOfMs ?? data.asOf} testId="gamma-curve-set-chip" /></div>}
+          {data.zeroGamma != null && <div data-testid="gamma-curve-set"><LevelSetChip set="month45" takenAtMs={data.chainAsOfMs ?? null} replyAtMs={data.asOf} testId="gamma-curve-set-chip" /></div>}
 
           {/* asymmetry verdict */}
           <div className="rounded border border-border p-3">

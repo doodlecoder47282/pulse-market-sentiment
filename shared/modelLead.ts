@@ -144,6 +144,8 @@ export interface LeadStatusIn {
   chainStale?: boolean | null;
   /** When the levels were read (epoch ms). */
   levelsAtMs: number | null | undefined;
+  /** When the view's own chain was read: the time of a level the model counted itself. */
+  chainAtMs?: number | null;
   /** When the price in the banner was read (epoch ms), and whether it is the page's live tape or the model's own read. */
   priceAtMs: number | null | undefined;
   priceFrom: "tape" | "model";

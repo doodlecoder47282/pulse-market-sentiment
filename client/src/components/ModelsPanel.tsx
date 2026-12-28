@@ -21,9 +21,9 @@
 
 import DefineLevel from "@/components/DefineLevel";
 import { etClock, etDate } from "@shared/exchangeCalendar";
-import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelMeans, modelLevelTag, modelLevelTagFor, modelOwnWindowWords, modelViewSet, modelWallWord } from "@shared/modelLevelWords";
+import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelMeans, modelLevelTag, modelLevelTagFor, modelOwnWindowWords, modelSetGroups, modelWallWord } from "@shared/modelLevelWords";
 import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
-import LevelSetChip from "@/components/levels/LevelSetChip";
+import LevelSetChips from "@/components/levels/LevelSetChips";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
@@ -544,7 +544,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
   return (
     <div className="w-full border-t border-border/40 bg-black/30 px-3 py-2 font-mono text-[11px] sm:columns-2 sm:gap-6 xl:w-56 xl:flex-shrink-0 xl:columns-1 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:px-2.5" data-testid="models-levels-rail">
       <div className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Levels</div>
-      <LevelSetChip set={modelViewSet(horizon.horizon, horizon.levelSource)} takenAtMs={viewLevelsAtMs(horizon)} nameOnly className="mb-1" testId="models-rail-set-chip" />
+      <div className="mb-1"><LevelSetChips groups={viewSetGroups(horizon)} replyAtMs={horizon.audit.asOf != null ? horizon.audit.asOf * 1000 : null} expiry={horizon.levelSource?.expiry ?? null} nameOnly testId="models-rail-set-chip" /></div>
 
       {/* Upside */}
       <RailDivider label="resistance" />
@@ -1941,8 +1941,8 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
 
 const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-/** When the view's levels were read: the shared map's or the re-read's own time, else the view's chain. */
-export const viewLevelsAtMs = (h: ModelHorizon): number | null => h.levelSource?.readAtMs ?? ((h as any).chainAsOfMs as number | null | undefined) ?? (h.audit.asOf != null ? h.audit.asOf * 1000 : null);
+/** The view's levels by the set each was read from: the Signals map's (or the re-read's) time for its levels, the view's own chain time for its own count. */
+export const viewSetGroups = (h: ModelHorizon) => modelSetGroups(h.horizon, ["callWall", "putWall", "zeroGamma"].filter((k) => h.levels.some((l) => l.kind === k)), h.levelSource, { sharedAtMs: h.levelSource?.readAtMs ?? null, ownAtMs: ((h as any).chainAsOfMs as number | null | undefined) ?? null }, true);
 
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
 /** The level source in a few words with its read time ("Levels: the Signals map of today's expiry, read 3:10 PM ET"). */
@@ -2060,7 +2060,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         )}
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {/* Which set the levels above and below the price belong to, and when it was read (R-X1). */}
-        <div className="px-1" data-testid="models-view-set"><LevelSetChip set={modelViewSet(horizon.horizon, horizon.levelSource)} takenAtMs={viewLevelsAtMs(horizon)} state={(horizon as any).chainLastSession ? "last_session" : (horizon as any).chainStale ? "stale" : "ok"} expiry={horizon.levelSource?.expiry ?? null} testId="models-view-set-chip" /></div>
+        <div className="px-1" data-testid="models-view-set"><LevelSetChips groups={viewSetGroups(horizon)} replyAtMs={horizon.audit.asOf != null ? horizon.audit.asOf * 1000 : null} state={(horizon as any).chainLastSession ? "last_session" : (horizon as any).chainStale ? "stale" : "ok"} expiry={horizon.levelSource?.expiry ?? null} testId="models-view-set-chip" /></div>
         {horizon.levelSource
           ? (
             // Owner review, Sunday, December 20, 2026 (R-X3, R-S2): the method note behind one tap, its set and read time

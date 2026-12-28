@@ -581,7 +581,7 @@ export default function OdteForward() {
             </span>
           </div>
 
-          {showLevels && <div className="mt-2" data-testid="odte-level-set"><LevelSetChip set="session" takenAtMs={data.chainAsOfMs ?? null} state={data.chainStale ? "stale" : "ok"} expiry={data.expiry} testId="odte-level-set-chip" /></div>}
+          {showLevels && <div className="mt-2" data-testid="odte-level-set"><LevelSetChip set="session" takenAtMs={data.chainAsOfMs ?? null} state={data.chainStale ? "stale" : "ok"} expiry={data.expiry} nameOnly testId="odte-level-set-chip" /></div>}
           {showLevels && (
             <div className="mt-2 overflow-x-auto" data-testid="odte-level-map" data-word-budget="data">
               <table className="w-full text-[11px] font-mono lg:w-auto lg:[&_td]:pr-6 lg:[&_th]:pr-6">

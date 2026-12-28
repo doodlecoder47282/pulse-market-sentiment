@@ -772,7 +772,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                     pivots and stacked levels · top {sortedPivots.length}
                   </div>
                   {/* The option levels in this list are the 45-day set, the Chart banner's own (R-X1, R-C6). */}
-                  {sortedPivots.some((l) => /Wall$|Flip$|zeroGamma/.test(l.label)) && <div className="mb-1.5" data-testid="pivot-set"><LevelSetChip set="month45" takenAtMs={asOfToMs((q.data as any)?.alpha?.positioning?.chainAsOfMs ?? (q.data as any)?.alpha?.asOf ?? null)} testId="pivot-set-chip" /></div>}
+                  {sortedPivots.some((l) => /Wall$|Flip$|zeroGamma/.test(l.label)) && <div className="mb-1.5" data-testid="pivot-set"><LevelSetChip set="month45" takenAtMs={asOfToMs((q.data as any)?.alpha?.positioning?.chainAsOfMs ?? null)} replyAtMs={asOfToMs((q.data as any)?.alpha?.asOf ?? null)} testId="pivot-set-chip" /></div>}
                   <div className="space-y-1 3xl:max-w-[640px]">
                     {sortedPivots.map((l, i) => (
                       <div
