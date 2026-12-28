@@ -26,7 +26,7 @@
 //     Lee & Ready (1991), "Inferring Trade Direction from Intraday Data",
 //     J. Finance 46(2), https://doi.org/10.1111/j.1540-6261.1991.tb02683.x
 
-import { isRegularSessionOpen } from "./exchangeCalendar";
+import { etDate, isRegularSessionOpen, sessionOpenMs } from "./exchangeCalendar";
 
 export type OfiDataState = "ok" | "partial" | "unavailable";
 export type OfiMethod = "tick-rule-1m" | "lee-ready-l1" | "hybrid-l1";
@@ -100,6 +100,14 @@ export const OFI_TAIL_BARS = 60;
  * Operating limit (heuristic), shared by the panel and the trade environment.
  */
 export const OFI_MAX_AGE_MS = 5 * 60_000;
+
+/** How long after the open the minute bars may still be missing: the first is complete at 9:31 and published a minute or two later. */
+export const OFI_OPENING_MS = 4 * 60_000;
+/** True in the first minutes of a regular session, when too few minute bars is the normal state and not a failed read. */
+export function ofiJustOpened(nowMs: number): boolean {
+  const open = sessionOpenMs(etDate(nowMs));
+  return open != null && nowMs >= open && nowMs < open + OFI_OPENING_MS;
+}
 
 /** During the session, the tape is stale when its last bar is older than OFI_MAX_AGE_MS (or there is none). Outside the session: not judged (false). */
 export function ofiTapeStale(bars: Array<{ ts: number }>, nowMs: number, sessionOpen: boolean): boolean {

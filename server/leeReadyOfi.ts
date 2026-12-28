@@ -46,6 +46,7 @@ import { getPriceHistory } from "./schwab.js";
 import { signedTickVolumeBars, bulkVolumeClassify, classifyL1Trades, signedVolumeBarsFromTrades, mergeSignedBars } from "./signedVolume";
 import { getActiveStreamStore } from "./streamStore";
 import { etDate, etWallToUtcMs } from "./validationMath";
+import { ofiJustOpened } from "./ofiPayload";
 
 export type OfiBar = {
   ts: number;
@@ -124,6 +125,12 @@ export async function computeOfiTrend(): Promise<OfiTrend> {
   } catch { tradeBars = []; }
   const useTrades = tradeBars.length > 0 && tradeFrom != null;
 
+  // The first minutes of a session: there are no two full minute bars to read yet, which is not a failed read.
+  if (!useTrades && candles.length < 2 && ofiJustOpened(Date.now())) {
+    const trend: OfiTrend = { ...NEUTRAL_TREND, bars: signedTickVolumeBars(candles), dataState: "ok" };
+    cache = { ts: Date.now(), trend };
+    return trend;
+  }
   if (!useTrades && candles.length < 2) {
     cache = { ts: Date.now(), trend: NEUTRAL_TREND };
     return NEUTRAL_TREND;

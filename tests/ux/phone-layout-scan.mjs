@@ -214,6 +214,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
+import { clockBrowser, clockWords } from "../../.github/ci/run-clock.mjs";
 import { chartPicture } from "./chart-picture.mjs";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
@@ -224,8 +225,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2,O").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -256,7 +257,8 @@ const FLOW_SAMPLE = {
   ],
 };
 
-const b = await chromium.launch();
+const b = clockBrowser(await chromium.launch());
+console.log(`run clock: ${clockWords()}`);
 let failed = false;
 // Every page of every part: an exception the page did not catch, and a console error that carries one (the app's error
 // boundary logs what it caught, with the component stack), go to the log with their stacks, once each. And when a
@@ -2323,6 +2325,7 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
       const ok = r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && r.hasDetails >= 1 && r.overflowX <= 0 && stateOk && chartOk && !/\b(buy|sell|take|will)\b/i.test(r.text);
       readRows[`${width}-${state}`] = { ...r, chartText: undefined, fx: r.fx ? { state: r.fx.state, fixture: r.fx.fixture } : null };
       console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${r.words} words (headroom ${CARD_WORD_BUDGET - r.words}), ${r.tokens} tokens, card state ${r.state}${r.mark ? ` mark ${r.mark}` : ""}${want ? ` (want ${want})` : ""}, in charge ${r.inCharge}, chart ceiling ${fmt ?? "n/a"} ${ceiling == null ? "" : chartOk ? "drawn" : "NOT drawn"}, Details open ${r.detailsOpen}, overflowX ${r.overflowX}`);
+      if (!chartOk) console.log(`  the chart names: ${(r.chartText ?? "no chart").slice(0, 700)}`);
       console.log(`  ${r.text.slice(0, 400)}`);
       if (!ok) failed = true;
       if (r.copy) {
@@ -2346,7 +2349,9 @@ const ROOM_CARDS = [["opening", "models-opening-read"], ["plan:daily", "models-g
 const ROOM_OPENING = READ_STATES.filter((s) => s !== "sample"), ROOM_PLAN = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
 const ROOM_PX = 4, ROOM_SHIFT = 0.02;
 async function roomKept(width) {
-  const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  // Each load starts at the run's moment: the kept shapes belong to a part of the day (modelsStandIn.ts phaseOf), and a run
+  // that crossed 9:35 AM between two loads found them set aside (December 28, 2026).
+  const ctx = await b.newContext({ clock: "restart", viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1180 : 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
   let forced = null, gate = Promise.resolve();
   const isCardRead = (u) => /^\/api\/models\/(opening-read|game-plan|plan-scorecard)$/.test(u.pathname);
   // The last read of each card, for a wait that runs out: when it was asked, and how it ended.
@@ -8311,7 +8316,7 @@ for (const width of [390, 1024]) {
 // for this shard only; where it is not installed the line says so (SKIP) and the step's own check fails.
 if (PARTS.has("W9")) {
   let wk = null;
-  try { const pw = await import("playwright"); wk = await pw.webkit.launch(); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
+  try { const pw = await import("playwright"); wk = clockBrowser(await pw.webkit.launch()); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
   if (wk) {
     const width = 390, rows = [];
     for (const [tab, ids] of [["signals", ["flow-tide"]], ["chart", ["chart-price"]], ["heatseeker", ["heat-grid"]], ["models", ["models-view"]]]) {
@@ -10198,5 +10203,55 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
   if (ctx) await ctx.close().catch(() => {});
 }
 if (PARTS.has("R")) writeFileSync(`${OUT}/40-range.json`, JSON.stringify(rangeRows, null, 1));
+
+// ── Part O: the open ───────────────────────────────────────────────────────
+// The main tabs at 390 px with the sample market and the page held at 9:31 AM Eastern on a trading day, a minute into
+// the session (.github/ci/run-clock.mjs), on every run. A card with little to read yet says that: it does not blame the
+// source, does not stay on "loading", draws no broken figure and does not fall over. Screenshots: SCAN_OUT/41-open-*.png.
+const OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "workspace"];
+const OPEN_BROKEN = /\bNaN\b|\bundefined\b|-?\bInfinity\b|Invalid Date|\[object Object\]/;
+const OPEN_BLAME = /could not be fetched|request failed|no answer in \d+ seconds|not connected/i;
+// What a card must say a minute into the session: where to look, and the words.
+const OPEN_SAYS = {
+  regime: [["order flow", '[data-card="order-flow"]', /warming up: [0-4] of 5 minute bars/]],
+  models: [["opening re-read", '[data-testid="models-opening-read"]', /Pre-market map[\s\S]*before 9:35 AM ET/i]],
+  chart: [["Net premium", `[data-testid="${PANEL_IDS.premium}"]`, /none added since their first read|classified \d+% of \$[\d.]+[KMB]? \(n=[\d,]+\)|Not read/]],
+};
+if (PARTS.has("O")) {
+  const { ctx, p } = await open({ width: 390, height: 844 });
+  for (const t of OPEN_TABS) {
+    const label = `at the open ${t} at 390px`;
+    try {
+      await gotoTab(p, t);
+      await p.waitForTimeout(3000);
+      const root = '[role="tabpanel"][data-state="active"]';
+      const busy = () => p.evaluate((q) => Array.from(document.querySelectorAll(`${q} [data-state="loading"]`)).filter((el) => el.getClientRects().length).map((el) => el.getAttribute("data-testid") || el.getAttribute("data-card") || el.tagName.toLowerCase()), root);
+      for (let i = 0; i < 40 && (await busy()).length; i++) await p.waitForTimeout(1000);
+      await p.waitForTimeout(2000);
+      const still = await busy();
+      const says = OPEN_SAYS[t] ?? [];
+      for (const [, sel] of says) await p.locator(sel).first().scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
+      await p.waitForTimeout(1000);
+      const m = await p.evaluate(([q, sels]) => {
+        const el = document.querySelector(q);
+        return { text: el ? String(el.innerText || "").replace(/[ \t]+/g, " ") : "", at: new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), says: sels.map((s) => document.querySelector(s)?.innerText?.replace(/\s+/g, " ").trim() ?? null) };
+      }, [root, says.map((x) => x[1])]);
+      const lines = m.text.split("\n").map((x) => x.trim()).filter(Boolean);
+      const bad = [];
+      for (const [re, what] of [[OPEN_BROKEN, "a broken figure"], [OPEN_BLAME, "a source blamed"]]) { const hit = lines.filter((x) => re.test(x)); if (hit.length) bad.push(`${what}: ${JSON.stringify(hit.slice(0, 4))}`); }
+      if (still.length) bad.push(`still loading after 45 s: ${still.join(", ")}`);
+      const fell = await errorCards(p);
+      if (fell.length) bad.push(`error card: ${fell.join("; ")}`);
+      if (lines.length < 5) bad.push(`almost nothing on the tab (${lines.length} lines)`);
+      if (!/^9:3[1-9] AM$/.test(m.at)) bad.push(`the page's clock reads ${m.at}, not the open`);
+      says.forEach(([name, , re], i) => { if (!re.test(m.says[i] ?? "")) bad.push(`${name} says ${JSON.stringify((m.says[i] ?? "nothing: not on the tab").slice(0, 200))}, want ${re}`); });
+      if (bad.length) failed = true;
+      console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page clock ${m.at} ET, ${lines.length} lines${says.length ? `, ${says.map(([name], i) => `${name}: ${JSON.stringify((m.says[i] ?? "").slice(0, 120))}`).join("; ")}` : ""}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/41-open-${t}.png`, fullPage: true }).catch(() => {});
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+  await closeCtx(ctx);
+}
 await b.close();
 process.exit(failed ? 1 : 0);

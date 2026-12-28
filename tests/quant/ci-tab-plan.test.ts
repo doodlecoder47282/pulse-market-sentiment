@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -249,7 +249,7 @@ test("Part H runs alone on its own shard, the only one whose sample server's clo
   }
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.match(wf, /DEMO_CLOCK: \$\{\{ matrix\.demo_clock \}\}/);
-  assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist\/index\.cjs > "\$DEMO_LOG"/);
+  assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="\$HOLD_FILE" PULSE_ML_AUTOSTART=0 node \$NODE_CLOCK dist\/index\.cjs > "\$DEMO_LOG"/);
   assert.match(wf, /case ",\$SCAN_PARTS," in \*,H,\*\)/);
   assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "\$SCAN_LOG"/);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
   const wf = src(".github/workflows/quant-fixes.yml");
@@ -540,10 +540,10 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
 // been warmed. Its first Models page had no pre-market read yet, so the Opening re-read card was 48 px shorter.
 test("a base-versus-head shard starts both sample servers together and warms both the same way", () => {
   const wf = src(".github/workflows/quant-fixes.yml");
-  const head = wf.indexOf('node dist/index.cjs > "$DEMO_LOG"'), baseStart = wf.indexOf("PORT=5074"), t0 = wf.indexOf("SERVER_T0=$(date +%s)");
+  const head = wf.indexOf('node $NODE_CLOCK dist/index.cjs > "$DEMO_LOG"'), baseStart = wf.indexOf("PORT=5074"), t0 = wf.indexOf("SERVER_T0=$(date +%s)");
   assert.ok(head > 0 && head < baseStart && baseStart < t0, "the base server starts beside the head's, before the shared start time is taken");
   assert.equal(wf.split("PORT=5074").length, 2, "started once");
-  assert.match(wf, /PORT=5074 HOST=127\.0\.0\.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK"/, "on the same clock setting");
+  assert.match(wf, /PORT=5074 HOST=127\.0\.0\.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="\$HOLD_FILE" PULSE_ML_AUTOSTART=0 node \$NODE_CLOCK dist/, "on the same clock setting");
   assert.equal(wf.split('for pth in "${WARM_PATHS[@]}"').length, 3, "one list of routes, read on both servers");
   assert.match(wf, /WARM_PATHS=\([^)]*\/api\/models\/opening-read/);
   assert.match(wf, /curl -s -o \/dev\/null -m 60 "\$BASE_DEMO_URL\$pth"/);

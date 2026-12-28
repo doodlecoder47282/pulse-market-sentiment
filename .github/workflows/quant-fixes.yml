@@ -31,6 +31,10 @@ on:
         description: "With full=false: the commit to diff against (default origin/main; e.g. a stacked branch's parent)"
         type: string
         default: ""
+      clock:
+        description: "The run's moment (.github/ci/run-clock.mjs): open, midday, last-hour, after-close or weekend (default: the run number's turn)"
+        type: string
+        default: ""
 
 # Read-only by default; only the check job, which pushes the report branch, may write.
 permissions:
@@ -80,13 +84,17 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           FULL_INPUT: ${{ inputs.full }}
+          CLOCK_INPUT: ${{ inputs.clock }}
         run: |
           mkdir -p rep
           FULL=1
           if [ "$EVENT" = "push" ] && [[ "$REF" == refs/heads/feat/* ]]; then FULL=0; fi
           if [ "$EVENT" = "workflow_dispatch" ] && [ "$FULL_INPUT" = "false" ]; then FULL=0; fi
           BASE_REF="${PLAN_BASE:-origin/main}"
-          node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --out rep
+          # The run's moment: asked for here, or by "[clock: open]" in the head commit's message (to repeat a run's
+          # moment on a push), else the run number's turn.
+          CLOCK_INPUT="${CLOCK_INPUT:-$(git log -1 --format=%B | sed -nE 's/.*\[clock: ([a-z-]+)\].*/\1/p' | head -1)}"
+          node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --moment "${CLOCK_INPUT:-}" --run-number "$GITHUB_RUN_NUMBER" --out rep
       - name: Production build (head and base)
         shell: bash
         run: |
@@ -407,21 +415,36 @@ jobs:
           # The sample server's clock (server/demoClock.ts): an Eastern time in the session, so the shard measures the
           # in-session load at any hour (Part H). Empty: the real clock.
           DEMO_CLOCK: ${{ matrix.demo_clock }}
+          # The run's one stated clock (.github/ci/run-clock.mjs), and whether this shard's servers are held at it.
+          RUN_MOMENT: ${{ matrix.run_moment }}
+          RUN_HELD: ${{ matrix.run_held }}
         run: |
           set -u
           set -o pipefail   # explicit only: shell: bash already runs with -eo pipefail
           mkdir -p rep/demo
+          # One stated clock for both sample servers, every script below that asks for "now", and every page. Held: the
+          # servers run the 45 minutes before the moment while they are warmed, then stay at it (HOLD_FILE).
+          NODE_CLOCK=""; HOLD_FILE=""
+          if [ -n "$RUN_MOMENT" ]; then
+            node --experimental-transform-types --no-warnings .github/ci/run-clock.mjs --moment "$RUN_MOMENT" --held "$RUN_HELD" > rep/run-clock.env || { echo "FAIL run clock: $RUN_MOMENT could not be set"; exit 1; }
+            set -a; . rep/run-clock.env; set +a
+            NODE_CLOCK="--import $GITHUB_WORKSPACE/.github/ci/run-clock.mjs"
+            if [ "$RUN_HELD" = "1" ]; then HOLD_FILE="$RUNNER_TEMP/run-clock-hold"; rm -f "$HOLD_FILE"; fi
+          fi
+          export NODE_CLOCK
+          node $NODE_CLOCK -e 'import(process.env.GITHUB_WORKSPACE + "/.github/ci/run-clock.mjs").then((c) => console.log(`run clock: ${process.env.DEMO_CLOCK ? "this shard moves its own server to " + process.env.DEMO_CLOCK + " ET" : c.clockWords()}`))'
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
-          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
+          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="$HOLD_FILE" PULSE_ML_AUTOSTART=0 node $NODE_CLOCK dist/index.cjs > "$DEMO_LOG" 2>&1 &
           # The base build (origin/main) starts with it, so the two sample servers a comparison reads are the same age.
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
-            (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
+            (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" RUN_CLOCK_HOLD_FILE="$HOLD_FILE" PULSE_ML_AUTOSTART=0 node $NODE_CLOCK dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
           fi
           SERVER_T0=$(date +%s)
           # The data routes read once on each server before its first page. The opening re-read is among them: its first
           # request starts the server's first read and answers without it.
           WARM_PATHS=(/api/snapshot /api/trade-environment /api/regime /api/gamma-levels /api/models /api/models/opening-read /api/heatseeker /api/iv-rv /api/chain-audit /api/edgelab/briefing "/api/heatmap/thermal?symbol=%24SPX&greek=gex" "/api/odte/map?symbol=%24SPX" /api/flow/preview)
+          HOLD_PATHS=("${WARM_PATHS[@]}" "/api/models/game-plan?view=daily" "/api/models/plan-scorecard?view=daily" /api/models/fractal "/api/models/horizon-board?view=daily" /api/desk/board /api/net-premium)
           # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
           # it (its screenshot step installed 1.48.2 before every later browser step).
           for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
@@ -437,11 +460,11 @@ jobs:
           fail=0
           # The exchange calendar decides when the 0DTE forward's one-day chain window holds no expiry
           # (weekends, holidays, evenings before them, after a half-day close): only then is "unavailable" honest.
-          NO_EXPIRY_EXPECTED=$(node --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noExpiryInOneDayWindow(Date.now()) ? "1" : "0"))')
+          NO_EXPIRY_EXPECTED=$(node $NODE_CLOCK --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noExpiryInOneDayWindow(Date.now()) ? "1" : "0"))')
           export NO_EXPIRY_EXPECTED
           # No trading day 1 to 3 calendar days out (a Friday before a Monday holiday): no 1-3 day expiry exists,
           # so the sample chain has no sweeps and the whale scan correctly finds nothing.
-          NO_NEAR_EXPIRY_EXPECTED=$(node --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noSessionInNextDays(Date.now(), 3) ? "1" : "0"))')
+          NO_NEAR_EXPIRY_EXPECTED=$(node $NODE_CLOCK --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noSessionInNextDays(Date.now(), 3) ? "1" : "0"))')
           export NO_NEAR_EXPIRY_EXPECTED
           echo "no expiry expected 1 to 3 days out: $NO_NEAR_EXPIRY_EXPECTED"
           echo "no expiry expected in the one-day window: $NO_EXPIRY_EXPECTED"
@@ -668,12 +691,13 @@ jobs:
           if [ -n "$DEMO_PARTS" ]; then
           cat > demo-shot.mjs <<'JS'
           import { chromium } from "playwright";
+          import { clockBrowser } from "./.github/ci/run-clock.mjs";
           const base = process.env.DEMO_BASE;
           const PARTS = (process.env.DEMO_PART || "features,glass,edges,bare:390,bare:768,bare:1232").split(",").map((x) => x.trim()).filter(Boolean);
           const want = (x) => PARTS.includes(x);
           for (const x of PARTS) if (!["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"].includes(x)) console.log("FAIL unknown demo part " + x);
           const tabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
-          const b = await chromium.launch();
+          const b = clockBrowser(await chromium.launch());
           async function open(vp) {
             const p = await b.newPage({ viewport: vp });
             const errors = [];
@@ -886,7 +910,7 @@ jobs:
               // Re-read the calendar NOW (the run may have crossed a close since the step began), and require the
               // forward's own "no expiry" answer, so a server error on a no-expiry day still fails.
               const { execSync } = await import("node:child_process");
-              const noExpiryNow = execSync(`node --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noExpiryInOneDayWindow(Date.now()) ? "1" : "0"))'`).toString().trim() === "1";
+              const noExpiryNow = execSync(`node ${process.env.NODE_CLOCK || ""} --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noExpiryInOneDayWindow(Date.now()) ? "1" : "0"))'`).toString().trim() === "1";
               const fr = await fetch(`${base}/api/odte/forward?symbol=%24SPX`).catch(() => null);
               const fj = fr ? await fr.json().catch(() => ({})) : {};
               const noExpiryAnswer = !!fr && fr.status === 503 && (fj.error === "no_expiries" || fj.error === "no_live_expiries");
@@ -1463,7 +1487,7 @@ jobs:
           }
           await b.close();
           JS
-          DEMO_BASE="$B" DEMO_PART="$DEMO_PARTS" node demo-shot.mjs 2>&1 | tee "rep/demo/shot-$SHARD.log"
+          DEMO_BASE="$B" DEMO_PART="$DEMO_PARTS" node $NODE_CLOCK demo-shot.mjs 2>&1 | tee "rep/demo/shot-$SHARD.log"
           grep -q '^FAIL' "rep/demo/shot-$SHARD.log" && fail=1
           for part in $(echo "$DEMO_PARTS" | tr ',' ' '); do
             grep -qx "demo part done: $part" "rep/demo/shot-$SHARD.log" || { echo "FAIL demo part $part did not finish"; fail=1; }
@@ -1504,8 +1528,16 @@ jobs:
           fi
           echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
           ;; esac
-          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 2400 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
+          # A held run: both servers step to the moment together and stay. Every route is read again, twice (some answer the
+          # first time without a part they then read), so what either server holds was read at that same moment.
+          if [ -n "$HOLD_FILE" ]; then
+            sleep 5; touch "$HOLD_FILE"; sleep 1
+            for srv in "$B" $BASE_DEMO_URL "$B" $BASE_DEMO_URL; do for pth in "${HOLD_PATHS[@]}"; do curl -s -o /dev/null -m 60 "$srv$pth" || true; done; done
+            for srv in "$B" $BASE_DEMO_URL; do echo "held server clock: $srv $(curl -s -m 10 "$srv/api/demo/clock")"; done
+          fi
+          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 2400 node $NODE_CLOCK --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
           grep -q '^FAIL' "$SCAN_LOG" && fail=1
+          case ",$SCAN_PARTS," in *,O,*) for t in signals outlook chart models heatseeker tradedesk regime workspace; do grep -q "at the open $t at 390px:" "$SCAN_LOG" || { echo "FAIL at the open $t did not run"; fail=1; }; done ;; esac
           case ",$SCAN_PARTS," in *,A,*) grep -q 'unusual option activity rows at 390px' "$SCAN_LOG" || { echo "FAIL phone layout scan did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,A2,*) grep -qE 'models path chart at 390px(, 3-month view| \(3-month view\))' "$SCAN_LOG" || { echo "FAIL models 3-month chart check did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,A3,*) grep -q 'models nested chart' "$SCAN_LOG" || { echo "FAIL models nested chart (Part A3) did not run"; fail=1; }; grep -q 'models years zoom' "$SCAN_LOG" || { echo "FAIL models years zoom (Part A3) did not run"; fail=1; } ;; esac
