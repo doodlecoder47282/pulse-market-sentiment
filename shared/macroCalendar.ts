@@ -7,7 +7,7 @@
 // below and reports itself unknown after that, so a stale calendar is never
 // mistaken for "no event". Times are America/New_York wall clock.
 
-import { BEA_MONTHLY, CPI_RELEASES, FED_DECISIONS, FED_MEETINGS, JOBS_REPORT } from "./releaseDates";
+import { BEA_MONTHLY, CPI_RELEASES, FED_DECISIONS, FED_MEETINGS, FED_TENTATIVE, JOBS_REPORT } from "./releaseDates";
 
 export interface MacroEvent {
   /** YYYY-MM-DD, ET. */
@@ -31,7 +31,7 @@ export const MACRO_CALENDAR_VALID_THROUGH = "2027-12-31";
  */
 export const MACRO_COVERAGE: Record<MacroEvent["name"], string> = {
   NFP: "all 2026 and 2027 releases",
-  FOMC: "all 2026 and 2027 decision days",
+  FOMC: `all 2026 and 2027 decision days. ${FED_TENTATIVE}`,
   CPI: "November 2026 onward",
   PCE: "October 2026 onward",
 };

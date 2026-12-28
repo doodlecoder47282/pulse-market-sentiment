@@ -359,15 +359,22 @@ const NASDAQ_ONLY: Array<{ re: RegExp; importance: ReleaseClass["importance"] }>
  */
 export function importanceOfEventName(name: string): ReleaseClass["importance"] {
   const n = name.toLowerCase();
-  if (/cleveland|nowcast|expectations/.test(n)) return "LOW";
+  if (NOT_THE_NATIONAL_RELEASE.test(n)) return "LOW";
   const family = familyOfEventName(name);
   if (family) return RELEASE_FAMILIES.find((f) => f.family === family)?.importance ?? "LOW";
   return NASDAQ_ONLY.find((f) => f.re.test(n))?.importance ?? "LOW";
 }
 
+/**
+ * A regional Fed bank's or city's version ("Dallas Fed PCE", "Cleveland CPI"), a nowcast, or a survey of expectations:
+ * not the national release, so it neither takes that release's rank nor merges into it.
+ */
+const NOT_THE_NATIONAL_RELEASE = /\b(atlanta|boston|chicago|cleveland|dallas|kansas city|minneapolis|new york|ny|philadelphia|philly|richmond|san francisco|st\.? louis)\b|nowcast|gdpnow|expectations/;
+
 /** Map a secondary (e.g. Nasdaq) event name to the same family keys. */
 export function familyOfEventName(name: string): string | null {
   const n = name.toLowerCase();
+  if (NOT_THE_NATIONAL_RELEASE.test(n)) return null;
   if (/\bcpi\b|consumer price/.test(n)) return "CPI";
   if (/\bppi\b|producer price/.test(n)) return "PPI";
   // Before the payrolls test: "Nonfarm Productivity" is the productivity release, and the ADP employment

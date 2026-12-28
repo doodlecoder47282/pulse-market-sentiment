@@ -68,6 +68,9 @@ export const FED_MEETINGS: readonly FedMeeting[] = [
   { start: "2028-01-25", end: "2028-01-26", decision: true },
 ];
 
+/** Said in Details wherever the Fed's dates are explained. */
+export const FED_TENTATIVE = "The Fed calls each meeting date tentative until the meeting before it confirms it.";
+
 /** Rate decision days, 2:00 PM ET. */
 export const FED_DECISIONS: PublishedDates = {
   name: "Fed rate decisions",

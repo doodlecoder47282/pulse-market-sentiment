@@ -23,6 +23,7 @@
 // or low. Every word on a card face, in Details, in Copy for AI and on the image comes from here, so one test reads them
 // all (tests/quant/week-board.test.ts): at most 40 words a face, no banned word, every counted rate with its n.
 
+import { FED_TENTATIVE } from "./releaseDates";
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
 import { centralBand, dealerFace, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
@@ -619,6 +620,7 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
       return `${lead} ${d.priced ? `priced range ${px(d.priced.lo)} to ${px(d.priced.hi)} (one standard deviation, ${Math.round(d.priced.sigma)} points)` : `priced range not read (${d.pricedWhy})`}. ${L ? `${L.above}. ${L.chop}${r?.chop?.odds != null && r.chop.expiry ? ` (option-priced, ${fullDate(r.chop.expiry)} expiry)` : ""}. ${L.below}. ${r?.levelsFrom}.` : ""} Call wall ${d.callWall != null ? px(d.callWall) : "n/a"}, put wall ${d.putWall != null ? px(d.putWall) : "n/a"}, max pain ${d.maxPain != null ? px(d.maxPain) : "n/a"}; ${ev}.`;
     }),
     "Events come from the official BLS and BEA calendars, the Federal Reserve's schedule and an exchange calendar; an estimated date says so.",
+    FED_TENTATIVE,
     gap("A path close"), gap("Hold and fail levels"),
   ];
   const clean = (xs: string[]) => xs.filter(Boolean);

@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { addDays, CALENDAR_FIRST_YEAR, CALENDAR_LAST_YEAR, etDate, etWallToEpochMs, isTradingDay } from "../../shared/exchangeCalendar";
 import { BEA_MONTHLY, CPI_RELEASES, FED_DECISIONS, FED_MEETINGS, JOBS_REPORT, lastDate, listsEndedBefore, PPI_RELEASES, RELEASE_LISTS } from "../../shared/releaseDates";
-import { MACRO_CALENDAR_VALID_THROUGH, MACRO_EVENTS, minutesToNextTier1 } from "../../shared/macroCalendar";
+import { MACRO_CALENDAR_VALID_THROUGH, MACRO_COVERAGE, MACRO_EVENTS, minutesToNextTier1 } from "../../shared/macroCalendar";
 import { EQUITY_COVERAGE_FROM, EQUITY_COVERAGE_THROUGH } from "../../shared/equityCalendar";
 import { equityDay, previousSessions, referenceSessions, scheduledSession } from "../../server/equityCalendar";
 import { monthlyExpirationDay, vixExpirationDay } from "../../shared/opexDay";
@@ -75,6 +75,7 @@ test("each list names its official page and read date, ascends, and holds weekda
   // Twelve 2027 releases of each monthly report; seven Fed decisions (the October meeting has none).
   for (const l of [JOBS_REPORT, CPI_RELEASES, PPI_RELEASES, BEA_MONTHLY]) assert.equal(l.dates.filter((d) => d.startsWith("2027")).length, 12, l.name);
   assert.deepEqual(FED_DECISIONS.dates.filter((d) => d.startsWith("2027")), ["2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"]);
+  assert.match(MACRO_COVERAGE.FOMC, /tentative until the meeting before it/);
   for (const m of FED_MEETINGS) assert.equal(addDays(m.start, 1), m.end);
 });
 
@@ -184,7 +185,8 @@ test("V28: a Nasdaq release is ranked by its type, whatever number (or none) Nas
     ["CPI (MoM)", "HIGH"], ["Core CPI (YoY)", "HIGH"], ["Nonfarm Payrolls", "HIGH"], ["Unemployment Rate", "HIGH"], ["GDP (QoQ)", "HIGH"],
     ["Core PCE Price Index (MoM)", "HIGH"], ["Fed Interest Rate Decision", "HIGH"], ["FOMC Meeting Minutes", "MED"], ["PPI (MoM)", "MED"],
     ["ADP Nonfarm Employment Change", "MED"], ["ISM Manufacturing PMI", "MED"], ["Initial Jobless Claims", "MED"], ["Retail Sales (MoM)", "MED"],
-    ["Michigan Consumer Sentiment", "MED"], ["Nonfarm Productivity (QoQ)", "LOW"], ["Cleveland CPI (MoM)", "LOW"],
+    ["Michigan Consumer Sentiment", "MED"], ["Nonfarm Productivity (QoQ)", "LOW"], ["Cleveland CPI (MoM)", "LOW"], ["Dallas Fed PCE", "LOW"],
+    ["Atlanta Fed GDPNow", "LOW"], ["St. Louis Fed CPI", "LOW"], ["New York Fed PCE Nowcast", "LOW"],
     ["NY Fed 1-Year Consumer Inflation Expectations", "LOW"], ["3-Month Bill Auction", "LOW"],
   ];
   for (const [name, imp] of want) {
@@ -194,6 +196,7 @@ test("V28: a Nasdaq release is ranked by its type, whatever number (or none) Nas
       assert.equal(nasdaqChips([row(name, impact)])[0].importance, imp, `${name} on the week band`);
     }
   }
+  for (const n of ["Dallas Fed PCE", "Cleveland CPI (MoM)"]) assert.equal(nasdaqChips([row(n)])[0].family, null, `${n} is not merged into the national release`);
   assert.match(nasdaqChips([row("CPI (MoM)")])[0].note!, /set by Batcave/);
   assert.match(readFileSync(path.resolve(import.meta.dirname, "../../client/src/components/NewsPanel.tsx"), "utf8"), /Batcave&apos;s own ranking, by release type/);
 });
