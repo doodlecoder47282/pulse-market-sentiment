@@ -118,7 +118,7 @@ export function tickerRead(i: TickerReadInput): TickerRead {
   const lines: TickerRead["lines"] = [];
   const r = i.range;
   if (r && i.when && r.q10 != null && r.q90 != null) {
-    lines.push({ key: "range", text: `Options price ${i.symbol} to finish ${i.when} between ${p(r.q10)} and ${p(r.q90)} (the middle 80% of the pricing)${r.q25 != null && r.q75 != null ? `, most tightly ${p(r.q25)} to ${p(r.q75)} (the middle half)` : ""}.` });
+    lines.push({ key: "range", text: `Options price ${i.symbol} to finish ${i.when} between ${p(r.q10)} and ${p(r.q90)} 8 times in 10${r.q25 != null && r.q75 != null ? `, and between ${p(r.q25)} and ${p(r.q75)} half the time` : ""}.` });
   }
   const tp = i.turningPoint;
   if (tp != null && Number.isFinite(tp) && tp > 0) {

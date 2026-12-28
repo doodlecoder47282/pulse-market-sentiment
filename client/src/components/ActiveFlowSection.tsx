@@ -20,8 +20,8 @@ import {
   ageText, alertLine, closedText, compactUsd, darkBasisLine, darkStateChip, detailLines, headerLine, leftCell, levelDays, markCell,
   oiCell, pnlCell, price2, ruleLine, sideText,
   darkStateText, weeklyChip, whaleLine, whaleStateLine, whalesCardChips, whenText, DARK_AI_TITLE, DARK_FACE_NOTE, DARK_LEVELS, DARK_WINDOW_DAYS,
-  FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE,
-  type ActiveFlowResponse, type AlertRow, type OptType, type WhaleRow,
+  FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE, spikesLine, DARK_YEAR_NOT_READ,
+  type DarkDaily, type ActiveFlowResponse, type AlertRow, type OptType, type WhaleRow,
 } from "@shared/activeFlow";
 import { structureLine, structuresStateLine, STRUCTURE_RULES } from "@shared/structures";
 import { largestKeys, repeatCounts, repeatTag } from "@shared/flowRead";
@@ -56,6 +56,40 @@ function Title({ children, tone = "plain", testId }: { children: ReactNode; tone
     <h3 className={`bc-poster text-[1.35rem] sm:text-[1.6rem] ${tone === "amber" ? "text-amber-700 dark:text-amber-400" : "text-foreground"}`} data-testid={testId}>
       {children}
     </h3>
+  );
+}
+
+/**
+ * Off-exchange volume by day over the window, the days that stand out in amber (owner review, Dec 20, 2026, R-C9), and
+ * a one-year switch that says plainly why a year is not read. Bars are data; the words are one short line.
+ */
+function DarkByDay({ daily }: { daily: DarkDaily[] }) {
+  const [view, setView] = useState<"30 days" | "1 year">("30 days");
+  const max = daily.reduce((m, d) => Math.max(m, d.offExVolume), 0);
+  return (
+    <div className="space-y-1.5" data-testid="flow-dark-byday" data-view={view}>
+      <div className="flex items-center justify-end gap-2">
+        <div className="flex overflow-hidden rounded-md border border-border/50" role="group" aria-label="Off-exchange volume by day: window" data-bc-image-controls="">
+          {(["30 days", "1 year"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`flow-dark-view-${v === "1 year" ? "year" : "month"}`}
+              className={`min-h-[44px] whitespace-nowrap px-2.5 text-[12px] font-semibold lg:min-h-[28px] ${view === v ? "bg-foreground/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`}><span data-word-budget="data">{v}</span></button>
+          ))}
+        </div>
+      </div>
+      {view === "1 year" ? (
+        <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-dark-year">{DARK_YEAR_NOT_READ} <span className="text-muted-foreground">Why is in Details.</span></p>
+      ) : (
+        <>
+          <div className="flex h-10 items-end gap-px rounded-md bg-background/40 px-1 pt-1" role="img" aria-label={spikesLine(daily)} data-word-budget="data" data-testid="flow-dark-bars">
+            {daily.map((d) => (
+              <div key={d.day} title={`${fullDate(d.day)}: ${d.offExVolume.toLocaleString("en-US")} shares${d.multiple != null ? `, ${d.multiple.toFixed(1)}x usual` : ""}`} data-spike={d.spike ? "1" : undefined}
+                className={`min-w-0 flex-1 rounded-t-sm ${d.spike ? "bg-amber-400/90" : "bg-[rgb(var(--bc-call)/0.45)]"}`} style={{ height: `${max > 0 ? Math.max(6, (d.offExVolume / max) * 100) : 0}%` }} />
+            ))}
+          </div>
+          <p className="text-[12px] leading-snug text-muted-foreground tabular-nums" data-testid="flow-dark-spikes">{spikesLine(daily)}</p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -430,6 +464,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
                   </div>
                 ))}
               </div>
+              {d.daily && d.daily.length > 1 && <DarkByDay daily={d.daily} />}
             </>
           ) : (
             <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-dark-state-text">{darkStateText(r)}</p>

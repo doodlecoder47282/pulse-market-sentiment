@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
-import { tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
+import { keyLevel, tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
 import { gammaMapShareCard } from "@shared/shareCard";
 import { fullDate } from "@shared/fullDate";
 import ShareImageButtons from "@/components/ShareImageButtons";
@@ -38,10 +38,18 @@ export const expiryLabel = (label: string) => fullDate(label);
  *  terminal's one call/put pair (--bc-call, --bc-put), in their darker shades (blue-600, amber-600) so the light text
  *  keeps its contrast on the deepest cell. Depth by size within the column; alpha stays at or under 0.5. */
 function cellStyle(v: number | null, colMax: number): CSSProperties {
-  if (v == null || v === 0 || !(colMax > 0)) return {};
+  if (v == null || v === 0 || !(colMax > 0)) return { borderRadius: 5 };
   const a = Math.min(1, Math.abs(v) / colMax);
   const alpha = 0.12 + 0.38 * Math.sqrt(a);
-  return { backgroundColor: v > 0 ? `rgba(37,99,235,${alpha.toFixed(2)})` : `rgba(217,119,6,${alpha.toFixed(2)})` };
+  const rgb = v > 0 ? "37,99,235" : "217,119,6";
+  // Glass tiles (owner review, Dec 20, 2026, R-C17): the same fills as before, so the text keeps its contrast, with a
+  // soft light from the top, a hairline rim in the cell's own colour and a top highlight, like the app's glass cards.
+  return {
+    backgroundColor: v > 0 ? `rgba(37,99,235,${alpha.toFixed(2)})` : `rgba(217,119,6,${alpha.toFixed(2)})`,
+    backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 60%)",
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(${rgb},${(0.18 + 0.3 * a).toFixed(2)})`,
+    borderRadius: 5,
+  };
 }
 
 /** `symbol`: when given, the card shows that ticker and has no picker of its own (client/src/components/TickerDesk.tsx owns it). */
@@ -65,6 +73,8 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
     retry: false,
   });
   const view = useMemo(() => (d && Array.isArray(d.cells) ? tickerHeatView(d) : null), [d]);
+  // The one level that matters most now, by a stated rule (shared/tickerHeatmap.ts keyLevel).
+  const key = useMemo(() => (d?.levels && d.spot && view ? keyLevel({ spot: d.spot, levels: d.levels, largestStrike: view.largest?.strike ?? null }) : null), [d, view]);
   // Open the grid on the price row (seen live 2026-12-01: 36 rows are 961 px in a 564 px box, and it opened
   // at the highest strike with the price at the bottom edge). Once per ticker; never against the reader's scroll.
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -122,8 +132,16 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-3 rounded-sm bg-[rgb(217_119_6/0.6)]" aria-hidden="true" />puts outweigh</span>
               <span>darker is larger · dashed line: price</span>
             </p>
+            {key && (
+              <p className="flex" data-testid="ticker-heatmap-key">
+                <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/10 px-3 py-1 text-[13px] font-semibold text-amber-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-300" aria-hidden="true" />
+                  <span className="min-w-0 tabular-nums">{key.chip}</span>
+                </span>
+              </p>
+            )}
             <div ref={boxRef} className="relative hscroll-contain max-h-[calc(100vh-7rem)] w-fit max-w-full overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
-              <table className="w-auto min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
+              <table className="w-auto min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 2 }}>
                 {/* Under the site header (z-10): at the same level the column heads drew over it when the grid scrolled beneath (seen live 2026-12-06). */}
                 <thead className="sticky top-0 z-[5] bg-card">
                   <tr>
@@ -141,13 +159,13 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                   {view.priceAfterRow === -1 && <PriceRow cols={view.expiries.length} spot={d.spot} />}
                   {view.rows.map((r, i) => (
                     <Fragment key={r.strike}>
-                      <tr data-testid={`ticker-heatmap-row-${r.strike}`}>
-                        <td className={`px-1.5 py-0 leading-tight tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
+                      <tr data-testid={`ticker-heatmap-row-${r.strike}`} data-key-level={key && (view.marks[String(r.strike)] ?? []).includes(key.name) ? key.name : undefined}>
+                        <td className={`px-1.5 py-0 leading-tight tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"} ${key && (view.marks[String(r.strike)] ?? []).includes(key.name) ? "rounded-[5px] !text-amber-200 outline outline-1 outline-amber-400/70" : ""}`}>{px(r.strike)}</td>
                         {r.cells.map((v, ci) => (
                           <td key={ci} className={`px-3 py-0 leading-tight text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
                         ))}
                         <td className="px-1.5 py-0 leading-tight text-left">
-                          {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 whitespace-nowrap rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}><DefineLevel dense label={m} value={String(r.strike)}>{heatMarkShort(m) === m ? m : <><span className="sm:hidden">{heatMarkShort(m)}</span><span className="hidden sm:inline">{m}</span></>}</DefineLevel></span>)}
+                          {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 whitespace-nowrap rounded border px-1 font-sans text-[10px] ${key?.name === m ? "border-amber-400/80 bg-amber-400/15 text-amber-200" : MARK_CLS[m] ?? "border-border text-muted-foreground"}`}><DefineLevel dense label={m} value={String(r.strike)}>{heatMarkShort(m) === m ? m : <><span className="sm:hidden">{heatMarkShort(m)}</span><span className="hidden sm:inline">{m}</span></>}</DefineLevel></span>)}
                         </td>
                       </tr>
                       {i === view.priceAfterRow && <PriceRow cols={view.expiries.length} spot={d.spot} />}
@@ -162,8 +180,9 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               {" "}Read {etDayTimeLabel(d.chain?.asOfMs ?? d.asOf)}. Open interest only; today's trading is not in these figures.
             </p>
             <details className="text-xs text-muted-foreground" data-testid="ticker-heatmap-method">
-              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
+              <summary className="bc-sum inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">
+                {key && <p data-testid="ticker-heatmap-key-why">{key.why}</p>}
                 <p>Ceiling: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). Floor: the strike at or below the price with the most negative total, counted the same way. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. Turning point: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A ceiling or floor whose strike is not among the rows shown is not marked.</p>
                 <p>In the cells, blue: calls outweigh puts at that strike and expiry; amber: puts outweigh calls; darker is larger within its expiry; each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.</p>
                 <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>

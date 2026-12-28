@@ -88,8 +88,9 @@ export function leanScore(newsBias: number, socialBias: number | null, newsHeavy
   return Math.max(-100, Math.min(100, Math.round(raw)));
 }
 
-/** A lean needs this much either way; inside it the read is "no lean". Hand-set, with no record behind it. */
-export const LEAN_LINE = 25;
+/** A lean needs this much either way; inside it the read is "no lean". Hand-set, with no record behind it (shared/leanRead.ts). */
+import { LEAN_LINE } from "../shared/leanRead";
+export { LEAN_LINE };
 
 /** Percent from spot to a level, or null when either is missing (never an invented figure). */
 export function pctTo(level: number | null | undefined, spot: number): number | null {
