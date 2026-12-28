@@ -259,7 +259,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
                 stroke="hsl(var(--primary))"
                 strokeDasharray="3 3"
                 label={{
-                  value: "spot",
+                  value: "price",
                   position: "right",
                   fill: "hsl(var(--primary))",
                   fontSize: 10,
@@ -432,7 +432,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
                   stroke="hsl(var(--primary))"
                   strokeDasharray="3 3"
                   label={{
-                    value: "spot",
+                    value: "price",
                     position: "top",
                     fill: "hsl(var(--primary))",
                     fontSize: 10,
@@ -594,7 +594,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
             </>
           )}
           <div className="ml-auto font-mono text-[11px] text-muted-foreground">
-            Spot{" "}
+            Price{" "}
             <span className="text-foreground">
               {spot != null ? spot.toFixed(2) : "—"}
             </span>

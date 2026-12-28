@@ -1470,12 +1470,12 @@ other Greeks 29, 0DTE 14. Two input boxes (ticker, expiry).
 | # | Fix | Status |
 |---|---|---|
 | H1 | One turning point per named view; the map and the card under it showed different ones for one expiry. | DONE: seen live 2026-11-30 (build 3cba171e). #191 one pricing clock (7,293 on both tabs); #192 the header takes the Signals card's turning point for the card's own expiry (7,292 on both). Other expiries keep the tab's own, labelled |
-| H2 | Shared names (X5); "SPOT" becomes "price" across the whole tab together. | OPEN |
+| H2 | Shared names (X5); "SPOT" becomes "price" across the whole tab together. | BUILT 2026-12-28 (`feat/heat-workspace`), not seen live |
 | H3 | Its expected move agrees with Signals for the same expiry (118 on both for Nov 27 so far, not checked at one moment). | OPEN, check at open |
-| H4 | The level odds table (each level with its distance and touch odds, and a scorecard that beats the base rate) moves up: it is the best record in the terminal. | OPEN |
-| H5 | Pivot bands: seven "ACCEL, FRESH 100" bands ten points apart with one sentence each. Group them. | OPEN |
+| H4 | The level odds table (each level with its distance and touch odds, and a scorecard that beats the base rate) moves up: it is the best record in the terminal. | BUILT 2026-12-28 (`feat/heat-workspace`): the card "Level odds" under the strike map, each level with its record and n; not seen live |
+| H5 | Pivot bands: seven "ACCEL, FRESH 100" bands ten points apart with one sentence each. Group them. | BUILT 2026-12-28 (`feat/heat-workspace`): one line a run (`shared/bandGroups.ts`); not seen live |
 | H6 | 3D view: keep only if it reads at a glance. | DONE: the map already opens on the grid; the 3D surface is one of three view buttons, never the default |
-| H7 | Full map visible (owner). | OPEN |
+| H7 | Full map visible (owner). | BUILT 2026-12-28 (`feat/heat-workspace`): 29 px rows, every strike drawn small beside the box, "Whole map" lays every row out, no sideways scroll at 390 px; not seen live |
 | H8 | Greek profile labels stacked in rows. | DONE |
 | H9 | Full live read, plan and scope check. | OPEN |
 

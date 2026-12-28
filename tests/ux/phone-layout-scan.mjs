@@ -991,7 +991,7 @@ if (PARTS.has("C")) try {
     if (!tag && vp.width === 390) {
       // The copied text holds every card on screen, with its Details, and nothing claims the desk called an AI.
       const t = r.copied || "";
-      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
+      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-odds": "## Level odds", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
       const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
       const missing = shownIds.filter((id) => !t.includes(ids[id]));
       const c = r.copy || {};
@@ -6898,7 +6898,7 @@ if (PARTS.has("W10")) writeFileSync(`${OUT}/41-models-horizons.json`, JSON.strin
 //   6. Add to a board: a Heatseeker card onto a Workspace board (a new one, Confluence, Flow), opened there, showing data
 //      for the board's ticker with its one line.
 // SCAN_OUT/37-customize-heatseeker-*.
-const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
+const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
 const W7_MAP = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "heat-profile", "heat-sticky"];
 // The tab's sections in reading order (the base build has no stack).
 const W7_ANCHORS = [
@@ -6907,6 +6907,7 @@ const W7_ANCHORS = [
   ["expiry", '[data-testid="heatseeker-expiry-picker"]'],
   ["header", '[data-testid="heatseeker-header"]'],
   ["grid", '[data-testid="heatseeker-grid-card"]'],
+  ["odds", '[data-testid="level-odds-card"]'],
   ["bands", '[data-testid="quick-details-heat-levels"]'],
   ["live", '[data-testid="quick-details-heat-live"]'],
   ["curves", '[data-testid="quick-details-heat-profiles"]'],
@@ -6975,18 +6976,46 @@ async function w7Open(vp, url, setup = null) {
 // (70% of the window) keeps its height when its rows get shorter, until they no longer fill it. Every other section and
 // the gaps stay strict.
 const w7Notes = [];
-function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
+// A strike row's height (Heatseeker.tsx HEAT_ROW_PX: a 24 px cell, 2 px either side, a 1 px rule), one whose level name is
+// on its own line under the strike (narrow cards), and the most one more row of controls above the grid takes.
+const W7_ROW = 29, W7_ROW_NAMED = 58, W7_GRID_HEAD = 56;
+const w7RowsAreNew = (hRows, bRows) => hRows.length > 0 && bRows.length > 0 && Math.min(...hRows.map((r) => r.h)) < Math.min(...bRows.map((r) => r.h)) - 0.5;
+// A card this tab gained (master list H4, the level odds): while the base build does not draw it, it takes exactly its own
+// height and one stack gap, and every section after it is held as if it were not there. Drawn by both: compared like any.
+const W7_NEW = new Set(["odds"]);
+function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
   const diffs = [];
   let max = 0;
   let gridDelta = 0, chipDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
+  let added = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
   for (const [k] of W7_ANCHORS) {
     const x = h[k], y = bs[k];
+    if (x && !y && W7_NEW.has(k) && ph) {
+      const grid = h.grid;
+      if (grid) { note(k, "left", grid.left, x.left); note(k, "width", grid.width, x.width); }
+      const gap = x.top - (ph.top + ph.height);
+      added = { gap, height: x.height };
+      w7Notes.push(`${k}: a new card, ${f(x.height)} px tall, ${f(gap)} px under the one before it`);
+      ph = x;
+      continue;
+    }
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    if (k === "grid") {
+    if (k === "grid" && w7RowsAreNew(hRows, bRows)) {
+      // The shorter rows (feat/heat-workspace), against a base build with the tall ones. Every row is held to its own
+      // height, not to the base's: W7_ROW, or a named row on a narrow card with its name on a line of its own. The card
+      // may differ by its scroll box as shown and by what stands above it (one more row of controls, W7_GRID_HEAD), and
+      // by nothing else. Once both builds have the short rows this branch is never entered and the strict one below holds.
+      for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
+      const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
+      if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
+      if (head < -0.5 || head > W7_GRID_HEAD + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${W7_GRID_HEAD} meant)`);
+      gridDelta = x.height - y.height;
+      w7Notes.push(`grid: rows ${W7_ROW} px (${bRows[0]?.h} before), ${hRows.length} strikes (${bRows.length} before); its box ${f(box)} px and its controls ${f(head)} px different`);
+    } else if (k === "grid") {
       // Row by row: what the chip rows may take off, and any row that differs without leave.
       let allowed = 0;
       const byStrike = new Map(bRows.map((r) => [r.strike, r]));
@@ -7010,11 +7039,13 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null) {
       else note(k, "height", y.height, x.height);
     }
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    // The new card's own gap is the stack's, the one the section after it has in both builds.
+    if (added && !added.checked) { added.checked = true; if (pb) note("odds", "gap to the section before", y.top - (pb.top + pb.height), added.gap); }
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - spanB)) : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - chipDelta - (added ? added.gap + added.height : 0) - spanB)) : null;
   if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
@@ -7077,7 +7108,7 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
     w7Notes.length = 0;
-    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes, now.heatRows, before.heatRows, before.gridBox, now.gridBox) : { diffs: [], max: null, span: null, shift: null };
     for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     if (cmp.diffs.length) cmpDiagPrint(`W7 heatseeker at ${width}px`, cmpDiagStore.get(`w7-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
@@ -7454,18 +7485,8 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
 // log asks for this list to be emptied. Empty it in the next pull request.
-// This list: feat/one-set-of-levels-x1 (PR #391): the set-and-time chip over the SPY gamma map's levels and over the 0DTE
-// map's, each on its own row. Measured in CI on 2026-12-28 (run 52263584854, both builds). Bounds: about 5 px either way.
-//            390 px   1024 px   1920 px
-//   gamma    +54.5    +55.22    +39.85
-//   odte     +53.13   +56.96    +39.84
-//   map      +53.13   +56.96    +37.72   holds odte
-//   charts   +54.5    +55.22    +39.84   holds gamma
+// Empty: #391's set chips are on main, so both builds draw them.
 const W8_REWORDED = {
-  gamma: { why: "R-X1 chip", inside: "charts", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  charts: { why: "holds gamma", by: { 390: [49, 60], 1024: [50, 60], 1920: [35, 45] } },
-  odte: { why: "R-X1 chip", inside: "map", by: { 390: [48, 58], 1024: [52, 62], 1920: [35, 45] } },
-  map: { why: "holds odte", by: { 390: [48, 58], 1024: [52, 62], 1920: [33, 43] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);

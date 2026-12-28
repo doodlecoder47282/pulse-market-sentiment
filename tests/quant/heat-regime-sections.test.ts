@@ -10,7 +10,7 @@ test("Heatseeker: the strike map comes first; the path chart and the lower panel
   // The tab is a Customize stack (HMDI-3 part 4): its cards in the order the tab always drew them, the strike map's
   // two cards first and the path to the close last.
   const order = JSON.parse(src("client/src/lib/heatStack.ts").match(/export const HEAT_CARDS = (\[[^\]]+\]) as const;/)![1]);
-  assert.deepEqual(order, ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"], "the strike map is above the path section");
+  assert.deepEqual(order, ["heat-header", "heat-grid", "heat-odds", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"], "the strike map is above the path section");
   const live = src("client/src/components/heatseeker/HeatLiveCards.tsx");
   const path = live.slice(live.indexOf("function ForwardSection("), live.indexOf("export function HeatForwardCard("));
   assert.match(path, /useQuickOpen\("heat-forward", true\)/, "the path section starts closed");
@@ -64,12 +64,21 @@ test("CI opens the path section before it checks the chart at phone width", () =
 
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
-  assert.match(h, /ref=\{gridBoxRef\} className="relative hscroll-contain hscroll-hint max-h-\[70vh\] overflow-y-auto"/);
-  assert.match(h, /className=\{`sticky top-0 z-30 grid \$\{chipRows \? HEAT_COLS_WIDE : HEAT_COLS\}/, "the header row stays in view");
+  assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
+  assert.match(h, /className=\{`bc-heat-row sticky top-0 z-30 grid \$\{chipRows \? HEAT_COLS_WIDE : HEAT_COLS\}/, "the header row stays in view");
   // The Strike column: 150 px only when a level's name sits on a row; the grid fits its card from 768 px (review of #380).
-  assert.match(h, /const HEAT_COLS = "grid-cols-\[150px_repeat\(4,1fr\)_96px\] md:grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
+  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
   assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
-  assert.match(h, /className="min-w-\[700px\] md:min-w-0"/);
+  // Under 640 px of the card's own width: the strike and four figures, nothing scrolling sideways (screens.css; H7, R-W12).
+  assert.doesNotMatch(h, /min-w-\[700px\]/);
+  const css = src("client/src/screens.css");
+  assert.match(css, /@container \(max-width: 639px\) \{[\s\S]*?\.bc-heat-row, [^{]*\{ grid-template-columns: 52px repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\[data-cols="greeks"\] \.bc-heat-size, [^{]*\[data-cols="size"\] \.bc-heat-greek \{ display: none; \}/);
+  // The map in small beside the box: every strike at once, never through React on a scroll.
+  assert.match(h, /\{!wholeMap && <HeatOverview rows=\{rows\} max=\{maxAbsGex\} price=\{spot\} box=\{gridBoxRef\} \/>\}/);
+  const small = src("client/src/components/heatseeker/HeatOverview.tsx");
+  assert.match(small, /addEventListener\("scroll", ask, \{ passive: true \}\)/);
+  assert.match(small, /const ask = \(\) => \{ if \(!raf\) raf = requestAnimationFrame\(place\); \};/, "one frame at most for any number of scroll events");
   // The level chip on a strike row: a 44 px tap target under 1024 px (no tap exemption), and a tap on it never opens the row.
   const chip = h.slice(h.indexOf("function LevelChip("), h.indexOf("const HEAT_COLS ="));
   assert.doesNotMatch(chip, /data-tap-exempt/);
@@ -84,7 +93,7 @@ test("the two strike grids scroll inside a box that opens on the current price",
   // Layers, bottom to top: the GEX figures (z-10), the rows' pinned Strike cells, the header row, its Strike corner.
   // Scrolled sideways on a phone, the GEX figures had been drawn over the Strike cells (both z-10).
   assert.match(h, /<div className="sticky left-0 z-40 bg-card pr-1">Strike<\/div>/);
-  assert.match(h, /<div className="sticky left-0 z-20 flex items-center gap-1\.5 bg-card pr-1 font-mono text-sm tabular-nums">/);
+  assert.match(h, /<div className="bc-heat-strike sticky left-0 z-20 flex items-center gap-1\.5 bg-card pr-1 font-mono text-sm leading-\[24px\] tabular-nums">/);
   assert.match(h, /<span className=\{`relative z-10 \$\{labelColor\}`\}>/);
   assert.match(h, /box\.querySelector<HTMLElement>\('\[data-spot-row="1"\]'\)/);
   assert.match(h, /centredFor\.current === key\) return;/, "centred once, never against the reader's own scrolling");

@@ -42,7 +42,7 @@ export const TAB_ROOTS = {
   // The ticker box sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
   chart: [C + "ChartPanel", C + "TickerDesk", C + "TickerScanCard"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
-  heatseeker: [C + "Heatseeker", C + "OdteForward"],
+  heatseeker: [C + "Heatseeker", C + "OdteForward", C + "heatseeker/LevelOddsCard"],
   tradedesk: [C + "TradeDesk"],
   regime: [C + "WidgetStack", C + "RegimePanel", C + "CanaryStrip", C + "ThermalHeatmap", C + "OfiHistogram"],
   cosmos: [C + "CosmosPanel"],

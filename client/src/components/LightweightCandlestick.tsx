@@ -505,6 +505,7 @@ export default function LightweightCandlestick({
   onInsiderLabels,
   flowMarkers,
   levelLines,
+  bookLines,
   onOverlayReport,
 }: {
   candles: Candle[];
@@ -523,6 +524,8 @@ export default function LightweightCandlestick({
   flowMarkers?: OverlayMarker[];
   /** Off-exchange levels, each labelled by its source (shared/chartOverlays.ts finraLines, schwabLines). */
   levelLines?: OverlayLine[];
+  /** Named levels from the level book, in this chart's own prices (shared/bookLines.ts; the Workspace's price chart). */
+  bookLines?: ReadonlyArray<{ price: number; title: string; color: string; width: 1 | 2 }>;
   /** The overlay labels the chart had no room for and the levels outside its price range, each time they change. */
   onOverlayReport?: (r: OverlayReport) => void;
 }) {
@@ -796,7 +799,6 @@ export default function LightweightCandlestick({
     const levels: Array<{ price: number; title: string }> = [];
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
-    if (!showGamma || !gamma) return;
     const add = (price: number, color: string, title: string, width = 2) => {
       const line = candleRef.current!.createPriceLine({
         price,
@@ -810,13 +812,16 @@ export default function LightweightCandlestick({
       levels.push({ price, title });
     };
     // A wall can be missing (no positive/negative strike): skip it, never call .toFixed on null.
-    if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `${CHART_LEVEL_WORDS.callWall.label} ${gamma.callWall.toFixed(0)}`);
-    if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `${CHART_LEVEL_WORDS.putWall.label} ${gamma.putWall.toFixed(0)}`);
-    if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `${CHART_LEVEL_WORDS.zeroGamma.label} ${gamma.zeroGamma.toFixed(0)}`);
-    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `${maxPainName(gamma.maxPainScope)} ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
+    if (showGamma && gamma) {
+      if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `${CHART_LEVEL_WORDS.callWall.label} ${gamma.callWall.toFixed(0)}`);
+      if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `${CHART_LEVEL_WORDS.putWall.label} ${gamma.putWall.toFixed(0)}`);
+      if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `${CHART_LEVEL_WORDS.zeroGamma.label} ${gamma.zeroGamma.toFixed(0)}`);
+      if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `${maxPainName(gamma.maxPainScope)} ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
+    }
+    for (const l of bookLines ?? []) add(l.price, l.color, l.title, l.width);
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
-  }, [gamma, showGamma]);
+  }, [gamma, showGamma, bookLines]);
 
   // Whale alert markers and off-exchange levels (OverlayLayer, above). A marker whose candle is not in the data is not drawn.
   useEffect(() => {

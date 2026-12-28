@@ -440,10 +440,9 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
   // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
-  // This branch's: the set chip over the gamma map and the 0DTE map (#391), as CI measured it. Nothing else is let off.
-  const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, { inside?: string; by: Record<string, [number, number]> }>;
-  assert.deepEqual(Object.keys(listed), ["gamma", "charts", "odte", "map"], "only the two cards that gained a chip row, and the sections that hold them");
-  for (const [k, r] of Object.entries(listed)) for (const [w, [lo, hi]] of Object.entries(r.by)) assert.ok(lo > 30 && hi < 65 && hi - lo <= 11, `${k} at ${w}px: a floor and a ceiling about 5 px either side of the measured change`);
+  // Empty again: #391 is on main, so both builds draw its set chips and nothing is let off.
+  const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, unknown>;
+  assert.deepEqual(listed, {}, "no part of the Trade Desk is let off");
   // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const said: string[] = [];

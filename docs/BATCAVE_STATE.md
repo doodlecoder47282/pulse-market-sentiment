@@ -4189,3 +4189,14 @@ exit arithmetic was checked by hand on three coins. Intake proposals and the sou
 to 12. Sample data only: the site was down. After the review: the exit's move to the entry after the first trim is on
 the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
 plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
+
+## 2026-12-28: Heatseeker and Workspace, Build H (`feat/heat-workspace`, not pushed)
+
+Built: H2, H4, H5, H7; the rest of R-W12, R-W15, R-W18 and R-W19. Rules and words: `shared/bandGroups.ts`,
+`shared/heatOverview.ts`, `shared/levelOdds.ts`, `shared/planBoard.ts`, `shared/bookLines.ts`. No level, odds or score
+changed. Tests: `tests/quant/heat-workspace.test.ts`. W8_REWORDED is empty again (#391 is on main).
+
+Not verified: nothing was seen live, and the full app was not built or scanned here (packages cannot be installed in
+this container); CI has not run on it. The picture of the price chart's new lines was not seen.
+
+Next step: push, let CI run Parts C, H, W, W4, W7 and W9, and look at the pictures at 390 and 1440 px.

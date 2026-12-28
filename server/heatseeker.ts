@@ -571,9 +571,9 @@ export function buildHeatseeker(
     const read =
       role === "flip" ? `net dealer gamma changes sign near ${c} (model): hedging dampens on one side, adds to moves on the other` :
       role === "accelerant" ? `short-gamma band at ${c} (model): dealer hedging goes with the move here` :
-      role === "pin" ? `long-gamma concentration ${side === "at" ? "at spot" : "near spot"}, centered ${c} (model)` :
-      role === "exhaust-high" ? `long-gamma concentration above spot, centered ${c} (model)` :
-      `long-gamma concentration below spot, centered ${c} (model)`;
+      role === "pin" ? `long-gamma concentration ${side === "at" ? "at the price" : "near the price"}, centered ${c} (model)` :
+      role === "exhaust-high" ? `long-gamma concentration above the price, centered ${c} (model)` :
+      `long-gamma concentration below the price, centered ${c} (model)`;
 
     rawBands.push({
       center: Math.round(center * 10) / 10,

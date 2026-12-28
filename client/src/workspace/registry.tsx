@@ -114,6 +114,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   // (heatseeker/heatData.tsx). Depth · Skew · Flow, the tracker and the path are the panels they always were off the tab.
   "heat-header": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatHeaderCard"),
   "heat-grid": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatGridCard"),
+  // The level odds read the S&P 500's own 0DTE replies, not the board ticker (heatseeker/LevelOddsCard.tsx).
+  "heat-odds": panel(() => import("@/components/heatseeker/LevelOddsCard")),
   "heat-bands": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatBandsCard"),
   "depth-skew-flow": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatDsfCard"),
   "odte-tracker": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatTrackerCard"),

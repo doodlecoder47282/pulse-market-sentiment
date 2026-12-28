@@ -38,6 +38,8 @@ import { CHART_LEVEL_WORDS } from "../../shared/chartBannerWords";
 import { EXPOSURE_MAP_DTE, keyLevel, MAP_LEVEL_WORDS } from "../../shared/tickerHeatmap";
 import { LEVEL_FACES, faceName } from "../../shared/levelFaces";
 import { LEVEL_SETS, levelCalcName, levelCalcShort, type LevelCalcId, type LevelSetId } from "../../shared/levelPlainName";
+import { planBoard } from "../../shared/planBoard";
+import { bookLines } from "../../shared/bookLines";
 
 const DAY = "2026-10-13";
 const T = etWallToEpochMs(DAY, 11 * 60);
@@ -81,6 +83,7 @@ const NOT_READ: Record<string, string> = {
   "Chart · Pivots and stacked levels, tier": "How many readings share a price, not a level of its own.",
   "Heatseeker · Killbox": "Worked out inside its route (server/routes.ts), which does not load without the database package. It is the only card on the 30-day set.",
   "Trade Desk · Gamma fields when the week view was not read": "The stand-in for a week view that was not read; the numbers are SPY's 45-day read, compared under Gamma map.",
+  "Workspace · 0DTE plan board, off-exchange": "The sample edition has no off-exchange trades; the board lists the book's own numbers (tests/quant/heat-workspace.test.ts).",
   "Workspace · 0DTE Greek map, saved levels": "Kept prices, not read from a chain.",
   "Alerts · Level alerts": "Names only; no number is printed.",
 };
@@ -111,8 +114,7 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   assert.equal(ic.number, lm.pin == null ? "" : lm.pin.toLocaleString("en-US"), "Into the close prints the map's own pin level");
   add("Signals", "Into the close", "$SPX", { "pin-near-price": lm.pin }, lm.pin != null && /^No /.test(ic.headline) === false ? { "pin-near-price": ic.headline } : {});
   add("Trade Desk", "0DTE map", "$SPX", { ...session, "pin-near-price": lm.pin });
-  add("Workspace", "All levels near price", "$SPX", { ...session, "pin-near-price": today.pin });
-  add("Heatseeker", "0DTE Wiener map, level odds", "$SPX", { "strongest-calming": fwd.levels.callWall, "strongest-swing": fwd.levels.putWall, "net-zero": fwd.levels.gammaFlip, "pin-near-price": fwd.levels.pin });
+  for (const card of ["0DTE Wiener map, level odds", "Level odds"]) add("Heatseeker", card, "$SPX", { "strongest-calming": fwd.levels.callWall, "strongest-swing": fwd.levels.putWall, "net-zero": fwd.levels.gammaFlip, "pin-near-price": fwd.levels.pin });
 
   // ── Models: the 0DTE and Week views read the shared map; Month and 3 Months are the model's own count on SPY, converted ──
   const spx = chainOf("$SPX", 45), S = spotOf(spx);
@@ -176,7 +178,7 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   assert.equal(heat.expiry, map.expiry);
   // The route's rule: on an expiry the shared map covers, the header shows the shared turning point.
   const heatFlip = (await sharedTurningPointFor(heat.expiry, async (v) => (v === "today" ? today : week)))?.value ?? heat.totals.zeroGamma;
-  add("Heatseeker", "Map header", one(heat.expiry), { "map-calming-above": heat.totals.callWall, "map-swing-below": heat.totals.putWall, "net-zero": heatFlip });
+  for (const card of ["Map header", "Greek heatmap, strike rows"]) add("Heatseeker", card, one(heat.expiry), { "map-calming-above": heat.totals.callWall, "map-swing-below": heat.totals.putWall, "net-zero": heatFlip });
   const plan = buildGamePlan({
     view: "daily", nowMs: T, modelReason: null, priorClose: null, fractal: { levels: [], notes: [], reason: null }, record: { state: "none", reason: null, turningPoint: null }, timing: null,
     model: { spot: S, asOfMs: T, targetIso: DAY, session: "live", stale: false, chainStale: false, chainLastSession: false, chainAsOfMs: T, vix: 18, pricedMove: null, cdf: null, oddsSource: null, levelsFrom: levelsFromWords(dSrc, null), levelsAtMs: T,
@@ -250,6 +252,14 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
     viewQuarter: { data: { spot: S, chainAsOfMs: T, levels: [["callWall", quarter.callWall], ["putWall", quarter.putWall], ["zeroGamma", quarter.zeroGamma], ["dominantMag", quarter.strongest], ["mopexMaxPain", quarter.maxPain]].map(([kind, price]) => ({ kind: kind as string, price: price as number })) }, reason: null },
     vix: { data: null, reason: "not in this test" },
   });
+  // The plan board's rungs and the S&P 500 chart's lines, from the same book (within 3% of the price, as they draw).
+  const PLAN: Partial<Record<LevelSetId, string>> = { session: "0DTE plan board", week: "0DTE plan board, the week", expiryMap: "0DTE plan board, one expiry and its bands" };
+  const board = planBoard(book), calcOf = (set: LevelSetId, value: number, name: string) => book.sets.find((s) => s.set === set)!.levels.find((l) => l.value === value && l.name === name)!.calc;
+  for (const r of [...board.above, ...board.below]) for (const l of r.levels) add("Workspace", PLAN[l.set]!, l.set === "expiryMap" ? one(heat.expiry) : "$SPX", { [calcOf(l.set, r.value, l.name)]: r.value }, { [calcOf(l.set, r.value, l.name)]: l.name });
+  for (const l of bookLines(book, "$SPX", { bands: true })) for (const x of l.levels) {
+    const calc = calcOf(x.set, l.price, x.name);
+    add("Workspace", x.set === "expiryMap" ? "Price chart, level bands" : "Price chart, S&P 500 lines", x.set === "expiryMap" ? one(heat.expiry) : "$SPX", { [calc]: l.price }, { [calc]: x.name });
+  }
   for (const l of book.sets.find((s) => s.set === "expiryMap")!.levels.filter((x) => x.calc.startsWith("band-")))
     cells.push({ where: "Workspace · Level bands", card: "Workspace · Level bands", symbol: one(heat.expiry), set: "expiryMap", calc: l.calc, name: l.name, value: l.value, from: "" });
   return { cells, book };

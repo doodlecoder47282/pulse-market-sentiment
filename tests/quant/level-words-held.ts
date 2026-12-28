@@ -30,9 +30,9 @@ export const HELD: Readonly<Record<string, Held>> = {
   "client/src/components/EdgeLabPanel.tsx": [SIDES, 1, "535323ca"],
   "client/src/components/ExposurePanel.tsx": [PINNED, 1, "3221cf74"],
   "client/src/components/FlowAlertsPanel.tsx": [STORED, 11, "8664ee98"],
-  "client/src/components/Heatseeker.tsx": [CALMING, 8, "fd0f51bd"],
+  "client/src/components/Heatseeker.tsx": [CALMING, 9, "63d01e09"],
   "client/src/components/JPMCollarPanel.tsx": [OTHER, 1],
-  "client/src/components/Killbox.tsx": [SIDES, 1, "8bf03ec2"],
+  "client/src/components/Killbox.tsx": [SIDES, 1, "1084cdcc"],
   "client/src/components/MLProjectionPanel.tsx": [SIDES, 3, "7864287f"],
   "client/src/components/ModelsPanel.tsx": [CALMING, 9, "16638ab2"],
   "client/src/components/OdteMapCard.tsx": [STORED, 2, "146d6f70"],
@@ -165,5 +165,5 @@ export const HELD: Readonly<Record<string, Held>> = {
   "shared/todayPlan.ts": [CALMING, 2, "abb2e270"],
   "shared/weekBoard.ts": [CALMING, 13, "9543d0d3"],
   "shared/whaleWords.ts": [OTHER, 2],
-  "shared/workspacePanels.ts": [CALMING, 6, "b99a7a47"],
+  "shared/workspacePanels.ts": [CALMING, 5, "6e9786aa"],
 };

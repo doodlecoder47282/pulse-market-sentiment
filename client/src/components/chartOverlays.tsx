@@ -8,7 +8,7 @@
 //   - /api/offexchange/levels (the Schwab sample), the same query the off-exchange card uses.
 // A switched-off overlay makes no request. The toggles are kept in this browser (localStorage, every read and write in
 // try/catch); a browser that refuses storage gets the defaults (all on) each time.
-import { useMemo, useRef, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useActiveFlow } from "./ActiveFlowSection";
@@ -149,7 +149,7 @@ function Swatch({ k, on }: { k: OverlayKey; on: boolean }) {
 /** Short switch names for a narrow board panel, so the three sit on one row (the full name is the switch's title and spoken name). */
 const SHORT_NAMES: Record<OverlayKey, string> = { flow: "Whales", finra: "FINRA", schwab: "Schwab" };
 
-export function OverlayToggles({ ov, testId, compact = null }: { ov: ChartOverlays; testId: string; /** A board panel under 1024 px: short names so the three switches sit on one row and the chart keeps its height; a tablet has room for each one's state too, and a phone still says "not read" (a failed read never looks like a good one). Nothing scrolls sideways: on a very narrow panel they wrap. */ compact?: "phone" | "tablet" | null }) {
+export function OverlayToggles({ ov, testId, compact = null, extra = null }: { /** One more switch, for a chart that has it (the Workspace's level bands). */ extra?: ReactNode;  ov: ChartOverlays; testId: string; /** A board panel under 1024 px: short names so the three switches sit on one row and the chart keeps its height; a tablet has room for each one's state too, and a phone still says "not read" (a failed read never looks like a good one). Nothing scrolls sideways: on a very narrow panel they wrap. */ compact?: "phone" | "tablet" | null }) {
   return (
     <div role="group" aria-label="Chart overlays" className={`flex flex-wrap items-center ${compact === "phone" ? "gap-1" : "gap-1.5"}`} data-testid={testId} data-overlay-legend="1" data-bc-image-controls="">
       {OVERLAY_KEYS.map((k) => {
@@ -168,6 +168,7 @@ export function OverlayToggles({ ov, testId, compact = null }: { ov: ChartOverla
           </button>
         );
       })}
+      {extra}
     </div>
   );
 }
