@@ -4076,6 +4076,19 @@ of the framework. Documentation only.
 - Next step: Wave 1, item 1 of the README's build order (no seeded levels shown as levels: R-W12 with R-W20),
   which waits on nothing.
 
+## 2026-12-27 (evening): one market-state label, the washout check, plain words on Regime (branch feat/one-regime-label)
+
+- Done: the state's rules are in `shared/marketState.ts` only; `/api/regime/headline` serves it and the strip, the
+  folded line, the six market tabs' summary lines, Regime, Trade Desk's regime card and Edge Lab print that one reply.
+  A rule that cannot be checked gives "Not read" with the reason. New state: "Sharp fall this week" (SPY down 5% or
+  more over five completed sessions). The washout check (`shared/washout.ts`) is the first card on Regime, with a count
+  of what followed. Early warnings (the canary) and the hedging map's codes in plain words.
+- Evidence: tests/quant/market-state, washout and one-regime-label (the last draws the real components and compares
+  their labels). No live data, no CI run yet; pictures only from a local stand-in page.
+- Known risks: the lines (5%, 6 of 11 sectors, 5% under the 50-day average) are hand-set. "Not read" shows more often
+  than before, for example when hedging has under three saved reads in 24 hours and the VIX moved over 1%.
+- Next step: push when told, then read the CI pictures at 390 and 1440 px.
+
 ## 2026-12-27, 6:57 PM ET: two rule changes confirmed by the owner in chat
 
 - Asked whether both 2026-12-20 decisions still stand, the owner answered "Yes": buy, sell and watch labels on

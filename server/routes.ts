@@ -41,7 +41,9 @@ import { xEnabled } from "./x";
 import { fetchIntraday, fetchPrevDayOHLC } from "./quotes";
 import { buildPivotBundle } from "./pivots";
 import { buildGammaMap, computeSqueezeIndicator, buildDailyPlaybook } from "./playbook";
-import { buildRegimeSnapshot, type WindowKey } from "./regime";
+import { buildRegimeSnapshot, buildWashoutRead, readSpyWeek, type WindowKey } from "./regime";
+import { hedgeTrendOf, marketState, termOf } from "../shared/marketState";
+import { stripRead } from "../shared/stripRead";
 import { buildSectorWeb } from "./sector-web";
 import { buildWefThemes } from "./wef-themes";
 import { buildMacroSnapshot, type MacroResponse } from "./macro";
@@ -1729,6 +1731,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to build regime snapshot" });
     }
   }));
+
+  // The washout read: sector RSI extremes, SPY against its averages, and what followed earlier ones (shared/washout.ts).
+  app.get("/api/regime/washout", async (_req, res) => {
+    try {
+      res.json(await buildWashoutRead());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "internal", message: e?.message ?? "Washout read failed" });
+    }
+  });
 
   // Reactive sector web — 11 GICS sectors + leader satellites + correlation edges.
   // Serves both the force-graph and the deep heatmap grid below it. 10-min cache.
@@ -3819,7 +3831,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   //   - termSlope = (VIX3M - VIX9D) / VIX  → contango (+) vs backwardation (−)
   //   - netGexShare = current Net GEX / total |GEX|  → dealer regime intensity
   //   - gexTrend24h = slope of last-N GEX snapshots (sign + magnitude)
-  // Classifies into 6 regimes with a one-sentence verdict + color tier.
+  //   - week = SPY over its last five completed sessions
+  // The state comes from the rules in shared/marketState.ts; every tab prints the label of this one reply.
   app.get("/api/regime/headline", async (_req, res) => {
     try {
       const { getOptionChainLadder } = await import("./schwab");
@@ -3840,15 +3853,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         ? ((v.last - v.prev) / v.prev) * 100
         : null;
 
-      // 2) Term-structure slope
-      let termSlope: number | null = null;        // (VIX3M - VIX9D) / VIX
-      let termState: "contango" | "backwardation" | "flat" | "unknown" = "unknown";
-      if (vix && vix > 0 && vix9d != null && vix3m != null) {
-        termSlope = (vix3m - vix9d) / vix;
-        if (termSlope > 0.05) termState = "contango";
-        else if (termSlope < -0.02) termState = "backwardation";
-        else termState = "flat";
-      }
+      // 2) Term-structure slope: (VIX3M - VIX9D) / VIX
+      const term = termOf(vix9d, vix, vix3m);
+      const termSlope = term.slope, termState = term.state;
 
       // 3) Live Net GEX — compute directly from chain (matches /api/killbox/forward)
       let netGex = 0;
@@ -3939,107 +3946,36 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         const byTs = new Map<number, number>();
         for (const p of pts) byTs.set(p.ts, (byTs.get(p.ts) || 0) + p.exposure);
         const series = Array.from(byTs.entries()).sort((a, b) => a[0] - b[0]);
-        if (series.length >= 3) {
-          const first = series[0][1];
-          const last = series[series.length - 1][1];
-          const denom = Math.max(1, Math.abs(first), Math.abs(last));
-          gexTrendPct = (last - first) / denom;
-          if (gexTrendPct > 0.15) gexTrend = "rising";
-          else if (gexTrendPct < -0.15) gexTrend = "falling";
-          else gexTrend = "flat";
-        }
+        const t = hedgeTrendOf(series.map((x) => x[1]));
+        gexTrend = t.state;
+        gexTrendPct = t.change;
       } catch (e: any) {
         console.warn("[regime/headline] gex trend failed:", e?.message);
       }
 
-      // 5) CLASSIFY — six institutional regimes
-      // priority order matters: severe vol expansion overrides pinning, etc.
-      type RegimeKey =
-        | "vol_expansion"
-        | "gamma_squeeze"
-        | "pinning"
-        | "mean_reversion"
-        | "trend_continuation"
-        | "neutral"
-        | "unavailable";
+      // 5) SPY over its last five completed sessions, from the settled daily closes.
+      const week = await readSpyWeek().catch((e: any) => ({ pct: null, through: null, why: `SPY's daily closes could not be read (${String(e?.message ?? e).slice(0, 60)})` }));
 
-      let regime: RegimeKey = "neutral";
-      // "confidence" is the rule tier that matched (how specific the rule was),
-      // not a calibrated probability; the UI labels it "rule tier".
-      let confidence: "high" | "medium" | "low" = "low";
-      let headline = "Neutral — no regime rule matched.";
-      let tier: "bullish" | "bearish" | "neutral" | "warning" = "neutral";
-
-      // Missing VIX change is missing, not 0%: NaN fails every rule that needs it.
-      const vixPct = vixChg ?? NaN;
-      const absShare = Math.abs(gexShare);
-
-      // Volatility expansion — backwardation + VIX up + dealers short gamma
-      if (termState === "backwardation" && vixPct > 3 && gexRegime === "short_gamma") {
-        regime = "vol_expansion";
-        confidence = "high";
-        tier = "warning";
-        headline = `Volatility expansion — VIX backwardation (${vix9d?.toFixed(1)}/${vix?.toFixed(1)}/${vix3m?.toFixed(1)}) + dealers short gamma: dealer hedging adds to moves.`;
-      }
-      // Gamma squeeze — strong long gamma + GEX rising + VIX falling
-      else if (gexRegime === "long_gamma" && absShare > 0.25 && gexTrend === "rising" && vixPct < -1) {
-        regime = "gamma_squeeze";
-        confidence = "high";
-        tier = "bullish";
-        headline = `Gamma squeeze — net GEX rising, dealers deep long gamma (${(gexShare * 100).toFixed(0)}% share), VIX falling: dealer hedging dampens moves.`;
-      }
-      // Pinning — strong long gamma + contango + low VIX move
-      else if (gexRegime === "long_gamma" && absShare > 0.15 && termState === "contango" && Math.abs(vixPct) < 2) {
-        regime = "pinning";
-        confidence = "medium";
-        tier = "neutral";
-        headline = `Pinning mode — dealers long gamma (${(gexShare * 100).toFixed(0)}% share) VIX contango steady: dealer hedging dampens moves.`;
-      }
-      // Mean reversion — short gamma + flat term + VIX cooling
-      else if (gexRegime === "short_gamma" && termState !== "backwardation" && termState !== "unknown" && vixPct < -1) {
-        regime = "mean_reversion";
-        confidence = "medium";
-        tier = "neutral";
-        headline = `Mean reversion — dealers short gamma with VIX cooling: hedging adds to moves while vol is falling.`;
-      }
-      // Trend continuation — short gamma + GEX trending + VIX bid but not panicking
-      else if (gexRegime === "short_gamma" && (gexTrend === "rising" || gexTrend === "falling") && Math.abs(vixPct) > 1) {
-        regime = "trend_continuation";
-        confidence = "medium";
-        tier = vixPct > 0 ? "bearish" : "bullish";
-        headline = `Trend continuation — dealers short gamma with VIX ${vixPct > 0 ? "rising" : "falling"}: dealer hedging adds to moves.`;
-      }
-      // Default neutral with detail
-      else if (gexRegime !== "unknown" && termState !== "unknown") {
-        regime = "neutral";
-        confidence = "low";
-        tier = "neutral";
-        const gexLabel = gexRegime === "long_gamma" ? "long gamma" : "short gamma";
-        const termLabel = termState === "contango" ? "contango" : termState === "backwardation" ? "backwardation" : "flat term";
-        headline = `Neutral — ${gexLabel} (${(gexShare * 100).toFixed(0)}%), VIX ${termLabel}: ${gexRegime === "long_gamma" ? "dealer hedging dampens moves" : "dealer hedging adds to moves"}, mixed inputs.`;
-      }
-      // Inputs missing (e.g. Schwab not answering): say so, never default to a neutral read.
-      else {
-        regime = "unavailable";
-        confidence = "low";
-        tier = "neutral";
-        const missing = [gexRegime === "unknown" ? "dealer gamma" : null, termState === "unknown" ? "VIX term structure" : null].filter(Boolean).join(" and ");
-        headline = `Regime unavailable — ${missing} missing from Schwab; no regime read.`;
-      }
+      // 6) The state: one set of rules for every tab (shared/marketState.ts). Missing inputs are "unavailable" with the
+      // reason, never "neutral".
+      const inputs = {
+        vix9d, vix, vix3m, vvix, vixChangePct: vixChg,
+        termSlope, termState,
+        netGex, totalAbsGex, gexShare, gexRegime,
+        gexTrend, gexTrendPct, week,
+        spot, weightMode,
+      };
+      const state = marketState(inputs);
+      const face = stripRead(state.key, inputs);
 
       res.json({
-        regime,
-        headline,
-        confidence,
-        tier,
+        regime: state.key,
+        label: face.label,
+        headline: face.sentence,
+        missing: state.missing,
+        tier: state.tier,
         asOf: Date.now(),
-        inputs: {
-          vix9d, vix, vix3m, vvix, vixChangePct: vixChg,
-          termSlope, termState,
-          netGex, totalAbsGex, gexShare, gexRegime,
-          gexTrend, gexTrendPct,
-          spot, weightMode,
-        },
+        inputs,
       });
     } catch (e: any) {
       console.error("[regime/headline]", e?.message, e?.stack);
