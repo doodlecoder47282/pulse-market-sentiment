@@ -70,7 +70,7 @@ export function mergeLevels(spot: number, levels: readonly SourcedLevel[], opts?
   return out.sort((a, b) => a.distance - b.distance);
 }
 
-/** "95.00: ceiling (gamma map) + prior-day high 94.80 (chart) · 1.9% above · sources agree · priced 31% to finish above" */
+/** "95.00: calming above (gamma map) + prior-day high 94.80 (chart) · 1.9% above · sources agree · priced 31% to finish above" */
 export function levelLine(l: ReadLevel, spot: number): string {
   const first = l.parts[0];
   const names = l.parts.map((p, i) => `${p.name}${i > 0 && Math.abs(p.price - first.price) > 1e-9 ? ` ${fmt(p.price, spot)}` : ""} (${p.source})`).join(" + ");

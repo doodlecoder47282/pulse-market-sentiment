@@ -4128,6 +4128,23 @@ sections 5.1 and 10).
 - Next step: the owner looks at one Customize tab on the widest monitor to hand and on the iPad, and says which
   cards belong side by side.
 
+## 2026-12-21: the level book (owner review R-X1), first step
+
+Done: docs/LEVEL_SOURCES.md (every level each tab shows, its calculation, set and read time, and a verdict per pair);
+one naming table (shared/levelPlainName.ts LEVEL_CALCS and LEVEL_SETS); the level book (shared/levelBook.ts,
+server/levelBook.ts, GET /api/level-book); one set chip (client/src/components/levels/LevelSetChip.tsx) on the Signals
+Today card, the Chart level banner and the Workspace level bands; the bands card says when it was read and how often
+bands are worked out (R-W13); the Workspace Game plan 0DTE panel lists all levels near the price from the book (R-W15).
+No formula changed; no formula defect was found. Evidence: tests/quant/level-book.test.ts and, on the sample edition
+in CI, tests/ux/level-agreement.mjs. Not verified: anything live (the site is down).
+Review fixes the same day: the route validates its ticker, caps its cache and is rate-limited; the sample-edition
+check reads each tab's own reply; the list is its own Workspace panel on the Confluence board; the chip is a button
+that opens the definition sheet.
+Known risk: twenty-one places still print a name that disagrees with the table; each is a row in shared/levelFaces.ts
+with the exact change, held by the test. Owner decisions open: R-D7 (which calculation is "floor" and "ceiling"),
+R-D8 (band names), and whether "Magnet" stays beside "pin level".
+Next step: after the other wave pull requests merge, close every open row in shared/levelFaces.ts (renames and chips) in this same pull request.
+
 ## 2026-12-28: the Models leftovers and no assumed move (branch feat/models-leftovers, PR #394)
 
 Objective: what #382 left on the Models tab (R-M2, R-M3, R-M5, R-M6, R-M7), and no made-up figure in place of a missing read.
@@ -4144,6 +4161,25 @@ Objective: what #382 left on the Models tab (R-M2, R-M3, R-M5, R-M6, R-M7), and 
 - Known risks: nothing here was read on live Schwab data (the site is down). The sample market has no VIX options. VIX asks
   for 40 strikes on the strength of a worked example; very wide VIX quotes still leave expiries "not read".
 - Next step: read the CI run of PR #394's last push; if green, the owner decides on the merge.
+
+## 2026-12-28: one set of levels on every tab, phase 2 (branch feat/one-set-of-levels-x1, PR #391)
+
+Objective: the same level shows one name and one number on every tab, or the card says why it differs (R-X1 and its rows).
+- Done: the 21 open rows are closed; every printed level name comes from `shared/levelPlainName.ts`. Only the calming
+  calculation is "floor" or "ceiling"; side counts are "call wall" and "put wall"; the close's strike is "Close magnet" on
+  every card ("Magnet" where space is tight), the owner's word. Every card that prints a level's number carries the set-and-time chip.
+- One source: every 12-expiry map asks 45 days (Regime asked 60). Edge Lab's SPY turning point is the Chart banner's.
+  Labelled instead of forced: Models Month and 3 Months, Edge Lab for the S&P 500, Killbox (a 30-day set of its own).
+- Merged in: origin/main with PRs #394, #404, #405, #406 and #407.
+- Evidence: `tests/quant/level-table.test.ts` (one sample chain, every tab side by side), the strict gate in
+  `tests/quant/level-book.test.ts`, and the full quant suite: only the six files that need packages this machine lacks fail.
+- Known risks: nothing here was read on live Schwab data (the site is down). CI was green on 62042e464; the run of the
+  merge with #405 and #406 was not waited for. A ticker with fewer than 12 expiries inside 45 days can show different levels on Regime than before.
+- Owner decisions, each one switch: R-D7 (side counts), R-D1 (plain name or trade term), R-D8 (band names);
+  and R-W12 ("Saved pin" on the Greek map).
+- Weekly record (#405): a saved Today or Week level is named by its own source, a saved game plan's by the plan's
+  (`levelsFrom` in the saved spec); one saved without a source is "level above" or "level below".
+- Next step: read the CI run of the last push; if green, the owner decides on the merge.
 
 2026-12-28: Crypto with nothing to type (feat/crypto-no-typing; Build K, K1 K3 K4 K5; not merged). Each listed coin's
 face is five lines from the rule book (entry, first, trim, exit, record with n), at most 40 words in every state

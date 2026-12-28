@@ -63,7 +63,7 @@ async function draw(replies: Record<string, Reply>): Promise<Record<string, stri
           return { path: a.path, external: true };
         });
         b.onLoad({ filter: /.*/, namespace: "stand" }, (a: any) => ({ contents: stand[a.path], loader: "js", resolveDir: ROOT }));
-        b.onLoad({ filter: /.*/, namespace: "ui" }, () => ({ contents: `${passthrough} export const Card = mk("div"), CardContent = mk("div"), CardHeader = mk("div"), CardTitle = mk("div"), Badge = mk("span"), Button = mk("button"), Skeleton = () => null, Input = () => null;`, loader: "tsx", resolveDir: ROOT }));
+        b.onLoad({ filter: /.*/, namespace: "ui" }, () => ({ contents: `${passthrough} export const Card = mk("div"), CardContent = mk("div"), CardHeader = mk("div"), CardTitle = mk("div"), Badge = mk("span"), Button = mk("button"), Skeleton = () => null, Input = () => null; export const Sheet = () => null, SheetContent = Sheet, SheetTitle = Sheet, SheetDescription = Sheet;`, loader: "tsx", resolveDir: ROOT }));
         b.onLoad({ filter: /.*/, namespace: "quiet" }, () => ({ contents: `module.exports = { __esModule: true, default: (p) => p.children ?? null, useMacroQuery: () => ({ isError: false }), NOT_LIVE_LABEL: {}, apiRequest() {}, useToast: () => ({ toast() {} }) };`, loader: "js", resolveDir: ROOT }));
       } }],
     });

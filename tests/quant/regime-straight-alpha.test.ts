@@ -68,12 +68,13 @@ test("thermal, canary and signed-volume chips: each state its own words", () => 
   assert.equal(thermalPartialChip(undefined), null);
   // The map's own basis (review of #363): the 12 nearest expiries with a live cell, strikes within 15% of spot.
   assert.equal(THERMAL_BASIS_CHIP, "12 nearest expiries");
-  assert.match(THERMAL_BASIS_LINE, /^Basis: call wall and put wall are from the 12 nearest expiries read \(of those within 60 days\), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries\./);
+  assert.match(THERMAL_BASIS_LINE, /^Basis: the calming above and swing below levels are from the 12 nearest expiries read \(of those within 45 days\), strikes within 15% of spot, weighted by open interest; the turning point is repriced from the same 12 expiries\./);
   const th = read("server/thermalHeatmap.ts");
   assert.match(th, /export const THERMAL_MAX_EXPIRIES = 12;/);
   assert.match(th, /export const THERMAL_STRIKE_BAND_PCT = 0\.15;/);
   assert.match(th, /expiryKeys: expiryList\.map\(\(e\) => e\.key\)/, "the flip uses the same expiries");
-  assert.match(read("server/routes.ts"), /const dte = req\.query\.dte \? Math\.max\(1, parseInt\(String\(req\.query\.dte\), 10\) \|\| 60\) : 60;/, "the map's basis is 60 days by default");
+  assert.match(read("server/routes.ts"), /const dte = req\.query\.dte \? Math\.max\(1, parseInt\(String\(req\.query\.dte\), 10\) \|\| EXPOSURE_MAP_DTE\) : EXPOSURE_MAP_DTE;/, "one window for every exposure map");
+  assert.match(read("shared/tickerHeatmap.ts"), /export const EXPOSURE_MAP_DTE = 45;/);
   // marketSession is the regular session (server/canary.ts isRTH): false in pre-market and after-hours too.
   assert.equal(canarySessionChip(false), "outside regular hours");
   assert.equal(thermalSymbolChip("SPY", true), "Showing SPY: no $SPX OI yet");

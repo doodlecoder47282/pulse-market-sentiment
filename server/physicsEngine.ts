@@ -139,7 +139,7 @@ async function readLevels(): Promise<{ levels: LevelsByHorizon; note: string | n
     const levels: LevelsByHorizon = {};
     for (const [h, key] of Object.entries(map)) {
       const hz = m.horizons[key];
-      if (hz?.levels) levels[Number(h)] = (hz.levels as any[]).map((l) => ({ kind: String(l.kind), price: Number(l.price) }));
+      if (hz?.levels) levels[Number(h)] = (hz.levels as any[]).map((l) => ({ kind: String(l.kind), price: Number(l.price), source: hz.levelSource ?? null }));
     }
     return { levels, note: null };
   } catch (e: any) {

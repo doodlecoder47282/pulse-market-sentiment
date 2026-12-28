@@ -14,7 +14,7 @@ import { groupHeadlines } from "@shared/newsGroups";
 import { nextEvents, untilLabel, WEEKS_OPEN } from "@shared/newsCalendar";
 import { alphaDetailLines, alphaMarketText, type AlphaMarket } from "@shared/alphaMarket";
 import { etTime, etTimeLabel } from "@shared/etTime";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -178,6 +178,7 @@ interface CalendarEvent {
   tier?: SourceTier;
   tierLabel?: string;
   timeExact?: boolean;
+  endsAt?: number;
   sourceUrl?: string;
   /** Sample edition: a written fixture row (server/sampleCalendars.ts). */
   sample?: boolean;
@@ -644,7 +645,7 @@ export default function NewsPanel() {
 
   return (
     // The event calendar is first and open (owner's list N3: the most useful part of News).
-    <Tabs defaultValue="calendar" className="w-full" data-testid="news-panel">
+    <Tabs defaultValue="calendar" className="bc-control-floor w-full" data-testid="news-panel">
       <TabsList className="mb-3">
         <TabsTrigger value="calendar" className="gap-1.5" data-testid="news-tab-calendar">
           <CalendarDays className="h-3.5 w-3.5" /> Calendar
@@ -1317,7 +1318,10 @@ function FullCalendar({ events, asOf, state, sources }: { events: CalendarEvent[
     for (const e of events) m.set(e.kind, (m.get(e.kind) ?? 0) + 1);
     return m;
   }, [events]);
-  const next = useMemo(() => nextEvents(events, asOf), [events, asOf]);
+  // By the clock, checked every minute, not by the read time: a kept read must not hold a finished event on the face.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setClock(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  const next = useMemo(() => nextEvents(events, Math.max(asOf, clock / 1000)), [events, asOf, clock]);
 
   const weeks = useMemo(() => {
     const filtered = events.filter((e) => {

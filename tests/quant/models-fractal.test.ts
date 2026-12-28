@@ -632,7 +632,7 @@ test("re-review 2: turn labels and the middle-range label never sit on an arrowh
   assert.match(chart, /const aim2 = fractal \? \[\.\.\.\(move1 \? fitAlways\(move1, 600\) : \[\]\), \.\.\.\(odd \? fitAlways\(odd, 600\) : \[\]\)\]/);
   assert.doesNotMatch(chart, /\]\.filter\(Boolean\)\.join\(" · "\) : null;/, "no one-line change-and-odds join");
   // One name for areas: the turn at an area's edge uses the area's own tag.
-  assert.match(chart, /`\$\{modelLevelTag\(st\.kind\)\} \$\{st\.edge === "low" \? "LOW" : "HIGH"\} EDGE`/);
+  assert.match(chart, /`\$\{modelLevelTag\(st\.kind, levelSource\)\} \$\{st\.edge === "low" \? "LOW" : "HIGH"\} EDGE`/);
   assert.equal(`${modelLevelTag("area:0")} LOW EDGE`, "UNUSUAL-VOLUME AREA LOW EDGE");
   // The scan measures the gutter against the chart block and counts labels on routes, at every width it scans.
   const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");

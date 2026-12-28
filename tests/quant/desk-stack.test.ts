@@ -191,7 +191,7 @@ test("Copy for AI reads: taken from the reply as it is, with states said and no 
   const g = deskFeedAi("desk-gamma", feed, null);
   assert.deepEqual([g.read, g.states, g.details], ["gamma map not read", ["feed partial: Schwab chain not read", "gamma map unavailable"], ["no chain"]]);
   const full = deskFeedAi("desk-gamma", { ...feed, dataState: "ok", quotes: { ...feed.quotes, spy: { price: 724.1 } }, gammaMap: { regime: "negative", zeroGamma: 726, narrative: "Below the flip.", hedgeZones: [{ strike: 720, zone: "put-wall", note: "largest put side" }, { strike: 730, zone: "call-wall", note: "" }] } }, null);
-  assert.equal(full.read, "SPY chain: negative gamma; zero-gamma flip 726.00; price 724.10");
+  assert.equal(full.read, "SPY chain: negative gamma; turning point 726.00; price 724.10");
   // The ladder's rows as the card draws them: the strike and the card's own zone label. A zone's note is not on the
   // card, so it is not copied (review of #379).
   assert.deepEqual(full.details!.slice(-3), ["Strike 730: CALL WALL", "Strike 720: PUT WALL", DESK_ZONE_CODES]);

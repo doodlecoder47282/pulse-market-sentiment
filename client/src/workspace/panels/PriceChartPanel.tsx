@@ -2,6 +2,10 @@
 // size: 5 minutes to one month, owner review Dec 20, 2026, R-W11; the pick is kept on the panel) with the ceiling, floor and turning point drawn when
 // they were computed for this ticker. Candles and levels come from useChartData, the hook the Chart tab reads
 // through, so a chart here and on the Chart tab share one fetch. The Chart tab's own ticker is never changed.
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { CHART_LEVEL_WORDS } from "@shared/chartBannerWords";
+import { asOfToMs } from "@shared/asOfTime";
+import { levelSetChip } from "@shared/levelBook";
 import { useEffect, useMemo, useRef, useState } from "react";
 import LightweightCandlestick, { type OverlayReport } from "@/components/LightweightCandlestick";
 import { OverlayToggles, useChartOverlays } from "@/components/chartOverlays";
@@ -108,7 +112,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
     `${CANDLE_WORDS[view.interval][0].toUpperCase()}${CANDLE_WORDS[view.interval].slice(1)} candles for ${symbol}, ${WINDOW_WORDS[view.tf]}, from Schwab price history${readMs ? `, read ${fullStamp(readMs)}` : ""}.`,
     "Window and candle size: 1D or 5D in 5, 15, 30 or 60-minute candles, or 1M in daily candles (Schwab's intraday bars do not reach back a month). The pick is kept on this panel.",
     WHALE_MARKER_DELAY,
-    gammaSupported ? "Ceiling, floor and turning point come from the same dealer-levels read the Chart tab draws (open interest of the nearest expiries)." : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
+    gammaSupported ? `${CHART_LEVEL_WORDS.callWall.label}, ${CHART_LEVEL_WORDS.putWall.label.toLowerCase()} and ${CHART_LEVEL_WORDS.zeroGamma.label.toLowerCase()} are the Chart tab's own read: ${levelSetChip("month45", asOfToMs(gamma?.asOf ?? null))}.` : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
     chartPriceNote(lastBar, ohlc?.interval ?? view.interval, Date.now()),
     "This panel follows the board ticker unless it is pinned; it never changes the Chart tab's ticker.",
     ...ov.details(symbol, ovReport),
@@ -122,6 +126,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">{symbol}{ohlc?.price != null ? ` ${px(ohlc.price)}` : ""}</span>
         {ohlc?.changePct != null && <span className={`font-mono text-[13px] tabular-nums ${up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground"}`}>{ohlc.changePct >= 0 ? "+" : ""}{ohlc.changePct.toFixed(2)}%</span>}
         {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
+        {gammaSupported && gamma && <LevelSetChip set="month45" takenAtMs={asOfToMs(gamma.asOf ?? null)} nameOnly testId={`ws-chart-set-${instanceId}`} />}
         <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
       <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} /></div>

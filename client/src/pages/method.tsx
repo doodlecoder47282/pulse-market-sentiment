@@ -36,7 +36,7 @@ export default function MethodPage() {
         )}
 
         <H>What the tabs measure</H>
-        <Row k="Today / Signals" v="Spot, the dealer gamma wall above, the gamma flip and the magnet below from the day's option chain; large option prints that lifted the ask or hit the bid; a scan of any ticker: instrument, quote with spread, volume against its 20-session pace, per-name gamma, most active contracts." />
+        <Row k="Today / Signals" v="Spot, the ceiling, the turning point and the floor from the day's option chain; large option prints that lifted the ask or hit the bid; a scan of any ticker: instrument, quote with spread, volume against its 20-session pace, per-name gamma, most active contracts." />
         <Row k="Trade Desk" v="The 0DTE map (dealer gamma per strike, $ per 1% or per point), your own chart levels tagged against it, the setup log and its rule book, releases against the record, and a position sizer that caps size by displayed liquidity." />
         <Row k="Models" v="A composite path projection from option-implied odds. Probabilities shown are risk-neutral and options-implied, labelled as such; they are not the app's forecast." />
         <Row k="Heatseeker / Regime" v="Gamma exposure across strikes and expiries as a heat map and a 3D surface; the regime read (long or short gamma, VIX term, canaries) with the inputs it had and the ones it did not." />

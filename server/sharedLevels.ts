@@ -24,6 +24,14 @@ export interface SharedLevels {
   atSpot: "long" | "short" | "indeterminate";
   /** When the option data behind the map was read (epoch ms). */
   readAtMs: number | null;
+  /** The map's pin: the largest calming strike within 1.5% of the price (the close magnet). The level book reads it. */
+  pin?: number | null;
+  /** The price the map was composed at. */
+  spot?: number | null;
+  /** The chain was re-served after a failed refresh. */
+  stale?: boolean;
+  /** The session is closed: this is the last map of the day. */
+  lastSession?: boolean;
 }
 
 export interface SharedLevelsDeps {
@@ -42,7 +50,7 @@ export async function sharedLevels(symbol: string, view: SharedView, nowMs: numb
   const held = holdWhileUnchanged(`${symbol}|${pick}`, fwd.body, map, nowMs).body;
   if (held.dataState === "no_gex") return null;
   const lm = held.landmarks;
-  return { view, expiry: held.expiry ?? null, ceiling: lm.wallAbove ?? null, floor: lm.magnetBelow ?? null, turningPoint: lm.flip ?? null, atSpot: held.band?.atSpot ?? "indeterminate", readAtMs: held.chainAsOfMs ?? (Date.parse(held.asOf) || null) };
+  return { view, expiry: held.expiry ?? null, ceiling: lm.wallAbove ?? null, floor: lm.magnetBelow ?? null, turningPoint: lm.flip ?? null, atSpot: held.band?.atSpot ?? "indeterminate", readAtMs: held.chainAsOfMs ?? (Date.parse(held.asOf) || null), pin: lm.pin ?? null, spot: Number.isFinite(held.spot) ? held.spot : null, stale: held.dataState === "stale", lastSession: held.dataState === "stale_session" };
 }
 
 /** Which of the three a model took from the shared map, for the line under the Models header. */
@@ -61,6 +69,18 @@ export function levelSourceOf(s: SharedLevels): LevelSource {
   (s.floor != null ? shared : own).push("floor");
   (s.turningPoint != null ? shared : own).push("turning point");
   return { view: s.view, expiry: s.expiry, shared, own, readAtMs: s.readAtMs };
+}
+
+/**
+ * The model's own count: the strike at or above the price with the most call-side exposure, and the one at or below it
+ * with the most put-side exposure, among the strikes in the band. It is the "Call wall" and "Put wall" of the Month and
+ * 3 Months views, and stands in on the other two when the shared map names none.
+ */
+export function ownWallPick<T extends { strike: number; callGex: number; putGex: number }>(band: readonly T[], spot: number): { call: T | undefined; put: T | undefined } {
+  return {
+    call: band.filter((b) => b.strike >= spot).sort((a, b) => b.callGex - a.callGex)[0],
+    put: band.filter((b) => b.strike <= spot).sort((a, b) => b.putGex - a.putGex)[0],
+  };
 }
 
 /**

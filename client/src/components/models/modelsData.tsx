@@ -21,6 +21,7 @@ import { livePoll } from "@/lib/pollInterval";
 import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
 import type { ScorecardView } from "@shared/planScorecard";
 import { modelLead } from "@shared/modelLead";
+import { modelLevelIsShared } from "@shared/modelLevelWords";
 import { paceOrRetry, readModelsCard } from "@/components/models/modelsReads";
 import { useGamePlanQuery } from "@/components/models/useGamePlan";
 import type { Horizon, ModelsResponse } from "@/components/ModelsPanel";
@@ -176,14 +177,16 @@ function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
   const premarketLevels = useMemo(() => {
     if (!served || !openingShown) return null;
     const p = (k: string) => served.levels.find((l) => l.kind === k)?.price ?? null;
-    return { ceiling: p("callWall"), floor: p("putWall"), turningPoint: p("zeroGamma"), magnet: null };
+    // A stand-in count is a call wall or a put wall, not the map's ceiling or floor: the re-read card leaves it out.
+    const shared = (k: string) => (modelLevelIsShared(k, served.levelSource) ? p(k) : null);
+    return { ceiling: shared("callWall"), floor: shared("putWall"), turningPoint: p("zeroGamma"), magnet: null };
   }, [served, openingShown]);
 
   // The lead banner: the level nearest the freshest price on the page, and the next one on the other side.
   // The same answer picks the level that glows on the chart.
   const tape = useIntradayTape(symbol, !!active && tapeShown(horizon, symbol) && need("models-lead", "models-view"));
   const livePrice = active ? freshestPrice(active.spot, active.audit.asOf * 1000, tapeShown(horizon, symbol) ? tape.data : null) : null;
-  const lead = useMemo(() => modelLead(livePrice?.price ?? null, active?.levels ?? []), [livePrice?.price, active?.levels]);
+  const lead = useMemo(() => modelLead(livePrice?.price ?? null, active?.levels ?? [], { source: active?.levelSource ?? null }), [livePrice?.price, active?.levels, active?.levelSource]);
 
   return {
     symbol, setSymbol, horizon, setHorizon, years, setYears, experimental,

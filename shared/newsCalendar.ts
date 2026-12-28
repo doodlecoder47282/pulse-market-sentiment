@@ -3,7 +3,7 @@
 import { etDate } from "./exchangeCalendar";
 import { CARD_WORD_BUDGET, wordCount } from "./aiContext";
 
-export interface CalendarRowIn { id: string; title: string; when: number; whenLabel: string; importance: "HIGH" | "MED" | "LOW"; /** False when the source gives the day but not the clock time: `when` is then only a place in the order. */ timeExact?: boolean }
+export interface CalendarRowIn { id: string; title: string; when: number; whenLabel: string; importance: "HIGH" | "MED" | "LOW"; /** False when the source gives the day but not the clock time: `when` is then only a place in the order. */ timeExact?: boolean; endsAt?: number }
 export interface NextEventRow { id: string; title: string; when: string }
 export const NEXT_EVENTS_MAX = 5;
 /** Weeks open when the tab loads; the rest are one tap away. */
@@ -12,18 +12,24 @@ const HEAD_WORDS = 3; // "Next events" and its badge
 
 const cut = (s: string, n: number) => { const w = s.trim().split(/\s+/); return w.length > n ? `${w.slice(0, n).join(" ")}…` : w.join(" "); };
 
-/** An event with a clock time is ahead until it; one without is ahead until its New York day is over. */
-export const stillAhead = (e: { when: number; timeExact?: boolean }, nowSec: number): boolean =>
-  e.timeExact === false ? etDate(e.when * 1000) >= etDate(nowSec * 1000) : e.when >= nowSec;
+/**
+ * When a row is over. `endsAt` is set by the server where the source gives no exact time but the row still ends at a known
+ * one: a Treasury auction at its customary close, earnings "before the open" at the open and "during market hours" at the
+ * close. Otherwise a clock time is its own end, and a day alone is over with its New York day.
+ */
+type Timed = { when: number; timeExact?: boolean; endsAt?: number };
+export const stillAhead = (e: Timed, nowSec: number): boolean =>
+  e.endsAt != null ? e.endsAt > nowSec : e.timeExact === false ? etDate(e.when * 1000) >= etDate(nowSec * 1000) : e.when >= nowSec;
 
-/** "in 3h" for a clock time; "today", "tomorrow" or "in 4d" for a day alone. */
-export function untilLabel(e: { when: number; timeExact?: boolean }, nowSec: number): string {
-  if (e.timeExact === false) {
+/** "in 3h" for a clock time (an auction's customary close too); "today", "tomorrow" or "in 4d" for a day alone. */
+export function untilLabel(e: Timed, nowSec: number): string {
+  if (!stillAhead(e, nowSec)) return "(past)";
+  if (e.timeExact === false && e.endsAt !== e.when) {
     const days = Math.round((Date.parse(etDate(e.when * 1000)) - Date.parse(etDate(nowSec * 1000))) / 86_400_000);
-    return days < 0 ? "(past)" : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days}d`;
+    return days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days}d`;
   }
   const s = Math.floor(e.when - nowSec);
-  return s < 0 ? "(past)" : s < 3600 ? `in ${Math.floor(s / 60)}m` : s < 86400 ? `in ${Math.floor(s / 3600)}h` : `in ${Math.floor(s / 86400)}d`;
+  return s < 3600 ? `in ${Math.floor(s / 60)}m` : s < 86400 ? `in ${Math.floor(s / 3600)}h` : `in ${Math.floor(s / 86400)}d`;
 }
 
 /** How far ahead a high-importance release pushes a medium one off the face. */

@@ -10,7 +10,7 @@ import { modelLevelTagFor } from "../shared/modelLevelWords";
 import { levelLabel } from "../shared/levelPlainName";
 import { fullDate } from "../shared/fullDate";
 import { MARK_NAME, type PricedPath } from "../shared/pricedPaths";
-import { PATH_BARS, VIEW_SET, gradeLevelTo, gradePath, levelsToSave, pathToSave, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
+import { PATH_BARS, VIEW_SET, gradeLevelTo, gradePath, levelsToSave, pathToSave, readsShared, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
 import type { LevelOutcome, RangeOutcome, RecordRow } from "../shared/weeklyRecord";
 import type { TrialSession } from "./forecastTrial";
 
@@ -116,6 +116,9 @@ export function createModelsRecord(db: RecordDb) {
     });
   }
 
+  /** Where a saved level was read: the model's own count, the Signals map (Today and Week), or a Month or 3 Months view, which has no such source. */
+  const sourceOf = (l: { view: ModelsView; own: number }) => (l.own ? { own: ["ceiling", "floor"] } : readsShared(l.view) ? { shared: ["ceiling", "floor"], own: [] } : null);
+
   /** The rows in the weekly record's shape. Names come from the shared tables at the time of reading. */
   function rows(): RecordRow[] {
     return [
@@ -124,7 +127,7 @@ export function createModelsRecord(db: RecordDb) {
         savedMs: r.saved_ms, savedDay: r.day, lo: r.lower, hi: r.upper, forDay: r.for_day, outcome: r.outcome as RangeOutcome | null, why: r.why,
       })),
       ...levels().map((l): RecordRow => ({
-        kind: "level", tab: "Models", set: VIEW_SET[l.view], symbol: "SPX", name: levelLabel(modelLevelTagFor(l.kind, l.own ? { own: ["ceiling", "floor"] } : null)).toLowerCase(),
+        kind: "level", tab: "Models", set: VIEW_SET[l.view], symbol: "SPX", name: levelLabel(modelLevelTagFor(l.kind, sourceOf(l))).toLowerCase(),
         savedMs: l.saved_ms, savedDay: l.day, value: l.price, outcome: l.outcome as LevelOutcome | null, reachedDay: l.reached_day, maybe: l.maybe === 1, why: l.why,
       })),
     ];

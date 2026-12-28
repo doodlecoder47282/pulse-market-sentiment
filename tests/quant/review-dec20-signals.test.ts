@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEVEL_CALC_TERMS, LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelLabel, levelOtherName, levelTerm, levelTermFor } from "../../shared/levelPlainName";
+import { LEVEL_NAME_DEFAULT, LEVEL_TERMS, levelCalcTag, levelLabel, levelOtherName, levelTerm, levelTermFor } from "../../shared/levelPlainName";
 import { defineLevel } from "../../shared/levelGlossary";
 import { plainLevelName } from "../../shared/plainLevelName";
 import { RECORD_TERMS, notScoredChip } from "../../shared/whaleWords";
@@ -30,7 +30,6 @@ test("R-S3 / R-D1: one naming table, plain on the face and the other name one ta
     assert.doesNotMatch(`${t.name} ${t.trade}`, HOUSE, t.name);
     assert.ok(wordCount(t.trade) <= 6, `${t.trade}: short enough for a label`);
   }
-  assert.ok(!seen.has("PIN LEVEL") && !seen.has("CEILING") && !seen.has("FLOOR"));
   // Whose word it is: this model's own names are never shown as the trade's term.
   const model = LEVEL_TERMS.filter((t) => t.kind === "model").map((t) => t.trade).sort();
   assert.deepEqual(model, ["charm flip", "charm level", "charm zone", "lower vomma level", "negative-gamma entry", "upper vomma level", "vanna flip", "zomma level"]);
@@ -38,34 +37,32 @@ test("R-S3 / R-D1: one naming table, plain on the face and the other name one ta
   assert.equal(levelLabel("FAR LEVEL ABOVE", "trade"), "FAR LEVEL ABOVE", "a model's own name never replaces the plain one");
   assert.equal(levelTerm("FAST-MOVE ZONE")?.trade, "largest negative-gamma strike");
   assert.deepEqual(levelOtherName("TURNING POINT"), { label: "The trade's term", value: "gamma flip (zero gamma)" });
-  assert.deepEqual(levelOtherName("TURNING POINT", undefined, "trade"), { label: "In plain words", value: "turning point" });
-  assert.equal(levelTerm("close magnet")?.trade, "0DTE pin strike");
+  assert.deepEqual(levelOtherName("TURNING POINT", "trade"), { label: "In plain words", value: "turning point" });
+  assert.equal(levelTerm(levelCalcTag("pin-near-price"))?.trade, "pin (0DTE pin strike)");
   assert.equal(levelTerm("max pain"), null, "no entry where the trade's word is the desk's word");
   assert.equal(levelOtherName("KEY LEVEL"), null);
-  // Ceiling and floor: the term follows the calculation, and with none stated there is no term to show.
-  assert.deepEqual(LEVEL_CALC_TERMS.side, { CEILING: "call wall", FLOOR: "put wall" });
-  assert.equal(levelTerm("ceiling"), null);
-  assert.equal(levelOtherName("FLOOR"), null);
-  assert.deepEqual(levelOtherName("FLOOR", "side"), { label: "The trade's term", value: "put wall" });
-  assert.deepEqual(levelOtherName("FLOOR", "net"), { label: "In the trade's words", value: "largest positive net-gamma strike below the price" });
-  assert.deepEqual(levelOtherName("Ceiling", "net"), { label: "In the trade's words", value: "largest positive net-gamma strike above the price" });
-  assert.doesNotMatch(LEVEL_CALC_TERMS.net.FLOOR, /put wall/);
+  // Each calculation has its own name, so the name alone finds the term: the net calculation's is never a wall's, and the
+  // side count's says it is a side count.
+  assert.deepEqual(levelOtherName("FLOOR"), { label: "In the trade's words", value: "largest positive net-gamma strike below" });
+  assert.deepEqual(levelOtherName("Ceiling"), { label: "In the trade's words", value: "largest positive net-gamma strike above" });
+  assert.deepEqual(levelOtherName(levelCalcTag("call-side-above")), { label: "In the trade's words", value: "largest call-gamma strike above" });
+  assert.deepEqual(levelOtherName(levelCalcTag("put-side-below")), { label: "In the trade's words", value: "largest put-gamma strike below" });
+  for (const n of ["CEILING", "FLOOR"]) assert.doesNotMatch(levelTermFor(n)!, /call wall|put wall/, n);
   assert.equal(levelLabel("ceiling"), "ceiling");
-  assert.equal(levelLabel("ceiling", "trade", "side"), "call wall");
-  assert.equal(levelLabel("ceiling", "trade"), "ceiling");
+  assert.equal(levelLabel("ceiling", "trade"), "ceiling", "a description never replaces the plain name");
+  assert.equal(levelLabel("TURNING POINT", "trade"), "gamma flip (zero gamma)");
   assert.equal(levelTermFor("TURNING POINT"), "gamma flip (zero gamma)");
-  // The stored-label table agrees for the side calculation: a label saved as "call wall" reads "ceiling".
-  for (const [trade, plain] of [["call wall", "ceiling"], ["put wall", "floor"]] as const) { assert.equal(plainLevelName(trade), plain); assert.equal(levelTermFor(plain, "side"), trade); }
-  // Every tab's tap is the one sheet, and the sheet reads the one table; the caller says which calculation it draws.
+  // A stored "call wall" is a side count and keeps that name: it is never turned into the net calculation's word.
+  for (const side of ["call wall", "put wall"]) assert.equal(plainLevelName(side), side);
+  // Every tab's tap is the one sheet, and the sheet reads the one table; the name says which calculation it is.
   const sheet = read("client/src/components/DefineLevel.tsx");
-  assert.match(sheet, /import \{ levelOtherName, type LevelCalc \} from "@shared\/levelPlainName";/);
-  assert.match(sheet, /const other = levelOtherName\(d\.name, calc\);/);
+  assert.match(sheet, /import \{ levelOtherName \} from "@shared\/levelPlainName";/);
+  assert.match(sheet, /const other = levelOtherName\(d\.name\);/);
   assert.match(sheet, /data-testid="define-level-term"/);
-  // The Signals card's ceiling and floor are the net calculation; the ticker scan's are the call and put side.
-  assert.equal(read("client/src/components/TodayCard.tsx").split('<DefineLevel wrap calc="net" ').length - 1, 2);
+  // The ticker scan's levels are the call and put side, by the table's names.
   const box = read("client/src/components/TickerScanCard.tsx");
-  assert.match(box, /ceiling: levelTermFor\("CEILING", "side"\) \?\? "", turning: levelTermFor\("TURNING POINT"\) \?\? "", floor: levelTermFor\("FLOOR", "side"\)/);
-  assert.match(box, /<Stat label="ceiling" alt=\{LEVELS\.ceiling\}/);
+  assert.match(box, /const NAMES = \{ up: levelCalcWord\("call-side-above"\), turning: levelCalcWord\("net-zero"\), down: levelCalcWord\("put-side-below"\) \};/);
+  assert.match(box, /<Stat label=\{NAMES\.up\}/);
   assert.doesNotMatch(box, /label="(call wall|gamma flip|put wall)"/);
   // One table: the terms live in main's naming file beside the Greek map's plain names, not in a second file.
   assert.match(read("shared/levelPlainName.ts"), /export function plainLevelNames[\s\S]+export const LEVEL_TERMS: readonly LevelTerm\[\] = \[/);

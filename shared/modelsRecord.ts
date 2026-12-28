@@ -47,9 +47,13 @@ export interface LevelToSave { view: ModelsView; endDay: string; kind: string; o
 /** The part of /api/models the save reads. */
 export interface ModelsJson {
   session?: string; stale?: boolean;
-  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; levelSource?: { own: readonly string[] } | null; levels?: Array<{ kind: string; price: number }> } | null>>;
+  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; levelSource?: { own: readonly string[]; shared?: readonly string[] } | null; levels?: Array<{ kind: string; price: number }> } | null>>;
 }
 const OWN: Record<string, string> = { callWall: "ceiling", putWall: "floor" };
+/** The views that read their ceiling and floor from the Signals map (shared/modelLevelWords.ts). Month and 3 Months never do. */
+export const readsShared = (view: ModelsView): boolean => view === "daily" || view === "weekly";
+/** Whether a view's level above or below is the model's own count. A Today or Week view that names no source is its own: nothing says it was read from the map. */
+const isOwn = (view: ModelsView, kind: string, src: { own: readonly string[] } | null | undefined): boolean => !!OWN[kind] && (src ? src.own.includes(OWN[kind]) : readsShared(view));
 /** Within this share of the price a level has no side (server/models.ts ModelLevel.side). */
 export const AT_SHARE = 0.0005;
 export function levelsToSave(m: ModelsJson | null | undefined, nowMs: number): LevelToSave[] {
@@ -61,7 +65,7 @@ export function levelsToSave(m: ModelsJson | null | undefined, nowMs: number): L
     for (const l of h.levels ?? []) {
       if (l.kind === "spot" || !pos(l.price)) continue;
       const side = Math.abs(l.price / h.spot - 1) <= AT_SHARE ? "at" : l.price > h.spot ? "above" : "below";
-      out.push({ view, endDay: h.targetIso, kind: l.kind, own: !!OWN[l.kind] && !!h.levelSource?.own.includes(OWN[l.kind]), price: l.price, side, spot: h.spot });
+      out.push({ view, endDay: h.targetIso, kind: l.kind, own: isOwn(view, l.kind, h.levelSource), price: l.price, side, spot: h.spot });
     }
   }
   return out;

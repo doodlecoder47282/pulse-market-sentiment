@@ -27,6 +27,18 @@ export const PATH_SYMBOLS = [
 export type PathName = (typeof PATH_SYMBOLS)[number]["name"];
 export const PATH_SESSIONS = 10;
 /** The lines' names, as the tiles, the chart and the line under it print them. */
+/**
+ * The baseline for a level's words on the chart: on its line, else under it, else just clear of the candles beside it, on
+ * the nearer side. `spans` are the drawn tops and bottoms of the candles the words would cross, and of words already
+ * placed. Null when no place is free; the caller then draws them over the candles.
+ */
+export function levelTextY(line: number, spans: ReadonlyArray<readonly [number, number]>, top: number, bottom: number): number | null {
+  const UP = 10, DOWN = 3;
+  const free = (b: number) => b - UP >= top && b + DOWN <= bottom && spans.every(([a, z]) => z < b - UP || a > b + DOWN);
+  const beside = spans.flatMap(([a, z]) => [a - DOWN - 2, z + UP + 2]).sort((a, b) => Math.abs(a - line) - Math.abs(b - line));
+  return [line - 4, line + 13, ...beside].find(free) ?? null;
+}
+
 export const MARK_NAME = { upper: "Top 25%", base: "Middle", lower: "Bottom 25%" } as const;
 /** The mark the tiles and figures quote: a week of sessions out, or the last one when the paths end sooner. */
 export const PATH_FIGURE_DAY = 5;

@@ -22,6 +22,8 @@
  * view only when it failed or did not run (the fallback and with-volume chips stay), and the morning sheet and the
  * two links in the card's one Details.
  */
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
@@ -221,7 +223,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const levelRow = (l: SniprLevel, testId: string, inSnipr: boolean) => (
     <div className="bc-row" key={l.kind} data-testid={testId}>
       <div className="bc-row-text">
-        <DefineLevel wrap calc="net" label={l.name} value={num(l.price)}>
+        <DefineLevel wrap label={l.name} value={num(l.price)}>
           <span className={`bc-poster bc-row-name${inSnipr ? ` bc-role-${dashed(l.kind)}` : ""}`}>{l.name}</span>
           <span className="bc-row-note font-mono tabular-nums" title={l.note}>{signedPoints(l.price, spot)}</span>
         </DefineLevel>
@@ -300,9 +302,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     figures: [
       { label: "Price", value: lvl(spot) },
       ...(m.gap.pct != null ? [{ label: "Gap", value: `${m.gap.pct >= 0 ? "+" : ""}${m.gap.pct.toFixed(2)}%` }] : []),
-      { label: aboveIsPin ? "Pin level (in the ceiling slot)" : "Ceiling", value: above != null ? `${num(above)} (${signedPoints(above, spot)})` : missingChip("ceiling") },
-      { label: "Turning point", value: flip != null ? `${num(flip)} (${signedPoints(flip, spot)})` : missingChip("turning point") },
-      { label: belowIsPin ? "Pin level (in the floor slot)" : "Floor", value: below != null ? `${num(below)} (${signedPoints(below, spot)})` : missingChip("floor") },
+      { label: aboveIsPin ? `${levelCalcName("pin-near-price")} (in the ${levelCalcWord("net-calming-above")} slot)` : levelCalcName("net-calming-above"), value: above != null ? `${num(above)} (${signedPoints(above, spot)})` : missingChip("ceiling") },
+      { label: levelCalcName("net-zero"), value: flip != null ? `${num(flip)} (${signedPoints(flip, spot)})` : missingChip("turning point") },
+      { label: belowIsPin ? `${levelCalcName("pin-near-price")} (in the ${levelCalcWord("net-calming-below")} slot)` : levelCalcName("net-calming-below"), value: below != null ? `${num(below)} (${signedPoints(below, spot)})` : missingChip("floor") },
       { label: "Priced move by the close (straddle)", value: m.range.straddle != null ? `±${Math.round(m.range.straddle)}` : "not read", tag: "priced" },
       ...(symbol === "$SPX" ? morning.rows.map((r) => ({ label: `Morning ${r.name}`, value: morningRowChip(r) })) : []),
     ],
@@ -350,6 +352,15 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{read}</p>}
         </div>
 
+        {/* Which set the levels below belong to (owner review 2026-12-20, R-X1): the nearest expiry, the same map the
+            Models daily view and the level book read (server/sharedLevels.ts). The set's name alone: the state chip in
+            the header already gives the read's age, and this card's face is held to 60 words; the time with its full
+            date is the chip's tap. */}
+        {priced && (
+          <div className="flex" data-testid="today-set">
+            <LevelSetChip set="session" takenAtMs={m.chainAsOfMs ?? null} replyAtMs={Date.parse(m.asOf) || null} state={m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale" : "ok"} expiry={m.expiry} nameOnly testId="today-set-chip" />
+          </div>
+        )}
         {priced && (checkInView || compareChip || unpricedChip) && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="today-chips">
             {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts): failed (amber) and
@@ -409,7 +420,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 {missing.map((k) => (
                   <div className="bc-row" key={k} data-testid={`snipr-rest-${dashed(k)}`}>
                     <div className="bc-row-text">
-                      <DefineLevel wrap calc="net" label={plan.labels[slot(k)]} value={num(null)}>
+                      <DefineLevel wrap label={plan.labels[slot(k)]} value={num(null)}>
                         <span className="bc-poster bc-row-name">{plan.labels[slot(k)]}</span>
                         <span className="bc-row-note" title={missingNote(k)}>{missingChip(k)}</span>
                       </DefineLevel>

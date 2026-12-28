@@ -184,7 +184,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               not the "chain wired for SPX/SPY only" note meant for other tickers. */}
           {/* In a picture the chart comes first and this banner after it (GammaContextBanner's data-bc-image-after-chart). */}
           {viewMode === "price" && showGamma && gammaQuery.isError && (
-            <UnavailablePanel compact title={`Ceiling and floor (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
+            <UnavailablePanel compact title={`Option levels (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
           )}
           {/* Wait for this symbol's levels reply: while it is in flight there is no
               answer yet, so nothing is said (the CI acceptance test caught a
@@ -314,7 +314,7 @@ export default function ChartPriceCard({ ticker = null, size = null }: Partial<P
               older card (news and social tone, pivot magnets, the range by date) stays one tap away; its
               verdict is tone only and is no longer shown beside the read. */}
           {activeChart && (
-            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivot magnets and the range by date`}>
+            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivots and the range by date`}>
               <TickerOutlookCard ticker={activeChart} />
             </QuickDetails>
           )}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { alphaDetailLines, alphaFaceText, alphaMarketText, buildAlphaMarket, type AlphaMarketInput } from "../../shared/alphaMarket";
 import { nextEvents, stillAhead, untilLabel } from "../../shared/newsCalendar";
-import { formatEtDateLabel } from "../../server/news";
+import { earningsEndsAt, formatEtDateLabel, treasuryAuctionEvents } from "../../server/news";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { marketStateFace, STRIP_LABELS } from "../../shared/stripRead";
 import { composeAlphaEmail } from "../../server/alphaEmailComposer";
@@ -41,9 +41,9 @@ test("what did not come back is not read with the reason, and no level stands in
   assert.equal(buildAlphaMarket(input({ record: { ok: false, why: "x" } })).sets[0].recordShort, "record not read");
 });
 
-test("a pin in the place of a missing ceiling is named as the pin; the same expiry is said once", () => {
+test("a pin in the place of a missing ceiling is named the close magnet, as in the one table; the same expiry is said once", () => {
   const m = buildAlphaMarket(input({ today: { ok: true, body: map({ landmarks: { pin: 6875, wallAbove: null, magnetBelow: null, flip: null } }) as any }, week: { ok: true, body: map({ sameAsNearest: true }) as any } }));
-  assert.deepEqual(m.sets[0].levels, [{ name: "Pin above", value: "6,875" }, { name: "Turning point", value: "none" }, { name: "Floor", value: "none" }]);
+  assert.deepEqual(m.sets[0].levels, [{ name: "Close magnet", value: "6,875" }, { name: "Turning point", value: "none" }, { name: "Floor", value: "none" }]);
   assert.equal(m.sets[1].state, "same");
 });
 
@@ -88,6 +88,22 @@ test("an event with no clock time says so and stays until its New York day is ov
   const n = read("server/news.ts");
   assert.match(n, /whenLabel: formatEtDateLabel\(when, r\.timing === "BMO"/);
   assert.match(n, /e\.when < cutoff && !stillAhead\(e, now\)/);
+});
+
+test("a row with a known end leaves the face then: an auction at its close, before the open at the open", () => {
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  // A 7-year note on December 29, 2026: 1:00 PM in New York is 18:00 UTC.
+  const [note] = treasuryAuctionEvents([{ cusip: "x", securityType: "Note", securityTerm: "7-Year", auctionDate: "2026-12-29", offeringUsd: 44e9, reopening: false, issueDate: null }]);
+  assert.equal(note.timeExact, false); assert.equal(note.endsAt, at("2026-12-29T18:00:00Z"));
+  assert.deepEqual(nextEvents([note], at("2026-12-29T17:59:00Z")).length, 1); assert.deepEqual(nextEvents([note], at("2026-12-29T18:00:00Z")), []);
+  assert.equal(untilLabel(note, at("2026-12-29T15:00:00Z")), "in 3h"); assert.equal(untilLabel(note, at("2026-12-29T18:01:00Z")), "(past)");
+  // Before the open, placed at 7:30 AM: ahead until 9:30 AM (14:30 UTC).
+  const bmo = { when: at("2026-12-29T12:30:00Z"), timeExact: false, endsAt: earningsEndsAt("2026-12-29", "BMO") };
+  assert.equal(stillAhead(bmo, at("2026-12-29T14:29:00Z")), true); assert.equal(untilLabel(bmo, at("2026-12-29T14:29:00Z")), "today");
+  assert.equal(stillAhead(bmo, at("2026-12-29T14:30:00Z")), false); assert.equal(untilLabel(bmo, at("2026-12-29T14:30:00Z")), "(past)");
+  assert.equal(earningsEndsAt("2026-12-29", "DMH"), at("2026-12-29T21:00:00Z"));
+  assert.equal(earningsEndsAt("2026-12-29", "AMC"), undefined); assert.equal(earningsEndsAt("2026-12-29", null), undefined, "no time given: the whole day");
+  assert.match(read("client/src/components/NewsPanel.tsx"), /nextEvents\(events, Math\.max\(asOf, clock \/ 1000\)\)/);
 });
 
 test("the calendar is the first and open part of News, and what is next leads it within 40 words", () => {

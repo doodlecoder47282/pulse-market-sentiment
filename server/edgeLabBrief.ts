@@ -41,6 +41,11 @@ const SKEW_NO_HISTORY = "No past readings are saved, so it is not compared or co
 import { scoreAnomalyToday, computeDrift } from "./anomalyDetector";
 import { getClvSummary } from "./clvTracker";
 import { scrubBrief } from "./edgeBriefText";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
+const CALL_WALL = levelCalcWord("call-side-above");
 
 export type PanelName =
   | "clv"
@@ -291,17 +296,17 @@ function deterministicFallback(panel: PanelName, ctx: any): EdgeBrief {
         base.actionable = "watch: the chain during regular hours.";
       } else {
         const above = spot > zg;
-        base.verdict = above ? "above zero-gamma" : "below zero-gamma";
+        base.verdict = above ? `above the ${TURN}` : `below the ${TURN}`;
         base.verdictColor = above ? "emerald" : "rose";
         base.edgeType = "environmental";
-        base.summary = `${sym} ${spot.toFixed(2)} vs zero-gamma ${zg.toFixed(2)}: ${above ? "estimated dealer gamma is positive, so hedging flow tends to lean against moves (mean reversion, pinning)." : "estimated dealer gamma is negative, so hedging flow tends to add to moves (trending, acceleration into walls)."} the dealer sign is a model assumption, not observed positions.${wall ? ` nearest wall: ${wall.strike} (${wall.type ?? ""}).` : ""}`;
-        cases(above ? "price stays inside the zero-gamma corridor" : "the move continues until a wall absorbs it",
-          above ? "price pins near the largest call wall into expiry" : "a break through the nearest wall extends",
-          above ? "a break below zero-gamma changes the regime" : "price reclaims zero-gamma and the regime flips");
-        base.actionable = `watch: price relative to zero-gamma ${zg.toFixed(2)}${wall ? ` and the ${wall.strike} wall` : ""}.`;
+        base.summary = `${sym} ${spot.toFixed(2)} vs the ${TURN} ${zg.toFixed(2)}: ${above ? "estimated dealer gamma is positive, so hedging flow tends to lean against moves (mean reversion, pinning)." : "estimated dealer gamma is negative, so hedging flow tends to add to moves (trending, acceleration into walls)."} the dealer sign is a model assumption, not observed positions.${wall ? ` nearest wall: ${wall.strike} (${wall.type ?? ""}).` : ""}`;
+        cases(above ? `price stays on this side of the ${TURN}` : "the move continues until a wall absorbs it",
+          above ? `price pins near the largest ${CALL_WALL} into expiry` : "a break through the nearest wall extends",
+          above ? `a break below the ${TURN} changes the regime` : `price reclaims the ${TURN} and the regime flips`);
+        base.actionable = `watch: price relative to the ${TURN} ${zg.toFixed(2)}${wall ? ` and the ${wall.strike} wall` : ""}.`;
         base.invalidation = above ? `clean break below ${zg.toFixed(2)} flips the regime` : `reclaim of ${zg.toFixed(2)} ends the short-gamma regime`;
         base.counterargument = "gamma is a positioning snapshot. macro shocks override dealer hedging flow.";
-        base.bullets = [`spot: ${spot.toFixed(2)}`, `zero-γ: ${zg.toFixed(2)}`, Number.isFinite(asymRatio) ? `asym: ${asymRatio.toFixed(2)}` : "", bias ? `bias: ${bias}` : "", wall ? `wall: ${wall.strike}` : ""].filter(Boolean) as string[];
+        base.bullets = [`spot: ${spot.toFixed(2)}`, `${TURN}: ${zg.toFixed(2)}`, Number.isFinite(asymRatio) ? `asym: ${asymRatio.toFixed(2)}` : "", bias ? `bias: ${bias}` : "", wall ? `wall: ${wall.strike}` : ""].filter(Boolean) as string[];
       }
     } else if (panel === "cross-asset") {
       const rv = ctx?.regimeVerdict;

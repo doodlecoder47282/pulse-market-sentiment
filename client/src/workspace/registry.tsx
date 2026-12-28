@@ -142,6 +142,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),
   "game-plan": panel(() => import("./panels/GamePlanPanel")),
+  // Every set of levels near the price, from the level book (GET /api/level-book); S&P 500 only, like the Game plan.
+  "levels-near-price": panel(() => import("@/components/levels/LevelsNearPrice")),
   "options-flow": panel(() => import("@/components/UnusualFlowPanel"), sym),
   // On a board the rows lead: the card's explanation sits behind "How rows are marked" (review of #380).
   "ticker-flow": panel(() => import("@/components/TickerFlowCard"), (p) => ({ ...sym(p), rowsFirst: true })),

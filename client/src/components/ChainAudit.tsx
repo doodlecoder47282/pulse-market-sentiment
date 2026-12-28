@@ -4,6 +4,8 @@
  * Renders all 10 institutional metrics from /api/chain-audit.
  */
 
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcName } from "@shared/levelPlainName";
 import { etTime } from "@shared/etTime";
 import { SlowNote } from "@/components/ui/panel-skeleton";
 import { useState } from "react";
@@ -248,15 +250,15 @@ function GEXBucketCard({ label, bucket, testId }: { label: string; bucket: GEXBu
       </CardHeader>
       <CardContent className="px-3 py-1 space-y-0.5">
         <div className="flex justify-between font-mono text-[11px]">
-          <span className="text-muted-foreground">Call Wall</span>
+          <span className="text-muted-foreground">{levelCalcName("call-side-above")}</span>
           <span className="text-green-400">{fmtStrike(bucket.callWall)}</span>
         </div>
         <div className="flex justify-between font-mono text-[11px]">
-          <span className="text-muted-foreground">Put Wall</span>
+          <span className="text-muted-foreground">{levelCalcName("put-side-below")}</span>
           <span className="text-red-400">{fmtStrike(bucket.putWall)}</span>
         </div>
         <div className="flex justify-between font-mono text-[11px]">
-          <span className="text-muted-foreground">Zero Gamma</span>
+          <span className="text-muted-foreground">{levelCalcName("net-zero")}</span>
           <span className="text-amber-400">{fmtStrike(bucket.zeroGamma)}</span>
         </div>
         <div className="flex justify-between font-mono text-[11px] border-t border-border/30 pt-1 mt-1">
@@ -508,6 +510,7 @@ export default function ChainAudit() {
 
           {/* Row 2: GEX Decay Ladder */}
           <Section title="GEX Decay Ladder — by DTE Bucket" testId="section-gex-decay" plain={readGexLadder(audit.gexDecay, data.spot, audit.oiState)}>
+            <div className="mb-2" data-testid="gex-decay-set"><LevelSetChip set="columns" takenAtMs={(data as any).chainAsOfMs ?? null} replyAtMs={data.asOf ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="gex-decay-set-chip" /></div>
             <LevelScopeNote panel="chainAudit" />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <GEXBucketCard label="0DTE" bucket={audit.gexDecay.zerodte} testId="gex-bucket-0dte" />

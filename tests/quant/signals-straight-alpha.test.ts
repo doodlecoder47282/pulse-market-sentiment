@@ -82,7 +82,7 @@ test("the VIX line, short; the Into-the-close line as a chip; the long sentences
   const live = { nowMs: at(MON, 10 * 60), price: 7204, pin: 7200, move: 12, current: true };
   const b = intoClose(live);
   assert.equal(intoCloseLineChip(b), "Into-close read at 3:00 PM ET");
-  assert.match(b.read, /^Into the close: the magnet and the priced band appear at 3:00 PM Eastern/);
+  assert.match(b.read, /^Into the close: the close magnet and the priced band appear at 3:00 PM Eastern/);
   assert.equal(intoCloseLineChip(intoClose({ ...live, nowMs: at("2026-11-27", 9 * 60 + 45) })), "Into-close read at 12:00 PM ET");
   assert.equal(intoCloseLineChip(intoClose({ ...live, nowMs: at("2026-12-25", 15 * 60 + 30) })), "Into-close: no session today");
 });

@@ -116,7 +116,8 @@ test("the read shows four summary tiles and keeps the full sentences behind a ta
   const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
   const tiles = card.indexOf('data-testid="ticker-read-tiles"'), sentences = card.indexOf('<details className="text-sm" data-testid="ticker-read-sentences">'), lines = card.indexOf('data-testid="ticker-read-lines"');
   assert.ok(tiles > 0 && sentences > tiles && lines > sentences, "tiles first, then the sentences inside the details");
-  for (const label of ["Options see it finishing", "Gamma turning point"]) assert.ok(card.includes(`label="${label}"`), label);
+  assert.ok(card.includes(`label="Options see it finishing"`));
+  assert.ok(card.includes("label={`${levelCalcName(\"net-zero\")} (gamma map)`}"), "the turning point under the one table's name");
   // A tile with nothing to show says which of three things it is: still reading, too rough to print, or not read.
   for (const word of ['"none mapped"', '"reading…"', '"too rough"', '"not read"']) assert.ok(card.includes(word), word);
   // The market itself is not compared with itself, and that is not reported as a failed read.

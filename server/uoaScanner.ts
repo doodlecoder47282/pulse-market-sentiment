@@ -36,6 +36,8 @@ export const SIZE_WORD: Readonly<Record<McapBucket, string>> = { MEGA: "mega", L
 
 /** Index options and index funds: not companies, so no company size is asked for. */
 const INDEX_PRODUCTS = new Set(["SPX", "SPY", "QQQ", "IWM", "NDX", "RUT", "DIA", "VIX"]);
+/** An index ($SPX) or one of the index products above: no company size is ever asked for. */
+export const isIndexName = (symbol: string): boolean => symbol.startsWith("$") || INDEX_PRODUCTS.has(symbol.toUpperCase());
 export type SizeBasis = "index" | "read" | "not_read";
 export interface SizeNow { basis: SizeBasis; bucket: McapBucket | null; cap: number | null; readAtMs: number | null; why: string | null }
 let lookup: (symbol: string) => SizeResult = () => ({ ok: false, why: "not asked for yet" });
@@ -46,7 +48,7 @@ export const bucketOf = (cap: number): McapBucket => (cap >= 500e9 ? "MEGA" : ca
 export function sizeNow(symbol: string): SizeNow {
   const s = symbol.toUpperCase().replace(/^\$/, "");
   const index = (readAtMs: number | null): SizeNow => ({ basis: "index", bucket: "MEGA", cap: null, readAtMs, why: null });
-  if (INDEX_PRODUCTS.has(s)) return index(null);
+  if (isIndexName(symbol)) return index(null);
   const r = lookup(s);
   if (!r.ok) return { basis: "not_read", bucket: null, cap: null, readAtMs: null, why: r.why };
   if (r.read.kind === "fund") return index(r.read.readAtMs);

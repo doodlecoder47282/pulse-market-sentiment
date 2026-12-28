@@ -85,7 +85,7 @@ test("the stretch ahead is cut into this week, the next two weeks, then month pi
   const lines = windowLines(w[3]);
   assert.deepEqual(lines.slice(0, 2), [
     { label: "Events", text: "FOMC Dec 16, Quad witching Dec 18" },
-    { label: "Largest expiry", text: "Dec 18, 48% of open interest read (2,000 contracts), max pain 7,000" },
+    { label: "Largest expiry", text: "Dec 18, 48% of open interest read (2,000 contracts), expiry max pain 7,000" },
   ]);
   assert.equal(lines[2].label, "Implied range by Dec 31");
   assert.match(lines[2].text, /^[\d,]+ to [\d,]+ \(±[\d,]+\)$/);

@@ -3,6 +3,7 @@
 // the same levels with a quarter of the session's volume added are shown beside them, by name, when they
 // differ. Two questions, two named answers; neither is folded into the other.
 
+import { levelCalcWord } from "@shared/levelPlainName";
 import { etDayTimeLabel } from "@shared/etTime";
 
 export interface OiOnlyLevels { ceiling: number | null; floor: number | null; turningPoint: number | null; atSpot?: string | null }
@@ -25,7 +26,7 @@ export function WithVolumeCompare({ served, withVolume, fallback, intraday, volu
   if (same) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis} Adding {intraday ? "today's" : "the last session's"} trading volume does not move them.</p>;
   return (
     <p className="text-xs text-muted-foreground" data-testid={testId}>
-      {basis} Including {intraday ? "today's" : "the last session's"} trading (a quarter of its volume added): ceiling {n(withVolume.ceiling)} · turning point {n(withVolume.turningPoint)} · floor {n(withVolume.floor)}.
+      {basis} Including {intraday ? "today's" : "the last session's"} trading (a quarter of its volume added): {levelCalcWord("net-calming-above")} {n(withVolume.ceiling)} · {levelCalcWord("net-zero")} {n(withVolume.turningPoint)} · {levelCalcWord("net-calming-below")} {n(withVolume.floor)}.
       {" "}Trading is not position: a contract bought and sold again counts twice.
     </p>
   );

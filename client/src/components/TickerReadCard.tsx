@@ -4,6 +4,9 @@
 // option pricing, chart, off-exchange), ordered by distance, with the priced chance of the week finishing
 // past it and a mark where two sources agree; then the short sentences in a fixed order. No score and no
 // direction: shared/tickerRead.ts. It reuses the requests the cards below already make (same query keys).
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
+import { levelCalcName } from "@shared/levelPlainName";
 import { readSteps } from "@shared/readSteps";
 import { nextAskMs } from "@shared/retrySoon";
 import React, { useEffect, useMemo, useState } from "react";
@@ -22,7 +25,7 @@ import ShareImageButtons from "@/components/ShareImageButtons";
 import { tickerReadShareCard } from "@shared/shareCard";
 
 interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null }; movePrice?: { state: string; reason: string | null; verdict: "rich" | "cheap" | "in line" | null; lines: string[] } | null }
-interface Heat extends Partial<HeatCells> { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
+interface Heat extends Partial<HeatCells> { chain?: { asOfMs: number | null; stale?: boolean; lastSession?: boolean } | null; levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
 interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string; afterHours?: { price: number; timeMs: number | null } | null; averageRange?: number | null; macro?: MacroTie[] }
 interface Cal { nextEarnings: { date: string; timingLabel: string } | null; macro?: Array<{ date: string; label: string; importance: string; daysOut: number }> }
@@ -200,7 +203,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const common = { refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false } as const;
   const ctx = useQuery<Ctx>({ queryKey: ["/api/ticker-context", symbol], queryFn: get(`/api/ticker-context?symbol=${s}`), refetchInterval: askAgain(60_000, (d) => d?.state === "ok"), staleTime: 30_000, retry: false });
   const range = useQuery<RangeResp>({ queryKey: ["/api/ticker-range", symbol], queryFn: get(`/api/ticker-range?symbol=${s}`), ...common, refetchInterval: askAgain(5 * 60_000, (d) => d?.state === "ok") });
-  const heat = useQuery<Heat>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", 45], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=45`), ...common, refetchInterval: askAgain(5 * 60_000, (d) => Array.isArray(d?.cells) && d.cells.length > 0) });
+  const heat = useQuery<Heat>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", EXPOSURE_MAP_DTE], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=${EXPOSURE_MAP_DTE}`), ...common, refetchInterval: askAgain(5 * 60_000, (d) => Array.isArray(d?.cells) && d.cells.length > 0) });
   const offx = useQuery<OffEx>({ queryKey: ["/api/offexchange/levels", symbol], queryFn: get(`/api/offexchange/levels?symbol=${s}&days=30`), refetchInterval: 30_000, staleTime: 15_000, retry: false });
   // The flow card's own request (same key): the play card's flow line reads it.
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
@@ -222,9 +225,9 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     if (spot == null || !(spot > 0)) return null;
     const levels: SourcedLevel[] = [];
     const lv = heat.data?.levels;
-    if (lv?.callWall) levels.push({ price: lv.callWall, name: "ceiling", source: "gamma map" });
-    if (lv?.putWall) levels.push({ price: lv.putWall, name: "floor", source: "gamma map" });
-    if (lv?.gammaFlip) levels.push({ price: lv.gammaFlip, name: "turning point", source: "gamma map" });
+    if (lv?.callWall) levels.push({ price: lv.callWall, name: MAP_LEVEL_WORDS.up, source: "gamma map" });
+    if (lv?.putWall) levels.push({ price: lv.putWall, name: MAP_LEVEL_WORDS.down, source: "gamma map" });
+    if (lv?.gammaFlip) levels.push({ price: lv.gammaFlip, name: MAP_LEVEL_WORDS.turn, source: "gamma map" });
     const ok = range.data?.state === "ok" && range.data.implied.state === "ok";
     const r = ok ? rangeOf(range.data!.implied.buckets) : null;
     if (ctx.data?.state === "ok") levels.push(...ctx.data.chartLevels);
@@ -355,9 +358,10 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                 return <Tile label={`Against ${t.market}, 5 sessions`} value={d != null ? `${signed(d)} points` : ctx.isLoading ? "reading…" : "not read"}
                   sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : ctx.data?.state === "ok" ? `the sessions of ${name} and ${t.market} could not be lined up` : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
               })()}
-              <Tile wide label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
+              <Tile wide label={`${levelCalcName("net-zero")} (gamma map)`} value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
                 sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : heat.isError ? "the gamma map did not come back" : "the gamma map gave no turning point"} />
             </div>
+            {heat.data?.levels && <div data-testid="ticker-read-set"><LevelSetChip set="exposureMap" takenAtMs={heat.data?.chain?.asOfMs ?? null} state={heat.data?.chain?.lastSession ? "last_session" : heat.data?.chain?.stale ? "stale" : "ok"} testId="ticker-read-set-chip" /></div>}
             {/* Anything scheduled (earnings before this week's options expire, above all) stays in view whether or not a plan is drawn. */}
             {view.lines.filter((l) => l.key === "scheduled").map((l) => <p key={l.key} className="text-sm text-foreground" data-testid="ticker-read-scheduled-line">{l.text}</p>)}
             <details className="text-sm" data-testid="ticker-read-sentences">

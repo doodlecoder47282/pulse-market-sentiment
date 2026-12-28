@@ -8,11 +8,12 @@
 // Each source is its own try: one that cannot be read is named with the reason and leaves the others. The database is
 // passed in, so the tests run it on an in-memory one.
 import { fullDate } from "../shared/fullDate";
+import { planWallNames } from "../shared/gamePlan";
 import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { AREA_RECORD_RULES } from "../shared/areaRecord";
 import { ENGINE_RULES_VERSION } from "../shared/engineTypes";
 import { CLOSE_MAGNET_NAME, INTO_CLOSE_NEAR_FRACTION, INTO_CLOSE_RULES, intoCloseRecord } from "../shared/intoClose";
-import { levelLabel } from "../shared/levelPlainName";
+import { levelCalcShort, levelLabel } from "../shared/levelPlainName";
 import { MOC_RULES_VERSION } from "../shared/mocPlay";
 import { optionSessionTouches, planOfRow, OPTION_LEVEL_KINDS, type OptionSessionTouches } from "../shared/optionLevelRecord";
 import { closeness, recordLevelName, whyText } from "../shared/outlookWindowRecord";
@@ -56,7 +57,7 @@ const intoClose: Source = {
       kind: "range", tab: "Signals", set: "into the close", symbol: "SPX", name: `close near the ${NAME(CLOSE_MAGNET_NAME)}`, savedMs: r.saved_ms, savedDay: r.day, forDay: r.day,
       lo: r.pin == null ? null : r.pin - near, hi: r.pin == null ? null : r.pin + near,
       outcome: g.waiting ? null : g.sessions ? (g.near ? "inside" : "outside") : "not graded",
-      why: g.ungraded ? "no close was found in the index's bars" : g.noMagnet ? "no magnet inside the priced move that day" : null,
+      why: g.ungraded ? "no close was found in the index's bars" : g.noMagnet ? `no ${levelCalcShort("pin-near-price").toLowerCase()} inside the priced move that day` : null,
     };
   }),
 };
@@ -137,16 +138,18 @@ const PLAN_SET: Record<string, string> = { daily: "Today game plan", weekly: "We
 const gamePlans: Source = {
   source: "Game plans",
   // Plans saved ahead of their window only: one rebuilt later from stored rows is on the plan card, and not here.
-  read: (db) => (db.prepare("SELECT view, start_iso, end_iso, label, saved_at, spec_json, grade_json FROM game_plans WHERE kind = 'saved' ORDER BY end_iso").all() as any[]).flatMap((r): RecordRow[] => {
+  read: (db) => (db.prepare("SELECT view, start_iso, end_iso, label, saved_at, spec_json, grade_json, CASE WHEN json_valid(plan_json) THEN json_extract(plan_json, '$.levelsFrom') END AS plan_from FROM game_plans WHERE kind = 'saved' ORDER BY end_iso").all() as any[]).flatMap((r): RecordRow[] => {
     const s = json(r.spec_json), g = json(r.grade_json);
     // The week a plan belongs to is its first session's, not the evening it was saved on.
     const b = { tab: "Models" as const, set: PLAN_SET[r.view] ?? r.view, symbol: "SPX", savedMs: r.saved_at, savedDay: r.start_iso };
     const out: RecordRow[] = [];
-    for (const [id, name] of [["breakout", "ceiling"], ["breakdown", "floor"]] as const) {
+    // Named by where the plan read them; an earlier plan kept that only in the plan itself. With neither, no calculation is named.
+    const from = s?.levelsFrom ?? r.plan_from, W = typeof from === "string" && from ? planWallNames({ levelsFrom: from }) : null;
+    for (const [id, name] of [["breakout", W ? NAME(W.up) : "level above"], ["breakdown", W ? NAME(W.down) : "level below"]] as const) {
       const value = num(s?.[id]?.level);
       if (value == null) continue;
       const mark = g?.[id]?.mark;
-      out.push({ ...b, kind: "level", name: NAME(name), value, reachedDay: null, outcome: !g ? null : mark === true ? "reached" : mark === false ? "not reached" : "not graded", why: g && mark == null ? g?.[id]?.why ?? "not graded by its own record" : null });
+      out.push({ ...b, kind: "level", name, value, reachedDay: null, outcome: !g ? null : mark === true ? "reached" : mark === false ? "not reached" : "not graded", why: g && mark == null ? g?.[id]?.why ?? "not graded by its own record" : null });
     }
     for (const [id, key, name] of [["inner", "close_inner", "inner range"], ["outer", "close_outer", "outer range"]] as const) {
       const lo = num(s?.[id]?.lo), hi = num(s?.[id]?.hi);

@@ -26,9 +26,16 @@
 //   direction: "up" | "down" | "neutral"
 //   triggers: string[]  (the rules that actually fired)
 
+import { levelCalcName } from "../shared/levelPlainName";
 import type { GammaStructure, TermStructure, VolMetric } from "@shared/schema";
 import type { PivotBundle } from "./pivots";
 import { proximityAnalysis } from "./pivots";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The turning point's name inside a sentence, from the one table. */
+const TURN = levelCalcWord("net-zero");
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 
 /** One rule that fired and the points it added to each side (hand-set). */
 export type SqueezeCondition = { text: string; up: number; down: number };
@@ -141,10 +148,10 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   const callWallPct = spot ? (distToCallWall / spot) * 100 : 0;
   const putWallPct = spot ? (distToPutWall / spot) * 100 : 0;
   if (distToCallWall > 0 && callWallPct < 1.5) {
-    fire(25, 0, `Spot within ${callWallPct.toFixed(2)}% of call wall ${gamma.callWall.toFixed(0)}, ${gamma.regime === "positive" ? "where in the model dealer hedging leans against a rise" : "the heaviest call-side strike"}`);
+    fire(25, 0, `Spot within ${callWallPct.toFixed(2)}% of ${CALL_WALL} ${gamma.callWall.toFixed(0)}, ${gamma.regime === "positive" ? "where in the model dealer hedging leans against a rise" : "the heaviest call-side strike"}`);
   }
   if (distToPutWall > 0 && putWallPct < 1.5) {
-    fire(0, 25, `Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)}, ${gamma.regime === "negative" ? "where in the model dealer hedging leans with a fall" : "the heaviest put-side strike"}`);
+    fire(0, 25, `Spot within ${putWallPct.toFixed(2)}% of ${PUT_WALL} ${gamma.putWall.toFixed(0)}, ${gamma.regime === "negative" ? "where in the model dealer hedging leans with a fall" : "the heaviest put-side strike"}`);
   }
 
   // 2. Gamma regime & zero-gamma proximity
@@ -158,13 +165,13 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
     const flipPct = spot ? (distToFlip / spot) * 100 : 0;
     if (Math.abs(flipPct) < 0.5) {
       // Near gamma flip — both directions become explosive
-      fire(15, 15, `Spot within ${Math.abs(flipPct).toFixed(2)}% of zero-gamma flip (${gamma.zeroGamma.toFixed(1)}), where the modelled hedging changes sign`);
-      risks.push("Near the gamma flip: a small move either way changes the sign of the modelled hedging");
+      fire(15, 15, `Spot within ${Math.abs(flipPct).toFixed(2)}% of the ${TURN} (${gamma.zeroGamma.toFixed(1)}), where the modelled hedging changes sign`);
+      risks.push(`Near the ${TURN}: a small move either way changes the sign of the modelled hedging`);
     } else if (distToFlip < 0) {
       // Below flip — negative gamma territory
-      fire(0, 10, `Spot ${Math.abs(flipPct).toFixed(2)}% below zero-gamma (${gamma.zeroGamma.toFixed(1)}), the negative-gamma side`);
+      fire(0, 10, `Spot ${Math.abs(flipPct).toFixed(2)}% below the ${TURN} (${gamma.zeroGamma.toFixed(1)}), the negative-gamma side`);
     } else {
-      fire(5, 0, `Spot ${flipPct.toFixed(2)}% above zero-gamma (${gamma.zeroGamma.toFixed(1)}), the positive-gamma side`);
+      fire(5, 0, `Spot ${flipPct.toFixed(2)}% above the ${TURN} (${gamma.zeroGamma.toFixed(1)}), the positive-gamma side`);
     }
   }
 
@@ -283,9 +290,9 @@ export function buildGammaMap(gamma: GammaStructure, spot: number): GammaMap {
 
   const narrative =
     gamma.regime === "positive"
-      ? `Dealers are NET LONG gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes against the move (model). ${gamma.maxPain != null ? `Max pain of the nearest expiry ${gamma.maxPain.toFixed(0)}, ` : ""}largest positive exposure at ${gamma.callWall.toFixed(0)} (call wall); largest negative at ${gamma.putWall.toFixed(0)} (put wall).`
+      ? `Dealers are NET LONG gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes against the move (model). ${gamma.maxPain != null ? `Max pain of the nearest expiry ${gamma.maxPain.toFixed(0)}, ` : ""}largest positive exposure at ${gamma.callWall.toFixed(0)} (${CALL_WALL}); largest negative at ${gamma.putWall.toFixed(0)} (${PUT_WALL}).`
       : gamma.regime === "negative"
-      ? `Dealers are NET SHORT gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes with the move (model). Largest positive exposure at ${gamma.callWall.toFixed(0)} (call wall); largest negative at ${gamma.putWall.toFixed(0)} (put wall).`
+      ? `Dealers are NET SHORT gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes with the move (model). Largest positive exposure at ${gamma.callWall.toFixed(0)} (${CALL_WALL}); largest negative at ${gamma.putWall.toFixed(0)} (${PUT_WALL}).`
       : `Dealer gamma is near zero (${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Unstable regime — a small spot move in either direction flips dealer hedging behavior. Key flip level: ${gamma.zeroGamma?.toFixed(1) ?? "n/a"}.`;
 
   return {
@@ -418,8 +425,8 @@ export function buildNewsPlaybook(
   // The walls are stated with their signed distance, wherever they sit: a call wall can be below the price.
   // No reaction is named. The card used to pair each release with a direction ("Hot print" under a red BEAR
   // box, "Weak jobs (recession fear)"): nothing here has measured which way a print moves the index.
-  const callWall = okLvl(cw) ? `call wall ${fmtPrice(cw, t)} (${dist(cw)} from spot ${fmtPrice(spot, t)})` : "call wall unavailable";
-  const putWall = okLvl(pw) ? `put wall ${fmtPrice(pw, t)} (${dist(pw)} from spot ${fmtPrice(spot, t)})` : "put wall unavailable";
+  const callWall = okLvl(cw) ? `${CALL_WALL} ${fmtPrice(cw, t)} (${dist(cw)} from spot ${fmtPrice(spot, t)})` : `${CALL_WALL} unavailable`;
+  const putWall = okLvl(pw) ? `${PUT_WALL} ${fmtPrice(pw, t)} (${dist(pw)} from spot ${fmtPrice(spot, t)})` : `${PUT_WALL} unavailable`;
   for (const ev of events) {
     out.push({ event: `${ev.label}${ev.timeLabel ? " · " + ev.timeLabel : ""}`, callWall, putWall, kind: "context-levels" });
   }
@@ -499,8 +506,8 @@ export function playbookDayBounds(
   };
   return {
     sigma,
-    upper: pick(callWall, "call wall", [[piv?.h4, "Camarilla H4"], [piv?.r1, "classic R1"]], 1),
-    lower: pick(putWall, "put wall", [[piv?.l4, "Camarilla L4"], [piv?.s1, "classic S1"]], -1),
+    upper: pick(callWall, `${CALL_WALL}`, [[piv?.h4, "Camarilla H4"], [piv?.r1, "classic R1"]], 1),
+    lower: pick(putWall, `${PUT_WALL}`, [[piv?.l4, "Camarilla L4"], [piv?.s1, "classic S1"]], -1),
   };
 }
 
@@ -541,7 +548,7 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
       if (typeof x === "number" && Number.isFinite(x)) named.push([x, n]);
     }
   }
-  if (zg != null) named.push([zg, "zero-gamma"]);
+  if (zg != null) named.push([zg, TURN]);
   const unit = day.sigma != null ? "one-sigma daily move" : "range width";
   const beyond = (bound: number, dir: 1 | -1): { t1: number; t2: number; text: string } => {
     const outer = named.filter(([x]) => (x - bound) * dir >= tk && Math.abs(x - bound) <= 2 * step).sort((a, b) => Math.abs(a[0] - bound) - Math.abs(b[0] - bound)).slice(0, 2);
@@ -598,7 +605,7 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
   } else if (gamma.regime === "negative") {
     gameplan.push(`Estimated dealer gamma is negative: hedging flow tends to add to moves (model), so a move through ${L} or ${U} can run on further than in a positive-gamma tape.`);
   } else {
-    gameplan.push(`Estimated dealer gamma is near zero. ${zgRaw == null ? "Zero-gamma is unavailable." : zg == null ? `Zero-gamma ${fmtPrice(zgRaw, tk)} lies beyond the day's reach.` : `Which side of zero-gamma ${fmtPrice(zg, tk)} the price holds after the first 30 minutes shows which tendency applies.`}`);
+    gameplan.push(`Estimated dealer gamma is near zero. ${zgRaw == null ? `The ${TURN} is unavailable.` : zg == null ? `The ${TURN} ${fmtPrice(zgRaw, tk)} lies beyond the day's reach.` : `Which side of the ${TURN} ${fmtPrice(zg, tk)} the price holds after the first 30 minutes shows which tendency applies.`}`);
   }
   if (day.sigma != null) {
     gameplan.push(`VIX-implied one-sigma daily move (VIX / sqrt(252)): about ${fmtPrice(roundToTick(day.sigma, tk), tk)} either way. An implied figure, not a forecast; real days often move further.`);
@@ -613,9 +620,9 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
       : reach != null && Math.abs(x - spot) > reach ? `beyond ${DAY_REACH_SIGMAS} one-sigma daily moves`
       : "further than the nearest pivot on its side";
   const unused: string[] = [];
-  if (gamma.putWall !== pw) unused.push(`put wall ${fmtPrice(gamma.putWall, tk)} (${farPct(gamma.putWall)}; ${why(gamma.putWall, -1)})`);
-  if (gamma.callWall !== cw) unused.push(`call wall ${fmtPrice(gamma.callWall, tk)} (${farPct(gamma.callWall)}; ${why(gamma.callWall, 1)})`);
-  if (zgRaw != null && zg == null) unused.push(`zero-gamma ${fmtPrice(zgRaw, tk)} (${farPct(zgRaw)}; ${reach != null ? `beyond ${DAY_REACH_SIGMAS} one-sigma daily moves` : "outside the day's two levels"})`);
+  if (gamma.putWall !== pw) unused.push(`${PUT_WALL} ${fmtPrice(gamma.putWall, tk)} (${farPct(gamma.putWall)}; ${why(gamma.putWall, -1)})`);
+  if (gamma.callWall !== cw) unused.push(`${CALL_WALL} ${fmtPrice(gamma.callWall, tk)} (${farPct(gamma.callWall)}; ${why(gamma.callWall, 1)})`);
+  if (zgRaw != null && zg == null) unused.push(`${TURN} ${fmtPrice(zgRaw, tk)} (${farPct(zgRaw)}; ${reach != null ? `beyond ${DAY_REACH_SIGMAS} one-sigma daily moves` : "outside the day's two levels"})`);
   if (unused.length) {
     gameplan.push(`Gamma levels over all expiries that are not scenario levels today: ${unused.join("; ")}. The walls are the strikes with the largest estimated dealer gamma, not day levels.`);
   }
@@ -630,9 +637,9 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
   }
 
   if (squeeze.direction === "up" && squeeze.probability > 50) {
-    gameplan.push(`Gamma-squeeze read skewed UP (score ${squeeze.score}, intensity ${squeeze.probability}/100, hand-set heuristic, not a probability); the ${gamma.callWall.toFixed(0)} call wall (all expiries) is the level it refers to.`);
+    gameplan.push(`Gamma-squeeze read skewed UP (score ${squeeze.score}, intensity ${squeeze.probability}/100, hand-set heuristic, not a probability); the ${gamma.callWall.toFixed(0)} ${CALL_WALL} (all expiries) is the level it refers to.`);
   } else if (squeeze.direction === "down" && squeeze.probability > 50) {
-    gameplan.push(`Gamma-squeeze read skewed DOWN (score ${squeeze.score}, intensity ${squeeze.probability}/100, hand-set heuristic, not a probability); the ${gamma.putWall.toFixed(0)} put wall (all expiries) is the level it refers to.`);
+    gameplan.push(`Gamma-squeeze read skewed DOWN (score ${squeeze.score}, intensity ${squeeze.probability}/100, hand-set heuristic, not a probability); the ${gamma.putWall.toFixed(0)} ${PUT_WALL} (all expiries) is the level it refers to.`);
   }
 
   if (v != null && v > 25) {
@@ -674,9 +681,9 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
   const resistance: { level: number; label: string }[] = [];
   const support: { level: number; label: string }[] = [];
   const side = (level: number, label: string) => { if (Number.isFinite(level) && level !== spot) (level > spot ? resistance : support).push({ level, label }); };
-  side(gamma.callWall, "Call Wall");
-  side(gamma.putWall, "Put Wall");
-  if (zgRaw != null) side(zgRaw, "Zero-Γ Flip");
+  side(gamma.callWall, levelCalcName("call-side-above"));
+  side(gamma.putWall, levelCalcName("put-side-below"));
+  if (zgRaw != null) side(zgRaw, levelCalcName("net-zero"));
   if (/one-sigma/.test(upL)) side(cw, "+1σ daily move (VIX)");
   if (/one-sigma/.test(loL)) side(pw, "−1σ daily move (VIX)");
   if (pivots) {

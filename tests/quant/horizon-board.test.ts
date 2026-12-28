@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, etWallToEpochMs } from "../../shared/exchangeCalendar";
-import { buildGamePlan } from "../../shared/gamePlan";
+import { buildGamePlan, planWallNames } from "../../shared/gamePlan";
 import { fixtureInputs } from "../../shared/gamePlanFixture";
 import { BANNED_WORDS_RE } from "../../shared/gamePlanRules";
 import { CARD_WORD_BUDGET } from "../../shared/aiContext";
@@ -168,7 +168,7 @@ test("the share chart: real candles, the 50/75/90 bands opened from the price by
   assert.ok(c.boxes.length === 5 && c.boxes.every((x) => x.x > c.nowX && x.x <= 1));
   assert.ok(c.routes.length >= 2 && c.routes.every((r) => r.pts[0].price === c.spot && /^(Upper|Base|Lower) path [\d,]+$/.test(r.label)));
   assert.ok(c.nested.some((n) => n.label === "Week to Fri Dec 18, 2026"));
-  assert.ok(c.levels.some((l) => l.name === "Ceiling" && l.style === "solid") && c.levels.some((l) => /^Call wall/.test(l.name) && l.tone === "call"));
+  assert.ok(c.levels.some((l) => l.name === planWallNames(b.plan).up && l.style === "solid") && c.levels.some((l) => /^Calming above/.test(l.name) && l.tone === "call"));
   assert.ok(c.legend.includes("Paths through model levels, not forecasts."));
   // 15-minute candles inside the session only; weeks rolled from days.
   assert.ok(quarterHourCandles(intraday()).every((k) => k.iso === "2026-12-11" || k.iso === "2026-12-14"));
@@ -188,9 +188,9 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
     const s = horizonImageSpec(buildHorizonBoard(inputs(h)));
     assert.equal(s.format, "card");
     // Both formats: the trend (compact, review of #382), levels, priced range and walls.
-    assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+    assert.deepEqual(s.rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Expiry levels"]);
     assert.equal(s.rail[0].compact, true);
-    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
+    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Expiry levels"]);
     // One structure for every step card: Up, the chop zone (and its edges by name), Down, then the event on its own line.
     assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
     for (const c of s.strip.cards) {
@@ -239,7 +239,7 @@ test("the Week image is the same share card: the week's candles, bands and day b
   const s = weekImageSpec(buildWeekBoard(wi));
   assert.equal(s.horizon, "Week of Dec 14–18, 2026");
   assert.ok(s.chart && s.chart.candles.length === 10 && s.chart.bands.length === 3 && s.chart.boxes.length === 5);
-  assert.ok(s.chart.levels.some((l) => l.name === "Call wall Dec 18, 2026" && l.tone === "call" && l.style === "dashed"));
+  assert.ok(s.chart.levels.some((l) => l.name === "Calming above Dec 18, 2026" && l.tone === "call" && l.style === "dashed"));
   assert.equal(s.strip.cards.length, 5);
   assert.equal(s.rail.length, 4);
   assert.equal(weekImageSpec(buildWeekBoard(wi), "full").rail.length, 4);
@@ -407,7 +407,7 @@ const stepLinesOf = (r: Parameters<typeof stepLinesRaw>[0]) => stepLinesRaw(r, n
 test("the chart draws only the walls block's expiry's walls; the scale fits the recent sessions and marks a clipped older candle (third review of #382)", () => {
   const b = buildHorizonBoard(inputs("monthly"));
   const own = b.expiries.rows.find((r) => r.status === "ahead" && r.iso === b.endIso)!;
-  const walls = b.chart!.levels.filter((l) => /^(Call wall|Put wall|Max pain) /.test(l.name));
+  const walls = b.chart!.levels.filter((l) => /^(Calming above|Swing below|Expiry max pain) /.test(l.name));
   assert.ok(walls.length >= 1);
   for (const l of walls) assert.ok(l.name.endsWith(fullDateOf(own.iso)), l.name);
   // Recent candles inside the range; an older one past it is marked with its date and year.
@@ -505,13 +505,13 @@ test("the levels card stays at most 40 words with its longest names and every no
     const f = horizonFaces(b).levels;
     assert.ok(faceWords(f) + 1 <= CARD_WORD_BUDGET, `${h}: ${faceWords(f)} words: ${faceStrings(f).join(" | ")}`);
     const d = horizonDetails(b)[cardId(h, "levels")].join(" ");
-    assert.match(d, /sits above the price/); assert.match(d, /sits above the ceiling/);
+    assert.match(d, /sits above the price/); assert.match(d, h === "daily" ? /sits above the ceiling/ : /sits above the call wall/);
   }
   // The usual names keep both notes that matter: where the levels come from and the hold line's place.
   const b = buildHorizonBoard({ ...inputs("daily"), sample: true }); b.state = "closed";
   b.levels.rows = ["Hold line", "Ceiling", "Faster above", "Prior-day low", "Floor"].map((name, k) => ({ ...b.levels.rows[0], name, price: 7543 - k * 20 }));
   b.levels.holdSide = "above"; b.levels.holdPlace = "above ceiling"; b.levels.opening = { state: "pre", inCharge: false, readAtMs: null, lockedAtMs: null, reason: null };
-  assert.deepEqual(horizonFaces(b).levels.notes, ["Pre-market map; re-read from 9:35 AM ET", "Hold line above ceiling, as read"]);
+  assert.deepEqual(horizonFaces(b).levels.notes, ["Pre-market map; re-read from 9:35 AM ET", "Hold line above ceiling"]);
 });
 
 test("a grid that cannot place the middle half of closes gives no odds anywhere, and says why (seen on the sample's 3 Months)", async () => {

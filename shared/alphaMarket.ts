@@ -7,7 +7,7 @@
 // The week's map is not saved, so its levels have never been graded: that is said, and nothing stands in for a record.
 import { etFullLabel } from "./etTime";
 import { fullDate } from "./fullDate";
-import { levelLabel } from "./levelPlainName";
+import { levelCalcName } from "./levelPlainName";
 import type { OdteMap } from "./odteMap";
 import { marketStateFace, type MarketStateReply } from "./stripRead";
 import { todayPlan } from "./todayPlan";
@@ -68,7 +68,7 @@ function setOf(title: AlphaLevelSet["title"], r: Read<MapReply>, record: { short
   if (title === "This week" && m.sameAsNearest) return none("same", "the week's last expiry is the one today's levels are read for", expiry, readAt);
   if (m.dataState === "no_gex" || !fin(m.spot)) return none("not_read", reason(m.reason, "the option data came back without what the map needs"), expiry, readAt);
   const lm = m.landmarks, spot = m.spot;
-  // The Signals card's own rule: with no level on a side, the pin stands there, and is named as the pin.
+  // The Signals card's own rule: with no level on a side, the pin stands there, and is named by its own calculation (shared/levelPlainName.ts).
   const pinAbove = lm.wallAbove == null && fin(lm.pin) && lm.pin > spot, pinBelow = lm.magnetBelow == null && fin(lm.pin) && lm.pin < spot;
   const above = lm.wallAbove ?? (pinAbove ? lm.pin : null), below = lm.magnetBelow ?? (pinBelow ? lm.pin : null);
   const plan = todayPlan({
@@ -80,9 +80,9 @@ function setOf(title: AlphaLevelSet["title"], r: Read<MapReply>, record: { short
     title, state: "ok", expiry, headline: plan.headline, path: plan.path, readAt,
     note: m.dataState === "ok" ? null : `not current: ${reason(m.reason, "the option data is from an earlier read")}`,
     levels: [
-      { name: pinAbove ? "Pin above" : levelLabel("Ceiling"), value: px(above) ?? "none" },
-      { name: levelLabel("Turning point"), value: px(lm.flip) ?? "none" },
-      { name: pinBelow ? "Pin below" : levelLabel("Floor"), value: px(below) ?? "none" },
+      { name: levelCalcName(pinAbove ? "pin-near-price" : "net-calming-above"), value: px(above) ?? "none" },
+      { name: levelCalcName("net-zero"), value: px(lm.flip) ?? "none" },
+      { name: levelCalcName(pinBelow ? "pin-near-price" : "net-calming-below"), value: px(below) ?? "none" },
     ],
     recordShort: record.short, record: record.lines,
   };

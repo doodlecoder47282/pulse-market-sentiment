@@ -47,6 +47,8 @@ export interface GammaCurveResult {
   symbol: string;
   spot: number;
   asOf: number;
+  /** When Schwab produced the chain (epoch ms); null when it did not say. */
+  chainAsOfMs?: number | null;
   strikes: CurveStrike[];     // sorted ascending
   walls: GammaWall[];          // top 6 by |netGex|
   vacuums: VacuumZone[];       // top 3 lowest-density gaps near spot
@@ -169,6 +171,7 @@ export async function buildGammaCurve(symbol: string): Promise<GammaCurveResult 
     symbol: symbol.toUpperCase(),
     spot,
     asOf: Date.now(),
+    chainAsOfMs: Number.isFinite((chain as any).asOfMs) ? (chain as any).asOfMs : null,
     strikes,
     walls,
     vacuums,

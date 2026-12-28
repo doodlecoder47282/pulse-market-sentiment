@@ -20,7 +20,10 @@ import { etWallToEpochMs, nextTradingDay, sessionCloseMs } from "../../shared/ex
 import { createModelsRecord } from "../../server/modelsRecord";
 import { SOURCES, readRecordRows } from "../../server/weeklyRecordRows";
 import { MODEL, forecastView } from "../../server/forecastModel";
-import type { PricedPath } from "../../shared/pricedPaths";
+import { levelTextY, type PricedPath } from "../../shared/pricedPaths";
+import { gamePlanFixture } from "../../shared/gamePlanFixture";
+import { specOfOurPlan } from "../../shared/planGrading";
+import { levelsFromWords } from "../../server/gamePlan";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const at = (day: string, h: number, m = 0) => etWallToEpochMs(day, h * 60 + m);
@@ -114,7 +117,7 @@ test("the store: one save a session, graded once from settled bars, no look-ahea
   const now = at(D, 10);
   assert.equal(s.savePaths({ paths: [path(), path({ name: "VIX" }), path({ name: "SPY", spot: 700, marks: [{ day: 1, date: D, lower: 698, base: 700, upper: 702 }] })] }, now), 3);
   assert.equal(s.savePaths({ paths: [path({ spot: 7010, marks: [{ day: 1, date: D, lower: 1, base: 2, upper: 3 }] })] }, now + 600_000), 0, "the first read stands");
-  const m = (price: number, t: number): ModelsJson => ({ session: "live", horizons: { weekly: { spot: 7000, targetIso: "2026-12-18", chainAsOfMs: t - 1000, levels: [{ kind: "callWall", price }] } } });
+  const m = (price: number, t: number): ModelsJson => ({ session: "live", horizons: { weekly: { spot: 7000, targetIso: "2026-12-18", chainAsOfMs: t - 1000, levelSource: { shared: ["ceiling"], own: [] }, levels: [{ kind: "callWall", price }] } } });
   assert.equal(s.saveLevels(m(7100, now), now), 1);
   assert.equal(s.saveLevels(m(7150, at("2026-12-15", 10)), at("2026-12-15", 10)), 0, "one save for each end date");
   assert.deepEqual(s.due(at(D, 15), false), []);
@@ -129,6 +132,25 @@ test("the store: one save a session, graded once from settled bars, no look-ahea
   assert.deepEqual(got.filter((r) => r.symbol === "SPX" && r.kind === "range").map((r) => r.outcome), ["inside", null]);
   assert.deepEqual(got.filter((r) => r.kind === "level").map((r) => [r.set, r.name, r.outcome]), [["Week levels", "ceiling", null]]);
   assert.deepEqual(s.trial(at("2026-12-15", 10)).record.map((x) => [x.day, x.close]), [[D, 7000]]);
+});
+
+test("a saved level is named by where it was read: the shared map's ceiling, the model's own count, or a Month or 3 Months wall", () => {
+  const now = at(D, 10), levels = [{ kind: "callWall", price: 7100 }, { kind: "putWall", price: 6900 }, { kind: "zeroGamma", price: 7050 }];
+  const names = (src: { own: string[]; shared?: string[] } | null | undefined) => {
+    const s = createModelsRecord(new DatabaseSync(":memory:"));
+    const h = (targetIso: string, levelSource: typeof src) => ({ spot: 7000, targetIso, chainAsOfMs: now - 1000, levelSource, levels });
+    s.saveLevels({ session: "live", horizons: { daily: h(D, src), weekly: h("2026-12-18", src), monthly: h("2027-01-15", null), quarterly: h("2027-03-19", null) } }, now);
+    const of = (set: string) => s.rows().filter((r) => r.set === set).map((r) => r.name).sort();
+    return { today: of("Today levels"), week: of("Week levels"), month: of("Month levels"), quarter: of("3 Months levels") };
+  };
+  const shared = names({ shared: ["ceiling", "floor", "turning point"], own: [] }), walls = ["call wall", "put wall", "turning point"];
+  assert.deepEqual(shared, { today: ["ceiling", "floor", "turning point"], week: ["ceiling", "floor", "turning point"], month: walls, quarter: walls });
+  assert.deepEqual(names({ shared: ["ceiling"], own: ["floor"] }).week, ["ceiling", "put wall · model's own count", "turning point"], "each level by its own source");
+  // A view that says nothing about its source is saved as its own: a wall is never recorded as the shared ceiling.
+  for (const none of [null, undefined]) {
+    const own = ["call wall · model's own count", "put wall · model's own count", "turning point"];
+    assert.deepEqual(names(none), { today: own, week: own, month: walls, quarter: walls });
+  }
 });
 
 /** Each record's own CREATE TABLE statements, read out of its source, so a changed column fails here. */
@@ -192,6 +214,35 @@ test("the reader maps every record's own grade, and calls nothing that writes", 
   assert.equal(cut.rows.length, rows.length - 2);
   assert.doesNotMatch(read("server/weeklyRecordRows.ts"), /\b(INSERT|UPDATE|DELETE|CREATE)\b/);
   assert.equal(SOURCES.length, 10);
+});
+
+test("a saved game plan's levels are named by the plan's own source; one saved without a source names no calculation", async () => {
+  const spec = { breakout: { level: 7100, next: null }, breakdown: { level: 6900, next: null } };
+  const names = async (levelsFrom: string | null | undefined, plan: string | null = null) => {
+    const db = recordDb();
+    put(db, "game_plans", { view: "weekly", window_key: "a", kind: "saved", start_iso: D, end_iso: "2026-12-18", label: "x", saved_at: at("2026-12-12", 10), rules_version: "1", plan_json: plan, spec_json: JSON.stringify({ ...spec, ...(levelsFrom === undefined ? {} : { levelsFrom }) }) });
+    const { rows, unread } = await readRecordRows(db, at("2026-12-28", 10));
+    assert.deepEqual(unread, []);
+    return rows.map((r) => r.name);
+  };
+  const line = (shared: string[], own: string[]) => levelsFromWords({ view: "week", shared, own }, null);
+  assert.deepEqual(await names(line(["ceiling", "floor"], [])), ["ceiling", "floor"]);
+  assert.deepEqual(await names(line(["ceiling"], ["floor"])), ["ceiling", "put wall"]);
+  assert.deepEqual(await names(line([], ["ceiling", "floor"])), ["call wall", "put wall"]);
+  for (const none of [undefined, null] as const) assert.deepEqual(await names(none), ["level above", "level below"]);
+  // A plan saved before the spec held it: the plan itself says where its levels were read.
+  assert.deepEqual(await names(undefined, JSON.stringify({ levelsFrom: line(["floor"], ["ceiling"]) })), ["call wall", "floor"]);
+  assert.deepEqual(await names(undefined, "{ not json"), ["level above", "level below"]);
+  // What a save writes holds it.
+  for (const view of ["weekly", "monthly"] as const) { const p = gamePlanFixture(view, "ok"); assert.ok(p.levelsFrom); assert.equal(specOfOurPlan(p).levelsFrom, p.levelsFrom); }
+});
+
+test("a level's words on the priced-paths chart stand clear of the candles", () => {
+  const clear = (at: number, spans: Array<[number, number]>) => spans.every(([a, z]) => z < at - 10 || a > at + 3);
+  assert.equal(levelTextY(100, [], 14, 330), 96, "on its line when nothing is there");
+  assert.equal(levelTextY(100, [[80, 98]], 14, 330), 113, "under the line when candles are over it");
+  for (const spans of [[[90, 120]], [[80, 98], [104, 130]], [[60, 160], [170, 175]]] as Array<Array<[number, number]>>) assert.ok(clear(levelTextY(100, spans, 14, 330)!, spans), JSON.stringify(spans));
+  assert.equal(levelTextY(100, [[14, 330]], 14, 330), null, "no free place");
 });
 
 test("a level missing from a session with minutes missing may have been reached: it widens the count, it is not a miss", async () => {
@@ -267,7 +318,7 @@ test("the card: at most 40 words in every state, no banned word, full dates, no 
 });
 
 test("the layout scan allows this card's own height and nothing wider", () => {
-  const scan = read("tests/ux/phone-layout-scan.mjs"), a = scan.indexOf("const W5_VIEW_MAX"), b = scan.indexOf("\nasync function w5Copy", a);
+  const scan = read("tests/ux/phone-layout-scan.mjs"), a = scan.indexOf("const chipRoom ="), b = scan.indexOf("\nasync function w5Copy", a);
   const compare = new Function("W5_ANCHORS", `${scan.slice(a, b)}\nreturn w5Compare;`)([["copy"], ["score"], ["weekly", "", false, "head-only"], ["after"]]);
   const box = (top: number, height: number) => ({ top, left: 0, width: 300, height });
   const base = { copy: box(0, 40), score: box(52, 100), after: box(164, 500) };

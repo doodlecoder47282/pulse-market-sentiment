@@ -77,6 +77,6 @@ test("the second calculation imports none of the first one's code, and is held t
 test("the turning point counts the same contracts as the exposures when Schwab sends its -999 'no value'", () => {
   const f = read("server/odteForward.ts");
   assert.match(f, /weight: \(c: any\) => contractWeight\(Math\.max\(0, schwabNum\(c\?\.openInterest\) \?\? 0\), Math\.max\(0, schwabNum\(c\?\.totalVolume\) \?\? 0\)\),/);
-  assert.match(read("shared/odteMap.ts"), /try \{ return compareLevels\(served, re\); \} catch \{ return null; \}/);
+  assert.match(read("shared/odteMap.ts"), /try \{ return compareLevels\(served, re, levelCalcWord\("pin-near-price"\)\); \} catch \{ return null; \}/);
 });
 

@@ -5,6 +5,7 @@
 // the thermal endpoint's (server/thermalHeatmap.ts: open interest only, dollars of dealer delta change per 1%
 // move, calls counted as dealer-long and puts as dealer-short: a model convention, said on the card).
 // shared/tickerHeatmap.ts only chooses which rows and columns fit.
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,10 +15,12 @@ import { Input } from "@/components/ui/input";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
-import { keyLevel, tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
+import { keyLevel, tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn, EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { gammaMapShareCard } from "@shared/shareCard";
 import { fullDate } from "@shared/fullDate";
 import ShareImageButtons from "@/components/ShareImageButtons";
+
+const sentenceCase = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 interface Resp extends HeatIn {
   symbol: string; asOf: number; dataState?: "ok" | "no_iv" | "empty"; reason?: string | null;
@@ -27,9 +30,9 @@ interface Resp extends HeatIn {
 }
 
 /** Expirations asked for, in calendar days. Stated on the shared picture. */
-const MAP_DTE = 45;
+const MAP_DTE = EXPOSURE_MAP_DTE;
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
-const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
+const MARK_CLS: Record<string, string> = { [MAP_LEVEL_WORDS.up]: "border-emerald-400/70 text-emerald-300", [MAP_LEVEL_WORDS.down]: "border-rose-400/70 text-rose-300", [MAP_LEVEL_WORDS.turn]: "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 /** "2026-12-04" -> "Dec 4, 2026": the full date, year included (shared/fullDate.ts). Anything else passes through. */
 export const expiryLabel = (label: string) => fullDate(label);
@@ -132,6 +135,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-3 rounded-sm bg-[rgb(217_119_6/0.6)]" aria-hidden="true" />puts outweigh</span>
               <span>darker is larger · dashed line: price</span>
             </p>
+            <div data-testid="ticker-heatmap-set"><LevelSetChip set="exposureMap" takenAtMs={d.chain?.asOfMs ?? null} state={d.chain?.lastSession ? "last_session" : d.chain?.stale ? "stale" : "ok"} testId="ticker-heatmap-set-chip" /></div>
             {key && (
               <p className="flex" data-testid="ticker-heatmap-key">
                 <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/10 px-3 py-1 text-[13px] font-semibold text-amber-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">
@@ -183,7 +187,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <summary className="bc-sum inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">
                 {key && <p data-testid="ticker-heatmap-key-why">{key.why}</p>}
-                <p>Ceiling: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). Floor: the strike at or below the price with the most negative total, counted the same way. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. Turning point: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A ceiling or floor whose strike is not among the rows shown is not marked.</p>
+                <p>{sentenceCase(MAP_LEVEL_WORDS.up)}: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). {sentenceCase(MAP_LEVEL_WORDS.down)}: the strike at or below the price with the most negative total, counted the same way; hedging adds to moves there, the opposite of a floor. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. {sentenceCase(MAP_LEVEL_WORDS.turn)}: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A level whose strike is not among the rows shown is not marked.</p>
                 <p>In the cells, blue: calls outweigh puts at that strike and expiry; amber: puts outweigh calls; darker is larger within its expiry; each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.</p>
                 <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>
                 {d.method?.dealerSignNote && <p>{d.method.dealerSignNote}</p>}

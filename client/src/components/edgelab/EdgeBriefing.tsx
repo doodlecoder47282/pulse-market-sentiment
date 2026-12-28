@@ -6,6 +6,9 @@
  *
  * Hits /api/edgelab/briefing?symbol=SPY (server-side aggregator).
  */
+import LevelSetChips from "@/components/levels/LevelSetChips";
+import { briefingSetGroups } from "@shared/modelLevelWords";
+import { levelCalcWord } from "@shared/levelPlainName";
 import { defineLevel } from "@shared/levelGlossary";
 import MarketStateLabel from "@/components/MarketStateLabel";
 import DefineLevel from "@/components/DefineLevel";
@@ -67,6 +70,8 @@ interface Briefing {
     upside: number | null;
     downside: number | null;
     spot: number | null;
+    readAtMs?: number | null;
+    zeroGammaFrom?: { symbol: string; readAtMs: number | null } | null;
     targets?: { source: string; symbolScale: string; updatedAt: number | null; shown: boolean; note: string };
   };
   panelHealth: { name: string; ok: boolean }[];
@@ -290,10 +295,11 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
             {/* Levels strip */}
             <div className="space-y-1">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">key levels · {d.symbol}{d.spot != null ? ` · price ${d.spot.toFixed(2)}` : ""}</div>
+              <LevelSetChips groups={briefingSetGroups(d.symbol, d.levels)} testId="briefing-levels-set-chip" />
               <div className="flex flex-wrap gap-1.5">
-                <LevelChip label="ceiling above" value={d.levels.callWall} hint="the strike with the most call positioning above the price" />
-                <LevelChip label="floor below" value={d.levels.putWall} hint="the strike with the most put positioning below the price" />
-                <LevelChip label="turning point" value={d.levels.zeroGamma} hint="above it hedging calms moves, below it hedging adds to them" />
+                <LevelChip label={levelCalcWord("call-side-above")} value={d.levels.callWall} hint="the strike with the most call positioning above the price" />
+                <LevelChip label={levelCalcWord("put-side-below")} value={d.levels.putWall} hint="the strike with the most put positioning below the price" />
+                <LevelChip label={levelCalcWord("net-zero")} value={d.levels.zeroGamma} hint="above it hedging calms moves, below it hedging adds to them" />
                 <LevelChip label="your upside level" value={d.levels.upside} hint="typed in by you on Heatseeker (weekly levels)" />
                 <LevelChip label="your downside level" value={d.levels.downside} hint="typed in by you on Heatseeker (weekly levels)" />
                 <LevelChip label="your upper level" value={d.levels.vomma.up} hint="typed in by you on Heatseeker (weekly levels); entered there as upper vomma" />
@@ -307,11 +313,11 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
               )}
               {["SPX", "$SPX", "$SPX.X", "^GSPC", "SPXW"].includes(String(d.symbol).toUpperCase()) && (
                 <div className="text-[11px] text-muted-foreground" data-testid="briefing-levels-scope-spx">
-                  The ceiling and floor here are SPY levels (every expiry out to 45 days) converted to SPX points at the current SPX-to-SPY price ratio.{d.levels.zeroGamma != null ? " The turning point is read from SPX options out to 45 days." : ""} None of these is the Signals card's level, which uses one SPX expiry.
+                  The {levelCalcWord("call-side-above")} and {levelCalcWord("put-side-below")} here are SPY levels (every expiry out to 45 days) converted to SPX points at the current SPX-to-SPY price ratio.{d.levels.zeroGamma != null ? " The turning point is read from SPX options out to 45 days." : ""} None of these is the Signals card's level, which uses one SPX expiry.
                 </div>
               )}
               {(() => {
-                const missing = ([["ceiling above", d.levels.callWall], ["floor below", d.levels.putWall], ["turning point", d.levels.zeroGamma]] as Array<[string, number | null]>).filter(([, v]) => v == null).map(([n]) => n);
+                const missing = ([[levelCalcWord("call-side-above"), d.levels.callWall], [levelCalcWord("put-side-below"), d.levels.putWall], [levelCalcWord("net-zero"), d.levels.zeroGamma]] as Array<[string, number | null]>).filter(([, v]) => v == null).map(([n]) => n);
                 return missing.length ? <div className="text-[11px] text-amber-300" data-testid="briefing-levels-missing">Not read in this run: {missing.join(", ")}.</div> : null;
               })()}
               {d.levels.targets && (

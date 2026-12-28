@@ -176,10 +176,13 @@ export function setLines(sets: readonly LevelSetKey[], t: SetTimes, nowMs: numbe
 export const PRICED_RANGE_WORDS = "priced range: about two closes in three land inside it (one standard deviation, from option prices)";
 
 /** The picture's input for shared/rangeChart.ts from the page's own numbers; null when there is nothing ahead to draw. */
+/** The stored label of one expiry's max pain (shared/outlook.ts outlookLevelInputs). */
+const STORED_PAIN = /^max pain, .+ expiry$/;
 /** A tag's short name for the narrow picture: the plain name when its two lines hold it (26 characters), else the board's own short label ("pivot R1"); max pain keeps its expiry day. */
 export function shortTagName(short: string): string {
-  const plain = visibleLevelName(short).replace(/^max pain, (.+) expiry$/, "max pain $1");
-  return plain.length <= 26 ? plain : short.replace(/^max pain, (.+) expiry$/, "max pain $1");
+  if (STORED_PAIN.test(short)) return visibleLevelName(short).replace(",", "");
+  const plain = visibleLevelName(short);
+  return plain.length <= 26 ? plain : short;
 }
 
 export function outlookRangeInput(chart: OutlookChart, spot: number, candles: readonly RangeCandle[], today: string, untilOf: (l: OutlookChart["levels"][number]) => string | null): Omit<RangeChartIn, "narrow" | "labelGap"> {

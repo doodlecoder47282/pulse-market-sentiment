@@ -141,13 +141,13 @@ test("the short answers say the same thing as the sentences behind them", () => 
 test("the model box: the model's read in words, the flip and walls placed against price, and an unread regime is not guessed", () => {
   const r = readModel({ spot: 7324, zeroGamma: 7572, callWall: 7522, putWall: 7271, gammaZone: "y-" });
   assert.equal(r.answer, "Model read: dealer hedging adds to moves here.");
-  assert.match(r.detail!, /\(the gamma flip\) is 7,572, 248 points above the price\./);
+  assert.match(r.detail!, /\(the turning point\) is 7,572, 248 points above the price\./);
   assert.match(r.detail!, /The largest call hedging level at or above the price is 7,522 \(198 points above the price\) and the largest put hedging level at or below the price is 7,271 \(53 points below the price\)\./);
   assert.match(r.detail!, /assumption about who holds what, not a measurement, and it says nothing about direction\.$/);
   assert.equal(readModel({ spot: 7324, zeroGamma: 7300, callWall: null, putWall: null, gammaZone: "y+" }).answer, "Model read: dealer hedging damps moves here.");
   const unread = readModel({ spot: 7324, zeroGamma: null, callWall: null, putWall: null, gammaZone: "y?" });
   assert.match(unread.answer, /could not read whether dealer hedging adds to moves or damps them/);
-  assert.match(unread.detail!, /gamma flip\) was not found\. The call and put hedging levels were not read\./);
+  assert.match(unread.detail!, /turning point\) was not found\. The call and put hedging levels were not read\./);
 });
 
 test("the cone, whale follow-through, graded alerts and flow alerts: counts with their n, and unread said", () => {

@@ -7,6 +7,7 @@
 // (risk-neutral), levels are mapped prices, and no line says what the index does next. Pure.
 
 /** One option contract, as far as the outlook needs it. */
+import { levelCalcWord } from "./levelPlainName";
 export interface OutlookContract { expiry: string; dte: number; tYears: number; side: "call" | "put"; strike: number; oi: number; iv: number }
 
 export interface ExpiryRow {
@@ -182,7 +183,7 @@ export function windowLines(w: OutlookWindow): Array<{ label: string; text: stri
   if (w.events.length) out.push({ label: "Events", text: w.events.map((e) => `${e.label} ${shortDate(e.date)}`).join(", ") });
   if (w.expiries.length && w.largest && w.largest.oiShare != null) {
     // A share is never said without its count.
-    out.push({ label: "Largest expiry", text: `${shortDate(w.largest.expiry)}, ${sharePct(w.largest.oiShare)} of open interest read (${px(w.largest.oi)} contracts)${w.largest.maxPain != null ? `, max pain ${px(w.largest.maxPain)}` : ""}` });
+    out.push({ label: "Largest expiry", text: `${shortDate(w.largest.expiry)}, ${sharePct(w.largest.oiShare)} of open interest read (${px(w.largest.oi)} contracts)${w.largest.maxPain != null ? `, ${levelCalcWord("max-pain-expiry")} ${px(w.largest.maxPain)}` : ""}` });
   } else if (w.expiries.length) out.push({ label: "Expiries", text: `${w.expiries.length}, none with open interest in this read` });
   if (w.range) out.push({ label: `Implied range by ${shortDate(w.range.expiry)}`, text: `${px(w.range.lo)} to ${px(w.range.hi)} (±${px(w.range.sigmaPts)})` });
   return out;
@@ -327,7 +328,8 @@ export function outlookSentence(lines: Array<{ side: OutlookLevel["side"]; distP
 /**
  * Every level the page lists, before ranking: the board's (shared/outlook.ts boardOutlookLevels), max pain of the next
  * three expiries that have open interest, and the collar's live strikes. One function, so the page and the weekly
- * record (server/outlookWindowRecord.ts) save and draw the same levels.
+ * record (server/outlookWindowRecord.ts) save and draw the same levels. "max pain, Dec 24 expiry" is the stored label the
+ * weekly record is keyed on; plainLevelName turns it into the table's "expiry max pain, Dec 24" wherever it is drawn.
  */
 export function outlookLevelInputs(fromBoard: readonly OutlookLevelIn[], expiries: readonly ExpiryRow[], today: string, collar: readonly OutlookLevelIn[] = []): OutlookLevelIn[] {
   const ins: OutlookLevelIn[] = [...fromBoard];

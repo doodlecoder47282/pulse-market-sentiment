@@ -5,6 +5,7 @@
 // the same numbers: when one changes, the words change with it. Every value below is the one the model has
 // used; none was changed when it moved here (2026-12-07).
 
+import { levelCalcWord } from "./levelPlainName";
 import { vixToAtmPct } from "./vol";
 
 /** Expiries counted by each view, in calendar days to expiry (shared/levelScope.ts; server/models.ts DTE_MAX holds the same). */
@@ -46,8 +47,8 @@ export function viewSigma(spot: number, vix: number | null | undefined, horizon:
 export function levelsNotRead(i: { vix: number | null | undefined; ceiling: boolean; floor: boolean; /** The dealer-map levels are part of this build (?experimental=0 leaves them out). */ experimental: boolean }): string | null {
   const out: string[] = [];
   // Only levels this build would have shown: the dealer-map ones when it carries them, "below floor" when there is a floor.
-  const names = ["fast-move zone", ...(i.floor ? ["below floor"] : []), ...(i.experimental ? ["faster above", "volatility flip", "shelf below", "top level above", "far levels"] : [])];
+  const names = [levelCalcWord("model-fast-move"), ...(i.floor ? [levelCalcWord("model-below-floor")] : []), ...(i.experimental ? [levelCalcWord("model-faster-above"), levelCalcWord("model-volatility-flip"), levelCalcWord("model-shelf-below"), levelCalcWord("model-top-above"), "far levels"] : [])];
   if (!vixRead(i.vix)) out.push(`Not read, because the VIX that sets their search range was not read: ${names.join(", ")}.`);
-  if (!i.ceiling || !i.floor) out.push(`Stretch levels: not read, because there is no ${!i.ceiling && !i.floor ? "ceiling or floor" : !i.ceiling ? "ceiling" : "floor"} to measure from.`);
+  if (!i.ceiling || !i.floor) out.push(`Stretch levels: not read, because there is no level ${!i.ceiling && !i.floor ? "above or below the price" : !i.ceiling ? "above the price" : "below the price"} to measure from.`);
   return out.length ? out.join(" ") : null;
 }

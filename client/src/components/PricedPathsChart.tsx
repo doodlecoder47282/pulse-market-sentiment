@@ -4,7 +4,7 @@
 // (shared/pricedPaths.ts). Drawn at the card's own width, so its words keep their size on a phone.
 import { useEffect, useRef, useState } from "react";
 import { fullDate } from "@shared/fullDate";
-import { MARK_NAME, pathPx, type PathMark } from "@shared/pricedPaths";
+import { MARK_NAME, levelTextY, pathPx, type PathMark } from "@shared/pricedPaths";
 
 export interface TapeCandle { t: number; o: number; h: number; l: number; c: number }
 export interface ChartLevel { name: string; price: number }
@@ -35,6 +35,15 @@ export default function PricedPathsChart({ name, spot, marks, candles, levels, e
   const y = (v: number) => T + (H - T - B) * (1 - (v - lo + pad) / (hi - lo + 2 * pad));
   const x = (day: number) => now + ((w - R - now) * day) / last.day;
   const slot = bars.length ? (now - L - 6) / bars.length : 0;
+  // Each level's words clear of the candles they would cross, and of one another.
+  const taken: Array<[number, number]> = [];
+  const words = lines.map((l) => {
+    const text = `${l.name} ${pathPx(l.price, spot)}`, right = L + text.length * 6.5;
+    const spans = bars.flatMap((c, k): Array<[number, number]> => (L + slot * k <= right ? [[y(c.h), y(c.l)]] : []));
+    const at = levelTextY(y(l.price), [...spans, ...taken], T, H - B) ?? y(l.price) - 4;
+    taken.push([at - 10, at + 3]);
+    return { text, at };
+  });
   const path = (get: (m: PathMark) => number) => `M ${now} ${y(spot)} ${marks.map((m) => `L ${x(m.day)} ${y(get(m))}`).join(" ")}`;
   // The middle 80%, as far out as both of its ends are placed: past the strikes read it is not drawn, never narrowed.
   const cut = marks.findIndex((m) => m.low80 == null || m.high80 == null), wide = cut < 0 ? marks : marks.slice(0, cut);
@@ -50,11 +59,12 @@ export default function PricedPathsChart({ name, spot, marks, candles, levels, e
           aria-label={`${name}: ${MARK_NAME.upper} ${pathPx(last.upper, spot)}, ${MARK_NAME.base} ${pathPx(last.base, spot)} and ${MARK_NAME.lower} ${pathPx(last.lower, spot)} for ${fullDate(last.date)}, priced by options, from ${pathPx(spot, spot)} now`}>
           {wide.length > 0 && <path d={fan((m) => m.high80 as number, (m) => m.low80 as number, wide)} className="fill-sky-400/10" />}
           <path d={fan((m) => m.upper, (m) => m.lower)} className="fill-sky-400/15" />
-          {lines.map((l, k) => <g key={`${l.name}-${k}`}><line x1={L} x2={w - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/40" strokeDasharray="5 5" /><text x={L} y={y(l.price) - 4} className="fill-amber-200/80 text-[11px]">{l.name} {pathPx(l.price, spot)}</text></g>)}
+          {lines.map((l, k) => <g key={`${l.name}-${k}`}><line x1={L} x2={w - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/40" strokeDasharray="5 5" /></g>)}
           {bars.map((c, k) => {
             const cx = L + slot * (k + 0.5), up = c.c >= c.o, bw = Math.max(1, slot * 0.62);
             return <g key={c.t} className={up ? "fill-emerald-400 stroke-emerald-400" : "fill-rose-400 stroke-rose-400"}><line x1={cx} x2={cx} y1={y(c.h)} y2={y(c.l)} strokeWidth={1} /><rect x={cx - bw / 2} width={bw} y={y(Math.max(c.o, c.c))} height={Math.max(1, Math.abs(y(c.o) - y(c.c)))} stroke="none" /></g>;
           })}
+          {words.map((t, k) => <text key={`${t.text}-${k}`} x={L} y={t.at} className="fill-amber-200/90 stroke-background text-[11px]" strokeWidth={3} style={{ paintOrder: "stroke" }} data-testid="stock-projection-level">{t.text}</text>)}
           <line x1={now} x2={now} y1={T} y2={H - B} className="stroke-foreground/25" strokeDasharray="3 3" />
           <path d={path((m) => m.upper)} className="stroke-emerald-300" strokeWidth={2.25} fill="none" strokeLinejoin="round" />
           <path d={path((m) => m.base)} className="stroke-foreground/80" strokeWidth={1.75} strokeDasharray="7 5" fill="none" strokeLinejoin="round" />

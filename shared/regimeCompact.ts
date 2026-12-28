@@ -83,7 +83,7 @@ export function readingStatsLine(label: string, s: { pZ: number; qZ?: number | n
  * draw from other expiries and weights.
  */
 export const THERMAL_BASIS_CHIP = "12 nearest expiries";
-export const THERMAL_BASIS_LINE = "Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.";
+export const THERMAL_BASIS_LINE = "Basis: the calming above and swing below levels are from the 12 nearest expiries read (of those within 45 days), strikes within 15% of spot, weighted by open interest; the turning point is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.";
 
 /** Open interest the map is weighted by, when it is not today's: held from a past session, or none posted. */
 export function thermalOiChip(oi: { source?: string | null; sessionDate?: string | null } | null | undefined): string | null {

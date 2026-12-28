@@ -23,7 +23,7 @@
 
 import { stillAhead } from "../shared/newsCalendar";
 import { etEpochMs } from "./etTime";
-import { addDays, etDate } from "../shared/exchangeCalendar";
+import { addDays, etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { monthlyExpirationDay, vixExpirationDay } from "../shared/opexDay";
 import { SOURCES, TIER_LABEL, sourceTable, type SourceTier, type SourceSpec } from "./sources/registry";
 import { sourceStatus, aggregateState, type SourceStatus, type SourceState } from "./sources/state";
@@ -85,6 +85,8 @@ export interface CalendarEvent {
   tierLabel?: string;
   /** false when the source gives a date but not the clock time */
   timeExact?: boolean;
+  /** Epoch seconds when a row without an exact time is over (shared/newsCalendar.ts stillAhead). */
+  endsAt?: number;
   /** official page for this event when known */
   sourceUrl?: string;
   /** join key for one release across sources (CPI, NFP, GDP, ...) */
@@ -398,6 +400,7 @@ export function treasuryAuctionEvents(auctions: Array<{ cusip: string; securityT
       tier: spec.tier,
       tierLabel: TIER_LABEL[spec.tier],
       timeExact: false,
+      endsAt: when,
       sourceUrl: "https://www.treasurydirect.gov/auctions/upcoming/",
       notes: `CUSIP ${a.cusip || "n/a"}${a.issueDate ? ` · issues ${a.issueDate}` : ""} · offering amount from Treasury Fiscal Data`,
     };
@@ -607,6 +610,12 @@ async function fetchVolEventCalendar(): Promise<CalendarEvent[]> {
   return out;
 }
 
+/** "Before the open" is over at the open, "during market hours" at the close; the rest run to the end of the day. */
+export function earningsEndsAt(date: string, timing: string | null | undefined): number | undefined {
+  const ms = timing === "BMO" ? sessionOpenMs(date) : timing === "DMH" ? sessionCloseMs(date) : null;
+  return ms == null ? undefined : Math.floor(ms / 1000);
+}
+
 // Pull MAG7 + high-importance earnings from getEarnings() and convert into
 // CalendarEvent shape so they appear in the unified News tab calendar.
 async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarEvent[]> {
@@ -640,6 +649,7 @@ async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarE
           tier: "weak",
           tierLabel: TIER_LABEL.weak,
           timeExact: false,
+          endsAt: earningsEndsAt(r.date, r.timing),
           ticker: r.ticker,
           forecast: r.epsForecast != null ? `EPS est ${r.epsForecast}` : undefined,
           previous: r.lastYearEps != null ? `LY EPS ${r.lastYearEps}` : undefined,

@@ -97,9 +97,9 @@ test("regime bucket: gamma zone picks CHOP / TREND, flip distance picks STRONG /
   // The slope sign plays no part.
   assert.equal(regimeBucketFor.length, 2);
 
-  assert.equal(flipDistanceText(0.62), "0.62 expected moves above the gamma flip");
-  assert.equal(flipDistanceText(-0.3), "0.30 expected moves below the gamma flip");
-  assert.equal(flipDistanceText(null), "gamma flip distance unavailable");
+  assert.equal(flipDistanceText(0.62), "0.62 expected moves above the turning point");
+  assert.equal(flipDistanceText(-0.3), "0.30 expected moves below the turning point");
+  assert.equal(flipDistanceText(null), "turning point distance unavailable");
 });
 
 test("realtimeTargets.detectRegime and the predictor read the same bucket; the slope sign does not move it", () => {

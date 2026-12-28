@@ -3,7 +3,8 @@
 // not. The one-sentence meanings for the Models chart come from shared/modelLevelWords.ts so the sheet and
 // the chart legend can never disagree.
 
-import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
+import { MODEL_LEVEL_WORDS, MODEL_OWN_TAG } from "./modelLevelWords";
+import { levelCalcTag, levelCalcWord, levelCalcName } from "./levelPlainName";
 import { plainLevelName } from "./plainLevelName";
 import { FLOOR_PIVOT_DEFS, RECENT_LEVEL_DEFS } from "./levelDerivation";
 
@@ -30,8 +31,8 @@ const MODEL = "A model: it assumes dealers hold the other side of the open contr
 
 const FROM: Record<string, string> = {
   zeroGamma: "The price where the modelled dealer hedging switches from working against moves to adding to them.",
-  callWall: "The heaviest strike above the price on the option map being read.",
-  putWall: "The heaviest strike below the price on the option map being read.",
+  callWall: "The strike at or above the price with the largest call hedging figure, over the expiries named on the set chip. Puts at that strike are not set against it.",
+  putWall: "The strike below the price with the largest put hedging figure, over the expiries named on the set chip. Calls at that strike are not set against it.",
   dominantMag: "The strike with the largest calming total on the map.",
   strongMag: "The strike with the second largest calming total on the map.",
   negGammaEntry: "Start at the current price and add up each strike's net hedging figure going up; this is the first strike where the running total drops below zero. It is a separate count from the turning point, which is read from the whole map, so it can sit under the turning point.",
@@ -43,32 +44,42 @@ const FROM: Record<string, string> = {
 };
 
 // Heatseeker (server/heatseeker.ts): one expiry, its own strike window and its own band finder.
-const HS_STRIKES = "among strikes within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that";
-const HS_NET = "On the Heatseeker map, for the one expiry shown, each strike has a net hedging figure from its open contracts: the call figure minus the put figure.";
+// The two strikes every option map marks: Heatseeker (one expiry), the 12-expiry map, Killbox (30 days). The rule is one; the expiries are the chip's.
+const MAP_NET = "At each strike the calls are set against the puts, each weighted by how strongly it makes dealers hedge, over every expiry the map counts.";
+const MAP_SET = "Which expiries are counted, and when they were read, is on the chip beside the levels: another set counts other expiries, so its number can differ.";
 const HS_BAND_FROM = "Heatseeker scores each strike of the expiry shown out of 100 (hedging size 45, today's volume 25, open contracts 15, time-decay pull 15) and keeps a strike that scores at least 22 and no lower than the strike on either side. The band's centre is an average of that strike and its two neighbours, weighted by the score and by today's volume.";
 const HS_BAND_NOT = "A model, and a tendency rather than a wall. When the option readings are offline the bands are found from volume alone, and the page says so.";
 
 // The Models tab's fallback ceiling and floor (shared/modelLevelWords.ts, modelLevelTagFor): a different count
 // from the Signals card's, so it has its own name and its own sheet.
 const OWN_WINDOW = "counted across the expiries in this view's window (up to 2 days out on the daily view, up to 7 on the weekly), among strikes within 15% of the price";
-const OWN_NOT = (kind: "ceiling" | "floor") => `${MODEL} It is not the Signals ${kind}. That one counts a single expiry, sets calls against puts at each strike, and names a strike only where the result leans against moves, within 2% of the price. This one is drawn when the Signals card names no ${kind}, so the two tabs can differ. It is picked again from the current price on every read: a strike that was this view's floor can be its ceiling once the price has fallen through it.`;
+const OWN_NOT = (kind: "ceiling" | "floor") => `${MODEL} It is not the Signals ${kind}. That one counts a single expiry, sets calls against puts at each strike, and names a strike only where the result leans against moves, within 2% of the price. This one is drawn when the Signals card names no ${kind}, so the two tabs can differ. It is picked again from the current price on every read: a strike that was this view's put wall can be its call wall once the price has fallen through it.`;
+
+const NET_FROM = (side: "above" | "below") => `For one expiry, each strike's calls are set against its puts and weighted by how strongly each makes dealers hedge. This is the strike ${side} the price, within 2% of it, with the largest calming total.`;
+const NET_NOT = (wall: string) => `${MODEL} It is not the ${wall}, which counts one side of the chain alone and does not set the other against it.`;
 
 const EXTRA: LevelDefinition[] = [
-  { name: "CEILING · MODEL'S OWN COUNT", means: "The Models tab's own ceiling, drawn when the Signals card names none. In this model rallies tend to stall here.", from: `The strike at or above the price with the largest call hedging figure, ${OWN_WINDOW}. Puts at that strike are not set against it.`, not: OWN_NOT("ceiling") },
-  { name: "FLOOR · MODEL'S OWN COUNT", means: "The Models tab's own floor, drawn when the Signals card names none. In this model drops tend to slow here.", from: `The strike at or below the price with the largest put hedging figure, ${OWN_WINDOW}. Calls at that strike are not set against it.`, not: OWN_NOT("floor") },
-  { name: "LARGEST CALMING LEVEL ABOVE", means: "The strike at or above the price where the positioning in this expiry calms moves the most; a rally can slow there.", from: `${HS_NET} This is the strike at or above the price where that figure is largest and above zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the ceiling on the Signals card, which is read from a different map.` },
-  { name: "LARGEST BIGGER-SWING LEVEL BELOW", means: "The strike at or below the price where the positioning in this expiry adds to moves the most; a drop into it can speed up.", from: `${HS_NET} This is the strike at or below the price where that figure is furthest below zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the floor on the Signals card: the floor is a calming level, and this is the opposite kind.` },
-  { name: "PIN BAND", means: "A narrow band right at the price (its centre is within 0.05% of it) where the positioning does not add to moves; the price can stick here.", from: HS_BAND_FROM, not: HS_BAND_NOT },
-  { name: "EXHAUST BAND", means: "A narrow band above or below the price where the positioning does not add to moves; a move toward it tends to slow there.", from: HS_BAND_FROM, not: HS_BAND_NOT },
-  { name: "ACCEL BAND", means: "A narrow band where the positioning adds to moves; the price tends to travel through it quickly.", from: HS_BAND_FROM, not: HS_BAND_NOT },
-  { name: "FLIP BAND", means: "A narrow band at this expiry's turning point: on one side of it hedging calms moves, on the other it adds to them.", from: `${HS_BAND_FROM} It is named a flip band when that strike and the turning point are less than 0.1% of the price apart.`, not: HS_BAND_NOT },
-  { name: "TIME-DECAY FLIP", means: "Where the pull that comes from options losing value as the day passes switches direction.", from: POSITIONING, not: MODEL },
-  { name: "DECAY PULL ZONE", means: "The band of prices where that time-decay pull is strongest; price can drift toward it late in the day.", from: POSITIONING, not: MODEL },
+  { name: levelCalcTag("net-calming-above"), means: "The strike above the price where hedging calms moves most. Rallies tend to stall here; a break above it opens the level past it.", from: NET_FROM("above"), not: NET_NOT("call wall") },
+  { name: levelCalcTag("net-calming-below"), means: "The strike below the price where hedging calms moves most. Drops tend to slow here; a break below it opens the level past it.", from: NET_FROM("below"), not: NET_NOT("put wall") },
+  { name: levelCalcTag("max-pain-expiry"), means: "The price at which one expiry's options would be worth the least at that expiry.", from: FROM.mopexMaxPain, not: `${MODEL} It counts one expiry; the plain ${levelCalcName("max-pain")} counts every expiry of the set on its chip (45 days on most cards, 100 on the 3 Months view), added together, so the two can differ.` },
+  { name: levelCalcTag("strongest-calming"), means: "The strike on the nearest expiry where hedging calms moves most, on either side of the price.", from: "Each strike's calls set against its puts; the largest total above zero.", not: `${MODEL} It is not the ceiling, which has to sit above the price.` },
+  { name: levelCalcTag("strongest-swing"), means: "The strike on the nearest expiry where hedging adds to moves most, on either side of the price.", from: "Each strike's calls set against its puts; the total furthest below zero.", not: `${MODEL} It is the opposite kind of level to a floor.` },
+  { name: levelCalcTag("running-total-flip"), means: "Where the running total of hedging, added up strike by strike, changes sign.", from: "A cruder count than the turning point, which prices the whole chain again at each level.", not: MODEL },
+  { name: `${levelCalcTag("call-side-above")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: `The Models tab's own ${levelCalcWord("call-side-above")}, drawn where a ceiling would be when the Signals card names none. In this model rallies tend to stall here.`, from: `The strike at or above the price with the largest call hedging figure, ${OWN_WINDOW}. Puts at that strike are not set against it.`, not: OWN_NOT("ceiling") },
+  { name: `${levelCalcTag("put-side-below")} · ${MODEL_OWN_TAG}`.toUpperCase(), means: `The Models tab's own ${levelCalcWord("put-side-below")}, drawn where a floor would be when the Signals card names none. In this model drops tend to slow here.`, from: `The strike at or below the price with the largest put hedging figure, ${OWN_WINDOW}. Calls at that strike are not set against it.`, not: OWN_NOT("floor") },
+  { name: levelCalcTag("map-calming-above"), means: "The strike at or above the price where the positioning in the expiries counted calms moves the most; a rally can slow there.", from: `${MAP_NET} This is the strike at or above the price where the total is largest and above zero. ${MAP_SET}`, not: `${MODEL} It is not the ceiling on the Signals card, which is read from a different map.` },
+  { name: levelCalcTag("map-swing-below"), means: "The strike at or below the price where the positioning in the expiries counted adds to moves the most; a drop into it can speed up.", from: `${MAP_NET} This is the strike at or below the price where the total is furthest below zero. ${MAP_SET}`, not: `${MODEL} It is not the floor on the Signals card: the floor is a calming level, and this is the opposite kind.` },
+  { name: levelCalcTag("band-pin"), means: "A narrow band right at the price (its centre is within 0.05% of it) where the positioning does not add to moves; the price can stick here.", from: HS_BAND_FROM, not: `${HS_BAND_NOT} It is not the ${levelCalcWord("pin-near-price")}, which is one strike for the whole session.` },
+  { name: levelCalcTag("band-exhaust"), means: "A narrow band above or below the price where the positioning does not add to moves; a move toward it tends to slow there.", from: HS_BAND_FROM, not: HS_BAND_NOT },
+  { name: levelCalcTag("band-accel"), means: "A narrow band where the positioning adds to moves; the price tends to travel through it quickly.", from: HS_BAND_FROM, not: HS_BAND_NOT },
+  { name: levelCalcTag("band-flip"), means: "A narrow band at this expiry's turning point: on one side of it hedging calms moves, on the other it adds to them.", from: `${HS_BAND_FROM} It is named a flip band when that strike and the turning point are less than 0.1% of the price apart.`, not: HS_BAND_NOT },
+  { name: levelCalcTag("model-time-decay-flip"), means: "Where the pull that comes from options losing value as the day passes switches direction.", from: POSITIONING, not: MODEL },
+  { name: levelCalcTag("model-decay-pull"), means: "The band of prices where that time-decay pull is strongest; price can drift toward it late in the day.", from: POSITIONING, not: MODEL },
   { name: "FLIP ZONE", means: "The band between the turning point and the time-decay flip: inside it the two effects on hedging point different ways.", from: "The two prices are found separately from the open option contracts; the band is the stretch between them.", not: MODEL },
   { name: "MAIN PIVOT", means: "The middle price the day's bull and bear paths are measured from.", from: "The turning point, or the strongest pin when no turning point is found.", not: MODEL },
-  { name: "MAGNET", means: "A price where three or more separate readings land together.", from: "Counted from monthly pivots, quarterly retracement levels, option walls, moving averages, heavy-volume prices and momentum extremes that fall within half a percent of each other.", not: "Agreement between readings is not a forecast; it marks where to watch." },
-  { name: "CLOSE MAGNET", means: "The strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it; no rate is given until 30 sessions are counted.", from: "For today's expiry alone, each strike's call contracts are set against its put contracts and weighted by how strongly each makes dealers hedge. This is the strike with the largest calming total within 1.5% of the price.", not: `${MODEL} It is not the closing price and not a forecast of it. It is not the MAGNET on the Outlook pivots, which marks where three separate readings land together.` },
-  { name: "KEY LEVEL", means: "A price where two separate readings land together.", from: "Counted the same way as a magnet (readings within half a percent of each other), with two in place of three.", not: "Agreement between readings is not a forecast; it marks where to watch." },
+  { name: levelCalcTag("stacked-readings"), means: "A price where three or more separate readings land together.", from: "Counted from monthly pivots, quarterly retracement levels, option walls, moving averages, heavy-volume prices and momentum extremes that fall within half a percent of each other.", not: "Agreement between readings is not a forecast; it marks where to watch." },
+  { name: levelCalcTag("pin-near-price"), means: "The strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it; no rate is given until 30 sessions are counted.", from: "For today's expiry alone, each strike's call contracts are set against its put contracts and weighted by how strongly each makes dealers hedge. This is the strike with the largest calming total within 1.5% of the price.", not: `${MODEL} It is not the closing price and not a forecast of it. It is not the ${levelCalcName("band-pin")} on Heatseeker, which is only the band the price is sitting in. It is not a stacked level, which marks where three separate readings land together.` },
+  { name: levelCalcTag("paired-readings"), means: "A price where two separate readings land together.", from: "Counted the same way as a stacked level (readings within half a percent of each other), with two in place of three.", not: "Agreement between readings is not a forecast; it marks where to watch." },
   { name: "UNUSUAL-VOLUME AREA", means: "A price band where far more shares than usual changed hands.", from: "Five-minute stretches that traded at least three times what the same five minutes of the day usually trade on the other recent sessions, placed by price.", not: "Heavy volume says the price mattered to someone; it does not say who traded or which way they lean." },
   { name: "TOP OF THE PRICED MOVE", means: "The upper edge of the move options were pricing for the session.", from: "The price plus the cost of the at-the-money call and put together.", not: `${PRICED_MOVE_LIMIT} The two options together cost about the size of one typical move; it is a yardstick, not a limit.` },
   { name: "BOTTOM OF THE PRICED MOVE", means: "The lower edge of the move options were pricing for the session.", from: "The price minus the cost of the at-the-money call and put together.", not: `${PRICED_MOVE_LIMIT} The two options together cost about the size of one typical move; it is a yardstick, not a limit.` },
@@ -88,8 +99,10 @@ const COIN: LevelDefinition[] = [
 ];
 
 const ALIASES: Record<string, string> = {
-  "CEILING ABOVE": "CEILING", "FLOOR BELOW": "FLOOR", "PIN LEVEL": "STRONGEST PIN", "KEY": "KEY LEVEL",
-  "TURNING POINT TO TIME-DECAY FLIP": "FLIP ZONE", "TURNING POINT (NO TIME-DECAY FLIP FOUND)": "TURNING POINT",
+  "CEILING ABOVE": levelCalcTag("net-calming-above"), "FLOOR BELOW": levelCalcTag("net-calming-below"), "KEY": levelCalcTag("paired-readings"),
+  // Earlier names, still the tap key on some cards.
+  "LARGEST CALMING LEVEL ABOVE": levelCalcTag("map-calming-above"), "LARGEST BIGGER-SWING LEVEL BELOW": levelCalcTag("map-swing-below"), "MAGNET": levelCalcTag("pin-near-price"), "CLOSE MAGNET": levelCalcTag("pin-near-price"), "PIN LEVEL": levelCalcTag("pin-near-price"),
+  "TURNING POINT TO TIME-DECAY FLIP": "FLIP ZONE", "TURNING POINT (NO TIME-DECAY FLIP FOUND)": levelCalcTag("net-zero"),
 };
 
 const TABLE: Map<string, LevelDefinition> = (() => {

@@ -1,3 +1,8 @@
+import { levelCalcWord } from "./levelPlainName";
+
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 // shared/scoreboard.ts
 //
 // THE SCOREBOARD: one row per thing the desk flags, with what happened afterwards. Each record already exists
@@ -51,7 +56,7 @@ export interface ScoreInputs {
 
 /** Setup kinds in words, as the setup log names them; an unknown kind keeps its id with underscores opened out. */
 export const SETUP_KIND_TEXT: Record<string, string> = {
-  fade_call_wall: "fade at the call wall", fade_put_wall: "fade at the put wall", breakout_above: "breakout above the call wall", breakout_below: "breakout below the put wall",
+  fade_call_wall: `fade at the ${CALL_WALL}`, fade_put_wall: `fade at the ${PUT_WALL}`, breakout_above: `breakout above the ${CALL_WALL}`, breakout_below: `breakout below the ${PUT_WALL}`,
 };
 const kindText = (k: string) => SETUP_KIND_TEXT[k] ?? k.replace(/_/g, " ");
 

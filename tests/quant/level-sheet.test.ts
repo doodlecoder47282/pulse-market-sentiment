@@ -55,7 +55,7 @@ test("no ceiling: the edge of the priced move is named as that, and the record i
 test("the pin standing in for a missing ceiling is named as the pin, with no record claimed", () => {
   const s = levelSheet({ ...base, above: 7380, aboveIsPin: true });
   assert.equal(s.above.kind, "pin");
-  assert.equal(s.above.lines[0], "No ceiling stands out within 2%; the pin level 7,380 is 5 points up. The record does not grade the pin level.");
+  assert.equal(s.above.lines[0], "No ceiling stands out within 2%; the close magnet 7,380 is 5 points up. The record does not grade the close magnet.");
 });
 
 test("a level on the wrong side of the price is not shown as that side's level", () => {
@@ -71,7 +71,7 @@ test("ladder labels read in the reader's words, merged labels once each", () => 
   assert.equal(rungName("long-gamma band bottom", "below"), "edge of the calmer zone (model)");
   assert.equal(rungName("prior close / session low", "below"), "yesterday's close and today's low");
   for (const w of ["wall above", "magnet below", "pin", "shelf", "pocket", "pocket above", "pocket below", "straddle range top", "straddle range bottom", "+1 sigma to the close", "-1 sigma to the close", "gamma flip", "long-gamma band top", "long-gamma band bottom", "gamma turns positive", "session high", "session low", "prior close"]) {
-    assert.doesNotMatch(rungName(w, "above"), /gamma|sigma|straddle|wall|magnet|pocket|shelf|session|prior/, w);
+    assert.doesNotMatch(rungName(w, "above").replace(/^close magnet$/, ""), /gamma|sigma|straddle|wall|magnet|pocket|shelf|session|prior/, w);
   }
 });
 

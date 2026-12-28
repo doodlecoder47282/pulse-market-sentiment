@@ -1376,13 +1376,13 @@
     min-width: 24px !important;
   }
 }
-/* control floor: details lines, text boxes, sliders and switches, from 1024 px. A default, not a lid: :where() has no
-   weight, so one that sets its own larger height (a 44 px row, a 140 px text box) keeps it. The second rule lifts back
-   only the classes that ask for less than 24 (tests/quant/control-floor.test.ts reads the source for any other).
+/* control floor: details lines, text boxes, sliders and switches, from 1024 px, on the News and Edge Lab tabs only (the
+   .bc-control-floor boxes), so no card on another tab moves. A default, not a lid: :where() has no weight, so one that
+   sets its own larger height keeps it. The second rule lifts back only the classes that ask for less than 24.
    Buttons are not in it: they keep the rule above. */
 @media (min-width: 1024px) {
-  :where(summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]) { min-height: 24px; }
-  :is(summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]):is([class~="min-h-0"], [class~="sm:min-h-0"], [class~="lg:min-h-0"], [class~="min-h-6"], [class~="min-h-[16px]"], [class~="min-h-[20px]"], [class~="min-h-[22px]"], [class~="min-h-[1.25rem]"]) { min-height: 24px; }
+  :where(.bc-control-floor) :where(summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]) { min-height: 24px; }
+  .bc-control-floor :is(summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]):is([class~="min-h-0"], [class~="lg:min-h-0"], [class~="min-h-6"]) { min-height: 24px; }
 }
 /* end control floor */
 

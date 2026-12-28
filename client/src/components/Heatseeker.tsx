@@ -1,4 +1,6 @@
 import { SlowNote } from "@/components/ui/panel-skeleton";
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelSetChip, BANDS_PIN_NOTE, BANDS_RECALC, type LevelSetState } from "@shared/levelBook";
 import { expiryQuickPicks } from "@shared/opexDay";
 import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
@@ -75,7 +77,7 @@ import StackNoticeLine from "@/components/StackNoticeLine";
 import { useStackReveal } from "@/lib/useStackReveal";
 import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
-import { plainLevelNames, type PlainSide } from "@shared/levelPlainName";
+import { plainLevelNames, type PlainSide, levelCalcName, levelSetLabel, type LevelCalcId } from "@shared/levelPlainName";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
 import {
@@ -532,17 +534,22 @@ function LevelsEditor({
   );
 }
 
+/** A band's chip: the table's name without the word "band" (shared/levelPlainName.ts; the four words are LEVEL_NAME_CHOICES.bands). */
+const bandWord = (calc: LevelCalcId): string => levelCalcName(calc).replace(/ band$/i, "");
 const BAND_STYLE: Record<PivotBand["role"], { chip: string; label: string; bar: string }> = {
-  "pin":          { chip: "bg-amber-950/60 text-amber-400 border-amber-900",   label: "PIN",       bar: "bg-amber-500" },
-  "exhaust-high": { chip: "bg-rose-950/60 text-rose-400 border-rose-900",      label: "EXHAUST",   bar: "bg-rose-500" },
-  "exhaust-low":  { chip: "bg-emerald-950/60 text-emerald-400 border-emerald-900", label: "EXHAUST", bar: "bg-emerald-500" },
-  "accelerant":   { chip: "bg-fuchsia-950/60 text-fuchsia-400 border-fuchsia-900", label: "ACCEL",  bar: "bg-fuchsia-500" },
-  "flip":         { chip: "bg-sky-950/60 text-sky-400 border-sky-900",         label: "FLIP",      bar: "bg-sky-500" },
+  "pin":          { chip: "bg-amber-950/60 text-amber-400 border-amber-900",   label: bandWord("band-pin"),       bar: "bg-amber-500" },
+  "exhaust-high": { chip: "bg-rose-950/60 text-rose-400 border-rose-900",      label: bandWord("band-exhaust"),   bar: "bg-rose-500" },
+  "exhaust-low":  { chip: "bg-emerald-950/60 text-emerald-400 border-emerald-900", label: bandWord("band-exhaust"), bar: "bg-emerald-500" },
+  "accelerant":   { chip: "bg-fuchsia-950/60 text-fuchsia-400 border-fuchsia-900", label: bandWord("band-accel"),  bar: "bg-fuchsia-500" },
+  "flip":         { chip: "bg-sky-950/60 text-sky-400 border-sky-900",         label: bandWord("band-flip"),      bar: "bg-sky-500" },
 };
 
 /** The bands' explanations, one source for the card's Details and the tab's AI text (wording only). */
-function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degraded?: boolean): string[] {
+function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degraded?: boolean, takenAtMs?: number | null): string[] {
   return cleanLines([
+    // When the pin was set and how often the bands are worked out (owner review, December 20, 2026, R-W13).
+    `${levelSetChip("expiryMap", takenAtMs, takenAtMs != null ? "ok" : "not_read")}. ${BANDS_RECALC}`,
+    bands.some((b) => b.role === "pin") && BANDS_PIN_NOTE,
     `${dte === 0 ? "0DTE" : `${dte}DTE`} · ${expiry} — weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.`,
     degraded && "greeks and OI are offline (feed idle) — these bands are volume-only estimates. full precision returns when the chain is live.",
     "Each row: the band's kind, its centre, its low to high edge, its distance from the price, its strength out of 100 (the bar) and its freshness.",
@@ -550,7 +557,7 @@ function pivotBandDetails(bands: PivotBand[], expiry: string, dte: number, degra
   ]);
 }
 
-function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: PivotBand[]; spot: number; expiry: string; dte: number; degraded?: boolean }) {
+function PivotBandsLadder({ bands, spot, expiry, dte, degraded, takenAtMs, state }: { bands: PivotBand[]; spot: number; expiry: string; dte: number; degraded?: boolean; takenAtMs?: number | null; state?: LevelSetState }) {
   if (!bands.length) return null;
   // Insert the spot marker between the bands above and below current price.
   const rows: Array<{ type: "band"; band: PivotBand } | { type: "spot" }> = [];
@@ -575,6 +582,8 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] font-normal text-amber-300" data-testid="pivot-bands-degraded">volume-only</span>
           )}
           <EdgeInfo id="pivot-bands" />
+          {/* Which set these bands belong to and when it was taken (owner review 2026-12-20, R-X1 and R-W13). */}
+          <LevelSetChip set="expiryMap" takenAtMs={takenAtMs} state={state} expiry={expiry} className="font-sans" testId="pivot-bands-set-chip" />
         </CardTitle>
       </CardHeader>
       {/* From 1920 px the bands are tiles three across (four from 2560 px), read left to right from the highest, with
@@ -611,7 +620,7 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             </div>
           ),
         )}
-        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded)} className="pt-2 wide:col-span-full" />
+        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded, takenAtMs)} className="pt-2 wide:col-span-full" />
       </CardContent>
     </Card>
   );
@@ -640,10 +649,10 @@ function HeaderBody({ m }: { m: HeatMap }) {
   // One turning point per view (master list H1): the Signals card's figure for this expiry when there is one.
   const turning = data.sharedTurningPoint
     ? { value: data.sharedTurningPoint.value, tag: "same as Signals", chip: "from Signals", approx: false,
-        line: `Turning point ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
+        line: `${levelCalcName("net-zero")} ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
     : totals.zeroGamma !== null
       ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: "this map", approx: !!totals.zeroGammaInValley,
-          line: `Turning point on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
+          line: `${levelCalcName("net-zero")} on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Turning point: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
       : null;
   const oiFlag = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null;
   // The same state in fewer words on the phone (word budget, Part C); the AI text keeps oiFlag.
@@ -657,14 +666,14 @@ function HeaderBody({ m }: { m: HeatMap }) {
     // Checked against server/heatseeker.ts (buildHeatseeker, "Totals, walls, zero gamma"): each wall is read from
     // the strike's net GEX (call minus put gamma exposure on open interest, $ per 1% move), only among the strikes
     // kept in the display window, and only on its side of zero; none when no strike qualifies.
-    totals.callWall !== null && `Largest calming level above ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
-    totals.putWall !== null && `Largest bigger-swing level below ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
+    totals.callWall !== null && `${levelCalcName("map-calming-above")} ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
+    totals.putWall !== null && `${levelCalcName("map-swing-below")} ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
     turning?.line,
     savedNote && `${savedNote} The pencil on this card adds your own; none is filled in for you.`,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
-    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the gamma flip.`,
-    data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days, so theirs is a different level.`,
+    totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the turning point.`,
+    data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the turning point on the Models pivot chart (its ${levelSetLabel("month45")}) use every expiry out to 45 days, so theirs is a different level.`,
     pricingInputsLine(data.symbol, Date.now(), data.spot),
     data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 &&
       `Dealer-positioning assumption (Schwab has no open/close or customer-type data): ${data.dealerSensitivity.conventions.map((c) => `${c.label}: net GEX ${c.gexAtSpot != null ? `${fmtM(c.gexAtSpot)}${c.gexSign == null ? " (no material γ)" : ""}` : "n/a"}, flip ${c.zeroGamma != null ? c.zeroGamma.toFixed(0) : "none in range"}`).join(" | ")}. ${data.dealerSensitivity.note}`,
@@ -686,15 +695,15 @@ function HeaderBody({ m }: { m: HeatMap }) {
     states: cleanLines([`badge: ${liveness.label}`, `chain chip: ${chainChip} at ${etTimeLabel(Date.now())}${chainAsOfMs != null ? ` (chain read ${chainReadAt})` : ""}`, (data as any).chainStale ? "chain stale" : null, (data as any).chainLastSession ? "last session's chain" : null, oiFlag, signFragile ? "sign depends on the dealer assumption" : null, dexTag ? `net DEX ${dexTag}` : null, gexFlat ? "net GEX flat at the price" : null]),
     figures: [
       { label: "Price", value: Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—" },
-      { label: "Largest calming level above", value: totals.callWall != null ? totals.callWall.toFixed(0) : "n/a" },
-      { label: "Turning point", value: turning ? turning.value.toFixed(0) : "n/a", tag: turning?.tag ?? null },
-      { label: "Largest bigger-swing level below", value: totals.putWall != null ? totals.putWall.toFixed(0) : "n/a" },
+      { label: levelCalcName("map-calming-above"), value: totals.callWall != null ? totals.callWall.toFixed(0) : "n/a" },
+      { label: levelCalcName("net-zero"), value: turning ? turning.value.toFixed(0) : "n/a", tag: turning?.tag ?? null },
+      { label: levelCalcName("map-swing-below"), value: totals.putWall != null ? totals.putWall.toFixed(0) : "n/a" },
       { label: gexLabel, value: gexValue },
       { label: dexStatLabel(totals.dexState, totals.dexCoverage), value: dexValue },
       { label: "Net Vanna ($ per vol pt, ±window)", value: vannaValue },
       { label: "Net Charm ($ per day, ±window)", value: charmValue },
     ],
-    details: [...headerDetails, ...basisLines, ...edgeInfoLines("heatseeker-map"), ...definitionLines(["largest calming level above", "turning point", "largest bigger-swing level below"])],
+    details: [...headerDetails, ...basisLines, ...edgeInfoLines("heatseeker-map"), ...definitionLines([levelCalcName("map-calming-above"), levelCalcName("net-zero"), levelCalcName("map-swing-below")])],
   });
 
   return (
@@ -716,17 +725,19 @@ function HeaderBody({ m }: { m: HeatMap }) {
               {Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—"}
             </div>
             <span className="font-mono text-[12px] text-muted-foreground" data-testid="heatseeker-read-time" title="when this map was read">{tickTime}</span>
+            {/* On the price's own line: the set the three levels under it belong to. */}
+            <span className="ml-auto inline-flex"><LevelSetChip set="expiryMap" takenAtMs={(data as any).chainAsOfMs ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly testId="heatseeker-set-chip" /></span>
           </div>
           {/* The three levels: the read. Each name opens its definition. */}
           <div className="grid grid-cols-3 gap-2" data-testid="heatseeker-levels">
             <LevelTile tone="emerald" testId="heatseeker-calming-above" value={totals.callWall != null ? totals.callWall.toFixed(0) : "n/a"}>
-              <DefineLevel label="largest calming level above" value={totals.callWall?.toFixed(0)}>Calming above</DefineLevel>
+              <DefineLevel label={levelCalcName("map-calming-above")} value={totals.callWall?.toFixed(0)} />
             </LevelTile>
             <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? `${turning.approx ? "≈" : ""}${turning.value.toFixed(0)}` : "n/a"} tag={turning?.chip}>
-              <DefineLevel label="turning point" value={turning?.value.toFixed(0)}>Turning point</DefineLevel>
+              <DefineLevel label={levelCalcName("net-zero")} value={turning?.value.toFixed(0)} />
             </LevelTile>
             <LevelTile tone="rose" testId="heatseeker-swing-below" value={totals.putWall != null ? totals.putWall.toFixed(0) : "n/a"}>
-              <DefineLevel label="largest bigger-swing level below" value={totals.putWall?.toFixed(0)}>Swing below</DefineLevel>
+              <DefineLevel label={levelCalcName("map-swing-below")} value={totals.putWall?.toFixed(0)} />
             </LevelTile>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="heatseeker-totals">
@@ -1078,7 +1089,9 @@ function BandsBody({ m }: { m: HeatMap }) {
   const { pivotBands, spot, expiry, dte, symbol, tickTime, chainDead } = m;
   const { whole } = useHeat();
   // The cards in the closed sections register from their own bodies, so the AI text has them even while closed.
-  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead) : [];
+  const takenAtMs: number | null = (m.data as any).chainAsOfMs ?? null;
+  const setState: LevelSetState = (m.data as any).chainLastSession ? "last_session" : (m.data as any).chainStale ? "stale" : "ok";
+  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead, takenAtMs) : [];
   // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
   const bandName = (b: PivotBand | undefined) => (b ? `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)}` : "none");
   useAiCard(pivotBands.length ? {
@@ -1091,14 +1104,14 @@ function BandsBody({ m }: { m: HeatMap }) {
 
   if (!whole) {
     return pivotBands.length > 0
-      ? <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+      ? <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} takenAtMs={takenAtMs} state={setState} />
       : <p className="px-1 text-[13px] text-muted-foreground" data-testid="heat-bands-none">No level bands on this read.</p>;
   }
   return (
     <>
       {pivotBands.length > 0 && (
         <QuickDetails id="heat-levels" startClosed label="level bands">
-          <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+          <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} takenAtMs={takenAtMs} state={setState} />
         </QuickDetails>
       )}
     </>

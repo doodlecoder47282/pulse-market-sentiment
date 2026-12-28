@@ -8,7 +8,7 @@
 //   height: chart height in px (viewport width auto-fills)
 //   showVolume: whether to render volume pane at bottom
 
-import { maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
+import { CHART_LEVEL_WORDS, maxPainName, maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
 import { useMemo, useState } from "react";
 
 export type Candle = {
@@ -315,7 +315,7 @@ export function CandlestickChart({
                 fontFamily="var(--font-mono)"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                CEILING {formatPriceAxis(gamma.callWall)}
+                {CHART_LEVEL_WORDS.callWall.line} {formatPriceAxis(gamma.callWall)}
               </text>
               </>
             )}
@@ -342,7 +342,7 @@ export function CandlestickChart({
                 fontFamily="var(--font-mono)"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                FLOOR {formatPriceAxis(gamma.putWall)}
+                {CHART_LEVEL_WORDS.putWall.line} {formatPriceAxis(gamma.putWall)}
               </text>
               </>
             )}
@@ -367,7 +367,7 @@ export function CandlestickChart({
                   fill="#eab308"
                   fontFamily="var(--font-mono)"
                 >
-                  TURNING PT {formatPriceAxis(gamma.zeroGamma)}
+                  {CHART_LEVEL_WORDS.zeroGamma.line} {formatPriceAxis(gamma.zeroGamma)}
                 </text>
               </>
             )}
@@ -392,7 +392,7 @@ export function CandlestickChart({
                   fill="#a855f7"
                   fontFamily="var(--font-mono)"
                 >
-                  MAX PAIN {formatPriceAxis(gamma.maxPain)}{maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}
+                  {maxPainName(gamma.maxPainScope).toUpperCase()} {formatPriceAxis(gamma.maxPain)}{maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}
                 </text>
               </>
             )}

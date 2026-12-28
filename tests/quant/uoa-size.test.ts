@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { _resetUoaState, bucketOf, getUoaSnapshot, ingestContract, setSizeLookup, sizeNow } from "../../server/uoaScanner";
-import { DAY_MS, parseCompanySize, RETRY_MS, SizeBook, type SizeResult } from "../../server/companySize";
+import { DAY_MS, parseCompanySize, proveUnit, RETRY_MS, SizeBook, type SizeResult } from "../../server/companySize";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const T0 = Date.parse("2026-12-28T15:00:00Z");
@@ -22,38 +22,98 @@ const company = (cap: number): SizeResult => ({ ok: true, read: { kind: "company
 /** Schwab's reply for projection=fundamental: the figures sit under each instrument's `fundamental`. */
 const reply = (o: { symbol?: string; assetType?: string; cap?: unknown; shares?: unknown } = {}) => ({ instruments: [{ cusip: "67066G104", symbol: o.symbol ?? "NVDA", description: "NVIDIA CORP", exchange: "NASDAQ", assetType: o.assetType ?? "EQUITY", fundamental: { symbol: o.symbol ?? "NVDA", high52: 212, low52: 86, marketCap: "cap" in o ? o.cap : 4_600_000, sharesOutstanding: "shares" in o ? o.shares : 24_400_000_000, marketCapFloat: 0 } }] });
 
-test("Schwab's reply: the unit of the market value is settled by shares times price, and nothing is guessed", () => {
-  const cap = (d: unknown, price: number | null = 190) => { const r = parseCompanySize("NVDA", d, price, T0); return r.ok ? r.read.cap : r.why; };
+/** The two very large companies as Schwab might send them: true shares and value divided by the given scales. */
+const BIG = { AAPL: { price: 270, shares: 14_800_000_000 }, MSFT: { price: 490, shares: 7_430_000_000 } } as const;
+const big = (symbol: "AAPL" | "MSFT", capIn: number, sharesIn: number) => ({ symbol, price: BIG[symbol].price as number, data: reply({ symbol, cap: (BIG[symbol].price * BIG[symbol].shares) / capIn, shares: BIG[symbol].shares / sharesIn }) });
+const bigs = (capIn: number, sharesIn: number) => [big("AAPL", capIn, sharesIn), big("MSFT", capIn, sharesIn)];
+const MILLIONS = proveUnit(bigs(1e6, 1)), DOLLARS = proveUnit(bigs(1, 1));
+
+test("the unit is proved on two very large companies: value and shares scaled the same way is refused", () => {
+  assert.deepEqual(MILLIONS, { ok: true, unit: 1e6 }); assert.deepEqual(DOLLARS, { ok: true, unit: 1 });
+  // AAPL is 14.8 billion x $270 = $4.0 trillion. Both in millions it reads $4.0 million, both in thousands $4.0 billion.
+  for (const both of [1e6, 1e3]) {
+    const p = proveUnit(bigs(both, both));
+    assert.equal(p.ok, false); assert.match((p as any).why, /AAPL does not read above \$500 billion/);
+    // NVDA passes its own shares-times-price check in that same scale, and is still not read.
+    const nvda = parseCompanySize("NVDA", reply({ cap: 4.6e12 / both, shares: 24.4e9 / both }), 190, T0, p);
+    assert.equal(nvda.ok, false); assert.match((nvda as any).why, /not proved/);
+  }
+  assert.match((proveUnit([big("AAPL", 1, 1), big("MSFT", 1e3, 1e3)]) as any).why, /MSFT does not read above/, "each of the two, not one");
+  assert.match((proveUnit([big("AAPL", 1, 1), big("MSFT", 1e6, 1)]) as any).why, /different units/);
+  assert.match((proveUnit([big("AAPL", 1, 1)]) as any).why, /MSFT was not read/);
+  // Exactly $500 billion is not above it.
+  assert.equal(proveUnit([{ symbol: "AAPL", price: 100, data: reply({ symbol: "AAPL", cap: 500e9, shares: 5e9 }) }, big("MSFT", 1, 1)]).ok, false);
+});
+
+test("Schwab's reply: shares times price must point to the proved unit, and nothing is guessed", () => {
+  const cap = (d: unknown, price: number | null = 190, proof = MILLIONS) => { const r = parseCompanySize("NVDA", d, price, T0, proof); return r.ok ? r.read.cap : r.why; };
   // 24.4 billion shares at $190 is $4.636 trillion: 4,600,000 fits as millions, 4.6e12 as dollars.
   assert.equal(cap(reply()), 4.6e12);
-  assert.equal(cap(reply({ cap: 4.6e12 })), 4.6e12);
+  assert.equal(cap(reply({ cap: 4.6e12 }), 190, DOLLARS), 4.6e12);
+  assert.match(String(cap(reply({ cap: 4.6e12 }))), /not in the unit/);
   assert.match(String(cap(reply({ cap: 4_600 }))), /does not fit/);
   assert.match(String(cap(reply({ shares: 0 }))), /unit could not be checked/);
   assert.match(String(cap(reply(), null)), /unit could not be checked/);
   assert.match(String(cap(reply({ cap: 0 }))), /no market value/);
   assert.match(String(cap(reply({ symbol: "NVDL" }))), /no instrument/);
   assert.match(String(cap({})), /no instrument/);
-  const fund = parseCompanySize("TLT", reply({ symbol: "TLT", assetType: "ETF" }), 90, T0);
-  assert.ok(fund.ok && fund.read.kind === "fund" && fund.read.cap === null);
+  const fund = parseCompanySize("TLT", reply({ symbol: "TLT", assetType: "ETF" }), 90, T0, { ok: false, why: "x" });
+  assert.ok(fund.ok && fund.read.kind === "fund" && fund.read.cap === null, "a fund needs no unit");
 });
 
-test("one read a name a day, one at a time; a read the request limit stopped is tried again in half an hour", async () => {
-  let calls = 0, reason: string | null = null;
-  const saved: string[] = [];
-  const book = new SizeBook(async (s) => { calls++; return reason ? { data: null, reason } : { data: reply({ symbol: s }), reason: null }; }, { load: () => [], save: (s) => { saved.push(s); } });
-  assert.deepEqual(await Promise.all([book.ask("NVDA", 190, T0), book.ask("AMD", 190, T0)]), [true, false], "never two at once");
-  assert.equal(await book.ask("NVDA", 190, T0 + DAY_MS - 1), false); assert.equal(await book.ask("NVDA", 190, T0 + DAY_MS), true);
-  assert.equal(calls, 2); assert.deepEqual(saved, ["NVDA", "NVDA"]);
-  assert.equal(await book.ask("AMD", null, T0), false, "no price, no read: its unit could not be checked");
-  reason = "self-throttle (100 requests/min)";
-  await book.ask("AMD", 190, T0);
-  assert.equal(await book.ask("AMD", 190, T0 + RETRY_MS - 1), false); assert.equal(await book.ask("AMD", 190, T0 + RETRY_MS), true);
-  reason = "HTTP 500";
-  await book.ask("TSLA", 190, T0);
-  assert.equal(await book.ask("TSLA", 190, T0 + RETRY_MS), false, "a request that was made counts for the day");
-  assert.deepEqual(book.get("TSLA"), { ok: false, why: "HTTP 500" });
-  const again = new SizeBook(async () => { calls++; return { data: null, reason: null }; }, { load: () => [{ symbol: "NVDA", kind: "company", cap: 4.6e12, readAtMs: T0 }], save() {} });
-  const before = calls; assert.equal(await again.ask("NVDA", 190, T0 + 1000), false); assert.equal(calls, before, "a restart does not ask again the same day");
+/** A Schwab that answers in the given scales, or fails with `reason`. */
+function desk(o: { capIn?: number; sharesIn?: number; reason?: string | null } = {}, saved: Array<{ symbol: string } & any> = []) {
+  const s = { capIn: 1e6, sharesIn: 1, reason: null as string | null, ...o }, calls: string[] = [], saves: string[] = [];
+  const book = new SizeBook(async (sym) => {
+    calls.push(sym);
+    if (s.reason) return { data: null, reason: s.reason };
+    return { data: sym === "AAPL" || sym === "MSFT" ? big(sym, s.capIn, s.sharesIn).data : reply({ symbol: sym, cap: 4.6e12 / s.capIn, shares: 24.4e9 / s.sharesIn }), reason: null };
+  }, async (sym) => (BIG as any)[sym].price, { load: () => saved, save: (x) => { saves.push(x); } });
+  return { s, calls, saves, book };
+}
+
+test("the proof is read once a day ahead of the first name; a good read stands a day, one name at a time", async () => {
+  const d = desk();
+  assert.deepEqual(await Promise.all([d.book.ask("NVDA", 190, T0), d.book.ask("AMD", 190, T0)]), [true, false], "never two at once");
+  assert.deepEqual(d.calls, ["AAPL", "MSFT", "NVDA"]);
+  await d.book.ask("AMD", 190, T0 + 1);
+  assert.deepEqual(d.calls.slice(3), ["AMD"], "the proof is not read again the same day");
+  assert.equal((d.book.get("NVDA") as any).read.cap, 4.6e12);
+  assert.equal(await d.book.ask("NVDA", 190, T0 + DAY_MS - 1), false); assert.equal(await d.book.ask("NVDA", 190, T0 + DAY_MS), true);
+  assert.deepEqual(d.saves, ["NVDA", "AMD", "NVDA"]);
+  assert.equal(await d.book.ask("TSLA", null, T0), false, "no price, no read: its unit could not be checked");
+});
+
+test("any failed read is tried again after 30 minutes, not a day", async () => {
+  for (const reason of ["HTTP 500", "self-throttle (100 requests/min)", "Schwab not connected"]) {
+    const d = desk({ reason });
+    assert.equal(await d.book.ask("NVDA", 190, T0), true);
+    assert.deepEqual(d.book.get("NVDA"), { ok: false, why: reason });
+    assert.equal(await d.book.ask("NVDA", 190, T0 + RETRY_MS - 1), false);
+    d.s.reason = null;
+    assert.equal(await d.book.ask("NVDA", 190, T0 + RETRY_MS), true);
+    assert.equal(d.book.get("NVDA").ok, true, `${reason}: read on the second try`);
+  }
+});
+
+test("scaled the same way, live: nothing is read or saved, and a size saved earlier no longer stands", async () => {
+  const old = { symbol: "TSLA", kind: "company", cap: 1.4e12, readAtMs: T0 - 1000 };
+  for (const both of [1e6, 1e3]) {
+    const d = desk({ capIn: both, sharesIn: both }, [old, { symbol: "TLT", kind: "fund", cap: null, readAtMs: T0 }]);
+    assert.equal(d.book.get("TSLA").ok, true);
+    await d.book.ask("NVDA", 190, T0);
+    assert.match((d.book.get("NVDA") as any).why, /not proved/); assert.deepEqual(d.saves, []);
+    assert.match((d.book.get("TSLA") as any).why, /not proved/); assert.equal(d.book.get("TLT").ok, true);
+    d.s.capIn = 1e6; d.s.sharesIn = 1;
+    await d.book.ask("NVDA", 190, T0 + RETRY_MS);
+    assert.equal((d.book.get("NVDA") as any).read.cap, 4.6e12, "proved again half an hour later"); assert.equal(d.book.get("TSLA").ok, true);
+  }
+});
+
+test("index names are never asked for, and a restart does not ask again the same day", async () => {
+  const d = desk({}, [{ symbol: "NVDA", kind: "company", cap: 4.6e12, readAtMs: T0 }]);
+  for (const s of ["SPY", "SPX", "$SPX", "QQQ", "VIX", "$DJX"]) assert.equal(await d.book.ask(s, 600, T0), false, s);
+  assert.equal(await d.book.ask("NVDA", 190, T0 + 1000), false); assert.deepEqual(d.calls, []);
   assert.match(read("server/companySizeLive.ts"), /schwabFetchMeta\("marketdata\/v1\/instruments", \{ symbol, projection: "fundamental" \}\)/);
 });
 

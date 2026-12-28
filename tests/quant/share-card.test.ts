@@ -24,7 +24,7 @@ test("the picture carries every strike, the price line in its place, and the lev
   // Highest strike first; the price (101.5) sits between 105 and 100.
   assert.deepEqual(c.rows.map((r) => (r.kind === "price" ? "PRICE" : r.cells[0].text)), ["110", "105", "PRICE", "100", "95", "90"]);
   const top = c.rows[0] as Extract<typeof c.rows[number], { kind: "row" }>;
-  assert.deepEqual(top.tags, [{ text: "ceiling", tone: "up" }]);
+  assert.deepEqual(top.tags, [{ text: "calming above", tone: "up" }]);
   assert.deepEqual(top.cells.map((x) => x.text), ["110", "+$3.0M", "+$1.0M", "+$4.0M"]);
   assert.equal(top.cells[1].fill, "pos"); assert.equal(top.cells[1].depth, 1); assert.equal(top.cells[1].outline, true);
   assert.deepEqual(c.head.map((h) => h.text), ["Strike", "Dec 11, 2026", "Dec 18, 2026", "Total"]);
@@ -103,7 +103,7 @@ test("the gamma picture marks unusual-volume areas on the strikes they cover, wi
   const row105 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "105") as any;
   assert.deepEqual(row105.tags, [{ text: "vol $4M · Dec 1, Dec 4, 2026", tone: "plain" }]);
   const row110 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "110") as any;
-  assert.deepEqual(row110.tags, [{ text: "ceiling", tone: "up" }]);
+  assert.deepEqual(row110.tags, [{ text: "calming above", tone: "up" }]);
   assert.ok(c.notes.some((n) => /"vol" marks an unusual-volume area/.test(n) && /last 10 sessions/.test(n) && /does not say who traded/.test(n)));
   // No areas, no note.
   assert.equal(gammaMapShareCard("NVDA", base)!.notes.some((n) => /"vol" marks/.test(n)), false);

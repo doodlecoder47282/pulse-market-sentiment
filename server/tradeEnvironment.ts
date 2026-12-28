@@ -48,6 +48,11 @@ import { ofiTrendWindowComplete, ofiTapeStale } from "./ofiPayload";
 import { fitConvexityWeights, forwardRange, type ConvexityFit, type ConvexitySample } from "./convexityFit";
 
 import { classifyEnvState, volTermPoints, type TradeEnvState } from "./tradeEnvState";
+import { levelCalcWord } from "../shared/levelPlainName";
+
+/** The side counts' names inside a sentence, from the one table. */
+const CALL_WALL = levelCalcWord("call-side-above");
+const PUT_WALL = levelCalcWord("put-side-below");
 export type { TradeEnvState };
 
 export interface EnvDriver {
@@ -323,8 +328,8 @@ export async function buildTradeEnvironment(): Promise<TradeEnvironment> {
   if (spot && shortGamma) {
     const nearPut = putWall != null && Math.abs(spot - putWall) / spot < 0.003 && spot >= putWall;
     const nearCall = callWall != null && Math.abs(spot - callWall) / spot < 0.003 && spot <= callWall;
-    if (nearPut) { wallPts = 8; wallNote = `price is sitting ON the put wall (${putWall}) while short gamma — if it gives, the flush accelerates. floor-break watch.`; }
-    else if (nearCall) { wallPts = 8; wallNote = `price is pressing the call wall (${callWall}) while short gamma — a break runs, squeeze watch.`; }
+    if (nearPut) { wallPts = 8; wallNote = `price is sitting ON the ${PUT_WALL} (${putWall}) while short gamma — if it gives, the flush accelerates. watch for a break below it.`; }
+    else if (nearCall) { wallPts = 8; wallNote = `price is pressing the ${CALL_WALL} (${callWall}) while short gamma — a break runs, squeeze watch.`; }
   }
   drivers.push({ key: "wall", label: "wall proximity", points: wallPts, max: 8, note: wallNote, dataState: gammaOk ? "ok" : "unavailable" });
 

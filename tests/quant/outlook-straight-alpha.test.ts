@@ -205,7 +205,7 @@ test("review of #353: the worst real level names keep the picture's card and its
   assert.doesNotMatch(chartCard + nearest, /average of high, low and close|sitting on a mapped level|more here/);
   assert.equal(visibleLevelName("pivot"), "yesterday's pivot");
   assert.equal(visibleLevelName("pivot R1"), "resistance from yesterday's pivot (R1)", "a short tag in brackets stays");
-  assert.deepEqual(nearestRow({ short: "pin", also: 2 }), { name: "pin level", more: "+2 more" });
+  assert.deepEqual(nearestRow({ short: "pin", also: 2 }), { name: "close magnet", more: "+2 more" });
   assert.deepEqual(priceNowNote([{ short: "zero gamma", also: 6 }]), ["on turning point +6 more"]);
   assert.equal(visibleOutlookSentence([{ side: "at", distPts: 0, short: "pin" }]), null, "only a level at the price: the row says it");
 });

@@ -272,3 +272,46 @@ function findAllZeroCrossings(points: { x: number; y: number }[]): number[] {
 function rangeOf(xs: number[]): { min: number; max: number } {
   return { min: Math.min(...xs), max: Math.max(...xs) };
 }
+
+// ── Per strike (the Models views' own count; moved here from server/models.ts unchanged, so the tests can run it) ──
+
+export interface StrikeBucket {
+  strike: number;
+  callGex: number;
+  putGex: number;
+  netGex: number;
+  callOi: number;
+  putOi: number;
+  gamma: number;      // avg gamma (at current spot) across rows in bucket
+}
+
+/** Each strike's call-side, put-side and net exposure at the price, over the rows given. */
+export function bucketByStrike(rows: ExposureRow[], spot: number, r: number, q: number): StrikeBucket[] {
+  const byStrike = new Map<number, StrikeBucket>();
+
+  for (const row of rows) {
+    const T = rowYears(row); // ONE clock (timeToExpiry), 0 once settled
+    if (!(T > 0)) continue;
+    const g = computeGreeks(spot, row.strike, row.iv, T, r, q, row.type);
+    const oiMult = row.oi * 100;
+    const gex = g.gamma * oiMult * spot * spot * 0.01; // positive magnitude
+
+    let b = byStrike.get(row.strike);
+    if (!b) {
+      b = { strike: row.strike, callGex: 0, putGex: 0, netGex: 0, callOi: 0, putOi: 0, gamma: 0 };
+      byStrike.set(row.strike, b);
+    }
+    if (row.type === "C") {
+      b.callGex += gex;          // calls contribute positive to net GEX
+      b.callOi  += row.oi;
+    } else {
+      b.putGex  += gex;
+      b.putOi   += row.oi;
+      // puts contribute negative to net GEX (naive model: dealers short put gamma)
+    }
+    b.netGex = b.callGex - b.putGex;
+    b.gamma = Math.max(b.gamma, g.gamma);
+  }
+
+  return Array.from(byStrike.values()).sort((a, b) => a.strike - b.strike);
+}
