@@ -105,6 +105,7 @@ test("the words are true of every value: a pull that moved, not one that turned;
   assert.deepEqual((["positive", "negative"] as const).map(W.positionSlopeWords), ["moves up", "moves down"]);
   const p = read("client/src/components/ModelsPanel.tsx");
   assert.match(p, /If the price rises 1%, it changes by/); assert.doesNotMatch(p, /Red: above the price/);
+  assert.deepEqual([W.signedDollars(-0.2, "M"), W.signedDollars(0, "M"), W.signedDollars(-0.001, "B"), W.signedDollars(-0.6, "M")], ["$0 million", "$0 million", "$0.00 billion", "-$1 million"], "nothing has no sign");
   // Each wall's size is kept; a level without one adds nothing, and none is made up.
   assert.equal(W.wallSizesLine([{ name: "CALL WALL", gex: 320_400_000 }, { name: "PUT WALL", gex: -90_000_000 }, { name: "PIN", gex: null }]), "Modelled hedging on each, for a 1% move: CALL WALL $320.4 million, PUT WALL $90.0 million.");
   assert.equal(W.wallSizesLine([{ name: "CALL WALL", gex: undefined }]), null);

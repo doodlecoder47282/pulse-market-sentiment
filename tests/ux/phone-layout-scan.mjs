@@ -10269,7 +10269,7 @@ if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
       const r = await plot.boundingBox();
       if (!r) bad.push("no plot to tap");
       else {
-        const press = async (fx, fy) => { await plot.click({ position: { x: r.width * fx, y: r.height * fy } }); return [await said.getAttribute("data-kind"), (await said.textContent()) || ""]; };
+        const press = async (fx, fy) => { await (width < 1024 ? plot.tap({ position: { x: r.width * fx, y: r.height * fy } }) : plot.click({ position: { x: r.width * fx, y: r.height * fy } })); return [await said.getAttribute("data-kind"), (await said.textContent()) || ""]; };
         const [k1, t1] = await press(0.1, 0.4), [k2, t2] = await press(0.72, 0.02);
         if (k1 !== "candle" || !/^[A-Z][a-z]{2} \d{1,2}, \d{4}: opened /.test(t1)) bad.push(`a tap on a candle said ${k1}: "${t1}"`);
         if (k2 === "none" || !/\d/.test(t2)) bad.push(`a tap on the range said ${k2}: "${t2}"`);
@@ -10277,8 +10277,12 @@ if (PARTS.has("R")) for (const width of [390, 768, 834, 1024, 1440, 1920]) {
         if (((await said.textContent()) || "") === t2 && k2 === "range") bad.push("the arrow key moved nothing");
         // A row of the list, tapped after the picture was, is what the line under the picture says.
         const row = p.locator('[data-testid="outlook-nearest"] li[data-lit]').first();
-        await row.click();
-        if ((await said.getAttribute("data-kind")) !== "level") bad.push("a row tapped after the picture was ignored");
+        // A finger taps (and lets go with a second tap); a mouse is over the row first, and its click must not put it out.
+        const kind = () => said.getAttribute("data-kind"), finger = width < 1024;
+        if (finger) await row.tap(); else await row.click();
+        if ((await kind()) !== "level" || (await row.getAttribute("data-lit")) !== "1") bad.push(`a row ${finger ? "tapped" : "clicked"} after the picture was not lit`);
+        if (finger) await row.tap(); else await row.click();
+        if (((await kind()) === "level") === finger) bad.push(finger ? "a second tap did not let go of the row" : "a second click put the row out");
         await p.locator('[data-testid="outlook-span-week"]').first().click();
         if ((await p.locator('[data-testid="outlook-span-week"]').first().getAttribute("aria-pressed")) !== "true") bad.push("the span switch did not answer");
       }

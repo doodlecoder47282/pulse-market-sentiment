@@ -9,7 +9,7 @@ import LevelHorizons from "@/components/LevelHorizons";
 import { levelCalcWord, levelSetLabel } from "@shared/levelPlainName";
 import { LONG_NOTE } from "@shared/longBarLevels";
 import { REMOVAL_MEANS, REMOVAL_NOT_READ, SPAN_LABEL, leadText, removalFace, removalLine, type OutlookSpan } from "@shared/outlookLead";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { plainLevelName } from "@shared/plainLevelName";
 import DataStateChip from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
@@ -86,8 +86,11 @@ function ChartCard() {
   const [span, setSpan] = useState<OutlookSpan>("all");
   // A row of the list and its line on the picture light each other (R-O6): pointing or tapping, either way round.
   const [lit, setLit] = useState<number | null>(null);
+  // The mouse already lit the row by being over it, so its click keeps it lit; only a finger, which has no "over", lets go
+  // of a row by tapping it again.
+  const touched = useRef(false);
   const nearRow = (r: NearestFaceRow) => (
-    <li key={`n|${r.set}|${r.name}|${r.price}`} onPointerEnter={(e) => { if (e.pointerType === "mouse") setLit(priceOf(r)); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setLit(null); }} onClick={() => setLit((v) => (v === priceOf(r) ? null : priceOf(r)))} data-lit={lit != null && lit === priceOf(r) ? "1" : "0"}
+    <li key={`n|${r.set}|${r.name}|${r.price}`} onPointerEnter={(e) => { if (e.pointerType === "mouse") setLit(priceOf(r)); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setLit(null); }} onPointerDown={(e) => { touched.current = e.pointerType !== "mouse"; }} onClick={() => { const at = priceOf(r); setLit((v) => (touched.current && v === at ? null : at)); }} data-lit={lit != null && lit === priceOf(r) ? "1" : "0"}
       className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-lg border bg-background/40 px-3 py-2 text-sm transition-colors ${lit != null && lit === priceOf(r) ? "border-foreground/50 bg-foreground/[0.06]" : "border-white/5"}`}>
       <span className="flex min-w-0 items-baseline gap-2 break-words"><span className="h-1.5 w-1.5 shrink-0 -translate-y-0.5 rounded-full" style={{ background: SET_DOT[r.set] }} aria-hidden="true" />
         <span className="min-w-0">{r.name}{r.more ? <span className="text-muted-foreground"> {r.more}</span> : null}</span></span>
