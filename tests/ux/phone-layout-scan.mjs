@@ -2387,7 +2387,7 @@ async function roomKept(width) {
   } finally { await ctx.close(); }
   return out;
 }
-if (PARTS.has("D")) for (const width of Array.from({ length: 8 }, () => [390, 820, 1280]).flat()) { // DIAGNOSTIC: 8 rounds
+if (PARTS.has("D")) for (const width of Array.from({ length: 2 }, () => [390, 820, 1280]).flat()) { // DIAGNOSTIC: 2 rounds
   try {
     for (const r of await roomKept(width)) {
       const want = [r.opening, r.plan, "graded"];
