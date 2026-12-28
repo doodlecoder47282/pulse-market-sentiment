@@ -17,6 +17,8 @@ import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, typ
 import { ContractChip, useWatched } from "@/components/flow/FlowBits";
 import { barPct } from "@shared/flowRead";
 import { gapFaceLine, historyChip, historyDetailLines, HISTORY_RANGES, HISTORY_RANGE_WORDS, isHistoryRange, type HistoryRange, type PremiumHistoryView } from "@shared/premiumHistory";
+import { Mag7Spreads, useMag7Spreads } from "./Mag7Spreads";
+import { spreadsDetailLines } from "@shared/structures";
 import { Chip, PanelFrame, PanelImageButton, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
 
 const RANGES = ["1D", "5D"] as const;
@@ -120,6 +122,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
     const years = new Set(ds.map((d) => d.day.slice(0, 4)));
     return ds.map((d) => ({ label: years.size > 1 ? fullDate(d.day) : fullDate(d.day).replace(/, \d{4}$/, ""), netCall: d.netCall, netPut: d.netPut, price: d.close }));
   }, [h]);
+  const spreadsQ = useMag7Spreads(set === "mag7" && visible), spreads = spreadsQ.data ?? null;
   const r: NetPremiumResponse | null = q.data ?? (q.isError ? failedView(kind, symbol, range, q.error) : null);
   const priceSymbol = r?.priceSymbol ?? symbol ?? "SPY";
   // The price line from the same Schwab bars the Chart tab draws (shared query key: one fetch).
@@ -152,11 +155,12 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
   const id = `${instanceId}-${kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"}`;
   const title = kind === "tide" ? (set === "mag7" ? "Mag 7 flow" : "Flow Tide") : "Net premium";
   const tideSet = kind === "tide" ? r?.symbols ?? [] : [];
-  const lines = long ? (h ? historyDetailLines(h) : hist.isError ? [`Not read: the request to this server failed (${String((hist.error as Error)?.message ?? hist.error).slice(0, 120)}).`] : []) : r ? premiumDetailLines(r, tideSet) : [];
+  const flowLines = long ? (h ? historyDetailLines(h) : hist.isError ? [`Not read: the request to this server failed (${String((hist.error as Error)?.message ?? hist.error).slice(0, 120)}).`] : []) : r ? premiumDetailLines(r, tideSet) : [];
+  const lines = set === "mag7" ? [...flowLines, ...spreadsDetailLines(spreads, spreadsQ.isError)] : flowLines;
   const state = long ? (h ? (h.state === "not_read" ? "not_read" : "ok") : hist.isError ? "not_read" : "loading") : !r ? "loading" : r.state;
   // On a board the chart takes what the body leaves after the figures, legend, summary and Details.
   // The top-contracts list (Net premium, about 90 px) or the by-ticker bars (Flow Tide, about 24 px a ticker) take their share.
-  const extraH = kind === "tide" ? 28 + 24 * Math.min(8, r?.bySymbol?.length ?? 0) : 90;
+  const extraH = kind === "tide" ? 28 + 24 * Math.min(8, r?.bySymbol?.length ?? 0) + (set === "mag7" ? 100 : 0) : 90;
   const chartH = size ? Math.max(120, Math.min(320, size.heightPx - 250 - extraH)) : 200;
   const before = t ? t.beforeFirstRead.calls + t.beforeFirstRead.puts : 0;
   const readText = long ? (h && h.state !== "not_read" ? `Net premium ${symbol}, ${HISTORY_RANGE_WORDS[long]} view (${historyChip(h)}): net call ${usdShort(h.netCall, true)}, net put ${usdShort(h.netPut, true)} (estimate). ${gapFaceLine(h)}` : `Net premium ${symbol}, ${HISTORY_RANGE_WORDS[long]} view: not read.`) : r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
@@ -278,6 +282,8 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
         </>
       )}
 
+      {/* Its own record: drawn whether or not the premium sums above were read. */}
+      {set === "mag7" ? <Mag7Spreads data={spreads} failed={spreadsQ.isError} id={id} /> : null}
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
         extra={size ? null : <PanelImageButton title={title} ticker={symbol} panelKey={kind === "tide" ? (set === "mag7" ? "mag7-flow" : "flow-tide") : "net-premium"} testId={`card-image-${id}`} />}
         aiExtra={kind === "tide" && r?.bySymbol?.length ? r.bySymbol.map((b) => `By ticker, ${b.symbol.replace(/^\$/, "")}: net call ${usdShort(b.netCall, true)}, net put ${usdShort(b.netPut, true)}, of ${usdShort(b.total)} premium added`) : undefined}

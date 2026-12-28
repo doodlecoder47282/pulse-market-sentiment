@@ -550,3 +550,41 @@ export function structureDetailLines(v: StructuresView): string[] {
     ...v.rows.filter((r) => !r.face).map((r) => `Details only: ${structureLine(r)}`),
   ].filter((x): x is string => !!x);
 }
+
+// ── A set of names together (the Mag 7 panel, R-W10) ─────────────────────────────────────────────────────────
+
+export const SPREADS_TITLE = "Inferred spreads";
+export const SPREADS_FACE_ROWS = 3;
+export const SPREADS_LISTED = 24;
+export interface SpreadSet {
+  state: "ok" | "none" | "not_read";
+  /** Every name's structures that qualify for a face, largest dollars first; one with no net price last. */
+  rows: Structure[];
+  names: Array<{ symbol: string; state: StructuresView["state"]; reason: string | null; found: number }>;
+  windowDays: number; readAtMs: number; sample?: boolean;
+}
+/** Several names' views as one list. A name that was not read keeps its reason and is never counted as having none. */
+export function spreadSet(views: readonly StructuresView[], nowMs: number): SpreadSet {
+  const rows = views.flatMap((v) => v.rows.filter((r) => r.face)).sort((a, b) => (b.dollars ?? -1) - (a.dollars ?? -1) || b.tradeMs - a.tradeMs || a.id.localeCompare(b.id));
+  const names = views.map((v) => ({ symbol: v.symbol, state: v.state, reason: v.reason, found: v.rows.filter((r) => r.face).length }));
+  return { state: rows.length ? "ok" : names.every((n) => n.state === "not_read") ? "not_read" : "none", rows, names, windowDays: views[0]?.windowDays ?? 0, readAtMs: nowMs, ...(views.some((v) => v.sample) ? { sample: true } : {}) };
+}
+/** The line in place of rows, or null when there are some. */
+export function spreadsStateLine(s: SpreadSet | null, failed = false): string | null {
+  if (!s) return failed ? `${SPREADS_TITLE} not read: the request failed.` : `Reading the ${SPREADS_TITLE.toLowerCase()}.`;
+  if (s.state === "ok") return null;
+  const out = s.names.filter((n) => n.state === "not_read").length;
+  return s.state === "not_read" ? `${SPREADS_TITLE} not read: no name's chain record was read.` : `${SPREADS_TITLE}: none in ${s.windowDays} days${out ? `; ${out} ${out === 1 ? "name" : "names"} not read` : ""}.`;
+}
+/** The Details lines: what was read by name, every spread listed, and what the data cannot say. */
+export function spreadsDetailLines(s: SpreadSet | null, failed = false): string[] {
+  if (!s) return [spreadsStateLine(null, failed)!];
+  const miss = s.names.filter((n) => n.state === "not_read");
+  return [
+    `${SPREADS_TITLE}, last ${s.windowDays} days, from the chain reads already stored: ${s.names.filter((n) => n.state !== "not_read").map((n) => `${n.symbol} ${n.found}`).join(", ") || "no name read"}.`,
+    ...(miss.length ? [`Not read: ${miss.map((n) => `${n.symbol} (${n.reason ?? "no reason given"})`).join("; ")}.`] : []),
+    ...s.rows.slice(0, SPREADS_LISTED).map(structureLine),
+    ...(s.rows.length > SPREADS_LISTED ? [`${s.rows.length - SPREADS_LISTED} smaller ones are not listed.`] : []),
+    ...STRUCTURE_LIMITS, NOT_READ_LINE,
+  ];
+}
