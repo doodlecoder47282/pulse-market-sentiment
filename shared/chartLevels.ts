@@ -12,22 +12,22 @@ export function chartUnderlying(symbol: string | null | undefined): string {
   return s;
 }
 
-export type LevelsSource = "spy_snapshot" | "index_not_wired" | "per_ticker";
+export type LevelsSource = "spy_snapshot" | "index_session_set" | "per_ticker";
 
 /**
- * SPY reads the shared SPY snapshot. The S&P 500 index has no level source on
- * its own scale here (the snapshot is the SPY chain), so it is "not wired"
- * rather than answered with SPY's levels. Everything else uses its own chain.
+ * SPY reads the shared SPY snapshot; every other ticker its own chain (the 45-day set). The S&P 500 index is answered
+ * with neither: its charts draw the Session set, read from S&P 500 options in index points (GET /api/level-book,
+ * shared/bookLines.ts), the same numbers Signals, the Trade Desk and the Models Today view show.
  */
 export function levelsSourceFor(symbol: string): LevelsSource {
   const u = chartUnderlying(symbol);
   if (u === "SPY") return "spy_snapshot";
-  if (u === "SPX") return "index_not_wired";
+  if (u === "SPX") return "index_session_set";
   return "per_ticker";
 }
 
-export const INDEX_NOT_WIRED_REASON =
-  "Dealer levels on this chart come from the SPY option chain, on SPY's price scale; they are not drawn on S&P 500 index candles. Switch the chart to SPY to see them.";
+export const INDEX_LEVELS_REASON =
+  "The S&P 500's levels are the Session set, read from S&P 500 options in index points (the level book). This address serves the 45-day set, which is not built for the index; SPY's is never converted.";
 
 /** Levels may be drawn only when they were computed for the chart's own underlying. */
 export function levelsMatchChart(levelsSymbol: string | null | undefined, chartSymbol: string | null | undefined): boolean {

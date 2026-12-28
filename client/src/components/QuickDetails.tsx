@@ -44,6 +44,10 @@ interface Props {
   children: ReactNode;
   /** Start closed at every width (a long tab's supporting sections); the reader's own choice still wins once made. */
   startClosed?: boolean;
+  /** Where it shares a row of the wide tier (screens.css "bc-wide-grid"): the row is shared while closed, and its own while open. */
+  ownRowOpen?: boolean;
+  /** Added to the open body's classes. */
+  bodyClassName?: string;
 }
 
 export interface QuickOpen { open: boolean; toggle: () => void }
@@ -74,10 +78,10 @@ export function useQuickOpen(id: string, startClosed?: boolean): QuickOpen {
   return { open, toggle };
 }
 
-export default function QuickDetails({ id, label, children, startClosed }: Props) {
+export default function QuickDetails({ id, label, children, startClosed, ownRowOpen = false, bodyClassName = "" }: Props) {
   const { open, toggle } = useQuickOpen(id, startClosed);
   return (
-    <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className="bc-section space-y-6">
+    <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className={`bc-section space-y-6${ownRowOpen && open ? " bc-wide-own" : ""}`}>
       <button
         type="button"
         onClick={toggle}
@@ -92,7 +96,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      <div id={`quick-details-body-${id}`} className="space-y-6" hidden={!open}>{open && children}</div>
+      <div id={`quick-details-body-${id}`} className={`space-y-6${open && bodyClassName ? ` ${bodyClassName}` : ""}`} hidden={!open}>{open && children}</div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
 import { asOfToMs } from "@shared/asOfTime";
+import { briefNames } from "@shared/eodBriefWords";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { deskBoxSets, modelLevelName } from "@shared/modelLevelWords";
 import { SlowNote } from "@/components/ui/panel-skeleton";
@@ -1712,7 +1713,7 @@ function ModelOutputPanel({
 }
 
 /** The second turning-point box: one level, used twice by the brief (server/routes.ts /api/eod-setup). */
-const FLIP_FIELD = `${levelCalcName("net-zero")} (breakout)`;
+const FLIP_FIELD = briefNames().flip;
 
 // ─── Tooltip definitions for EOD Play Maker fields ───────────────────────────
 const FIELD_TOOLTIPS: Record<string, string> = {
@@ -1723,13 +1724,13 @@ const FIELD_TOOLTIPS: Record<string, string> = {
   [levelCalcName("call-side-above")]: "Strike at or above the price with the most call positioning; puts are not counted against it. In the model rallies tend to stall there.",
   [levelCalcName("put-side-below")]: "Strike below the price with the most put positioning; calls are not counted against it. A position in the chain, not a measured hedging direction.",
   [levelCalcName("net-zero")]: "The price level where net dealer gamma flips from positive to negative. Above = positive gamma (dampened moves); below = negative gamma (amplified moves).",
-  [levelCalcName("model-strongest-pin")]: "The Models tab's strongest pin: the strike with the largest calming total in the week view's expiries. The brief below calls it HVL.",
+  [levelCalcName("model-strongest-pin")]: "The Models tab's strongest pin: the strike with the largest calming total in the week view's expiries.",
   [FLIP_FIELD]: "The same turning point as above, kept as a second box because the breakout play in the brief reads it.",
-  [modelLevelName("mopexMaxPain")]: "The strike where the options of the week view's expiries, counted together, pay out least. The brief below calls it MOPEX. A level the model describes, not a pull the desk measures.",
-  [modelLevelName("upsidePivot")]: "The Models tab's next level past the one above the price. The brief below calls it UPSIDE T1.",
-  [modelLevelName("downsidePivot")]: "The Models tab's next level past the one below the price. The brief below calls it DOWNSIDE T1.",
-  [modelLevelName("t2Up")]: "The price plus 1.6 times the distance between the level below and the level above. The brief below calls it T2 UP.",
-  [modelLevelName("t2Down")]: "The price minus 1.6 times the distance between the level below and the level above. The brief below calls it T2 DOWN.",
+  [modelLevelName("mopexMaxPain")]: "The strike where the options of the week view's expiries, counted together, pay out least. A level the model describes, not a pull the desk measures.",
+  [modelLevelName("upsidePivot")]: "The Models tab's next level past the one above the price.",
+  [modelLevelName("downsidePivot")]: "The Models tab's next level past the one below the price.",
+  [modelLevelName("t2Up")]: "The price plus 1.6 times the distance between the level below and the level above.",
+  [modelLevelName("t2Down")]: "The price minus 1.6 times the distance between the level below and the level above.",
   [modelLevelName("vannaFlip")]: "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol adds dealer delta demand above the Vanna strike; falling vol removes it. Amplifies vol-driven moves.",
   [modelLevelName("zommaBridge")]: "Zomma level: rate of change of gamma with respect to vol (dΓ/dσ). High zomma = gamma changes significantly when vol moves. Used to anticipate dealer re-hedging flows.",
   [modelLevelName("charmTarget")]: "Charm (delta decay) level: rate of change of delta over time (dΔ/dt). Increases near expiry. Dealers must re-hedge as time passes — drives directional flows into close.",
@@ -1952,6 +1953,8 @@ function EodPlayMaker() {
         charm: resolve("charm"), negGamma: resolve("negGamma"),
         upperVomma: resolve("upperVomma"), lowerVomma: resolve("lowerVomma"),
         pcRatio: resolve("pcRatio"), opex, notes,
+        // The brief uses the boxes' own names (shared/eodBriefWords.ts).
+        names: { up: boxSets.up, down: boxSets.down },
       };
       const r = await apiRequest("POST", "/api/eod-setup", body);
       return r.json();
@@ -2154,8 +2157,6 @@ function EodPlayMaker() {
               {result?.meta?.readLine && (
                 <p className="text-[11px] text-muted-foreground" data-testid="text-eod-read-at">{result.meta.readLine}</p>
               )}
-              {/* The brief keeps its own trade words (its text is graded and copied as written); this line ties them to the boxes. */}
-              <p className="text-[11px] text-muted-foreground" data-testid="eod-words-key">In the brief, "call wall" is the {boxSets.up.toLowerCase()} above, "put wall" the {boxSets.down.toLowerCase()}, "zero gamma" and "gamma flip" the {levelCalcWord("net-zero")}, "HVL" the {levelCalcWord("model-strongest-pin")}, "MOPEX" {levelCalcWord("max-pain")}, "UPSIDE T1" and "DOWNSIDE T1" the second levels above and below, and "T2" stretch 2.</p>
               {/* Primary: deterministic brief from dealer-gamma inputs */}
               <ModelOutputPanel
                 label="DETERMINISTIC BRIEF"

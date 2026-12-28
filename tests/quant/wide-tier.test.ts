@@ -69,6 +69,16 @@ test("the tabs that pair cards name their shares, six of twelve each, and only c
   assert.match(src("client/src/components/WidgetStack.tsx"), /const share = collapsed \? undefined : wide\?\.\[id\];/);
 });
 
+test("Models: the record and the longer range share a row while closed; an open one takes the whole row, the record's two cards side by side", () => {
+  const cards = src("client/src/components/models/ModelsCards.tsx"), quick = src("client/src/components/QuickDetails.tsx"), css = src("client/src/screens.css");
+  assert.match(cards, /<QuickDetails id="models-record" startClosed ownRowOpen bodyClassName="wide:grid wide:grid-cols-2 wide:items-start [^"]*"/);
+  assert.match(cards, /<QuickDetails id="models-longer" startClosed ownRowOpen /);
+  assert.match(quick, /\$\{ownRowOpen && open \? " bc-wide-own" : ""\}/, "only while open");
+  assert.match(quick, /\$\{open && bodyClassName \? /, "a closed body keeps `hidden` (a grid class would draw it)");
+  assert.match(css, /@media \(min-width: 1920px\) \{\n[^\n]*> \[data-w3n\] \+ \.bc-section\.bc-wide-own \{ flex: 0 0 100%; \}/);
+  assert.ok(css.indexOf(".bc-wide-own {") > css.lastIndexOf('[data-w4n="8"] + *)'), "after the shares, so it wins at 2560 px too");
+});
+
 test("the strike map's columns: 72 px as ever, the card's width shared on the wide tier", async () => {
   const { thermalCellWidth, THERMAL_CELL_MIN, THERMAL_CELL_MAX } = await import("../../shared/regimeCompact.ts");
   assert.equal(thermalCellWidth(0, 12, 146), THERMAL_CELL_MIN);

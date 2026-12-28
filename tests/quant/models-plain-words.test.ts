@@ -18,7 +18,8 @@ test("every state of the plain words: no shorthand, no banned word, no dash for 
   const all = [
     ...slopes, ...paths, ...["y+", "y-", "y?", null].map(W.hedgingWords),
     ...["DECEL", "STEADY", "EXPANDING"].map((l) => W.decaySlopeWords(l, 3.2)),
-    ...["Vol Bid Up", "Vol Offered", "Charm Lifting", "Charm Pressing"].map((l) => W.sinceLastSessionWords(l)!),
+    ...["Vol Bid Up", "Vol Offered"].map((l) => W.sinceLastSessionWords(l)!),
+    ...["$SPX", "SPY", "x"].flatMap((chain) => [W.hedgingSizeLine({ net: -22.2e9, gross: 2428e9, chain }), W.decayChangeLine(1.4, 0.2, chain)!]), W.hedgingSizeLine(null),
     W.vixTermWords(1.084), W.vixTermWords(null), W.signedDollars(-320.4, "M"), W.signedDollars(1.254, "B"), W.signedDollars(null, "B"),
     ...Object.values(W.MATRIX_ROW).flatMap((x) => [x.name, x.means]), ...Object.values(W.MATRIX_ACTION), ...Object.values(W.WEEKS_LINES),
     ...["spx_atm_iv_term", "realized_20d", undefined].flatMap((s) => [W.weeksMeans(s), W.weeksSource(s)]),
@@ -100,8 +101,11 @@ test("R-M12: Models leads to the random-walk map on Heatseeker, on every view, w
 });
 
 test("the words are true of every value: a pull that moved, not one that turned; a rise, not a move; no colour rule the rows break", () => {
-  assert.equal(W.sinceLastSessionWords("Charm Lifting"), "time-decay pull up $0.5 billion or more"); assert.equal(W.sinceLastSessionWords("Charm Pressing"), "time-decay pull down $0.5 billion or more");
-  assert.match(read("server/models.ts"), /Math\.abs\(charmDelta\) >= 0\.5/, "the size said is the size tested");
+  // The time-decay pull's change is the figure and whose options it counts; no cut-off set on another chain's dollars.
+  assert.deepEqual(["Charm Lifting", "Charm Pressing"].map(W.sinceLastSessionWords), [null, null]);
+  assert.equal(W.decayChangeLine(1.4, 0.2, "$SPX"), "time-decay pull changed by +$1.20 billion (S&P 500 options)");
+  assert.equal(W.decayChangeLine(-0.1, 0.2, "SPY"), "time-decay pull changed by -$300 million (SPY options)");
+  assert.equal(W.decayChangeLine(1, null, "$SPX"), null, "nothing to compare with: nothing said");
   assert.deepEqual((["positive", "negative"] as const).map(W.positionSlopeWords), ["moves up", "moves down"]);
   const p = read("client/src/components/ModelsPanel.tsx");
   assert.match(p, /If the price rises 1%, it changes by/); assert.doesNotMatch(p, /Red: above the price/);

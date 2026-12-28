@@ -173,7 +173,7 @@ export function detectSetups(s: StructureInput, flow: FlowInput[], ctx: ContextI
     }
     // Flow
     const print = confirmingPrint(flow, side, rules, ctx.nowMs);
-    if (!print) blockers.push(`no confirming ${side === "C" ? "call" : "put"} print (>= $${(rules.flow.minPremiumUsd / 1e6).toFixed(1)}M, ${rules.flow.dteMin}-${rules.flow.dteMax} DTE, vol/OI >= ${rules.flow.minVolOi}${rules.flow.requireAggressor ? ", at the ask" : ""}, under ${rules.flow.maxAgeMin} min old)`);
+    if (!print) blockers.push(`no confirming ${side === "C" ? "call" : "put"} print (>= $${(rules.flow.minPremiumUsd / 1e6).toFixed(1)}M, ${rules.flow.dteMin}-${rules.flow.dteMax} DTE, volume to open interest >= ${rules.flow.minVolOi}${rules.flow.requireAggressor ? ", at the ask" : ""}, under ${rules.flow.maxAgeMin} min old)`);
     // Target, invalidation, cost
     let target: number | null = null, invalidation: number | null = null;
     if (landmark != null) {

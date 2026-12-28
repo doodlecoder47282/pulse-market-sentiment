@@ -50,7 +50,7 @@ const TINTS: { name: string; tint: Rgb; text: [string, Rgb][] }[] = [
 
 test("the hook: QuickDetails, CardDetails and every <details> in the page are sections; nothing else in those files changed shape", () => {
   const q = read("client/src/components/QuickDetails.tsx"), c = read("client/src/components/CardDetails.tsx");
-  assert.match(q, /data-open=\{open \? "1" : "0"\} className="bc-section space-y-6"/);
+  assert.match(q, /data-open=\{open \? "1" : "0"\} className=\{`bc-section space-y-6\$\{ownRowOpen && open \? " bc-wide-own" : ""\}`\}/);
   assert.match(c, /<div className=\{`bc-section border-t border-border\/30 pt-1 \$\{className\}`\} data-testid=\{`card-details-\$\{id\}`\} data-open=\{open \? "1" : "0"\}>/);
   // Closed sections still mount nothing (the plate and edge are only for the open state).
   assert.match(q, /hidden=\{!open\}>\{open && children\}/);

@@ -59,9 +59,9 @@ Labels are in `shared/levelPlainName.ts` (`LEVEL_SETS`). The chip beside a group
 | 45-day set | Every expiry within 45 days, the ticker's own chain (SPY: the desk snapshot) | A ticker's read is kept up to 5 minutes, SPY's up to 1 minute | `/api/gamma-levels` |
 | Single-expiry set | One expiry (the nearest unsettled, or the one picked), strikes within 5% to 10% of the price | Worked out on every read: every 5 seconds in the session, every 5 minutes when closed | `/api/heatseeker` |
 | 12-expiry set | Up to 12 expiries, strikes within 15% of the price | Worked out on every read | `/api/heatmap/thermal`, asked for 45 days by every card (Regime asked for 60 before) |
-| 30-day set | Every expiry within 30 days, added together; trading volume is added when open interest is thin | Worked out on every read | `/api/killbox/forward` |
-| Month set, 3-month set | SPY's expiries within 45 and 100 days, by the model's own count; the S&P 500 view converts the strikes to index points | With each build of the model | `/api/models` |
-| View set | The same count over 2 days (0DTE view) or 7 (Week view), when the shared map names no level | Same | `/api/models` |
+| 30-day set | Every expiry within 30 days, added together, on open interest alone | Worked out on every read | `/api/killbox/forward` |
+| Month set, 3-month set | Every expiry within 45 and 100 days, by the model's own count: S&P 500 options in index points on the S&P 500 view, SPY's on the SPY view | With each build of the model | `/api/models` |
+| View set | The same count on SPY's options over 2 days (0DTE view) or 7 (Week view), converted at the live price ratio on the S&P 500 view, when the shared map names no level | Same | `/api/models` |
 | Picked-horizon set | Every expiry inside the horizon picked on the card | When picked | `/api/level-horizons` |
 | Picked-expiry set | The one expiry picked on the card, every strike read | When picked; an expiry past the first read is asked for on request and held 15 minutes | `/api/level-book?expiry=` (`server/levelHorizons.ts` `pickedExpiry`) |
 | Column sets | The expiries in each column's heading (chain audit) | On every read | `/api/chain-audit` |
@@ -90,11 +90,12 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Models, Board, levels and odds | Ceiling, Floor | Session set | `net-calming-above`, `net-calming-below` |
 | Models, Board, expiries | Calming above, Swing below, Expiry max pain | Single-expiry set | `map-calming-above`, `map-swing-below`, `max-pain-expiry` |
 | Models, 13-week trajectory | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
-| Models, Pivot projection | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
-| Models, Pivot projection, stacked tier | Stacked level, Key level | SPY 45-day set | `stacked-readings`, `paired-readings` |
+| Models, Pivot projection | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Models, Pivot projection, stacked tier | Stacked level, Key level | 45-day set | `stacked-readings`, `paired-readings` |
 | Models, Chain audit, by days to expiry | Call wall, Put wall, Turning point | Column sets | `call-side-above`, `put-side-below`, `net-zero` |
 | Chart, Level banner | Call wall, Put wall, Turning point, Max pain, Expiry max pain | 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain`, `max-pain-expiry` |
 | Chart, Lines on the chart | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Chart, Level banner and lines, S&P 500 | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
 | Chart, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
 | Chart, Option levels for a picked expiry | Call wall, Turning point, Put wall | Picked-expiry set | `call-side-above`, `net-zero`, `put-side-below` |
 | Chart, Pivots and stacked levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
@@ -113,7 +114,6 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Trade Desk, Gamma fields when the week view was not read | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Trade Desk, Weekly levels | Second level above, Second level below, Max pain | View set | `model-above-ceiling`, `model-below-floor`, `max-pain` |
 | Trade Desk, Gamma map | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
-| Trade Desk, Daily playbook chart | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
 | Workspace, Level bands | PIN band, EXHAUST band, ACCEL band, FLIP band | Single-expiry set | `band-pin`, `band-exhaust`, `band-accel`, `band-flip` |
 | Workspace, 0DTE plan board | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
 | Workspace, 0DTE plan board, the week | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
@@ -126,6 +126,8 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Workspace, 0DTE Greek map, saved levels | Saved pin | none: Kept prices, not read from a chain: the name says "Saved", and the card gives when they were saved. | `saved-pin` |
 | Regime, Exposure map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Edge Lab, Key levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Edge Lab, S&P 500 levels, today | Ceiling, Turning point, Floor, Close magnet | Session set | `net-calming-above`, `net-zero`, `net-calming-below`, `pin-near-price` |
+| Edge Lab, S&P 500 levels, this week | Ceiling, Turning point, Floor, Close magnet | Week set | `net-calming-above`, `net-zero`, `net-calming-below`, `pin-near-price` |
 | Edge Lab, Gamma curve | Turning point | 45-day set | `net-zero` |
 | Outlook, Expiries | Expiry max pain | Single-expiry set | `max-pain-expiry` |
 | Outlook, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |
@@ -141,8 +143,10 @@ daily bars only, listed in Details, not in the saved weekly record.
 
 Moving these numbers would change what they measure, so each keeps its number and says its set.
 
-- **Models, Month and 3 Months.** The model's own count on SPY's chain, converted to index points. Reading the shared map
-  instead would replace a 45- or 100-day measure with a one-expiry one.
+- **Models, Month and 3 Months.** The model's own count on S&P 500 options, in index points (`server/models.ts` `viewChain`).
+  Until December 28, 2026 it was SPY's chain, its strikes converted at the live ratio. Reading the shared map instead would
+  replace a 45- or 100-day measure with a one-expiry one. The dollar figures beside the levels are that same chain's; the
+  weekly record keeps the two measures in two counts.
 - **A Models view whose map names only some of the three.** The set and the read time go with each level, not with the
   view: the ceiling, floor and turning point the Signals map names carry its set and time, and a call wall, put wall or
   turning point the model counted itself carries the View set and its own chain's time. Models, the Game plan, the boards
@@ -150,7 +154,8 @@ Moving these numbers would change what they measure, so each keeps its number an
 - **Edge Lab, S&P 500.** The two walls are SPY's 45-day levels converted; the turning point is read from S&P 500 options.
   The chip says "SPY 45-day set" and the card says where the turning point comes from. For SPY all three are now the Chart
   banner's own numbers.
-- **Heatseeker, Killbox.** Its own 30-day set and weighting.
+- **Heatseeker, Killbox.** Its own 30-day set. It counts open interest alone, as every tab does (December 28, 2026); the same levels
+  with a quarter of the volume added are a named line in its Details.
 - **Trade Desk, gamma fields.** The Models Week view's levels (Week set), or SPY's 45-day read when that view was not read.
 
 ### One number that can move
@@ -236,7 +241,7 @@ The first version of this page, below, was a quick read and has errors. Where th
    (`server/models.ts:1194-1195`). The model's own count is a fallback and is tagged as such. A shared source
    already exists.
 2. **Wrong: "Chart, pivot magnets: the SPY chain."** They use the ticker's own chain, expiries within 45 days. The
-   SPY chain is used only by the pivot chart on Models.
+   SPY chain is used only by the pivot chart on Models. (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
 3. **The magnet.** "30 points away" on Signals is the after-close state: the close against the pin saved at
    3:30 PM. Models, when closed, shows the map as read when the page was opened, possibly for the next session's
    expiry. It is not a kept morning read. One definition, two read times; to confirm with an after-close payload.
@@ -281,7 +286,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 | Models, Month view | Within 45 days | same | same |
 | Models, 3M view | Within 100 days | same | same |
 | Models, Game plan card | The view's own levels, plus Heatseeker's call wall and put wall for the view's expiry, plus Outlook's max pain | `shared/gamePlan.ts` | hold line, floor, ceiling, call wall, put wall, expected |
-| Models, Pivot projection; Chart, pivot magnets | The SPY chain, expiries within 45 days | the desk's main gamma snapshot (`shared/levelScope.ts`, "pivotProjection") | 45-day floor, 45-day ceiling, 45-day turning point |
+| Models, Pivot projection; Chart, pivot magnets | S&P 500 options on SPX, SPY's on SPY, expiries within 45 days | `server/pivotLevels.ts`, `shared/pivotFace.ts` | 45-day floor, 45-day ceiling, 45-day turning point |
 | Heatseeker, strike table | One chosen expiry | Heatseeker | calming above, turning point, swing below |
 | Regime, exposure map | The 12 nearest expiries, strikes within 15% of the price | `server/thermalHeatmap.ts` | call wall, put wall, flip (ceiling, floor, turning point in pull request #366) |
 | Edge Lab, key levels | SPY, every expiry out to 45 days | Edge Lab brief (as its own note on the page says) | ceiling above, floor below, turning point |
@@ -294,7 +299,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 
 - **Magnet 7,000 on Signals, 6,975 on Models (R-S2).** Signals shows the live pin. Models' block looks like the
   morning's kept read. One definition, two read times, no time shown beside either. To confirm with a payload.
-- **"Why a 45-day floor and ceiling?" (R-C6).** The pivot magnets take their walls from the 45-day SPY snapshot,
+- **"Why a 45-day floor and ceiling?" (R-C6).** The pivot magnets take their walls from the 45-day SPY snapshot, (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
   and the label says 45-day without saying why.
 - **Game plan levels against the bands and the Models levels (R-W15, R-M8, R-M11).** The Game plan card mixes
   three sources on one card: the view's own ceiling and floor, Heatseeker's walls for one expiry, and Outlook's
@@ -317,7 +322,7 @@ keeping the horizon sets and making them one named sheet that every tab reads.
    says "Morning read · 9:20 AM ET" and never sits beside a live one without that chip.
 4. **Every tab leads with the Today set.** Other sets appear only under their own name.
 5. **Panels on their own basis move to the sheet or say so on their face:** the exposure map (12 expiries), Edge
-   Lab (SPY to 45 days), the pivot projection (SPY to 45 days).
+   Lab (SPY to 45 days), the pivot projection (SPY to 45 days). (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
 6. **Chart levels from past bars** (pivots, prior-day high and low) keep their own names and are never called
    floor or ceiling.
 

@@ -14,7 +14,7 @@ import { etDate, isRegularSessionOpen, nextTradingDay, sessionCloseMs, sessionOp
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
 import { livePlayRead, playGradeDue } from "../shared/playRecord";
-import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, LEAN_PRICE_FETCH_MAX_MS, LEAN_SERVER_CACHE_MS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
+import { countLeans, gradeLean, leanCountLine, summarizeLeans, tickerLean, type LeanCounts, LEAN_GIVE_UP_DAYS, LEAN_PRICE_FETCH_MAX_MS, LEAN_SERVER_CACHE_MS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
 import { historyRead, pastCalls, type HistoryRead, type PastCall } from "../shared/leanHistory";
 import { sectorFundOf } from "../shared/sectorFund";
 import { activeFlow } from "../shared/tickerFlow";
@@ -52,7 +52,7 @@ export interface TickerLeanResponse {
   spot: number | null; priceTimeMs: number | null;
   lean: Lean | null;
   saved: { readMs: number; spot: number; score: number; direction: string; grade: string | null; outcome: LeanOutcome | null } | null;
-  record: { ticker: string; all: string } | null;
+  record: { ticker: string; all: string; /** How often each lean has been the saved one (countLeans). */ counts: string } | null;
   /** What the price-based part of the call has done on this ticker's past sessions; null when the history could not be read. */
   history: (HistoryRead & { priceScore: number; priceDirection: "up" | "down" | "none" }) | null;
 }
@@ -107,6 +107,15 @@ type Row = { ticker: string; day: string; read_ms: number; spot: number; score: 
 const rows = (key: string | null): Row[] => (key == null
   ? sqlite.prepare("SELECT * FROM lean_calls WHERE rules = ? ORDER BY day").all(LEAN_RULES_VERSION)
   : sqlite.prepare("SELECT * FROM lean_calls WHERE rules = ? AND ticker = ? ORDER BY day").all(LEAN_RULES_VERSION, key)) as Row[];
+
+/** How often each lean has been saved, by ticker, most sessions first. Reads the saved calls and writes nothing. */
+export function leanCounts(nowMs: number = Date.now()): { state: "ok" | "demo"; rules: number; tickers: Array<LeanCounts & { ticker: string; line: string }> } {
+  if (editionFromEnv() === "demo") return { state: "demo", rules: LEAN_RULES_VERSION, tickers: [] };
+  const by = new Map<string, Row[]>();
+  for (const r of rows(null)) (by.get(r.ticker) ?? by.set(r.ticker, []).get(r.ticker)!).push(r);
+  const tickers = [...by].map(([t, rs]) => { const ticker = t.replace(/^\$/, ""), c = countLeans(rs, etDate(nowMs)); return { ticker, ...c, line: leanCountLine(c, ticker) }; });
+  return { state: "ok", rules: LEAN_RULES_VERSION, tickers: tickers.sort((a, b) => b.n - a.n || a.ticker.localeCompare(b.ticker)) };
+}
 
 /** Grades this ticker's calls whose next session has closed, from daily bars read after that close settled. */
 async function gradeDue(key: string, nowMs: number): Promise<void> {
@@ -267,7 +276,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     const mine = rows(key);
     const s = mine.find((r) => r.day === today);
     saved = s ? { readMs: s.read_ms, spot: s.spot, score: s.score, direction: s.direction, grade: s.grade, outcome: s.outcome } : null;
-    record = { ticker: summarizeLeans(mine, key.replace(/^\$/, "")), all: summarizeLeans(rows(null), "every ticker read") };
+    record = { ticker: summarizeLeans(mine, key.replace(/^\$/, "")), all: summarizeLeans(rows(null), "every ticker read"), counts: leanCountLine(countLeans(mine, today), key.replace(/^\$/, "")) };
   } catch { /* the record never breaks the call */ }
 
   const body: TickerLeanResponse = { state: "ok", symbol: key, reason: null, spot, priceTimeMs: ctx.priceTimeMs, lean, saved, record, history };

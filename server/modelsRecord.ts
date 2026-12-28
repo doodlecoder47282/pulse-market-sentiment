@@ -10,7 +10,7 @@ import { modelLevelTagFor } from "../shared/modelLevelWords";
 import { levelLabel } from "../shared/levelPlainName";
 import { fullDate } from "../shared/fullDate";
 import { MARK_NAME, type PricedPath } from "../shared/pricedPaths";
-import { PATH_BARS, VIEW_SET, gradeLevelTo, gradePath, levelsToSave, pathToSave, readsShared, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
+import { PATH_BARS, levelRecordSet, gradeLevelTo, gradePath, levelsToSave, pathToSave, readsShared, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
 import type { LevelOutcome, RangeOutcome, RecordRow } from "../shared/weeklyRecord";
 import type { TrialSession } from "./forecastTrial";
 
@@ -43,13 +43,15 @@ const DDL = `
 `;
 
 interface PathDb { day: string; symbol: string; for_day: string; saved_ms: number; quoted_ms: number; spot: number; lower: number; base: number; upper: number; close: number | null; outcome: string | null; why: string | null }
-interface LevelDb { view: ModelsView; end_day: string; kind: string; price: number; own: number; side: "above" | "below" | "at"; day: string; saved_ms: number; spot: number; outcome: string | null; reached_day: string | null; maybe: number; why: string | null }
+interface LevelDb { view: ModelsView; end_day: string; kind: string; price: number; own: number; side: "above" | "below" | "at"; day: string; saved_ms: number; spot: number; outcome: string | null; reached_day: string | null; maybe: number; why: string | null; chain: string | null }
 
 /** Points a saved SPX price may sit outside the bars around its quote. */
 export const PRICE_SLACK = 1;
 
 export function createModelsRecord(db: RecordDb) {
   db.exec(DDL);
+  // The chain a view's levels were counted on; null on every row saved before December 28, 2026 (SPY, converted).
+  try { db.exec("ALTER TABLE models_level_record ADD COLUMN chain TEXT"); } catch { /* the column is there */ }
   const all = <T>(sql: string, ...p: any[]) => db.prepare(sql).all(...p) as T[];
   const paths = () => all<PathDb>("SELECT * FROM models_path_record ORDER BY day, symbol, for_day");
   const levels = () => all<LevelDb>("SELECT * FROM models_level_record ORDER BY end_day, view, price DESC");
@@ -78,9 +80,9 @@ export function createModelsRecord(db: RecordDb) {
     const due = levelsToSave(m, nowMs).filter((l) => !have.has(`${l.view}|${l.endDay}`));
     if (!due.length) return 0;
     return once(() => {
-      const ins = db.prepare("INSERT OR IGNORE INTO models_level_record (view, end_day, kind, price, own, side, day, saved_ms, spot) VALUES (?,?,?,?,?,?,?,?,?)");
+      const ins = db.prepare("INSERT OR IGNORE INTO models_level_record (view, end_day, kind, price, own, side, day, saved_ms, spot, chain) VALUES (?,?,?,?,?,?,?,?,?,?)");
       let n = 0;
-      for (const l of due) n += Number(ins.run(l.view, l.endDay, l.kind, l.price, l.own ? 1 : 0, l.side, etDate(nowMs), nowMs, l.spot).changes);
+      for (const l of due) n += Number(ins.run(l.view, l.endDay, l.kind, l.price, l.own ? 1 : 0, l.side, etDate(nowMs), nowMs, l.spot, l.chain).changes);
       return n;
     });
   }
@@ -127,7 +129,7 @@ export function createModelsRecord(db: RecordDb) {
         savedMs: r.saved_ms, savedDay: r.day, lo: r.lower, hi: r.upper, forDay: r.for_day, outcome: r.outcome as RangeOutcome | null, why: r.why,
       })),
       ...levels().map((l): RecordRow => ({
-        kind: "level", tab: "Models", set: VIEW_SET[l.view], symbol: "SPX", name: levelLabel(modelLevelTagFor(l.kind, sourceOf(l))).toLowerCase(),
+        kind: "level", tab: "Models", set: levelRecordSet(l.view, l.chain), symbol: "SPX", name: levelLabel(modelLevelTagFor(l.kind, sourceOf(l))).toLowerCase(),
         savedMs: l.saved_ms, savedDay: l.day, value: l.price, outcome: l.outcome as LevelOutcome | null, reachedDay: l.reached_day, maybe: l.maybe === 1, why: l.why,
       })),
     ];

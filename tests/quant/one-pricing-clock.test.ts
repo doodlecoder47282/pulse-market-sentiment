@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { demoChain } from "../../server/demoMarket.ts";
 import { buildThermalHeatmap } from "../../server/thermalHeatmap.ts";
 import { chainPricingClock } from "../../server/pricingClock.ts";
+import { killboxRead } from "../../server/killboxRead";
 import { buildOdteForward } from "../../server/odteForward.ts";
 import { gexByStrikeFromChain, repricedFlipFromChain } from "../../server/gammaProfile.ts";
 import { buildGammaStructure } from "../../server/sources.ts";
@@ -90,6 +91,7 @@ const COUNTS: Record<string, (ch: any, t: number) => any> = {
     return { p, b: bucketByStrike(rows, spot, EXPOSURE.r, EXPOSURE.q, nowMs) };
   },
   "chain audit, killbox seed": (ch) => { const a = buildChainAudit(ch, ch.underlying.last); return { vanna: a.vanna, charm: a.charm, vomma: a.vomma, zomma: a.zomma }; },
+  Killbox: (ch, t) => killboxRead(ch, "$SPX", t),
   "killbox and regime net": (ch) => repricedFlipFromChain(ch, ch.underlying.last, {}),
   Heatseeker: (ch) => { const h = buildHeatseeker(ch, "$SPX", ch.underlying.last); return { totals: h.totals, strikes: h.strikes }; },
   "0DTE map": async (ch, t) => { const { body: b } = await buildOdteForward("$SPX", t, { getOptionChain: async () => ch, getPriceHistory: async () => ({ candles: [] }) } as any); return { at: b.pricedAsOfMs, levels: b.levels, map: b.levelMap, net: b.netGex, decay: b.netCharm }; },
@@ -119,7 +121,8 @@ test("the callers that hold the chain hand its clock on", () => {
   assert.match(src("server/models.ts"), /bucketByStrike\(allRows, spySpot, PRICING_RATE, SP500_YIELD, pricedAtMs\)/);
   assert.match(src("server/tickerAlpha.ts"), /nowMs: number = chainPricingClock\(chain\?\.receivedAtMs\)/);
   const routes = src("server/routes.ts");
-  assert.equal(routes.match(/contractYears\(ek, c, pricedAtMs\)/g)?.length, 2, "killbox forward and the regime headline");
+  assert.equal(routes.match(/contractYears\(ek, c, pricedAtMs\)/g)?.length, 1, "the regime headline");
+  assert.equal(src("server/killboxRead.ts").match(/contractYears\(ek, c, pricedAtMs\)/g)?.length, 1, "the Killbox");
   assert.ok(!/contractYears\(ek, c\)/.test(routes));
 });
 

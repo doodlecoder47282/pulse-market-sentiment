@@ -11,9 +11,9 @@
  *   UNAVAILABLE), "degraded", a read that failed, the tape's session when it is not live, and quotes not ok.
  * - A tap opens the full strips in place, under the line. Open or closed is remembered on this device.
  * - The strips stay mounted while folded (hidden), so Copy for AI still holds them.
- * - The price is in the header from 1024 px and from 640 to 767 px (LiveQuoteStrip). Between them the header has no room
- *   for it, so from 768 to 1023 px the line leads with SPY's price and change from the tape's own reply. Never both: the
- *   two come from different reads and could differ by a tick.
+ * - The price is in the header from 1024 px and from 640 to 767 px (LiveQuoteStrip). At the other widths the header has
+ *   no room for it, so under 640 px and from 768 to 1023 px the line leads with SPY's price from the tape's own reply (its
+ *   change too, from 768 px). Never both: the two come from different reads and could differ by a tick.
  * - The line has its own error guard: if it fails, it is dropped and the strips are shown open at every width,
  *   so a fault in the line never takes the strips down with it.
  */
@@ -88,10 +88,11 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
   }
   // The market state: its label, the VIX and the read time.
   // The age ("12 s ago") is in the line's title and the opened strip: on a 390 px phone it would wrap the line.
-  let age = "";
+  let age = "", state = "";
   if (regime.isError) chips.push({ text: "regime unavailable", cls: WARN, testId: "shell-fold-regime-failed" });
   else if (regime.data) {
-    parts.push(marketStateFace(regime).label);
+    state = marketStateFace(regime).label;
+    parts.push(state);
     if (regime.data.inputs.vix != null) parts.push(`VIX ${regime.data.inputs.vix.toFixed(1)}`);
     const at = readAtChip(regime.data.asOf);
     if (at) parts.push(at);
@@ -109,7 +110,8 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
   }
   // The one price every tab shares: the S&P 500 fund's row on the tape, and nothing when that row is not ok or not there.
   const row = tape.data?.tape.find((q) => q.symbol === "SPY" && (!q.dataState || q.dataState === "ok") && q.stale !== true && q.price != null);
-  const spy = row && row.price != null ? `SPY ${row.price.toFixed(2)}${row.changePct != null ? ` ${row.changePct >= 0 ? "+" : ""}${row.changePct.toFixed(2)}%` : ""}` : null;
+  const spy = row && row.price != null ? `SPY ${row.price.toFixed(2)}` : null;
+  const spyPct = row?.changePct != null ? ` ${row.changePct >= 0 ? "+" : ""}${row.changePct.toFixed(2)}%` : "";
   const line = parts.join(" · ");
 
   return (
@@ -125,8 +127,10 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
         >
           {/* Never clipped: on a narrow phone the parts wrap between themselves, each part kept whole. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-foreground/90" data-testid="shell-fold-line">
-            {spy && <span className="hidden whitespace-nowrap font-mono tabular-nums md:inline lg:hidden" data-testid="shell-fold-price">{spy}{" "}·</span>}
-            {parts.map((p, i) => <span key={p} className="whitespace-nowrap">{p}{i < parts.length - 1 ? " ·" : ""}{" "}</span>)}
+            {/* On a phone the price and the market state share the first line, so the line stays two rows (V14): the environment
+                word moves after the state and the change is left to the tape. */}
+            {spy && <span className="whitespace-nowrap tabular-nums max-sm:-order-2 max-sm:font-medium sm:hidden md:inline md:font-mono lg:hidden" data-testid="shell-fold-price">{spy}<span className="max-sm:hidden">{spyPct}</span>{" "}·</span>}
+            {parts.map((p, i) => <span key={p} className={`whitespace-nowrap${spy && p === state ? " max-sm:-order-1" : ""}`}>{p}{i < parts.length - 1 ? " ·" : ""}{" "}</span>)}
             {chips.map((c) => (
               <span key={c.testId + c.text} className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-tight tracking-wide ${c.cls}`} title={c.title} data-testid={c.testId}>{c.text}</span>
             ))}

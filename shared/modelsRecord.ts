@@ -43,11 +43,16 @@ export function pathToSave(p: PricedPath, nowMs: number): { spot: number; marks:
 export const VIEWS = ["daily", "weekly", "monthly", "quarterly"] as const;
 export type ModelsView = (typeof VIEWS)[number];
 export const VIEW_SET: Record<ModelsView, string> = { daily: "Today levels", weekly: "Week levels", monthly: "Month levels", quarterly: "3 Months levels" };
-export interface LevelToSave { view: ModelsView; endDay: string; kind: string; own: boolean; price: number; side: "above" | "below" | "at"; spot: number }
+/**
+ * The record's set for a saved level. Month and 3 Months levels counted on S&P 500 options (from December 28, 2026) are a
+ * different measure from the converted SPY strikes saved before, so the two are never added into one count.
+ */
+export const levelRecordSet = (view: ModelsView, chain: string | null | undefined): string => (!readsShared(view) && chain === "$SPX" ? `${VIEW_SET[view]}, S&P 500 options` : VIEW_SET[view]);
+export interface LevelToSave { view: ModelsView; endDay: string; kind: string; own: boolean; price: number; side: "above" | "below" | "at"; spot: number; /** The chain the view counted ("$SPX", "SPY"); null when the build did not say. */ chain: string | null }
 /** The part of /api/models the save reads. */
 export interface ModelsJson {
   session?: string; stale?: boolean;
-  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; levelSource?: { own: readonly string[]; shared?: readonly string[] } | null; levels?: Array<{ kind: string; price: number }> } | null>>;
+  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; chainSymbol?: string; levelSource?: { own: readonly string[]; shared?: readonly string[] } | null; levels?: Array<{ kind: string; price: number }> } | null>>;
 }
 const OWN: Record<string, string> = { callWall: "ceiling", putWall: "floor" };
 /** The views that read their ceiling and floor from the Signals map (shared/modelLevelWords.ts). Month and 3 Months never do. */
@@ -65,7 +70,7 @@ export function levelsToSave(m: ModelsJson | null | undefined, nowMs: number): L
     for (const l of h.levels ?? []) {
       if (l.kind === "spot" || !pos(l.price)) continue;
       const side = Math.abs(l.price / h.spot - 1) <= AT_SHARE ? "at" : l.price > h.spot ? "above" : "below";
-      out.push({ view, endDay: h.targetIso, kind: l.kind, own: isOwn(view, l.kind, h.levelSource), price: l.price, side, spot: h.spot });
+      out.push({ view, endDay: h.targetIso, kind: l.kind, own: isOwn(view, l.kind, h.levelSource), price: l.price, side, spot: h.spot, chain: h.chainSymbol ?? null });
     }
   }
   return out;

@@ -186,7 +186,7 @@ export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: bo
   const print: PrintSize = { notional: c.notional, volOiRatio: c.volOiRatio, noOpenInterest: c.isNewStrike && c.openInterest === 0 };
   const sizes = rulesFor(size).filter((b) => printPasses(print, b));
   return sizes.length ? { ok: true, reason: "qualifies", size, sizes }
-    : no(`prem $${(c.notional / 1000).toFixed(0)}K, vol/OI ${c.volOiRatio.toFixed(1)}x: under every size's rule`);
+    : no(`prem $${(c.notional / 1000).toFixed(0)}K, volume ${c.volOiRatio.toFixed(1)}x open interest: under every size's rule`);
 }
 
 // ─── Ingest — call once per contract from the whale scan loop ────────────────
@@ -326,7 +326,7 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
   const sentiment = bull > bear ? "BULLISH" : bear > bull ? "BEARISH" : "NEUTRAL";
 
   const size = sizeNow(cl.symbol), sizes = sizeChecks(cl, size), flag = flagState(size, sizes), note = sizeNote(size, sizes);
-  const reason = `${cl.hits.length} hits • $${(totalPremium / 1_000_000).toFixed(2)}M total • avg vol/OI ${avgVolOi.toFixed(1)}x. ${note}`;
+  const reason = `${cl.hits.length} hits • $${(totalPremium / 1_000_000).toFixed(2)}M total • average volume ${avgVolOi.toFixed(1)}x open interest. ${note}`;
 
   return {
     key: clusterKey({ type: cl.type, strike: cl.strike, expiration: cl.expiration } as any, cl.symbol),

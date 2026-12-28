@@ -11,8 +11,8 @@ export default function HedgingMap() {
     <div>
       <ThermalHeatmap />
       <div data-card="regime-map-words" className="px-4 pt-1" data-testid="hedging-map-words">
-        <CardDetails id="regime-map-words" label="What GEX, Vanna and the rest mean" lines={[...HEDGING_MAP_WORDS]}
-          ai={{ title: "What the hedging map's codes mean", order: 41, read: "The words behind the codes on the thermal dealer exposure map: GEX, Vanna, Charm, Vomma, Zomma and the map's views.", readAt: null, states: [] }} />
+        <CardDetails id="regime-map-words" label="What each button means" lines={[...HEDGING_MAP_WORDS]}
+          ai={{ title: "What the hedging map's codes mean", order: 41, read: "The words behind the buttons of the dealer exposure map: its five measures (GEX, Vanna, Charm, Vomma, Zomma) and its views.", readAt: null, states: [] }} />
       </div>
     </div>
   );

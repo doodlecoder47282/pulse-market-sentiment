@@ -39,16 +39,16 @@ export async function postUoaClusterAlert(c: UoaCluster): Promise<boolean> {
       { name: "Levels",   value: `bid/ask ${c.bid.toFixed(2)}/${c.ask.toFixed(2)} (mid ${c.mid.toFixed(2)})\nspread ${c.spreadPct.toFixed(1)}% • spot ${c.spot ? c.spot.toFixed(2) : "—"}`, inline: true },
       { name: "Strike vs spot", value: distStr, inline: true },
       { name: "Breakeven %",    value: beStr, inline: true },
-      { name: "Avg vol/OI",     value: `${c.avgVolOiRatio.toFixed(1)}x`, inline: true },
+      { name: "Average volume to open interest",     value: `${c.avgVolOiRatio.toFixed(1)}x`, inline: true },
     ];
 
     const payload = {
       embeds: [{
-        title: `UOA · ${c.symbol} ${sideLabel} cluster fired`,
+        title: `Repeat volume · ${c.symbol} ${sideLabel} cluster fired`,
         description: c.reason,
         color,
         fields,
-        footer: { text: `Pulse Batcave · UOA scanner · ${c.size.basis === "index" ? "index product or fund" : c.size.bucket ? `${SIZE_WORD[c.size.bucket]} cap` : "company size not read"}` },
+        footer: { text: `Pulse Batcave · repeat-volume scanner · ${c.size.basis === "index" ? "index product or fund" : c.size.bucket ? `${SIZE_WORD[c.size.bucket]} cap` : "company size not read"}` },
         timestamp: new Date(c.firedAt ?? Date.now()).toISOString(),
       }],
     };

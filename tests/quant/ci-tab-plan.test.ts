@@ -440,9 +440,9 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
   // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
-  // Empty again: #391 is on main, so both builds draw its set chips and nothing is let off.
+  // Now S4's: the "Why levels differ" line leaves the 0DTE map. Empty it in the next pull request once this is on main.
   const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, unknown>;
-  assert.deepEqual(listed, {}, "no part of the Trade Desk is let off");
+  assert.deepEqual(Object.keys(listed), ["odte", "map"], "no other part of the Trade Desk is let off");
   // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const said: string[] = [];

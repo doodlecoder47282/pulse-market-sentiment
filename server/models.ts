@@ -26,9 +26,7 @@
 //   4. Compute the AUDIT block: near/above/below exposures, slope, OPEX gravity,
 //      total GEX, DEX, charm. This matches the screenshot's top-left audit panel.
 //
-// Scope: SPX ("^GSPC") and SPY only for v1 (options chain is SPY-driven; SPX is
-// shown at SPX price scale using SPY's chain rescaled by the ratio — a common
-// approach since SPX·0.1 ≈ SPY to a few bps).
+// Scope: SPX ("^GSPC") and SPY. Which chain each view counts is viewChain, below.
 
 import { PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
 import { liveExpiryKeys } from "../shared/liveExpiries";
@@ -101,6 +99,17 @@ function etTradeDate(d: Date): string {
 }
 
 export type Horizon = "daily" | "weekly" | "monthly" | "quarterly";
+
+/**
+ * The chain a view counts. The S&P 500's Month and 3 Months count S&P 500 options (master list M1, December 28, 2026):
+ * their strikes are index points and nothing is converted. It asks Schwab for nothing more, because those views' odds
+ * already read that same chain (impliedContextFor). The S&P 500's Today and Week take their ceiling, floor and turning
+ * point from the Signals map of S&P 500 options (server/sharedLevels.ts); the model's own count beside them stays on
+ * SPY's chain at the live price ratio, because graded records and hand-set size cut-offs were built on it.
+ */
+export function viewChain(symbol: "^GSPC" | "SPY", horizon: Horizon): "SPX" | "SPY" {
+  return symbol === "^GSPC" && (horizon === "monthly" || horizon === "quarterly") ? "SPX" : "SPY";
+}
 
 export interface ModelLevel {
   label: string;
@@ -325,7 +334,11 @@ export interface ModelHorizon {
   };
   /** VIX above 20 = "elevated"; a missing VIX is "unavailable", never "normal". */
   vomma: "elevated" | "normal" | "unavailable";
-  confidence: "HIGH" | "MODERATE" | "LOW";
+  /**
+   * The view's modelled hedging for a 1% move at this price: the net dollars, and everything counted (calls plus puts), so
+   * the net can be read as a share of its own chain's total. No size word: the old ones used cut-offs set on SPY dollars.
+   */
+  hedging?: { net: number; gross: number; chain: "$SPX" | "SPY" };
   mmMatrix?: import("./mmMatrix").MMMatrix;
   /** Option chain provenance: Schwab symbol, when Schwab produced it (epoch ms), stale flag, strike coverage. */
   chainSource?: "schwab";
@@ -336,6 +349,8 @@ export interface ModelHorizon {
   chainLastSession?: boolean;
   chainMaxAgeMs?: number;
   chainCoverageComplete?: boolean | null;
+  /** How far from the price the strikes read reach on every expiry (decimal each side), when short of the plan; null when not. */
+  chainReach?: { belowPct: number; abovePct: number } | null;
   /** Trading date whose end-of-day open interest the gamma levels use, and the weight (shared/gammaBasis.ts). */
   oiBasis?: import("../shared/gammaBasis").OiBasis;
   weighting?: import("../shared/gammaBasis").GammaWeighting;
@@ -1081,10 +1096,13 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
 
   // ---- Selz #3/#4: intraday recal + DoD lookups ----
   const tradeDate = etTradeDate(new Date());
+  // Rows counted on the S&P 500 chain are kept under their own name, so "since the last session" never sets this
+  // chain's dollars against a row SPY's chain wrote.
+  const recalKey = symbol === "^GSPC" && chainSymbol === "SPX" ? `${horizon}:SPX` : horizon;
   const iv1dNow = vix != null ? vixToAtmPct(vix) / Math.sqrt(252) : null;
-  const prevDay = storage.getPrevTradeDayRecal(symbol, horizon, tradeDate);
-  const lastRecalRow = storage.getLatestRecal(symbol, horizon);
-  const openRecal = storage.getTodayOpenRecal(symbol, horizon, tradeDate);
+  const prevDay = storage.getPrevTradeDayRecal(symbol, recalKey, tradeDate);
+  const lastRecalRow = storage.getLatestRecal(symbol, recalKey);
+  const openRecal = storage.getTodayOpenRecal(symbol, recalKey, tradeDate);
 
   // DEX slope sign for the recal snapshot (same helper as buildAudit). The
   // model_recal.dfi column keeps its name; from 2026-11-17 it holds the sign
@@ -1097,7 +1115,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   if (!lastRecalRow || nowS - lastRecalRow.capturedAt >= MIN_RECAL_GAP) {
     try {
       storage.insertModelRecal({
-        symbol, horizon, capturedAt: nowS, tradeDate,
+        symbol, horizon: recalKey, capturedAt: nowS, tradeDate,
         spot: displaySpot, dfi: dfiForSnap,
         charmPerDay: scaledProfile.current.charm / 1e9,
         iv1d: iv1dNow,
@@ -1107,7 +1125,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     } catch { /* table may not exist in legacy DB — swallow */ }
   }
 
-  const latestForDisplay = storage.getLatestRecal(symbol, horizon);
+  const latestForDisplay = storage.getLatestRecal(symbol, recalKey);
   const lastRecalOut = latestForDisplay
     ? {
         at: latestForDisplay.capturedAt,
@@ -1176,8 +1194,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     : termRatio > 1 ? "contango (calm front-end)" : "backwardation (stress front-end)";
   const vixChangePct = vix && vixPrev ? ((vix - vixPrev) / vixPrev) * 100 : null;
   const vomma: "elevated" | "normal" | "unavailable" = vix == null ? "unavailable" : vix > 20 ? "elevated" : "normal";
-  const confidence: "HIGH" | "MODERATE" | "LOW" =
-    Math.abs(scaledProfile.current.gex) > 5e9 ? "HIGH" : Math.abs(scaledProfile.current.gex) > 1e9 ? "MODERATE" : "LOW";
+  const hedging = { net: spyBuckets.reduce((a, b) => a + b.callGex - b.putGex, 0), gross: spyBuckets.reduce((a, b) => a + b.callGex + b.putGex, 0), chain: chainSymbol === "SPX" ? "$SPX" as const : "SPY" as const };
 
   const horizonDays = horizon === "daily" ? 1 : horizon === "weekly" ? 5 : horizon === "monthly" ? 21 : 63;
 
@@ -1271,7 +1288,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
       termLabel,
     },
     vomma,
-    confidence,
+    hedging,
     chainSource: "schwab",
     chainSymbol: chainSymbol === "SPX" ? "$SPX" : "SPY",
     chainAsOfMs: chain.asOfMs,
@@ -1279,6 +1296,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     chainLastSession: chain.lastSession === true,
     chainMaxAgeMs: chain.maxAgeMs,
     chainCoverageComplete: chain.strikeCoverage?.complete ?? null,
+    chainReach: chain.strikeCoverage && !chain.strikeCoverage.complete && chain.strikeCoverage.belowPct != null && chain.strikeCoverage.abovePct != null ? { belowPct: chain.strikeCoverage.belowPct, abovePct: chain.strikeCoverage.abovePct } : null,
     oiBasis: buildOiBasis(chainReadMs(chain), chain.oiState),
     weighting: gammaWeighting("oi"),
   };
@@ -1335,6 +1353,8 @@ export async function buildModelsSnapshot(input: {
   symbols?: Array<"^GSPC" | "SPY">;
   horizons?: Horizon[];
   experimental?: boolean;
+  /** Count every view on SPY's chain (converted for the S&P 500): for a score whose cut-offs were set on SPY dollars. */
+  countOnSpy?: boolean;
 }): Promise<ModelsResponse> {
   const warnings: string[] = [];
   const symbols = input.symbols ?? ["^GSPC", "SPY"];
@@ -1359,12 +1379,7 @@ export async function buildModelsSnapshot(input: {
         const mh = await buildHorizon({
           horizon: h,
           symbol: primarySymbol,
-          // Schwab SPY chain, rescaled to SPX by the real $SPX/SPY ratio for the
-          // SPX view (the exact replacement of the old CBOE SPY chain, so GEX
-          // magnitudes and the HIGH/MODERATE/LOW thresholds keep their scale).
-          // chainSymbol "SPX" ($SPX chain, no rescale) is supported; switching
-          // the default is a model-calibration change (R2-B).
-          chainSymbol: "SPY",
+          chainSymbol: input.countOnSpy ? "SPY" : viewChain(primarySymbol, h),
           vix: input.vix,
           vixPrev: input.vixPrev,
           vix3m: input.vix3m,

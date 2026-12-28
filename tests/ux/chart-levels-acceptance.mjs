@@ -29,8 +29,14 @@ const levels = (callWall, putWall, flip) => ({
 const FIX = {
   SPY: { ohlc: ohlc("SPY", 685.2), gamma: { symbol: "SPY", supported: true, spot: 685.2, levels: levels(690, 680, 684.9), asOf: now }, gammaDelayMs: 1200 },
   NVDA: { ohlc: ohlc("NVDA", 186), gamma: { symbol: "NVDA", supported: true, spot: 186, levels: levels(190, 180, 185), asOf: new Date().toISOString() }, gammaDelayMs: 0 },
-  "^GSPC": { ohlc: ohlc("^GSPC", 6834.4) }, // levels: real server route
+  "^GSPC": { ohlc: ohlc("^GSPC", 6834.4) }, // its own 45-day read: none, from the real server route
 };
+// The S&P 500's levels: the Session set from the level book, the numbers Signals shows (docs/LEVEL_SOURCES.md).
+const BOOK = { symbol: "$SPX", nowMs: Date.now(), vix: { state: "not_read", vix: null, low: null, high: null, sentence: "", takenAtMs: null }, sets: [{
+  set: "session", label: "Session set", symbol: "$SPX", rule: "the nearest expiry only", expiry: "2026-12-23", spot: 6834.4, takenAtMs: Date.now(), state: "ok", reason: null, applies: true, recalc: "", source: "",
+  levels: [["net-calming-above", "Ceiling", 6850], ["net-zero", "Turning point", 6830], ["pin-near-price", "Close magnet", 6835], ["net-calming-below", "Floor", 6825]].map(([calc, name, value]) => ({ calc, name, value, basis: "", awayPct: null })),
+}] };
+const BOOK_LEVELS = "6850,6830,6835,6825";
 
 const report = { base: BASE, startedAt: new Date().toISOString(), commit: process.env.GITHUB_SHA ?? null, checks: [], replies: [] };
 const check = (name, ok, detail) => { report.checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` · ${detail}` : ""}`); };
@@ -52,6 +58,7 @@ async function setup(browser, viewport, mobile) {
     if (f.gammaDelayMs) await new Promise((res) => setTimeout(res, f.gammaDelayMs));
     return r.fulfill({ json: f.gamma });
   });
+  await page.route("**/api/level-book?**", (r) => (new URL(r.request().url()).searchParams.get("sets") === "session" ? r.fulfill({ json: BOOK }) : r.continue()));
   page.on("response", async (res) => {
     if (!res.url().includes("/api/gamma-levels")) return;
     try { report.replies.push({ viewport: viewport.width, url: res.url().replace(BASE, ""), status: res.status(), body: await res.json() }); } catch { /* not json */ }
@@ -97,20 +104,21 @@ for (const [vpName, viewport, mobile] of [["desktop", { width: 1280, height: 900
     check(`${tag} SPY: banner distance uses SPY price (+4.80 · +0.70%)`, /\+4\.80 · \+0\.70%/.test(banner), banner.slice(0, 160));
     await page.screenshot({ path: `${OUT}/${vpName}-${engine}-1-spy.png`, fullPage: false });
 
-    // 2. The index: candles usable, no SPY levels, reason readable.
+    // 2. The index: its own Session set drawn, in index points, with its chip; never SPY's, and no advice to switch.
     await selectSymbol(page, "^GSPC");
-    await page.locator('[data-testid="gamma-banner-unsupported-reason"]').waitFor({ timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(([e, want]) => document.querySelector(`[data-chart-engine="${e}"]`)?.getAttribute("data-book-levels") === want, [engine, BOOK_LEVELS], { timeout: 15000 }).catch(() => {});
     const idxWall = await chartEl(page, engine).getAttribute("data-gamma-callwall").catch(() => null);
+    const idxBook = await chartEl(page, engine).getAttribute("data-book-levels").catch(() => null);
     const idxClose = await chartEl(page, engine).getAttribute("data-last-close").catch(() => null);
-    const reason = await page.locator('[data-testid="gamma-banner-unsupported-reason"]').innerText().catch(() => "");
+    const strip = (await page.locator('[data-testid="session-levels-banner"]').innerText().catch(() => "")).replace(/\s+/g, " ");
     check(`${tag} index: candles present`, idxClose === "6834.4", `last close ${idxClose}`);
-    check(`${tag} index: no levels drawn`, idxWall === "", `data-gamma-callwall="${idxWall}"`);
-    check(`${tag} index: reason shown`, /SPY's price scale/.test(reason), reason.slice(0, 120));
+    check(`${tag} index: the Session set is drawn and no SPY level is`, idxWall === "" && idxBook === BOOK_LEVELS, `wall "${idxWall}", book "${idxBook}"`);
+    check(`${tag} index: the strip names the set, the four levels and their distances`, /Session set/.test(strip) && ["Ceiling", "Close magnet", "Turning point", "Floor"].every((n) => strip.includes(n)) && /\+15\.60/.test(strip) && !/switch/i.test(strip), strip.slice(0, 200));
     if (vpName === "phone-402") {
-      const box = await page.locator('[data-testid="gamma-banner-unsupported-reason"]').boundingBox();
+      const box = await page.locator('[data-testid="session-levels-banner"]').boundingBox();
       const overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(`${tag} 402px: no sideways page scroll`, overflowX <= 1, `overflow ${overflowX}px`);
-      check(`${tag} 402px: reason inside the screen`, !!box && box.x >= 0 && box.x + box.width <= 402 + 1, box ? `x ${Math.round(box.x)} w ${Math.round(box.width)}` : "not found");
+      check(`${tag} 402px: strip inside the screen`, !!box && box.x >= 0 && box.x + box.width <= 402 + 1, box ? `x ${Math.round(box.x)} w ${Math.round(box.width)}` : "not found");
     }
     await page.screenshot({ path: `${OUT}/${vpName}-${engine}-2-index.png`, fullPage: false });
 
@@ -118,7 +126,7 @@ for (const [vpName, viewport, mobile] of [["desktop", { width: 1280, height: 900
     //    sample every 40 ms; a level may only ever be on its own symbol.
     await page.evaluate(() => { window.__levelSamples = []; const t = setInterval(() => {
       const el = document.querySelector("[data-chart-engine]"); const sym = document.querySelector('[data-testid="text-chart-symbol"]')?.textContent?.trim();
-      window.__levelSamples.push({ sym, wall: el?.getAttribute("data-gamma-callwall") ?? null }); }, 40); window.__stopSampling = () => clearInterval(t); });
+      window.__levelSamples.push({ sym, wall: el?.getAttribute("data-gamma-callwall") ?? null, book: el?.getAttribute("data-book-levels") ?? null }); }, 40); window.__stopSampling = () => clearInterval(t); });
     await page.locator('[data-testid="watchlist-SPY"]').click();
     await page.locator('[data-testid="watchlist-^GSPC"]').click();
     await page.locator('[data-testid="input-add-ticker"]').fill("NVDA");
@@ -126,7 +134,7 @@ for (const [vpName, viewport, mobile] of [["desktop", { width: 1280, height: 900
     await page.waitForTimeout(2500); // past the delayed SPY reply
     const samples = await page.evaluate(() => { window.__stopSampling(); return window.__levelSamples; });
     const expected = { SPY: ["", "690"], "^GSPC": [""], NVDA: ["", "190"] };
-    const wrong = samples.filter((s) => s.sym && expected[s.sym] && s.wall != null && !expected[s.sym].includes(s.wall));
+    const wrong = samples.filter((s) => s.sym && expected[s.sym] && s.wall != null && (!expected[s.sym].includes(s.wall) || (s.sym !== "^GSPC" && !!s.book)));
     check(`${tag} rapid switch: no level ever shown on another symbol`, wrong.length === 0, `${samples.length} samples, ${wrong.length} wrong${wrong[0] ? ` e.g. ${JSON.stringify(wrong[0])}` : ""}`);
     const nvdaWall = await chartEl(page, engine).getAttribute("data-gamma-callwall");
     check(`${tag} rapid switch: settles on NVDA's own levels`, nvdaWall === "190", `wall ${nvdaWall}`);
@@ -138,7 +146,7 @@ for (const [vpName, viewport, mobile] of [["desktop", { width: 1280, height: 900
 await browser.close();
 
 const idx = report.replies.find((r) => r.url.includes("symbol=%5EGSPC") || r.url.includes("symbol=^GSPC"));
-check("server: index route answers unsupported with no levels and a reason", !!idx && idx.body?.supported === false && idx.body?.levels === null && /SPY's price scale/.test(idx.body?.reason ?? ""), idx ? JSON.stringify(idx.body).slice(0, 200) : "no index reply seen");
+check("server: index route answers unsupported with no levels and a reason", !!idx && idx.body?.supported === false && idx.body?.levels === null && /Session set/.test(idx.body?.reason ?? ""), idx ? JSON.stringify(idx.body).slice(0, 200) : "no index reply seen");
 report.finishedAt = new Date().toISOString();
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 const failed = report.checks.filter((c) => !c.ok);

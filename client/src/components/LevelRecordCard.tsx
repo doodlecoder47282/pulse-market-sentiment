@@ -3,6 +3,7 @@
 // The level record (server/levelRecord.ts, shared/levelRecord.ts): what the index did the first time it
 // reached each kind of level over the stored past sessions. Counts only; one sentence, the table on tap.
 import { plainLevelName } from "@shared/plainLevelName";
+import { fullDate } from "@shared/fullDate";
 import { etTimeLabel, etTime } from "@shared/etTime";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -51,16 +52,16 @@ export default function LevelRecordCard() {
         {v.state !== "ok" || !r ? <p className="break-words text-[12px] text-amber-400">Level record unavailable: {v.reason ?? "no reason given"}</p> : (
           <>
             <p className="break-words text-[13px] leading-snug text-foreground" data-testid="level-record-answer">{v.answer}</p>
-            <p className="break-words text-[11px] text-muted-foreground">
-              {r.sessions ? `${r.firstSession === r.lastSession ? r.firstSession : `${r.firstSession} to ${r.lastSession}`} · ` : ""}record {r.version}
-              {v.barsThroughMs != null ? ` · bars through ${dayEt(v.barsThroughMs)} ${hhmm(v.barsThroughMs)} ET` : ""} · counts of what happened, from sessions next to each other in time; not a statement about the next touch.
-            </p>
             {v.dataNote && <p className="break-words text-[11px] text-amber-400">{v.dataNote}</p>}
             <button type="button" className="mt-1 min-h-[44px] text-[11px] text-muted-foreground underline lg:min-h-0" data-ws-fold="" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="level-record-toggle">
-              {open ? "hide detail" : "by level, recent touches and limits"}
+              {open ? "Hide details" : "Details"}
             </button>
             {open && (
               <div className="mt-1 space-y-2 text-[12px]">
+                <p data-testid="level-record-method" className="break-words text-[11px] text-muted-foreground">
+                  {r.sessions ? `${r.firstSession === r.lastSession ? fullDate(r.firstSession ?? "") : `${fullDate(r.firstSession ?? "")} to ${fullDate(r.lastSession ?? "")}`} · ` : ""}record {r.version}
+                  {v.barsThroughMs != null ? ` · bars through ${fullDate(dayEt(v.barsThroughMs))} ${hhmm(v.barsThroughMs)} ET` : ""} · counts of what happened, from sessions next to each other in time; not a statement about the next touch.
+                </p>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[420px] text-left font-mono text-[11px]">
                     <thead className="text-muted-foreground">

@@ -58,12 +58,15 @@ function regular(t: number): boolean {
   return close != null && c.minutes >= REGULAR_OPEN_MIN && c.minutes < close;
 }
 
-async function compute(nowMs: number): Promise<ProtocolReplayView> {
-  const base = { asOfMs: nowMs, limits: LIMITS };
-  if (editionFromEnv() === "demo") return { ...base, state: "unavailable", reason: "the replay is off in the demo edition: its bars are simulated", refreshNote: null, answer: "No replay in the demo edition.", replay: null };
+/**
+ * Asks Schwab for the last ten sessions' 1-minute bars of one symbol and keeps the finished regular-session ones. The
+ * index's are read here for the replay and every index record; the morning reads (server/morningReads.ts) ask for SPY's
+ * the same way. Returns why the newest bars were not fetched, or null.
+ */
+export async function storeMinuteBars(symbol: string, nowMs: number): Promise<string | null> {
   let refreshNote: string | null = null;
   try {
-    const ph = await getPriceHistory(SYMBOL, "day", 10, "minute", 1, false);
+    const ph = await getPriceHistory(symbol, "day", 10, "minute", 1, false);
     // A copy re-served after a failed refresh is still good for sessions that had finished when it was made: old
     // minute bars do not change. The forming-bar guard is measured from when the payload was produced, not from now.
     const madeAt = typeof ph.asOfMs === "number" && Number.isFinite(ph.asOfMs) ? ph.asOfMs : null;
@@ -74,15 +77,22 @@ async function compute(nowMs: number): Promise<ProtocolReplayView> {
         for (const c of ph.candles) {
           // A bar that may still be forming is left for the next read.
           if (![c.datetime, c.open, c.high, c.low, c.close].every(fin) || !regular(c.datetime) || madeAt - c.datetime < 120_000) continue;
-          up.run(SYMBOL, c.datetime, c.open, c.high, c.low, c.close);
+          up.run(symbol, c.datetime, c.open, c.high, c.low, c.close);
         }
       })();
-      sqlite.prepare(`DELETE FROM index_minute_bars WHERE symbol = ? AND t < ?`).run(SYMBOL, nowMs - KEEP_MS);
+      sqlite.prepare(`DELETE FROM index_minute_bars WHERE symbol = ? AND t < ?`).run(symbol, nowMs - KEEP_MS);
       if (ph.stale) refreshNote = `the 1-minute bars are a copy from ${new Date(madeAt).toISOString().slice(0, 16).replace("T", " ")} UTC (a refresh failed${ph.reason ? `: ${ph.reason}` : ""}); sessions after it are not in the replay yet`;
     } else refreshNote = `newest 1-minute bars not fetched (${ph.dataState}${ph.stale ? ", stale" : ""}${ph.reason ? `: ${ph.reason}` : ""}); stored bars are used`;
   } catch (e: any) {
     refreshNote = `newest 1-minute bars not fetched (${String(e?.message ?? e).slice(0, 100)}); stored bars are used`;
   }
+  return refreshNote;
+}
+
+async function compute(nowMs: number): Promise<ProtocolReplayView> {
+  const base = { asOfMs: nowMs, limits: LIMITS };
+  if (editionFromEnv() === "demo") return { ...base, state: "unavailable", reason: "the replay is off in the demo edition: its bars are simulated", refreshNote: null, answer: "No replay in the demo edition.", replay: null };
+  let refreshNote = await storeMinuteBars(SYMBOL, nowMs);
   const minute: IntraBar[] = (sqlite.prepare(`SELECT t, o, h, l, c FROM index_minute_bars WHERE symbol = ? ORDER BY t ASC`).all(SYMBOL) as any[])
     .map((r) => ({ t: r.t, open: r.o, high: r.h, low: r.l, close: r.c }));
   if (!minute.length) return { ...base, state: "unavailable", reason: refreshNote ?? "no 1-minute index bars stored yet", refreshNote, answer: "No past session could be replayed yet.", replay: null };
