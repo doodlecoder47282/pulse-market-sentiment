@@ -7416,26 +7416,9 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // it opens, so there nothing may move by 0.5 px); a part or a width not named here is held to 0.5 px. by: at each width, a
 // floor and a ceiling on the change in px. A branch that changes how a card is drawn names it here, and the next pull
 // request after it merges EMPTIES THE LIST AGAIN: the base build then draws those cards too.
-// This list: feat/signals-desk-tidy on top of batch 2. Both builds get one server's replies (W8_SHARED), so only the drawing
-// is compared. Measured in CI on 2026-12-28 (run 52244626567, full builds): the changes below. Bounds: about 5 px either
-// way; the playbook's row, whose text wraps differently with the day's figures, 20 px at 1024 px and 0 to 30 at 390 px.
-//             390 px   1024 px   1920 px
-//   odte      -54      -69.12    -92.37    the settle record, units and notes behind one tap
-//   sizer     -229     -98.9     -107.75   six inputs with working values behind one tap
-//   playbook  +10      -6.88     0         a scenario's weight on its own line, a wider label column
-//   squeeze   0        the playbook's row  0
-// Protocols, the regime read and the squeeze dial's own drawing measured 0. A section moves with the card it holds, but at
-// 1920 px, where two cards share a row, the row stops at its neighbour: the map's at the chart levels (914 to 823.75, -90.25)
-// and the sizer's at the edge loop (435.75 to 415.5, -20.25).
-const W8_REWORDED = {
-  odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-97, -87] } },
-  map: { why: "holds odte", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-95, -85] } },
-  sizer: { why: "X14", inside: "research", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-113, -103] } },
-  research: { why: "holds the sizer", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-22, -18] } },
-  playbook: { why: "colliding columns", inside: "charts", by: { 390: [0, 30], 1024: [-17, 23] } },
-  squeeze: { why: "the playbook's row", inside: "charts", by: { 1024: [-17, 23] } },
-  charts: { why: "holds the playbook", by: { 390: [0, 30], 1024: [-17, 23] } },
-};
+// Empty: every part is held. #404's seven entries were emptied here once it merged: run on 20181ed98 (2026-12-28) measured
+// 0 px on every listed part at every width. An entry reads: odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49] } }.
+const W8_REWORDED = {};
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
 // Head against the base build. Differences are taken on the measured boxes; each must be under 0.5 px, but, with every

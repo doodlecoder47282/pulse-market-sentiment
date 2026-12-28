@@ -440,24 +440,28 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
   // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
-  const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
-  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
-  // Every entry has a floor and a ceiling at each width it names, about 5 px either way of the change CI measured, and
-  // one text line for the playbook's row; no open-ended "shorter only".
-  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) {
-    const by = [...l.matchAll(/(390|1024|1920): \[(-?\d+), (-?\d+)\]/g)].map((m) => [Number(m[2]), Number(m[3])]);
-    assert.ok(by.length >= 1, l);
-    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= (/^  (playbook|squeeze|charts)/.test(l) ? 40 : 10), l);
-  }
-  assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:|regime:/);
+  assert.ok(scan.includes("\nconst W8_REWORDED = {};\n"), "no branch's allowance is left behind: every part is held to 0.5 px");
   // The function itself, on boxes: with sections closed the list does nothing; open, a change outside its bounds fails.
-  const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
-  const cmp = new Function("console", `${fn}\nreturn w8Compare;`)({ log() {} });
+  const from = scan.indexOf("const W8_REWORDED = {};"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
+  // The bounds are checked with the list #404 used (its own measured changes), put in for this test only.
+  const LIST = `const W8_REWORDED = {
+  odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-97, -87] } },
+  map: { why: "holds odte", by: { 390: [-59, -49], 1024: [-74, -64], 1920: [-95, -85] } },
+  sizer: { why: "X14", inside: "research", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-113, -103] } },
+  research: { why: "holds the sizer", by: { 390: [-234, -224], 1024: [-104, -94], 1920: [-22, -18] } },
+  playbook: { why: "colliding columns", inside: "charts", by: { 390: [0, 30], 1024: [-17, 23] } },
+  squeeze: { why: "the playbook's row", inside: "charts", by: { 1024: [-17, 23] } },
+  charts: { why: "holds the playbook", by: { 390: [0, 30], 1024: [-17, 23] } },
+};`;
+  const build = (code: string) => new Function("console", `${code}\nreturn w8Compare;`)({ log() {} });
+  const cmp = build(fn.replace("const W8_REWORDED = {};", LIST)), held = build(fn);
   const box = (top: number, height: number) => ({ top, left: 0, width: 366, height });
   const at = (map: number, odte: number) => ({ close: box(0, 44), map: box(60, map), odte: box(100, odte), research: box(76 + map, 900) });
   const A = [["close"], ["map"], ["odte"], ["research"]], base = at(2427.52, 1160.27);
   const diffs = (d: number, o: object, research = -229) => { const h = at(2427.52 + d, 1160.27 + d); h.research.height += research; return cmp(A, h, base, 390, o).diffs; };
   assert.deepEqual(diffs(-54, { open: true }), [], "the measured change passes");
+  assert.ok(held(A, at(2427.52 - 54, 1160.27 - 54), base, 390, { open: true }).diffs.length > 0, "with the list empty the same change fails");
+  assert.deepEqual(held(A, base, base, 390, { open: true }).diffs, []);
   assert.ok(diffs(-54, {}, 0).length >= 2, "sections closed: every part is held to 0.5 px");
   assert.ok(diffs(-1100, { open: true }).some((x: string) => /^odte: .*from -59 to -49 px/.test(x)), "a collapsed card fails");
   assert.ok(diffs(5, { open: true }).length > 0, "a taller card fails");
