@@ -250,11 +250,14 @@ export default function OdteForward() {
   const H = 360;
   useEffect(() => {
     const cv = canvasRef.current;
-    if (!cv || !data || !w || !ok || !geo || wrapW < 80 || !chartSeen) return;
+    if (!cv || !data || !w || !ok || !geo || wrapW < 80) return;
     const dpr = window.devicePixelRatio || 1;
     const W = wrapW;
     cv.width = W * dpr; cv.height = H * dpr;
     cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+    // Sized as soon as its box is known, drawn once it is near the screen: left unsized it is the browser's blank
+    // 300 x 150 stretched over the card (CI job 161676138741, 2,352 px wide).
+    if (!chartSeen) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
