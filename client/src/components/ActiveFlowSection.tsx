@@ -7,6 +7,7 @@
 // Every rule and sentence comes from shared/activeFlow.ts; the server assembles the reply (server/activeFlow.ts).
 // Calls are blue and puts amber (the insider markers' colours), closed rows grey; never red and green alone.
 // No buy, sell, take, will, target or bias: "closed", "at ask" and "at bid" are the words.
+import { readState } from "@/lib/readState";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -398,7 +399,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
       </Card>
 
       {/* Big orders on every expiry (UOA), ranked by premium, with spreads across expiries */}
-      <Card className="min-w-0 space-y-2 p-3 wide:col-span-2" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={big.data?.state ?? "loading"}>
+      <Card className="min-w-0 space-y-2 p-3 wide:col-span-2" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={readState(big)}>
         <Title testId="flow-big-orders-title">Big orders</Title>
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip testId="flow-big-orders-every-expiry">every expiry</Chip>

@@ -109,7 +109,7 @@ export default function CanaryStrip() {
     notRead.length ? `Not read this time (no data): ${notRead.join(", ")}.` : null,
     noZ.length ? `Price read, but its move or its usual daily move is missing: ${noZ.join(", ")}.` : null,
     ...CANARY_RULE_PLAIN,
-    ...data.canaries.map((c) => `${canaryName(c.id, c.label)} (${c.label}): ${c.note}.`),
+    ...data.canaries.map((c) => `${canaryName(c.id, c.label)} (${c.label}): ${unread(c) ? "not read" : `now ${c.value ?? "n/a"}`}. ${c.note}.`),
     data.compositeMethod ? `Method: ${data.compositeMethod}.` : null,
     t?.note ? `Lines: ${t.note}.` : null,
   ];

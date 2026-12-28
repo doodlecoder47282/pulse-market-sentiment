@@ -362,7 +362,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   };
   let pick = pickFor(maxLevels);
   for (let cap = maxLevels - 1; cap >= 0 && pick.total > plotH + 8; cap--) pick = pickFor(cap);
-  // A key level (ceiling, floor, turning point) is always named. When a phone's gutter is too short for all of them, the
+  // A key level (ceiling, floor, turning point) is named before any other. When a phone's gutter is too short for all of them, the
   // "past the move" lines go first (at the open on December 28, 2026 a phone's chart left out a ceiling the card named).
   const keysNamed = (x: typeof pick) => x.shown.filter((l) => KEY_LEVEL_KINDS.includes(l.kind)).length;
   if (phone && pick.hidden.some((l) => KEY_LEVEL_KINDS.includes(l.kind))) {

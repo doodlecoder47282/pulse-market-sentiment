@@ -8082,6 +8082,9 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
     await p.locator('[data-testid="batcave-chart"]').first().waitFor({ timeout: 45000 }).catch(() => {});
     await p.waitForFunction(() => !/reading…/.test(document.querySelector('[data-testid="models-opening-read"]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
   }
+  // Edge Lab's briefing is one card while it is built and nine once it is drawn, so a list read before then names cards
+  // that are gone by the second press (in the session it takes longer to build).
+  if (tab === "edgelab") await p.waitForFunction(() => document.querySelector('[data-testid="edge-briefing-panel"]') && !document.querySelector('[data-testid="briefing-skeleton"]'), null, { timeout: 60000 }).catch(() => {});
   const tb = await p.locator(`[data-testid="widgets-image-${tab}"]`).first().boundingBox().catch(() => null);
   await open();
   const items = await p.evaluate((tab) => Array.from(document.querySelectorAll(`[data-testid="widgets-image-menu-${tab}"] [data-testid^="widgets-image-item-"]`)).map((el) => {
@@ -10208,7 +10211,9 @@ if (PARTS.has("R")) writeFileSync(`${OUT}/40-range.json`, JSON.stringify(rangeRo
 // source, does not stay on "loading", draws no broken figure and does not fall over. Screenshots: SCAN_OUT/41-open-*.png.
 const OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "workspace"];
 const OPEN_BROKEN = /\bNaN\b|\bundefined\b|-?\bInfinity\b|Invalid Date|\[object Object\]/;
-const OPEN_BLAME = /could not be fetched|request failed|no answer in \d+ seconds/i;
+const OPEN_BLAME = /could not be fetched|request failed|no answer in \d+ seconds|not connected/i;
+// The one line that says "not connected" and means it: FINRA's weekly file needs its own credentials, which the sample has none of.
+const OPEN_KNOWN = /^FINRA weekly: not connected$/;
 // What a card must say a minute into the session: where to look, and the words.
 const OPEN_SAYS = {
   regime: [["order flow", '[data-card="order-flow"]', /warming up: [0-4] of 5 minute bars/]],
@@ -10236,7 +10241,7 @@ if (PARTS.has("O")) {
       }, [root, says.map((x) => x[1])]);
       const lines = m.text.split("\n").map((x) => x.trim()).filter(Boolean);
       const bad = [];
-      for (const [re, what] of [[OPEN_BROKEN, "a broken figure"], [OPEN_BLAME, "a source blamed"]]) { const hit = lines.filter((x) => re.test(x)); if (hit.length) bad.push(`${what}: ${JSON.stringify(hit.slice(0, 4))}`); }
+      for (const [re, what] of [[OPEN_BROKEN, "a broken figure"], [OPEN_BLAME, "a source blamed"]]) { const hit = lines.filter((x) => re.test(x) && !OPEN_KNOWN.test(x)); if (hit.length) bad.push(`${what}: ${JSON.stringify(hit.slice(0, 4))}`); }
       if (still.length) bad.push(`still loading after 45 s: ${still.join(", ")}`);
       const fell = await errorCards(p);
       if (fell.length) bad.push(`error card: ${fell.join("; ")}`);

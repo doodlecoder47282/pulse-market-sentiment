@@ -108,6 +108,10 @@ export function ofiJustOpened(nowMs: number): boolean {
   const open = sessionOpenMs(etDate(nowMs));
   return open != null && nowMs >= open && nowMs < open + OFI_OPENING_MS;
 }
+/** Too few minute bars because the session has only just opened: the read itself has to have been answered. */
+export function ofiFewBarsYet(history: { dataState?: string; stale?: boolean }, nowMs: number): boolean {
+  return (history.dataState === "ok" || history.dataState === "empty") && history.stale !== true && ofiJustOpened(nowMs);
+}
 
 /** During the session, the tape is stale when its last bar is older than OFI_MAX_AGE_MS (or there is none). Outside the session: not judged (false). */
 export function ofiTapeStale(bars: Array<{ ts: number }>, nowMs: number, sessionOpen: boolean): boolean {

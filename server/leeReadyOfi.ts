@@ -46,7 +46,7 @@ import { getPriceHistory } from "./schwab.js";
 import { signedTickVolumeBars, bulkVolumeClassify, classifyL1Trades, signedVolumeBarsFromTrades, mergeSignedBars } from "./signedVolume";
 import { getActiveStreamStore } from "./streamStore";
 import { etDate, etWallToUtcMs } from "./validationMath";
-import { ofiJustOpened } from "./ofiPayload";
+import { ofiFewBarsYet } from "./ofiPayload";
 
 export type OfiBar = {
   ts: number;
@@ -125,8 +125,9 @@ export async function computeOfiTrend(): Promise<OfiTrend> {
   } catch { tradeBars = []; }
   const useTrades = tradeBars.length > 0 && tradeFrom != null;
 
-  // The first minutes of a session: there are no two full minute bars to read yet, which is not a failed read.
-  if (!useTrades && candles.length < 2 && ofiJustOpened(Date.now())) {
+  // The first minutes of a session: there are no two full minute bars to read yet. Only when Schwab answered: a read that
+  // failed (getPriceHistory gives no candles and says "unavailable") stays unavailable, whatever the time.
+  if (!useTrades && candles.length < 2 && ofiFewBarsYet(history, Date.now())) {
     const trend: OfiTrend = { ...NEUTRAL_TREND, bars: signedTickVolumeBars(candles), dataState: "ok" };
     cache = { ts: Date.now(), trend };
     return trend;

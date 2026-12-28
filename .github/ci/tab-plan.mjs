@@ -257,20 +257,30 @@ export function glassBaseWanted(changed, scanBefore = "", scanNow = "") {
 //   HELD_PARTS      compare the base build with head: the servers are held at the moment, so both pages read one market.
 //                   Also Part D: a card's kept shape belongs to a part of the day (modelsStandIn.ts phaseOf), so a clock
 //                   that crossed 9:35 AM between two loads failed it.
+//                   And Parts W9 and W9W: each picture is checked against words read off the card just before the press,
+//                   and in the session the price moved in between.
 //   GROWN_PARTS     read a session that has been running (candles, minute bars, premium classified since the open). In
 //                   the first minutes there is none to read, on any build, so a run at the open gives them midday.
-//                   What a reader sees at the open is Part O's to check, on every run.
+//                   What a reader sees at the open is Part O's to check, on every run. Each was seen failing for this
+//                   on December 28, 2026: I and W3 "only 1 candles for SPY" (they need 20), C5 "warming up: 1 of 5" where
+//                   its stale fixture edits 15 bars, G "state none (want ok)" for Net premium, whose own words were
+//                   "none added since their first read" (9:33 AM, before any premium could be classified).
+//   LATE_PARTS      C2 and W10, at the last hour, for the same reason the other way round: they measure an ordinary hour.
+//                   After 3:00 PM the Into the close card leads the Signals tab (C2 measures that state on every run with
+//                   the page at 3:25 PM), and the 0DTE picture's priced bands have an hour left to cover, so they cannot
+//                   fill the 60% of the chart W10 asks for (24% at 3:05 PM). A run at the last hour gives them midday.
 //                   The demo API checks (smoke) too: they want the sample's whales.
 //   Part S          always at midday: a session with contracts followed since today and since an earlier day.
 //   Part O          always at the open, held at 9:31 AM Eastern.
 //   Part H          moves its own server into the session (demo_clock).
-export const HELD_PARTS = ["D", "W3", "W5", "W7", "W8", "O"];
+export const HELD_PARTS = ["D", "W3", "W5", "W7", "W8", "W9", "W9W", "O"];
 export const GROWN_PARTS = ["I", "G", "C5", "W3"];
+export const LATE_PARTS = ["C2", "W10"];
 export function clockFor(shard, moment) {
   if (shard.kind !== "demo" || shard.demo_clock || !moment) return { run_moment: "", run_held: "" };
   const parts = String(shard.scan_parts ?? "").split(",");
   const has = (list) => parts.some((p) => list.includes(p));
-  const run_moment = parts.includes("O") ? "open" : parts.includes("S") ? "midday" : moment === "open" && (has(GROWN_PARTS) || shard.smoke === "1") ? "midday" : moment;
+  const run_moment = parts.includes("O") ? "open" : parts.includes("S") ? "midday" : moment === "open" && (has(GROWN_PARTS) || shard.smoke === "1") ? "midday" : moment === "last-hour" && has(LATE_PARTS) ? "midday" : moment;
   return { run_moment, run_held: has(HELD_PARTS) ? "1" : "" };
 }
 export function shardsFor(tabs, { glassBase = false, moment = "" } = {}) {

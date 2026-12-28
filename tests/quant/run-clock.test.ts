@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,17 +13,18 @@ import { LEAD_MIN, MOMENTS, momentMs, momentOf } from "../../.github/ci/run-cloc
 // @ts-ignore plain modules
 import * as plan from "../../.github/ci/tab-plan.mjs";
 import * as cal from "../../server/exchangeCalendar";
-import { ofiApiPayload, ofiJustOpened } from "../../server/ofiPayload";
+import { ofiApiPayload, ofiFewBarsYet, ofiJustOpened } from "../../server/ofiPayload";
+import { readState } from "../../client/src/lib/readState";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const CLOCK = path.join(root, ".github/ci/run-clock.mjs");
 const src = (p: string) => readFileSync(path.join(root, p), "utf8");
 const et = (ms: number) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
 
-test("the moments take turns by run number, every one is met in five runs, and an unknown one is refused", () => {
+test("the moments take turns by run number, every one is met in six runs, and an unknown one is refused", () => {
   const names = Object.keys(MOMENTS);
-  assert.deepEqual(names, ["open", "midday", "last-hour", "after-close", "weekend"]);
-  assert.deepEqual(new Set([700, 701, 702, 703, 704].map((n) => momentOf("", n))), new Set(names));
+  assert.deepEqual(names, ["pre-market", "open", "midday", "last-hour", "after-close", "weekend"]);
+  assert.deepEqual(new Set([700, 701, 702, 703, 704, 705].map((n) => momentOf("", n))), new Set(names));
   assert.equal(momentOf("", 700), momentOf("", "700"), "a rerun of the same run keeps its moment");
   assert.equal(momentOf("weekend", 700), "weekend");
   assert.throws(() => momentOf("noon", 700), /no such moment/);
@@ -31,6 +33,7 @@ test("the moments take turns by run number, every one is met in five runs, and a
 test("each moment is a real time on the latest full session or Saturday, whenever CI runs", () => {
   const at = (iso: string) => Date.parse(iso);
   const mon = at("2026-12-28T14:29:00Z"); // 9:29 AM ET, a minute before the open
+  assert.equal(et(momentMs("pre-market", mon, cal)), "Mon 8:15 AM");
   assert.equal(et(momentMs("open", mon, cal)), "Mon 9:31 AM");
   assert.equal(et(momentMs("last-hour", mon, cal)), "Mon 3:05 PM");
   assert.equal(et(momentMs("weekend", mon, cal)), "Sat 11:00 AM");
@@ -52,6 +55,19 @@ test("a running process counts on from the moment; nothing moves when no clock i
   assert.ok(out.now >= at && out.now < at + 30_000 && Math.abs(out.d - out.now) < 50 && out.inst && out.fixed === 5 && out.utc === Date.UTC(2026, 0, 1), JSON.stringify(out));
   const plain = JSON.parse(spawnSync(process.execPath, ["--import", CLOCK, "-e", code], { env: env({ RUN_CLOCK_AT: "" }), encoding: "utf8" }).stdout);
   assert.ok(Math.abs(plain.now - Date.now()) < 30_000);
+});
+
+test("the run clock cannot act on a production server", () => {
+  // Nothing the app is built from, built by or started with names it: only the workflow, the scan and the tests do.
+  const files = spawnSync("git", ["grep", "-lE", "run-clock|RUN_CLOCK|NODE_CLOCK"], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+  assert.ok(files.length > 0);
+  for (const f of files) assert.match(f, /^(\.github\/|tests\/)/, `${f} names the run clock`);
+  assert.doesNotMatch(JSON.parse(src("package.json")).scripts.start, /--import|--require| -r /);
+  // And loaded by hand on a deployed host, with its variables set, it leaves the clock alone.
+  for (const host of [{ RAILWAY_ENVIRONMENT: "production" }, { RAILWAY_PUBLIC_DOMAIN: "x.up.railway.app" }, { RENDER: "true" }, { FLY_APP_NAME: "x" }]) {
+    const now = Number(spawnSync(process.execPath, ["--import", CLOCK, "-e", "console.log(Date.now())"], { env: env({ ...host, RUN_CLOCK_AT: String(Date.parse("2020-01-02T15:00:00Z")) } as Record<string, string>), encoding: "utf8" }).stdout);
+    assert.ok(Math.abs(now - Date.now()) < 30_000, JSON.stringify(host));
+  }
 });
 
 test("two held servers warm 45 minutes earlier, then stand at the same moment however far apart they are read", async () => {
@@ -76,8 +92,8 @@ test("the plan gives one moment to every sample shard, holds the base comparison
       const parts = s.scan_parts.split(",");
       if (s.kind !== "demo" || parts.includes("H")) { assert.equal(s.run_moment, "", s.shard); continue; }
       const grown = parts.some((x: string) => ["I", "G", "C5", "W3"].includes(x)) || s.smoke === "1";
-      assert.equal(s.run_moment, parts.includes("O") ? "open" : parts.includes("S") ? "midday" : grown && moment === "open" ? "midday" : moment, `${s.shard} at ${moment}`);
-      assert.equal(s.run_held, parts.some((x: string) => ["D", "W3", "W5", "W7", "W8", "O"].includes(x)) ? "1" : "", s.shard);
+      assert.equal(s.run_moment, parts.includes("O") ? "open" : parts.includes("S") ? "midday" : (grown && moment === "open") || (moment === "last-hour" && parts.some((x: string) => ["C2", "W10"].includes(x))) ? "midday" : moment, `${s.shard} at ${moment}`);
+      assert.equal(s.run_held, parts.some((x: string) => ["D", "W3", "W5", "W7", "W8", "W9", "W9W", "O"].includes(x)) ? "1" : "", s.shard);
     }
   }
   const o = plan.shardsFor([], { moment: "weekend" }).filter((s: any) => s.scan_parts === "O");
@@ -107,8 +123,40 @@ test("Copy image waits for a card that is still reading, longer than the read ma
   assert.equal(plan.shardsFor([], { moment: "weekend" }).find((s: any) => s.scan_parts === "S").run_moment, "midday");
 });
 
-test("a warning canary tile fits a tablet's two columns: the price itself makes room for the word", () => {
+test("a warning canary tile fits a tablet's two columns: the price itself makes room for the word, and is in Details", () => {
+  assert.match(src("client/src/components/CanaryStrip.tsx"), /unread\(c\) \? "not read" : `now \$\{c\.value \?\? "n\/a"\}`/);
   assert.match(src("client/src/components/CanaryStrip.tsx"), /c\.diverging \? "md:hidden lg:inline-block" : ""/);
+});
+
+test("a card whose read failed says not_read, so Copy image never waits on it", () => {
+  assert.equal(readState({ data: undefined, isError: false, isLoading: true }), "loading");
+  assert.equal(readState({ data: undefined, isError: true, isLoading: false }), "not_read");
+  assert.equal(readState({ data: { state: "ok" }, isError: true, isLoading: false }), "ok", "the last good read is still drawn");
+  assert.match(src("client/src/components/ActiveFlowSection.tsx"), /data-testid="flow-big-orders-card" data-state=\{readState\(big\)\}/);
+  // No other card falls back to "loading" straight from a query's data. Insider filings and Structures build a not_read
+  // view of a failed read first (insiderView, and q.isLoading in StructuresPanel), so theirs is null only while reading.
+  const bare = spawnSync("git", ["grep", "-nE", "\\.data\\?\\.[a-z]+ \\?\\? \"loading\"", "--", "client/src"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  assert.equal(bare, "");
+});
+
+test("a server that is not at the run's clock fails the shard", async () => {
+  const at = Date.parse("2026-12-28T14:31:00Z");
+  let now = () => at;
+  const srv = createServer((_q, s) => s.end(JSON.stringify({ now: now() })));
+  await new Promise<void>((done) => srv.listen(0, "127.0.0.1", () => done()));
+  const url = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+  const check = (held: string) => new Promise<{ code: number | null; out: string }>((done) => {
+    const k = spawn(process.execPath, ["--import", CLOCK, CLOCK, "--check", url], { env: env({ RUN_CLOCK_HELD: held }) });
+    let out = ""; k.stdout.on("data", (b) => { out += b; }); k.on("close", (code) => done({ code, out }));
+  });
+  try {
+    assert.equal((await check("1")).code, 0);
+    const from = Date.now(); now = () => at + (Date.now() - from);
+    const running = await check(""); assert.equal(running.code, 0, running.out);
+    now = () => Date.now() + 3_600_000;
+    for (const held of ["", "1"]) { const r = await check(held); assert.equal(r.code, 1); assert.match(r.out, /^FAIL run clock: .* the run is at/); }
+  } finally { srv.close(); }
+  assert.equal(src(".github/workflows/quant-fixes.yml").split("run-clock.mjs\" --check").length, 3, "before the demo parts and before the scan");
 });
 
 const trend = (dataState: "ok" | "unavailable") => ({ bars: [], cumulativeNow: 0, slope15m: 0, slope5m: 0, trend: "NEUTRAL", acceleration: "FLAT", method: "tick-rule-1m", dataState, volumeMissingBars: 0 }) as any;
@@ -124,5 +172,10 @@ test("in the first minutes no minute bar is the normal state; later it is a read
   assert.equal(early.dataStateReason, null);
   assert.equal(early.trendComplete, false, "no trend is claimed");
   assert.match(String(ofiApiPayload(trend("unavailable"), at(11, 0)).dataStateReason), /could not be fetched/);
-  assert.match(src("server/leeReadyOfi.ts"), /candles\.length < 2 && ofiJustOpened\(Date\.now\(\)\)/);
+  // Schwab not connected or refusing in those minutes is a failed read, not a young session.
+  for (const dataState of ["ok", "empty"]) assert.equal(ofiFewBarsYet({ dataState, stale: false }, at(9, 31)), true, dataState);
+  assert.equal(ofiFewBarsYet({ dataState: "unavailable" }, at(9, 31)), false);
+  assert.equal(ofiFewBarsYet({ dataState: "ok", stale: true }, at(9, 31)), false, "an old copy after a refused read");
+  assert.equal(ofiFewBarsYet({}, at(9, 31)), false);
+  assert.match(src("server/leeReadyOfi.ts"), /candles\.length < 2 && ofiFewBarsYet\(history, Date\.now\(\)\)/);
 });

@@ -10,7 +10,9 @@
 //   as a preload    node --import ./.github/ci/run-clock.mjs <script>: moves Date in that process. It works on any build
 //                   (the base build is older than this file), and changes nothing unless RUN_CLOCK_AT is set.
 //   as a module     clockBrowser(browser): the pages opened by it count from the same clock.
-//   as a command    node .github/ci/run-clock.mjs --moment <name> [--held 1]: prints the environment lines for a shard.
+//   as a command    node .github/ci/run-clock.mjs --moment <name> [--held 1]: prints the environment lines for a shard;
+//                   node --import <this file> <this file> --check <server> ...: says each server's time, and fails when one
+//                   is not at the run's clock (as a preload the caller's own clock is the one to match).
 //
 // Two ways to run:
 //   running   the clock starts at the moment and runs on. Every shard that looks at one build.
@@ -23,7 +25,10 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+// Not covered by any of them: a half day (the moments take a full session) and a weekday evening after 8:00 PM or before
+// 4:00 AM Eastern, when stocks trade overnight. Part D of the scan reads fixed examples of the closed states on every run.
 export const MOMENTS = {
+  "pre-market": { wall: "8:15", day: "session", say: "before the open" },
   open: { wall: "9:31", day: "session", say: "the open: a minute of session" },
   midday: { wall: "12:10", day: "session", say: "midday" },
   "last-hour": { wall: "15:05", day: "session", say: "the last hour" },
@@ -52,7 +57,11 @@ export function momentMs(name, realNow, cal) {
 }
 
 const env = process.env;
-const on = !!env.RUN_CLOCK_AT;
+// Never on a deployed server. Nothing the app builds or starts names this file or its variables, so it can only be loaded
+// by a command that asks for it; and on a host that says it is one, it does nothing even then
+// (tests/quant/run-clock.test.ts holds both).
+const deployed = !!(env.RAILWAY_ENVIRONMENT || env.RAILWAY_PUBLIC_DOMAIN || env.RENDER || env.FLY_APP_NAME);
+const on = !!env.RUN_CLOCK_AT && !deployed;
 const AT = Number(env.RUN_CLOCK_AT), REAL0 = Number(env.RUN_CLOCK_REAL0), HELD = env.RUN_CLOCK_HELD === "1";
 // Only a server is held (it is told where the hold file is); a script of a held run counts from the moment and runs on.
 const HOLD_FILE = HELD ? env.RUN_CLOCK_HOLD_FILE || "" : "";
@@ -107,6 +116,18 @@ const et = (ms) => new Real(ms).toLocaleString("en-US", { timeZone: "America/New
 export const clockWords = () => (on ? `${env.RUN_CLOCK_MOMENT || "stated"} (${et(AT)} ET), ${HELD ? "held there" : "running from there"}` : "the real clock");
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const at = process.argv.indexOf("--check");
+  if (at > 0) {
+    let off = 0;
+    for (const url of process.argv.slice(at + 1).filter(Boolean)) {
+      const now = await fetch(`${url}/api/demo/clock`).then((r) => r.json()).then((j) => Number(j.now)).catch(() => NaN);
+      // A held server stands exactly at the moment; a running one is with this process, give or take the request.
+      const ok = HELD ? now === AT : Math.abs(now - Date.now()) < 5_000;
+      if (!ok) off++;
+      console.log(`${ok ? "PASS" : "FAIL"} run clock: ${url} is at ${Number.isFinite(now) ? `${et(now)} ET` : "no time given"}, ${HELD ? "held" : "running"}${ok ? "" : `; the run is at ${et(HELD ? AT : Date.now())} ET`}`);
+    }
+    process.exit(off ? 1 : 0);
+  }
   const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : ""; };
   const name = momentOf(arg("moment"), "");
   const cal = await import("../../server/exchangeCalendar.ts");

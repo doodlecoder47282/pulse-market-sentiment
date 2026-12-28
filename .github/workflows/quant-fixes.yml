@@ -32,7 +32,7 @@ on:
         type: string
         default: ""
       clock:
-        description: "The run's moment (.github/ci/run-clock.mjs): open, midday, last-hour, after-close or weekend (default: the run number's turn)"
+        description: "The run's moment (.github/ci/run-clock.mjs): pre-market, open, midday, last-hour, after-close or weekend (default: the run number's turn)"
         type: string
         default: ""
 
@@ -689,6 +689,7 @@ jobs:
           # 0DTE Wiener map, macro tape, Models path chart), "glass" (the presets, the tint, the calm side, Solid at
           # 768 and 1232 px, the Settings control) and "bare:<width>" (no text straight on the backdrop, every tab).
           if [ -n "$DEMO_PARTS" ]; then
+          if [ -n "$RUN_MOMENT" ]; then node $NODE_CLOCK "$GITHUB_WORKSPACE/.github/ci/run-clock.mjs" --check "$B" || exit 1; fi
           cat > demo-shot.mjs <<'JS'
           import { chromium } from "playwright";
           import { clockBrowser } from "./.github/ci/run-clock.mjs";
@@ -1533,8 +1534,9 @@ jobs:
           if [ -n "$HOLD_FILE" ]; then
             sleep 5; touch "$HOLD_FILE"; sleep 1
             for srv in "$B" $BASE_DEMO_URL "$B" $BASE_DEMO_URL; do for pth in "${HOLD_PATHS[@]}"; do curl -s -o /dev/null -m 60 "$srv$pth" || true; done; done
-            for srv in "$B" $BASE_DEMO_URL; do echo "held server clock: $srv $(curl -s -m 10 "$srv/api/demo/clock")"; done
           fi
+          # Each sample server is where the run says it is, or the shard fails here and not in a check that looks unrelated.
+          if [ -n "$RUN_MOMENT" ]; then node $NODE_CLOCK "$GITHUB_WORKSPACE/.github/ci/run-clock.mjs" --check "$B" $BASE_DEMO_URL || exit 1; fi
           DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 2400 node $NODE_CLOCK --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
           grep -q '^FAIL' "$SCAN_LOG" && fail=1
           case ",$SCAN_PARTS," in *,S,*) for w in 390 1440; do for t in signals outlook chart models heatseeker tradedesk regime cosmos news takefive edgelab crypto workspace; do grep -q "mid-session $t at ${w}px:" "$SCAN_LOG" || { echo "FAIL mid-session $t at ${w}px did not run"; fail=1; }; done; done ;; esac
