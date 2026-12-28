@@ -163,6 +163,28 @@ export const levelCalcWord = (calc: LevelCalcId): string => (calc.startsWith("ba
 export const levelCalcTag = (calc: LevelCalcId): string => levelCalcName(calc).toUpperCase();
 export const levelSetLabel = (set: LevelSetId): string => LEVEL_SETS[set].label;
 
+/**
+ * The tightest form of a name, for a pill on the 16:9 share picture that the name does not fit whole (owner, December 28,
+ * 2026: "Now, turning point +1 more" and "Unusual-volume area" ran past the panel). Each still says which level it is, no
+ * two are the same, and a name not listed is short enough as it stands. The whole name stays wherever it fits.
+ */
+export const LEVEL_TIGHT: Readonly<Partial<Record<LevelCalcId, string>>> = {
+  "net-zero": "Turn point", "map-calming-above": "Calm above", "max-pain-expiry": "Expiry pain",
+  "stacked-readings": "Stacked", "strongest-calming": "Calm peak", "strongest-swing": "Swing peak",
+  "band-exhaust": pick(LEVEL_NAME_CHOICES.bands, { short: "EXHAUST", plain: "Slow band" }), "off-exchange": "Off-exch.", "running-total-flip": "Total flip",
+  "model-strongest-pin": "Pin 1", "model-second-pin": "Pin 2", "model-above-ceiling": "2nd above", "model-below-floor": "2nd below",
+  "model-fast-move": "Fast zone", "model-shelf-below": "Shelf", "model-volatility-flip": "Vol flip", "model-top-above": "Top above",
+  "model-far-above": "Far above", "model-far-below": "Far below", "model-time-decay-flip": "Decay flip", "model-decay-pull": "Decay zone",
+};
+/** The same for the chart's other levels, by the name they carry (shared/fractalLevels.ts, shared/modelLevelWords.ts). */
+const CHART_TIGHT: Readonly<Record<string, string>> = {
+  "unusual-volume area": "Volume area", "prior-month high": "Prior-mo high", "prior-month low": "Prior-mo low", "prior-week high": "Prior-wk high", "prior-week low": "Prior-wk low",
+  "20-session high": "20-day high", "20-session low": "20-day low", "stretch 1 up": "Stretch 1 ↑", "stretch 2 up": "Stretch 2 ↑", "stretch 1 down": "Stretch 1 ↓", "stretch 2 down": "Stretch 2 ↓", "hold line": "Hold",
+};
+const TIGHT = new Map<string, string>([...Object.entries(CHART_TIGHT), ...(Object.entries(LEVEL_TIGHT) as Array<[LevelCalcId, string]>).map(([c, t]): [string, string] => [LEVEL_CALCS[c].name.toLowerCase(), t])]);
+/** The tightest form of a level's name (an expiry's date left off); the name itself when it has none. */
+export const levelTightName = (name: string): string => { const bare = name.replace(/ [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/, ""); return TIGHT.get(bare.toLowerCase()) ?? bare; };
+
 // ── The other name for each level (owner review, December 20, 2026, R-S3 and owner decision R-D1) ─────────────────
 // The same table, its second half: the desk's plain name beside what the trade calls the level, for every tab. "Use
 // more professional terminology" is still the owner's to settle (plain names, or the trade's terms with the plain words
