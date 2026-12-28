@@ -9983,7 +9983,9 @@ if (PARTS.has("R1")) for (const width of [390, 768, 1024, 1440, 1920]) {
     await p.locator('[data-testid="ticker-scan-go"]').click();
     const scanned = await p.locator('[data-testid="ticker-scan-structure"]').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
     const tiles = scanned ? ((await p.locator('[data-testid="ticker-scan-structure"]').textContent()) || "").toLowerCase() : "";
-    const pairs = ["ceiling", "call wall", "turning point", "gamma flip (zero gamma)", "floor", "put wall"].filter((x) => !tiles.includes(x));
+    const pairs = ["call wall", "turning point", "gamma flip (zero gamma)", "put wall"].filter((x) => !tiles.includes(x));
+    // The scan's walls are side counts: a "ceiling" or a "floor" among its tiles is a wrong name (shared/levelPlainName.ts).
+    for (const x of ["ceiling", "floor"]) if (tiles.includes(x)) pairs.push(`${x} (a side count is not one)`);
     // No level label over two lines (it wrapped to three at 390 px): the label and the trade's term are a line each.
     const tall = scanned ? await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ticker-scan-reads"] [data-word-budget="data"] > div > div:first-child')).filter((e) => e.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).lineHeight || "15") + 2).map((e) => e.textContent.trim().slice(0, 40))) : [];
     const after = scanned ? await p.evaluate(() => { const c = document.querySelector('[data-testid="ticker-scan-card"]'); const r = c.getBoundingClientRect(); return { right: Math.round(r.right), overflowX: document.documentElement.scrollWidth - innerWidth }; }) : null;
