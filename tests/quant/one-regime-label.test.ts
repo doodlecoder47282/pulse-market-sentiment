@@ -8,12 +8,13 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { marketState, type MarketStateInputs } from "../../shared/marketState";
-import { STRIP_LABELS, marketStateFace } from "../../shared/stripRead";
+import { STRIP_LABELS, marketStateFace, stripRead } from "../../shared/stripRead";
 import { predictTransition } from "../../server/regimePredictor";
 import { SECTOR_FUNDS, readWashout } from "../../shared/washout";
 import { CANARY_NAMES, canaryLine } from "../../shared/canaryWords";
 import { CANARY_READ_WORDS } from "../../shared/regimeCompact";
 import { HEDGING_MAP_WORDS } from "../../shared/greekPlain";
+import { catchupTotalLine } from "../../shared/regimeCopy";
 import { wordCount } from "../../shared/aiContext";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -174,4 +175,16 @@ test("hand-set numbers are behind a tap with what builds them, and never called 
   for (const code of ["GEX", "Vanna", "Charm", "Vomma", "Zomma", "2.5D", "Per-date"]) assert.ok(HEDGING_MAP_WORDS.some((l) => l.includes(code)), code);
   assert.doesNotMatch(HEDGING_MAP_WORDS.join(" "), HOUSE);
   assert.match(src("client/src/workspace/registry.tsx"), /"thermal-heatmap": panel\(\(\) => import\("@\/components\/regime\/HedgingMap"\)\)/);
+});
+
+test("batch 2: every laggard's score has a tap, all the regimes' scores are listed, and the rule text gives its share lines", () => {
+  const p = src("client/src/components/RegimePanel.tsx"), d = src("client/src/components/RegimePredictPanel.tsx");
+  assert.match(p, /\{tone === "laggard" && <CatchupPoints c=\{c\}/, "on every laggard row, candidate or not");
+  assert.equal(p.match(/<CatchupPoints /g)?.length, 2); assert.match(p, /\$\{top\.length\} of \$\{flagged\.length\}/, "a seventh candidate is counted");
+  assert.equal(catchupTotalLine(54), "Total 54 of 100: under the 55 a catch-up candidate needs. The points are hand-set and not checked against what followed.");
+  assert.match(catchupTotalLine(55), /^Total 55 of 100: a catch-up candidate, from 55\./);
+  assert.match(d, /Scores for all \{data\.candidates\.length\} regimes[^\n]*data\.candidates\.map/); assert.doesNotMatch(d, /together make 100/);
+  const i = { vix: 15, vixChangePct: 0, gexRegime: "long_gamma", gexShare: 0.3 } as any;
+  assert.match(stripRead("pinning", i).rule, /leaning against moves \(more than 15% net\), the usual VIX curve/);
+  assert.match(stripRead("gamma_squeeze", i).rule, /leaning strongly against moves \(more than 25% net\), SPX/);
 });

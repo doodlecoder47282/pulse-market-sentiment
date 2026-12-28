@@ -41,11 +41,13 @@ export const STRIP_LABELS: Record<StripRegime, string> = {
   unavailable: "Not read",
 };
 
+/** The rule's own lines (shared/marketState.ts RULE), so the words cannot drift from the code. */
+const pctOf = (x: number) => `${Math.round(x * 100)}%`;
 const RULES: Record<StripRegime, string> = {
   vol_expansion: "short-term fear above longer-term, VIX up more than 3% today, and 30-day dealer hedging leaning with moves",
   sharp_fall: "SPY down 5% or more over its last five completed sessions, checked before the calmer states",
-  gamma_squeeze: "30-day dealer hedging leaning strongly against moves, SPX dealer hedging rising over the last 24 hours, and VIX down more than 1% today",
-  pinning: "30-day dealer hedging leaning against moves, the usual VIX curve, and VIX moving less than 2% today",
+  gamma_squeeze: `30-day dealer hedging leaning strongly against moves (more than ${pctOf(RULE.SHARE_STRONG)} net), SPX dealer hedging rising over the last 24 hours, and VIX down more than 1% today`,
+  pinning: `30-day dealer hedging leaning against moves (more than ${pctOf(RULE.SHARE_SOME)} net), the usual VIX curve, and VIX moving less than 2% today`,
   mean_reversion: "30-day dealer hedging leaning with moves, the fear curve read and short-term fear not above longer-term, and VIX down more than 1% today",
   trend_continuation: "30-day dealer hedging leaning with moves, SPX dealer hedging rising or falling over the last 24 hours, and VIX moving more than 1% today",
   neutral: "every input was read and none of the six named rules matched",

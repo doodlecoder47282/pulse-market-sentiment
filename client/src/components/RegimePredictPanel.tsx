@@ -324,7 +324,7 @@ export default function RegimePredictPanel() {
 
             {/* The hand-set numbers, with what they are built from (master list X8): off the face, one tap away. */}
             <p className="text-xs leading-relaxed text-muted-foreground" data-testid="regime-scores">
-              Scores, hand-set weights out of 100 that together make 100: {top3.map((c) => `${REGIME_META[c.regime].plain} ${scoreOf(c)}`).join(", ")}. Read strength {conf} of 100: the top score times the sample share ({data.drivers.historySamples} of 8 reads). Neither is a probability and neither is graded.
+              Scores for all {data.candidates.length} regimes, hand-set weights that share out 100 before rounding: {data.candidates.map((c) => `${(REGIME_META[c.regime] ?? REGIME_META.GAMMA_UNKNOWN).plain} ${scoreOf(c)}`).join(", ")}. Read strength {conf} of 100: the top score times the sample share ({data.drivers.historySamples} of 8 reads). Neither is a probability and neither is graded.
             </p>
 
             {/* Raw driver chips, mobile-friendly grid */}
