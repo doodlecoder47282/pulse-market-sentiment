@@ -91,6 +91,19 @@
   .bc-heat-strike { flex-wrap: wrap; column-gap: 4px; }
   .bc-heat-grid[data-cols="greeks"] :is(.bc-heat-delta, .bc-heat-side) { display: none; }
 }
+/* A tablet's card, and a middling Workspace place (up to 919 px): a GEX cell has no room for its figure in the middle and its change at
+   the edge (they ran into each other at 768 px, CI, 2026-12-28), so the two stand side by side, 77 px at most. */
+@container (min-width: 640px) and (max-width: 919px) {
+  .bc-heat-delta { position: static; margin-left: 4px; transform: none; translate: none; }
+}
+/* The narrower of them: the names stand one over the other, so two on one strike leave the figures their width. */
+@container (min-width: 640px) and (max-width: 799px) {
+  .bc-heat-row { grid-template-columns: 92px repeat(4, minmax(0, 1fr)) 96px; }
+  .bc-heat-grid[data-wide-strike="1"] .bc-heat-row { grid-template-columns: 150px repeat(4, minmax(0, 1fr)) 96px; }
+  .bc-heat-strike { align-items: flex-start; }
+  .bc-heat-strike > [data-testid="heat-at-price"] { margin-top: 9px; }
+  .bc-heat-names { flex-direction: column; gap: 2px; margin-top: 4px; }
+}
 
 /* Flow alerts (review of #380): the rows go two across in a panel at least 1,100 px wide and three from 1,700 px, by
    the panel's own width, so the same panel in a narrow Workspace place keeps one column. */

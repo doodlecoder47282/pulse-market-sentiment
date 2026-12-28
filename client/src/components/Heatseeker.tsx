@@ -1652,7 +1652,7 @@ const HeatRow = memo(function HeatRow({
         {/* The at-price mark (the contract chip's dot): a mark, not a word, so the 92 px strike column keeps its height. */}
         {isSpotRow && <span role="img" aria-label="at the price" title="the strike nearest the price" className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/80" data-testid="heat-at-price" />}
         {names && (
-          <span className="inline-flex gap-1 whitespace-nowrap" data-testid="heat-row-names">
+          <span className="bc-heat-names inline-flex gap-1 whitespace-nowrap" data-testid="heat-row-names">
             {names.map((l) => (l.technical != null ? <LevelChip key={`${l.plain}-${l.value}`} plain={l.plain} technical={l.technical} side={l.side} /> : <MapLevelChip key={l.plain} plain={l.plain} value={l.value} side={l.side} />))}
           </span>
         )}

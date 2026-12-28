@@ -74,6 +74,11 @@ test("the two strike grids scroll inside a box that opens on the current price",
   const css = src("client/src/screens.css");
   assert.match(css, /@container \(max-width: 639px\) \{[\s\S]*?\.bc-heat-row, [^{]*\{ grid-template-columns: 52px repeat\(4, minmax\(0, 1fr\)\); \}/);
   assert.match(css, /\[data-cols="greeks"\] \.bc-heat-size, [^{]*\[data-cols="size"\] \.bc-heat-greek \{ display: none; \}/);
+  // From 640 to 919 px a figure and its change stand side by side, never over each other, and under 800 px two names on one
+  // strike stand one over the other (768 px, CI, December 28, 2026: seven overlaps).
+  assert.match(css, /@container \(min-width: 640px\) and \(max-width: 919px\) \{\s*\.bc-heat-delta \{ position: static; margin-left: 4px; transform: none; translate: none; \}/);
+  assert.match(css, /@container \(min-width: 640px\) and \(max-width: 799px\) \{[\s\S]*?\.bc-heat-names \{ flex-direction: column;/);
+  assert.match(h, /className="bc-heat-names inline-flex /);
   // The map in small beside the box: every strike at once, never through React on a scroll.
   assert.match(h, /\{!wholeMap && <HeatOverview rows=\{rows\} max=\{maxAbsGex\} price=\{spot\} box=\{gridBoxRef\} \/>\}/);
   const small = src("client/src/components/heatseeker/HeatOverview.tsx");
