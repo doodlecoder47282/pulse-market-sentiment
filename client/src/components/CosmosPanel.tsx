@@ -114,6 +114,8 @@ const ACCENT_BLUE = "#7eb8d4";
 const ACCENT_GREEN = "#6ec8a0";
 const ACCENT_DANGER = "#d46e6e";
 const MUTED = "#8a8a9a";
+/** Small text: its own size, and never under 13 px on a computer or 11 px on a phone (--cm-small, set on .cosmos-panel). */
+const small = (px: number) => `max(${px}px, var(--cm-small, 13px))`;
 const TEXT = "#e8e4dc";
 const BG2 = "rgba(20, 20, 24, 0.6)";
 const BG3 = "rgba(26, 26, 32, 0.8)";
@@ -413,7 +415,7 @@ function SolarSystemDiagram({
               <text
                 x={pt.x} y={pt.y + 1}
                 textAnchor="middle" dominantBaseline="middle"
-                fontSize={Math.max(9, ring.size + 2)}
+                fontSize={Math.max(13, ring.size + 2)}
                 fill="#0d0d12" fontWeight="bold"
                 style={{ pointerEvents: "none" }}
               >
@@ -424,7 +426,7 @@ function SolarSystemDiagram({
               {p.retrograde && (
                 <text
                   x={pt.x + ring.size + 5} y={pt.y - ring.size - 2}
-                  fontSize="10" fill={ACCENT_DANGER} fontFamily="monospace" fontWeight="bold"
+                  fontSize="13" fill={ACCENT_DANGER} fontFamily="monospace" fontWeight="bold"
                   style={{ pointerEvents: "none" }}
                 >℞</text>
               )}
@@ -460,7 +462,7 @@ function SolarSystemDiagram({
               x={lx} y={ly}
               textAnchor={anchor}
               dominantBaseline="middle"
-              fontSize="9.5"
+              fontSize="13"
               fontFamily="monospace"
               fill={hoverId === p.id ? ACCENT_GOLD : MUTED}
               opacity={hoverId && hoverId !== p.id ? 0.3 : 1}
@@ -487,7 +489,7 @@ function SolarSystemDiagram({
             borderRadius: 4,
             padding: "10px 14px",
             fontFamily: "monospace",
-            fontSize: 11,
+            fontSize: small(11),
             color: TEXT,
             boxShadow: `0 4px 20px rgba(0,0,0,0.8), 0 0 16px ${hoverPlanet.retrograde ? "rgba(212,110,110,0.25)" : "rgba(200,169,110,0.25)"}`,
             pointerEvents: "none",
@@ -501,10 +503,10 @@ function SolarSystemDiagram({
               {labels[hoverPlanet.id].toUpperCase()}
             </span>
             {hoverPlanet.retrograde && (
-              <span style={{ fontSize: 10, color: ACCENT_DANGER, border: `1px solid ${ACCENT_DANGER}`, padding: "1px 5px", borderRadius: 2 }}>℞ RETRO</span>
+              <span style={{ fontSize: small(10), color: ACCENT_DANGER, border: `1px solid ${ACCENT_DANGER}`, padding: "1px 5px", borderRadius: 2 }}>℞ RETRO</span>
             )}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px", fontSize: 10.5 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px", fontSize: small(10.5) }}>
             <span style={{ color: MUTED }}>SIGN</span>
             <span style={{ color: TEXT }}>{hoverPlanet.signGlyph ?? ""} {hoverPlanet.sign}</span>
             <span style={{ color: MUTED }}>DEGREE</span>
@@ -522,12 +524,12 @@ function SolarSystemDiagram({
           </div>
           {hoverAspects.length > 0 && (
             <div style={{ marginTop: 8, paddingTop: 6, borderTop: `1px solid ${BORDER_COL}` }}>
-              <div style={{ fontSize: 10, color: MUTED, letterSpacing: "0.08em", marginBottom: 3 }}>ACTIVE ASPECTS</div>
+              <div style={{ fontSize: small(10), color: MUTED, letterSpacing: "0.08em", marginBottom: 3 }}>ACTIVE ASPECTS</div>
               {hoverAspects.map((a, i) => {
                 const other = a.a === hoverPlanet.id ? a.b : a.a;
                 const color = a.quality === "hard" ? ACCENT_DANGER : a.quality === "soft" ? ACCENT_GREEN : ACCENT_GOLD;
                 return (
-                  <div key={i} style={{ fontSize: 10, color: TEXT, marginBottom: 1 }}>
+                  <div key={i} style={{ fontSize: small(10), color: TEXT, marginBottom: 1 }}>
                     <span style={{ color, marginRight: 4 }}>{a.aspect}</span>
                     <span>{glyphs[other]} {labels[other]}</span>
                     <span style={{ color: MUTED, marginLeft: 6 }}>orb {a.orb.toFixed(1)}°</span>
@@ -560,56 +562,58 @@ export default function CosmosPanel() {
   return (
     <div className="cosmos-panel" style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: TEXT, lineHeight: 1.65 }}>
       <style>{`
+        .cosmos-panel { --cm-small: 11px; }
+        @media (min-width: 1024px) { .cosmos-panel { --cm-small: 13px; } }
         .cosmos-panel .cm-title { font-family: Georgia, serif; font-size: 20px; color: ${ACCENT_GOLD}; letter-spacing: 0.04em; }
-        .cosmos-panel .cm-stamp { font-family: monospace; font-size: 11px; color: ${MUTED}; border: 1px solid ${BORDER_COL}; padding: 2px 8px; border-radius: 3px; }
-        .cosmos-panel .cm-subtitle { font-size: 12px; color: ${MUTED}; font-style: italic; }
-        .cosmos-panel .cm-section-label { font-family: monospace; font-size: 10px; letter-spacing: 0.12em; color: ${MUTED}; text-transform: uppercase; }
+        .cosmos-panel .cm-stamp { font-family: monospace; font-size: max(11px, var(--cm-small)); color: ${MUTED}; border: 1px solid ${BORDER_COL}; padding: 2px 8px; border-radius: 3px; }
+        .cosmos-panel .cm-subtitle { font-size: max(12px, var(--cm-small)); color: ${MUTED}; font-style: italic; }
+        .cosmos-panel .cm-section-label { font-family: monospace; font-size: max(10px, var(--cm-small)); letter-spacing: 0.12em; color: ${MUTED}; text-transform: uppercase; }
         .cosmos-panel .cm-card { background: ${BG2}; border: 1px solid ${BORDER_COL}; border-radius: 4px; }
         .cosmos-panel .cm-card-title { font-size: 13px; font-weight: bold; color: ${ACCENT_GOLD}; font-family: monospace; }
-        .cosmos-panel .cm-card-meta { font-size: 11px; color: ${MUTED}; font-family: monospace; }
-        .cosmos-panel .cm-tag { display: inline-block; font-size: 10px; font-family: monospace; padding: 2px 7px; border-radius: 2px; margin: 2px 3px 0 0; background: rgba(30, 30, 40, 0.8); color: ${ACCENT_BLUE}; border: 1px solid ${BORDER_COL}; }
+        .cosmos-panel .cm-card-meta { font-size: max(11px, var(--cm-small)); color: ${MUTED}; font-family: monospace; }
+        .cosmos-panel .cm-tag { display: inline-block; font-size: max(10px, var(--cm-small)); font-family: monospace; padding: 2px 7px; border-radius: 2px; margin: 2px 3px 0 0; background: rgba(30, 30, 40, 0.8); color: ${ACCENT_BLUE}; border: 1px solid ${BORDER_COL}; }
         .cosmos-panel .cm-tag.gold { color: ${ACCENT_GOLD}; border-color: ${ACCENT_GOLD}; }
         .cosmos-panel .cm-tag.green { color: ${ACCENT_GREEN}; border-color: ${ACCENT_GREEN}; }
         .cosmos-panel .cm-tag.red { color: ${ACCENT_DANGER}; border-color: ${ACCENT_DANGER}; }
-        .cosmos-panel .cm-tier { display: inline-block; font-size: 10px; font-family: monospace; padding: 1px 8px; margin-left: 8px; border-radius: 2px; }
+        .cosmos-panel .cm-tier { display: inline-block; font-size: max(10px, var(--cm-small)); font-family: monospace; padding: 1px 8px; margin-left: 8px; border-radius: 2px; }
         .cosmos-panel .cm-tier-1 { background: rgba(200,169,110,0.12); color: ${ACCENT_GOLD}; border: 1px solid rgba(200,169,110,0.3); }
         .cosmos-panel .cm-tier-2 { background: rgba(126,184,212,0.12); color: ${ACCENT_BLUE}; border: 1px solid rgba(126,184,212,0.3); }
         .cosmos-panel .cm-tier-3 { background: rgba(110,200,160,0.12); color: ${ACCENT_GREEN}; border: 1px solid rgba(110,200,160,0.3); }
         .cosmos-panel .cm-signal-row { display: grid; grid-template-columns: 200px 1fr 120px; gap: 12px; align-items: start; padding: 0.7rem 0; border-bottom: 1px solid ${BORDER_COL}; }
         .cosmos-panel .cm-signal-row:last-child { border-bottom: none; }
         .cosmos-panel .cm-signal-row.active { background: rgba(200,169,110,0.05); margin: 0 -1rem; padding-left: 1rem; padding-right: 1rem; box-shadow: inset 3px 0 0 ${ACCENT_GOLD}; }
-        .cosmos-panel .cm-signal-name { font-family: monospace; font-size: 12px; color: ${ACCENT_GOLD}; font-weight: bold; }
-        .cosmos-panel .cm-signal-desc { font-size: 12px; color: ${TEXT}; }
-        .cosmos-panel .cm-signal-weight { font-family: monospace; font-size: 10px; text-align: right; }
+        .cosmos-panel .cm-signal-name { font-family: monospace; font-size: max(12px, var(--cm-small)); color: ${ACCENT_GOLD}; font-weight: bold; }
+        .cosmos-panel .cm-signal-desc { font-size: max(12px, var(--cm-small)); color: ${TEXT}; }
+        .cosmos-panel .cm-signal-weight { font-family: monospace; font-size: max(10px, var(--cm-small)); text-align: right; }
         .cosmos-panel .cm-weight-hi { color: ${ACCENT_GREEN}; }
         .cosmos-panel .cm-weight-med { color: ${ACCENT_GOLD}; }
         .cosmos-panel .cm-weight-lo { color: ${MUTED}; }
         .cosmos-panel .cm-edge-block { background: ${BG3}; border-left: 3px solid ${ACCENT_GOLD}; padding: 0.9rem 1rem; border-radius: 0 4px 4px 0; }
         .cosmos-panel .cm-edge-block.blue { border-left-color: ${ACCENT_BLUE}; }
         .cosmos-panel .cm-edge-block.green { border-left-color: ${ACCENT_GREEN}; }
-        .cosmos-panel .cm-edge-title { font-family: monospace; font-size: 11px; color: ${ACCENT_GOLD}; letter-spacing: 0.08em; }
+        .cosmos-panel .cm-edge-title { font-family: monospace; font-size: max(11px, var(--cm-small)); color: ${ACCENT_GOLD}; letter-spacing: 0.08em; }
         .cosmos-panel .cm-edge-title.blue { color: ${ACCENT_BLUE}; }
         .cosmos-panel .cm-edge-title.green { color: ${ACCENT_GREEN}; }
         .cosmos-panel .cm-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
         .cosmos-panel .cm-stat { background: ${BG2}; border: 1px solid ${BORDER_COL}; border-radius: 4px; padding: 0.8rem; text-align: center; }
         .cosmos-panel .cm-stat-val { font-family: monospace; font-size: 20px; color: ${ACCENT_GOLD}; font-weight: bold; }
-        .cosmos-panel .cm-stat-label { font-size: 10px; color: ${MUTED}; font-family: monospace; margin-top: 2px; }
-        .cosmos-panel .cm-sub-tab { padding: 8px 18px; font-size: 12px; font-family: monospace; letter-spacing: 0.06em; color: ${MUTED}; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.15s; background: transparent; border-top: none; border-left: none; border-right: none; }
+        .cosmos-panel .cm-stat-label { font-size: max(10px, var(--cm-small)); color: ${MUTED}; font-family: monospace; margin-top: 2px; }
+        .cosmos-panel .cm-sub-tab { padding: 8px 18px; font-size: max(12px, var(--cm-small)); font-family: monospace; letter-spacing: 0.06em; color: ${MUTED}; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.15s; background: transparent; border-top: none; border-left: none; border-right: none; }
         /* Each tab keeps its own width: on a phone the five were squeezed into the row and their names printed over each other (measured in CI at 390 px, 2026-12-07). The strip scrolls sideways inside its box instead. */
         .cosmos-panel .cm-sub-tab { flex: 0 0 auto; white-space: nowrap; }
         .cosmos-panel .cm-sub-tab:hover { color: ${TEXT}; }
         .cosmos-panel .cm-sub-tab.active { color: ${ACCENT_GOLD}; border-bottom-color: ${ACCENT_GOLD}; }
         .cosmos-panel .cm-academic-row { padding: 0.7rem 0; border-bottom: 1px solid ${BORDER_COL}; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
         .cosmos-panel .cm-academic-row:last-child { border-bottom: none; }
-        .cosmos-panel .cm-academic-title { font-size: 12.5px; color: ${TEXT}; font-weight: 500; }
-        .cosmos-panel .cm-academic-source { font-family: monospace; font-size: 10px; color: ${ACCENT_BLUE}; margin-top: 2px; }
-        .cosmos-panel .cm-academic-finding { font-size: 11.5px; color: ${MUTED}; margin-top: 4px; font-style: italic; }
-        .cosmos-panel .cm-badge { font-family: monospace; font-size: 10px; padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
+        .cosmos-panel .cm-academic-title { font-size: max(12.5px, var(--cm-small)); color: ${TEXT}; font-weight: 500; }
+        .cosmos-panel .cm-academic-source { font-family: monospace; font-size: max(10px, var(--cm-small)); color: ${ACCENT_BLUE}; margin-top: 2px; }
+        .cosmos-panel .cm-academic-finding { font-size: max(11.5px, var(--cm-small)); color: ${MUTED}; margin-top: 4px; font-style: italic; }
+        .cosmos-panel .cm-badge { font-family: monospace; font-size: max(10px, var(--cm-small)); padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
         .cosmos-panel .cm-badge-fed { background: rgba(126,184,212,0.12); color: ${ACCENT_BLUE}; border: 1px solid rgba(126,184,212,0.3); }
         .cosmos-panel .cm-badge-uni { background: rgba(110,200,160,0.12); color: ${ACCENT_GREEN}; border: 1px solid rgba(110,200,160,0.3); }
         .cosmos-panel .cm-badge-wiley { background: rgba(200,169,110,0.12); color: ${ACCENT_GOLD}; border: 1px solid rgba(200,169,110,0.3); }
         .cosmos-panel .cm-warn { background: rgba(212,110,110,0.06); border: 1px solid rgba(212,110,110,0.25); border-radius: 4px; padding: 0.9rem 1rem; }
-        .cosmos-panel .cm-warn-title { font-family: monospace; font-size: 10px; color: ${ACCENT_DANGER}; letter-spacing: 0.1em; }
+        .cosmos-panel .cm-warn-title { font-family: monospace; font-size: max(10px, var(--cm-small)); color: ${ACCENT_DANGER}; letter-spacing: 0.1em; }
         .cosmos-panel .cm-bar { height: 4px; border-radius: 2px; background: ${BORDER_COL}; overflow: hidden; }
         .cosmos-panel .cm-bar-fill { height: 4px; background: ${ACCENT_GOLD}; }
         .cosmos-panel .cm-active-pulse { animation: cm-pulse 2.5s ease-in-out infinite; }
@@ -635,10 +639,10 @@ export default function CosmosPanel() {
       {/* ── Disclaimer: always visible ── */}
       <div
         className="mb-5 rounded px-3 py-2"
-        style={{ border: `1px solid ${ACCENT_GOLD}55`, background: BG3, fontSize: 12, color: TEXT }}
+        style={{ border: `1px solid ${ACCENT_GOLD}55`, background: BG3, fontSize: small(12), color: TEXT }}
         data-testid="cosmos-disclaimer"
       >
-        <span style={{ fontFamily: "monospace", fontSize: 10, color: ACCENT_GOLD, letterSpacing: "0.08em" }}>FOR ENTERTAINMENT, NOT A TRADING SIGNAL · </span>
+        <span style={{ fontFamily: "monospace", fontSize: small(10), color: ACCENT_GOLD, letterSpacing: "0.08em" }}>FOR ENTERTAINMENT, NOT A TRADING SIGNAL · </span>
         {data?.snapshot.disclaimer ?? COSMOS_DISCLAIMER_FALLBACK}
       </div>
 
@@ -743,9 +747,9 @@ function OutlookPanel() {
         {/* Header bar */}
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap" style={{ borderColor: BORDER_COL, background: BG3 }}>
           <div className="flex items-center gap-3 flex-wrap">
-            <div style={{ fontFamily: "monospace", fontSize: 11, color: ACCENT_GOLD, letterSpacing: "0.08em" }}>SKY CALENDAR</div>
-            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, visibility: hold }}>{span}</div>
-            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.06em", visibility: hold }}>
+            <div style={{ fontFamily: "monospace", fontSize: small(11), color: ACCENT_GOLD, letterSpacing: "0.08em" }}>SKY CALENDAR</div>
+            <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, visibility: hold }}>{span}</div>
+            <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, letterSpacing: "0.06em", visibility: hold }}>
               UPDATED {data ? etTimeLabel(data.meta.generatedAt) : "00:00 AM ET"}
             </div>
           </div>
@@ -754,7 +758,7 @@ function OutlookPanel() {
               data-testid="outlook-horizon-weekly"
               onClick={() => setHorizon("weekly")}
               style={{
-                padding: "4px 12px", fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+                padding: "4px 12px", fontSize: small(10), fontFamily: "monospace", letterSpacing: "0.06em",
                 background: horizon === "weekly" ? `${ACCENT_GOLD}22` : "transparent",
                 color: horizon === "weekly" ? ACCENT_GOLD : MUTED,
                 border: `1px solid ${horizon === "weekly" ? ACCENT_GOLD : BORDER_COL}`,
@@ -767,7 +771,7 @@ function OutlookPanel() {
               data-testid="outlook-horizon-monthly"
               onClick={() => setHorizon("monthly")}
               style={{
-                padding: "4px 12px", fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+                padding: "4px 12px", fontSize: small(10), fontFamily: "monospace", letterSpacing: "0.06em",
                 background: horizon === "monthly" ? `${ACCENT_GOLD}22` : "transparent",
                 color: horizon === "monthly" ? ACCENT_GOLD : MUTED,
                 border: `1px solid ${horizon === "monthly" ? ACCENT_GOLD : BORDER_COL}`,
@@ -783,17 +787,17 @@ function OutlookPanel() {
         <div className="flex items-center justify-between gap-4 px-5 py-3 border-b flex-wrap" style={{ borderColor: BORDER_COL }}>
           <div className="flex items-center gap-6 flex-wrap">
             <div>
-              <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.08em" }}>DIRECTION CALL</div>
+              <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, letterSpacing: "0.08em" }}>DIRECTION CALL</div>
               <div style={{ fontFamily: "monospace", fontSize: 15, color: MUTED, fontWeight: "bold", letterSpacing: "0.04em" }} title="Cosmos makes no direction calls">
                 NONE
               </div>
             </div>
             <div>
-              <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.08em" }}>MAJOR EVENTS</div>
+              <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, letterSpacing: "0.08em" }}>MAJOR EVENTS</div>
               <div style={{ fontFamily: "monospace", fontSize: 15, color: ACCENT_GOLD, fontWeight: "bold" }}>{highCount}</div>
             </div>
             <div>
-              <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.08em" }}>OTHER EVENTS</div>
+              <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, letterSpacing: "0.08em" }}>OTHER EVENTS</div>
               <div style={{ fontFamily: "monospace", fontSize: 15, color: ACCENT_BLUE, fontWeight: "bold" }}>{medCount}</div>
             </div>
           </div>
@@ -804,7 +808,7 @@ function OutlookPanel() {
               onClick={() => setSource("deterministic")}
               title="Deterministic sky calendar"
               style={{
-                padding: "3px 10px", fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+                padding: "3px 10px", fontSize: small(10), fontFamily: "monospace", letterSpacing: "0.06em",
                 background: source === "deterministic" ? `${ACCENT_GOLD}22` : "transparent",
                 color: source === "deterministic" ? ACCENT_GOLD : MUTED,
                 border: `1px solid ${source === "deterministic" ? ACCENT_GOLD : BORDER_COL}`,
@@ -819,7 +823,7 @@ function OutlookPanel() {
                 onClick={() => setSource("claude")}
                 title="Claude Sonnet narrative"
                 style={{
-                  padding: "3px 10px", fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+                  padding: "3px 10px", fontSize: small(10), fontFamily: "monospace", letterSpacing: "0.06em",
                   background: source === "claude" ? `${ACCENT_GREEN}22` : "transparent",
                   color: source === "claude" ? ACCENT_GREEN : MUTED,
                   border: `1px solid ${source === "claude" ? ACCENT_GREEN : BORDER_COL}`,
@@ -835,7 +839,7 @@ function OutlookPanel() {
                 onClick={() => setSource("gpt")}
                 title="GPT-5 narrative"
                 style={{
-                  padding: "3px 10px", fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+                  padding: "3px 10px", fontSize: small(10), fontFamily: "monospace", letterSpacing: "0.06em",
                   background: source === "gpt" ? `${ACCENT_BLUE}22` : "transparent",
                   color: source === "gpt" ? ACCENT_BLUE : MUTED,
                   border: `1px solid ${source === "gpt" ? ACCENT_BLUE : BORDER_COL}`,
@@ -851,7 +855,7 @@ function OutlookPanel() {
         {/* Body: a set height with its own scroll, so neither the read landing nor Weekly / Monthly moves the page. */}
         <div className="px-5 py-4" style={{ fontFamily: "Georgia, serif", fontSize: 13, lineHeight: 1.65, color: TEXT, height: 380, overflowY: "auto" }}>
           {source !== "deterministic" && (
-            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.06em", marginBottom: 6 }}>
+            <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED, letterSpacing: "0.06em", marginBottom: 6 }}>
               AI-WRITTEN NARRATIVE · CONTEXT ONLY, NOT A TRADING SIGNAL · MAY CONTAIN ERRORS
               {active?.filteredSentences && (source === "claude" || source === "gpt") && active.filteredSentences[source] > 0
                 ? ` · ${active.filteredSentences[source]} SENTENCE(S) WITH TRADE OR DIRECTION LANGUAGE REMOVED`
@@ -870,7 +874,7 @@ function OutlookPanel() {
 
         {/* Footer note: one row in every state (loading, locked, narrative ready), as tall as the longest wording, so the
             card keeps its size when the read lands with an AI key set too. */}
-        <div className="grid px-5 py-2 border-t text-center" style={{ borderColor: BORDER_COL, fontSize: 10, fontFamily: "monospace", color: MUTED, letterSpacing: "0.06em" }} data-testid="cosmos-outlook-footer">
+        <div className="grid px-5 py-2 border-t text-center" style={{ borderColor: BORDER_COL, fontSize: small(10), fontFamily: "monospace", color: MUTED, letterSpacing: "0.06em" }} data-testid="cosmos-outlook-footer">
           <span aria-hidden={!active || claudeAvailable || gptAvailable} style={{ gridArea: "1 / 1", visibility: active && !claudeAvailable && !gptAvailable ? undefined : "hidden" }}>LLM NARRATIVE LOCKED — SET ANTHROPIC_API_KEY OR OPENAI_API_KEY TO ENABLE CLAUDE/GPT TABS</span>
           {(claudeAvailable || gptAvailable) && <span style={{ gridArea: "1 / 1" }}>ENGINE IS THE CALCULATED CALENDAR · THE OTHER TABS ARE AI-WRITTEN CONTEXT</span>}
         </div>
@@ -886,10 +890,10 @@ function OutlookMarkdown({ text }: { text: string }) {
     <div>
       {lines.map((ln, i) => {
         if (ln.startsWith("## ")) {
-          return <div key={i} style={{ fontFamily: "monospace", fontSize: 12, color: ACCENT_GOLD, letterSpacing: "0.08em", margin: "8px 0 6px", fontWeight: "bold" }}>{ln.slice(3)}</div>;
+          return <div key={i} style={{ fontFamily: "monospace", fontSize: small(12), color: ACCENT_GOLD, letterSpacing: "0.08em", margin: "8px 0 6px", fontWeight: "bold" }}>{ln.slice(3)}</div>;
         }
         if (ln.startsWith("### ")) {
-          return <div key={i} style={{ fontFamily: "monospace", fontSize: 11, color: ACCENT_BLUE, letterSpacing: "0.06em", margin: "10px 0 4px", fontWeight: "bold" }}>{ln.slice(4)}</div>;
+          return <div key={i} style={{ fontFamily: "monospace", fontSize: small(11), color: ACCENT_BLUE, letterSpacing: "0.06em", margin: "10px 0 4px", fontWeight: "bold" }}>{ln.slice(4)}</div>;
         }
         if (ln.startsWith("- ")) {
           return <div key={i} style={{ marginLeft: 6, paddingLeft: 8, position: "relative", margin: "3px 0 3px 6px" }}><span style={{ color: ACCENT_GOLD, marginRight: 6 }}>•</span><span dangerouslySetInnerHTML={{ __html: mdInline(ln.slice(2)) }} /></div>;
@@ -901,7 +905,7 @@ function OutlookMarkdown({ text }: { text: string }) {
           return <div key={i} style={{ height: 6 }} />;
         }
         if (ln.startsWith("*") && ln.endsWith("*") && !ln.startsWith("**")) {
-          return <div key={i} style={{ fontSize: 11, color: MUTED, fontStyle: "italic", marginTop: 6 }}>{ln.slice(1, -1)}</div>;
+          return <div key={i} style={{ fontSize: small(11), color: MUTED, fontStyle: "italic", marginTop: 6 }}>{ln.slice(1, -1)}</div>;
         }
         return <div key={i} style={{ margin: "3px 0" }} dangerouslySetInnerHTML={{ __html: mdInline(ln) }} />;
       })}
@@ -952,9 +956,9 @@ function LiveSkyTab({ data }: { data: CosmosResponse }) {
         <div>
           <div className="cm-section-label mb-3">Planet Positions</div>
           <div className="cm-card p-4">
-            <table className="w-full lg:w-auto lg:[&_td]:pr-8 lg:[&_th]:pr-8" style={{ fontSize: 12 }}>
+            <table className="w-full lg:w-auto lg:[&_td]:pr-8 lg:[&_th]:pr-8" style={{ fontSize: small(12) }}>
               <thead>
-                <tr style={{ color: MUTED, fontFamily: "monospace", fontSize: 10, textAlign: "left" }}>
+                <tr style={{ color: MUTED, fontFamily: "monospace", fontSize: small(10), textAlign: "left" }}>
                   <th className="pb-2">Planet</th>
                   <th className="pb-2">Sign</th>
                   <th className="pb-2 text-right">Degree</th>
@@ -982,7 +986,7 @@ function LiveSkyTab({ data }: { data: CosmosResponse }) {
       {s.voidOfCourse.active && (
         <div className="cm-warn">
           <div className="cm-warn-title mb-2">MOON VOID-OF-COURSE</div>
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: small(12.5) }}>
             Moon has completed its last aspect in {s.positions.find(p => p.id === "moon")?.sign} — no new entries until sign change
             {s.voidOfCourse.nextSignAt ? ` at ${etTimeLabel(s.voidOfCourse.nextSignAt)}` : ""}.
             Traditional rule: close only, do not open.
@@ -1000,13 +1004,13 @@ function LiveSkyTab({ data }: { data: CosmosResponse }) {
               const bPos = s.positions.find(p => p.id === a.b);
               const qualityColor = a.quality === "harmonious" ? ACCENT_GREEN : a.quality === "challenging" ? ACCENT_DANGER : ACCENT_GOLD;
               return (
-                <div key={i} className="flex items-center justify-between py-2" style={{ borderTop: i > 0 ? `1px solid ${BORDER_COL}` : "none", fontSize: 12 }}>
+                <div key={i} className="flex items-center justify-between py-2" style={{ borderTop: i > 0 ? `1px solid ${BORDER_COL}` : "none", fontSize: small(12) }}>
                   <div style={{ fontFamily: "monospace" }}>
                     <span style={{ color: ACCENT_GOLD }}>{aPos?.glyph} {a.a}</span>
                     <span style={{ color: qualityColor, margin: "0 8px", fontWeight: 600 }}>{a.aspect}</span>
                     <span style={{ color: ACCENT_GOLD }}>{bPos?.glyph} {a.b}</span>
                   </div>
-                  <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED }}>
+                  <div style={{ fontFamily: "monospace", fontSize: small(10), color: MUTED }}>
                     <span className="mr-3">orb {a.orb.toFixed(1)}°</span>
                     <span style={{ color: qualityColor }}>{a.quality}</span>
                     <span className="ml-3">{a.applying ? "applying" : "separating"}</span>
@@ -1028,10 +1032,10 @@ function LiveSkyTab({ data }: { data: CosmosResponse }) {
               const color = evidence.startsWith("no ") ? MUTED : ACCENT_BLUE;
               return (
                 <div key={i} style={{ borderLeft: `3px solid ${color}`, paddingLeft: 12 }}>
-                  <div style={{ fontFamily: "monospace", fontSize: 11, color, fontWeight: 600, letterSpacing: "0.05em" }}>
+                  <div style={{ fontFamily: "monospace", fontSize: small(11), color, fontWeight: 600, letterSpacing: "0.05em" }}>
                     {sig.headline} · {evidence.toUpperCase()}
                   </div>
-                  <div style={{ fontSize: 12.5, marginTop: 3, color: TEXT }}>{sig.detail}</div>
+                  <div style={{ fontSize: small(12.5), marginTop: 3, color: TEXT }}>{sig.detail}</div>
                 </div>
               );
             })}
@@ -1059,17 +1063,17 @@ function KpStrip({ recent, forecast }: { recent: Array<{ time: string; kp: numbe
     ...recent.map((r) => ({ ...r, observed: true })),
     ...forecast.map((r) => ({ ...r, observed: false })),
   ];
-  if (combined.length === 0) return <div style={{ color: MUTED, fontSize: 11 }}>Kp feed offline — NOAA data pending</div>;
+  if (combined.length === 0) return <div style={{ color: MUTED, fontSize: small(11) }}>Kp feed offline — NOAA data pending</div>;
   const max = Math.max(9, ...combined.map((c) => c.kp));
   const chartW = 700;
   const chartH = 110;
   const barW = Math.max(2, Math.floor(chartW / combined.length) - 1);
   return (
     <div>
-      <svg viewBox={`0 0 ${chartW} ${chartH + 20}`} className="w-full h-auto">
+      <div style={{ color: ACCENT_DANGER, fontFamily: "monospace", fontSize: small(11), marginBottom: 4 }}>dashed line: Kp 5, a G1 storm</div>
+      <svg viewBox={`0 0 ${chartW} ${chartH}`} className="block w-full h-auto">
         {/* G1 threshold line at kp=5 */}
         <line x1="0" y1={chartH * (1 - 5 / max)} x2={chartW} y2={chartH * (1 - 5 / max)} stroke={ACCENT_DANGER} strokeDasharray="3 3" strokeWidth="0.5" opacity="0.5" />
-        <text x="2" y={chartH * (1 - 5 / max) - 2} fontSize="10" fill={ACCENT_DANGER} fontFamily="monospace">G1 storm threshold</text>
         {combined.map((p, i) => {
           const x = i * (chartW / combined.length);
           const h = (p.kp / max) * chartH;
@@ -1081,11 +1085,14 @@ function KpStrip({ recent, forecast }: { recent: Array<{ time: string; kp: numbe
           const x = (recent.length / combined.length) * chartW;
           return <line x1={x} y1="0" x2={x} y2={chartH} stroke={MUTED} strokeDasharray="2 2" strokeWidth="0.5" />;
         })()}
-        <text x="2" y={chartH + 14} fontSize="10" fill={MUTED} fontFamily="monospace">24h ago</text>
-        <text x={chartW / 2 - 10} y={chartH + 14} fontSize="10" fill={MUTED} fontFamily="monospace">now</text>
-        <text x={chartW - 35} y={chartH + 14} fontSize="10" fill={MUTED} fontFamily="monospace">+3 days</text>
       </svg>
-      <div className="flex gap-4 text-[11px]" style={{ color: MUTED, fontFamily: "monospace", marginTop: 4 }}>
+      {/* "now" stands under the last observed bar, where the forecast begins; it used to sit at the middle of the chart. */}
+      <div className="relative h-5" style={{ color: MUTED, fontFamily: "monospace", fontSize: small(11), marginTop: 2 }}>
+        <span className="absolute left-0">24h ago</span>
+        {forecast.length > 0 && recent.length > 0 && <span className="absolute -translate-x-1/2" style={{ left: `${(recent.length / combined.length) * 100}%` }} data-testid="kp-now">now</span>}
+        <span className="absolute right-0">+3 days</span>
+      </div>
+      <div className="flex flex-wrap gap-x-4" style={{ color: MUTED, fontFamily: "monospace", fontSize: small(11), marginTop: 4 }}>
         <span><span style={{ color: ACCENT_BLUE }}>■</span> observed</span>
         <span><span style={{ color: MUTED }}>■</span> forecast</span>
         <span><span style={{ color: ACCENT_GOLD }}>■</span> elevated (Kp 4)</span>
@@ -1114,7 +1121,7 @@ function TaxonomyTab({ data }: { data: CosmosResponse }) {
 
   return (
     <div className="space-y-6">
-      <div style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}>
+      <div style={{ fontSize: small(12), color: MUTED, fontStyle: "italic" }}>
         Reference list of sky events that financial astrology talks about, with each one's live state and the evidence for a market effect.
         "Active" means the sky event is happening, not that a market effect is expected. Context only, not a trading signal.
       </div>
@@ -1145,7 +1152,7 @@ function TaxonomyTab({ data }: { data: CosmosResponse }) {
                               {live.badge}
                             </span>
                           )}
-                          <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "monospace" }}>
+                          <span style={{ fontSize: small(10.5), color: MUTED, fontFamily: "monospace" }}>
                             {live.currentValue}
                           </span>
                         </div>
@@ -1230,7 +1237,7 @@ function AcademicTab({ data }: { data: CosmosResponse }) {
 
       <div>
         <div className="cm-section-label mb-3">Journals &amp; Access Points</div>
-        <div className="cm-card p-4" style={{ fontSize: 12, lineHeight: 1.9 }}>
+        <div className="cm-card p-4" style={{ fontSize: small(12), lineHeight: 1.9 }}>
           <span className="cm-tag">SSRN.com</span> — all Fed working papers free (search by title above)<br />
           <span className="cm-tag">FRASER StLouisFed</span> — full-text FRB Atlanta working papers, free<br />
           <span className="cm-tag">Wiley Online Library</span> — Pesavento/Lee practitioner books<br />
@@ -1313,7 +1320,7 @@ function EdgeTab({ data }: { data: CosmosResponse }) {
       {data.rules.map((r) => (
         <div key={r.id} className={cn("cm-edge-block", r.color)} data-testid={`edge-rule-${r.id}`}>
           <div className={cn("cm-edge-title", r.color)}>{r.title}</div>
-          <div className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.65, color: TEXT }}>
+          <div className="mt-2" style={{ fontSize: small(12.5), lineHeight: 1.65, color: TEXT }}>
             {renderBody(r.body)}
           </div>
         </div>
@@ -1321,7 +1328,7 @@ function EdgeTab({ data }: { data: CosmosResponse }) {
 
       <div className="cm-warn mt-6">
         <div className="cm-warn-title mb-2">EVIDENCE SUMMARY</div>
-        <div style={{ fontSize: 12, color: TEXT, lineHeight: 1.7 }}>
+        <div style={{ fontSize: small(12), color: TEXT, lineHeight: 1.7 }}>
           {data.honestEdge}
         </div>
       </div>

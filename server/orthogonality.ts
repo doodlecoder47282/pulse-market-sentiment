@@ -21,6 +21,7 @@
  */
 
 import { sqlite } from "./storage";
+import { winSharesDiffer } from "./backtestMath";
 import { OUTCOME_ON_OPTION_MARKS_SQL } from "./validationMath";
 
 const MIN_USABLE = 50;
@@ -110,13 +111,12 @@ function bucketize(rows: UsableRow[], name: string, keyFn: (r: UsableRow) => str
   const spread = trusted.length >= 2
     ? Math.max(...trusted.map((b) => b.winRate)) - Math.min(...trusted.map((b) => b.winRate))
     : 0;
-  const verdict = trusted.length < 2
-    ? "not enough trusted buckets to judge"
-    : spread >= 0.15
-      ? "carries information — win rate moves materially across buckets"
-      : spread >= 0.07
-        ? "weak signal — some separation, needs more sample"
-        : "flat — likely redundant with the rest of the gate";
+  // The widest gap among several buckets is large by chance alone: with ten rows in each, 15 points is ordinary. It is
+  // called a difference only when a chi-square test across the buckets says so at the 5% level.
+  const verdict = trusted.length < 2 ? `fewer than two groups have ${MIN_CELL} rows, so nothing is compared`
+    : winSharesDiffer(trusted.map((b) => ({ n: b.n, wins: Math.round(b.winRate * b.n) })))
+      ? "the groups differ by more than chance alone would usually show (5% level); seven features are tested, so one can pass by luck"
+      : "the gap is within what chance alone would show";
   return { feature: name, buckets, spread: Number(spread.toFixed(3)), verdict };
 }
 
@@ -152,8 +152,8 @@ export function getOrthogonalityReport(force = false): OrthogonalityReport {
     status,
     features,
     note: status === "insufficient"
-      ? `only ${n} usable graded rows (< ${MIN_USABLE}) — buckets shown for transparency but no verdict is trustworthy yet. ${noHold} rows graded as no_holding_period never entered the sample; that pipeline leak is the bottleneck.`
-      : `v1 marginal-lift analysis over ${n} graded whale alerts. Buckets under ${MIN_CELL} rows are flagged untrusted. This measures marginal separation, not full mutual information — upgrade to conditional analysis when the ledger passes ~300 usable rows.`,
+      ? `only ${n} usable graded rows (< ${MIN_USABLE}) — the groups are listed and nothing is concluded from them. ${noHold} graded rows had no holding time and are left out.`
+      : `${n} graded whale alerts, each feature looked at by itself. Groups under ${MIN_CELL} rows are marked and not compared.`,
   };
   _cache = { at: now, rep };
   return rep;

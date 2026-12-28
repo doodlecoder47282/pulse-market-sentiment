@@ -5,7 +5,7 @@
 
 import { postToDiscord } from "./discord";
 import { safeErrorSummary } from "./webhookConfig";
-import type { UoaCluster } from "./uoaScanner";
+import { SIZE_WORD, type UoaCluster } from "./uoaScanner";
 
 const COLOR_BULL = 0x16a34a;
 const COLOR_BEAR = 0xdc2626;
@@ -34,7 +34,7 @@ export async function postUoaClusterAlert(c: UoaCluster): Promise<boolean> {
     // avgIv is already in percent (Schwab chain volatility is quoted in percent).
     // Multiplying by 100 again printed "IV 1850%".
     const fields = [
-      { name: "Cluster",  value: `${c.hitCount} hits • ${fmtPrem(c.totalPremium)} total\n${c.sentiment} • ${c.bucket} cap tier`, inline: true },
+      { name: "Cluster",  value: `${c.hitCount} hits • ${fmtPrem(c.totalPremium)} total\n${c.sentiment}`, inline: true },
       { name: "Contract", value: `${c.symbol} ${c.strike}${c.type} ${c.expiration.slice(5)}\n${c.dte}DTE • Δ${(c.avgDelta || 0).toFixed(2)} • IV ${(c.avgIv || 0).toFixed(0)}%`, inline: true },
       { name: "Levels",   value: `bid/ask ${c.bid.toFixed(2)}/${c.ask.toFixed(2)} (mid ${c.mid.toFixed(2)})\nspread ${c.spreadPct.toFixed(1)}% • spot ${c.spot ? c.spot.toFixed(2) : "—"}`, inline: true },
       { name: "Strike vs spot", value: distStr, inline: true },
@@ -48,7 +48,7 @@ export async function postUoaClusterAlert(c: UoaCluster): Promise<boolean> {
         description: c.reason,
         color,
         fields,
-        footer: { text: `Pulse Batcave · UOA scanner · ${c.bucket}-cap tier` },
+        footer: { text: `Pulse Batcave · UOA scanner · ${c.size.basis === "index" ? "index product or fund" : c.size.bucket ? `${SIZE_WORD[c.size.bucket]} cap` : "company size not read"}` },
         timestamp: new Date(c.firedAt ?? Date.now()).toISOString(),
       }],
     };

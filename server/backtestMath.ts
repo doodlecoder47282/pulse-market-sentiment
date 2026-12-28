@@ -31,6 +31,8 @@ import { wilsonInterval } from "./validationMath";
 export const TOUCH_TOL_ATR_FRACTION = 0.25;
 export const TOUCH_RULE = `touched = the horizon's range came within ${TOUCH_TOL_ATR_FRACTION} x ATR20 (at the forecast date) of the level; same rule for every level and baseline`;
 
+export const HOLD_NOTE = "A turn on the day of the touch counts even when it came before the touch, because daily bars do not show the order: the hold share is an upper figure for every row, baselines too";
+
 export interface DailyBar { date: string; h: number; l: number; c: number }
 
 /** Touch tolerance in index points; null when ATR is unknown (the observation is not scored). */
@@ -54,6 +56,8 @@ export interface LevelObservation {
 
 /**
  * Score one level over its forward bars [D+1, D+H].
+ * On daily bars the order inside a day is not known, so a turn on the day of the touch counts even if it came first: held
+ * is an upper figure (HOLD_NOTE), for the levels and the baselines alike.
  * held = touched AND then reversed by max(0.5 x initial distance, 0.5 x ATR)
  * back toward where price started. breach = more than 1% past the level.
  */
@@ -94,6 +98,12 @@ export function scoreLevelObservation(
 
 export interface NonOverlapStats {
   n: number;
+  /** Windows that touched the level: the n of holdOfTouched. */
+  touches: number;
+  /** Of the windows that touched, the share that then turned back. holdRate counts it over ALL windows, so a level nobody reached drags it down. */
+  holdOfTouched: number | null;
+  holdOfTouchedLo: number | null;
+  holdOfTouchedHi: number | null;
   touchRate: number | null;
   touchWilsonLo: number | null;
   touchWilsonHi: number | null;
@@ -126,16 +136,23 @@ function median(xs: number[]): number | null {
 export function nonOverlappingStats(obs: Array<{ date: string; touched: number; held: number; absDistBps: number }>, kept: Set<string>): NonOverlapStats {
   const xs = obs.filter((o) => kept.has(o.date));
   const n = xs.length;
-  if (n === 0) return { n: 0, touchRate: null, touchWilsonLo: null, touchWilsonHi: null, holdRate: null, holdWilsonLo: null, holdWilsonHi: null, medianAbsDistBps: null };
+  if (n === 0) return { n: 0, touches: 0, holdOfTouched: null, holdOfTouchedLo: null, holdOfTouchedHi: null, touchRate: null, touchWilsonLo: null, touchWilsonHi: null, holdRate: null, holdWilsonLo: null, holdWilsonHi: null, medianAbsDistBps: null };
   const t = xs.reduce((s, o) => s + (o.touched ? 1 : 0), 0);
   const h = xs.reduce((s, o) => s + (o.held ? 1 : 0), 0);
-  const wt = wilsonInterval(t, n), wh = wilsonInterval(h, n);
+  const wt = wilsonInterval(t, n), wh = wilsonInterval(h, n), wht = wilsonInterval(h, t);
   return {
-    n, touchRate: t / n, touchWilsonLo: wt.lo, touchWilsonHi: wt.hi,
+    n, touches: t, holdOfTouched: t ? h / t : null, holdOfTouchedLo: t ? wht.lo : null, holdOfTouchedHi: t ? wht.hi : null, touchRate: t / n, touchWilsonLo: wt.lo, touchWilsonHi: wt.hi,
     holdRate: h / n, holdWilsonLo: wh.lo, holdWilsonHi: wh.hi,
     medianAbsDistBps: median(xs.map((o) => o.absDistBps)),
   };
 }
+
+/**
+ * The random baseline's distance from the close, in ATRs: 0.5 to 1.5, up or down. The size and the side come from two
+ * separate draws. One draw used to set both, so every level below the price sat within 1.0 ATR and every one above it
+ * beyond 1.0, and the row was not random.
+ */
+export function randomBaselineAtr(size: number, side: number): number { return (0.5 + size) * (side < 0.5 ? -1 : 1); }
 
 /** What the volatility-band backtest can and cannot claim (round-2 item 9). */
 export const DEALER_LEVEL_DATA_STATE = {
@@ -143,3 +160,14 @@ export const DEALER_LEVEL_DATA_STATE = {
   dealerLevelsTested: false,
   blockedOn: "historical option chains (open interest and greeks per strike per day: ORATS, Polygon flat files or Cboe DataShop); none connected, none bought without the owner's approval",
 };
+
+/** Upper 5% points of chi-square for 1 to 8 degrees of freedom. */
+const CHI2_95 = [3.841, 5.991, 7.815, 9.488, 11.07, 12.592, 14.067, 15.507];
+/** Whether win shares differ across groups: Pearson chi-square on the 2 x k table, 5% level. */
+export function winSharesDiffer(groups: ReadonlyArray<{ n: number; wins: number }>): boolean {
+  const n = groups.reduce((s, g) => s + g.n, 0), w = groups.reduce((s, g) => s + g.wins, 0), k = groups.length;
+  if (k < 2 || k > CHI2_95.length + 1 || w === 0 || w === n) return false;
+  const p = w / n;
+  const chi2 = groups.reduce((s, g) => s + (g.wins - g.n * p) ** 2 / (g.n * p * (1 - p)), 0);
+  return chi2 > CHI2_95[k - 2];
+}

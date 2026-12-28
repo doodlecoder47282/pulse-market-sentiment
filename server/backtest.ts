@@ -42,13 +42,14 @@ import { backtestLevels, backtestObservations } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { levelsFromChainSnapshot, type HistoricalChainSnapshot } from "./validationMath";
 import {
-  scoreLevelObservation, nonOverlappingDates, nonOverlappingStats, TOUCH_RULE, DEALER_LEVEL_DATA_STATE,
+  scoreLevelObservation, nonOverlappingDates, nonOverlappingStats, TOUCH_RULE, HOLD_NOTE, DEALER_LEVEL_DATA_STATE, randomBaselineAtr,
   type NonOverlapStats,
 } from "./backtestMath";
 
 // Stored per row. v2 = one ATR-scaled touch rule for every level kind (round-2
 // item 6); v1 rows (per-kind 20-50 bps bands) are reported as legacy until rebuilt.
-const METHODOLOGY = "proxy-vol-regime-v2";
+// v3 = the random baseline draws its size and its side apart (backtestMath.randomBaselineAtr).
+const METHODOLOGY = "proxy-vol-regime-v3";
 export const VOL_BAND_LABEL = "Volatility-band backtest (ATR/VIX bands and a 20-day EMA, no options data)";
 
 // ─── Pluggable historical chain source ──────────────────────────────────────
@@ -354,7 +355,7 @@ export async function runBackfill(yearsLookback = 5): Promise<{
     // 3. Walk each date, compute levels (volatility-band stand-ins, or the
     //    plugged-in historical chain), score forward
     const chainProvider = _chainProvider;
-    const methodology = chainProvider ? `historical-chain:${chainProvider.id}:v2` : METHODOLOGY;
+    const methodology = chainProvider ? `historical-chain:${chainProvider.id}:v3` : METHODOLOGY;
     const observations: Observation[] = [];
     const maxHorizon = HORIZON_DAYS.quarterly;
 
@@ -381,9 +382,9 @@ export async function runBackfill(yearsLookback = 5): Promise<{
           pushObs("putWall", cl.putWall);
           pushObs("mopexMaxPain", cl.maxPain);
           const r = seededRand(date + h);
-          const off = (0.5 + r) * (atr20[i] ?? spx[i].c * 0.01);
+          const off = randomBaselineAtr(r, seededRand(`${h}|side|${date}`)) * atr20[i];
           pushObs("baselineSpot", spx[i].c);
-          pushObs("baselineRandom", spx[i].c + (r < 0.5 ? -1 : 1) * off);
+          pushObs("baselineRandom", spx[i].c + off);
         });
         continue;
       }
@@ -415,10 +416,9 @@ export async function runBackfill(yearsLookback = 5): Promise<{
         // If a real level's touch/hold rates don't beat these, it carries no
         // information — it's just "price is near price".
         const r = seededRand(date + h);
-        const off = (0.5 + r) * (atr20[i] ?? lv.close * 0.01);       // 0.5-1.5 ATR
-        const sign = r < 0.5 ? -1 : 1;
+        const off = randomBaselineAtr(r, seededRand(`${h}|side|${date}`)) * atr20[i];
         pushObs("baselineSpot",   lv.close);
-        pushObs("baselineRandom", lv.close + sign * off);
+        pushObs("baselineRandom", lv.close + off);
       });
     }
 
@@ -522,7 +522,7 @@ export function getBacktestSummary(): BacktestSummary {
     if (r.computedAt > maxComputed) maxComputed = r.computedAt;
   }
   const fromChains = storedMethodology != null && storedMethodology.startsWith("historical-chain:");
-  const legacyTolerance = storedMethodology != null && !storedMethodology.endsWith("v2");
+  const legacyTolerance = storedMethodology != null && !/v[23]$/.test(storedMethodology);
   // Non-overlapping counts per row, from the stored observations (cached with the walk-forward summary).
   const no = nonOverlapByKey();
   for (const k of Object.keys(byLevel)) byLevel[k].nonOverlapping = no.get(k);
@@ -584,6 +584,11 @@ export interface WalkForwardRow {
   wfTouchWilsonHi: number | null;
   wfHoldRate: number | null;
   wfMedianAbsDistBps: number | null;
+  wfTouches: number;
+  /** Of the windows that touched the level, the share that turned back, with its 95% range. */
+  wfHoldOfTouched: number | null;
+  wfHoldOfTouchedLo: number | null;
+  wfHoldOfTouchedHi: number | null;
 }
 
 export interface WalkForwardSummary {
@@ -638,6 +643,8 @@ export function getWalkForwardSummary(force = false): WalkForwardSummary {
         wfTouchWilsonHi: r3(st.touchWilsonHi),
         wfHoldRate: r3(st.holdRate),
         wfMedianAbsDistBps: st.medianAbsDistBps == null ? null : Number(st.medianAbsDistBps.toFixed(1)),
+        wfTouches: st.touches,
+        wfHoldOfTouched: r3(st.holdOfTouched), wfHoldOfTouchedLo: r3(st.holdOfTouchedLo), wfHoldOfTouchedHi: r3(st.holdOfTouchedHi),
       });
     }
   }
@@ -653,7 +660,8 @@ export function getWalkForwardSummary(force = false): WalkForwardSummary {
     touchRule: src.touchRule,
     methodology: "stride-sampled walk-forward: every Nth distinct date per horizon (N = horizon days) so forward windows never overlap. Pooled numbers shown for contrast are autocorrelated and overstate effective sample size — treat them as deprecated.",
     rows,
-    note: "compare each level against baselineSpot and baselineRandom rows at the same horizon: a level only carries information if its wf touch interval sits above both. " +
+    note: "How often a level is touched mostly says how near it was to the price, so a higher touch share is no evidence for a level. Compare the hold share of the windows that touched with the two baseline rows at the same horizon: a level adds something only when its range sits above both. " + `${HOLD_NOTE}. ` +
+      (src.methodology.endsWith("v2") ? "These rows were stored before the random baseline was corrected (its lower levels were always the nearer ones): run the backtest rebuild before comparing with it. " : "") +
       (src.dealerLevelsTested ? "" : "These are volatility bands and an EMA, not dealer levels: no options data is tested (blocked on historical option chains)."),
   };
   _wfCache = { at: now, data };
