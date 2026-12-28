@@ -133,14 +133,15 @@ export function createModelsRecord(db: RecordDb) {
   const asTrial = (r: PathDb): Omit<TrialSession, "close"> => ({ day: r.day, savedMs: r.saved_ms, quotedMs: r.quoted_ms, spot: r.spot, option: { lower: r.lower, base: r.base, upper: r.upper } });
   /**
    * Whether a saved SPX price was the index's at the time it says: inside the range of the stored minute bars around the
-   * quote (the minute before to the minute after), a point either way. Null where no bar is stored: not checked. A price
+   * quote (the minute before to the minute after), a point either way. Null where one of the three is not stored: not checked. A price
    * stamped earlier than it was read would hold part of the day's move, which no test of a model can see.
    */
   function priceChecks(r: PathDb): boolean | null {
     const from = Math.floor(r.quoted_ms / 60_000) * 60_000 - 60_000;
-    let b: Array<{ h: number; l: number }> = [];
-    try { b = all("SELECT h, l FROM index_minute_bars WHERE symbol = '$SPX' AND t >= ? AND t <= ?", from, from + 120_000); } catch { /* no table yet */ }
-    return b.length ? r.spot >= Math.min(...b.map((x) => x.l)) - PRICE_SLACK && r.spot <= Math.max(...b.map((x) => x.h)) + PRICE_SLACK : null;
+    let b: Array<{ t: number; h: number; l: number }> = [];
+    try { b = all("SELECT t, h, l FROM index_minute_bars WHERE symbol = '$SPX' AND t >= ? AND t <= ?", from, from + 120_000); } catch { /* no table yet */ }
+    // All three minutes, or none: a range with one of them missing could call an honest price wrong.
+    return new Set(b.map((x) => x.t)).size === 3 ? r.spot >= Math.min(...b.map((x) => x.l)) - PRICE_SLACK && r.spot <= Math.max(...b.map((x) => x.h)) + PRICE_SLACK : null;
   }
 
   /** The SPX mornings with their own session's settled close: what a forecast is judged on (server/forecastTrial.ts). */

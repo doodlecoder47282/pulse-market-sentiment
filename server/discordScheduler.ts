@@ -797,7 +797,7 @@ async function maybeSettleDay(): Promise<void> {
       return;
     }
     const result = settleDay(date, spxClose);
-    if (result) {
+    if (result && "outcome" in result) {
       console.log(`[discordScheduler] settled ${date}: close=${spxClose} outcome=${JSON.stringify(result.outcome)} brier=${result.brier.total.toFixed(3)}`);
     }
   } catch (e: any) {

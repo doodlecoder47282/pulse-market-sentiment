@@ -10,9 +10,11 @@
 // A model may show only when all of this holds, on sessions it never saw:
 //   1. Enough sessions: the first TRAIN_SESSIONS are for fitting, the later ones are never handed to `fit`. Time order,
 //      never shuffled. A forecast and its close are the same session, so no fitted outcome runs into the test part.
-//   2. It cannot see ahead (futureProbe): everything the model could not have known on a morning is changed (that
+//   2. It is never handed the future: each morning it gets the record up to that morning, its own close left out (asOf),
+//      and every judgement starts a new model. And it must not want it (futureProbe): everything the model could not have known on a morning is changed (that
 //      session's close and every later session) and its inputs and lines must come out the same. This is where leaks
-//      come from in practice: `inputs` is given the whole record, as a real feature builder reads a whole database.
+//      come from in practice, so in the probe alone `inputs` is given the whole record, as a real feature builder reads a
+//      whole database.
 //   3. Not too good: a middle line whose usual miss is under half of "no change" on unseen sessions is refused until a
 //      person has found out why. It catches a model that carries the answers with it, which no change of the record shows.
 //   4. It beats both baselines by MARGIN, and by more than luck (one-sided paired t test on each session's loss):
@@ -53,10 +55,13 @@ export interface ForecastModel {
   version: number;
   /** What goes in, in plain words, for the card. */
   inputWords: readonly string[];
-  /** The inputs of session `i`. It is given the whole record, and must use nothing after the save of session `i`. */
+  /** The inputs of session `i`, from the record as handed over (asOf: nothing after that morning, except in the probe). */
   inputs: (record: readonly TrialSession[], i: number) => Inputs;
   fit: (rows: readonly FitRow[]) => Predict;
 }
+
+/** Makes one model, new each time: what one judgement leaves behind in a model cannot reach the next. */
+export type MakeModel = () => ForecastModel;
 
 const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 const okLines = (l: Lines | null | undefined): l is Lines => !!l && ok(l.lower) && ok(l.base) && ok(l.upper) && l.lower <= l.base && l.base <= l.upper;
@@ -90,8 +95,11 @@ export function noChangeLines(train: readonly Pick<TrialSession, "spot" | "close
 }
 
 const copy = (rows: readonly TrialSession[]): TrialSession[] => rows.map((s) => ({ ...s, option: { ...s.option } }));
-const fitRows = (m: ForecastModel, rec: readonly TrialSession[], upTo: number): FitRow[] =>
-  rec.slice(0, upTo).map((s, i) => ({ day: s.day, inputs: { ...m.inputs(rec, i) }, spot: s.spot, option: { ...s.option }, close: s.close }));
+/** The record as it stood on the morning of session `i`: nothing after it, and its own close not known (its price in the place). */
+export const asOf = (rows: readonly TrialSession[], i: number): TrialSession[] => copy(rows.slice(0, i + 1)).map((s, k) => (k === i ? { ...s, close: s.spot } : s));
+/** `whole`: only the probe hands over the later sessions, to see whether a model reads them. */
+const fitRows = (m: ForecastModel, rec: readonly TrialSession[], upTo: number, whole = false): FitRow[] =>
+  rec.slice(0, upTo).map((s, i) => ({ day: s.day, inputs: { ...m.inputs(whole ? rec : asOf(rec, i), i) }, spot: s.spot, option: { ...s.option }, close: s.close }));
 
 /**
  * The record as it could be on the morning of session `i`: its close and everything later replaced by other plausible
@@ -119,9 +127,10 @@ export interface ProbeResult { passed: boolean; why: string | null; day: string 
  * inputs and the lines are both compared, the lines after the model was handed the changed record: one that keeps the
  * record aside and reads the close from it when it predicts has honest-looking inputs.
  */
-export function futureProbe(m: ForecastModel, rows: readonly TrialSession[], trainN: number = TRAIN_SESSIONS): ProbeResult {
+export function futureProbe(make: MakeModel, rows: readonly TrialSession[], trainN: number = TRAIN_SESSIONS): ProbeResult {
   const bad = (why: string, day: string): ProbeResult => ({ passed: false, why, day });
-  const p = m.fit(fitRows(m, copy(rows), trainN)), again = m.fit(fitRows(m, copy(rows), trainN));
+  const m = make(), fitted = (x: ForecastModel, rec: readonly TrialSession[]) => x.fit(fitRows(x, rec, trainN, true));
+  const p = fitted(m, copy(rows)), again = fitted(m, copy(rows));
   for (let i = 0; i < rows.length; i++) {
     const s = rows[i], as = () => ({ spot: s.spot, option: { ...s.option } });
     const first = m.inputs(copy(rows), i), line = p({ inputs: first, ...as() });
@@ -135,11 +144,18 @@ export function futureProbe(m: ForecastModel, rows: readonly TrialSession[], tra
   }
   // The fitting must not reach past its rows either: another future, the same fit.
   for (const kind of [0, 1] as const) {
-    const q = m.fit(fitRows(m, withOtherFuture(rows, trainN, kind), trainN));
+    const q = fitted(m, withOtherFuture(rows, trainN, kind));
     for (let i = trainN; i < rows.length; i++) {
       const s = rows[i], x = { inputs: m.inputs(copy(rows), i), spot: s.spot, option: { ...s.option } };
       if (!same(p(x), q(x))) return bad("what it learned changed when only later prices were changed, so it sees the future", s.day);
     }
+  }
+  // A model that builds a table from the first record it sees and keeps it answers every changed future from the old table.
+  // So new models are started on the changed one, at the first, a middle and the last unseen session.
+  for (const i of new Set([trainN, (trainN + rows.length) >> 1, rows.length - 1])) {
+    if (i < trainN || i >= rows.length) continue;
+    const s = rows[i], one = make(), two = make(), ask = (x: ForecastModel, rec: TrialSession[]) => { const f = fitted(x, rec), inputs = x.inputs(rec, i); return [inputs, f({ inputs, spot: s.spot, option: { ...s.option } })]; };
+    if (!same(ask(one, copy(rows)), ask(two, withOtherFuture(rows, i)))) return bad("a new model started on other later prices gave other lines, so it sees the future", s.day);
   }
   return { passed: true, why: null, day: null };
 }
@@ -165,7 +181,7 @@ export function lookAt(unseen: number): { n: number; k: number } | null {
   return { n, k };
 }
 
-export function judge(m: ForecastModel, given: readonly TrialSession[]): Verdict {
+export function judge(make: MakeModel, given: readonly TrialSession[]): Verdict {
   const all = usableSessions(given);
   const look = lookAt(all.length - TRAIN_SESSIONS);
   const base: Verdict = { state: "refused", why: [], sessions: all.length, judged: 0, from: null, to: null, against: [], inside: 0 };
@@ -173,10 +189,11 @@ export function judge(m: ForecastModel, given: readonly TrialSession[]): Verdict
   const rows = all.slice(0, TRAIN_SESSIONS + look.n), train = rows.slice(0, TRAIN_SESSIONS), test = rows.slice(TRAIN_SESSIONS);
   const out: Verdict = { ...base, judged: test.length, from: test[0].day, to: test[test.length - 1].day };
   try {
-    const probe = futureProbe(m, rows);
+    const probe = futureProbe(make, rows);
     if (!probe.passed) return { ...out, why: [`Refused: ${probe.why} (${probe.day}).`] };
-    const predict = m.fit(fitRows(m, copy(rows), TRAIN_SESSIONS));
-    const lines = test.map((s, i) => predict({ inputs: m.inputs(copy(rows), TRAIN_SESSIONS + i), spot: s.spot, option: { ...s.option } }));
+    // A new model, handed one morning at a time: whatever it keeps, there is no later price in it.
+    const m = make(), predict = m.fit(fitRows(m, rows, TRAIN_SESSIONS));
+    const lines = test.map((s, i) => predict({ inputs: m.inputs(asOf(rows, TRAIN_SESSIONS + i), TRAIN_SESSIONS + i), spot: s.spot, option: { ...s.option } }));
     // A model that answers only when it likes would be judged on its easy days.
     if (!lines.every(okLines)) return { ...out, why: ["Refused: it gave no usable lines for at least one session."] };
     const got = lines as Lines[];
@@ -202,11 +219,11 @@ export function judge(m: ForecastModel, given: readonly TrialSession[]): Verdict
 }
 
 /** One morning's lines from a model fitted on the first TRAIN_SESSIONS alone, the same fit that was judged. */
-export function linesToday(m: ForecastModel, given: readonly TrialSession[], now: Omit<TrialSession, "close">): Lines | null {
+export function linesToday(make: MakeModel, given: readonly TrialSession[], now: Omit<TrialSession, "close">): Lines | null {
   const past = usableSessions(given).filter((s) => s.day < now.day);
   if (past.length < SESSIONS_NEEDED) return null;
   // Today's close is not known: the record a model reads holds the price in its place.
   const rec = [...copy(past), { ...now, option: { ...now.option }, close: now.spot }];
-  const l = m.fit(fitRows(m, rec, TRAIN_SESSIONS))({ inputs: m.inputs(rec, rec.length - 1), spot: now.spot, option: { ...now.option } });
+  const m = make(), l = m.fit(fitRows(m, rec, TRAIN_SESSIONS))({ inputs: m.inputs(asOf(rec, rec.length - 1), rec.length - 1), spot: now.spot, option: { ...now.option } });
   return okLines(l) ? l : null;
 }

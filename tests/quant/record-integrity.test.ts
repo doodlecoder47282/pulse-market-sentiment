@@ -143,3 +143,75 @@ test("manual routes: the 0DTE tick by hand saves nothing, and a session that has
   assert.ok(settle.indexOf("Date.now() < closedAt") > 0 && settle.indexOf("Date.now() < closedAt") < settle.indexOf("settleDay("));
   assert.match(read("server/discordScheduler.ts"), /persistOdteAuditOnReject\(alert, reason\);/, "the scheduler still keeps its own");
 });
+
+// ── What is graded, and who may post ────────────────────────────────────────
+
+/** server/calibration.ts on an in-memory database: its own tables and functions, with the driver's import left out. */
+async function calibration() {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { climatologyBaseline } = await import("../../server/stats");
+  const db = new DatabaseSync(":memory:");
+  const js = stripTypeScriptTypes(read("server/calibration.ts").replace(/^import .*$/gm, "").replace("new Database(mainDbPath())", "db").replace(/^export /gm, ""), { mode: "transform" });
+  const c = new Function("db", "climatologyBaseline", "console", `${js}\nreturn { recordPrediction, settleDay, rollingBrier, recentForecastProbs, gradedDayCount };`)(db, climatologyBaseline, { warn() {}, error(e: string) { throw new Error(e); } });
+  const card = (date: string, capturedAt: number, source: string, probBull: number) => c.recordPrediction({ date, capturedAt, spot: 7000, targetBull: 7040, targetBase: 7000, targetBear: 6960, probBull, probBase: 0.8 - probBull, probBear: 0.2, oneDayEm: 40, source });
+  return { db, c, card, outcomes: () => db.prepare("SELECT date, close, close_from FROM pulse_outcomes ORDER BY date").all().map((r: any) => ({ ...r })) };
+}
+
+test("a day is graded on its morning card; with none, the 10:00 card is not graded in its place", async () => {
+  const { db, c, card, outcomes } = await calibration();
+  card("2026-12-28", 100, "halfhour", 0.1); card("2026-12-28", 200, "daily", 0.6); card("2026-12-28", 300, "daily", 0.2);
+  assert.ok(Math.abs(c.settleDay("2026-12-28", 7050).brier.bull - 0.16) < 1e-12, "the first morning card, 0.6, not the row before it nor the one after");
+  card("2026-12-29", 100, "halfhour", 0.1);
+  assert.equal(c.settleDay("2026-12-29", 7050), null);
+  assert.deepEqual(outcomes().map((o: any) => o.date), ["2026-12-28"]);
+  assert.deepEqual([c.rollingBrier(30).n, c.rollingBrier(30).slotMix, c.recentForecastProbs(30).bull], [1, { daily: 1 }, [0.6]]);
+  // A day settled the old way on a half-hour card is left out of the record; one settled on its morning card stays.
+  const old = (d: string) => db.prepare("INSERT INTO pulse_outcomes (date, close, outcome_bull, outcome_base, outcome_bear, brier_bull, brier_base, brier_bear, brier_total, settled_at) VALUES (?, 7000, 0, 1, 0, 0, 0, 0, 0, 1)").run(d);
+  card("2026-12-21", 100, "halfhour", 0.1); old("2026-12-21");
+  card("2026-12-22", 100, "halfhour", 0.1); card("2026-12-22", 200, "daily", 0.3); old("2026-12-22");
+  card("2026-12-23", 100, "daily", 0.3); card("2026-12-23", 200, "halfhour", 0.1); old("2026-12-23");
+  assert.deepEqual([c.rollingBrier(30).n, c.gradedDayCount(), c.recentForecastProbs(30).bull], [2, 2, [0.6, 0.3]]);
+  assert.match(read("server/cusumWatchdog.ts"), /FROM \$\{GRADED_DAYS\}/);
+  assert.match(read("server/signalRecord.ts"), /settledDays: gradedDayCount\(\)/);
+});
+
+test("a typed close never replaces the server's own grade: it is kept beside it as a note", async () => {
+  const { db, c, card, outcomes } = await calibration();
+  card("2026-12-28", 100, "daily", 0.6); card("2026-12-29", 100, "daily", 0.6);
+  c.settleDay("2026-12-28", 7050);
+  assert.deepEqual(c.settleDay("2026-12-28", 6900, "typed"), { kept: 7050 });
+  assert.deepEqual({ ...(db.prepare("SELECT date, close FROM pulse_close_notes").get() as object) }, { date: "2026-12-28", close: 6900 });
+  // A day the server missed can be graded on a typed close, and its own read replaces that later.
+  assert.equal(c.settleDay("2026-12-29", 6900, "typed").outcome.bear, 1);
+  c.settleDay("2026-12-29", 7050);
+  assert.deepEqual(outcomes(), [{ date: "2026-12-28", close: 7050, close_from: "auto" }, { date: "2026-12-29", close: 7050, close_from: "auto" }]);
+  assert.match(read("server/routes.ts"), /settleDay\(String\(date\), Number\(close\), "typed"\)/);
+});
+
+test("the flow preview only reads: the unusual-activity alerts are sent by the live scan, over the same list", () => {
+  const s = read("server/flowAlertEngine.ts"), preview = s.slice(s.indexOf("async function previewFlowScan"));
+  assert.doesNotMatch(preview, /ingestUoaContract|fireUoaDiscord|postToDiscord|queueHit/);
+  const scan = s.slice(s.indexOf("async function scanTicker"), s.indexOf("async function previewFlowScan"));
+  assert.match(scan, /ingestUoaContract\(c, symbol[\s\S]*?void fireUoaDiscord\(out\.cluster\)/);
+  assert.equal(s.match(/void fireUoaDiscord\(/g)?.length, 1, "one sender");
+  assert.equal(s.match(/new Set\(\[\.\.\.cfg\.priority, \.\.\.cfg\.watchlist\]\)/g)?.length, 2, "the scan and the preview read one list");
+});
+
+test("a cluster alerts once, however often the same volume is read again", async () => {
+  const { _resetUoaState, ingestContract } = await import("../../server/uoaScanner");
+  _resetUoaState();
+  const c = (volume: number) => ({ occ: "NVDA  270108C00200000", type: "C", strike: 200, expiration: "2027-01-08", dte: 11, volume, openInterest: 100, volOiRatio: volume / 100, isNewStrike: false, notional: volume * 500, tag: "ABOVE_ASK", sentiment: "BULLISH", delta: 0.4, iv: 50, bid: 4.9, ask: 5.1 }) as any;
+  const fired = [6_000, 6_000, 12_000, 12_000, 20_000].map((v) => ingestContract(c(v), "NVDA", 190).fired);
+  assert.deepEqual(fired, [false, false, true, false, false]);
+  _resetUoaState();
+});
+
+test("mm-snapshot adds graded rows only when the server's own schedule calls it", async () => {
+  const { callInternal, internalRoute, isInProcessCall } = await import("../../server/internalApi");
+  internalRoute("/api/mm-snapshot", ((req: any, res: any) => res.json({ inside: isInProcessCall(req) })) as any);
+  assert.deepEqual((await callInternal("/api/mm-snapshot", { method: "POST" })).body, { inside: true });
+  for (const req of [{ method: "POST", body: { "in-process call": true }, headers: {} }, JSON.parse('{"Symbol(in-process call)":true}'), null]) assert.equal(isInProcessCall(req), false);
+  const r = read("server/routes.ts"), h = r.slice(r.indexOf('internalRoute("/api/mm-snapshot"'));
+  assert.ok(h.indexOf("if (!isInProcessCall(req)) return res.status(409)") > 0 && h.indexOf("isInProcessCall(req)") < h.indexOf("snapshotHorizon("));
+  assert.match(read("server/mmScheduler.ts"), /internalFetch\("\/api\/mm-snapshot"/);
+});

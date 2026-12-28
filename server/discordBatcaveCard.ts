@@ -837,7 +837,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   const final = content.length > 1990 ? content.slice(0, 1985) + "\n…```" : content;
 
   // The prediction is saved for grading only once Discord has the card (posted below): a preview, a missing webhook or
-  // a refused post leaves no row. settleDay grades the day's FIRST row, so a stray one could stand in for the real card.
+  // a refused post leaves no row. settleDay grades the day's first morning card, so a stray one could stand in for the real one.
   const record = () => { try {
     const etDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/New_York",

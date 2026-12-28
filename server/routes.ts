@@ -21,7 +21,7 @@ import { registerWorkspaceRoutes } from "./workspaceBoards";
 import { checkWidgetLayout, isTabKey } from "../shared/workspacePanels";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
 import type { Express, Request as ExRequest, Response as ExResponse } from "express";
-import { internalRoute, callInternal, internalJson, internalFetch } from "./internalApi";
+import { internalRoute, callInternal, internalJson, internalFetch, isInProcessCall } from "./internalApi";
 import type { Server } from "node:http";
 import { storage } from "./storage";
 import {
@@ -971,8 +971,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ───── MM-matrix prediction logger ─────
   // POST /api/mm-snapshot — capture current cell probabilities for each horizon.
-  // Reuses the /api/models cache if fresh to avoid rebuilding.
+  // Reuses the /api/models cache if fresh to avoid rebuilding. Its rows are graded, so only the server's own schedule
+  // (server/mmScheduler.ts, in-process) adds them: a call by hand would add one more at a time of the caller's choosing.
   app.post("/api/mm-snapshot", internalRoute("/api/mm-snapshot", async (req, res) => {
+    if (!isInProcessCall(req)) return res.status(409).json({ ok: false, snapshots: [], message: "Nothing was saved: these rows are graded and are taken by the server's own schedule only." });
     try {
       const symbol = (String(req.body?.symbol ?? "^GSPC").toUpperCase() === "SPY" ? "SPY" : "^GSPC") as "SPY" | "^GSPC";
       const requested: string[] = Array.isArray(req.body?.horizons) ? req.body.horizons : ["daily", "weekly"];
@@ -6685,8 +6687,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (closedAt == null || Date.now() < closedAt || !(close > 0)) {
         return res.status(400).json({ ok: false, note: "that session has not closed, or the date or close is not valid; nothing was saved" });
       }
-      const r = settleDay(String(date), Number(close));
-      res.json(r ?? { ok: false, note: "no prediction recorded for that date" });
+      const r = settleDay(String(date), Number(close), "typed");
+      if (r && "kept" in r) return res.json({ ok: true, graded: false, note: `That day is already graded on the close ${r.kept}, read by the server. The typed close ${Number(close)} was kept beside it as a note.` });
+      res.json(r ?? { ok: false, note: "no morning card was recorded for that date, so it is not graded" });
     } catch (e: any) {
       res.status(500).json({ ok: false, note: e?.message ?? "failed" });
     }

@@ -219,16 +219,17 @@ test("the face adds no results across sources: one ceiling saved four ways is fo
 });
 
 test("a saved price that the minute bars around its quote do not hold is left out; with no bar it is said to be unchecked", () => {
-  const db = recordDb(), s = createModelsRecord(db), days = ["2026-12-14", "2026-12-15", "2026-12-16"];
+  const db = recordDb(), s = createModelsRecord(db), days = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"];
   for (const d of days) {
     const now = at(d, 10);
     s.savePaths({ paths: [path({ priceAsOfMs: now - 30_000, marks: [{ day: 1, date: d, lower: 6980, base: 7000, upper: 7020 }] }, now)] }, now);
-    if (d !== days[2]) for (let k = -3; k < 3; k++) put(db, "index_minute_bars", { symbol: "$SPX", t: now + k * 60_000, o: 7000, h: d === days[1] ? 6998 : 7000.5, l: 6995, c: 6997 });
+    // The third day has no bars; the fourth lacks the quote's own minute, and what is there would not fit.
+    if (d !== days[2]) for (let k = -3; k < 3; k++) if (d !== days[3] || k !== -1) put(db, "index_minute_bars", { symbol: "$SPX", t: now + k * 60_000, o: 7000, h: d === days[1] || d === days[3] ? 6998 : 7000.5, l: 6995, c: 6997 });
     s.grade("$SPX", days.map((x) => bar(x, 6950, 7050, 7001)), sessionCloseMs(d)! + 21 * 60_000);
   }
-  const t = s.trial(at("2026-12-17", 10));
-  assert.deepEqual([t.record.map((x) => x.day), t.unchecked, t.mismatched], [[days[0], days[2]], 1, 1]);
-  assert.match(forecastDetails(forecastView(t.record, null, null, t))[0], /not checked on 1: no minute bar.* 1 left out: the saved price was outside/);
+  const t = s.trial(at("2026-12-18", 10));
+  assert.deepEqual([t.record.map((x) => x.day), t.unchecked, t.mismatched], [[days[0], days[2], days[3]], 2, 1]);
+  assert.match(forecastDetails(forecastView(t.record, null, null, t))[0], /not checked on 2: a minute bar around the quote is missing.* 1 left out: the saved price was outside/);
 });
 
 test("the morning levels: a finished session is loaded once, and a read never holds the server for long", async () => {

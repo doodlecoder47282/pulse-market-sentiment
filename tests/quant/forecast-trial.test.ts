@@ -4,11 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  FIRST_LOOK, SESSIONS_NEEDED, TRAIN_SESSIONS, futureProbe, judge, lineLoss, linesToday, lookAt, noChangeLines, usableSessions, withOtherFuture,
+  FIRST_LOOK, SESSIONS_NEEDED, TRAIN_SESSIONS, asOf, futureProbe, judge as judgeMade, lineLoss, linesToday, lookAt, noChangeLines, usableSessions, withOtherFuture,
   type FitRow, type ForecastModel, type Lines, type TrialSession,
 } from "../../server/forecastTrial";
 import { nextTradingDay, sessionCloseMs, sessionOpenMs } from "../../shared/exchangeCalendar";
 
+/** The models here keep nothing between judgements, except where a test makes its own factory. */
+const judge = (m: ForecastModel, rec: readonly TrialSession[]) => judgeMade(() => m, rec);
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const normal = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
@@ -85,6 +87,31 @@ test("a cheating model that keeps the record aside and reads the close when it p
   }
 });
 
+test("a cheating model that builds one table from the whole record and keeps it is refused, and is never handed that record", () => {
+  // A plain cache: the first record it sees, kept by day, holding part of each day's own move.
+  const handed: number[] = [];
+  const cached = (): ForecastModel => {
+    let table: Map<string, number> | null = null;
+    return {
+      name: "cached", version: 1, inputWords: [],
+      inputs: (rec, i) => { handed.push(rec.length - 1 - i); table ??= new Map(rec.map((s, k) => [s.day, (s.close / s.spot - 1) * 0.4 + 0.004 * Math.sin(k * k * 2.3)])); return { x: table.get(rec[i].day)! }; },
+      fit: honest.fit,
+    };
+  };
+  for (let k = 0; k < 10; k++) {
+    const rec = made(200, 300 + k), probe = futureProbe(cached, rec);
+    assert.match(probe.why ?? "", /sees the future/);
+    assert.equal(judgeMade(cached, rec).state, "refused");
+  }
+  // Without the probe it has nothing to read: each morning is handed over with no later session and no close.
+  const rec = made(5, 41), morning = asOf(rec, 2);
+  assert.deepEqual([morning.length, morning[2].close, morning[1].close], [3, rec[2].spot, rec[1].close]);
+  // The rest of the trial, with the probe left out of its source: the cache alone does not pass.
+  const src = readFileSync(new URL("../../server/forecastTrial.ts", import.meta.url), "utf8");
+  assert.equal(src.match(/, true\)/g)?.length, 1, "the whole record is asked for in one place, the probe");
+  assert.equal(src.match(/m\.inputs\(copy\(rows\)/g)?.length, 3, "and handed over by hand only inside it");
+});
+
 test("a cheating model that reads a ratio inside the next morning is caught: the changed future keeps no ratio", () => {
   const next = (f: (s: TrialSession) => number) => slopeModel("next", (rec, i) => ({ x: rec[i + 1] ? Math.round(f(rec[i + 1]) * 1e6) / 1e6 : 0 }));
   for (const f of [(s: TrialSession) => s.option.base / s.spot - 1, (s: TrialSession) => (s.option.upper - s.option.lower) / s.spot, (s: TrialSession) => (s.option.upper - s.option.base) / (s.option.base - s.option.lower), (s: TrialSession) => s.close / s.spot - 1]) {
@@ -97,7 +124,7 @@ test("a cheating model that reads a ratio inside the next morning is caught: the
 test("a cheating model that carries the answers with it is caught as too good to be true", () => {
   const rec = made(120, 10), answers = new Map(rec.map((s) => [s.spot, s.close]));
   const oracle: ForecastModel = { name: "oracle", version: 1, inputWords: [], inputs: () => ({}), fit: () => ({ spot }) => around(answers.get(spot) ?? spot, 0.001) };
-  assert.equal(futureProbe(oracle, rec).passed, true, "no change of the record shows it");
+  assert.equal(futureProbe(() => oracle, rec).passed, true, "no change of the record shows it");
   const v = judge(oracle, rec);
   assert.equal(v.state, "refused");
   assert.match(v.why[0], /too good to be true/);
@@ -161,10 +188,10 @@ test("the loss and the changed future, by hand", () => {
 
 test("today's lines come from the fit that was judged, and never from a close", () => {
   const rec = made(61, 16, 0.55), { close: _c, ...now } = rec[60];
-  const l = linesToday(honest, rec.slice(0, 60), now)!;
+  const l = linesToday(() => honest, rec.slice(0, 60), now)!;
   assert.ok(l.lower < l.base && l.base < l.upper);
-  assert.deepEqual(linesToday(honest, rec, now), l, "a row for today with its close in it changes nothing");
-  assert.equal(linesToday(honest, rec.slice(0, 59), now), null);
+  assert.deepEqual(linesToday(() => honest, rec, now), l, "a row for today with its close in it changes nothing");
+  assert.equal(linesToday(() => honest, rec.slice(0, 59), now), null);
 });
 
 test("no key, no request, no clock and no timer in the trial or the model slot", () => {

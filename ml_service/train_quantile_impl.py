@@ -47,10 +47,13 @@ Repeated retrains (December 28, 2026): the weekly retrain ran the same test
 again each time, so a useless model would pass by luck sooner or later. A model
 may now be promoted only at a look: the first at MIN_REAL_DAYS sessions, each
 later one after the sessions have doubled, with the chance allowed for luck
-halved each time (look_due). These are the rules of the Models tab's own
+halved each time (look_of). A look is worked out from the session count and
+judged on exactly its first 60, 120, 240, ... sessions, so every retrain until
+the next look gives the same verdict. These are the rules of the Models tab's own
 forecast test (server/forecastTrial.ts), applied here rather than a second set.
 A retrain between looks still writes its audit file and still re-scores, and
-can demote, the model being served.
+can demote, the model being served; sessions after the look can take a pass
+away and never give one.
 Not covered: that test also asks a model to beat the option-priced range. The
 rows logged here hold no option-priced range for 5 to 60 minutes, only VIX, so
 this gate cannot. Its baseline is a cone centred on no change. A model from
@@ -300,22 +303,68 @@ def _promoted_incumbent(out_dir: Path) -> Optional[Tuple[int, Dict[str, Any]]]:
     return best
 
 
-def look_due(n_days: int, earlier_looks: int) -> Tuple[bool, float]:
-    """(whether a model may be judged now, the p-value it must beat): 60, 120, 240, ... sessions; luck halved at each."""
-    k = max(0, int(earlier_looks))
-    return n_days >= MIN_REAL_DAYS * 2 ** k, fe.DM_ALPHA / 2 ** (k + 1)
+def look_of(n_days: int) -> Optional[Dict[str, Any]]:
+    """
+    The look a record of `n_days` qualifying sessions is at: the largest of 60, 120, 240, ... it has reached, judged on
+    exactly the first that many sessions, with the chance for luck halved at each. Worked out from the session count
+    alone: a first retrain at 150 sessions is the second look's (120), a retrain at 155 gives the same answer again, and a
+    wiped model folder changes nothing. None below 60.
+    """
+    if n_days < MIN_REAL_DAYS:
+        return None
+    k = 0
+    while MIN_REAL_DAYS * 2 ** (k + 1) <= n_days:
+        k += 1
+    return {"number": k + 1, "sessions": MIN_REAL_DAYS * 2 ** k, "p_needed": fe.DM_ALPHA / 2 ** (k + 1)}
 
 
-def _earlier_looks(out_dir: Path) -> int:
-    n = 0
+def _demoted_at_look(out_dir: Path, sessions: int) -> bool:
+    """Whether a model promoted at this look was since demoted: the same look then promotes nothing more."""
     for p in out_dir.glob("quantile_overlay_v*_meta.json"):
         try:
             m = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if m.get("feature_schema_version") == FEATURE_SCHEMA_VERSION and (m.get("look") or {}).get("judged") is True:
-            n += 1
-    return n
+        if m.get("feature_schema_version") == FEATURE_SCHEMA_VERSION and m.get("demoted") and (m.get("look") or {}).get("sessions") == sessions:
+            return True
+    return False
+
+
+def _walk_forward(lab: pd.DataFrame, bars: Dict[str, np.ndarray], factory) -> Tuple[Dict[int, Dict[str, Any]], int]:
+    """Out-of-sample rows per horizon ({idx, qm, qb, losses}; idx = row positions in `lab`) and the number of folds.
+    Everything is fitted per fold on its training days only."""
+    days = lab["day"].to_numpy()
+    rv, vix, hour = (lab[c].to_numpy(dtype=float) for c in ("_base_rv", "_base_vix", "_base_hour"))
+    fold_info = []
+    for train_days, test_days in walk_forward_day_folds(list(days)):
+        tr = np.isin(days, train_days)
+        te = np.isin(days, test_days)
+        act, _ = _active_features(lab.loc[tr])
+        bm = np.isin(bars["day"], train_days)
+        prof = fe.periodicity_profile(bars["t"][bm], bars["open"][bm], bars["close"][bm])
+        fold_info.append((tr, te, act, prof["f"] if prof else None))
+    out: Dict[int, Dict[str, Any]] = {}
+    for h in HORIZONS:
+        y = lab[f"ret_{h}"].to_numpy(dtype=np.float64)
+        losses: Dict[float, List[float]] = {q: [] for q in QUANTILES}
+        idx_l, qm_l, qb_l = [], [], []
+        for tr, te, act, prof in fold_info:
+            Xtr = lab.loc[tr, act].to_numpy(dtype=np.float32)
+            Xte = lab.loc[te, act].to_numpy(dtype=np.float32)
+            preds = {}
+            for q in QUANTILES:
+                m = factory(q)
+                m.fit(Xtr, y[tr])
+                preds[q] = m.predict(Xte)
+                losses[q].append(pinball(y[te], preds[q], q))
+            s_tr, _ = fe.baseline_scale(rv[tr], vix[tr], hour[tr], h, prof)
+            s_te, _ = fe.baseline_scale(rv[te], vix[te], hour[te], h, prof)
+            idx_l.append(np.flatnonzero(te))
+            qm_l.append(np.sort(np.column_stack([preds[q] for q in QUANTILES]), axis=1))
+            qb_l.append(fe.baseline_quantiles_from_scale(s_te, fe.fit_fhs_z(y[tr], s_tr)))
+        if idx_l:
+            out[h] = {"idx": np.concatenate(idx_l), "qm": np.vstack(qm_l), "qb": np.vstack(qb_l), "losses": losses}
+    return out, len(fold_info)
 
 
 def demote_version(name: str, version: int, reason: str, models_dir: Optional[Path] = None) -> bool:
@@ -381,57 +430,46 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
     lab = df.dropna(subset=[f"ret_{h}" for h in HORIZONS]).sort_values("ts").reset_index(drop=True)
     days = lab["day"].to_numpy()
     rv, vix, hour = (lab[c].to_numpy(dtype=float) for c in ("_base_rv", "_base_vix", "_base_hour"))
-    folds = walk_forward_day_folds(list(days))
-
-    fold_info = []
-    for train_days, test_days in folds:
-        tr = np.isin(days, train_days)
-        te = np.isin(days, test_days)
-        act, _ = _active_features(lab.loc[tr])
-        bm = np.isin(bars["day"], train_days)
-        prof = fe.periodicity_profile(bars["t"][bm], bars["open"][bm], bars["close"][bm])
-        fold_info.append((tr, te, act, prof["f"] if prof else None))
-
     active, dropped = _active_features(lab)
     X_all = lab[active].to_numpy(dtype=np.float32)  # NaN kept: LightGBM routes missing values natively
     prof_all = fe.periodicity_profile(bars["t"], bars["open"], bars["close"])
     f_all = prof_all["f"] if prof_all else None
 
-    judged, luck = look_due(gate["qualifying_days"], _earlier_looks(out_dir))
+    # The walk over every session: the audit figures, and the newest days the incumbent is re-scored on.
+    oos, n_folds = _walk_forward(lab, bars, factory)
+    # The judgement: the look's own first sessions and no others, so it is the same answer at every retrain until the next look.
+    per_day = lab.groupby("day").size()
+    look = look_of(gate["qualifying_days"])
+    look_days = sorted(per_day[per_day >= MIN_ROWS_PER_DAY].index)[: look["sessions"]]
+    judged_lab = lab[lab["day"].isin(look_days)].reset_index(drop=True)
+    judged_oos = oos if len(judged_lab) == len(lab) else _walk_forward(judged_lab, bars, factory)[0]
+    look["last_day"] = str(look_days[-1])
 
     models: Dict[Tuple[int, float], Any] = {}
     cv: Dict[str, Any] = {}
     verdicts: Dict[str, Any] = {}
+    since: Dict[str, Any] = {}
     fhs: Dict[str, Any] = {}
-    oos: Dict[int, Dict[str, np.ndarray]] = {}
     for h in HORIZONS:
         y = lab[f"ret_{h}"].to_numpy(dtype=np.float64)
-        losses = {q: [] for q in QUANTILES}
-        idx_l, qm_l, qb_l = [], [], []
-        for tr, te, act, prof in fold_info:
-            Xtr = lab.loc[tr, act].to_numpy(dtype=np.float32)
-            Xte = lab.loc[te, act].to_numpy(dtype=np.float32)
-            preds = {}
-            for q in QUANTILES:
-                m = factory(q)
-                m.fit(Xtr, y[tr])
-                preds[q] = m.predict(Xte)
-                losses[q].append(pinball(y[te], preds[q], q))
-            qm = np.sort(np.column_stack([preds[q] for q in QUANTILES]), axis=1)
-            s_tr, _ = fe.baseline_scale(rv[tr], vix[tr], hour[tr], h, prof)
-            s_te, _ = fe.baseline_scale(rv[te], vix[te], hour[te], h, prof)
-            qb = fe.baseline_quantiles_from_scale(s_te, fe.fit_fhs_z(y[tr], s_tr))
-            idx_l.append(np.flatnonzero(te)); qm_l.append(qm); qb_l.append(qb)
-        if idx_l:
-            idx = np.concatenate(idx_l)
-            oos[h] = {"idx": idx, "qm": np.vstack(qm_l), "qb": np.vstack(qb_l)}
-            verdicts[str(h)] = fe.horizon_verdict(y[idx], oos[h]["qm"], oos[h]["qb"], days[idx], alpha=luck)
+        if h in judged_oos:
+            o = judged_oos[h]
+            yj = judged_lab[f"ret_{h}"].to_numpy(dtype=np.float64)[o["idx"]]
+            verdicts[str(h)] = fe.horizon_verdict(yj, o["qm"], o["qb"], judged_lab["day"].to_numpy()[o["idx"]], alpha=look["p_needed"])
         else:
             verdicts[str(h)] = {"pass": False, "reasons": ["no walk-forward folds"]}
-        qm_all = oos.get(h, {}).get("qm")
+        if h in oos:
+            o = oos[h]
+            new = np.array([str(d) > look["last_day"] for d in days[o["idx"]]])
+            if new.any():
+                yn = y[o["idx"]][new]
+                ok = np.all(np.isfinite(o["qb"][new]), axis=1)
+                if ok.any():
+                    since[str(h)] = {"n": int(ok.sum()), "pinball_model": float(fe.pinball_rows(yn[ok], o["qm"][new][ok]).mean()),
+                                     "pinball_baseline": float(fe.pinball_rows(yn[ok], o["qb"][new][ok]).mean())}
         cv[str(h)] = {
-            "pinball": {str(q): (float(np.mean(v)) if v else None) for q, v in losses.items()},
-            "coverage_10_90": fe.coverage_10_90(y[oos[h]["idx"]], qm_all) if h in oos else None,
+            "pinball": {str(q): (float(np.mean(v)) if v else None) for q, v in oos[h]["losses"].items()} if h in oos else {},
+            "coverage_10_90": fe.coverage_10_90(y[oos[h]["idx"]], oos[h]["qm"]) if h in oos else None,
             "n_test": int(oos[h]["idx"].size) if h in oos else 0,
         }
         for q in QUANTILES:
@@ -445,6 +483,10 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
 
     promotion = fe.promotion_decision(verdicts)
     promoted = bool(promotion["promoted"])
+    # Sessions after the look can only take a pass away, never give one.
+    if promoted and any(v["pinball_model"] > v["pinball_baseline"] for v in since.values()):
+        promoted = False
+        promotion["since_look"] = f"passed on its first {look['sessions']} sessions, but worse than the baseline on the ones after"
 
     # ── Incumbent: re-score on the newest out-of-sample days, keep the winner ──
     incumbent_report: Optional[Dict[str, Any]] = None
@@ -493,9 +535,9 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
                     if not cand < incl:
                         promoted = False
                         promotion["kept_incumbent"] = f"incumbent v{v_inc} has lower pinball on the newest out-of-sample days ({incl:.6g} <= {cand:.6g})"
-    if not judged:
+    if promoted and _demoted_at_look(out_dir, look["sessions"]):
         promoted = False
-        promotion["between_looks"] = f"{gate['qualifying_days']} sessions: not judged again until the sessions have doubled"
+        promotion["demoted_since_look"] = f"a model promoted at this look ({look['sessions']} sessions) was demoted: nothing more is promoted before the next"
     promotion["promoted"] = promoted
 
     versions = []
@@ -514,7 +556,7 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
         "status": "TRAINED" if promoted else "NOT_PROMOTED",
         "promoted": promoted,
         "promotion": promotion,
-        "look": {"judged": judged, "p_needed": luck},
+        "look": {**look, "since": since},
         "incumbent": incumbent_report,
         "version": version,
         "trained_at": int(time.time()),
@@ -529,7 +571,7 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
         "dropped_features": dropped,
         "training_medians": {f: (float(lab[f].median()) if lab[f].notna().any() else None) for f in active},
         "cv": cv,
-        "cv_scheme": f"walk-forward on whole ET days, {len(folds)} folds, embargo {EMBARGO_DAYS} day(s); features, model, periodicity and baseline quantiles fitted per fold on training days only",
+        "cv_scheme": f"walk-forward on whole ET days, {n_folds} folds, embargo {EMBARGO_DAYS} day(s); features, model, periodicity and baseline quantiles fitted per fold on training days only",
         "horizons": HORIZONS,
         "quantiles": QUANTILES,
         "label": "SPX simple return over [t, t+h] from Schwab 1-minute bar closes, same session",

@@ -10,7 +10,7 @@ export interface ForecastView {
   state: "none" | "waiting" | "refused" | "passed";
   /** SPX sessions recorded with a morning read and a settled close, and how many a model needs. */
   recorded: number; needed: number;
-  /** Of those, the ones whose price could not be checked: no minute bar is stored around the quote. And the ones left out because it did not match. */
+  /** Of those, the ones whose price could not be checked: a minute bar around the quote is missing. And the ones left out because it did not match. */
   unchecked: number; mismatched: number;
   name: string | null; inputs: string[];
   /** Today's lines; null in every state but "passed". */
@@ -33,7 +33,7 @@ export function forecastFace(v: ForecastView | null): string {
 export function forecastDetails(v: ForecastView | null): string[] {
   if (!v) return [];
   const rule = `A model is drawn only if, on sessions it never saw, it beats both the option-priced range and no change by more than luck. The sessions are split by time: the first 40 to learn from, at least 20 later ones to judge it. A model that sees later prices is refused.`;
-  const have = `${v.recorded} of about ${v.needed} sessions are recorded (an SPX morning read and its settled close).${v.unchecked ? ` The saved price was not checked on ${v.unchecked}: no minute bar is stored around the quote.` : ""}${v.mismatched ? ` ${v.mismatched} left out: the saved price was outside the minute bars around its quote time.` : ""}`;
+  const have = `${v.recorded} of about ${v.needed} sessions are recorded (an SPX morning read and its settled close).${v.unchecked ? ` The saved price was not checked on ${v.unchecked}: a minute bar around the quote is missing.` : ""}${v.mismatched ? ` ${v.mismatched} left out: the saved price was outside the minute bars around its quote time.` : ""}`;
   if (v.state === "none") return [`Forecast: no model is set up for this card's forecast (the SPX close, from the morning's read). The ML lab is a separate service, and nothing here describes it. A model needs about ${v.needed} recorded sessions first. ${have} No path is drawn, and none is estimated in its place. The priced paths on this tab are option prices, not a model.`, rule];
   return [
     `Forecast model: ${v.name}. Its inputs: ${v.inputs.join(", ") || "not stated"}. ${have}`,

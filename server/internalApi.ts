@@ -77,6 +77,10 @@ export function internalRoute<H extends Handler>(path: InternalRoutePath, handle
   return handler;
 }
 
+/** Set on the request of an in-process call. A symbol: nothing sent over HTTP can carry it. */
+const IN_PROCESS = Symbol("in-process call");
+export const isInProcessCall = (req: unknown): boolean => (req as { [IN_PROCESS]?: boolean } | null)?.[IN_PROCESS] === true;
+
 export function isInternalRoute(pathWithQuery: string): boolean {
   const p = splitPath(pathWithQuery).path;
   return (INTERNAL_ROUTES as readonly string[]).includes(p);
@@ -167,6 +171,7 @@ export function callInternal<T = any>(pathWithQuery: string, opts: InternalCallO
       end() { res.headersSent = true; finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, body: null }); return res; },
     };
     const req = {
+      [IN_PROCESS]: true,
       method: (opts.method ?? "GET").toUpperCase(),
       path,
       url: pathWithQuery,

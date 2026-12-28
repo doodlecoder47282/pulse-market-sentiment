@@ -296,10 +296,10 @@ class PromotionGate(unittest.TestCase):
         r_same = tq.train_quantile_overlay(db1, make_regressor=_hgb, models_dir=out)
         self.assertFalse(r_same["promoted"])
         self.assertIn("kept_incumbent", r_same["promotion"])
-        # It was also between looks: judged once at 61 sessions, and not again before 120.
+        # The same look gives the same verdict, whatever is in the folder.
         meta_same = json.loads((out / f"quantile_overlay_v{r_same['version']}_meta.json").read_text())
-        self.assertEqual(meta_same["look"], {"judged": False, "p_needed": fe.DM_ALPHA / 4})
-        self.assertIn("between_looks", r_same["promotion"])
+        self.assertEqual((meta_same["look"]["number"], meta_same["look"]["sessions"], meta_same["look"]["p_needed"]), (1, 60, fe.DM_ALPHA / 2))
+        self.assertEqual(r_same["promotion"]["per_horizon"], r1["promotion"]["per_horizon"])
         self.assertEqual(self._registry(out).promoted_meta("quantile_overlay")["version"], r1["version"])
         inv = lambda d: sig(d) if d < 61 else sig(d + 1)
         db2 = self.tmp / "b.db"
@@ -314,6 +314,12 @@ class PromotionGate(unittest.TestCase):
         self.assertEqual(m1["status"], "DEMOTED")
         self.assertFalse(r2["promoted"])  # the candidate cannot learn an inverted relationship either
         self.assertIsNone(self._registry(out).promoted_meta("quantile_overlay"))
+        # The first 60 sessions still pass, and the later ones take the pass away; with the folder wiped too.
+        self.assertTrue(all(v["pass"] for v in r2["promotion"]["per_horizon"].values()))
+        r3 = tq.train_quantile_overlay(db2, make_regressor=_hgb, models_dir=self.tmp / "wiped")
+        self.assertFalse(r3["promoted"])
+        self.assertIn("since_look", r3["promotion"])
+        self.assertEqual(r3["promotion"]["per_horizon"], r2["promotion"]["per_horizon"])
 
     def _registry(self, out):
         pr.MODELS_DIR = out

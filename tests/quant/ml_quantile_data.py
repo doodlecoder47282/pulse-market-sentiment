@@ -67,10 +67,12 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(np.isnan(df.loc[t + 5 * 60_000 + 20_000, "ret_5"]))
         self.assertAlmostEqual(df.loc[t + 5 * 60_000, "ret_5"], 139 / 134 - 1, places=12)
 
-    def test_a_model_is_judged_only_when_the_sessions_double_and_luck_is_halved(self):
-        self.assertEqual([tq.look_due(n, k)[0] for n, k in [(59, 0), (60, 0), (61, 1), (119, 1), (120, 1), (239, 2), (240, 2)]], [False, True, False, False, True, False, True])
-        spent = [tq.look_due(10**9, k)[1] for k in range(30)]
-        self.assertEqual(spent[0], 0.025)
+    def test_the_look_comes_from_the_session_count_alone(self):
+        self.assertIsNone(tq.look_of(59))
+        self.assertEqual([(tq.look_of(n)["number"], tq.look_of(n)["sessions"]) for n in (60, 119, 120, 150, 155, 239, 240)],
+                         [(1, 60), (1, 60), (2, 120), (2, 120), (2, 120), (2, 120), (3, 240)])
+        spent = [tq.look_of(60 * 2 ** k)["p_needed"] for k in range(30)]
+        self.assertEqual(spent[:2], [0.025, 0.0125])
         self.assertLess(sum(spent), 0.05)
 
     def test_gate_counts_days_not_rows(self):
