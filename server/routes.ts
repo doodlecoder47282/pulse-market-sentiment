@@ -4964,7 +4964,6 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   app.post("/api/odte/manual-tick", async (_req, res) => {
     try {
       const { diagnoseOdte } = await import("./odteAlertEngine");
-      const { persistOdteAuditOnReject } = await import("./odteAuditDb");
       // In-process route calls (internalApi.ts); Response-shaped so the
       // status checks below are unchanged.
       const [modelsResp, odteResp] = await Promise.all([
@@ -5013,9 +5012,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       // readOnly: a manual HTTP tick must not push into the engine's spotHistory /
       // detectionHistory (it skewed the chop regime and transition detectors).
       const diag = await diagnoseOdte(args, { readOnly: true });
-      for (const { alert, reason } of diag.rejected) {
-        persistOdteAuditOnReject(alert, reason);
-      }
+      // Nothing is saved: the scheduler keeps its own rejects each minute, and those rows are graded. A tick by hand
+      // added a second copy of each one.
       res.json({
         spot, expiry: odte.expiry, levelsCount: args.levels.length, contractsCount: args.contracts.length,
         fireableCount: diag.fireable.length,
@@ -6682,6 +6680,11 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (!date || typeof close !== "number") {
         return res.status(400).json({ ok: false, note: "need {date, close}" });
       }
+      // The result is a graded row: a session that has not closed has no close to grade on.
+      const closedAt = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? sessionCloseMs(String(date)) : null;
+      if (closedAt == null || Date.now() < closedAt || !(close > 0)) {
+        return res.status(400).json({ ok: false, note: "that session has not closed, or the date or close is not valid; nothing was saved" });
+      }
       const r = settleDay(String(date), Number(close));
       res.json(r ?? { ok: false, note: "no prediction recorded for that date" });
     } catch (e: any) {
@@ -6690,24 +6693,22 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   });
 
   // ─── ML quantile projection (ML Lab) ───────────────────────────────────
-  // Live inputs for the feature builder (feature schema v2, R2-F item 1),
-  // all from Schwab and all on $SPX: spot and VIX quotes (stale quotes are
+  // Live inputs for the feature builder (feature schema v3, R2-F item 1),
+  // all from Schwab and all on $SPX: the VIX quote (a stale quote is
   // missing, not used) and the $SPX option chain the dealer levels are
   // computed from (mlFeatureMath.dealerLevelsFromChain). The Signals snapshot
   // gamma is NOT used: it was the CBOE SPY chain in SPY points, measured
   // against SPX spot. Chain cached 60 s; the feature dict is cached 30 s.
   let mlChainCache: { at: number; chain: any; reason: string | null } | null = null;
   const resolveMlFeatureInputs = async () => {
-    let spxNow: number | null = null;
     let vix: number | null = null;
     let vixPrev: number | null = null;
+    let vixAtMs: number | null = null;
     try {
-      const qs = await schwabGetQuotes(["$SPX", "$VIX"]);
-      const spx = qs.find((q) => q.symbol === "$SPX");
+      const qs = await schwabGetQuotes(["$VIX"]);
       const vq = qs.find((q) => q.symbol === "$VIX");
       // Only quotes known to be fresh: stale null (no quote time, age unknown) is missing too.
-      if (spx && spx.stale === false && spx.last != null && spx.last > 0) spxNow = spx.last;
-      if (vq && vq.stale === false && vq.last != null && vq.last > 0) { vix = vq.last; vixPrev = vq.prevClose ?? null; }
+      if (vq && vq.stale === false && vq.last != null && vq.last > 0) { vix = vq.last; vixPrev = vq.prevClose ?? null; vixAtMs = Date.now(); }
     } catch { /* missing, not zero */ }
     if (!mlChainCache || Date.now() - mlChainCache.at > 60_000) {
       const at = Date.now();
@@ -6722,7 +6723,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       }
     }
     return {
-      spxNow, spotUnderlying: "$SPX", vix, vixPrev,
+      spotUnderlying: "$SPX", vix, vixPrev, vixAtMs,
       spxChain: mlChainCache.chain, chainFetchedAtMs: mlChainCache.at, chainReason: mlChainCache.reason,
     };
   };

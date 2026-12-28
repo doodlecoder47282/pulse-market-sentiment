@@ -1,5 +1,5 @@
 // R2-F: ML forecaster (Sector 9) known-answer tests.
-// Feature schema v2 (same-index dealer levels, unit guard, NaN for missing),
+// Feature schema v3 (same-index dealer levels, unit guard, NaN for missing),
 // the baseline volatility cone (TS/Python parity on hand-computed values), the
 // served-band decision (promotion gate, morning-model gate, labels), the fix
 // round (session-filtered bars, cached/stale chains, periodicity cone, live
@@ -133,7 +133,7 @@ const dealerSpx: DealerLevels = {
 test("feature dict v2: same-index distances, gamma sign at spot, NaN for missing (never 0)", () => {
   const r = computeMlFeatures({ nowMs: NOW, bars: bars(13), spot: 6712, spotUnderlying: "$SPX", vix: 18, vixPrev: 20, dealer: dealerSpx });
   assert.equal(r.schemaVersion, ML_FEATURE_SCHEMA_VERSION);
-  assert.equal(ML_FEATURE_SCHEMA_VERSION, 2);
+  assert.equal(ML_FEATURE_SCHEMA_VERSION, 3);
   // ATR over the last 7 bars: every true range = max(h - l = 2, |h - prev c| = 2, |l - prev c| = 0) = 2.
   assert.equal(r.features.atr_5m, 2);
   // (6750 - 6712) / 2 = 19 ATR; (6650 - 6712) / 2 = -31 ATR.

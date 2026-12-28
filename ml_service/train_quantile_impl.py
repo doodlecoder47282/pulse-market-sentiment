@@ -34,11 +34,27 @@ quantile are stored in the meta.
 
 Feature schema (R2-F item 1): only ml_feature_log rows with schema_version ==
 FEATURE_SCHEMA_VERSION are used. Schema-1 rows (logged before the column
-existed) measured CBOE SPY-point dealer levels against SPX spot and are never
-trained on. Missing cells (JSON null / listed in missing_json) stay NaN, and
+existed) measured CBOE SPY-point dealer levels against SPX spot; schema-2 rows
+took prices from the minute still forming and were stamped before their inputs
+were read, so they held part of their own label. Neither is ever trained on.
+A schema-3 row's ts is the end of the finished minute its prices come from, and
+its label starts at that same minute's close (no older bar stands in). Missing cells (JSON null / listed in missing_json) stay NaN, and
 the meta records missing_policy = "native_nan" so the predictor passes NaN at
 serve time exactly as in training (LightGBM docs, Missing Value Handle:
 https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html).
+
+Repeated retrains (December 28, 2026): the weekly retrain ran the same test
+again each time, so a useless model would pass by luck sooner or later. A model
+may now be promoted only at a look: the first at MIN_REAL_DAYS sessions, each
+later one after the sessions have doubled, with the chance allowed for luck
+halved each time (look_due). These are the rules of the Models tab's own
+forecast test (server/forecastTrial.ts), applied here rather than a second set.
+A retrain between looks still writes its audit file and still re-scores, and
+can demote, the model being served.
+Not covered: that test also asks a model to beat the option-priced range. The
+rows logged here hold no option-priced range for 5 to 60 minutes, only VIX, so
+this gate cannot. Its baseline is a cone centred on no change. A model from
+this service must pass server/forecastTrial.ts too before the Models card draws it.
 
 Promotion gate (R2-F item 3, forecast_eval.py): the same walk-forward folds
 score the model against the baseline volatility cone; the model file is
@@ -70,7 +86,7 @@ if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data.db"
-FEATURE_SCHEMA_VERSION = 2
+FEATURE_SCHEMA_VERSION = 3
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 MODELS_DIR.mkdir(exist_ok=True)
 
@@ -158,7 +174,8 @@ def build_frame(conn: sqlite3.Connection, schema_version: int = FEATURE_SCHEMA_V
     t = df["ts"].to_numpy(dtype=np.int64)
     bo = bars["t"].to_numpy(dtype=np.int64)
     bc = bars["close"].to_numpy(dtype=float)
-    p0 = price_at(bo, bc, t)
+    # The label starts at the very minute the features are from: no older bar stands in for it.
+    p0 = price_at(bo, bc, t, max_stale_ms=0)
     day0 = _et_day(t)
     for h in HORIZONS:
         th = t + h * 60_000
@@ -283,6 +300,24 @@ def _promoted_incumbent(out_dir: Path) -> Optional[Tuple[int, Dict[str, Any]]]:
     return best
 
 
+def look_due(n_days: int, earlier_looks: int) -> Tuple[bool, float]:
+    """(whether a model may be judged now, the p-value it must beat): 60, 120, 240, ... sessions; luck halved at each."""
+    k = max(0, int(earlier_looks))
+    return n_days >= MIN_REAL_DAYS * 2 ** k, fe.DM_ALPHA / 2 ** (k + 1)
+
+
+def _earlier_looks(out_dir: Path) -> int:
+    n = 0
+    for p in out_dir.glob("quantile_overlay_v*_meta.json"):
+        try:
+            m = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if m.get("feature_schema_version") == FEATURE_SCHEMA_VERSION and (m.get("look") or {}).get("judged") is True:
+            n += 1
+    return n
+
+
 def demote_version(name: str, version: int, reason: str, models_dir: Optional[Path] = None) -> bool:
     """Marks a model version not promoted (status DEMOTED) with the reason; the predictor stops serving it."""
     out_dir = Path(models_dir) if models_dir else MODELS_DIR
@@ -310,7 +345,7 @@ def _qmatrix(models: Dict[Tuple[int, float], Any], h: int, X: np.ndarray) -> Opt
 
 def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, models_dir: Optional[Path] = None) -> Dict[str, Any]:
     """
-    Train on real logged data only (schema-v2 feature rows). Writes nothing
+    Train on real logged data only (schema-v3 feature rows). Writes nothing
     below the sufficiency gate. `make_regressor(alpha)` builds one quantile
     regressor (default LightGBM; tests inject another NaN-native learner).
 
@@ -338,7 +373,7 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
     if not gate["sufficient"]:
         logger.info("real-data gate not met: %s", gate)
         return {"status": "INSUFFICIENT_REAL_DATA", "gate": gate,
-                "note": "no synthetic fallback: the model is trained only on logged live features (schema v2) and real SPX minute bars"}
+                "note": "no synthetic fallback: the model is trained only on logged live features (schema v3) and real SPX minute bars"}
 
     factory = make_regressor or _lgbm_factory
     import joblib
@@ -361,6 +396,8 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
     X_all = lab[active].to_numpy(dtype=np.float32)  # NaN kept: LightGBM routes missing values natively
     prof_all = fe.periodicity_profile(bars["t"], bars["open"], bars["close"])
     f_all = prof_all["f"] if prof_all else None
+
+    judged, luck = look_due(gate["qualifying_days"], _earlier_looks(out_dir))
 
     models: Dict[Tuple[int, float], Any] = {}
     cv: Dict[str, Any] = {}
@@ -388,7 +425,7 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
         if idx_l:
             idx = np.concatenate(idx_l)
             oos[h] = {"idx": idx, "qm": np.vstack(qm_l), "qb": np.vstack(qb_l)}
-            verdicts[str(h)] = fe.horizon_verdict(y[idx], oos[h]["qm"], oos[h]["qb"], days[idx])
+            verdicts[str(h)] = fe.horizon_verdict(y[idx], oos[h]["qm"], oos[h]["qb"], days[idx], alpha=luck)
         else:
             verdicts[str(h)] = {"pass": False, "reasons": ["no walk-forward folds"]}
         qm_all = oos.get(h, {}).get("qm")
@@ -456,6 +493,9 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
                     if not cand < incl:
                         promoted = False
                         promotion["kept_incumbent"] = f"incumbent v{v_inc} has lower pinball on the newest out-of-sample days ({incl:.6g} <= {cand:.6g})"
+    if not judged:
+        promoted = False
+        promotion["between_looks"] = f"{gate['qualifying_days']} sessions: not judged again until the sessions have doubled"
     promotion["promoted"] = promoted
 
     versions = []
@@ -474,6 +514,7 @@ def train_quantile_overlay(db_path: Optional[Path] = None, make_regressor=None, 
         "status": "TRAINED" if promoted else "NOT_PROMOTED",
         "promoted": promoted,
         "promotion": promotion,
+        "look": {"judged": judged, "p_needed": luck},
         "incumbent": incumbent_report,
         "version": version,
         "trained_at": int(time.time()),

@@ -89,7 +89,7 @@ export type PredictionRow = {
   probSource?: string | null;
 };
 
-// Record a prediction. Called from postBatcaveDailyCard right before it sends.
+// Record a prediction. Called from postBatcaveDailyCard once the card is posted, never for a preview.
 export function recordPrediction(p: PredictionRow): void {
   try {
     sqlite

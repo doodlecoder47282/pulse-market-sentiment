@@ -27,10 +27,10 @@ def _db_with(bars, feats):
     os.close(fd)
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE spx_minute_bars (t INTEGER PRIMARY KEY, open REAL, high REAL, low REAL, close REAL, volume REAL, source TEXT)")
-    # schema_version 2 = current feature schema (R2-F); v1 rows are never trained on (ml_r2_checks.py).
+    # schema_version 3 = current feature schema; v1 and v2 rows are never trained on (ml_r2_checks.py).
     conn.execute("CREATE TABLE ml_feature_log (ts INTEGER PRIMARY KEY, spot REAL, features_json TEXT, missing_json TEXT, live_chain INTEGER, schema_version INTEGER, reasons_json TEXT)")
     conn.executemany("INSERT INTO spx_minute_bars VALUES (?,?,?,?,?,NULL,'test')", [(t, c, c, c, c) for t, c in bars])
-    conn.executemany("INSERT INTO ml_feature_log VALUES (?,?,?,?,1,2,'{}')", feats)
+    conn.executemany("INSERT INTO ml_feature_log VALUES (?,?,?,?,1,3,'{}')", feats)
     conn.commit()
     return conn, path
 
@@ -51,6 +51,27 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(np.isnan(df.loc[0, "ret_60"]))
         self.assertTrue(np.isnan(df.loc[0, "dist_to_callwall_atr"]))
         self.assertEqual(df.loc[0, "dist_to_putwall_atr"], 1.0)
+
+    def test_label_starts_at_the_row_s_own_minute_and_older_schemas_are_not_read(self):
+        # The bar ending at t is missing: the bar before it is not used in its place.
+        bars = [(OPEN_MS + i * 60_000, 100.0 + i) for i in range(70) if i != 29]
+        t = OPEN_MS + 30 * 60_000
+        f = json.dumps({n: 1.0 for n in tq.FEATURE_NAMES})
+        # A row stamped inside a minute has no bar that ends at its time either.
+        conn, path = _db_with(bars, [(t, 1.0, f, "[]"), (t + 5 * 60_000 + 20_000, 1.0, f, "[]"), (t + 5 * 60_000, 1.0, f, "[]")])
+        df = tq.build_frame(conn).set_index("ts")
+        conn.execute("UPDATE ml_feature_log SET schema_version = 2")
+        self.assertTrue(tq.build_frame(conn).empty)
+        conn.close(); os.unlink(path)
+        self.assertTrue(np.isnan(df.loc[t, "ret_5"]))
+        self.assertTrue(np.isnan(df.loc[t + 5 * 60_000 + 20_000, "ret_5"]))
+        self.assertAlmostEqual(df.loc[t + 5 * 60_000, "ret_5"], 139 / 134 - 1, places=12)
+
+    def test_a_model_is_judged_only_when_the_sessions_double_and_luck_is_halved(self):
+        self.assertEqual([tq.look_due(n, k)[0] for n, k in [(59, 0), (60, 0), (61, 1), (119, 1), (120, 1), (239, 2), (240, 2)]], [False, True, False, False, True, False, True])
+        spent = [tq.look_due(10**9, k)[1] for k in range(30)]
+        self.assertEqual(spent[0], 0.025)
+        self.assertLess(sum(spent), 0.05)
 
     def test_gate_counts_days_not_rows(self):
         df_rows = []
