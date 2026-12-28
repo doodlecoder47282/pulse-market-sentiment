@@ -1909,7 +1909,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             const cw = g?.callWall?.value ?? null, pw = g?.putWall?.value ?? null, gf = g?.gammaFlip?.value ?? null;
             // One turning point, passed once (a second key drew one price under two names).
             gammaWalls = { callWall: cw, putWall: pw, gammaFlip: gf, zeroGamma: null };
-            gammaWallsState = gammaWallsAtMs != null ? "ok" : "not_read";
+            gammaWallsState = gammaWallsAtMs == null ? "not_read" : chainStale ? "stale" : "ok";
             if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsState = "not_read"; gammaWallsReason = `the SPY option snapshot holds no ${levelCalcWord("call-side-above")}, ${levelCalcWord("put-side-below")} or ${levelCalcWord("net-zero")} right now`; }
           } else gammaWallsReason = "the SPY option levels could not be read";
         } catch { gammaWalls = null; gammaWallsState = "not_read"; gammaWallsReason = "the SPY option levels could not be read"; }
