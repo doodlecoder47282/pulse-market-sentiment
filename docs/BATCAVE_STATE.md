@@ -4144,3 +4144,12 @@ Objective: what #382 left on the Models tab (R-M2, R-M3, R-M5, R-M6, R-M7), and 
 - Known risks: nothing here was read on live Schwab data (the site is down). The sample market has no VIX options. VIX asks
   for 40 strikes on the strength of a worked example; very wide VIX quotes still leave expiries "not read".
 - Next step: read the CI run of PR #394's last push; if green, the owner decides on the merge.
+
+2026-12-28: Crypto with nothing to type (feat/crypto-no-typing; Build K, K1 K3 K4 K5; not merged). Each listed coin's
+face is five lines from the rule book (entry, first, trim, exit, record with n), at most 40 words in every state
+(`shared/cryptoSteps.ts`); each cut coin says why in one line and the Pass heading counts the cuts by reason. All 13
+typed boxes are kept behind taps; the size comes from the pool. No threshold, verdict, score or grade changed. The
+exit arithmetic was checked by hand on three coins. Intake proposals and the source review: docs/CRYPTO_DESK.md 10
+to 12. Sample data only: the site was down. After the review: the exit's move to the entry after the first trim is on
+the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
+plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).

@@ -127,7 +127,7 @@ import { classifyRouteError, isUpstreamUnavailable, UpstreamUnavailableError } f
 import { waitFor } from "@shared/waitFor";
 import { runBackfill, getBacktestSummary } from "./backtest";
 import { deriveTargets, deriveBothSides, type CandidateLevel } from "./targetDerivation";
-import { startCryptoEngines, getCryptoFeed, getCryptoHealth, getCryptoSignals, getCryptoReplay, runCryptoAutopsy } from "./cryptoEngine";
+import { startCryptoEngines, getCryptoFeed, getCryptoHealth, getCryptoSignals, getCryptoReplay, runCryptoAutopsy, readTapeForOpen } from "./cryptoEngine";
 import { startCommunityEngine, getCommunityWatch, addCommunityToken, removeCommunityToken } from "./cryptoCommunity";
 import { startSetupEngine, getSetupLog } from "./setupEngine";
 import { scanTicker, validScanSymbol } from "./tickerScan";
@@ -5394,6 +5394,11 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   app.get("/api/crypto/feed", (_req, res) => {
     try { res.json(getCryptoFeed()); }
     catch (e: any) { res.status(500).json({ error: "crypto_feed_failed", message: e?.message ?? String(e) }); }
+  });
+  // One coin's 1-minute tape, read because a person opened it; inside GeckoTerminal's allowance (shared/geckoBudget.ts).
+  app.get("/api/crypto/candles/:pair", async (req, res) => {
+    try { res.json(await readTapeForOpen(String(req.params.pair))); }
+    catch (e: any) { res.status(500).json({ error: "crypto_candles_failed", message: e?.message ?? String(e) }); }
   });
   app.get("/api/crypto/health", (_req, res) => {
     try { res.json(getCryptoHealth()); }

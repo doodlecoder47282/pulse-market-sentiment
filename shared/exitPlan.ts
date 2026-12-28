@@ -36,6 +36,12 @@ export interface PlanLevel {
 const fin = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const usdShort = (n: number) => n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}K` : `$${n.toFixed(0)}`;
 
+/** The market cap a plan counts from: the cap now, or the entry ceiling when the coin is above it. The card, its plan and the copied prompt all use this one. */
+export function planEntryCap(c: { marketCap: number | null; fdv?: number | null }, rules: Rules = CRYPTO_RULES): number | null {
+  const cap = capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null }).cap;
+  return cap != null && cap > 0 ? Math.min(cap, rules.universe.enterMcapMaxUsd) : null;
+}
+
 /** The plan's levels for an entry at `entryMcap` (ordered by multiple). */
 export function planLevels(entryMcap: number | null, rules: Rules = CRYPTO_RULES): PlanLevel[] {
   const e = fin(entryMcap);
@@ -259,7 +265,8 @@ export function buildTradePrompt(c: PromptCoin, sizeText: string, rules: Rules =
   // prompt used to print "market cap unread" and drop every cap level on an FDV-only coin.
   const cap = capOf({ marketCap: c.marketCap, fdv: c.fdv ?? null });
   const capLabel = cap.basis === "fdv" ? "market cap (FDV basis; no market cap reported)" : "market cap";
-  const levels = planLevels(cap.cap, rules).map((l) => `- ${l.text}`).join("\n");
+  const entryCap = planEntryCap(c, rules);
+  const levels = planLevels(entryCap, rules).map((l) => `- ${l.text}`).join("\n");
   const yn = (b: boolean | null) => (b == null ? "unread" : b ? "ACTIVE" : "revoked");
   return [
     `Act as an experienced Solana meme-coin trader. Review this coin with me using ONLY the data below plus anything you can verify live. Tell me plainly: take it, wait, or skip, and why. If you would trade it, walk me through the entry, where you would trim, where you would get out, and what would make you leave early.`,
@@ -284,7 +291,7 @@ export function buildTradePrompt(c: PromptCoin, sizeText: string, rules: Rules =
     ``,
     `DESK READ (fixed rules, version ${CRYPTO_RULES_VERSION}): ${c.verdict ?? "unscored"}${c.score != null ? `, score ${Math.round(c.score)}/100` : ""}. ${c.verdictReasons.slice(0, 4).join(" · ")}`,
     ``,
-    `RULE-BOOK EXIT PLAN (from entry at the current cap):`,
+    `RULE-BOOK EXIT PLAN (from entry at ${entryCap != null && cap.cap != null && cap.cap > entryCap ? `the ${usdShort(entryCap)} entry ceiling; the coin is above it now` : "the current cap"}):`,
     levels,
     `Size: ${sizeText}`,
     ``,

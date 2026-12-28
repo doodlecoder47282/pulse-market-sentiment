@@ -108,13 +108,12 @@ test("back-fill SQL: the pair's FIRST ENTER/WATCH row gets the tape once, later 
   db.close();
 });
 
-test("wiring: candles engine reads ENTER/WATCH pairs within budget, gates on the attempt, backs off on 429, records with the signal, moves no verdict", () => {
+test("wiring: candles are read for an opened coin or an owed signal row, gated on the last try, recorded with the signal, and move no verdict", () => {
   const e = readFileSync(new URL("../../server/cryptoEngine.ts", import.meta.url), "utf8");
-  assert.match(e, /const CANDLE_BATCH = 8;\s*const CANDLE_REFRESH_MS = 5 \* 60_000;/);
-  assert.match(e, /\.filter\(\(c\) => c\.chain === "solana" && \(c\.verdict === "ENTER" \|\| c\.verdict === "WATCH"\)\)/);
-  assert.match(e, /\.filter\(\(c\) => c\.candlesAttemptAt == null \|\| now - c\.candlesAttemptAt > CANDLE_REFRESH_MS\)/, "a failing pair does not hold a slot every tick");
-  assert.match(e, /c\.candlesAttemptAt = Date\.now\(\);\s*try \{/);
-  assert.match(e, /if \(\/\^429\\b\/\.test\(msg\)\) break;/, "rate-limited: the rest of the tick is skipped");
+  assert.doesNotMatch(e, /CANDLE_BATCH/, "no batch over every listed coin");
+  assert.match(e, /async function candlesTick\(\): Promise<void> \{\s*for \(const c of tapesDue\(Date\.now\(\)\)\)/);
+  assert.match(e, /if \(c\.candlesAttemptAt != null && Date\.now\(\) - c\.candlesAttemptAt < CANDLE_REFRESH_MS\) return asIs\(tapeOf\(c\)\);/);
+  assert.match(e, /if \(e instanceof GeckoNotRead\) throw e;\s*c\.candlesAttemptAt = Date\.now\(\);/, "a refusal by the allowance is not a failed try");
   assert.match(e, /ohlcv\/minute\?aggregate=1&limit=\$\{CANDLE_LIMIT\}&currency=usd/);
   assert.match(e, /candles: c\.candlesReadAt == null \? null : candleFeatures\(c\.candles, Date\.now\(\), \{ readAt: c\.candlesReadAt, error: c\.candlesError \}\),/, "recorded on the signal row with its read time and any failure");
   assert.match(e, /if \(!c\.candlesBackfilled\) \{\s*const feats = candleFeatures\(c\.candles, c\.candlesReadAt, \{ readAt: c\.candlesReadAt \}\);\s*if \(feats\.state === "ok" \|\| feats\.state === "stale"\) \{ backfillFirstSignalCandles\(c, feats\); c\.candlesBackfilled = true; \}/, "back-fill waits for a readable tape and happens once");
@@ -127,5 +126,6 @@ test("wiring: candles engine reads ENTER/WATCH pairs within budget, gates on the
   assert.doesNotMatch(rules, /candle/i, "the rule book has no candle threshold (none has earned one)");
   const panel = readFileSync(new URL("../../client/src/components/CryptoPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /high = highest high in the candles read, dip = first local low after it, reclaim = latest close against that high; a candle is a traded minute; recorded with the signal, no rule reads it yet/);
-  assert.match(panel, /c\.structure\.candles\.state === "stale" \? "text-amber-300\/90"/);
+  assert.match(panel, /enabled: isOpen && more && listed, staleTime: 5 \* 60_000, refetchInterval: false/, "read when a person opens it, never on a timer");
+  assert.match(panel, /tape\?\.state === "stale" \|\| tape\?\.state === "unavailable" \|\| tapeQ\.isError \? "text-amber-300\/90"/);
 });

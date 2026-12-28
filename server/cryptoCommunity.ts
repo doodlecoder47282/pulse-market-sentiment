@@ -27,6 +27,7 @@ import {
   type CommunityEntry, type CommunityWatch,
 } from "./cryptoCommunityCore";
 import { readTokenFacts } from "./solanaToken";
+import { geckoJson, GeckoNotRead } from "./geckoTerminal";
 export type { CommunityEntry, CommunityWatch, QuoteState, HistoryState, OnChainState } from "./cryptoCommunityCore";
 
 // ─── Config ─────────────────────────────────────────────────────────────
@@ -34,14 +35,12 @@ export type { CommunityEntry, CommunityWatch, QuoteState, HistoryState, OnChainS
 const MAX_TOKENS = 24;
 const QUOTE_REFRESH_MS = 5 * 60_000;
 const HISTORY_REFRESH_MS = 6 * 3600_000;
-const HISTORY_PER_TICK = 4;            // GeckoTerminal budget: 30 rpm shared with the scanner
-const HISTORY_SPACING_MS = 2_500;
+const VIEWED_MS = 2 * 60_000;          // daily closes are read only while the card is open (it asks once a minute)
 const HISTORY_BARS = 120;              // 90-day window plus slack for missing days
 const ONCHAIN_REFRESH_MS = 6 * 3600_000; // authorities and holders move slowly on settled tokens
 const ONCHAIN_RETRY_MS = 30 * 60_000;    // after a failed read
 const TICK_MS = 60_000;
 const DS_BASE = "https://api.dexscreener.com";
-const GT_BASE = "https://api.geckoterminal.com/api/v2";
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 // ─── Storage ────────────────────────────────────────────────────────────
@@ -58,6 +57,7 @@ const entries = new Map<string, CommunityEntry>();
 let started = false;
 let timer: NodeJS.Timeout | null = null;
 let lastQuoteRun = 0;
+let lastViewedAt = 0;
 
 function loadFromDb(): void {
   const rows = sqlite.prepare("SELECT token_address, label, added_at FROM crypto_watchlist ORDER BY added_at ASC").all() as Array<{ token_address: string; label: string | null; added_at: number }>;
@@ -106,22 +106,22 @@ async function refreshQuotes(now: number): Promise<void> {
 }
 
 async function refreshHistory(now: number): Promise<void> {
+  if (now - lastViewedAt > VIEWED_MS) return;
   const due = Array.from(entries.values())
     .filter((e) => e.pairAddress && e.quoteState === "ok" && (e.historyAt == null || now - e.historyAt > HISTORY_REFRESH_MS))
-    .sort((a, b) => (a.historyAt ?? 0) - (b.historyAt ?? 0))
-    .slice(0, HISTORY_PER_TICK);
-  for (let i = 0; i < due.length; i++) {
-    const e = due[i];
+    .sort((a, b) => (a.historyAt ?? 0) - (b.historyAt ?? 0));
+  for (const e of due) {
     try {
-      const payload = await getJson(`${GT_BASE}/networks/solana/pools/${e.pairAddress}/ohlcv/day?aggregate=1&limit=${HISTORY_BARS}&currency=usd`);
+      const payload = await geckoJson(`/networks/solana/pools/${e.pairAddress}/ohlcv/day?aggregate=1&limit=${HISTORY_BARS}&currency=usd`, "history");
       applyHistory(e, parseOhlcv(payload), now);
     } catch (err: any) {
+      // The allowance is spent: every token still due says so and is asked again next minute; what was read before stays.
+      if (err instanceof GeckoNotRead) { for (const x of due.slice(due.indexOf(e))) x.historyError = `not read yet: ${err.reason}`; return; }
       e.historyState = "unavailable";
       e.historyError = `geckoterminal: ${String(err?.message ?? err).slice(0, 100)}`;
       e.historyAt = now; // back off the full interval after a failure
       deriveEntry(e, now);
     }
-    if (i < due.length - 1) await new Promise((r) => setTimeout(r, HISTORY_SPACING_MS));
   }
 }
 
@@ -214,6 +214,9 @@ export function removeCommunityToken(tokenAddress: string): boolean {
 
 export function getCommunityWatch(): CommunityWatch {
   const edition = editionFromEnv();
+  const wasClosed = Date.now() - lastViewedAt > VIEWED_MS;
+  lastViewedAt = Date.now();
+  if (started && wasClosed && edition !== "demo") void tick();
   const list = Array.from(entries.values()).sort((a, b) => (b.liquidityUsd ?? -1) - (a.liquidityUsd ?? -1));
   return {
     entries: list,
