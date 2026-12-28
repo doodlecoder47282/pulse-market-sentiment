@@ -471,12 +471,12 @@ export function buildQuarterlyTrajectory(input: BuildInputs): QuarterlyTrajector
     methodology: sigmaSource === "spx_atm_iv_term"
       ? "13-week cone from the Schwab $SPX ATM implied-vol term structure: total variance w(T) interpolated linearly " +
         "between listed expiries (running max, no calendar arbitrage) to each week's last session close; log price = " +
-        "sqrt(w) x standardised sum of n iid unit-variance Student-t(4) daily shocks. BASE = spot (zero drift); " +
-        "BULL/BEAR = 84.13%/15.87% quantiles; q10/q90 also given. No damping, VRP multiplier or event bump (OPEX/FOMC " +
+        "sqrt(w) x standardised sum of n iid unit-variance Student-t(4) daily shocks. Middle = spot (zero drift); " +
+        "the 84% and 16% marks = 84.13%/15.87% quantiles; q10/q90 also given. No damping, VRP multiplier or event bump (OPEX/FOMC " +
         "are tagged; the option prices carry them). Band coverage untested. The SCENARIO line (not a forecast, not in " +
         "the median) adds hand-set tilts and anchor pulls."
       : "13-week cone FALLBACK: no usable Schwab $SPX chain, so 20-day realized vol, unscaled (w = RV^2 x sessions/252); " +
-        "Student-t(4) daily-shock sum quantiles; BASE = spot; BULL/BEAR = 84.13%/15.87% quantiles. Band coverage untested. " +
+        "Student-t(4) daily-shock sum quantiles; middle = spot; the 84% and 16% marks = 84.13%/15.87% quantiles. Band coverage untested. " +
         "The SCENARIO line (not a forecast) adds hand-set tilts and anchor pulls.",
     sigmaSource,
     ivTerm: sigmaSource === "spx_atm_iv_term" ? ivTerm : undefined,

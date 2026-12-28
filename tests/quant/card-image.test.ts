@@ -128,7 +128,7 @@ test("Copy image sits in the stacks, the Workspace panels and the HMDI-2 cards, 
     assert.ok(!/:has\(|has-\[/.test(s) || !/CardImage|cardImage|imageHandOff/.test(f), `${f}: no :has()`);
   }
   const stack = read("client/src/components/WidgetStack.tsx");
-  assert.ok(stack.includes("<CardImageMenu tab={tab} entries={imageEntries} toolClass={TOOL} />"), "the toolbar's Image list");
+  assert.ok(stack.includes("<CardImageMenu tab={tab} entries={imageEntries} toolClass={TOOL} label={imageLabel} />"), "the toolbar's Image list");
   assert.ok(stack.includes("testId={`widget-image-${id}`}"), "each card's Customize row");
   const ws = read("client/src/workspace/Workspace.tsx");
   assert.ok(ws.includes("testId={`ws-panel-image-${panel.id}`}"), "each Workspace panel's header");

@@ -120,6 +120,8 @@ function sessionDateNY(now = new Date()): string {
 export async function snapshotHorizon(horizon: ModelHorizon, horizonKey: string): Promise<SnapshotRow | null> {
   const mm: MMMatrix | undefined = horizon.mmMatrix;
   if (!mm) return null;
+  // No expected move read: this view gives no forecast now, so none is logged to be graded.
+  if (!horizon.audit?.expectedMove) { console.log(`[mmPredictions] ${horizonKey} not logged: expected move not read (${horizon.audit?.moveNotRead ?? "no reason given"})`); return null; }
   const current = mm.cells.find((c) => c.regime === mm.currentRegime && c.zone === mm.currentZone);
   if (!current) return null;
 

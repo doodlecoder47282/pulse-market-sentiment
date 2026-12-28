@@ -71,7 +71,9 @@ const SAVE_TONE: Record<string, string> = {
 /** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
 export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
 
-export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, wide, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, wide, spacing = "space-y-4 sm:space-y-6", onEditingChange, imageLabel }: {
+  /** The word on the toolbar's image button ("One card" where the tab has a picture of its own). */
+  imageLabel?: string;
   tab: string;
   defaults: string[];
   /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
@@ -270,7 +272,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
           </button>
         )}
-        <CardImageMenu tab={tab} entries={imageEntries} toolClass={TOOL} />
+        <CardImageMenu tab={tab} entries={imageEntries} toolClass={TOOL} label={imageLabel} />
         <button
           type="button"
           onClick={() => { if (!ready) return; setEditing((v) => !v); setAddOpen(false); setBoardFor(null); }}

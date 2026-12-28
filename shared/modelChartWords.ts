@@ -16,7 +16,7 @@ export const chartPrice = (n: number): string => (Math.abs(n) >= 1000 ? Math.rou
 export const chartPoints = (n: number): string => (Math.abs(n) >= 10 ? Math.round(Math.abs(n)).toLocaleString("en-US") : Math.abs(n).toFixed(1));
 
 export type PathKind = "bull" | "base" | "bear";
-export type MoveSource = "0dte-straddle" | "implied-atm" | "vix-scaled" | "fixed-fallback";
+export type MoveSource = "0dte-straddle" | "implied-atm" | "vix-scaled";
 export type MoveHorizon = "daily" | "weekly" | "monthly" | "quarterly";
 
 /** The name drawn at a path's end. (Until 2026-12-07 a base path that ended on a far level was called the magnet path; no path ends on a level now.) */
@@ -34,7 +34,7 @@ export const PATH_STYLE_WORDS: Record<PathKind, string> = {
 
 /** "priced move" when option prices set its size; otherwise what it really is. */
 export function moveName(source: MoveSource | null | undefined): string {
-  return source === "vix-scaled" ? "estimated move" : source === "fixed-fallback" ? "assumed move" : "priced move";
+  return source === "vix-scaled" ? "estimated move" : "priced move";
 }
 
 /** "the session's" / "this week's" ...: whose move the band is. The daily view is one session, which is not always today. */
@@ -67,14 +67,14 @@ export interface PathEndIn {
 
 /**
  * What a path's end is, short enough for the phone's gutter: "top of the move" / "bottom of the move" when
- * the move is priced from options, "estimated top" / "assumed bottom" when it is a stand-in, and "drawn flat
- * at the price now" for the base path (two short lines on the chart: pathEndLabel).
+ * the move is priced from options, "estimated top" / "estimated bottom" when it comes from the VIX, and "drawn
+ * flat at the price now" for the base path (two short lines on the chart: pathEndLabel).
  */
 export function pathEndIs(kind: PathKind, source: MoveSource | null | undefined): string {
   // "Drawn flat", not "holds": the line is a drawing at today's price, not a claim that the price stays there.
   if (kind === "base") return "drawn flat at the price now";
   const edge = kind === "bull" ? "top" : "bottom";
-  return source === "vix-scaled" ? `estimated ${edge}` : source === "fixed-fallback" ? `assumed ${edge}` : `${edge} of the move`;
+  return source === "vix-scaled" ? `estimated ${edge}` : `${edge} of the move`;
 }
 
 /** The label at a path's end: its name and end value, and what that end is. */
@@ -111,8 +111,7 @@ export function pathOddsSentence(i: PathEndIn): string {
 
 /** Why the move is not a priced one, in a few words; empty when it is priced. */
 function moveCaveat(source: MoveSource | null | undefined): string {
-  return source === "vix-scaled" ? " (a fallback from the VIX, the fear gauge, not option prices)"
-    : source === "fixed-fallback" ? " (a fixed 1% stand-in: the VIX and option prices are both missing)" : "";
+  return source === "vix-scaled" ? " (a fallback from the VIX, the fear gauge, not option prices)" : "";
 }
 
 /** One legend line per path: where it ends, why there, and the odds of that same price. */
@@ -164,24 +163,24 @@ export interface ScenarioLineIn extends PathEndIn {
  * come from, and the marked levels that sit past it. Nothing here says the price goes there.
  */
 export function scenarioLine(i: ScenarioLineIn): string {
-  const tag = i.oddsSource === "risk-neutral-implied" ? "what option prices imply, not a forecast" : "hand-set, not read from option prices";
-  const pct = fin(i.pct) ? `${Math.round(i.pct)}%` : "odds not available";
+  const tag = !fin(i.pct) ? "" : i.oddsSource === "risk-neutral-implied" ? "what option prices imply, not a forecast" : "hand-set, not read from option prices";
+  const pct = fin(i.pct) ? `${Math.round(i.pct)}% (${tag})` : "odds not read";
   if (i.kind === "base") {
     const range = fin(i.bearEnd) && fin(i.bullEnd) ? `between ${chartPrice(i.bearEnd)} and ${chartPrice(i.bullEnd)}` : "between the other two ends";
-    return `BASE path · drawn flat at the price now, ${chartPrice(i.target)} · a close ${range}: ${pct} (${tag})`;
+    return `BASE path · drawn flat at the price now, ${chartPrice(i.target)} · a close ${range}: ${pct}`;
   }
   const up = i.kind === "bull";
   const mv = moveName(i.moveSource), per = movePeriod(i.horizon);
   const end = fin(i.move) && i.move > 0
     ? `ends at ${chartPrice(i.target)}, the ${up ? "top" : "bottom"} of ${per} ${mv} (${chartPoints(i.move)} points ${up ? "above" : "below"} the price)`
     : `ends at ${chartPrice(i.target)}`;
-  const touch = i.oddsSource !== "risk-neutral-implied" ? ""
+  const touch = i.oddsSource !== "risk-neutral-implied" || !fin(i.pct) ? ""
     : fin(i.pTouch) && touchOddsWords(i.pct) ? ` · ${touchOddsWords(i.pct)}`
     : i.touchWithheld ? ` · touch odds not stated: ${i.touchWithheld}` : "";
   const past = (i.past ?? []).filter((l) => fin(l.price)).slice(0, 3)
     .map((l) => `${l.name.toLowerCase()} ${chartPrice(l.price)} (${chartPoints(Math.abs(l.price - i.target))} pts past the move)`);
   const pastText = past.length ? ` · marked levels past it: ${past.join(", ")}` : "";
-  return `${up ? "UPPER" : "LOWER"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct} (${tag})${touch}${pastText}`;
+  return `${up ? "UPPER" : "LOWER"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct}${touch}${pastText}`;
 }
 
 /** The band caption: its size and, when it is not read from same-day option prices, that it is a stand-in. */
@@ -189,7 +188,6 @@ export function moveBandCaption(move: number | null | undefined, source: MoveSou
   if (!fin(move) || !(move > 0)) return null;
   const head = `Shaded band: ${movePeriod(horizon)} ${moveName(source)}, ${chartPoints(move)} points either way.`;
   if (source === "vix-scaled") return `${head} Option prices for it are not in, so it is a fallback from the VIX (the fear gauge).`;
-  if (source === "fixed-fallback") return `${head} The VIX and option prices are both missing, so it is a fixed 1% stand-in.`;
   return head;
 }
 
@@ -245,6 +243,8 @@ export function expiryGapShort(expiry: string | null | undefined, viewEnd: strin
 }
 
 export interface OddsNoteIn {
+  /** Why there are no odds (shared/viewOdds.ts): said in place of what they are. */
+  why?: string | null;
   source?: "risk-neutral-implied" | "hand-set-heuristic" | null;
   targets?: { bull: number; bear: number } | null;
   move?: { oneSigma: number; source: MoveSource; horizon?: MoveHorizon | null; expiry?: string | null; note?: string | null } | null;
@@ -261,13 +261,15 @@ export interface OddsNoteIn {
  */
 export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: string } {
   const lines: string[] = [];
-  if (i.source === "risk-neutral-implied") {
+  if (i.why) {
+    lines.push(`Odds not read: ${i.why}.`);
+  } else if (i.source === "risk-neutral-implied") {
     lines.push("These odds are what option prices imply. They are not a forecast.");
   } else {
     lines.push("These odds are a hand-set split. They are not read from option prices and not checked against results.");
     lines.push("They shift with the side of the turning point the price is on, the shape of the VIX curve and how close the ceiling and floor are.");
   }
-  if (i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
+  if (!i.why && i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
     lines.push(`Upper is a close at or above ${chartPrice(i.targets.bull)}. Lower is a close at or below ${chartPrice(i.targets.bear)}. Base is anything in between.`);
     lines.push("Each path on the chart ends at the price its odds are for: the upper and lower paths at those two prices, the base path at the current price.");
   }
@@ -289,9 +291,6 @@ export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: stri
         : `The two ends sit one estimated move from the price: ${size}. No usable option-price curve for this expiry right now, so that size is a fallback: the ${/VIX9D/.test(note) ? "9-day VIX" : "VIX"} (the fear gauge) scaled to this view's length${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
       if (daily) lines.push("The 0.55 is a hand-set figure for how much of a day's move is left. It is not measured.");
       else if (/0\.85/.test(note)) lines.push("The 0.85 is a hand-set figure. It is not measured.");
-    } else {
-      lines.push(`The two ends sit one assumed move from the price: ${size}. The VIX and option prices are both unavailable, so that size is a fixed 1% a day${daily ? ", times 0.55" : " scaled to this view's length"}${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
-      if (daily || /0\.85/.test(note)) lines.push(`The ${daily ? "0.55" : "0.85"} is a hand-set figure. It is not measured.`);
     }
   }
   return { lines, technical: (i.technical ?? []).filter((s): s is string => !!s && !!s.trim()).join(" · ") };

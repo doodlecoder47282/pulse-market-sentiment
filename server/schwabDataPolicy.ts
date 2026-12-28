@@ -484,6 +484,8 @@ export function chainStrikePlan(args: {
    * range). A finer observed step replaces the guess; a coarser one never does.
    */
   observedSpacing?: number | null;
+  /** Never ask for fewer strikes than this, for a caller whose range is not centred on the price (VIX: server/pricedPaths.ts). */
+  minStrikes?: number;
 }): StrikePlan {
   const dte = args.dteMax != null && Number.isFinite(args.dteMax) && args.dteMax > 0 ? args.dteMax : 1;
   const iv = args.atmIv != null && Number.isFinite(args.atmIv) && args.atmIv > 0.01 && args.atmIv < 3 ? args.atmIv : DEFAULT_ATM_IV;
@@ -519,7 +521,7 @@ export function chainStrikePlan(args: {
   const perSide = coverage === "atm" ? ATM_STRIKES_PER_SIDE : Math.ceil((halfWidthPct * args.spot) / spacing);
   const wanted = args.semantics === "per_side" ? perSide : 2 * perSide;
   const stepped = Math.ceil(wanted / STRIKE_COUNT_STEP) * STRIKE_COUNT_STEP;
-  const strikeCount = Math.min(MAX_STRIKE_COUNT, Math.max(STRIKE_COUNT_STEP, stepped));
+  const strikeCount = Math.min(MAX_STRIKE_COUNT, Math.max(STRIKE_COUNT_STEP, stepped, args.minStrikes ?? 0));
   return { halfWidthPct, spacing, perSide, strikeCount, capped: wanted > MAX_STRIKE_COUNT, basis };
 }
 

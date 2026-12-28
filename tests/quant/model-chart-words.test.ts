@@ -34,9 +34,8 @@ test("a path's end says its value, that it is the edge of the move, and the odds
   // A move that is an estimate from the fear gauge says so, on the label and in the sentence; hand-set odds say they are hand-set.
   const est = { kind: "bull" as const, target: 7317, move: 68, moveSource: "vix-scaled" as const, horizon: "weekly" as const, pct: 30, oddsSource: "hand-set-heuristic" as const };
   assert.equal(pathEndIs("bull", "vix-scaled"), "estimated top");
-  assert.equal(pathEndIs("bear", "fixed-fallback"), "assumed bottom");
+  assert.equal(pathEndIs("bear", "vix-scaled"), "estimated bottom");
   assert.equal(pathLegendLine(est), "Upper path ends at 7,317: the price plus this week's estimated move of 68 points (a fallback from the VIX, the fear gauge, not option prices). Hand-set odds of a close at or above it: 30%. Not read from option prices.");
-  assert.match(pathLegendLine({ ...est, moveSource: "fixed-fallback" }), /assumed move of 68 points \(a fixed 1% stand-in: the VIX and option prices are both missing\)/);
   assert.equal(pathLegendLine({ kind: "bull", target: 7434 }), "Upper path ends at 7,434.", "no move and no odds known: nothing is claimed about either");
   assert.equal(pathName("base"), "BASE PATH");
   assert.equal(levelPastMove(48.6), "49 pts past the move");
@@ -91,16 +90,15 @@ test("when the price line is a newer read than the model's price, the chart says
   assert.match(livePriceNote(7246.2, 7240.1) ?? "", /^The price line is 7,246, read after the model was built\. The paths and the shaded band start from 7,240, the price when the model was last built\. /);
 });
 
-test("the band is called what it is: priced, estimated or assumed", () => {
+test("the band is called what it is: priced or estimated", () => {
   assert.equal(moveName("0dte-straddle"), "priced move");
   assert.equal(moveName("implied-atm"), "priced move");
   assert.equal(moveName("vix-scaled"), "estimated move");
-  assert.equal(moveName("fixed-fallback"), "assumed move");
   assert.equal(movePeriod("daily"), "the session's");
   assert.equal(movePeriod("quarterly"), "this quarter's");
   assert.equal(moveBandCaption(68.2, "0dte-straddle", "daily"), "Shaded band: the session's priced move, 68 points either way.");
   assert.equal(moveBandCaption(68.2, "vix-scaled", "daily"), "Shaded band: the session's estimated move, 68 points either way. Option prices for it are not in, so it is a fallback from the VIX (the fear gauge).");
-  assert.match(moveBandCaption(6.8, "fixed-fallback", "weekly") ?? "", /this week's assumed move, 6\.8 points either way\. The VIX and option prices are both missing/);
+  assert.match(moveBandCaption(6.8, "vix-scaled", "weekly") ?? "", /this week's estimated move, 6\.8 points either way\./);
   assert.equal(moveBandCaption(null, "vix-scaled", "daily"), null);
   // 2026-12-07: no path is drawn from level to level and none runs faint past the move.
   assert.equal(pathsCaption("vix-scaled"), "Each path ends at the price its odds are for: one estimated move above the price, the price itself, one estimated move below. Between now and its end, a path is a straight line: drawn, not estimated. A level is a marker in the model, not a forecast and not a path end.");
@@ -145,8 +143,6 @@ test("the odds note keeps every fact of the technical one, in plain words", () =
   assert.doesNotMatch(weekFallback, /0\.55|0\.85/);
   const quarter = all(oddsPlainNote({ source: "hand-set-heuristic", move: { oneSigma: 500, source: "vix-scaled", horizon: "quarterly", note: "fallback: VIX-implied ATM vol x sqrt(63/252) x 0.85 (hand-set mean-reversion damp); no accepted implied distribution for the quarterly expiry" } }).lines);
   assert.match(quarter, /times 0\.85\. The 0\.85 is a hand-set figure\. It is not measured\./);
-  const fixed = all(oddsPlainNote({ source: "hand-set-heuristic", move: { oneSigma: 40, source: "fixed-fallback", horizon: "daily", note: "fallback: fixed 1% x 0.55 (VIX and same-day straddle unavailable)" } }).lines);
-  assert.match(fixed, /The VIX and option prices are both unavailable, so that size is a fixed 1% a day, times 0\.55\. The 0\.55 is a hand-set figure/);
   assert.equal(oddsPlainNote({}).technical, "");
 });
 

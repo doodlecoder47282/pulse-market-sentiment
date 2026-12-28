@@ -214,6 +214,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
+import { chartPicture } from "./chart-picture.mjs";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
 import { isRegularSessionOpen } from "../../shared/exchangeCalendar.ts";
@@ -443,7 +444,7 @@ function litShare(png, y0, y1, lit = 80) {
   }
   const raw = inflateSync(Buffer.concat(idat)), stride = w * bpp;
   const cur = Buffer.alloc(stride), prev = Buffer.alloc(stride);
-  let litN = 0, n = 0;
+  let litN = 0, n = 0, flat = true, first = null;
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
     for (let i = 0; i < stride; i++) {
@@ -454,9 +455,11 @@ function litShare(png, y0, y1, lit = 80) {
       cur[i] = v & 255;
     }
     if (y >= y0 && y < Math.min(h, y1)) for (let x = 0; x < w; x++) { n++; const o = x * bpp; if (Math.max(cur[o], cur[o + Math.min(1, bpp - 1)], cur[o + Math.min(2, bpp - 1)]) > lit) litN++; }
+    if (!first) first = Buffer.from(cur.subarray(0, bpp));
+    for (let i = 0; flat && i < stride; i++) if (cur[i] !== first[i % bpp]) flat = false;
     cur.copy(prev);
   }
-  return { w, h, share: n ? litN / n : 0 };
+  return { w, h, share: n ? litN / n : 0, flat };
 }
 
 // Runs in the page. For every element under `root` that holds text of its own: the text, the element's width,
@@ -574,7 +577,8 @@ if (PARTS.has("A2")) try {
       legendGap: (document.querySelector('[data-testid="batcave-chart-legend"]')?.textContent || "").replace(/\s+/g, " ").match(/It is priced to the [^.]*expiry, \d+ days? (before|after) the chart's last date \([^)]*\)\./)?.[0] ?? "",
       overflowX: document.documentElement.scrollWidth > innerWidth };
   });
-  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  // textContent, not innerText: the footnote sits inside the closed "Every level, the odds" block, which innerText skips.
+  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().textContent().catch(() => "")).replace(/\s+/g, " ");
   const noteGap = (note.match(/The chart runs to [^.]+\. The move is priced to [^:]+: \d+ days? (before|after) the chart's last date\. It is the move to that expiry, not to the end of the chart\./) || [""])[0];
   // The picture, then a check that the chart area in it is drawn: the plot, the lines and the names light up
   // pixels; the black picture of 2026-12-07 had none. The chart is the first 460 px of the block on a phone.
@@ -2454,6 +2458,109 @@ if (PARTS.has("D")) for (const width of [390, 820, 1280]) {
       if (!ok) failed = true;
     }
   } catch (e) { failed = true; console.log(`FAIL models cards keep their room at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+
+// The priced paths card (owner review, R-M3; server/pricedPaths.ts): the six symbols, each read or "not read" with why in
+// the Details; the chart with today's candles and the three paths' ends apart and inside the card; at most 40 words on the
+// face; a tap draws another symbol. And the model view's repeats folded, with one set of odds or none (shared/viewOdds.ts).
+if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
+  const label = `models priced paths at ${width}px`;
+  const ctx = await b.newContext({ viewport: { width, height: width < 768 ? 844 : 1000 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 4000 }).catch(() => {});
+    await gotoTab(p, "models");
+    const card = p.locator('[data-testid="stock-projection"]').first();
+    await card.waitFor({ timeout: 60000 });
+    await card.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = (sym) => p.waitForFunction((s) => { const c = document.querySelector('[data-testid="stock-projection"]'); return c?.getAttribute("data-symbol") === s && c.getAttribute("data-state") !== "loading" && (c.getAttribute("data-state") !== "ok" || !!c.querySelector('[data-testid="stock-projection-chart"]')) && !/reading…/.test(c.querySelector('[data-testid="stock-projection-six"]')?.textContent || ""); }, sym, { timeout: 60000 }).catch(() => {});
+    const measure = () => p.evaluate(() => {
+      const c = document.querySelector('[data-testid="stock-projection"]'), cr = c.getBoundingClientRect();
+      const words = [];
+      const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue; words.push(n.textContent); }
+      const chart = c.querySelector('[data-testid="stock-projection-chart"]');
+      const texts = chart ? Array.from(chart.querySelectorAll("text")).map((t) => ({ t: t.textContent, r: t.getBoundingClientRect(), px: parseFloat(getComputedStyle(t).fontSize) })) : [];
+      const ends = texts.filter((x) => /^(Top 25%|Middle|Bottom 25%)$/.test(x.t));
+      return { state: c.getAttribute("data-state"), text: words.join(" ").replace(/\s+/g, " ").trim(), candles: Number(chart?.getAttribute("data-candles") ?? 0), ends: ends.map((x) => x.t).join("/"),
+        endsApart: ends.every((x, i) => i === 0 || x.r.top - ends[i - 1].r.top >= 24), out: texts.filter((x) => x.r.right > cr.right + 0.5 || x.r.left < cr.left - 0.5).map((x) => x.t), small: texts.filter((x) => x.px < 11).length,
+        tiles: Array.from(c.querySelectorAll('[data-testid^="stock-projection-preset-"]')).map((t) => ({ n: t.getAttribute("data-testid").slice(24), s: t.getAttribute("data-state"), h: t.getBoundingClientRect().height })),
+        overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    await drawn("SPX");
+    await p.waitForFunction(() => Number(document.querySelector('[data-testid="stock-projection-chart"]')?.getAttribute("data-candles") ?? 0) > 0, null, { timeout: 20000 }).catch(() => {});
+    const a = await measure();
+    await shoot(p, card, `${OUT}/42-models-priced-paths-${width}.png`).catch(() => {});
+    await p.locator('[data-testid="stock-projection-preset-VIX"]').click({ timeout: 5000 });
+    await drawn("VIX");
+    const v = await measure();
+    await shoot(p, card, `${OUT}/42-models-priced-paths-vix-${width}.png`).catch(() => {});
+    const vixWhy = v.state === "ok" || /VIX not read: \S/.test(v.text);
+    const bad = [];
+    if (a.tiles.map((t) => t.n).join() !== "SPX,SPY,QQQ,IWM,NDX,VIX") bad.push(`tiles ${a.tiles.map((t) => t.n).join()}`);
+    if (a.tiles.some((t) => t.n !== "VIX" && t.s !== "ok")) bad.push(`not read: ${a.tiles.filter((t) => t.s !== "ok").map((t) => t.n).join()}`);
+    if (a.tiles.some((t) => t.h < 44)) bad.push("a tile under 44 px");
+    if (a.state !== "ok" || a.ends !== "Top 25%/Middle/Bottom 25%" || !a.endsApart || a.candles < 1) bad.push(`chart ${a.state}, ends ${a.ends}, apart ${a.endsApart}, candles ${a.candles}`);
+    if (a.out.length || a.small) bad.push(`words outside the card ${a.out.join()}, under 11 px ${a.small}`);
+    for (const [n, m] of [["SPX", a], ["VIX", v]]) { if (wordCount(m.text) > CARD_WORD_BUDGET) bad.push(`${n} face ${wordCount(m.text)} words`); if (/\b(buy|sell|take|will|target|bias)\b/i.test(m.text)) bad.push(`${n} banned word`); if (m.overflowX > 0) bad.push(`${n} sideways scroll ${m.overflowX}`); if (!/Priced paths, not forecasts/.test(m.text)) bad.push(`${n} does not say what the paths are`); }
+    if (!vixWhy) bad.push("VIX neither read nor said why");
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: SPX ${wordCount(a.text)} words, ${a.candles} candles; VIX ${v.state}, ${wordCount(v.text)} words${bad.length ? `; ${bad.join("; ")}` : ""}`);
+    console.log(`  ${a.text}\n  ${v.text}`);
+    if (bad.length) failed = true;
+    const fold = await p.evaluate(() => { const d = document.querySelector('[data-testid="models-working"]'); return d ? { open: d.open, h: Math.round(d.getBoundingClientRect().height), rail: !!d.querySelector('[data-testid="models-levels-rail"]') } : null; });
+    await p.locator('[data-testid="btn-horizon-quarterly"]').click({ timeout: 8000 });
+    await p.waitForFunction(() => /3 months to/.test(document.querySelector('[data-testid="models-chart-title"]')?.textContent || "") || document.querySelector('[data-testid="models-chart-title"]')?.getAttribute("data-view") === "quarterly", null, { timeout: 45000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const od = await p.evaluate(() => {
+      const t = (s) => Array.from(document.querySelectorAll(s)).map((e) => (e.textContent || "").replace(/\s+/g, " ")).join(" | ");
+      return { head: t('[data-testid="models-headline-odds"]'), chips: t('[data-testid^="close-chip-odds-"]'), chart: t('[data-testid^="batcave-chart-end-"]'), lines: t('[data-testid="models-scenarios"]'), why: t('[data-testid="batcave-chart-odds-why"]') };
+    });
+    // One rule: the headline says the odds are not read exactly when the chips, the lines and the chart print none.
+    const none = /not read/.test(od.head);
+    const pctIn = (s) => /\d%/.test(s.replace(/[+-]\d+(\.\d+)?%/g, ""));
+    const oddsOk = !!od.head && [od.chips, od.lines].every((s) => none ? !pctIn(s) && /odds not read/.test(s) : pctIn(s)) && (none ? !/implied|hand-set/.test(od.chart) && /Odds not read/.test(od.why) : !od.why);
+    const foldOk = !!fold && !fold.open && fold.h <= 60 && fold.rail;
+    console.log(`${oddsOk && foldOk ? "PASS" : "FAIL"} models one odds rule and the fold at ${width}px, 3 Months: headline "${od.head.trim()}"; chips "${od.chips}"; repeats folded ${JSON.stringify(fold)}${oddsOk ? "" : ` ${JSON.stringify(od)}`}`);
+    if (!oddsOk || !foldOk) failed = true;
+    // Both charts of the 3 Months view drawn at the page's own size. (One picture of the whole view needs a window over 4,000
+    // px tall, and at 390 px the charts came out black in it while the page drew them: run 51000604778. So a phone's are taken
+    // one by one, and a blank one fails.) At 390 px the 13-week picture then came out blank once more (run 52221174057): one flat
+    // colour, the page's background, with not even the model view's own drawn, within about a second of the view's board read landing above it and moving
+    // the page. So each picture waits for the chart's lines and for the board's cards, a failed picture is named apart from a
+    // blank chart (chart-picture.mjs), and how far the chart moved while the board landed is printed.
+    const topOf = () => p.evaluate(() => { const c = document.querySelector('[data-testid="weekly-trajectory-chart"]'); return c ? Math.round(c.getBoundingClientRect().top + scrollY) : null; });
+    const reading = () => p.evaluate(() => Array.from(document.querySelectorAll('[data-board-card="quarterly"]')).filter((c) => c.getAttribute("data-state") === "loading").length);
+    const cardsReading = await reading(), topReading = await topOf();
+    await p.waitForFunction(() => { const c = Array.from(document.querySelectorAll('[data-board-card="quarterly"]')); return c.length >= 6 && c.every((x) => x.getAttribute("data-state") !== "loading"); }, null, { timeout: 30000 })
+      .catch(() => { failed = true; console.log(`FAIL models 3 Months board cards still reading after 30 s at ${width}px`); });
+    console.log(`NOTE models 3 Months board at ${width}px: ${cardsReading} cards reading when first looked at; the 13-week chart moved ${topReading == null ? "n/a" : (await topOf()) - topReading} px as they were drawn`);
+    const charts = [];
+    // Each chart's own lines: the model's routes (or its plain paths), the 13-week chart's curves; never an icon or a marker.
+    for (const [name, id, lineSel] of [["model", "batcave-chart", '[data-testid="batcave-chart-route-leg"], [data-testid="batcave-chart-route-path"]'], ["13-week", "weekly-trajectory-chart", ".recharts-line-curve[d]"]]) {
+      const el = p.locator(`[data-testid="${id}"]`).first();
+      const count = () => p.evaluate(([i, l]) => Array.from(document.querySelector(`[data-testid="${i}"]`)?.querySelectorAll(l) ?? []).filter((e) => (e.getAttribute("d") || "").length > 8 || (e.tagName === "line" && Math.hypot(e.getAttribute("x2") - e.getAttribute("x1"), e.getAttribute("y2") - e.getAttribute("y1")) > 1)).length, [id, lineSel]);
+      await p.waitForFunction(([i, l]) => Array.from(document.querySelector(`[data-testid="${i}"]`)?.querySelectorAll(l) ?? []).filter((e) => (e.getAttribute("d") || "").length > 8 || (e.tagName === "line" && Math.hypot(e.getAttribute("x2") - e.getAttribute("x1"), e.getAttribute("y2") - e.getAttribute("y1")) > 1)).length >= 3, [id, lineSel], { timeout: 15000 }).catch(() => {});
+      await el.scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      const box = await el.boundingBox().catch(() => null), lines = await count();
+      const take = async (suffix) => {
+        let shotError = null;
+        const png = await el.screenshot({ path: `${OUT}/42-models-3m-${name}-chart-${width}${suffix}.png`, animations: "disabled" }).catch((e) => { shotError = String((e && e.message) || e).split("\n")[0]; return null; });
+        const after = await el.boundingBox().catch(() => null);
+        return { h: box?.height ?? 0, lines, shotError, lit: png ? litShare(png, 0, Math.floor(box?.height ?? 0)).share : 0, flat: !!png && litShare(png, 0, 1).flat, movedPx: box && after ? Math.abs(after.y - box.y) : 0 };
+      };
+      const r = chartPicture(await take(""));
+      charts.push({ name, ...r });
+      // The first picture decides. A second one, a second later, only says whether the chart came back.
+      if (!r.ok) { await p.waitForTimeout(1000); console.log(`  ${name} chart again after 1 s: ${chartPicture(await take("-again")).words}`); }
+    }
+    const drawnOk = charts.every((x) => x.ok);
+    console.log(`${drawnOk ? "PASS" : "FAIL"} models 3 Months charts drawn at ${width}px: ${charts.map((x) => `${x.name} ${x.words}`).join("; ")} (at least 1%)`);
+    if (!drawnOk) failed = true;
+    if (width >= 820) await shoot(p, p.locator('[data-testid="batcave-model-view"]').first(), `${OUT}/42-models-view-${width}.png`).catch(() => {});
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  finally { await ctx.close(); }
 }
 
 // ── Part E: the Alerts sheet (owner, 2026-12-12) ───────────────────────────
@@ -5866,6 +5973,23 @@ function w5Measure(anchors) {
     // Owner review R-S2: the Game plan's read line names the level set ("live map 4:00 PM ET"), and the opening card
     // names its levels' read under its tiles; each can take one more line on a narrow screen.
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
+    // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
+    // fold may take off the view is what the base build drew under that top, measured on the base build itself.
+    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => { const x = el.querySelector(`[data-testid="${t}"]`); return x && !x.parentElement.closest('[data-testid="models-board-top"]') ? x.getBoundingClientRect().height : 0; }); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
+      // The chart's notes, folded under "How to read this chart" in that top: the legend's height, its path lines, and the
+      // notes it holds (in the page whether or not the fold is open).
+      const lg = el.querySelector('[data-testid="batcave-chart-legend"]');
+      boxes[k].legend = c(lg?.getBoundingClientRect().height ?? 0);
+      // The parts of that top, each by itself: the chart, what the side column holds, and the strip.
+      // The cards sit in wrappers with no box of their own (display: contents), so a wrapper is looked through to what it holds.
+      const drawn = (x) => (x ? Array.from(x.children).flatMap((k) => (getComputedStyle(k).display === "contents" ? drawn(k) : [k.getBoundingClientRect()])).filter((q) => q.height > 0) : []);
+      const span = (x) => { const q = drawn(x); return q.length ? c(Math.max(...q.map((v) => v.bottom)) - Math.min(...q.map((v) => v.top))) : 0; };
+      boxes[k].chartH = c(el.querySelector('[data-testid="batcave-chart"]')?.getBoundingClientRect().height ?? 0);
+      boxes[k].sideH = span(el.querySelector('[data-week-col="side"], [data-board-col="side"]'));
+      boxes[k].stripH = span(el.querySelector('[data-testid="models-week-below"], [data-testid="models-board-below"]'));
+      boxes[k].legendPaths = lg ? Array.from(lg.children).filter((x) => x.matches("div.flex")).length : 0;
+      boxes[k].notesFolded = !!lg?.querySelector('[data-testid="batcave-chart-how"]:not([open])');
+      boxes[k].notes = Array.from(lg?.querySelectorAll('p[data-testid$="-note"]:not([data-testid="batcave-chart-price-note"])') ?? []).map((x) => x.getAttribute("data-testid")).sort(); }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
@@ -5946,12 +6070,28 @@ function w5Compare(h, bs, width = 1024) {
   if (dBar !== 0) parts.push(["control bar", dBar, dBar >= 0 && dBar <= 60]);
   const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
   // The model view grew (the taller chart, its title, the board) and lost the tape and a method note behind a tap.
-  if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
+  // Two folds new on head, each measured by itself: the repeats outside the view's top (it only shrinks, and the fold's own
+  // row is still drawn), and the chart's notes inside the top. The strip also moved up into the
+  // room the notes left under the chart, so the top may shrink by at most what its legend lost and the strip's own room; and
+  // only with every path line still on the face, every note the base drew still in the fold, the chart as tall as before and
+  // the side cards and the strip each holding what they held (one line of live words allowed); anything else lost fails.
+  const foldNew = !!h.view?.folded && !bs.view?.folded;
+  if (dView !== 0 && foldNew) {
+    const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
+    const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
+    const partsKept = bs.view.chartH > 0 && Math.abs(h.view.chartH - bs.view.chartH) < 0.5 && bs.view.sideH > 0 && h.view.sideH >= bs.view.sideH - 24 && bs.view.stripH > 0 && h.view.stripH >= bs.view.stripH - 24;
+    if (dRest !== 0) parts.push([`model view, its repeats folded (the base drew ${f(bs.view.height - bs.view.topPart)} px of them)`, dRest, dRest < 0 && h.view.height - h.view.topPart >= 40]);
+    if (dTop !== 0) parts.push([`model view's chart notes folded and its strip moved up beside the side cards (legend ${f(dLegend)} px; chart ${bs.view.chartH} to ${h.view.chartH}, side cards ${bs.view.sideH} to ${h.view.sideH}, strip ${bs.view.stripH} to ${h.view.stripH})`, dTop, notesKept && partsKept && dTop < 0 && dTop >= dLegend - (h.view.stripH + 40)]);
+  }
+  else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
   if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);
+  // The engine's face shows this view's range alone (R-M7): it may only shrink, and keeps at least its heading row.
+  const dEng = h.engine && bs.engine ? h.engine.height - bs.engine.height : 0;
+  if (dEng !== 0 && foldNew) parts.push(["engine face", dEng, dEng < 0 && h.engine.height >= 40]);
   const dOpen = h.opening && bs.opening ? h.opening.height - bs.opening.height : 0;
   if (dOpen !== 0 && h.opening.levelsRead) parts.push(["opening card's levels read line", dOpen, dOpen > 0 && dOpen <= 36]);
   const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);
@@ -6609,7 +6749,9 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
             if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push("the side column does not start level with the chart block");
             if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
           } else if (!(m.side.top >= m.main.bottom - 1)) place.push("the side cards are not under the chart block");
-          if (!(m.below.top >= m.top.bottom - 1 && m.rest.top >= m.below.bottom - 1)) place.push("the strip does not sit under the two columns");
+          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone after the side cards.
+          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.bottom - 1)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "under the side cards"}`);
+          if (!(m.rest.top >= Math.max(m.top.bottom, m.below.bottom) - 1)) place.push("the lower sections do not follow the strip");
           if (!(m.periods.top >= m.view.bottom)) place.push("the periods card is not beneath the model");
         }
         if (m.weekCards) place.push(`${m.weekCards} week card(s) drawn on the ${view} view`);

@@ -90,11 +90,11 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
             : `Not available: ${data.reason ?? "no reason given"}.`}
         </p>
       )}
-      {data?.regime && <p className="mt-1" data-testid="models-engine-regime">{data.regime.line}</p>}
       {data?.state === "ok" && (
         <>
           <ul className="mt-1.5 space-y-0.5" data-testid="models-engine-ranges">
-            {data.horizons.map((h) => {
+            {/* This view's own range on the face; the other views' are in the Details (R-M7). */}
+            {data.horizons.filter((h) => (active ? h === active : true)).map((h) => {
               const t = testWord(h);
               return (
                 <li key={h.h} className={`flex flex-wrap gap-x-1.5 ${h.h === active?.h ? "text-foreground/90" : ""}`} data-testid={`models-engine-h${h.h}`}>
@@ -114,6 +114,11 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
               );
             })}
           </ul>
+          <details className="mt-1.5">
+            <summary className="flex min-h-[24px] cursor-pointer items-center text-[11px]">How the engine is tested, and its limits</summary>
+            <div className="mt-1 space-y-1">
+              {data.regime && <p data-testid="models-engine-regime">{data.regime.line}</p>}
+              {data.horizons.filter((h) => active && h !== active).map((h) => <p key={h.h} data-testid={`models-engine-h${h.h}`}>{h.label}: {h.ended ? h.endedLine : `by ${fullDate(h.targetDate)}, ${px(h.engine.q10)} to ${px(h.engine.q90)} (middle half ${px(h.engine.q25)} to ${px(h.engine.q75)})`} · history test {testWord(h).text}</p>)}
           {active && (
             <div className="mt-1.5 space-y-1" data-testid="models-engine-active">
               <p>{active.replay.line}</p>
@@ -127,9 +132,6 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
               )}
             </div>
           )}
-          <details className="mt-1.5">
-            <summary className="flex min-h-[24px] cursor-pointer items-center text-[11px]">How the engine is tested, and its limits</summary>
-            <div className="mt-1 space-y-1">
               {active && !active.ended && <p>{active.rangeLine}</p>}
               {active && <p>{active.record.line}</p>}
               {active && active.levels.length > 0 && <p>{active.touchLine}</p>}
