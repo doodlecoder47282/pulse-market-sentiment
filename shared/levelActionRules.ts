@@ -23,7 +23,7 @@ import { TOUCH_AWAY_PTS } from "./gamePlanRules";
 import type { MapZone, OdteMap } from "./odteMap";
 import { etDate } from "./exchangeCalendar";
 
-export const LEVEL_ACTION_RULES_VERSION = "1 (2026-12-27)";
+export const LEVEL_ACTION_RULES_VERSION = "2 (2026-12-27)";
 /** A zone's premise fails this share past its far edge (the 0DTE map's own fallback for its lower zone). Hand-set: 21 points at 7,000. */
 export const FAIL_SHARE = 0.003;
 /** The price is "at the turning point" within this many points of it (the level record's yardstick). */
@@ -125,6 +125,7 @@ const R = {
   underTurn: "The price is under the turning point, so the zone rule does not apply.",
   crossFirst: "The turning point comes first, so hedging has already changed sides at this level.",
   past: "The price is already past this level, so its zone rule has failed.",
+  pocketIn: "A short-gamma strike sits in this zone, so moves through it tend to speed up.",
   pocket: "Dealers are short gamma at this strike, so moves through it tend to speed up.",
 } as const;
 
@@ -203,11 +204,17 @@ function today(i: ActionInputs, base0: LevelActions, own: ReadonlySet<string>): 
   const spot = m.spot;
   const short = m.band.atSpot === "short";
   const turn = fin(m.landmarks.flip) ? m.landmarks.flip : null;
-  const atTurn = turn != null && Math.abs(spot - turn) <= AT_LEVEL_PTS;
-  const change = changesAt(turn, spot);
-  // Where long gamma at the price ends on each side: the map's own crossings, else its turning point.
-  const lowEdge = m.band.low ?? (turn != null && turn < spot ? turn : null);
-  const highEdge = m.band.high ?? (turn != null && turn > spot ? turn : null);
+  // Where dealer gamma changes sign on each side of the price: the nearest of the map's crossings and its turning point.
+  const edges = [m.band.low, m.band.high, turn].filter(fin);
+  const lows = edges.filter((x) => x <= spot), highs = edges.filter((x) => x > spot);
+  const lowEdge = lows.length ? Math.max(...lows) : null;
+  const highEdge = highs.length ? Math.min(...highs) : null;
+  const nearest = edges.length ? edges.reduce((a, b) => (Math.abs(b - spot) < Math.abs(a - spot) ? b : a)) : null;
+  const atTurn = nearest != null && Math.abs(spot - nearest) <= AT_LEVEL_PTS;
+  const change = changesAt(nearest, spot);
+  // The map builds its upper zone from a short-gamma strike when there is one: such a zone is never a buy or sell zone.
+  const pockets = m.zones.filter((z) => z.kind === "no-trade");
+  const hasPocket = (z: MapZone) => m.strikes.some((s) => s.gexPct < 0 && s.strike >= z.low && s.strike <= z.high) || pockets.some((q) => q.low <= z.high && q.high >= z.low);
   const out: LevelAction[] = [];
   const zone = (z: MapZone) => {
     if (z.kind === "no-trade") { out.push(row("daily", "pocket", "watch", z.low, z.high, spot, change, R.pocket)); return; }
@@ -217,10 +224,12 @@ function today(i: ActionInputs, base0: LevelActions, own: ReadonlySet<string>): 
     if (short) return watch(R.short);
     if (atTurn) return watch(R.atTurn);
     if (role === "floor" ? spot < z.low : spot > z.high) return watch(R.past);
-    if (role === "floor" ? lowEdge != null && z.high < lowEdge : highEdge != null && z.low > highEdge) return watch(R.crossFirst);
+    if (hasPocket(z)) return watch(R.pocketIn);
+    // Any part of the zone past the sign change is outside the rule.
+    if (role === "floor" ? lowEdge != null && z.low < lowEdge : highEdge != null && z.high > highEdge) return watch(R.crossFirst);
     const fails: LevelAction["fails"] = role === "floor"
-      ? { side: "under", price: z.invalidation ?? z.low * (1 - FAIL_SHARE) }
-      : { side: "over", price: z.invalidation ?? z.high * (1 + FAIL_SHARE) };
+      ? { side: "under", price: Math.max(z.invalidation ?? z.low * (1 - FAIL_SHARE), lowEdge ?? -Infinity) }
+      : { side: "over", price: Math.min(z.invalidation ?? z.high * (1 + FAIL_SHARE), highEdge ?? Infinity) };
     out.push(row("daily", role, role === "floor" ? "buy" : "sell", z.low, z.high, spot, fails, role === "floor" ? R.buy : R.sell));
   };
   const order: MapZone["kind"][] = ["fade", "dip", "no-trade"];
@@ -280,7 +289,7 @@ export function actionFaceText(a: Omit<LevelActions, "rows"> & { rows: readonly 
 /** What a tap opens: the rule, its limit, how it is counted. */
 export function actionDetail(a: LevelAction, view: ActionView): string[] {
   const lim = a.fails == null ? null : a.kind === "watch"
-    ? `The reading changes ${a.fails.side === "through" ? "on a close through" : a.fails.side} ${px(a.fails.price)}, the turning point.`
+    ? `The reading changes ${a.fails.side === "through" ? "on a close through" : a.fails.side} ${px(a.fails.price)}, where dealer gamma changes sign.`
     : `The rule fails on a close ${a.fails.side} ${px(a.fails.price)}.`;
   const bars = view === "daily" ? "1-minute" : "daily";
   const counted = a.grade

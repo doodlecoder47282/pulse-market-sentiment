@@ -184,7 +184,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
@@ -445,7 +445,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
@@ -455,6 +455,27 @@
    "nowMs": 1797262200000,
    "spot": 7000,
    "rows": [
+    {
+     "ruleId": "daily:watch:ceiling",
+     "role": "ceiling",
+     "name": "Ceiling",
+     "kind": "watch",
+     "label": "rule: watch",
+     "low": 7030,
+     "high": 7040,
+     "fails": {
+      "side": "under",
+      "price": 6930
+     },
+     "rule": "A short-gamma strike sits in this zone, so moves through it tend to speed up.",
+     "grade": {
+      "from": "below",
+      "near": 7030,
+      "beyond": 7061.12
+     },
+     "record": "No record yet.",
+     "related": null
+    },
     {
      "ruleId": "daily:buy:floor",
      "role": "floor",
@@ -482,14 +503,18 @@
      "name": "Pocket",
      "kind": "watch",
      "label": "rule: watch",
-     "low": 6995,
-     "high": 7025,
+     "low": 7015,
+     "high": 7045,
      "fails": {
       "side": "under",
       "price": 6930
      },
      "rule": "Dealers are short gamma at this strike, so moves through it tend to speed up.",
-     "grade": null,
+     "grade": {
+      "from": "below",
+      "near": 7015,
+      "beyond": 7066.13
+     },
      "record": "No record yet.",
      "related": null
     },
@@ -702,7 +727,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "daily",
    "windowKey": "daily:2026-12-14",
    "state": "ok",
@@ -959,7 +984,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "weekly",
    "windowKey": "weekly:2026-12-14",
    "state": "ok",
@@ -1220,7 +1245,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "weekly",
    "windowKey": "weekly:2026-12-14",
    "state": "ok",
@@ -1481,7 +1506,7 @@
   "staleWeek": null,
   "today": null,
   "actions": {
-   "version": "1 (2026-12-27)",
+   "version": "2 (2026-12-27)",
    "view": "weekly",
    "windowKey": "weekly:2026-12-14",
    "state": "none",

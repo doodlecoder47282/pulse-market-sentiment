@@ -80,6 +80,50 @@ test("Today, a short-gamma pocket near the price is a watch label beside the zon
   assert.ok(by(a, "pocket")!.low < 7010 && by(a, "pocket")!.high > 7010);
 });
 
+const strike = (k: number, gex: number) => ({ strike: k, gex, callOI: 1, putOI: 1 });
+test("a zone built on or over a short-gamma strike is never a buy or sell zone", () => {
+  // Price 7,000, long gamma, straddle 40, 7,030 negative: the map's upper zone is 7,030 to 7,040, built on that strike.
+  const low = [strike(6950, 1e9), strike(6980, 3e9)];
+  for (const strikes of [[...low, strike(7030, -1e9)], [...low, strike(7030, -1e9), strike(7060, 2e9)], [...low, strike(7030, -1e8), strike(7060, 2e9)]]) {
+    const a = today({ strikes });
+    const c = by(a, "ceiling")!;
+    assert.deepEqual([c.low, c.high, c.kind], [7030, 7040, "watch"]);
+    assert.match(c.rule, /short-gamma strike/);
+    assert.ok(a.rows.every((r) => r.kind !== "sell"));
+    assert.equal(by(a, "floor")!.kind, "buy", "the other side keeps its own rule");
+  }
+  // A small short-gamma strike above, with a larger positive wall behind it.
+  assert.equal(by(today({ strikes: [...low, strike(7060, 2e9), strike(7050, -1e8)] }), "ceiling")!.kind, "watch");
+  // The buy side: a pocket too small for the map to name, inside the floor zone 6,980 to 6,984.2.
+  const b = today({ strikes: [...low, strike(6983, -2e8), strike(7030, 2e9)] });
+  assert.equal(by(b, "pocket"), undefined);
+  assert.deepEqual([by(b, "floor")!.kind, by(b, "ceiling")!.kind], ["watch", "sell"]);
+  // A pocket big enough to be named drops the map's floor zone altogether.
+  assert.equal(by(today({ strikes: [...low, strike(6983, -2e9), strike(7030, 2e9)] }), "floor"), undefined);
+});
+
+test("Today's fail level stops at the nearest sign change, both sides", () => {
+  const turnAt = (gammaFlip: number, gammaCrossings: number[] = [gammaFlip]) => today({ levels: { ...fwd().levels, gammaFlip }, gammaCrossings });
+  // 6,965 is above the map's 6,949; 7,050 is under 7,061.12.
+  const f = by(turnAt(6965), "floor")!;
+  assert.deepEqual([f.kind, f.fails, f.grade!.beyond], ["buy", { side: "under", price: 6965 }, 6965]);
+  const c = by(turnAt(7050), "ceiling")!;
+  assert.deepEqual([c.kind, c.fails, c.grade!.beyond], ["sell", { side: "over", price: 7050 }, 7050]);
+  // The nearest crossing counts, not only the named turning point.
+  assert.equal(by(turnAt(6930, [6930, 7050]), "ceiling")!.fails!.price, 7050);
+  assert.equal(by(turnAt(6930, [6930, 6965]), "floor")!.fails!.price, 6965);
+  // A sign change inside a zone, or before it.
+  for (const x of [7035, 7020]) assert.equal(by(turnAt(6930, [6930, x]), "ceiling")!.kind, "watch", String(x));
+  assert.equal(by(turnAt(6982), "floor")!.kind, "watch");
+  // A crossing 5 points away on either side: the price is at the turning point.
+  for (const x of [6995, 7005]) {
+    const a = turnAt(6930, [6930, x]);
+    assert.ok(a.rows.every((r) => r.kind === "watch"), `${x}: ${JSON.stringify(kinds(a))}`);
+    assert.match(by(a, "ceiling")!.rule, /at the turning point/);
+    assert.deepEqual(by(a, "ceiling")!.fails, { side: "through", price: x });
+  }
+});
+
 test("short gamma at the price: watch labels only, Today and the Week", () => {
   const t = today({ regime: "short_gamma", levels: { ...fwd().levels, gammaFlip: 7050 }, gammaCrossings: [7050] });
   assert.ok(t.rows.length >= 3);
@@ -175,7 +219,7 @@ test("no labels on Month, 3 Months, another symbol, or the model's own count", (
 
 const CASES: Array<[string, LevelActions]> = [
   ["today-long", today()],
-  ["today-pocket", today({ strikes: [...fwd().strikes, { strike: 7010, gex: -1e9, callOI: 1, putOI: 1 }] })],
+  ["today-pocket", today({ strikes: [strike(6950, 1e9), strike(6980, 3e9), strike(7030, -1e9), strike(7060, 2e9)] })],
   ["today-short", today({ regime: "short_gamma", levels: { ...fwd().levels, gammaFlip: 7050 }, gammaCrossings: [7050], strikes: [...fwd().strikes, { strike: 7010, gex: -1e9, callOI: 1, putOI: 1 }] })],
   ["week-long", week(weekPlan(1))],
   ["week-short", week(weekPlan(-1, 6883))],
@@ -317,6 +361,7 @@ test("Today is saved once in its slot and counted only after the close, on bars 
   assert.deepEqual(c.get("daily:sell:ceiling"), { saved: 1, settled: 1, reached: 0, held: 0, notCounted: 0, waiting: 0 });
   assert.equal(await gradeDueActions(at(MON, 17, 0), store, bars()), 0, "counted once");
   assert.equal(actionCounts(store.rows(), "another version").size, 0, "another version's counts are never added in");
+  assert.equal(actionCounts(store.rows().map((r) => ({ ...r, rulesVersion: "1 (2026-12-27)" }))).size, 0, "counts under rule version 1 stay apart");
   const shown = await levelActionsFor("daily", planOf("daily"), NOW, d, {});
   assert.match(shown!.rows.find((r) => r.role === "floor")!.record, /1 session settled, reached 1 time, held 1/);
 });
