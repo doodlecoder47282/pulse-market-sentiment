@@ -214,6 +214,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
+import { chartPicture } from "./chart-picture.mjs";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
 import { isRegularSessionOpen } from "../../shared/exchangeCalendar.ts";
@@ -437,7 +438,7 @@ function litShare(png, y0, y1, lit = 80) {
   }
   const raw = inflateSync(Buffer.concat(idat)), stride = w * bpp;
   const cur = Buffer.alloc(stride), prev = Buffer.alloc(stride);
-  let litN = 0, n = 0;
+  let litN = 0, n = 0, flat = true, first = null;
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
     for (let i = 0; i < stride; i++) {
@@ -448,9 +449,11 @@ function litShare(png, y0, y1, lit = 80) {
       cur[i] = v & 255;
     }
     if (y >= y0 && y < Math.min(h, y1)) for (let x = 0; x < w; x++) { n++; const o = x * bpp; if (Math.max(cur[o], cur[o + Math.min(1, bpp - 1)], cur[o + Math.min(2, bpp - 1)]) > lit) litN++; }
+    if (!first) first = Buffer.from(cur.subarray(0, bpp));
+    for (let i = 0; flat && i < stride; i++) if (cur[i] !== first[i % bpp]) flat = false;
     cur.copy(prev);
   }
-  return { w, h, share: n ? litN / n : 0 };
+  return { w, h, share: n ? litN / n : 0, flat };
 }
 
 // Runs in the page. For every element under `root` that holds text of its own: the text, the element's width,
@@ -2524,18 +2527,37 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
     if (!oddsOk || !foldOk) failed = true;
     // Both charts of the 3 Months view drawn at the page's own size. (One picture of the whole view needs a window over 4,000
     // px tall, and at 390 px the charts came out black in it while the page drew them: run 51000604778. So a phone's are taken
-    // one by one, and a blank one fails.)
+    // one by one, and a blank one fails.) At 390 px the 13-week picture then came out blank once more (run 52221174057): one flat
+    // colour, the page's background, with not even the model view's own drawn, within about a second of the view's board read landing above it and moving
+    // the page. So each picture waits for the chart's lines and for the board's cards, a failed picture is named apart from a
+    // blank chart (chart-picture.mjs), and how far the chart moved while the board landed is printed.
+    const topOf = () => p.evaluate(() => { const c = document.querySelector('[data-testid="weekly-trajectory-chart"]'); return c ? Math.round(c.getBoundingClientRect().top + scrollY) : null; });
+    const reading = () => p.evaluate(() => Array.from(document.querySelectorAll('[data-board-card="quarterly"]')).filter((c) => c.getAttribute("data-state") === "loading").length);
+    const cardsReading = await reading(), topReading = await topOf();
+    await p.waitForFunction(() => { const c = Array.from(document.querySelectorAll('[data-board-card="quarterly"]')); return c.length >= 6 && c.every((x) => x.getAttribute("data-state") !== "loading"); }, null, { timeout: 30000 })
+      .catch(() => { failed = true; console.log(`FAIL models 3 Months board cards still reading after 30 s at ${width}px`); });
+    console.log(`NOTE models 3 Months board at ${width}px: ${cardsReading} cards reading when first looked at; the 13-week chart moved ${topReading == null ? "n/a" : (await topOf()) - topReading} px as they were drawn`);
     const charts = [];
-    for (const [name, id] of [["model", "batcave-chart"], ["13-week", "weekly-trajectory-chart"]]) {
+    for (const [name, id, lineSel] of [["model", "batcave-chart", "svg path[d]"], ["13-week", "weekly-trajectory-chart", ".recharts-line-curve[d]"]]) {
       const el = p.locator(`[data-testid="${id}"]`).first();
+      const count = () => p.evaluate(([i, l]) => Array.from(document.querySelectorAll(`[data-testid="${i}"] ${l}`)).filter((e) => (e.getAttribute("d") || "").length > 8).length, [id, lineSel]);
+      await p.waitForFunction(([i, l]) => Array.from(document.querySelectorAll(`[data-testid="${i}"] ${l}`)).filter((e) => (e.getAttribute("d") || "").length > 8).length >= 3, [id, lineSel], { timeout: 15000 }).catch(() => {});
       await el.scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
       await p.waitForTimeout(500);
-      const box = await el.boundingBox().catch(() => null);
-      const png = box ? await el.screenshot({ path: `${OUT}/42-models-3m-${name}-chart-${width}.png`, animations: "disabled" }).catch(() => null) : null;
-      charts.push({ name, h: Math.round(box?.height ?? 0), lit: png ? Number(litShare(png, 0, Math.floor(box.height)).share.toFixed(4)) : 0 });
+      const box = await el.boundingBox().catch(() => null), lines = await count();
+      const take = async (suffix) => {
+        let shotError = null;
+        const png = await el.screenshot({ path: `${OUT}/42-models-3m-${name}-chart-${width}${suffix}.png`, animations: "disabled" }).catch((e) => { shotError = String((e && e.message) || e).split("\n")[0]; return null; });
+        const after = await el.boundingBox().catch(() => null);
+        return { h: box?.height ?? 0, lines, shotError, lit: png ? litShare(png, 0, Math.floor(box?.height ?? 0)).share : 0, flat: !!png && litShare(png, 0, 1).flat, movedPx: box && after ? Math.abs(after.y - box.y) : 0 };
+      };
+      const r = chartPicture(await take(""));
+      charts.push({ name, ...r });
+      // The first picture decides. A second one, a second later, only says whether the chart came back.
+      if (!r.ok) { await p.waitForTimeout(1000); console.log(`  ${name} chart again after 1 s: ${chartPicture(await take("-again")).words}`); }
     }
-    const drawnOk = charts.every((x) => x.h > 100 && x.lit >= 0.01);
-    console.log(`${drawnOk ? "PASS" : "FAIL"} models 3 Months charts drawn at ${width}px: ${charts.map((x) => `${x.name} ${x.h} px tall, ${(x.lit * 100).toFixed(1)}% lit`).join("; ")} (at least 1%)`);
+    const drawnOk = charts.every((x) => x.ok);
+    console.log(`${drawnOk ? "PASS" : "FAIL"} models 3 Months charts drawn at ${width}px: ${charts.map((x) => `${x.name} ${x.words}`).join("; ")} (at least 1%)`);
     if (!drawnOk) failed = true;
     if (width >= 820) await shoot(p, p.locator('[data-testid="batcave-model-view"]').first(), `${OUT}/42-models-view-${width}.png`).catch(() => {});
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
