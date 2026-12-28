@@ -115,12 +115,12 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "expiryDesc", label: "Expiry ↓ farthest first" },
   { value: "strikeAsc",  label: "Strike ascending" },
   { value: "volume",     label: "Volume" },
-  { value: "volOiRatio", label: "Vol/OI ratio" },
+  { value: "volOiRatio", label: "Volume to open interest" },
   { value: "midPct",     label: "% chg / mark" },
 ];
 
 /** The sort in a word on the closed control (the list keeps the full wording). */
-const SORT_SHORT: Partial<Record<SortKey, string>> = { notional: "Notional", expiryAsc: "Nearest", expiryDesc: "Farthest", strikeAsc: "Strike", volume: "Volume", volOiRatio: "Vol/OI", midPct: "% chg" };
+const SORT_SHORT: Partial<Record<SortKey, string>> = { notional: "Notional", expiryAsc: "Nearest", expiryDesc: "Farthest", strikeAsc: "Strike", volume: "Volume", volOiRatio: "Times open", midPct: "% chg" };
 
 const EXPIRY_SPANS: { value: ExpiryFilter; label: string; desc: string }[] = [
   { value: "0DTE",    label: "Today (0DTE)",       desc: "expires today" },
@@ -367,7 +367,7 @@ function BuildTable({ rows, onRowClick, symbol, spot }: {
             </th>
             <th className="px-1.5 py-1.5 text-right">Vol</th>
             <th className="px-1.5 py-1.5 text-right">OI</th>
-            <th className="px-1.5 py-1.5 text-right">Vol/OI</th>
+            <th className="px-1.5 py-1.5 text-right">Times open</th>
             <th className="px-1.5 py-1.5">
               <MathTip content="Where the last trade sat against the quote at the read: at ask, at bid or between. One trade standing for the day, not a count.">Side</MathTip>
             </th>
@@ -624,7 +624,7 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
         <th className="px-2 py-1.5 text-right">OI</th>
         <th className="px-2 py-1.5 text-right">
           {clickable(
-            <MathTip content="Volume over open interest; 2x or more is flagged. Once the next morning's open interest is posted for a contract busy last session, its change is shown instead. New strike: no open interest before today.">Vol/OI</MathTip>,
+            <MathTip content="Volume divided by open interest; 2x or more is flagged. Once the next morning's open interest is posted for a contract busy last session, its change is shown instead. New strike: no open interest before today.">Times open</MathTip>,
             "volOiRatio", "volOiRatio", "right", "sort-flow-voloi",
           )}
         </th>
@@ -814,7 +814,7 @@ function UnusualFlowModal({
                 <th className="px-2 py-1.5">Contract</th>
                 <th className="px-2 py-1.5">Side</th>
                 <th className="px-2 py-1.5 text-right">Vol</th>
-                <th className="px-2 py-1.5 text-right">Vol/OI</th>
+                <th className="px-2 py-1.5 text-right">Times open</th>
                 <th className="px-2 py-1.5 text-right">Last</th>
                 <th className="px-2 py-1.5 text-right">Premium $</th>
               </tr>
@@ -926,7 +926,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
     return Array.from(m.values()).sort((a, b) => a.expiration.localeCompare(b.expiration));
   }, [data]);
 
-  // Next-morning open interest of last session's busy contracts (shown in place of Vol/OI once posted).
+  // Next-morning open interest of last session's busy contracts (shown in place of the volume ratio once posted).
   const oiFollowQ = useQuery<OiFollow>({
     queryKey: ["/api/flow/oi-follow", sym],
     queryFn: async () => (await apiRequest("GET", `/api/flow/oi-follow?symbol=${encodeURIComponent(sym)}`)).json(),
@@ -1072,7 +1072,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums">{s.flaggedCount}</div>
-            <div className="text-[11px] leading-snug text-muted-foreground">vol/OI 2+, volume 100+</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">volume 100 or more, twice open interest</div>
           </div>
           <div className="min-w-0 overflow-hidden rounded-lg border border-border/40 bg-card/40 px-3 py-2">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Calls / puts $</div>

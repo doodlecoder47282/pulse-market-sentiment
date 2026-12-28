@@ -23,6 +23,7 @@ import { buildDailyPlaybook, setSnapshotProvider } from "../../server/dailyPlayb
 import { buildLevels as briefingLevels } from "../../server/edgeBriefing";
 import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { WALL_BAND_PCT } from "../../shared/modelLevelRules";
+import { buildAlphaMarket } from "../../shared/alphaMarket";
 import { MODEL_DTE_MAX } from "../../shared/levelScope";
 import { levelsFromWords } from "../../server/gamePlan";
 import { composeOdteMap } from "../../shared/odteMap";
@@ -237,11 +238,21 @@ async function readEveryTab(): Promise<{ cells: Cell[]; book: ReturnType<typeof 
   add("Trade Desk", "Gamma map", "SPY", spyDay);
   add("Models", "Pivot projection", "SPY", spyDay, pivots);
 
+  // Edge Lab's Today and Week sets, as the shared builder prints them from the two maps (master list E2).
+  const wkMap = composeOdteMap(wk.body, { edition: "demo" as any }), noRead = { ok: false as const, why: "not in this test" };
+  const alpha = buildAlphaMarket({ state: noRead, today: { ok: true, body: map as any }, week: { ok: true, body: wkMap as any }, record: noRead }).sets;
+  const num = (v: string) => (v === "none" ? null : Number(v.replace(/,/g, "")));
+  const alphaValues = (s: (typeof alpha)[number]): Values => Object.fromEntries(s.levels.map((l) => [(["net-calming-above", "net-zero", "net-calming-below", "pin-near-price"] as const).find((c) => levelCalcName(c) === l.name)!, num(l.value)]));
+  assert.deepEqual(alpha.map((s) => s.state), ["ok", "ok"]);
+  add("Edge Lab", "S&P 500 levels, today", "$SPX", alphaValues(alpha[0]));
+  add("Edge Lab", "S&P 500 levels, this week", "$SPX", alphaValues(alpha[1]));
+
   // ── Trade Desk's playbook and Edge Lab ──
   setSnapshotProvider(async () => ({ capturedAt: T / 1000, gammaAsOf: T / 1000, spy: { price: P }, spxSpot: S, spxOverSpy: ratio, gamma: { spot: P, totalGex: g.totalGex, callWall: g.callWall, putWall: g.putWall, zeroGamma: g.zeroGamma, maxPain: g.maxPain }, vol: { vix: { value: 18 } } }) as any);
   for (const sym of ["SPY", "SPX"] as const) {
     const pb = await buildDailyPlaybook(sym), mag = (k: string) => pb.magnets.find((m) => m.kind === k)?.level;
-    if (sym === "SPY") add("Trade Desk", "Daily playbook chart", "SPY", { "call-side-above": mag("callWall"), "put-side-below": mag("putWall"), "net-zero": mag("gammaFlip"), "max-pain-expiry": mag("maxPain") });
+    // The playbook's chart is drawn on no tab; its reply still feeds the briefing below, from the same read.
+    if (sym === "SPY") assert.deepEqual([mag("callWall"), mag("putWall"), mag("gammaFlip")], [g.callWall, g.putWall, g.zeroGamma]);
     const ownFlip = gexByStrikeFromChain(sym === "SPY" ? spy45 : spx, T).zeroGamma, b = briefingLevels(sym, null, pb, { symbol: sym, zeroGamma: ownFlip }, T);
     if (sym === "SPY") add("Edge Lab", "Key levels", "SPY", { "call-side-above": b.callWall, "put-side-below": b.putWall, "net-zero": b.zeroGamma });
     else {

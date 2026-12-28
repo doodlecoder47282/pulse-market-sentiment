@@ -29,7 +29,6 @@ import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
-import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
 import { ONE_ODDS_NOTE, closeOdds } from "@shared/scenarioRegions";
 import { labelNudges } from "@shared/chartLabels";
@@ -1914,19 +1913,16 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
             <p className="text-muted-foreground">{horizon.levelsNotRead}</p>
           </details>
         )}
-        {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {/* Which set the levels above and below the price belong to, and when it was read (R-X1). */}
         <div className="px-1" data-testid="models-view-set"><LevelSetChips groups={viewSetGroups(horizon)} replyAtMs={horizon.audit.asOf != null ? horizon.audit.asOf * 1000 : null} state={(horizon as any).chainLastSession ? "last_session" : (horizon as any).chainStale ? "stale" : "ok"} expiry={horizon.levelSource?.expiry ?? null} testId="models-view-set-chip" /></div>
-        {horizon.levelSource
-          ? (
+        {horizon.levelSource && (
             // Owner review, Sunday, December 20, 2026 (R-X3, R-S2): the method note behind one tap, its set and read time
             // on the line itself.
             <details className="px-1 text-[11px] text-muted-foreground" data-testid="models-level-source-details">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]" data-testid="models-level-source-summary">{levelSourceSummary(horizon.levelSource)}</summary>
               <p data-testid="models-level-source">{levelSourceLine(horizon.levelSource)}</p>
             </details>
-          )
-          : <LevelScopeNote panel="models" horizon={horizon.horizon} className="px-1" />}
+        )}
       </div>
 
     </>

@@ -223,7 +223,7 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
                   <div className="sticky left-0 pb-1 text-[11px] text-muted-foreground sm:hidden" data-testid="ticker-scan-swipe-hint">swipe sideways for more columns</div>
                   <table className="w-full min-w-[560px] text-[11px]">
                     <thead className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      <tr><th className="text-left">contract</th><th className="text-right">vol</th><th className="text-right">OI</th><th className="text-right">vol/OI</th><th className="text-right">mid</th><th className="text-right">premium</th><th className="text-right">Δ</th><th className="text-right">tag</th></tr>
+                      <tr><th className="text-left">contract</th><th className="text-right">vol</th><th className="text-right">OI</th><th className="text-right">times open</th><th className="text-right">mid</th><th className="text-right">premium</th><th className="text-right">Δ</th><th className="text-right">tag</th></tr>
                     </thead>
                     <tbody className="font-mono tabular-nums">
                       {d.chain.contracts.slice(0, 12).map((c) => (

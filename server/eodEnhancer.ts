@@ -5,6 +5,7 @@ import { etDate, sessionCloseMs } from "../shared/exchangeCalendar";
 import { etTime } from "../shared/etTime";
 import { LONG_DAY, NO_NEW_ENTRY_MINUTES, okNum, pastMovePhrase, pointsPastMove, pts, whole, type NamedLevel } from "../shared/mocBrief";
 import { moveReadAt } from "../shared/mocPlay";
+import { briefNames } from "../shared/eodBriefWords";
 
 // ---- The enhancers (Claude and GPT) ----
 // Review of 2026-12-07: the enhancers were sent the levels and no priced move or gate rule, and their system
@@ -23,7 +24,7 @@ THE MOVE STILL PRICED (non-negotiable; it overrides everything below)
 
 CORE FRAMEWORK
 - Dealer gamma positioning drives intraday mean-reversion vs trend. Positive GEX = pinned/mean-reverting; Negative GEX = fragile/trending.
-- Key levels (in order): Call Wall, Put Wall, Zero Gamma (flip), HVL, Gamma Flip. Levels hold until they don't — watch for rejection or acceptance above/below.
+- Key levels: the ones the brief names (a level above the price, a level below it, the turning point where hedging changes side, and the strongest pin). Call each by the brief's own name. Levels hold until they don't — watch for rejection or acceptance above/below.
 - Q-Score (0-100): 0-30 pinned regime, 30-60 mixed, 60-100 fragile. Use this to bias aggressiveness.
 - 1D Expected Move: SPX × 1D IV (the 1D IV given is already a one-day figure). It is a full-day figure; late in the session the move still priced is the one that counts.
 
@@ -32,9 +33,9 @@ SESSION TIME
 
 SETUP TYPES (pick ONE primary, note alternates)
 1. GAMMA PIN — Price stuck near high-gamma strike, positive GEX. Fade moves back to pin. Lower risk, lower reward.
-2. WALL REJECTION — Price tests Call Wall or Put Wall and fails. Fade back toward HVL or Zero Gamma.
-3. FLIP BREAKOUT — Price crosses Zero Gamma / Gamma Flip with momentum. In the direction of the flip, toward the next wall only as far as the move still priced.
-4. MEAN REVERSION — Price extended from HVL in pinned regime. Fade to HVL.
+2. WALL REJECTION — Price tests the level above or below it and fails. Fade back toward the strongest pin or the turning point.
+3. FLIP BREAKOUT — Price crosses the turning point with momentum. In that direction, toward the next level only as far as the move still priced.
+4. MEAN REVERSION — Price extended from the strongest pin in a pinned regime. Fade to it.
 
 RISK RULES (non-negotiable)
 - Max loss per trade: 2% of account.
@@ -50,7 +51,7 @@ One paragraph: dealer positioning, Q-Score bucket, the move still priced and whe
 
 ## KEY LEVELS
 Markdown table with columns: Level | Strike | Role | Distance from spot.
-Include Call Wall, Put Wall, Zero Gamma, HVL, Gamma Flip, and user's weekly targets that are in-range. Mark each level past the move still priced with how many points past it lies.
+Include the brief's four named levels and the user's weekly levels that are in range, each by the brief's own name. Mark each level past the move still priced with how many points past it lies.
 
 ## PRIMARY SETUP
 - Type: [one of the 4 setups]
@@ -75,6 +76,8 @@ Briefly note 1-2 backup ideas if primary invalidates, held to the same move.
 Hedge every claim; never say 'will'. If inputs are insufficient, say so and stop — do not invent data.`;
 
 export interface EnhancerBriefInput {
+  /** What the page's two boxes are called (shared/eodBriefWords.ts). */
+  names?: { up?: unknown; down?: unknown } | null;
   nowMs: number;
   spx: unknown; vix: unknown; iv: unknown; qscore: unknown; qBucket: string;
   gex: unknown; callWall: unknown; putWall: unknown; zeroGamma: unknown; hvl: unknown; gammaFlip: unknown;
@@ -88,6 +91,7 @@ export interface EnhancerBriefInput {
 /** The message the Claude and GPT enhancers are sent: the inputs, the move still priced with its read time, which levels sit inside it, and the rule. */
 export function enhancerBrief(i: EnhancerBriefInput): string {
   const u = (v: unknown) => (v == null || v === "" ? "unset" : String(v));
+  const N = briefNames(i.names);
   const spot = Number(i.spx), move = i.pricedMove.move;
   const day = etDate(i.nowMs), close = sessionCloseMs(day);
   const at = `${etTime(i.nowMs)} Eastern on ${LONG_DAY.format(new Date(i.nowMs))}`;
@@ -97,8 +101,8 @@ export function enhancerBrief(i: EnhancerBriefInput): string {
     ? "No regular session today."
     : `Last entry time ${etTime(close - NO_NEW_ENTRY_MINUTES * 60_000)} Eastern; the session closes at ${etTime(close)} Eastern. This brief was read at ${etTime(i.nowMs)} Eastern${i.nowMs >= close - NO_NEW_ENTRY_MINUTES * 60_000 ? ", after the last entry time: write \"No play\"" : ""}.`;
   const named: NamedLevel[] = [
-    { name: "Call Wall", price: Number(i.callWall) }, { name: "Put Wall", price: Number(i.putWall) },
-    { name: "Zero Gamma", price: Number(i.zeroGamma) }, { name: "HVL", price: Number(i.hvl) }, { name: "Gamma Flip", price: Number(i.gammaFlip) },
+    { name: N.up, price: Number(i.callWall) }, { name: N.down, price: Number(i.putWall) },
+    { name: N.turn, price: Number(i.zeroGamma) }, { name: N.pin, price: Number(i.hvl) }, ...(u(i.gammaFlip) !== u(i.zeroGamma) ? [{ name: N.flip, price: Number(i.gammaFlip) }] : []),
   ].filter((l) => okNum(l.price));
   let priced: string;
   if (okNum(move) && okNum(spot)) {
@@ -131,19 +135,19 @@ RULE
 
 DEALER POSITIONING
 Total GEX: $${u(i.gex)}B
-Call Wall: ${u(i.callWall)}
-Put Wall: ${u(i.putWall)}
-Zero Gamma: ${u(i.zeroGamma)}
-HVL: ${u(i.hvl)}
-Gamma Flip: ${u(i.gammaFlip)}
+${N.up}: ${u(i.callWall)}
+${N.down}: ${u(i.putWall)}
+${N.turn}: ${u(i.zeroGamma)}
+${N.pin}: ${u(i.hvl)}
+${N.flip}: ${u(i.gammaFlip)}
 
-USER WEEKLY TARGETS (locked)
-UPSIDE ${u(i.upside)} / DOWNSIDE ${u(i.downside)}
-T2 UP ${u(i.t2up)} / T2 DOWN ${u(i.t2down)}
-MOPEX ${u(i.mopex)}
-VANNA ${u(i.vanna)} / ZOMMA ${u(i.zomma)} / CHARM ${u(i.charm)}
-NEG \u03b3 ${u(i.negGamma)}
-UPPER VOMMA ${u(i.upperVomma)} / LOWER VOMMA ${u(i.lowerVomma)}
+USER WEEKLY LEVELS (locked)
+${N.upside} ${u(i.upside)} / ${N.downside} ${u(i.downside)}
+${N.t2up} ${u(i.t2up)} / ${N.t2down} ${u(i.t2down)}
+${N.mopex} ${u(i.mopex)}
+${N.vanna} ${u(i.vanna)} / ${N.zomma} ${u(i.zomma)} / ${N.charm} ${u(i.charm)}
+${N.negGamma} ${u(i.negGamma)}
+${N.upperVomma} ${u(i.upperVomma)} / ${N.lowerVomma} ${u(i.lowerVomma)}
 
 SESSION
 Intraday P/C: ${u(i.pcRatio)}

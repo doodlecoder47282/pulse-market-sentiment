@@ -30,7 +30,7 @@ import { ContractChip, QuietTag, SideTag, SizeBar, useWatched, useWhaleAlertsTod
 import { largestKeys } from "@shared/flowRead";
 import { premiumText } from "@shared/bigOrders";
 import { repeatTag, type SideWord } from "@shared/flowRead";
-import { flagMs, gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
+import { flagMs, gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_EARLIER_COUNT, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
 
 /** Where the flagged trade sat, from the scanner's lean (calls at the ask and puts at the bid were filed one way, calls
  *  at the bid and puts at the ask the other): said as "call at ask", "put at bid", never as a lean word. */
@@ -265,7 +265,7 @@ function whaleFlowRow(hit: WhaleHit): FlowRow {
 function WhaleDetail({ hit }: { hit: WhaleHit }) {
   return (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 border-t border-border/30 px-3 py-2 font-mono text-[11px] text-muted-foreground" data-testid={`whale-detail-${hit.occ}`}>
-          <div><span className="text-muted-foreground">vol/OI</span> <span className="text-foreground">{hit.volume.toLocaleString()}/{hit.openInterest.toLocaleString()}</span></div>
+          <div><span className="text-muted-foreground">volume / open interest</span> <span className="text-foreground">{hit.volume.toLocaleString()}/{hit.openInterest.toLocaleString()}</span></div>
           <div><span className="text-muted-foreground">bid/ask</span> <span className="text-foreground">{hit.bid?.toFixed(2) ?? "—"}/{hit.ask?.toFixed(2) ?? "—"}</span></div>
           <div><span className="text-muted-foreground">mid</span> <span className="text-foreground">${hit.mid?.toFixed(2) ?? "—"}</span></div>
           <div><span className="text-muted-foreground">spread</span> <span className="text-foreground">{hit.spreadPct?.toFixed(1) ?? "—"}%</span></div>
@@ -493,7 +493,7 @@ function UoaDetail({ cl }: { cl: UoaCluster }) {
   return (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 border-t border-border/30 px-3 py-2 font-mono text-[11px] text-muted-foreground" data-testid={`uoa-detail-${cl.key}`}>
           <div><span className="text-muted-foreground">total vol</span> <span className="text-foreground">{cl.totalVolume.toLocaleString()}</span></div>
-          <div><span className="text-muted-foreground">avg vol/OI</span> <span className="text-foreground">{cl.avgVolOiRatio.toFixed(1)}x</span></div>
+          <div><span className="text-muted-foreground">average volume to open interest</span> <span className="text-foreground">{cl.avgVolOiRatio.toFixed(1)}x</span></div>
           <div><span className="text-muted-foreground">avg Δ</span> <span className="text-foreground">{cl.avgDelta.toFixed(2)}</span></div>
           <div><span className="text-muted-foreground">avg IV</span> <span className="text-foreground">{cl.avgIv.toFixed(1)}%</span></div>
           <div><span className="text-muted-foreground">bid/ask</span> <span className="text-foreground">{cl.bid.toFixed(2)}/{cl.ask.toFixed(2)}</span></div>
@@ -553,18 +553,30 @@ function LookRowView({ row, max }: { row: Look; max: number }) {
   );
 }
 
-/** The one list (master list S6). `notes`: a scan that could not be read, said above the rows, never folded into "none". */
+/** The one list (master list S6), closed behind the line that gives its record (S7). `notes`: a scan that could not be
+ *  read, said outside the fold, never folded into "none". */
 function WorthALook({ rows, notes, loading, unavailable, feeNote }: { rows: Look[]; notes: string[]; loading: boolean; unavailable: string | null; feeNote: boolean }) {
+  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const max = Math.max(0, ...rows.map((r) => r.premium)), shown = all ? rows : rows.slice(0, LOOK_FACE_ROWS);
   return (
     <section data-testid="section-worth-a-look" className="space-y-2.5" data-count={rows.length}>
-      <div className="flex items-baseline gap-2 border-b border-border/40 pb-2">
-        <h4 className="text-[15px] font-semibold text-foreground">Worth a look</h4>
-        <span className="ml-auto text-[13px] tabular-nums text-muted-foreground" data-testid="look-count" data-word-budget="data">{rows.length}</span>
-      </div>
-      <p className="text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-note">{LOOK_NOTE}</p>
+      <h4>
+        <button type="button" onClick={() => setOpen((v) => !v)} data-ws-fold="" aria-expanded={open} aria-controls="look-body" data-testid="look-toggle"
+          className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-border/50 bg-white/[0.03] px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] transition-colors hover:border-border hover:bg-white/[0.05]">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-baseline gap-2">
+              <span className="text-[15px] font-semibold text-foreground">Worth a look</span>
+              <span className="text-[13px] font-normal tabular-nums text-muted-foreground" data-testid="look-count" data-word-budget="data">{rows.length}</span>
+            </span>
+            <span className="mt-0.5 block text-[13px] font-normal leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-record">{LOOK_RECORD}</span>
+          </span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+      </h4>
       {notes.map((n) => <p key={n} className="text-[13px] leading-snug text-amber-700 dark:text-amber-300" data-testid="look-source-note">{n}</p>)}
+      {open && <div id="look-body" className="space-y-2.5" data-testid="look-body">
+      <p className="text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-note">{LOOK_NOTE}</p>
       {loading ? (
         <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
       ) : rows.length === 0 && unavailable ? (
@@ -581,7 +593,8 @@ function WorthALook({ rows, notes, loading, unavailable, feeNote }: { rows: Look
           )}
         </>
       )}
-      <CardDetails id="whale-look" className="3xl:max-w-[66ch]" lines={[LOOK_RECORD, REPEAT_LIMIT, "Order: contracts with more reasons to be listed first, then by dollars. Side is where the last trade sat against the quote, an estimate.", feeNote ? INDEX_FEE_NOTE : null]} />
+      <CardDetails id="whale-look" className="3xl:max-w-[66ch]" lines={[LOOK_EARLIER_COUNT, REPEAT_LIMIT, "Order: contracts with more reasons to be listed first, then by dollars. Side is where the last trade sat against the quote, an estimate.", feeNote ? INDEX_FEE_NOTE : null]} />
+      </div>}
     </section>
   );
 }
@@ -621,7 +634,7 @@ interface PerformanceSnapshot {
 
 function sourceLabel(s: string): string {
   if (s === "flow-alert") return "Flow Alerts";
-  if (s === "unusual-flow") return "UOA";
+  if (s === "unusual-flow") return "Unusual volume";
   if (s === "whale") return "Whale";
   if (s === "manual") return "Manual";
   if (s === "overall") return "Overall";
@@ -937,7 +950,7 @@ export default function WhaleFlowPanel() {
             state={previewQuery.isError || uoaQuery.isError || activeQuery.isError ? "failed"
               : previewQuery.isLoading ? "loading" : (previewQuery.data?.dataState ?? "unknown")}
             reason={previewQuery.isError ? "whale preview request failed"
-              : uoaQuery.isError ? "UOA request failed" : activeQuery.isError ? "follow-up request failed"
+              : uoaQuery.isError ? "repeat volume request failed" : activeQuery.isError ? "follow-up request failed"
               : previewQuery.data?.dataState ? (previewQuery.data.dataStateReason ?? null)
               : "the flow endpoint sent no data state"}
             asOf={previewQuery.data?.asOfMs ?? null}

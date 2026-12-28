@@ -27,6 +27,8 @@ import type { CardBundle } from "@shared/cryptoBundle";
 import type { DerivsSnapshot, DerivsRow } from "@shared/cryptoFunding";
 import type { Gate, GateSummary, HolderStress } from "@shared/cryptoAutopsy";
 import QuickDetails from "@/components/QuickDetails";
+import CardDetails from "@/components/CardDetails";
+import { cryptoRecordLines, cryptoTrackingChip } from "@shared/cryptoRecordWords";
 import type { LaunchEvidence } from "@shared/cryptoLaunch";
 import { apiJson } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -35,7 +37,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import {
-  Flame, Radar, Newspaper, Activity, ShieldAlert, Skull,
+  Flame, Radar, Newspaper, Activity, Skull,
   Eye, XCircle, Zap, HeartPulse, TrendingUp, Clock,
 } from "lucide-react";
 import MemeStructureSection, { CategoryChip, LineChip } from "@/components/MemeStructure";
@@ -511,6 +513,7 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
             {feed ? `${feed.trackedCount} pools tracked · read ${feed.asOf ? etTimeLabel(feed.asOf) : "time unknown"}` : feedError ? "no read" : "warming up"}
             {notOk.length > 0 ? ` · ${notOk.map((e) => `${e.name} ${e.status}`).join(", ")}` : engines.length > 0 ? " · all agents running" : ""}
           </p>
+          <p className="mt-1.5"><span className="inline-flex min-h-[24px] items-center rounded-full border border-amber-500/35 bg-amber-500/[0.07] px-2.5 text-[12px] tabular-nums text-amber-200" data-testid="crypto-tracking-chip">{cryptoTrackingChip(rec ?? null)}</span></p>
         </div>
         <AgentStrip health={health} />
       </div>
@@ -533,11 +536,8 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
           ))}
         </ul>
       )}
-      <div className="mt-3 border-t border-border/40 pt-2 text-[11px] text-muted-foreground" data-testid="crypto-brief-record">
-        {rec
-          ? `Record so far: ${rec.graded} of ${rec.minGradedForSample} graded first-ENTER coins needed${rec.sampleReady ? " (sample reached)" : ""}; ${rec.hit5m} reached the $${(CRYPTO_RULES.universe.targetMcapUsd / 1e6).toLocaleString("en-US")}M market-cap target, ${rec.doubled} doubled, ${rec.rugged} rugged, ${rec.dead} dead. Heuristic scores, not calibrated odds. The desk never places orders.`
-          : "Record so far: loading. Heuristic scores, not calibrated odds. The desk never places orders."}
-      </div>
+      {/* The record and the tracking rule, behind Details (owner review, December 20, 2026, R-X3); the chip above keeps the state in view. */}
+      <CardDetails id="crypto-brief" className="mt-3" lines={cryptoRecordLines(rec ?? null, CRYPTO_RULES.universe.targetMcapUsd)} />
     </div>
   );
 }
@@ -590,7 +590,7 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
       {/* New coins: the launch scanner, its brief, tools and record */}
       <div className="pt-2" data-testid="crypto-new-coins-heading">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">New coins</h2>
-        <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now, and the record so far.</p>
+        <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now.</p>
       </div>
       <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data} sig={sigQ.data} enters={enters} watches={watches}
         onPick={(c) => {
@@ -606,9 +606,6 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
 
       {/* paste any Solana token address: every desk rule, gate by gate, plus a holder-dump stress test */}
       <AutopsyCard />
-
-      {/* tracking-mode banner until the graded sample is large enough */}
-      <TrackingBanner sig={sigQ.data} view={view} />
 
       <QuickDetails id="crypto-context" startClosed label="BTC, ETH and SOL prices, funding and open interest, narrative heat">
       <>
@@ -736,22 +733,6 @@ function AgentStrip({ health }: { health?: HealthResp }) {
       {(health?.engines ?? []).length === 0 && (
         <span className="text-[11px] text-muted-foreground">agents booting…</span>
       )}
-    </div>
-  );
-}
-
-// ─── tracking banner ────────────────────────────────────────────────────
-
-function TrackingBanner({ sig, view }: { sig?: SignalsResp; view: string }) {
-  // Round 3: the gate a trader cares about is on first-ENTER coins.
-  const enter = sig?.stats.enterCoins;
-  const graded = enter ? enter.graded : sig ? sig.stats.graded : null;
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2">
-      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-      <p className="text-[11px] leading-snug text-amber-200/90">
-        <span className="font-semibold">Tracking mode.</span> Every ENTER and WATCH is logged and graded, but nothing here is stakeable until the audited hit rate exists (n≥50 distinct first-ENTER coins, no-data share 20% or less{graded != null ? `; ${graded} graded so far${sig?.stats.sampleReady ? ", sample-ready" : ""}` : ""}). Sub-$1M memes are a &gt;90% loss-rate arena.
-      </p>
     </div>
   );
 }

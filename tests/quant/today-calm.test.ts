@@ -19,7 +19,7 @@ test("Today card: what to watch comes right after the levels; counting and timin
   assert.ok(i('data-testid="today-with-volume-chip"') < i('<CardDetails id="today-card" lines={detailLines}'), "the chip is outside the Details");
   assert.match(tc, /const showCompare = !!\(m as any\)\.weightFallback \|\| withVolumeGapMatters\(/);
   const about = tc.slice(i('data-testid="today-about"'), i("{priced && symbol"));
-  for (const kept of ["<WithVolumeCompare ", 'testId="today-data-facts"', '<LevelScopeNote panel="today" />']) assert.ok(about.includes(kept), `${kept} is inside the details`);
+  for (const kept of ["<WithVolumeCompare ", 'testId="today-data-facts"']) assert.ok(about.includes(kept), `${kept} is inside the details`);
   const tw = readFileSync(new URL("../../client/src/components/TodayWeek.tsx", import.meta.url), "utf8");
   assert.match(tw, /data-testid="today-week-about"/);
   assert.ok(tw.indexOf('testId="today-week-data-facts"') > tw.indexOf('data-testid="today-week-about"'));

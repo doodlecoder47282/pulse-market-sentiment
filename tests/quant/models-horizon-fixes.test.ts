@@ -13,6 +13,7 @@ import { buildHorizonDates } from "../../server/horizonDates";
 import { buildGamePlan, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, ladderPart, rungName, staleWeekOf, staleWeekWhy, bannedWordIn } from "../../shared/gamePlan";
 import { fixtureInputs } from "../../shared/gamePlanFixture";
 import { MODEL_LEVEL_WORDS, modelLevelTag } from "../../shared/modelLevelWords";
+import { cardLevelName } from "../../server/levelPlaybook";
 import { DERIVATIONS } from "../../shared/levelDerivation";
 import { envelopeTag, horizonHead } from "../../shared/modelFractal";
 
@@ -36,12 +37,13 @@ test("no level is named a target: the chart's tags, their meanings, the derivati
   const card = readFileSync(new URL("../../server/discordBatcaveCard.ts", import.meta.url), "utf8");
   assert.ok(!/"CHARM TARGET"|"UPSIDE TARGET"|"DOWNSIDE TARGET"/.test(card), "the Discord card's level names");
   // t1 and t2 are spot plus or minus 0.8 and 1.6 times the floor-to-ceiling width: the site's STRETCH names.
-  for (const k of ["t1Up", "t2Up", "t1Down", "t2Down"]) assert.ok(card.includes(`${k}: "${modelLevelTag(k)}"`), k);
-  assert.ok(card.includes('charmTarget: "TOP LEVEL ABOVE"'));
+  // Master list X5: the names come from the site's table, by where the view read the level.
+  for (const k of ["t1Up", "t2Up", "t1Down", "t2Down", "charmTarget", "upsidePivot", "zommaBridge"]) assert.equal(cardLevelName(k), modelLevelTag(k), k);
+  assert.deepEqual([cardLevelName("callWall", { own: [], shared: ["ceiling"] }), cardLevelName("callWall", null), cardLevelName("zeroGamma"), cardLevelName("charmFlip")], ["CEILING", "CALL WALL", "TURNING POINT", "TIME-DECAY FLIP"]);
+  assert.doesNotMatch(card, /gamma flips? |vomma cluster|charm drag|zomma bridge|\u03b3-/, "no code words in the notes");
   // Every word the card prints for a level (its names, its notes and the wick zones) is in the house's words.
   const printed = [
     card.slice(card.indexOf("const ANNOTATIONS"), card.indexOf("function annotate(")),
-    card.slice(card.indexOf("const DISPLAY_NAME"), card.indexOf("const displayName")),
     card.slice(card.indexOf('sectionRule("WICK ZONES")'), card.indexOf("HALF-WIDTH")),
   ];
   assert.ok(printed.every((x) => x.length > 40), "the card's regions were found");

@@ -34,7 +34,7 @@ function fmtHit(h: WhaleHit): string {
   const exp = h.expiration.slice(5).replace("-", "/").replace(/^0/, "");
   const ratioPart = h.isNewStrike && h.openInterest === 0
     ? "NEW STRIKE"
-    : `vol/OI ${h.volOiRatio.toFixed(1)}x`;
+    : `volume ${h.volOiRatio.toFixed(1)}x open interest`;
   const parts = [
     `**${h.strike}${side}** ${exp} (${h.dte}d)`,
     `${fmtMoney(h.premium)}`,
@@ -100,7 +100,7 @@ export async function postWhaleFlowAlert(
         footer: { text: (() => {
           const cfg = getFlowConfig();
           const tag = cfg.requiredTag === "AT_ASK" ? "AT/ABOVE_ASK" : cfg.requiredTag;
-          return `heavy-contract gate: ${fmtMoney(cfg.premiumFloor)}+ day premium (observed prices once scanned across intervals) • vol/OI ${cfg.volOiRatio}x+ OR new-strike • ask side by attributed prints, else last print ${tag} • dte ${cfg.minDte}-${cfg.maxDte} • snapshot estimates, no prints visible`;
+          return `heavy-contract gate: ${fmtMoney(cfg.premiumFloor)}+ day premium (observed prices once scanned across intervals) • volume ${cfg.volOiRatio}x+ open interest OR new-strike • ask side by attributed prints, else last print ${tag} • dte ${cfg.minDte}-${cfg.maxDte} • snapshot estimates, no prints visible`;
         })() },
         timestamp: new Date().toISOString(),
       }],

@@ -23,12 +23,12 @@ test("the label is the strip's own, and the levels are the option map's, for tod
   assert.equal(m.label, marketStateFace({ data: { regime: "pinning", inputs } as any }).label);
   assert.deepEqual(m.sets.map((s) => [s.title, s.expiry, ...s.levels.map((l) => `${l.name} ${l.value}`), s.recordShort]), [
     ["Today", "Dec 28, 2026", "Ceiling 6,900", "Turning point 6,838", "Floor 6,850", "record: 12 sessions"],
-    ["This week", "Dec 31, 2026", "Ceiling 6,950", "Turning point 6,820", "Floor 6,800", "no record yet"],
+    ["This week", "Dec 31, 2026", "Ceiling 6,950", "Turning point 6,820", "Floor 6,800", "record on Models"],
   ]);
   const text = alphaMarketText(m);
   assert.match(text, /If SPX falls below 6,838, the option map switches/);
   assert.match(text, /n=12\), Dec 8, 2026 to Dec 24, 2026/);
-  assert.match(text, /No record yet: the week's levels are not saved, so none has been graded \(n=0\)/);
+  assert.match(text, /The week's levels are saved once for each week.* The counts are in the weekly record on the Models tab\./);
   assert.match(text, /read 11:00 AM Eastern, Monday, December 28, 2026/);
 });
 

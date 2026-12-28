@@ -12,6 +12,7 @@
 // WebGL is unavailable the parent falls back to the projected canvas view.
 
 import { MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
+import { greekWords, type GreekKey } from "@shared/greekPlain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -366,8 +367,8 @@ export default function ThermalSurface3D({ data: full, greek, unit }: { data: Da
       const l = label(`${e.dte}d`, "s3d-tick s3d-tick-z"); l.position.set(W / 2 + 0.5, 0, model.zOfExpiry(j)); content.add(l);
     }
     for (const v of hT) { const l = label(v === 0 ? "$0" : fmtCell(v), "s3d-tick s3d-tick-y"); l.position.set(-W / 2 - 0.55, model.yOfValue(v), -D / 2); content.add(l); }
-    const plusTxt = greek === "gex" ? "+ long gamma" : `+ positive ${greek}`;
-    const minusTxt = greek === "gex" ? "\u2212 short gamma" : `\u2212 negative ${greek}`;
+    const plusTxt = greek === "gex" ? "+ long gamma" : `+ positive ${greekWords(greek as GreekKey).label}`;
+    const minusTxt = greek === "gex" ? "\u2212 short gamma" : `\u2212 negative ${greekWords(greek as GreekKey).label}`;
     const lp = label(plusTxt, "s3d-axis s3d-sign", "#34d399"); lp.position.set(-W / 2 - 0.55, H + 0.32, -D / 2); content.add(lp);
     const lm = label(minusTxt, "s3d-axis s3d-sign", "#fb7185"); lm.position.set(-W / 2 - 0.55, -H - 0.32, -D / 2); content.add(lm);
     // Contours at each non-zero height tick, drawn on the surface.
@@ -418,7 +419,7 @@ export default function ThermalSurface3D({ data: full, greek, unit }: { data: Da
       const l = label(`${st.name} ${Math.abs(lv) >= 1000 ? lv.toFixed(0) : lv.toFixed(2)}`, "s3d-level", st.css);
       l.position.set(x, Math.max(0, peak) + 0.3 + tier * 0.42, D / 2); content.add(l);
     }
-    ctx.renderer.domElement.setAttribute("aria-label", `${greek.toUpperCase()} ${layer} exposure, 3D surface by strike and expiry. Exact values are in the data table below.`);
+    ctx.renderer.domElement.setAttribute("aria-label", `${greekWords(greek as GreekKey).label} ${layer} exposure, 3D surface by strike and expiry. Exact values are in the data table below.`);
     render();
   }, [model, data, spacing, greek, layer]);
 
@@ -507,12 +508,12 @@ export default function ThermalSurface3D({ data: full, greek, unit }: { data: Da
   };
 
   if (failed) {
-    return <p role="status" className="text-sm text-foreground" data-testid="thermal-surface3d-failed">{failed} Use the 2.5D view instead.</p>;
+    return <p role="status" className="text-sm text-foreground" data-testid="thermal-surface3d-failed">{failed} Use the Tilted view instead.</p>;
   }
 
   const btn = (active: boolean) =>
     `min-h-[44px] min-w-[44px] rounded border px-2.5 py-1 font-mono text-xs uppercase tracking-wider text-foreground disabled:opacity-40 ${active ? "border-primary bg-primary/15" : "border-border"}`;
-  const G = greek.toUpperCase();
+  const G = greekWords(greek as GreekKey).label;
   const pickMax = picked ? (model.split ? (picked.value >= 0 ? model.posMax : model.negMax) : model.scaleMax) : 0;
   const pct = picked && pickMax > 0 ? (100 * Math.abs(picked.value)) / pickMax : null;
   const scaleName = scaleMode === "shared" ? "shared" : scaleMode === "split" ? (picked && picked.value < 0 ? "below-zero" : "above-zero") : "layer";

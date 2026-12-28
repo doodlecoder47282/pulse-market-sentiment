@@ -10435,6 +10435,8 @@ if (PARTS.has("S")) {
         let list = "";
         if (t === "signals" && own) {
           const key = (x) => `${x.symbol}-${x.type}-${x.strike}-${x.expiration}`;
+          // The list is folded behind the line that gives its record (S7): open it as a reader would.
+          await p.locator('[data-testid="look-toggle"][aria-expanded="false"]').first().click({ timeout: 30000 }).catch(() => {});
           await p.locator('[data-testid="look-list"]').first().waitFor({ timeout: 30000 }).catch(() => {});
           await p.evaluate(() => { const more = Array.from(document.querySelectorAll('[data-testid="look-list"] ~ button, [data-testid="look-list"] + * button')).find((x) => /show all/i.test(x.textContent || "")); more?.click(); });
           await p.waitForTimeout(500);

@@ -75,7 +75,6 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   ...row("Trade Desk", "Gamma fields when the week view was not read", "month45", chip("levels/LevelSetChips.tsx", "i === 0 ? testId : `${testId}-${i + 1}`"), "shared/modelLevelWords.ts", [["call-side-above"], ["put-side-below"], ["net-zero"]], "SPY"),
   ...row("Trade Desk", "Weekly levels", "viewOwn", chip("TradeDesk.tsx", "eod-weekly-set-chip"), "shared/modelLevelWords.ts", [["model-above-ceiling"], ["model-below-floor"], ["max-pain"]]),
   ...row("Trade Desk", "Gamma map", "month45", chip("TradeDesk.tsx", "gamma-map-set-chip"), "client/src/lib/deskStack.ts", [["call-side-above"], ["put-side-below"], ["net-zero"]], "SPY"),
-  ...row("Trade Desk", "Daily playbook chart", "month45", chip("DailyPlaybookChart.tsx", "playbook-set-chip"), "server/dailyPlaybook.ts", [["call-side-above"], ["put-side-below"], ["net-zero"], ["max-pain-expiry"]], "SPY"),
   // Workspace.
   ...row("Workspace", "Level bands", "expiryMap", chip("Heatseeker.tsx", "pivot-bands-set-chip"), `${C}Heatseeker.tsx`, [["band-pin"], ["band-exhaust"], ["band-accel"], ["band-flip"]]),
   ...row("Workspace", "0DTE plan board", "session", chip("levels/LevelsNearPrice.tsx", "level-set-chip"), "shared/levelBook.ts", [["net-calming-above"], ["net-calming-below"], ["net-zero"], ["pin-near-price"]]),
@@ -90,6 +89,8 @@ export const LEVEL_FACES: readonly LevelFace[] = [
   // Regime, Edge Lab, Outlook, alerts.
   ...row("Regime", "Exposure map", "exposureMap", chip("ThermalHeatmap.tsx", "thermal-set-chip"), `${C}ThermalHeatmap.tsx`, [["map-calming-above", "up: MAP_UP"], ["map-swing-below", "down: MAP_DOWN"], ["net-zero", "turn: MAP_TURN"]]),
   ...row("Edge Lab", "Key levels", "month45", chip("edgelab/EdgeBriefing.tsx", "briefing-levels-set-chip"), `${C}edgelab/EdgeBriefing.tsx`, [["call-side-above"], ["put-side-below"], ["net-zero"]]),
+  ...row("Edge Lab", "S&P 500 levels, today", "session", chip("edgelab/IndexLevelSets.tsx", "edge-levels-today-set-chip"), "shared/alphaMarket.ts", [["net-calming-above"], ["net-zero"], ["net-calming-below"], ["pin-near-price"]]),
+  ...row("Edge Lab", "S&P 500 levels, this week", "week", chip("edgelab/IndexLevelSets.tsx", "edge-levels-week-set-chip"), "shared/alphaMarket.ts", [["net-calming-above"], ["net-zero"], ["net-calming-below"], ["pin-near-price"]]),
   ...row("Edge Lab", "Gamma curve", "month45", chip("edgelab/GammaCurvePanel.tsx", "gamma-curve-set-chip"), `${C}edgelab/GammaCurvePanel.tsx`, [["net-zero"]]),
   ...row("Outlook", "Option levels by horizon", "horizon", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),
   ...row("Outlook", "Option levels for a picked expiry", "pickedExpiry", chip("LevelHorizons.tsx", "level-horizons-set-chip"), `${C}LevelHorizons.tsx`, [["call-side-above"], ["net-zero"], ["put-side-below"]]),

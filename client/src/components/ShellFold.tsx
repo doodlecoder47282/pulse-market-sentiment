@@ -11,9 +11,9 @@
  *   UNAVAILABLE), "degraded", a read that failed, the tape's session when it is not live, and quotes not ok.
  * - A tap opens the full strips in place, under the line. Open or closed is remembered on this device.
  * - The strips stay mounted while folded (hidden), so Copy for AI still holds them.
- * - The price is in the header from 1024 px and from 640 to 767 px (LiveQuoteStrip). Between them the header has no room
- *   for it, so from 768 to 1023 px the line leads with SPY's price and change from the tape's own reply. Never both: the
- *   two come from different reads and could differ by a tick.
+ * - The price is in the header from 1024 px and from 640 to 767 px (LiveQuoteStrip). At the other widths the header has
+ *   no room for it, so under 640 px and from 768 to 1023 px the line leads with SPY's price and change from the tape's
+ *   own reply. Never both: the two come from different reads and could differ by a tick.
  * - The line has its own error guard: if it fails, it is dropped and the strips are shown open at every width,
  *   so a fault in the line never takes the strips down with it.
  */
@@ -125,7 +125,7 @@ function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => voi
         >
           {/* Never clipped: on a narrow phone the parts wrap between themselves, each part kept whole. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-foreground/90" data-testid="shell-fold-line">
-            {spy && <span className="hidden whitespace-nowrap font-mono tabular-nums md:inline lg:hidden" data-testid="shell-fold-price">{spy}{" "}·</span>}
+            {spy && <span className="whitespace-nowrap font-mono tabular-nums sm:hidden md:inline lg:hidden" data-testid="shell-fold-price">{spy}{" "}·</span>}
             {parts.map((p, i) => <span key={p} className="whitespace-nowrap">{p}{i < parts.length - 1 ? " ·" : ""}{" "}</span>)}
             {chips.map((c) => (
               <span key={c.testId + c.text} className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-tight tracking-wide ${c.cls}`} title={c.title} data-testid={c.testId}>{c.text}</span>

@@ -153,11 +153,11 @@ export async function runThermalQA(browser, base, out) {
     assert.equal(await page.getByTestId("surface-scale-compressed").getAttribute("aria-pressed"),"true");
     await page.getByTestId("surface-scale-linear").click();
     checks.push("grid/3D and height scale round trips; keyboard rotation and tilt endpoints; literal pressed states");
-    for (const greek of ["vanna","charm","vomma","zomma","gex"]) {
+    for (const [greek, label] of [["vanna","Volatility"],["charm","Time"],["vomma","Volatility pace"],["zomma","Price \\+ volatility"],["gex","Price move"]]) {
       await page.getByTestId(`thermal-greek-${greek}`).click();
       await page.getByTestId("thermal-surface-canvas").waitFor();
-      assert.match(await page.getByTestId("thermal-surface-explanation").innerText(),new RegExp(greek.toUpperCase()));
-      assert.match(await page.getByTestId("thermal-heatmap-legend").innerText(),new RegExp(`positive ${greek.toUpperCase()}`));
+      assert.match(await page.getByTestId("thermal-surface-explanation").innerText(),new RegExp(label));
+      assert.match(await page.getByTestId("thermal-heatmap-legend").innerText(),new RegExp(`positive ${label}`));
     }
     await page.getByTestId("thermal-data-table").locator("summary").click();
     await page.getByTestId("thermal-data-table").locator("tbody tr").first().waitFor();

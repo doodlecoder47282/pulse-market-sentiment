@@ -22,9 +22,9 @@
 //   ━━━  SUPPORT  ━━━━━…
 //   ...
 //   ━━━  CALLS / PUTS  ━━━…
-//     CALLS ON above γ-zero+  →  N → N → γ-WALL N
+//     CALLS ON above the turning point  →  N → N → CEILING N
 //     NEUTRAL ZONE  L – H
-//     PUTS  ON below γ-zero-  →  N → N → N
+//     PUTS  ON below the turning point  →  N → N → N
 //   ```
 //
 // Strictly deterministic: every line keys off `/api/models` + `/api/quotes`.
@@ -32,7 +32,7 @@
 // `level.kind × status`, formatted with neighbor prices when needed.
 
 import { recordPrediction } from "./calibration";
-import { chainAbove, chainBelow, playbookCopy } from "./levelPlaybook";
+import { cardLevelName, chainAbove, chainBelow, playbookCopy } from "./levelPlaybook";
 import { computeRealtimeTargets } from "./realtimeTargets";
 import { etTimeLabel } from "@shared/etTime";
 import { dexSlopeSignFromAudit } from "@shared/gammaRegime";
@@ -40,6 +40,7 @@ import { getTodayEventContext } from "./volCalendar";
 import { webhookOrWarn, safeErrorSummary } from "./webhookConfig";
 import { internalJson, isInternalRoute } from "./internalApi";
 import { viewOdds } from "../shared/viewOdds";
+import type { LevelSourceLike } from "../shared/modelLevelWords";
 import type { CardResult } from "./cardSlot";
 
 const PORT = Number(process.env.PORT ?? 5000);
@@ -81,93 +82,37 @@ type AnnArgs = {
 };
 type AnnFn = (a: AnnArgs) => string;
 
+/** "7,480", or the words for no further level on that side. */
+const toNext = (l: any | undefined, none: string) => (l ? `to ${fmt0(l.price)}` : none);
+const turning = ({ level, resistAbove, supportBelow }: AnnArgs): string => {
+  const up = level.side === "resistance";
+  const next = up ? resistAbove.find((l) => l.price > level.price) : supportBelow.find((l) => l.price < level.price);
+  return `${up ? "above it the model has hedging lean against moves (smaller swings)" : "below it the model has hedging lean with moves (bigger swings)"}${next ? `; the next level is ${fmt0(next.price)}` : ""}`;
+};
+// Plain words (master list X5): what each level is, by the calculation behind it (shared/levelPlainName.ts).
 const ANNOTATIONS: Record<string, AnnFn> = {
-  // RESISTANCE side
-  upsidePivot: ({ level }) =>
-    level.status === "broken"
-      ? "pivot lost — gamma-positive opens above"
-      : "thin gamma — reversion likely unless power hour push",
-  upperVomma: () => "vomma cluster — vol-of-vol pin overhead",
-  callWall: () => "max gamma pin — dominant EOD attractor on breakout",
-  dominantMag: ({ level }) =>
-    `magnet zone — dealers absorb supply at ${fmt0(level.price)}`,
-  charmTarget: ({ level }) =>
-    level.side === "resistance"
-      ? "charm drag pulls price up into pin"
-      : "charm drag loses grip — downside opens",
-  charmFlip: ({ level, resistAbove, supportBelow }) => {
-    if (level.side === "resistance") {
-      const next = resistAbove.find((l) => l.price > level.price);
-      return `momentum accelerates — path opens to ${next ? fmt0(next.price) : "open road"}`;
-    }
-    const next = supportBelow.find((l) => l.price < level.price);
-    return `charm drag loses grip — downside opens${next ? ` to ${fmt0(next.price)}` : ""}`;
-  },
-  charmFloor: ({ supportBelow }) => {
-    const next = supportBelow[0];
-    return `charm drag floor — break opens to ${next ? fmt0(next.price) : "downside"}`;
-  },
-  charmCeiling: ({ resistAbove }) => {
-    const next = resistAbove[0];
-    return `charm drag ceiling — break opens to ${next ? fmt0(next.price) : "upside"}`;
-  },
-  zommaBridge: () => "zomma bridge — gamma curvature transition",
-  negGammaEntry: ({ resistAbove }) => {
-    const next = resistAbove.find((l) => l.kind === "zeroGamma" || l.kind === "callWall");
-    return `negative-gamma entry — break opens to ${next ? fmt0(next.price) : "upside"}`;
-  },
-
-  // gamma flip (reused both sides)
-  zeroGamma: ({ level, resistAbove, supportBelow }) => {
-    const above = level.side === "resistance";
-    if (above) {
-      const next = resistAbove.find((l) => l.price > level.price);
-      return `gamma flips positive — dealer hedging starts to cushion dips${next ? ` → ${fmt0(next.price)}` : ""}`;
-    }
-    const next = supportBelow.find((l) => l.price < level.price);
-    return `gamma flips negative — vol expansion starts${next ? ` → ${fmt0(next.price)}` : ""}`;
-  },
-
-  // SUPPORT side
-  mainPivot: ({ supportBelow }) => {
-    const next = supportBelow[0]; // first below mainPivot
-    return `bull/bear line — break + hold below = path to ${next ? fmt0(next.price) : "downside"}`;
-  },
-  strongMag: ({ level }) =>
-    level.side === "resistance"
-      ? `magnet zone — dealers absorb supply at ${fmt0(level.price)}`
-      : `magnet support at ${fmt0(level.price)} — dealers absorb demand`,
-  extremeVac: () => "extreme vacuum — air-pocket below",
-  putWall: () => "max negative gamma pin — capitulation level",
-  mopexMaxPain: () => "window max pain — strike minimising total intrinsic value over the window's expiries",
-  lowerVomma: () => "vomma cluster — vol-of-vol pin below",
-  downsidePivot: () => "downside pivot — structure breaks below",
-  t1Down: ({ supportBelow }) => {
-    const next = supportBelow[0];
-    return next
-      ? `stretch level below (price minus 0.8 x floor-to-ceiling width) — a break and hold opens the way to ${fmt0(next.price)}`
-      : "stretch level below (price minus 0.8 x floor-to-ceiling width) — a break opens the way lower";
-  },
-  t2Down: () => "second stretch below (1.6 x the width) — reached on a fast, high-volatility drop",
-  t1Up: ({ resistAbove }) => {
-    const next = resistAbove[0];
-    return next
-      ? `stretch level above (price plus 0.8 x floor-to-ceiling width) — a clean move through opens the way to ${fmt0(next.price)}`
-      : "stretch level above (price plus 0.8 x floor-to-ceiling width) — a momentum extension";
-  },
-  t2Up: () => "second stretch above (1.6 x the width) — reached on a fast, high-volatility rally",
-  gammaZero: ({ level, supportBelow, resistAbove }) => {
-    if (level.side === "support") {
-      const next = supportBelow[0];
-      return next
-        ? `gamma flips negative below — vol expansion → ${fmt0(next.price)}`
-        : "gamma flips negative below — vol expansion starts";
-    }
-    const next = resistAbove[0];
-    return next
-      ? `gamma flip line — reclaim above unlocks ${fmt0(next.price)}`
-      : "gamma flip line — reclaim opens upside";
-  },
+  upsidePivot: ({ level }) => level.status === "broken" ? "given way: the up route is open past here" : "the next level the model marks past the first one above",
+  downsidePivot: () => "the next level the model marks past the first one below",
+  callWall: () => "hedging tends to slow a rally here",
+  putWall: () => "hedging tends to slow a drop here",
+  dominantMag: () => "most calming positioning: moves tend to be damped near it",
+  strongMag: () => "second most calming positioning",
+  upperVomma: () => "largest level well above the price: a marker for an outsized up day",
+  lowerVomma: () => "largest level well below the price: a marker for an outsized down day",
+  charmTarget: () => "largest level just over the price",
+  charmFlip: ({ level, resistAbove }) => `passing time changes which way hedging leans here; a break opens the way ${toNext(resistAbove.find((l) => l.price > level.price), "higher")}`,
+  charmFloor: ({ level, supportBelow }) => `passing time changes which way hedging leans here; a break opens the way ${toNext(supportBelow.find((l) => l.price < level.price), "lower")}`,
+  zommaBridge: () => "calming positioning builds fastest here: a dip may pause",
+  negGammaEntry: () => "first strike above where positioning adds to moves: a rally through it can speed up",
+  extremeVac: () => "heaviest positioning that adds to moves: price tends to pass through quickly",
+  zeroGamma: turning,
+  gammaZero: turning,
+  mainPivot: ({ supportBelow }) => `the model's middle line: a break and hold below opens the way ${toNext(supportBelow[0], "lower")}`,
+  mopexMaxPain: () => "strike where the window's options, counted together, pay out least",
+  t1Down: ({ supportBelow }) => `price minus 0.8 x the width between the levels each side; a break and hold opens the way ${toNext(supportBelow[0], "lower")}`,
+  t2Down: () => "price minus 1.6 x that width: reached on a fast, high-volatility drop",
+  t1Up: ({ resistAbove }) => `price plus 0.8 x the width between the levels each side; a clean move through opens the way ${toNext(resistAbove[0], "higher")}`,
+  t2Up: () => "price plus 1.6 x that width: reached on a fast, high-volatility rally",
 };
 
 function annotate(a: AnnArgs): string {
@@ -175,36 +120,6 @@ function annotate(a: AnnArgs): string {
   if (fn) return fn(a);
   return a.level.side === "resistance" ? "structural resistance" : "structural support";
 }
-
-// Display name & icon per kind — Batcave uses γ-WALL, MAIN PIVOT, CHARM FLOOR etc.
-const DISPLAY_NAME: Record<string, string> = {
-  callWall: "γ-WALL",
-  putWall: "γ-PUT WALL",
-  zeroGamma: "γ-ZERO",
-  mainPivot: "MAIN PIVOT",
-  charmTarget: "TOP LEVEL ABOVE",
-  charmFlip: "CHARM FLIP",
-  charmFloor: "CHARM FLOOR",
-  charmCeiling: "CHARM CEILING",
-  strongMag: "STRONG MAG",
-  dominantMag: "DOMINANT MAG",
-  upsidePivot: "UPSIDE PIVOT",
-  upperVomma: "UPPER VOMMA",
-  zommaBridge: "ZOMMA BRIDGE",
-  negGammaEntry: "NEG Γ ENTRY",
-  extremeVac: "EXTREME VAC",
-  mopexMaxPain: "WINDOW MAX PAIN",
-  lowerVomma: "LOWER VOMMA",
-  downsidePivot: "DOWNSIDE PIVOT",
-  // The site's names (shared/modelLevelWords.ts): spot plus or minus 0.8 and 1.6 times the floor-to-ceiling width.
-  t1Up: "STRETCH 1 UP",
-  t2Up: "STRETCH 2 UP",
-  t1Down: "STRETCH 1 DOWN",
-  t2Down: "STRETCH 2 DOWN",
-  gammaZero: "\u03b3-ZERO",
-};
-const displayName = (kind: string, fallback: string) =>
-  DISPLAY_NAME[kind] ?? fallback;
 
 // Tactical band: levels within ±TACTICAL_BAND of spot are far more relevant
 // to intraday trading than far structural anchors. Batcave-style prints stay
@@ -266,6 +181,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   if (!daily) return { ok: false, preview: "daily horizon missing", notSent: "the daily model was not built" };
 
   const spot = daily.spot ?? 0;
+  /** Where the view read its levels: a level read from the Signals map is a ceiling or a floor, the model's own a wall. */
+  const source = (daily.levelSource ?? null) as LevelSourceLike | null;
   const audit = daily.audit ?? {};
   // Null: not read (shared/viewOdds.ts, the site's one rule); each line then prints no percent and nothing is recorded.
   const odds = viewOdds(audit), sp = odds.probs;
@@ -299,7 +216,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
         side: "resistance",
         price: cz,
         status: "held",
-        name: "CHARM FLIP",
+        name: cardLevelName("charmFlip"),
       });
     } else {
       baseLevels.push({
@@ -307,7 +224,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
         side: "support",
         price: cz,
         status: "held",
-        name: "CHARM FLOOR",
+        name: cardLevelName("charmFloor"),
       });
     }
   }
@@ -325,7 +242,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
         side: mp >= spot ? "resistance" : "support",
         price: mp,
         status: "held",
-        name: "MAIN PIVOT",
+        name: cardLevelName("mainPivot"),
       });
     }
   }
@@ -420,7 +337,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   const topResistFinal = promoteNamedPivots("resistance", topResistFinal0);
   const topSupportFinal = promoteNamedPivots("support", topSupportFinal0);
 
-  // calls / puts trigger lines: γ-zero crossings if available, else range edges
+  // calls / puts trigger lines: turning-point crossings if available, else range edges
   // Fall back through audit.gammaZero (numeric) if level lookup fails.
   const auditGammaZero = (audit.gammaZero ?? null) as number | null;
   const gammaZeroAbove =
@@ -433,7 +350,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   // Where no level gives a trigger, one expected move from the price.
   const oneDayEM = st.oneDayEM as number;
 
-  // Calls path: γ-zero+ trigger, then 2 ascending resistances above it, then
+  // Calls path: turning-point trigger, then 2 ascending resistances above it, then
   // call wall as terminal target — only if wall is genuinely above the last
   // mid-path price (otherwise wall is the trigger itself or behind us).
   const callWallPx = resistAbove.find((l) => l.kind === "callWall")?.price ?? null;
@@ -457,7 +374,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
     }
   }
 
-  // Puts path: γ-zero- trigger, then 2 descending supports below, then main
+  // Puts path: turning-point trigger, then 2 descending supports below, then main
   // pivot / put wall as terminal. Dedupe similarly.
   const putWallPx = supportBelow.find((l) => l.kind === "putWall")?.price ?? null;
   // mainPivot is only useful as a downside trigger if it's BELOW spot;
@@ -525,7 +442,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   const rangeProse = (() => {
     if (!rb) return "  Spot is mid-range; no clear compression.";
     if (rbStatus === "contained") {
-      return `  Spot ${fmt0(spot)} is compressing inside the charm drag band.`;
+      return `  Spot ${fmt0(spot)} is between the levels on each side.`;
     }
     if (rbStatus === "breakout") {
       return `  Spot ${fmt0(spot)} broke above ${fmt0(rb.high)} — bull regime active.`;
@@ -543,7 +460,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
     `━━━  ${label}  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`.slice(0, 60);
 
   const formatLevel = (l: any, side: "resistance" | "support") => {
-    const name = displayName(l.kind, l.name);
+    const name = cardLevelName(l.kind, source);
     const px = fmt0(l.price);
     const status = statusWord(l.status);
     const ann = annotate({ level: l, spot, resistAbove, supportBelow });
@@ -563,7 +480,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
     .sort((a: any, b: any) => b.price - a.price)[0] ?? null;
 
   const pivotChain = (levels as any[]).map((l: any) => ({
-    name: l.name, kind: l.kind, price: l.price, side: l.side, status: l.status,
+    name: cardLevelName(l.kind, source).toLowerCase(), kind: l.kind, price: l.price, side: l.side, status: l.status,
   }));
 
   const buildPivotLine = (
@@ -583,8 +500,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
 
   const pivotBlock =
     sectionRule("PIVOT AREAS") + "\n" +
-    buildPivotLine("UPSIDE PIVOT  ", upsidePivotLevel, "resistance") + "\n" +
-    buildPivotLine("DOWNSIDE PIVOT", downsidePivotLevel, "support");
+    buildPivotLine(cardLevelName("upsidePivot"), upsidePivotLevel, "resistance") + "\n" +
+    buildPivotLine(cardLevelName("downsidePivot"), downsidePivotLevel, "support");
 
   const resistBlock =
     sectionRule("RESISTANCE") + "\n" +
@@ -608,7 +525,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
         const downStr = downstream.length
           ? downstream
               .map((p, i) => (i === downstream.length - 1 && includeCallWall && Math.abs(p - (callWallPx as number)) < 0.5
-                ? `γ-WALL ${fmt0(p)}`
+                ? `${cardLevelName("callWall", source)} ${fmt0(p)}`
                 : fmt0(p)))
               .join(" → ")
           : "open";
@@ -627,7 +544,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
         const downStr = downstream.length
           ? downstream
               .map((p, i) => (i === downstream.length - 1 && putWallPx && Math.abs(p - putWallPx) < 0.5
-                ? `γ-PUT WALL ${fmt0(p)}`
+                ? `${cardLevelName("putWall", source)} ${fmt0(p)}`
                 : fmt0(p)))
               .join(" → ")
           : "open";
