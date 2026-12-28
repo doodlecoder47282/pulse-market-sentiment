@@ -124,9 +124,10 @@ const REGIME_META: Record<
   },
 };
 
+const scoreOf = (c: RegimeCandidate): number => Math.round(c.score ?? c.probability * 100);
+
 function CandidateRow({ c, max }: { c: RegimeCandidate; max: number }) {
   const meta = REGIME_META[c.regime];
-  const pct = Math.round(c.score ?? c.probability * 100);
   const w = max > 0 ? (c.probability / max) * 100 : 0;
   const Icon = meta.icon;
   return (
@@ -135,7 +136,6 @@ function CandidateRow({ c, max }: { c: RegimeCandidate; max: number }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className={`text-sm font-semibold ${meta.tone}`}>{meta.plain}</span>
-          <span className="font-mono text-sm font-semibold tabular-nums text-foreground" title="Heuristic score out of 100 (hand-set weights), not a calibrated probability">{pct}<span className="text-[11px] font-normal text-muted-foreground">/100</span></span>
         </div>
         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted/30">
           <div
@@ -260,19 +260,6 @@ export default function RegimePredictPanel() {
             <span className="text-sm font-semibold text-foreground">Regime now</span>
             <span className="text-xs text-muted-foreground">· current read, not a forecast</span>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium font-mono ${
-              conf >= 70
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                : conf >= 40
-                ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                : "border-slate-600 bg-slate-700/40 text-slate-300"
-            }`}
-            data-testid="badge-regime-confidence"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            read strength {conf}/100
-          </span>
         </div>
 
         {/* The read and the scores: one under the other, and from 1920 px side by side (the read at the left, how the
@@ -336,6 +323,11 @@ export default function RegimePredictPanel() {
                 ))}
               </ul>
             )}
+
+            {/* The hand-set numbers, with what they are built from (master list X8): off the face, one tap away. */}
+            <p className="text-xs leading-relaxed text-muted-foreground" data-testid="regime-scores">
+              Scores, hand-set weights out of 100 that together make 100: {top3.map((c) => `${REGIME_META[c.regime].plain} ${scoreOf(c)}`).join(", ")}. Read strength {conf} of 100: the top score times the sample share ({data.drivers.historySamples} of 8 reads). Neither is a probability and neither is graded.
+            </p>
 
             {/* Raw driver chips, mobile-friendly grid */}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">

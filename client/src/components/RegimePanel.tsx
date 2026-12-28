@@ -21,7 +21,7 @@ import SeasonalityPanel from "./SeasonalityPanel";
 import SeasonalityResearch from "./SeasonalityResearch";
 import JPMCollarPanel from "./JPMCollarPanel";
 import { friendlyError } from "@/lib/friendlyError";
-import { RSI_CLAUSE, catchUpBadge } from "@shared/regimeCopy";
+import { RSI_CLAUSE, catchUpBadge, type CatchupInput } from "@shared/regimeCopy";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { convictionLine, evidenceShort, fullDatesIn, readingStatsLine, regimeStateChip, regimeWarningChips } from "@shared/regimeCompact";
@@ -88,6 +88,7 @@ type ConstituentRow = {
   role: "leader" | "mid" | "laggard";
   rank: number;
   catchupScore: number;
+  catchupInputs?: CatchupInput[];
   catchupCandidate: boolean;
   note: string;
 };
@@ -557,7 +558,7 @@ function ConstituentRowCard({
           {c.catchupCandidate && (
             <Badge variant="outline" className="border-amber-500/60 bg-amber-500/15 font-mono text-[11px] text-amber-300">
               <Zap className="mr-0.5 h-2 w-2" />
-              catch-up {c.catchupScore}
+              catch-up
             </Badge>
           )}
         </div>
@@ -633,9 +634,6 @@ function CatchupStrip({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-sm font-semibold text-amber-300">{p.symbol}</span>
-                    <Badge variant="outline" className="border-amber-500/50 bg-amber-500/15 font-mono text-[11px] text-amber-300">
-                      {p.catchupScore}/100
-                    </Badge>
                   </div>
                   <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                     {axisShortLabel(p.axis)}
@@ -652,6 +650,14 @@ function CatchupStrip({
                   )}
                 </div>
                 <div className="mt-1 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{p.note}</div>
+                {/* The hand-set total with the measured inputs it is built from (master list X8), one tap away. */}
+                <details className="mt-1 text-[11px] text-muted-foreground" data-testid={`catchup-points-${p.symbol}`}>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-0">How it is ranked</summary>
+                  <ul className="mt-1 space-y-0.5">
+                    {(p.catchupInputs ?? []).map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
+                  </ul>
+                  <p className="mt-1">Total {p.catchupScore} of 100; named here from 55. The points are hand-set and not checked against what followed.</p>
+                </details>
               </div>
             ))}
           </div>

@@ -178,44 +178,6 @@ export function PositionSizer() {
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">grade score (0-100)</span>
-            <Input
-              type="number"
-              value={gradeScore}
-              onChange={(e) => setGradeScore(e.target.value)}
-              data-testid="input-grade-score"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">target T1 gain (%)</span>
-            <Input
-              type="number"
-              value={targetPct}
-              onChange={(e) => setTargetPct(e.target.value)}
-              data-testid="input-target-pct"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">Kelly fraction (%)</span>
-            <Input
-              type="number"
-              value={kellyFraction}
-              onChange={(e) => setKellyFraction(e.target.value)}
-              step="5"
-              data-testid="input-kelly-fraction"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">bid-ask spread ($/share; buy at ask, stop sells at bid)</span>
-            <Input
-              type="number"
-              value={spreadDollars}
-              onChange={(e) => setSpreadDollars(e.target.value)}
-              step="0.05"
-              data-testid="input-spread"
-            />
-          </label>
-          <label className="space-y-1">
             <span className="text-xs text-muted-foreground">product (option root)</span>
             <Input
               value={product}
@@ -235,26 +197,6 @@ export function PositionSizer() {
               data-testid="input-fee-per-contract"
             />
           </label>
-          <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">max loss if it gaps to zero (% acct, max 5)</span>
-            <Input
-              type="number"
-              value={gapPct}
-              onChange={(e) => setGapPct(e.target.value)}
-              step="0.5"
-              data-testid="input-gap-pct"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs text-muted-foreground">expected hold (min)</span>
-            <Input
-              type="number"
-              value={holdMin}
-              onChange={(e) => setHoldMin(e.target.value)}
-              step="5"
-              data-testid="input-hold-min"
-            />
-          </label>
           <div className="flex items-end">
             <Button
               onClick={runBoth}
@@ -267,6 +209,70 @@ export function PositionSizer() {
             </Button>
           </div>
         </div>
+        {/* The other six start with working values (master list X14, T2): one tap away, nothing removed. */}
+        <details data-testid="sizer-more-inputs">
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-xs text-muted-foreground underline underline-offset-2 lg:min-h-0">Six more inputs, already filled in: grade, gain, Kelly, spread, gap loss, hold time</summary>
+          <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">grade score (0-100)</span>
+              <Input
+                type="number"
+                value={gradeScore}
+                onChange={(e) => setGradeScore(e.target.value)}
+                data-testid="input-grade-score"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">target T1 gain (%)</span>
+              <Input
+                type="number"
+                value={targetPct}
+                onChange={(e) => setTargetPct(e.target.value)}
+                data-testid="input-target-pct"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">Kelly fraction (%)</span>
+              <Input
+                type="number"
+                value={kellyFraction}
+                onChange={(e) => setKellyFraction(e.target.value)}
+                step="5"
+                data-testid="input-kelly-fraction"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">bid-ask spread ($/share; buy at ask, stop sells at bid)</span>
+              <Input
+                type="number"
+                value={spreadDollars}
+                onChange={(e) => setSpreadDollars(e.target.value)}
+                step="0.05"
+                data-testid="input-spread"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">max loss if it gaps to zero (% acct, max 5)</span>
+              <Input
+                type="number"
+                value={gapPct}
+                onChange={(e) => setGapPct(e.target.value)}
+                step="0.5"
+                data-testid="input-gap-pct"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs text-muted-foreground">expected hold (min)</span>
+              <Input
+                type="number"
+                value={holdMin}
+                onChange={(e) => setHoldMin(e.target.value)}
+                step="5"
+                data-testid="input-hold-min"
+              />
+            </label>
+          </div>
+        </details>
 
         {r && r.rejected && (
           <div

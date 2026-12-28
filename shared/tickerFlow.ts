@@ -230,6 +230,17 @@ export function tickerSpelling(raw: string): string {
 }
 
 /**
+ * What to say when a ticker box is submitted with nothing usable in it (owner review, December 20, 2026, R-S9: the
+ * button did nothing and said nothing). null when the text can be a symbol. `fallback`: a ticker the empty box stands
+ * for (the one scanned last), so an empty submit is not a mistake there.
+ */
+export function tickerProblem(raw: string, fallback = ""): string | null {
+  const t = String(raw ?? "").trim();
+  if (!t) return fallback ? null : "Type a ticker first, for example NVDA.";
+  return /^[$^/]?[A-Za-z][A-Za-z0-9]{0,8}(?:[.\-/][A-Za-z0-9]{1,4})?$/.test(t) ? null : `"${t.slice(0, 12)}" is not a ticker symbol. Use letters, for example NVDA or BRK.B.`;
+}
+
+/**
  * False for the formats that are not a US stock, ETF or index: a pair ("BTC-USD", "ETH/USDT") and Yahoo's
  * suffixed symbols ("EURUSD=X", "ES=F"). By format only, never by name: SOL, BTC and ETH are also listed
  * tickers with options, and a name list would silently drop them.

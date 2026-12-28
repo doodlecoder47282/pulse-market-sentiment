@@ -554,9 +554,10 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
                 }
                 data-testid={`scenario-${i}`}
               >
-                <div className="mb-1 flex items-center justify-between">
-                  <div className="font-mono font-semibold text-foreground">{s.name}</div>
-                  <Badge variant="outline" className="border-border bg-card font-mono text-[11px] uppercase">
+                {/* A long name wraps the weight under it: they used to print over each other at 390 and 1024 px. */}
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <div className="min-w-0 font-mono font-semibold text-foreground">{s.name}</div>
+                  <Badge variant="outline" className="shrink-0 border-border bg-card font-mono text-[11px] uppercase">
                     {s.odds === "primary" ? "largest weight" : s.odds === "secondary" ? "second weight" : "smallest weight"}
                   </Badge>
                 </div>
@@ -651,7 +652,8 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="mt-0.5 flex gap-1.5">
-      <span className="w-14 flex-shrink-0 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{k}</span>
+      {/* In px: 3.5rem is 52 px on a desktop, under the 55 px "TRIGGER" takes, so the label ran into the text. */}
+      <span className="w-[60px] flex-shrink-0 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{k}</span>
       <span className="flex-1 text-foreground/90">{v}</span>
     </div>
   );

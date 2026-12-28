@@ -19,7 +19,7 @@
 import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
-import { cohortDescription, constituentNote } from "../shared/regimeCopy";
+import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
 const REGIME_ALPHA = 0.05;
@@ -548,6 +548,8 @@ export type ConstituentRow = {
   /** Catch-up score 0-100 for laggards (hand-set, not checked against outcomes).
    * Score combines: oversold RSI, below 20DMA, deep drawdown, large RoC gap to leader. */
   catchupScore: number;
+  /** The measured inputs behind that score with each one's points (laggards only). */
+  catchupInputs?: CatchupInput[];
   /** Whether the laggard meets the catch-up rules (score 55 or more). */
   catchupCandidate: boolean;
   /** Evidence sentence describing why */
@@ -624,32 +626,12 @@ function buildConstituents(
       r.note = constituentNote({ ...r, of: n }, window);
       continue;
     }
-    // Oversold (RSI below 35 gets full 30pt; 40-35 partial)
-    const rsiPts = r.rsi == null ? 0
-      : r.rsi <= 30 ? 30
-      : r.rsi <= 35 ? 25
-      : r.rsi <= 40 ? 18
-      : r.rsi <= 45 ? 10
-      : 0;
-    // Below 20DMA: -2% or worse = full 20pt
-    const dmaPts = r.pctFrom20DMA == null ? 0
-      : r.pctFrom20DMA <= -5 ? 20
-      : r.pctFrom20DMA <= -2 ? 15
-      : r.pctFrom20DMA <= -0.5 ? 8
-      : 0;
-    // Drawdown from 52W high: -10%+ = full 25pt
-    const ddPts = r.pctFrom52WHigh == null ? 0
-      : r.pctFrom52WHigh <= -20 ? 25
-      : r.pctFrom52WHigh <= -10 ? 20
-      : r.pctFrom52WHigh <= -5 ? 12
-      : r.pctFrom52WHigh <= -2 ? 5
-      : 0;
-    // RoC gap to leader. Bigger gap = more room to catch up (up to 25pt).
+    // The four measured inputs and the points each adds are one table (shared/regimeCopy.ts), shown with the total.
     const gap = Math.max(0, leaderRoC - r.rocPct);
-    const gapPts = gap >= 15 ? 25 : gap >= 10 ? 20 : gap >= 6 ? 15 : gap >= 3 ? 8 : 0;
-    const score = Math.round(rsiPts + dmaPts + ddPts + gapPts);
+    r.catchupInputs = catchupInputs({ rsi: r.rsi, pctFrom20DMA: r.pctFrom20DMA, pctFrom52WHigh: r.pctFrom52WHigh, gapToLeader: gap });
+    const score = catchupTotal(r.catchupInputs);
     r.catchupScore = score;
-    r.catchupCandidate = score >= 55;
+    r.catchupCandidate = score >= CATCHUP_CANDIDATE_MIN;
     r.note = constituentNote({ ...r, of: n, gapToLeader: gap }, window);
   }
   return out;
