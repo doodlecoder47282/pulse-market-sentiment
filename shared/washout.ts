@@ -108,7 +108,7 @@ export function readWashout(bars: Readonly<Record<string, readonly Close[] | und
   const now = at(last);
   const reason = now.state !== "not_read" ? null
     : now.from50 == null ? `only ${spy.length} of the 50 daily closes needed for SPY's average were read`
-    : `${now.unread.length} of ${SECTOR_FUNDS.length} sector funds have no daily closes to ${fullDate(through)}: ${now.unread.join(", ")}`;
+    : `${now.unread.length} of ${SECTOR_FUNDS.length} sector funds have no daily closes to ${fullDate(through)}`;
 
   const H = WASHOUT.AFTER, ret = (i: number, h: number) => tidy((px[i + h] / px[i] - 1) * 100);
   const episodes: WashoutEpisode[] = [];
@@ -145,10 +145,10 @@ export function washoutFace(r: WashoutRead): { word: string; measured: string; f
   const word = WASHOUT_WORDS[r.state];
   const N = SECTOR_FUNDS.length;
   const measured = r.state === "not_read" ? `${(r.reason ?? "an input is missing").replace(/^./, (c) => c.toUpperCase())}.`
-    : `${r.low.length} of ${N} sectors at RSI ${WASHOUT.RSI_LOW} or lower${r.high.length ? `, ${r.high.length} at ${WASHOUT.RSI_HIGH} or higher` : ""}. SPY ${away(r.from50 as number, 50)}.`;
+    : `RSI ${WASHOUT.RSI_LOW} or lower: ${r.low.length} of ${N} sectors. SPY ${away(r.from50 as number, 50)}.`;
   const rec = r.record;
   const followed = !rec || rec.n === 0 ? "After earlier washouts: no record yet."
-    : `After earlier washouts, SPY was higher ${WASHOUT.AFTER} sessions later ${rec.up20} of ${rec.n} times.`;
+    : `Higher ${WASHOUT.AFTER} sessions after earlier washouts: ${rec.up20} of ${rec.n}.`;
   const names = (xs: string[]) => xs.map((s) => `${SECTOR_NAMES[s] ?? s} (${s})`).join(", ");
   const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`;
   const details = [
@@ -161,7 +161,7 @@ export function washoutFace(r: WashoutRead): { word: string; measured: string; f
     r.from50 != null ? `SPY: ${[r.from20 != null ? away(r.from20, 20) : null, away(r.from50, 50), r.from200 != null ? away(r.from200, 200) : "200-day average not read (too few closes)"].filter(Boolean).join("; ")}.` : null,
     rec && rec.from ? `Record: the same rule on ${rec.checked} earlier sessions, ${fullDate(rec.from)} to ${fullDate(rec.to as string)}${rec.unchecked ? `; ${rec.unchecked} more could not be checked` : ""}. A new washout is counted only after the last one's ${WASHOUT.AFTER} sessions are over.` : null,
     ...(rec?.episodes ?? []).map((e) => `${fullDate(e.date)}: SPY ${pct(e.after5)} after ${WASHOUT.AFTER_SHORT} sessions, ${pct(e.after20)} after ${WASHOUT.AFTER}.`),
-    rec?.n ? `Higher after ${WASHOUT.AFTER_SHORT} sessions: ${rec.up5} of ${rec.n}. After ${WASHOUT.AFTER}: ${rec.up20} of ${rec.n}.${rec.n < WASHOUT_SMALL_N ? ` ${rec.n} ${rec.n === 1 ? "case is" : "cases are"} too few to lean on.` : ""}` : null,
+    rec?.n ? `SPY higher after ${WASHOUT.AFTER_SHORT} sessions: ${rec.up5} of ${rec.n}. After ${WASHOUT.AFTER}: ${rec.up20} of ${rec.n}.${rec.n < WASHOUT_SMALL_N ? ` ${rec.n} ${rec.n === 1 ? "case is" : "cases are"} too few to lean on.` : ""}` : null,
     rec?.open ? `The washout of ${fullDate(rec.open)} is not counted: its ${WASHOUT.AFTER} sessions are not over.` : null,
     rec?.allN ? `For scale: SPY was higher ${WASHOUT.AFTER} sessions later on ${rec.allUp20} of all ${rec.allN} checked sessions (these overlap).` : null,
     "A count of what happened, not odds of what comes next.",

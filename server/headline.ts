@@ -90,8 +90,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
   // look at the VIX curve, so they are named apart.
   //
   // One label (X3, R1): the summary line leads with the strip's own market state, which the client prints from the
-  // strip's own reply (client/src/components/TabHeadline.tsx). So these lines carry no second name for the market
-  // ("strong trend", "heavy chop"): they say what the modelled hedging does, as the separate measure it is, and the
+  // strip's own reply (client/src/components/TabHeadline.tsx). So these lines carry no second name for the market: they say what the modelled hedging does, as the separate measure it is, and the
   // scored model's names stay in the Trade Desk card's "Why".
   const hedging = isTrend(currentRegime) ? "dealer hedging in the daily model adds to moves, in either direction"
     : isChop(currentRegime) ? "dealer hedging in the daily model leans against moves"

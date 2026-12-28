@@ -81,7 +81,7 @@ test("wiring: headline peeks; /api/models and the predictor answer a peek from t
   const src = readFileSync(new URL("../../server/headline.ts", import.meta.url), "utf8");
   assert.match(src, /\/api\/regime\/predict\?symbol=\^GSPC&horizonMinutes=20&peek=1/);
   assert.doesNotMatch(src, /\/api\/regime\/predict\?symbol=\^GSPC&horizonMinutes=20`/, "no non-peek predictor call left");
-  assert.match(src, /Regime reading unavailable: \$\{predictWhy/);
+  assert.match(src, /Dealer hedging read unavailable: \$\{predictWhy/);
   assert.doesNotMatch(src, /No hedging-pressure reading until Schwab chain data arrives/);
   const routes = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   // One gate for both reads.

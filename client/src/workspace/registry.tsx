@@ -44,7 +44,7 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "pc-flow": panel(() => import("@/components/FlowPanel")),
   mag7: panel(() => import("@/components/Mag7Panel")),
   canary: panel(() => import("@/components/CanaryStrip")),
-  "thermal-heatmap": panel(() => import("@/components/ThermalHeatmap")),
+  "thermal-heatmap": panel(() => import("@/components/regime/HedgingMap")), // ThermalHeatmap with its words explained
   // Also a card of the Trade Desk tab (HMDI-3 part 5): there the plain panel in its charts section, a card of its own
   // (glass) everywhere else, as before (tradedesk/DeskOrderFlow.tsx).
   "order-flow": panel(() => import("@/components/tradedesk/DeskOrderFlow"), () => ({}), "DeskOrderFlowCard"),

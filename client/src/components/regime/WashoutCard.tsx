@@ -40,6 +40,8 @@ export default function WashoutCard() {
           </div>
           <div className={`bc-rg-head text-base font-semibold leading-tight ${hot ? "text-amber-300" : ""}`} data-testid="washout-word">{word}</div>
           {/* The 11 sectors as one row of marks: amber at the low extreme, blue at the high one, hollow when not read. */}
+          {/* While the read is on its way the row and the last line keep their place, so nothing below moves when it arrives. */}
+          {!read && !q.isError && <div className="h-2 max-w-[260px] rounded-sm bg-muted-foreground/15" aria-hidden="true" />}
           {read?.record && (
             <div className="flex max-w-[260px] gap-1" role="img" aria-label={`${read.low.length} of ${SECTOR_FUNDS.length} sectors at the low extreme, ${read.high.length} at the high extreme, ${read.unread.length} not read`}>
               {[...read.low.map(() => "bg-amber-400"), ...read.high.map(() => "bg-sky-400"), ...Array(SECTOR_FUNDS.length - read.low.length - read.high.length - read.unread.length).fill("bg-muted-foreground/30"), ...read.unread.map(() => "border border-dashed border-muted-foreground/60")]
@@ -48,6 +50,7 @@ export default function WashoutCard() {
           )}
           <p className="text-[13px] leading-snug text-muted-foreground tabular-nums" data-testid="washout-measured">{measured}</p>
           {w && <p className="text-[13px] leading-snug tabular-nums" data-testid="washout-followed">{w.followed}{small && <span className={`${WARN} ml-1.5`}>few cases</span>}</p>}
+          {!w && !q.isError && <p className="text-[13px] leading-snug" aria-hidden="true">{"\u00a0"}</p>}
         </section>
         <CardDetails id="regime-washout" className="md:col-span-2" lines={[`Market state: ${state.sentence}`, ...state.facts, state.rule, ...(w?.details ?? [])]} ai={{
           title: "Market state and washout check", order: 5, read: `Market state: ${state.label}. Washout check: ${word}. ${measured}${w ? ` ${w.followed}` : ""}`,

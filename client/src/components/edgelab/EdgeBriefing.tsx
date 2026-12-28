@@ -7,7 +7,7 @@
  * Hits /api/edgelab/briefing?symbol=SPY (server-side aggregator).
  */
 import { defineLevel } from "@shared/levelGlossary";
-import { useMarketState } from "@/components/MarketStateLabel";
+import MarketStateLabel from "@/components/MarketStateLabel";
 import DefineLevel from "@/components/DefineLevel";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -179,7 +179,6 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
   });
 
   const d = q.data;
-  const { face: market } = useMarketState();
 
   return (
     <Card data-testid="edge-briefing-panel" data-bc-image-group="">
@@ -216,6 +215,8 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
             {imageButton}
           </div>
         </div>
+        {/* The one market-state label, the strip's own, whether or not the briefing has arrived. */}
+        <p className="pt-1 text-sm text-muted-foreground"><MarketStateLabel place="edgelab" /></p>
         {/* One line reserved while loading so the body does not move down when the read arrives. */}
         <p className="text-xs text-muted-foreground leading-snug pt-1 min-h-[1.25rem]">{d ? d.oneLiner : q.isLoading ? "\u00a0" : ""}</p>
       </CardHeader>
@@ -322,13 +323,9 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
 
             {/* Regime + Cross-asset side by side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* The market state is the strip's own label (one label on every tab, X3); the rotation read is a different measure and is named so. */}
-              <div className="rounded-md border border-border/40 bg-card/40 p-3 space-y-2">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">market state</div>
-                <div className="text-sm font-semibold" data-testid="market-state-label-edgelab" title={market.rule}>{market.label}</div>
-                <div className="text-[11px] text-muted-foreground leading-snug">{market.sentence}</div>
+              {/* The rotation read, named as the separate measure it is; the market state is in the header (one label, X3). */}
               {d.regime && (
-                <div className="space-y-2 border-t border-border/30 pt-2">
+                <div className="rounded-md border border-border/40 bg-card/40 p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] uppercase tracking-wider text-muted-foreground">sector rotation, last 4 weeks</span>
                     {d.regime.riskAxisDirection && (
@@ -339,7 +336,6 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
                   <div className="text-[11px] text-muted-foreground leading-snug">{d.regime.narrative}</div>
                 </div>
               )}
-              </div>
 
               {/* Cross-asset */}
               {d.crossAsset && (

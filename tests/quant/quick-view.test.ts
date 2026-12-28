@@ -129,11 +129,12 @@ test("Crypto: the desk read and the lists are the main view; the brief's section
   assert.ok(b.indexOf('data-testid="crypto-alpha-brief-headline"') < b.indexOf("{open && ("), "the headline shows while the sections are closed");
 });
 
-test("the tab lines name the trend-or-chop model as its own model, not as a second 'regime'", () => {
+test("the tab lines carry no second name for the market: the strip's label leads them, and hedging is named as its own measure", () => {
   const h = readFileSync(new URL("../../server/headline.ts", import.meta.url), "utf8");
-  assert.match(h, /const hedgeRead = `trend-or-chop model: \$\{regimeWord\(currentRegime\)\}`;/);
-  // No tab line words it as "<word> regime" any more: that read beside the strip's market state looked like a contradiction.
-  assert.doesNotMatch(h, /\$\{(cap\()?regimeWord\(currentRegime\)\)?\} regime/);
-  assert.match(h, /a separate model from the market state in the top strip/);
-  assert.doesNotMatch(h, /HedgeRead\}: in the model/);
+  // X3 and R1: "strong trend" or "heavy chop" beside the strip's market state read as a contradiction.
+  assert.doesNotMatch(h, /regimeWord|trend-or-chop model:|Trend-or-chop model:|"(strong|weak) trend"|"(heavy|light) chop"/);
+  assert.match(h, /a separate measure from the market state/);
+  const t = readFileSync(new URL("../../client/src/components/TabHeadline.tsx", import.meta.url), "utf8");
+  assert.match(t, /const MARKET_TABS: readonly Tab\[\] = \["signals", "chart", "models", "heatseeker", "tradedesk", "regime"\];/);
+  assert.match(t, /<MarketStateText face=\{face\} place=\{tab\}/);
 });
