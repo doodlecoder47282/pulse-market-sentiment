@@ -74,6 +74,18 @@ test("today's own expiry counts until the close, each session has its own number
   assert.equal(days({ todayCounts: true, maxDay: 2 }), "22:1 23:2");
 });
 
+test("from a weekend or a holiday the next session is 1 and the fifth close is the fifth", () => {
+  const dates = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"];
+  const all = dates.map((d) => expiryQuotes(skewChain(`${d}:1`), (c) => c.settlementType === "P")[0]);
+  // The evening before the holiday, Christmas Day, Saturday and Sunday all look ahead to the same sessions.
+  for (const today of ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"]) {
+    const { marks } = marksFromExpiries(all, { today, spot: 95 });
+    assert.deepEqual(marks.map((m) => m.day), [1, 2, 3, 4, 5, 6], today);
+    assert.equal(figureMark(marks)?.date, "2027-01-04", today);
+  }
+  assert.deepEqual(marksFromExpiries(all, { today: "2026-12-28", spot: 95, todayCounts: true }).marks.map((m) => m.day), [1, 2, 3, 4, 5, 6]);
+});
+
 test("the one read per symbol reaches the lines: the five others on the sample market, open and closed", () => {
   for (const [now, today, to] of [[Date.UTC(2026, 11, 22, 18, 0), "2026-12-22", "2027-01-07"], [Date.UTC(2026, 11, 27, 18, 0), "2026-12-27", "2027-01-11"]] as const) for (const symbol of ["$SPX", "SPY", "QQQ", "IWM", "$NDX"]) {
     const spot = demoChain({ symbol, strikeCount: 4, fromDate: today, toDate: to }, now)?.underlying?.last;
@@ -81,6 +93,7 @@ test("the one read per symbol reaches the lines: the five others on the sample m
     const chain = demoChain({ symbol, strikeCount: plan.strikeCount, fromDate: today, toDate: to }, now);
     const { marks, why } = marksFromExpiries(expiryQuotes(chain), { today, spot, todayCounts: today === "2026-12-22", maxDay: 10 });
     assert.ok(marks.length >= 5 && marks[marks.length - 1].day >= 8, `${symbol} on ${today}: ${marks.length} marks, ${why}`);
+    assert.ok(marks.every((m, i) => i === 0 || m.day > marks[i - 1].day), `${symbol} on ${today}: two marks on one session, ${marks.map((m) => m.day)}`);
     for (const m of marks) assert.ok(m.lower < m.base && m.base < m.upper, `${symbol} ${JSON.stringify(m)}`);
   }
 });

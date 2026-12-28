@@ -17,7 +17,7 @@
 import { fullDate } from "./fullDate";
 import { impliedForChain, rangeOf, sessionsUntil } from "./impliedRange";
 import type { StrikeQuote } from "./impliedClose";
-import { etDate } from "./exchangeCalendar";
+import { etDate, isTradingDay } from "./exchangeCalendar";
 import { etTimeLabel } from "./etTime";
 
 export const PATH_SYMBOLS = [
@@ -102,9 +102,12 @@ export interface ExpiryReadOpts {
 export function marksFromExpiries(expiries: ReadonlyArray<{ expiry: string; quotes: readonly StrikeQuote[] }>, o: ExpiryReadOpts): { marks: PathMark[]; why: string | null } {
   const marks: PathMark[] = [];
   let why: string | null = null;
+  // sessionsUntil counts from today on a trading day, but from the next session (as 0) on a weekend or a holiday: there the
+  // first session ahead is 1 as well, never a second mark on the same spot.
+  const first = o.todayCounts || !isTradingDay(o.today) ? 1 : 0;
   for (const e of expiries.slice().sort((a, b) => a.expiry.localeCompare(b.expiry))) {
     if (e.expiry < o.today || (e.expiry === o.today && !o.todayCounts)) continue;
-    const day = Math.max(1, sessionsUntil(o.today, e.expiry) + (o.todayCounts ? 1 : 0));
+    const day = sessionsUntil(o.today, e.expiry) + first;
     if (o.maxDay != null && day > o.maxDay) continue;
     const f = o.spot ?? parityForward(e.quotes);
     if (f == null) { why ??= `the ${fullDate(e.expiry)} expiry has no strike quoted on both sides`; continue; }
