@@ -3,6 +3,7 @@
 // want"). The three levels of the Chart tab's outlook card. A horizon comes from /api/level-horizons, one expiry from the
 // shared level book (/api/level-book?expiry=); each carries its own set chip. Later dates and the year are read only when
 // asked for (one wider Schwab read, held).
+import { readState } from "@/lib/readState";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -72,7 +73,7 @@ export default function LevelHorizons({ ticker, onShown }: { ticker: string; onS
   };
   const notRead = failed ? "Not read: the request to this server failed." : !picked && d && d.state !== "ok" ? `Not read: ${d.reason ?? "this horizon was not returned"}.` : h ? horizonBasis(h) : "Not read: this set was not returned.";
   return (
-    <div className="min-w-0" data-testid="level-horizons" data-horizon={key} data-expiry={picked ? expiry ?? undefined : undefined} data-state={h?.state ?? (failed ? "not_read" : "loading")}>
+    <div className="min-w-0" data-testid="level-horizons" data-horizon={key} data-expiry={picked ? expiry ?? undefined : undefined} data-state={readState({ data: h, isError: failed, isLoading: waiting })}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex overflow-hidden rounded-lg border border-border/50" role="group" aria-label="Which expiries the levels count" data-testid="level-horizons-switch">
           {HORIZON_KEYS.map((k) => (

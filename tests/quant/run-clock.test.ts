@@ -133,6 +133,12 @@ test("a card whose read failed says not_read, so Copy image never waits on it", 
   assert.equal(readState({ data: undefined, isError: true, isLoading: false }), "not_read");
   assert.equal(readState({ data: { state: "ok" }, isError: true, isLoading: false }), "ok", "the last good read is still drawn");
   assert.match(src("client/src/components/ActiveFlowSection.tsx"), /data-testid="flow-big-orders-card" data-state=\{readState\(big\)\}/);
+  // The Chart card's levels: a ticker with no options is answered normally, with no horizon in the reply. That is "not
+  // read", not a read still on its way (found when #413's block met Copy image's wait).
+  assert.equal(readState({ data: null, isError: false, isLoading: false }), "not_read");
+  const lh = src("client/src/components/LevelHorizons.tsx");
+  assert.match(lh, /data-testid="level-horizons"[^\n]*data-state=\{readState\(\{ data: h, isError: failed, isLoading: waiting \}\)\}/);
+  assert.match(lh, /waiting = picked \? !one\.data : !d \|\| \(!h && q\.isFetching\)/, "a reply without the set is waited for only while it is being read again");
   // No other card falls back to "loading" straight from a query's data. Insider filings and Structures build a not_read
   // view of a failed read first (insiderView, and q.isLoading in StructuresPanel), so theirs is null only while reading.
   const bare = spawnSync("git", ["grep", "-nE", "\\.data\\?\\.[a-z]+ \\?\\? \"loading\"", "--", "client/src"], { cwd: root, encoding: "utf8" }).stdout.trim();
