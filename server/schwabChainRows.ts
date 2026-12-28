@@ -143,7 +143,7 @@ export function exposureRowsFromSchwabChain(
     if (!(T > 0)) continue;
     let iv: number | null = c.iv != null && c.iv > 0 && c.iv < 5 ? c.iv : null;
     if (iv != null && opts.spot > 0) {
-      const ivc = ivForClock({ vendorIv: iv, bid: c.bid, ask: c.ask, spot: opts.spot, strike: c.strike, T, type: c.side });
+      const ivc = ivForClock({ vendorIv: iv, bid: c.bid, ask: c.ask, spot: opts.spot, strike: c.strike, T, type: c.side, r, q });
       if (Number.isFinite(ivc) && ivc > 0) iv = ivc;
     }
     if (iv == null && opts.spot > 0) {

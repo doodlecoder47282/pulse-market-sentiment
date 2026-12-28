@@ -8,6 +8,7 @@
 //   height: chart height in px (viewport width auto-fills)
 //   showVolume: whether to render volume pane at bottom
 
+import { maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
 import { useMemo, useState } from "react";
 
 export type Candle = {
@@ -26,6 +27,7 @@ export type GammaLevels = {
   zeroGamma: number | null;
   flip: number | null;
   maxPain: number | null;
+  maxPainScope?: MaxPainScope;
   regime: "positive" | "negative" | "neutral" | "unknown";
   profile?: { strike: number; gex: number }[];
 };
@@ -390,7 +392,7 @@ export function CandlestickChart({
                   fill="#a855f7"
                   fontFamily="var(--font-mono)"
                 >
-                  MAX PAIN {formatPriceAxis(gamma.maxPain)}
+                  MAX PAIN {formatPriceAxis(gamma.maxPain)}{maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}
                 </text>
               </>
             )}

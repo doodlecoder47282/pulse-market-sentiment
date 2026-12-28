@@ -86,6 +86,7 @@ import { AiContextButton, useAiCard } from "@/components/AiContext";
 import { useStackReveal } from "@/lib/useStackReveal";
 import type { PanelProps } from "@/workspace/registry";
 import { DESK_CARDS, DESK_SECTIONS, DESK_ZONE_LABEL, DESK_SECTION_KEYS, deskAiCard, deskFeedAi, deskScopeWords, deskSection, deskSectionIdFor, isDeskFeedCard, type DeskCard, type DeskSectionKey } from "@/lib/deskStack";
+import { squeezePoints, squeezeSum } from "@shared/squeezePoints";
 import {
   DeskSectionCtx, DeskTabProvider, useDeskFeed, useDeskSection, useDeskStack, useDeskTab,
   type GammaMap, type PivotBundle, type PivotSystem, type Playbook, type QuoteSeries, type Squeeze, type TradeDeskPayload,
@@ -746,9 +747,25 @@ function SqueezeDial({ squeeze }: { squeeze: Squeeze }) {
           <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             {squeeze.label}
           </div>
-          <div className="mt-0.5 font-mono text-[11px] text-amber-500">
-            hand-set tally of the conditions listed below · not odds, not graded
-          </div>
+          {/* The note is the Details control, so the closed card is no taller than before (scan part W7). */}
+          <details className="mt-0.5 font-mono text-[11px] text-amber-500" data-testid="squeeze-conditions">
+            <summary className="cursor-pointer list-none max-lg:-my-[14px] max-lg:py-[14px] [&::-webkit-details-marker]:hidden">
+              hand-set tally, not odds, not graded · Details: every point counted
+            </summary>
+            {squeeze.conditions && squeeze.conditions.length > 0 ? (
+              <div className="mt-2 text-left font-sans text-muted-foreground">
+                <ul className="space-y-0.5">
+                  {squeeze.conditions.map((c, i) => (
+                    <li key={i} className="flex gap-2 leading-snug">
+                      <span className="w-14 shrink-0 font-mono tabular-nums">{squeezePoints(c)}</span>
+                      <span>{c.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1">{squeezeSum(squeeze.conditions, squeeze.score)}</p>
+              </div>
+            ) : <p className="mt-2 text-left font-sans text-muted-foreground">No condition counted on this read.</p>}
+          </details>
         </div>
 
         <div className="mt-3 space-y-2">

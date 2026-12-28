@@ -128,6 +128,8 @@ export interface GammaStructure {
   putWallGex: number;           // that strike's put GEX ($ per 1%, negative)
   zeroGamma: number | null;     // canonical zero-gamma spot level (Perfiliev-style) — where total γ flips as spot moves
   maxPain: number | null;       // nearest expiry max-pain strike; null when no strike carries open interest
+  /** The one expiry behind maxPain, YYYY-MM-DD; null when there is none. */
+  maxPainExpiry?: string | null;
   nearestDte: number;
   pcrOi: number;                // put/call open-interest ratio, 0-45 DTE
   pcrVol: number;               // put/call volume ratio, 0-45 DTE

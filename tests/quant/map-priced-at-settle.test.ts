@@ -63,5 +63,5 @@ test("Heatseeker prices its map on the same clock as the Signals map", () => {
   const hs = readFileSync(new URL("../../server/heatseeker.ts", import.meta.url), "utf8");
   assert.match(hs, /const pricingMs = nowMsArg != null \? nowMsArg : pricingClockAt\(nowMs\);/);
   assert.match(hs, /const T = contractYears\(expKey, c, pricingMs\);/);
-  assert.match(hs, /rowsFromChain\(chain, \{ expiryKeys: \[expKey\], spot, nowMs: pricingMs \}\)/);
+  assert.match(hs, /rowsFromChain\(chain, \{ expiryKeys: \[expKey\], spot, nowMs: pricingMs, r, q \}\)/);
 });

@@ -20,7 +20,7 @@ test("inputs that agree give a graded call; the headline says score, grade and h
   assert.ok(l.score > 60 && l.score <= 100, String(l.score));
   assert.equal(l.grade, "A");
   assert.equal(l.read, 8, "gamma weight and option pricing do not vote yet");
-  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 8 of 14 inputs read\)\.$/);
+  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 8 of 12 inputs read\)\.$/);
   assert.match(l.note, /not a probability/);
   assert.doesNotMatch(l.headline, /chance|probab|likely|buy|sell/i);
   const votes = Object.fromEntries(l.votes.map((x) => [x.key, x.vote]));
@@ -42,7 +42,7 @@ test("mixed inputs give no lean; a stretched RSI votes less; light volume votes 
   assert.equal(stretched.vote, 0, "RSI 100 has faded to no vote");
   const thin = tickerLean({ spot: 50, closes: [49, 50], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 1, marketPct: 0.5, vixPct: null });
   assert.deepEqual([thin.direction, thin.grade, thin.score], ["none", null, 50]);
-  assert.match(thin.headline, /^No call: only 2 of 14 inputs could be read \(4 needed\)\.$/);
+  assert.match(thin.headline, /^No call: only 2 of 12 inputs could be read \(4 needed\)\.$/);
   assert.ok(thin.votes.every((x) => x.why.length > 0), "every input says why, read or not");
 });
 
