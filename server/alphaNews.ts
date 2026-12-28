@@ -3,13 +3,13 @@
 // Alpha-only news indicator for the Chart tab. Filters the general news flow
 // down to events that matter for one ticker, scores them by alpha tier, and
 // generates an AI positioning verdict per event (verdict + bull/base/bear
-// scenarios; no analog statistics are produced, see AlphaVerdict.analog).
+// scenarios), or says it was not read and why. No analog statistics.
 //
 // Alpha definition (widest setting per user):
 //   Tier-1: earnings, guidance, M&A, FDA, Fed, downgrades/upgrades from top
 //           desks, 8-K material events
 //   Tier-2: unusual flow / dark-pool prints, analyst PT changes, insider Form 4
-//   Sentiment shift: >2 sigma headline-cluster volume vs the trailing 20-day
+//   Sentiment shift: CLUSTER_MIN or more similar headlines in the feed (a count with a hand-set line, no baseline)
 //
 // Architecture: thin module. Reuses buildNewsSnapshot() for the underlying
 // headline flow + calendar, then bolts on ticker filtering, tiering, clustering
@@ -43,9 +43,7 @@ export interface AlphaEvent {
   initialBias: AlphaDirection;
   /** 0-100 — how much this headline stands out vs the day's flow. */
   alphaScore: number;
-  /** Headline-cluster z-score (number of similar headlines published in last 6h vs 20d avg). */
-  clusterZ?: number;
-  /** Related headline IDs that cluster with this event (for the sigma shift detection). */
+  /** Related headline IDs that cluster with this event. */
   clusterIds?: string[];
   /** Publisher tier of the source (primary = official issuer, publisher,
    *  aggregator, weak) and its display label; UTC publish time. */
@@ -58,41 +56,42 @@ export interface AlphaEvent {
 
 export interface AlphaScenario {
   thesis: string;
-  prob: number;       // 0-100
-  targetMovePct: number; // signed: +1.2 means +1.2%
+  /** The AI write-up's own weighting, 0-100; null when it gave none. */
+  prob: number | null;
+  /** Signed percent, the AI write-up's own estimate; null when it gave none. */
+  targetMovePct: number | null;
 }
 
-export interface HistoricalAnalog {
-  description: string; // human readable: "Last 8 NVDA earnings after-hours pops..."
-  sampleSize: number;
-  avgMovePct: number;
-  hitRate: number;     // 0-100 — pct of times this direction won
-}
-
-export interface AlphaVerdict {
+/** The AI write-up of one event. Every figure is the write-up's own estimate, none is measured; one it left out is null. */
+export interface AlphaWriteUp {
+  read: "ai_write_up";
   eventId: string;
   ticker: string;
   direction: AlphaDirection;
-  confidence: number;     // 0-100
-  expectedMovePct: number; // signed
-  rrRatio: number;        // expected reward / expected risk
-  invalidation: string;   // specific price/condition where thesis dies
+  confidence: number | null;      // 0-100
+  expectedMovePct: number | null; // signed
+  rrRatio: number | null;
+  invalidation: string | null;
   edgeType: "informational" | "analytical" | "behavioral" | "timing" | "environmental" | "none";
-  summary: string;        // 1-2 sentences
+  summary: string;
   bull: AlphaScenario;
   base: AlphaScenario;
   bear: AlphaScenario;
-  counterargument: string;
-  /** Always null. The AI write-up used to carry a "historical analog" (sample size, hit rate) that the model estimated
-   *  without any dataset behind it; that is invented statistics, so it is neither requested nor kept. The field stays so cached
-   *  payloads and clients keep their shape. */
-  analog: HistoricalAnalog | null;
-  /** Where the figures come from: the AI write-up's own estimates, or fixed per-category defaults (no model available).
-   *  Neither is a measured probability or a historical statistic. */
-  basis: "ai_write_up" | "category_default";
-  provider: "anthropic" | "openai" | "deterministic";
+  counterargument: string | null;
+  provider: "anthropic" | "openai";
   asOf: number;
 }
+
+/** No write-up: nothing was read about the move, the odds or the reward to risk, and nothing stands in for them. */
+export interface AlphaNotRead {
+  read: "not_read";
+  eventId: string;
+  ticker: string;
+  /** Why there is no write-up, as a sentence. */
+  reason: string;
+  asOf: number;
+}
+export type AlphaVerdict = AlphaWriteUp | AlphaNotRead;
 
 export interface AlphaNewsResponse {
   ticker: string;
@@ -219,16 +218,9 @@ function clusterHeadlines(headlines: Headline[]): Cluster[] {
   return clusters;
 }
 
-// Compute z-score of cluster size against an assumed baseline (mean=1.2,
-// stdev=0.8 — reasonable for an aggregated RSS pull when no historical store
-// is available). If we ever wire a persistent cluster history, swap in real
-// percentiles here.
-const CLUSTER_BASELINE_MEAN = 1.2;
-const CLUSTER_BASELINE_STD = 0.8;
-
-function clusterZScore(size: number): number {
-  return (size - CLUSTER_BASELINE_MEAN) / CLUSTER_BASELINE_STD;
-}
+/** Similar headlines that make a cluster worth listing on its own. A hand-set line on a plain count: the desk keeps no
+ *  history of cluster sizes, so there is no usual size to compare with and no "sigma" is stated. */
+export const CLUSTER_MIN = 4;
 
 // ---- Build the alpha event list for a ticker ----
 
@@ -260,12 +252,11 @@ export async function getAlphaEventsForTicker(ticker: string): Promise<AlphaNews
 
   // Cluster ALL filtered headlines to detect sentiment shifts
   const clusters = clusterHeadlines(tickerHeadlines);
-  // Map headline id -> cluster (size, z-score, sibling ids)
-  const idToCluster = new Map<string, { z: number; size: number; ids: string[] }>();
+  // Map headline id -> cluster (size, sibling ids)
+  const idToCluster = new Map<string, { size: number; ids: string[] }>();
   const byId = new Map(tickerHeadlines.map((h) => [h.id, h] as const));
   for (const c of clusters) {
-    const z = clusterZScore(c.size);
-    for (const id of c.ids) idToCluster.set(id, { z, size: c.size, ids: c.ids });
+    for (const id of c.ids) idToCluster.set(id, { size: c.size, ids: c.ids });
   }
 
   const events: AlphaEvent[] = [];
@@ -276,10 +267,9 @@ export async function getAlphaEventsForTicker(ticker: string): Promise<AlphaNews
     const clusterKey = cluster?.ids.slice().sort().join("|") ?? h.id;
     const tierMatch = classifyHeadline(h);
 
-    // Sentiment-shift event: cluster of 3+ similar headlines (z > 2.25)
-    const isSigmaShift = (cluster?.z ?? 0) > 2.25 && (cluster?.size ?? 0) >= 3;
+    const isCluster = (cluster?.size ?? 0) >= CLUSTER_MIN;
 
-    if (!tierMatch && !isSigmaShift) continue;
+    if (!tierMatch && !isCluster) continue;
     if (seenClusters.has(clusterKey)) continue;
     seenClusters.add(clusterKey);
 
@@ -306,14 +296,13 @@ export async function getAlphaEventsForTicker(ticker: string): Promise<AlphaNews
         summary: h.summary,
         initialBias: tierMatch.bias,
         alphaScore: Math.min(100, tierMatch.score + clusterBonus),
-        clusterZ: cluster?.z,
         clusterIds: cluster && cluster.size > 1 ? cluster.ids : undefined,
         sourceTier: h.tier,
         sourceTierLabel: h.tierLabel,
         publishedUtc: h.publishedUtc,
         distinctSources: distinct,
       });
-    } else if (isSigmaShift) {
+    } else if (isCluster) {
       events.push({
         id: h.id,
         ticker: eventTicker,
@@ -323,10 +312,9 @@ export async function getAlphaEventsForTicker(ticker: string): Promise<AlphaNews
         source: h.source,
         url: h.url,
         published: h.published,
-        summary: `${cluster!.size} correlated headlines from ${distinctSourceCount(cluster!.ids, byId)} distinct source(s) clustering on this story (z=${cluster!.z.toFixed(2)}σ vs an assumed baseline).`,
+        summary: `${cluster!.size} similar headlines from ${distinctSourceCount(cluster!.ids, byId)} distinct source(s) on this story.`,
         initialBias: "NEUTRAL",
-        alphaScore: Math.min(100, 55 + cluster!.z * 8),
-        clusterZ: cluster!.z,
+        alphaScore: Math.min(100, 43 + cluster!.size * 10), // hand-set, for sorting only
         clusterIds: cluster!.ids,
         sourceTier: h.tier,
         sourceTierLabel: h.tierLabel,
@@ -401,7 +389,6 @@ function buildVerdictPayload(event: AlphaEvent, context?: { spot?: number; vix?:
       summary: event.summary,
       publishedAgoMin: Math.max(0, Math.round((Date.now() / 1000 - event.published) / 60)),
       clusterSize: event.clusterIds?.length ?? 1,
-      clusterZ: event.clusterZ ?? null,
       alphaScore: event.alphaScore,
       initialBias: event.initialBias,
     },
@@ -453,90 +440,52 @@ function safeJsonParse(text: string): any | null {
   return null;
 }
 
-// Deterministic fallback when no LLM keys present. Uses tier + category +
-// initialBias to produce a sensible baseline read. This is the documented
-// behavior — engine works without LLM keys, but the verdicts are coarser.
-export function deterministicVerdict(event: AlphaEvent): AlphaVerdict {
-  const dir = event.initialBias;
-  const conf =
-    event.tier === "TIER_1" ? 60 :
-    event.tier === "TIER_2" ? 45 :
-    35;
-
-  // Default move expectations by category (rough — meant as visible baseline)
-  const moveByCategory: Record<string, number> = {
-    EARNINGS: 4.5, GUIDANCE: 5.0, "M&A": 8.0, FDA: 12.0, FED: 1.5,
-    RATING: 1.8, MATERIAL_8K: 3.5, FLOW: 1.2, PT_CHANGE: 1.5,
-    INSIDER: 1.0, BUYBACK: 2.0, DIVIDEND: 1.0, RESTRUCTURE: 3.0,
-    SENTIMENT_CLUSTER: 2.0,
-  };
-  const baseMove = moveByCategory[event.category] ?? 1.5;
-  const signedMove = dir === "BULL" ? baseMove : dir === "BEAR" ? -baseMove : 0;
-
-  const bullProb = dir === "BULL" ? 55 : dir === "BEAR" ? 18 : 30;
-  const bearProb = dir === "BEAR" ? 55 : dir === "BULL" ? 18 : 30;
-  const baseProb = 100 - bullProb - bearProb;
-
-  return {
-    eventId: event.id,
-    ticker: event.ticker,
-    direction: dir,
-    confidence: conf,
-    expectedMovePct: signedMove,
-    rrRatio: 1.8,
-    invalidation: dir === "BULL"
-      ? "Break and close below the pre-news low invalidates the bull case."
-      : dir === "BEAR"
-        ? "Break and close above the pre-news high invalidates the bear case."
-        : "Outside the pre-news range either way forces a re-evaluation.",
-    edgeType: event.tier === "TIER_1" ? "informational" : event.tier === "TIER_2" ? "analytical" : "behavioral",
-    summary: `${event.category} catalyst. No AI write-up available: lean ${dir} from the headline wording, with the fixed default move size for this category (${signedMove >= 0 ? "+" : ""}${signedMove.toFixed(1)}%), not a measurement of this event.`,
-    bull: { thesis: `Catalyst confirms bull case for ${event.ticker}.`, prob: bullProb, targetMovePct: Math.abs(baseMove) },
-    base: { thesis: `Market digests but no sustained move.`, prob: baseProb, targetMovePct: 0 },
-    bear: { thesis: `Catalyst confirms bear case for ${event.ticker}.`, prob: bearProb, targetMovePct: -Math.abs(baseMove) },
-    counterargument: "Deterministic baseline — full counterargument requires LLM verdict (set ANTHROPIC_API_KEY or OPENAI_API_KEY).",
-    analog: null,
-    basis: "category_default",
-    provider: "deterministic",
-    asOf: Math.floor(Date.now() / 1000),
-  };
+/**
+ * No AI write-up. The desk has measured nothing about this event, so it says so and why. (This used to be filled in
+ * from fixed tables by news type: a move size, scenario odds and a 1.8 reward to risk. None was a reading of the event.)
+ */
+export function notReadVerdict(event: AlphaEvent, reason: string): AlphaNotRead {
+  return { read: "not_read", eventId: event.id, ticker: event.ticker, reason, asOf: Math.floor(Date.now() / 1000) };
 }
+export const NO_KEY_REASON = "No AI key is set on the server, so no write-up was asked for.";
+export const NO_ANSWER_REASON = "The AI did not answer, or its answer could not be used.";
 
-// Validate + normalize an LLM response into AlphaVerdict shape
-export function normalizeVerdict(event: AlphaEvent, raw: any, provider: "anthropic" | "openai"): AlphaVerdict | null {
+// Validate an LLM response. A figure it left out stays null; an answer with no summary is not a write-up.
+export function normalizeVerdict(event: AlphaEvent, raw: any, provider: "anthropic" | "openai"): AlphaWriteUp | null {
   if (!raw || typeof raw !== "object") return null;
-  const direction = ["BULL", "BEAR", "NEUTRAL"].includes(raw.direction) ? raw.direction : "NEUTRAL";
-  const num = (v: any, d = 0) => (typeof v === "number" && isFinite(v) ? v : d);
-  const str = (v: any, d = "") => (typeof v === "string" ? v : d);
+  const num = (v: any): number | null => (typeof v === "number" && isFinite(v) ? v : null);
+  const str = (v: any): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const summary = str(raw.summary);
+  if (!summary || !["BULL", "BEAR", "NEUTRAL"].includes(raw.direction)) return null;
 
-  // Normalize scenario probs to sum 100
-  let bullP = num(raw.bull?.prob, 33);
-  let baseP = num(raw.base?.prob, 34);
-  let bearP = num(raw.bear?.prob, 33);
-  const tot = bullP + baseP + bearP;
-  if (tot > 0 && Math.abs(tot - 100) > 1) {
-    bullP = Math.round((bullP / tot) * 100);
-    bearP = Math.round((bearP / tot) * 100);
+  // Scenario weights: all three or none. Weights that do not add to 100 are scaled to it.
+  const w = [num(raw.bull?.prob), num(raw.base?.prob), num(raw.bear?.prob)];
+  let [bullP, baseP, bearP] = w;
+  if (w.some((x) => x == null || x < 0) || !(w[0]! + w[1]! + w[2]! > 0)) bullP = baseP = bearP = null;
+  else {
+    const tot = w[0]! + w[1]! + w[2]!;
+    bullP = Math.round((w[0]! / tot) * 100);
+    bearP = Math.round((w[2]! / tot) * 100);
     baseP = 100 - bullP - bearP;
   }
+  const confidence = num(raw.confidence), rr = num(raw.rrRatio);
 
   return {
+    read: "ai_write_up",
     eventId: event.id,
     ticker: event.ticker,
-    direction,
-    confidence: Math.max(0, Math.min(100, Math.round(num(raw.confidence, 50)))),
-    expectedMovePct: num(raw.expectedMovePct, 0),
-    rrRatio: Math.max(0, num(raw.rrRatio, 1)),
-    invalidation: str(raw.invalidation, "No invalidation level specified."),
+    direction: raw.direction,
+    confidence: confidence == null ? null : Math.max(0, Math.min(100, Math.round(confidence))),
+    expectedMovePct: num(raw.expectedMovePct),
+    rrRatio: rr != null && rr > 0 ? rr : null,
+    invalidation: str(raw.invalidation),
     edgeType: ["informational", "analytical", "behavioral", "timing", "environmental", "none"].includes(raw.edgeType)
       ? raw.edgeType : "none",
-    summary: str(raw.summary, "No summary available."),
-    bull: { thesis: str(raw.bull?.thesis, ""), prob: bullP, targetMovePct: num(raw.bull?.targetMovePct, 0) },
-    base: { thesis: str(raw.base?.thesis, ""), prob: baseP, targetMovePct: num(raw.base?.targetMovePct, 0) },
-    bear: { thesis: str(raw.bear?.thesis, ""), prob: bearP, targetMovePct: num(raw.bear?.targetMovePct, 0) },
-    counterargument: str(raw.counterargument, ""),
-    analog: null, // never kept: the model has no dataset to compute one from
-    basis: "ai_write_up",
+    summary,
+    bull: { thesis: str(raw.bull?.thesis) ?? "", prob: bullP, targetMovePct: num(raw.bull?.targetMovePct) },
+    base: { thesis: str(raw.base?.thesis) ?? "", prob: baseP, targetMovePct: num(raw.base?.targetMovePct) },
+    bear: { thesis: str(raw.bear?.thesis) ?? "", prob: bearP, targetMovePct: num(raw.bear?.targetMovePct) },
+    counterargument: str(raw.counterargument),
     provider,
     asOf: Math.floor(Date.now() / 1000),
   };
@@ -544,7 +493,7 @@ export function normalizeVerdict(event: AlphaEvent, raw: any, provider: "anthrop
 
 // In-memory cache: 10-minute TTL per (eventId). Avoids re-burning LLM credits
 // when the user clicks the same marker repeatedly.
-interface CachedVerdict { verdict: AlphaVerdict; expiresAt: number; }
+interface CachedVerdict { verdict: AlphaWriteUp; expiresAt: number; }
 const verdictCache = new Map<string, CachedVerdict>();
 const VERDICT_TTL_MS = 10 * 60 * 1000;
 
@@ -561,15 +510,15 @@ export async function getAlphaVerdict(
 
   const payload = buildVerdictPayload(event, context);
 
-  // Try Anthropic, then OpenAI, then deterministic
-  let verdict: AlphaVerdict | null = null;
+  // Anthropic, then OpenAI. Neither: not read, with the reason, and not kept, so the next tap asks again.
+  let verdict: AlphaWriteUp | null = null;
   const claudeRaw = await callAnthropicVerdict(payload);
   if (claudeRaw) verdict = normalizeVerdict(event, claudeRaw, "anthropic");
   if (!verdict) {
     const openaiRaw = await callOpenAiVerdict(payload);
     if (openaiRaw) verdict = normalizeVerdict(event, openaiRaw, "openai");
   }
-  if (!verdict) verdict = deterministicVerdict(event);
+  if (!verdict) return notReadVerdict(event, process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY ? NO_ANSWER_REASON : NO_KEY_REASON);
 
   verdictCache.set(cacheKey, { verdict, expiresAt: Date.now() + VERDICT_TTL_MS });
   return verdict;

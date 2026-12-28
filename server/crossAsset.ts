@@ -45,7 +45,8 @@ function alignedPearson(
   window: number,
 ): number | null {
   const shared = [...a.keys()].filter((d) => b.has(d)).sort().slice(-window);
-  if (shared.length < 5) return null;
+  // A "20-day" figure needs 20 shared days; five would print the same way and mean far less.
+  if (shared.length < window) return null;
   return pearson(shared.map((d) => a.get(d)!), shared.map((d) => b.get(d)!));
 }
 
@@ -150,6 +151,9 @@ export function buildCrossAssetMatrix(nowMs: number = Date.now()): CrossAssetMat
   const tipD = map.TIP?.d1Pct ?? 0;
 
   const notes: string[] = [];
+  const signed = (x: number) => `${x > 0 ? "+" : ""}${x.toFixed(2)}%`;
+  // One day's closes against hand-set lines (0.05% to 0.2%). A name for that one day, not a regime and not graded.
+  const legs = `SPY ${signed(spyD)}, HYG ${signed(hygD)}, TLT ${signed(tltD)}, UUP ${signed(dxyD)}`;
   let risk: "on" | "off" | "mixed" = "mixed";
   let label = "mixed regime";
   let confidence: "high" | "medium" | "low" = "low";
@@ -159,24 +163,24 @@ export function buildCrossAssetMatrix(nowMs: number = Date.now()): CrossAssetMat
     risk = "on";
     label = "clean risk-on";
     confidence = "high";
-    notes.push("SPY + HYG up, TLT down, DXY soft — classic risk-on confluence");
+    notes.push(`stocks and credit up, bonds not: ${legs}`);
   } else if (spyD > 0 && hygD <= 0 && tltD > 0) {
     risk = "mixed";
     label = "suspicious rally";
     confidence = "medium";
-    notes.push("SPY up but credit (HYG) flat/down and rates bid (TLT up) — equity divergence flag");
+    notes.push(`stocks up without credit, and bonds up: ${legs}`);
   } else if (spyD < -0.2 && hygD < 0 && tltD > 0) {
     risk = "off";
     label = "risk-off";
     confidence = "high";
-    notes.push("equities + credit down, rates bid — full risk-off rotation");
+    notes.push(`stocks and credit down, bonds up: ${legs}`);
   } else if (spyD < 0 && tltD < 0 && dxyD > 0) {
     risk = "off";
     label = "stagflation-flavor";
     confidence = "medium";
-    notes.push("stocks and bonds both selling, dollar bid — duration + risk de-grossing");
+    notes.push(`stocks and bonds both down, the dollar up: ${legs}`);
   } else {
-    notes.push("no clean cross-asset confluence — defer to fundamentals/regime tab");
+    notes.push(`none of the four patterns fits the last close: ${legs}`);
   }
 
   // A missing leg means "no data", not "0.0% move". The rules above read it as 0, which can satisfy a
@@ -202,8 +206,8 @@ export function buildCrossAssetMatrix(nowMs: number = Date.now()): CrossAssetMat
   }
   const patternRead = missingLegs.length === 0 && staleLegs.length === 0;
 
-  if (patternRead && !map.GLD?.stale && !map.TIP?.stale && gldD > 0.5 && tipD > 0.2) notes.push("gold + TIPS bid → inflation re-pricing input");
-  if (patternRead && Math.abs(dxyD) > 0.5) notes.push(`dollar moved ${dxyD > 0 ? "+" : ""}${dxyD.toFixed(2)}% — global liquidity input`);
+  if (patternRead && !map.GLD?.stale && !map.TIP?.stale && gldD > 0.5 && tipD > 0.2) notes.push(`gold ${signed(gldD)} and inflation-linked bonds ${signed(tipD)}`);
+  if (patternRead && Math.abs(dxyD) > 0.5) notes.push(`the dollar fund moved ${signed(dxyD)}`);
 
   return {
     asOf: nowMs,

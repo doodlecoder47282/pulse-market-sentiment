@@ -292,7 +292,7 @@ test("news calendar rows: official time exact, Nasdaq date-only time not guessed
   assert.equal(nq[0].when, Date.UTC(2026, 9, 15, 12, 30) / 1000);
   assert.equal(nq[0].tierLabel, "unofficial");
   assert.equal(nq[1].timeExact, false);
-  assert.match(nq[1].whenLabel, /time TBA/);
+  assert.match(nq[1].whenLabel, /time not given/);
   const [au] = treasuryAuctionEvents([{ cusip: "91282CNA5", securityType: "Note", securityTerm: "10-Year", auctionDate: "2026-10-14", offeringUsd: 42e9, reopening: true, issueDate: "2026-10-15" }]);
   assert.equal(au.when, Date.UTC(2026, 9, 14, 17, 0) / 1000); // 1:00 PM EDT
   assert.equal(au.timeExact, false);

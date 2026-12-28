@@ -3,7 +3,7 @@
 // from the live option chain. Pairs naturally with VIX9D inversion alert.
 
 import { getOptionChain } from "./schwab";
-import { ivAtAbsDelta, riskReversalNote } from "@shared/vol";
+import { atmIv as atmIvAt, ivAtAbsDelta, riskReversalNote, termStructureOf, type TermStructure } from "@shared/vol";
 import { tenorWindow, tenorWindowWide } from "./schwabDataPolicy";
 
 export interface SkewPoint {
@@ -22,30 +22,13 @@ export interface SkewSnapshot {
   spot: number | null;
   asOf: number;
   points: SkewPoint[];
-  termStructure: {
-    front: number | null;   // ATM IV at the front-month expiry
-    second: number | null;
-    third: number | null;
-    slope: "contango" | "backwardation" | "flat" | "n/a";
-    slopeNote: string;
-  };
+  termStructure: TermStructure;
   riskReversalNow: number | null;
   riskReversalNote: string;
   source: "schwab";
 }
 
 interface ContractRow { strike: number; iv: number; delta: number; }
-
-function pickAtm(rows: ContractRow[], spot: number): ContractRow | null {
-  let best: ContractRow | null = null;
-  let bestDiff = Infinity;
-  for (const r of rows) {
-    if (!Number.isFinite(r.iv) || r.iv <= 0) continue;
-    const d = Math.abs(r.strike - spot);
-    if (d < bestDiff) { bestDiff = d; best = r; }
-  }
-  return best;
-}
 
 function flattenChainSide(map: Record<string, Record<string, any[]>>, side: "C" | "P"):
   Map<string, { dte: number; rows: ContractRow[] }> {
@@ -141,9 +124,7 @@ export async function computeSkew(symbol: string): Promise<SkewSnapshot | { erro
   const points: SkewPoint[] = picked.map(({ date, dte }) => {
     const calls = callMap.get(date)?.rows ?? [];
     const puts = putMap.get(date)?.rows ?? [];
-    const atmC = pickAtm(calls, spot);
-    const atmP = pickAtm(puts, spot);
-    const atmIv = atmC && atmP ? (atmC.iv + atmP.iv) / 2 : (atmC?.iv ?? atmP?.iv ?? null);
+    const atmIv = atmIvAt(calls, puts, spot);
     // Exact 25-delta vols, interpolated in delta between bracketing strikes
     // (the old nearest-contract pick within +/-0.15 could be 10D to 40D).
     const c25iv = ivAtAbsDelta(calls, 0.25);
@@ -163,18 +144,7 @@ export async function computeSkew(symbol: string): Promise<SkewSnapshot | { erro
     };
   });
 
-  // Term-structure slope
-  const front = points[0]?.atmIv ?? null;
-  const second = points[1]?.atmIv ?? null;
-  const third = points[2]?.atmIv ?? null;
-  let slope: SkewSnapshot["termStructure"]["slope"] = "n/a";
-  let slopeNote = "";
-  if (front != null && second != null) {
-    const diff = second - front;
-    if (diff > 0.005) { slope = "contango"; slopeNote = "the second expiry's at-the-money IV is above the front's (upward-sloping term structure)"; }
-    else if (diff < -0.005) { slope = "backwardation"; slopeNote = "the front expiry's at-the-money IV is above the second's (inverted term structure): the chain prices more movement per day near term than further out"; }
-    else { slope = "flat"; slopeNote = "front and second expiry at-the-money IV are within 0.5 vol points of each other"; }
-  }
+  const term = termStructureOf(points);
 
   // 25-delta risk reversal at the expiry nearest 30 days (the first expiry read when none is within 10 days
   // of 30). The note says what the number is and names the expiry it came from; it does not say who is
@@ -189,7 +159,7 @@ export async function computeSkew(symbol: string): Promise<SkewSnapshot | { erro
     // Oldest of the tenor chains (Schwab quote time; receive time fallback).
     asOf: Number.isFinite(chainAsOfMs) ? chainAsOfMs : Date.now(),
     points,
-    termStructure: { front, second, third, slope, slopeNote },
+    termStructure: term,
     riskReversalNow: rrNow,
     riskReversalNote: rrNote,
     source: "schwab",

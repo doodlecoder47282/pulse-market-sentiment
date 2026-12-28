@@ -154,11 +154,11 @@ export function getCalibrationReport(force = false): CalibrationReport {
     buckets: bucketStats,
     rejectedCounterfactual: {
       ...rejected,
-      note: "graded rejected setups — if these win as often as fires, the gates aren't filtering",
+      note: "These are setups the gates turned away. If they reach the first level as often as the ones that fired, the gates are not separating anything.",
     },
     note: source === "fitted"
-      ? `isotonic fit over ${total} graded fires; buckets under ${MIN_BUCKET} samples still use the prior`
-      : `only ${total} graded fires (< ${MIN_TOTAL}) — serving the legacy linear prior until the ledger fills`,
+      ? `Fitted on ${total} graded fires and held between 30% and 92%; a grade with under ${MIN_BUCKET} still uses the hand-set number.`
+      : `${total} of the ${MIN_TOTAL} graded fires a fit needs, so the hand-set number is in use. It is a straight line somebody typed in (45% to 78%), not a measured rate.`,
   };
   _cache = { at: now, report };
   return report;
