@@ -34,6 +34,8 @@ import { liveExpiryKeys } from "../shared/liveExpiries";
 import { buildHorizonDates } from "./horizonDates";
 import { vixToAtmPct } from "@shared/vol";
 import { dexSlopeSignAt, dexSlopeSignValue, dexSlopeLegacyLabel, flipDistanceEM, type DexSlopeSign } from "@shared/gammaRegime";
+import { HAND_SET_WHY } from "../shared/viewOdds";
+import { MOVE_NOT_READ_WHY } from "../shared/modelStandIns";
 import { horizonExpectedMove, type HorizonExpectedMove } from "@shared/horizonExpectedMove";
 import type { ExposureProfile, ExposureRow } from "./exposureProfile";
 import { buildExposureProfile, rowYears } from "./exposureProfile";
@@ -62,8 +64,8 @@ import { pathEndRule, pathEventText, pathsAtPricedMove, type PathEndRule } from 
 import { cdfGrid } from "../shared/modelFractal";
 import { fetchOHLC } from "./ohlc";
 import {
-  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP, SIGMA_VIX_MISSING,
-  STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
+  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS,
+  STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT, levelsNotRead, viewSigma,
 } from "../shared/modelLevelRules";
 import { buildMMMatrix } from "./mmMatrix";
 
@@ -142,16 +144,15 @@ export interface ModelPathWaypoint {
   price: number;
 }
 
-export type ScenarioProbSource = "risk-neutral-implied" | "hand-set-heuristic";
+export type ScenarioProbSource = "risk-neutral-implied";
 
 export interface ModelPath {
   kind: "base" | "bull" | "bear";
   name: string;
-  probability: number;                     // 0..1 (see probabilitySource)
+  probability: number | null;              // 0..1 (see probabilitySource); null = odds not read
   // Where `probability` comes from. "risk-neutral-implied" = read from the
   // SVI-smoothed implied distribution of the horizon's expiry (Q measure,
-  // not a real-world forecast). "hand-set-heuristic" = fixed regime splits,
-  // used only when no usable chain is available.
+  // not a real-world forecast). Absent when the odds were not read.
   probabilitySource?: ScenarioProbSource;
   // The event `probability` refers to: the graded event at this path's end
   // (bull: close >= target, bear: close <= target, base: neither), the same
@@ -210,12 +211,14 @@ export interface ModelAudit {
   };
   doubleZeroLow: number | null;           // lower bound of double-zero zone
   doubleZeroHigh: number | null;          // upper bound of double-zero zone
-  scenarioProb: { bull: number; base: number; bear: number };  // percentages summing to 100
-  scenarioProbSource?: ScenarioProbSource;
-  scenarioProbNote?: string;
+  scenarioProb: { bull: number; base: number; bear: number } | null;  // percentages summing to 100; null = not read
+  scenarioProbSource: ScenarioProbSource | null;
+  /** Why there are no odds; null when there are. */
+  oddsNotRead: string | null;
+  scenarioProbNote: string | null;
   // The graded event (calibration.ts): bull = close >= scenarioTargets.bull,
   // bear = close <= scenarioTargets.bear, base = neither.
-  scenarioProbEvent?: string;
+  scenarioProbEvent: string | null;
   // Expected move of THIS horizon (1 standard deviation of the close at the
   // horizon's end, index points), shared/horizonExpectedMove.ts. The scenario
   // targets are capped to it and the scenario odds are read at those targets.
@@ -223,7 +226,10 @@ export interface ModelAudit {
   // "vix-scaled" (x 0.55 hand-set residual-session factor); other horizons:
   // "implied-atm" (the horizon expiry's SVI-smoothed ATM total vol, the same
   // distribution the odds come from) else "vix-scaled" sqrt(days/252).
-  expectedMove?: HorizonExpectedMove;
+  // Null when neither the option prices nor the VIX was read: no targets, no paths and no odds then.
+  expectedMove: HorizonExpectedMove | null;
+  /** Why there is no expected move; null when there is one. */
+  moveNotRead: string | null;
   impliedDistribution?: {
     expiry: string;
     measure: "risk-neutral";
@@ -244,12 +250,13 @@ export interface ModelAudit {
   // with EM = expectedMove.oneSigma of this horizon (horizonEM). oneDayEM is
   // the 1-day figure (same as horizonEM on the daily card), kept for the
   // intraday target decay (realtimeTargets) and the Discord card.
-  scenarioTargets: { bull: number; base: number; bear: number; oneDayEM: number; horizonEM: number; horizonDays: number };
+  // Null with no expected move; oneDayEM alone is null when only the 1-day figure was not read.
+  scenarioTargets: { bull: number; base: number; bear: number; oneDayEM: number | null; horizonEM: number; horizonDays: number } | null;
   closeTargets: {                         // Selz #5 — discrete BULL / BASE / BEAR close targets (chart right edge)
-    bull:  { price: number; prob: number } | null;
-    base:  { price: number; prob: number } | null;
-    bear:  { price: number; prob: number } | null;
-  };
+    bull:  { price: number; prob: number | null } | null;
+    base:  { price: number; prob: number | null } | null;
+    bear:  { price: number; prob: number | null } | null;
+  } | null;
   lastRecal: {                            // Selz #3 — intraday recal snapshots
     at: number;                           // epoch seconds
     dfi: number;                          // deprecated name: SIGN of the DEX slope at recal time (+1 / -1 / 0)
@@ -301,7 +308,11 @@ export interface ModelHorizon {
     anchorLow:  { name: string; kind: ModelLevel["kind"] } | null;  // which level seeds the low
   } | null;
   levels: ModelLevel[];
+  /** Levels left out because a figure they need was not read, with the reason; null when none is. */
+  levelsNotRead?: string | null;
   paths: ModelPath[];
+  /** The view's time steps, first to last: the event band reads its days from them when no path is drawn. */
+  waypointLabels?: string[];
   /** Which rule set the path ends (shared/modelPathEnds.ts). Absent on builds stored before 2026-12-07, whose paths ended on levels. */
   pathEnds?: PathEndRule;
   audit: ModelAudit;
@@ -419,16 +430,6 @@ function maxPain(rows: ExposureRow[]): number | null {
 // Level extraction — finds the key magnets, walls, vacuum, pivots.
 // ──────────────────────────────────────────────────────────────────────────
 
-// sigmaBand — expected one-sigma move from VIX and horizon.
-// vix is in annualized %; returns a price delta.
-// VIX overstates true ATM vol (it prices the whole put wing), so convert
-// via VIX_TO_ATM before building the band — otherwise "1σ" is really ~1.15σ.
-function sigmaBand(spot: number, vix: number | null, horizon: Horizon): number {
-  const vol = vixToAtmPct(Math.max(SIGMA_VIX_CLAMP[0], Math.min(SIGMA_VIX_CLAMP[1], vix ?? SIGMA_VIX_MISSING))) / 100;  // clamp for sanity
-  const days = SIGMA_DAYS[horizon]; // 1, 5, 21, 63 trading days
-  return spot * vol * Math.sqrt(days / 252);
-}
-
 function extractLevels(
   buckets: StrikeBucket[],
   profile: ExposureProfile,
@@ -443,9 +444,11 @@ function extractLevels(
 
   // ±2σ search window (constrains DOWNSIDE PIVOT + EXTREME VAC so they
   // don't wander to far-OTM tail strikes with almost no OI).
-  const sigma = sigmaBand(spot, vix, horizon);
-  const twoSigmaUp = spot + SEARCH_SIGMAS * sigma;
-  const twoSigmaDown = spot - SEARCH_SIGMAS * sigma;
+  // With no VIX there is no window (NaN: every comparison below is false), so the levels found inside it are not
+  // named; the view says which and why (levelsNotRead).
+  const sigma = viewSigma(spot, vix, horizon);
+  const twoSigmaUp = sigma != null ? spot + SEARCH_SIGMAS * sigma : NaN;
+  const twoSigmaDown = sigma != null ? spot - SEARCH_SIGMAS * sigma : NaN;
 
   // Call wall — highest positive call GEX within reasonable band (±15%)
   const band = buckets.filter((b) => Math.abs(b.strike - spot) / spot < WALL_BAND_PCT);
@@ -568,7 +571,7 @@ function extractLevels(
   let downPivotRaw = profile.zeroCharmSpot && putWall
     ? (profile.zeroCharmSpot < putWall.strike ? profile.zeroCharmSpot : putWall.strike * DOWNSIDE_TARGET_X.pastFlip)
     : putWall ? putWall.strike * DOWNSIDE_TARGET_X.noFlip : null;
-  if (downPivotRaw != null) {
+  if (downPivotRaw != null && sigma != null) {
     const downPivot = Math.max(downPivotRaw, twoSigmaDown);
     out.push({
       label: `DOWNSIDE PIVOT ${fmtK(downPivot)}`,
@@ -582,7 +585,7 @@ function extractLevels(
   // ─── Experimental dealer-map levels (behind ?experimental=1) ───
   // These replicate the @OptionsDepth / Green-Room output: vanna flip,
   // zomma bridge, charm target, negative-gamma entry, upper/lower vomma.
-  if (experimental) {
+  if (experimental && sigma != null) {
     // VANNA FLIP — the profile's zero-vanna spot, constrained to within 1σ
     // of spot (otherwise it's not the "nearest-to-spot flip" traders watch).
     if (profile.zeroVannaSpot && Math.abs(profile.zeroVannaSpot - spot) <= sigma * VANNA_FLIP_SIGMAS) {
@@ -701,7 +704,9 @@ function extractLevels(
 
   // T1/T2 up/down — simple ATR-ish targets from GEX profile range
   const rng = profile.ranges.gex.max - profile.ranges.gex.min;
-  const spread = Math.abs(callWall && putWall ? callWall.strike - putWall.strike : spot * STRETCH_X.missingSpreadPct);
+  // Measured from the floor to the ceiling: with either missing there is nothing to measure, so none is listed.
+  if (callWall && putWall) {
+  const spread = Math.abs(callWall.strike - putWall.strike);
   const t1Up = spot + spread * STRETCH_X.t1;
   const t2Up = spot + spread * STRETCH_X.t2;
   const t1Down = spot - spread * STRETCH_X.t1;
@@ -710,6 +715,7 @@ function extractLevels(
   out.push({ label: `T2 UP ${fmtK(t2Up)}`, name: "T2 UP", price: t2Up, kind: "t2Up" });
   out.push({ label: `T1 DOWN ${fmtK(t1Down)}`, name: "T1 DOWN", price: t1Down, kind: "t1Down" });
   out.push({ label: `T2 DOWN ${fmtK(t2Down)}`, name: "T2 DOWN", price: t2Down, kind: "t2Down" });
+  }
 
   return out.sort((a, b) => b.price - a.price);
 }
@@ -727,7 +733,7 @@ function profileGexRegime(profile: ExposureProfile): "positive" | "negative" | "
 function generatePaths(
   spot: number,
   targets: { bull: number; base: number; bear: number },
-  probs: { bull: number; base: number; bear: number },
+  probs: { bull: number; base: number; bear: number } | null,
   waypointDates: string[],
 ): ModelPath[] {
   // Each path ends at the price its odds are for: the bull path one expected move of this horizon above
@@ -742,96 +748,8 @@ function generatePaths(
 // ──────────────────────────────────────────────────────────────────────────
 
 // ─── Scenario probabilities ──────────────────────────────────────────────────
-// Hand-set fallback, used only when the options-implied (risk-neutral) odds
-// are unavailable. Derived from gamma regime, VIX term structure, and
-// proximity to call/put walls.
-//
-// heuristic:
-//   baseProb starts at 0.37 — positive GEX (dampening) boosts it, negative cuts it.
-//   (Until 2026-11-17 a "DFI" boost of 0.10 * tanh(dfi / 3) tilted bull or bear.
-//   DFI was pinned at +5 / -5, so the boost was a constant 0.093 in the direction
-//   of the DEX slope sign: a second count of the gamma term. Removed.)
-//   #5: VIX term ratio < 1 (backwardation/inversion) = stress → bear weight up,
-//   base weight cut. Term ratio >> 1 (steep contango) = calm → base weight up.
-//   #5: spot within 50bps of call wall caps bull (gamma resistance overhead);
-//   spot within 50bps of put wall caps bear (gamma support below). Within 15bps
-//   the cap is harder still — scenarios collapse toward base.
-//   Normalise to sum = 100, clamp each to minimum 10%.
-export function computeScenarioProb(
-  gammaZone: "y+" | "y-" | "y?",
-  ctx?: {
-    vixTermRatio: number | null;
-    callWallDistBps: number | null;   // signed: + means wall above spot
-    putWallDistBps: number | null;    // signed: - means wall below spot
-  },
-): { bull: number; base: number; bear: number } {
-  // Unknown regime ("y?": missing or immaterial GEX): no regime adjustment.
-  const rawBase = 0.37 + (gammaZone === "y+" ? 0.08 : gammaZone === "y-" ? -0.08 : 0);
-
-  // #5a: VIX term structure tilt
-  // term < 1 = backwardation (front-month richer than 3m) = stress
-  // term > 1 = contango (calm)
-  // map to a [-0.06, +0.04] tilt range; 1.0 = neutral
-  let termBearTilt = 0;
-  let termBaseTilt = 0;
-  const term = ctx?.vixTermRatio ?? null;
-  if (term != null) {
-    if (term < 1) {
-      // stress regime: punish base, reward bear
-      const stress = Math.min(1, (1 - term) / 0.10); // 0..1 ramp; full at 0.90
-      termBearTilt = 0.06 * stress;
-      termBaseTilt = -0.04 * stress;
-    } else {
-      // calm regime: reward base modestly
-      const calm = Math.min(1, (term - 1) / 0.15); // full at 1.15
-      termBaseTilt = 0.04 * calm;
-    }
-  }
-
-  let bull = 0.20;
-  let bear = 0.25 + termBearTilt;
-  let base = rawBase + termBaseTilt;
-
-  // #5b: γ-wall distance caps. When spot is right under a call wall, upside
-  // gets blocked by gamma resistance — shrink bull. When right above put wall,
-  // downside is cushioned — shrink bear. The closer, the harder the cap.
-  const callDist = ctx?.callWallDistBps ?? null;
-  const putDist = ctx?.putWallDistBps ?? null;
-  // Only matters when wall is on the relevant side of spot (call above, put below)
-  if (callDist != null && callDist > 0 && callDist < 50) {
-    // 0bps = full damp, 50bps = none
-    const damp = (50 - callDist) / 50;            // 0..1
-    const shrink = 0.40 * damp;                   // up to 40% bull haircut
-    const moved = bull * shrink;
-    bull -= moved;
-    base += moved;
-  }
-  if (putDist != null && putDist < 0 && Math.abs(putDist) < 50) {
-    const damp = (50 - Math.abs(putDist)) / 50;
-    const shrink = 0.40 * damp;
-    const moved = bear * shrink;
-    bear -= moved;
-    base += moved;
-  }
-
-  // Normalise
-  const total = bull + bear + base;
-  bull /= total; bear /= total; base /= total;
-
-  // Clamp to minimum 10% each
-  const clamp = (v: number) => Math.max(0.10, Math.min(0.80, v));
-  bull = clamp(bull); base = clamp(base); bear = clamp(bear);
-
-  // Re-normalise after clamping
-  const total2 = bull + bear + base;
-  bull /= total2; bear /= total2; base /= total2;
-
-  return {
-    bull: Math.round(bull * 100),
-    base: Math.round(base * 100),
-    bear: Math.round(bear * 100),
-  };
-}
+// Read from option prices (the implied distribution of the view's expiry) or not given: `scenarioProb` is null and
+// `oddsNotRead` says why. (A hand-set split by gamma regime, VIX curve and wall distance stood in until 2026-12-28.)
 
 function buildAudit(
   profile: ExposureProfile,
@@ -839,7 +757,6 @@ function buildAudit(
   spot: number,
   intradayDelta: { change: number | null; windowMin: number | null },
   extras: {
-    scenarioProbIn?: { bull: number; base: number; bear: number };
     // Implied CDF P(S_T <= K) of this horizon's expiry; when present the
     // audit scenarioProb is the risk-neutral probability of the graded events.
     impliedCdf?: ((K: number) => number) | null;
@@ -847,7 +764,6 @@ function buildAudit(
     iv1dPrev: number | null;
     charmPrev: number | null;
     lastRecal: { at: number; dfi: number; dfiDeltaSinceOpen: number | null } | null;
-    vixTermRatio?: number | null;
     /** From the shared option map when the turning point is its flip: the side the price is on. Null = read the profile. */
     gammaAtSpot?: "long" | "short" | "indeterminate" | null;
     vixForEM?: number | null;
@@ -938,21 +854,6 @@ function buildAudit(
   // Gamma at spot (signed GEX, for display)
   const gammaAtSpot = parseFloat((cur.gex / 1e6).toFixed(0)); // $M
 
-  // #5: γ-wall distances (signed bps from spot) for scenario weighting
-  const callWallPrice = byKind("callWall")?.price ?? null;
-  const putWallPrice = byKind("putWall")?.price ?? null;
-  const callWallDistBps = callWallPrice != null
-    ? Math.round(((callWallPrice - spot) / spot) * 10_000)
-    : null;
-  const putWallDistBps = putWallPrice != null
-    ? Math.round(((putWallPrice - spot) / spot) * 10_000)
-    : null;
-  let scenarioProb = extras.scenarioProbIn ?? computeScenarioProb(gammaZone, {
-    vixTermRatio: extras.vixTermRatio ?? null,
-    callWallDistBps,
-    putWallDistBps,
-  });
-
   // ─── Scenario TARGETS (price levels per scenario for the close at the END of this horizon) ──
   //   BULL = spot + EM, BASE = spot, BEAR = spot - EM
   // EM is the 1-sigma move to THIS horizon's end (shared/horizonExpectedMove.ts): the same-day straddle for
@@ -960,18 +861,20 @@ function buildAudit(
   // (the same distribution the odds below are read from), else a VIX cone.
   const vixForEM = extras.vixForEM ?? null;
   const straddle = extras.straddleEM ?? null;
-  const expectedMove: HorizonExpectedMove = horizonExpectedMove({
+  const expectedMove: HorizonExpectedMove | null = horizonExpectedMove({
     spot, horizon: extras.horizon, vix: vixForEM, vix9d: extras.vix9d ?? null,
     straddle: extras.horizon === "daily" && straddle ? { oneSigmaMove: straddle.oneSigmaMove, straddleMid: straddle.straddleMid, strike: straddle.strike } : null,
     implied: extras.horizon !== "daily" && extras.impliedAtmTotalVol != null && extras.impliedDistribution?.expiry
       ? { atmTotalVol: extras.impliedAtmTotalVol, expiry: extras.impliedDistribution.expiry }
       : null,
   });
-  const horizonEM = expectedMove.oneSigma;
+  // Not read: no figure stands in, so there are no targets, no paths and no odds, and the view says why.
+  const moveNotRead = expectedMove ? null : MOVE_NOT_READ_WHY;
+  const horizonEM = expectedMove?.oneSigma ?? null;
   // The 1-day figure for the intraday decay and the Discord card (identical on the daily card).
   const oneDayEM = extras.horizon === "daily"
     ? horizonEM
-    : horizonExpectedMove({ spot, horizon: "daily", vix: vixForEM, straddle: straddle ? { oneSigmaMove: straddle.oneSigmaMove, straddleMid: straddle.straddleMid, strike: straddle.strike } : null }).oneSigma;
+    : horizonExpectedMove({ spot, horizon: "daily", vix: vixForEM, straddle: straddle ? { oneSigmaMove: straddle.oneSigmaMove, straddleMid: straddle.straddleMid, strike: straddle.strike } : null })?.oneSigma ?? null;
 
   // Scenario targets: spot + 1 EM, spot, spot - 1 EM of THIS horizon. That is what this code has always
   // produced: the "nearest structural resistance / support, capped to EM" described here before never
@@ -981,29 +884,22 @@ function buildAudit(
   // stable, comparable event. Kept, and now said plainly. (A structural version would put the bull
   // target at the nearest of a dozen level kinds, often a few points from spot, and change what every
   // graded forecast so far was a forecast of: a model change for the owner to decide, not a silent fix.)
-  const bullTarget = spot + horizonEM;
-  const baseTarget = spot;
-  const bearTarget = spot - horizonEM;
-
-  const scenarioTargets = {
-    bull: parseFloat(bullTarget.toFixed(2)),
-    base: parseFloat(baseTarget.toFixed(2)),
-    bear: parseFloat(bearTarget.toFixed(2)),
-    oneDayEM: parseFloat(oneDayEM.toFixed(2)),
-    horizonEM: parseFloat(horizonEM.toFixed(2)),
+  const r2 = (n: number) => parseFloat(n.toFixed(2));
+  const scenarioTargets: ModelAudit["scenarioTargets"] = expectedMove && horizonEM != null ? {
+    bull: r2(spot + horizonEM),
+    base: r2(spot),
+    bear: r2(spot - horizonEM),
+    oneDayEM: oneDayEM != null ? r2(oneDayEM) : null,
+    horizonEM: r2(horizonEM),
     horizonDays: expectedMove.days,
-  };
+  } : null;
 
   // Risk-neutral odds of exactly the events calibration.ts grades against
   // these targets, so the logged Brier scores the number that was shown.
-  let scenarioProbSource: ScenarioProbSource = "hand-set-heuristic";
-  if (extras.impliedCdf) {
-    const g = gradedScenarioOdds(extras.impliedCdf, { bull: scenarioTargets.bull, bear: scenarioTargets.bear });
-    if (g) {
-      scenarioProb = toPercentTriple(g);
-      scenarioProbSource = "risk-neutral-implied";
-    }
-  }
+  const graded = scenarioTargets && extras.impliedCdf ? gradedScenarioOdds(extras.impliedCdf, { bull: scenarioTargets.bull, bear: scenarioTargets.bear }) : null;
+  const scenarioProb = graded ? toPercentTriple(graded) : null;
+  const scenarioProbSource: ScenarioProbSource | null = graded ? "risk-neutral-implied" : null;
+  const oddsNotRead = graded ? null : scenarioTargets ? HAND_SET_WHY : `the expected move was not read (${MOVE_NOT_READ_WHY})`;
 
   // Selz #1 — charm-zero CLUSTER filtered to ±3% of spot
   const charmZeros = profile.zeroCharmSpots.filter((x) => Math.abs(x - spot) / spot <= 0.03);
@@ -1037,11 +933,11 @@ function buildAudit(
 
   // Where the three paths end and the odds of each: the scenario targets and their odds, one set of numbers
   // (the paths are drawn to these in buildHorizon). Until 2026-12-07 these were level-based path ends.
-  const closeTargets = {
-    bull: { price: scenarioTargets.bull, prob: scenarioProb.bull },
-    base: { price: scenarioTargets.base, prob: scenarioProb.base },
-    bear: { price: scenarioTargets.bear, prob: scenarioProb.bear },
-  };
+  const closeTargets = scenarioTargets ? {
+    bull: { price: scenarioTargets.bull, prob: scenarioProb?.bull ?? null },
+    base: { price: scenarioTargets.base, prob: scenarioProb?.base ?? null },
+    bear: { price: scenarioTargets.bear, prob: scenarioProb?.bear ?? null },
+  } : null;
 
   // Selz #4 — term structure DoD
   const iv1dNow = extras.iv1d;
@@ -1100,13 +996,15 @@ function buildAudit(
     doubleZeroHigh,
     scenarioProb,
     scenarioProbSource,
-    scenarioProbNote: scenarioProbSource === "risk-neutral-implied"
+    oddsNotRead,
+    scenarioProbNote: scenarioProb
       ? "Risk-neutral (options-implied) probability of the graded events: close >= bull target, close <= bear target, else base (SVI-smoothed distribution of this horizon's expiry). Not a real-world forecast."
-      : "Heuristic: hand-set regime splits with flow/term-structure tilts. Not calibrated to outcomes.",
-    scenarioProbEvent: `bull: close >= ${scenarioTargets.bull}; bear: close <= ${scenarioTargets.bear}; base: neither (${extras.horizon} horizon${extras.impliedDistribution?.expiry ? `, ${extras.impliedDistribution.expiry} close` : ""})`,
+      : null,
+    scenarioProbEvent: scenarioTargets && scenarioProb ? `bull: close >= ${scenarioTargets.bull}; bear: close <= ${scenarioTargets.bear}; base: neither (${extras.horizon} horizon${extras.impliedDistribution?.expiry ? `, ${extras.impliedDistribution.expiry} close` : ""})` : null,
     expectedMove,
+    moveNotRead,
     impliedDistribution: extras.impliedDistribution ?? null,
-    impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras.impliedCdf
+    impliedCdfGrid: scenarioProb && scenarioTargets && horizonEM != null && extras.impliedCdf
       ? { expiry: extras.impliedDistribution?.expiry ?? null, points: cdfGrid(extras.impliedCdf, spot, extras.impliedAtmTotalVol != null && extras.impliedAtmTotalVol > 0 ? spot * extras.impliedAtmTotalVol : horizonEM, [scenarioTargets.bull, scenarioTargets.bear]) }
       : null,
     scenarioTargets,
@@ -1259,16 +1157,12 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
       }
     : null;
 
-  // #5: VIX term ratio fed into scenario weighting
-  const vixTermRatioForAudit = vix && vix3m ? vix3m / vix : null;
-
   const auditOf = (prof: ExposureProfile, lv: ModelLevel[], gammaAtSpot: "long" | "short" | "indeterminate" | null) => buildAudit(prof, lv, displaySpot, intradayChange ?? { change: null, windowMin: null }, {
     gammaAtSpot,
     iv1d: iv1dNow,
     iv1dPrev: prevDay?.iv1d ?? null,
     charmPrev: prevDay?.charmPerDay ?? null,
     lastRecal: lastRecalOut,
-    vixTermRatio: vixTermRatioForAudit,
     vixForEM: vix ?? null,
     vix9d: vix9d ?? null,
     horizon,
@@ -1293,16 +1187,15 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   const own = ownLevels ? { levels: ownLevels, audit: auditOf(ownProfile, ownLevels, null) } : null;
   // The three paths, drawn to the audit's scenario targets with the audit's odds: one set of numbers.
   const st = audit.scenarioTargets;
-  const pathTargets = { bull: st.bull, base: st.base, bear: st.bear };
-  const paths = generatePaths(displaySpot, pathTargets, audit.scenarioProb, waypointLabels);
-  const scenarioProbSource: ScenarioProbSource = audit.scenarioProbSource ?? "hand-set-heuristic";
-  const touch = scenarioProbSource === "risk-neutral-implied" && impliedCdf ? scenarioOddsFromCdf(impliedCdf, displaySpot, pathTargets) : null;
+  // With no expected move there is no end to draw to, so no path is drawn (audit.moveNotRead says why).
+  const pathTargets = st ? { bull: st.bull, base: st.base, bear: st.bear } : null;
+  const paths = pathTargets ? generatePaths(displaySpot, pathTargets, audit.scenarioProb, waypointLabels) : [];
+  const touch = pathTargets && audit.scenarioProb && impliedCdf ? scenarioOddsFromCdf(impliedCdf, displaySpot, pathTargets) : null;
   for (const p of paths) {
-    p.probabilitySource = scenarioProbSource;
-    p.probabilityEvent = scenarioProbSource === "risk-neutral-implied"
-      ? `risk-neutral P(${pathEventText(p.kind, pathTargets)}); same numbers as audit.scenarioProb`
-      : `heuristic split, same numbers as audit.scenarioProb, shown against: ${pathEventText(p.kind, pathTargets)}`;
-    if (p.kind === "base" || scenarioProbSource !== "risk-neutral-implied") continue;
+    if (!pathTargets || !audit.scenarioProb) break; // odds not read: the paths carry none
+    p.probabilitySource = "risk-neutral-implied";
+    p.probabilityEvent = `risk-neutral P(${pathEventText(p.kind, pathTargets)}); same numbers as audit.scenarioProb`;
+    if (p.kind === "base") continue;
     // P(close at or beyond the end) is this path's own odds. Touch odds only where the reflection rule applies.
     p.pCloseBeyond = p.probability;
     p.pTouch = touch ? (p.kind === "bull" ? touch.pTouchBull : touch.pTouchBear) : null;
@@ -1407,6 +1300,8 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     priceRange: [yMin, yMax],
     rangeBox,
     levels: enrichedLevels,
+    waypointLabels,
+    levelsNotRead: levelsNotRead({ vix, experimental: input.experimental ?? false, ceiling: levels.some((l) => l.kind === "callWall"), floor: levels.some((l) => l.kind === "putWall") }),
     paths,
     pathEnds: pathEndRule(),
     audit,

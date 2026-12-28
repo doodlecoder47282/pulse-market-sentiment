@@ -350,6 +350,8 @@ function computeIntradayPivot(args: {
   const sessionEnd = closeMin ?? 960;
   const charmStart = Math.min(840, sessionEnd - 120);
   if (!spot || spot <= 0) return null;
+  // The zones are a share of the 1-day expected move: with none read there are none (0.3% of the price stood in).
+  if (!(dailyEM > 0)) return null;
 
   const findLevel = (kind: string): number | null => {
     const l = (levels ?? []).find((x: any) => x?.kind === kind);
@@ -993,6 +995,7 @@ export async function enrichAudit(
       realizedSigma20d: realizedSigma20d != null ? parseFloat(realizedSigma20d.toFixed(4)) : null,
       intradayPivot: wickZone ? wickZone.pivot : (audit.mainPivot ?? null),
       wickZones: wickZone,
+      wickZonesNotRead: wickZone ? null : dailyEM > 0 ? "the price was not read" : `the 1-day expected move was not read${audit.moveNotRead ? ` (${audit.moveNotRead})` : ""}`,
       gex,
       sessionOpen,
       atmIV,

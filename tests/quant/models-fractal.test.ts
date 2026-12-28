@@ -235,7 +235,7 @@ test("'How these levels are found' is generated from the numbers the code uses, 
   }
   // server/models.ts builds its levels from the same numbers.
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  for (const name of ["WALL_BAND_PCT", "UPSIDE_TARGET_X.pastFlip", "DOWNSIDE_TARGET_X.noFlip", "STRETCH_X.t1", "SIGMA_DAYS[horizon]"]) assert.ok(models.includes(name), name);
+  for (const name of ["WALL_BAND_PCT", "UPSIDE_TARGET_X.pastFlip", "DOWNSIDE_TARGET_X.noFlip", "STRETCH_X.t1", "viewSigma(spot, vix, horizon)"]) assert.ok(models.includes(name), name);
 });
 
 test("wiring: the chart draws the nested horizons, the routes and the boxes; the years zoom and the panel are on the tab", () => {
@@ -414,7 +414,7 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /viewOdds\(a\)\.source === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(models, /impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras\.impliedCdf/);
+  assert.match(models, /impliedCdfGrid: scenarioProb && scenarioTargets && horizonEM != null && extras\.impliedCdf/);
   assert.match(models, /\[scenarioTargets\.bull, scenarioTargets\.bear\]/);
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base, bullEnd != null && bearEnd != null \? \{ bull: bullEnd, bear: bearEnd \} : null\)/);

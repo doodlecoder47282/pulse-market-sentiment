@@ -99,7 +99,7 @@ interface ModelPathWaypoint {
 interface ModelPath {
   kind: "base" | "bull" | "bear";
   name: string;
-  probability: number;
+  probability: number | null;
   probabilitySource?: "risk-neutral-implied" | "hand-set-heuristic";
   probabilityEvent?: string;
   /** Risk-neutral P(close at or beyond the target) (bull/bear, implied only). */
@@ -181,30 +181,33 @@ interface ModelAudit {
   };
   doubleZeroLow: number | null;
   doubleZeroHigh: number | null;
-  scenarioProb: { bull: number; base: number; bear: number };
-  scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic";
-  scenarioProbNote?: string;
+  scenarioProb: { bull: number; base: number; bear: number } | null;
+  scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic" | null;
+  /** Why there are no odds, and why there is no expected move; null when there are. */
+  oddsNotRead?: string | null;
+  moveNotRead?: string | null;
+  scenarioProbNote?: string | null;
   /** The option expiry the odds' distribution is for (server/models.ts audit.impliedDistribution). */
   impliedDistribution?: { expiry: string } | null;
   /** P(close <= k) from the distribution the odds above were read from (server/models.ts); null when they are not option-priced. */
   impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   /** Price thresholds the audit odds refer to: bull = close >= bull, bear = close <= bear, base = neither. */
-  scenarioTargets?: { bull: number; base: number; bear: number; oneDayEM: number; horizonEM?: number; horizonDays?: number };
+  scenarioTargets?: { bull: number; base: number; bear: number; oneDayEM: number | null; horizonEM?: number; horizonDays?: number } | null;
   expectedMove?: {
     oneSigma: number;
-    source: "0dte-straddle" | "implied-atm" | "vix-scaled" | "fixed-fallback";
+    source: "0dte-straddle" | "implied-atm" | "vix-scaled";
     horizon?: "daily" | "weekly" | "monthly" | "quarterly";
     days?: number;
     expiry?: string | null;
     straddleMid: number | null;
     strike: number | null;
     note: string;
-  };
+  } | null;
   closeTargets?: {
-    bull: { price: number; prob: number } | null;
-    base: { price: number; prob: number } | null;
-    bear: { price: number; prob: number } | null;
-  };
+    bull: { price: number; prob: number | null } | null;
+    base: { price: number; prob: number | null } | null;
+    bear: { price: number; prob: number | null } | null;
+  } | null;
   lastRecal?: {
     at: number;
     dfi: number;
@@ -270,6 +273,10 @@ export interface ModelHorizon {
   targetIso?: string;
   priceRange: [number, number];
   levels: ModelLevel[];
+  /** The view's time steps (server/models.ts): the event band's days when no path is drawn. */
+  waypointLabels?: string[];
+  /** Levels left out because a figure they need was not read, and why (server/models.ts). */
+  levelsNotRead?: string | null;
   paths: ModelPath[];
   audit: ModelAudit;
   vol: { vix: number | null; vixChangePct: number | null; termRatio: number | null; termLabel: string };
@@ -751,6 +758,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
             <span className="text-muted-foreground">({scenarioSourceLabel(a.scenarioProbSource)})</span>
           </>
         ) : <span className="text-muted-foreground">Odds not read: {odds.why}</span>}
+        {!a.expectedMove && a.moveNotRead && <><span>|</span><span data-testid="models-move-not-read">Expected move not read: {a.moveNotRead}</span></>}
         {a.expectedMove && (
           <>
             <span>|</span>
@@ -804,11 +812,6 @@ function touchOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefin
 
 function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
   return src === "risk-neutral-implied" ? "risk-neutral, options-implied" : "heuristic, hand-set";
-}
-
-/** Short tag after BEAR/BASE/BULL odds: "(priced by options)" when options-implied, "(hand-set)" otherwise. */
-function probSourceTag(src: ModelAudit["scenarioProbSource"]): string {
-  return src === "risk-neutral-implied" ? "(priced by options)" : "(hand-set)";
 }
 
 function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
@@ -1071,7 +1074,7 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
   // One clock per render of the chart; the chart re-renders when the model or the fractal reply changes.
   const nowMs = useMemo(() => Date.now(), [horizon, fractal, all]);
   const extra = useMemo(() => extraLevelsFor(horizon.horizon, fractal, nowMs), [horizon.horizon, fractal, nowMs]);
-  const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
+  const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, horizon.levelsNotRead ? [...extra.notes, horizon.levelsNotRead] : extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
   // One array per model or reply, not per price tick: the chart keeps its routes and envelopes while the tape moves.
   const levels = useMemo(() => [...horizon.levels, ...extra.levels], [horizon.levels, extra.levels]);
   return (
@@ -1090,6 +1093,7 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
         viewEnd={horizon.targetIso ?? null}
         odds={odds.probs}
         oddsWhy={odds.why}
+        moveWhy={a.moveNotRead ?? null}
         oddsSource={odds.source ?? "hand-set-heuristic"}
         nearestKind={lead ? lead.nearestKind : undefined}
         livePrice={lead?.price ?? null}
@@ -1149,7 +1153,8 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
   // (e.g. "FRI 5/1 7,176"). Strip everything after the date so it matches
   // the day labels returned by /api/econ-week ("FRI 5/1").
   const dayLabels = useMemo(() => {
-    const longest = horizon.paths.reduce((a, b) => a.waypoints.length >= b.waypoints.length ? a : b);
+    // With no path drawn (the expected move was not read) the days come from the view's own time steps.
+    const longest = horizon.paths.length ? horizon.paths.reduce((a, b) => a.waypoints.length >= b.waypoints.length ? a : b) : { waypoints: (horizon.waypointLabels ?? []).map((label) => ({ label })) };
     return longest.waypoints.map(w => {
       const m = w.label.match(/^([A-Z]{3}\s+\d{1,2}\/\d{1,2})/);
       return m ? m[1] : w.label;
@@ -2040,6 +2045,12 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
           putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
         })} />
+        {horizon.levelsNotRead && (
+          <details className="px-1 text-[13px] text-amber-300" data-testid="models-levels-not-read">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">Some levels not read</summary>
+            <p className="text-muted-foreground">{horizon.levelsNotRead}</p>
+          </details>
+        )}
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {horizon.levelSource
           ? (

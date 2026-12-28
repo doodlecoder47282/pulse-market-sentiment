@@ -59,8 +59,8 @@ test("magnet outside the bull/bear range: flagged, middle region centred on spot
 // range is the graded event at its own end and no path is a magnet path.
 test("models and card: each path's close range is the graded event at its own end; no path is called MAGNET", () => {
   const m = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(m, /const paths = generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\);/);
-  assert.match(m, /const pathTargets = \{ bull: st\.bull, base: st\.base, bear: st\.bear \};/);
+  assert.match(m, /generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\) : \[\];/);
+  assert.match(m, /const pathTargets = st \? \{ bull: st\.bull, base: st\.base, bear: st\.bear \} : null;/);
   assert.match(m, /pathEnds: pathEndRule\(\),/);
   assert.doesNotMatch(m, /"MAGNET"|baseOutsideRange|odds\.upper|odds\.lower/);
   const c = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");

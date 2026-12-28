@@ -90,6 +90,8 @@ export interface ModelPathChartProps {
   odds?: { bull: number; base: number; bear: number } | null;
   /** Why there are none (shared/viewOdds.ts), said once in the legend. */
   oddsWhy?: string | null;
+  /** Why the view has no expected move, so no path to draw. */
+  moveWhy?: string | null;
   oddsSource?: OddsSource | null;
   /** The level nearest the price, as the lead banner names it. Left out, the chart works it out from the price it draws. */
   nearestKind?: string | null;
@@ -194,7 +196,7 @@ function Swatch({ kind }: { kind: PathKind }) {
 
 const pctText = (p: number) => `${p >= 0 ? "+" : "-"}${Math.abs(p) >= 10 ? Math.abs(p).toFixed(0) : Math.abs(p).toFixed(1)}%`;
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, oddsExpiry, viewEnd, odds, oddsWhy, moveWhy, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor, fractal }: ModelPathChartProps) {
   // The price as drawn: the page's freshest when the tab passes one, else the model's own.
   const px = typeof livePrice === "number" && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : spot;
   const priceNote = livePriceNote(px, spot, livePriceAtMs, modelAtMs);
@@ -516,7 +518,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       <div ref={ref} data-bc-chart-host="" className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] lg:h-[820px] xl:h-[880px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
-            No paths to draw. The model sent no price or no path for this view.
+            {moveWhy ? `No paths drawn: the expected move was not read (${moveWhy}).` : "No paths to draw. The model sent no price or no path for this view."}
           </div>
         ) : box.w > 0 && (
           <>

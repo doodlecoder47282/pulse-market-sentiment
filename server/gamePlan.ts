@@ -239,6 +239,8 @@ export async function saveDuePlans(nowMs: number, store: PlanStore, deps?: GameP
     const plan = await getGamePlan(view, nowMs, deps);
     if (plan.state === "not_read") { console.log(`[game-plan] ${view} slot open, plan not read: ${plan.notReadWhy}`); continue; }
     if (store.ourPlan(view, plan.window.key)) continue;
+    // Without a read move it is not saved as a forecast; the slot stays open, so the next pass tries again.
+    if (!plan.pricedMove) { console.log(`[game-plan] ${view} slot open, plan not saved: its priced move was not read`); continue; }
     const ok = store.putOurs({ view, key: plan.window.key, startIso: plan.window.startIso, endIso: plan.window.endIso, label: plan.window.label, savedAtMs: nowMs, kind: "saved", plan, spec: specOfOurPlan(plan), note: plan.missing.length ? `parts not read at the save: ${plan.missing.map((m) => m.part).join(", ")}` : null, rulesVersion: GAME_PLAN_RULES_VERSION });
     if (ok) { saved.push(plan.window.key); console.log(`[game-plan] saved ${plan.window.key} (${plan.state})`); }
   }

@@ -42,6 +42,7 @@
 // fresh transitions detected via in-memory history.
 
 import { minutesToSessionClose } from "./chainClock";
+import { approxDelta } from "./odteApproxDelta";
 import { sessionLengthAt, FULL_SESSION_MIN } from "../shared/exchangeCalendar";
 import { gradeEvidenceLine, t1SaleContracts, ODTE_PLAN_RULES, type GradeEvidence } from "./validationMath";
 import { atmPathSigma, projectToTarget } from "./t1Projection";
@@ -566,28 +567,6 @@ function detectWallReject(
   return { detected: tagTs !== null && moved, tagTs };
 }
 
-// Rough delta approximation from |strike − spot| and the daily expected move.
-// Not a real BS delta — just a heuristic so the alert reads sensibly.
-function approxDelta(strike: number, spot: number, oneDayEM: number, side: Side): number {
-  if (!isFinite(oneDayEM) || oneDayEM <= 0) {
-    // Fallback: ITM=0.7, ATM=0.5, OTM=0.3 buckets
-    if (side === "call") {
-      if (strike < spot - 5) return 0.7;
-      if (strike > spot + 5) return 0.3;
-      return 0.5;
-    } else {
-      if (strike > spot + 5) return 0.7;
-      if (strike < spot - 5) return 0.3;
-      return 0.5;
-    }
-  }
-  // Standard 1σ ≈ EM. Rough cumulative-normal-style mapping.
-  const z = side === "call" ? (spot - strike) / oneDayEM : (strike - spot) / oneDayEM;
-  // Clamp to [0.05, 0.95]
-  const cdf = 0.5 + 0.5 * Math.tanh(z);
-  return Math.max(0.05, Math.min(0.95, cdf));
-}
-
 // Pick the best 0DTE contract for a given side + entry price. Prefers ATM/slightly
 // ITM (delta 0.40-0.55), tight spread, OI > 200.
 function pickContract(
@@ -602,7 +581,7 @@ function pickContract(
   let bestScore = -Infinity;
   for (const c of candidates) {
     const delta = approxDelta(c.strike, spot, oneDayEM, side);
-    if (delta < 0.30 || delta > 0.65) continue;
+    if (delta == null || delta < 0.30 || delta > 0.65) continue;
     const spread = (c.ask ?? 0) - (c.bid ?? 0);
     const mid = c.mid ?? c.last ?? 0;
     if (mid <= 0) continue;
@@ -2116,7 +2095,9 @@ function buildAlert(
     legacyContract = pickContract(args.contracts, args.spot, side, args.oneDayEM);
     if (!legacyContract) return gateReject(args, setup, side, reversionLevel, "LEGACY_NO_CONTRACT");
     contractForScoring = legacyContract;
-    effectiveDelta = approxDelta(legacyContract.strike, args.spot, args.oneDayEM, side);
+    const legacyDelta = approxDelta(legacyContract.strike, args.spot, args.oneDayEM, side);
+    if (legacyDelta == null) return gateReject(args, setup, side, reversionLevel, "LEGACY_NO_CONTRACT");
+    effectiveDelta = legacyDelta;
     effectiveMid = legacyContract.mid ?? legacyContract.last ?? 0;
   }
 

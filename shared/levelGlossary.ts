@@ -36,10 +36,10 @@ const FROM: Record<string, string> = {
   strongMag: "The strike with the second largest calming total on the map.",
   negGammaEntry: "Start at the current price and add up each strike's net hedging figure going up; this is the first strike where the running total drops below zero. It is a separate count from the turning point, which is read from the whole map, so it can sit under the turning point.",
   mopexMaxPain: "For each possible closing price, add up what every open option would pay out; this is the price where that sum is smallest.",
-  t1Up: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
-  t2Up: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
-  t1Down: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
-  t2Down: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
+  t1Up: "Arithmetic on the floor and ceiling (none when either is missing), not a separate reading of positioning.",
+  t2Up: "Arithmetic on the floor and ceiling (none when either is missing), not a separate reading of positioning.",
+  t1Down: "Arithmetic on the floor and ceiling (none when either is missing), not a separate reading of positioning.",
+  t2Down: "Arithmetic on the floor and ceiling (none when either is missing), not a separate reading of positioning.",
 };
 
 // Heatseeker (server/heatseeker.ts): one expiry, its own strike window and its own band finder.
