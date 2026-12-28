@@ -8,13 +8,13 @@
 // picture draws, each with its set.
 // How it is graded, from Schwab's settled daily bars only (a bar counts once it was read 20 minutes or more after
 // that session's close):
-//   - a range, when its expiry's close has settled: where the close landed, inside or outside, and how many points
+//   - a range, when its expiry's close and every session since the save have settled: where the close landed, inside or outside, and how many points
 //     from the nearer edge; with the highest and lowest prices of the sessions between and their days
 //   - a level, when the last session in its life has settled: the week's last, or the last expiry it was worked out
 //     from when that comes first (the option map's own expiry, max pain's, the collar's roll). "Reached" when the save
 //     day's close or a later session got to it; "not graded" when only the save day's high or low did (a daily bar
 //     cannot say whether that came before the save); "not reached" when nothing did, which the bars prove. A level at
-//     the price when saved, or of a set or expiry not known, is "not graded". Every reason is stored.
+//     the price when saved, or of a set or expiry not known, is "not graded". The reason is stored as a short code.
 // What is shown: counts with their n, never a rate. Weeks overlap (a range saved this week and one saved next week
 // can run to the same expiry), so the rows are not independent, and the line says so.
 import { addDays, dayOfWeek, etClock, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, weekLastTradingDay } from "./exchangeCalendar";
@@ -38,8 +38,8 @@ export interface WindowSave { week: string; from: string; to: string; expiry: st
 export interface WindowGrade { close: number; high: number | null; highDay: string | null; low: number | null; lowDay: string | null }
 /** A saved level in the one weekly record's row shape (tab, set, levelName, value, savedMs, reached day, outcome). */
 export interface LevelSave { week: string; name: string; set: string; value: number; side: "above" | "below" | "at"; /** The date the level belongs to (max pain's expiry, the collar's roll); null when it has none. */ expiry: string | null }
-/** `why`: only for "not graded". */
-export interface LevelGrade { outcome: LevelOutcome; reachedDay: string | null; why?: string }
+/** `why`: a short code, only for "not graded" (WHY has the sentences). */
+export interface LevelGrade { outcome: LevelOutcome; reachedDay: string | null; why?: WhyCode }
 
 // ── what one save holds ─────────────────────────────────────────────────────────────────────────────────────────────
 export interface AuditJson { spot?: number; stale?: boolean; chainStale?: boolean; chainLastSession?: boolean; audit?: { expiries?: ExpiryRow[] } }
@@ -113,11 +113,19 @@ export function settledBars(bars: readonly DayBar[], readAtMs: number): DayBar[]
   }).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-/** A range's grade from settled bars; null until its expiry's close is among them. */
+/**
+ * A range's grade from settled bars; null until the expiry's close AND every trading day after the save day up to it
+ * are among them. A stored grade is final, so one missing day would leave a wrong high or low for good.
+ */
 export function gradeWindow(w: Pick<WindowSave, "expiry">, saveDay: string, settled: readonly DayBar[]): WindowGrade | null {
   const end = settled.find((b) => b.date === w.expiry);
   if (!end) return null;
-  const between = settled.filter((b) => b.date > saveDay && b.date <= w.expiry);
+  const between: DayBar[] = [];
+  for (let d = nextTradingDay(saveDay); d <= w.expiry; d = nextTradingDay(d)) {
+    const b = settled.find((x) => x.date === d);
+    if (!b) return null;
+    between.push(b);
+  }
   const hi = between.reduce<DayBar | null>((m, b) => (!m || b.high > m.high ? b : m), null);
   const lo = between.reduce<DayBar | null>((m, b) => (!m || b.low < m.low ? b : m), null);
   return { close: end.close, high: hi?.high ?? null, highDay: hi?.date ?? null, low: lo?.low ?? null, lowDay: lo?.date ?? null };
@@ -135,7 +143,16 @@ export function levelSessions(saveDay: string, expiry: string | null = null): st
 /** The sets whose levels stand only as long as the options they were worked out from: a row of these without its expiry cannot be graded. */
 const EXPIRING_SETS: readonly string[] = [OUTLOOK_LEVEL_SETS.options.name, OUTLOOK_LEVEL_SETS.oi.name, OUTLOOK_LEVEL_SETS.collar.name];
 const KNOWN_SETS: readonly string[] = Object.values(OUTLOOK_LEVEL_SETS).map((x) => x.name);
-const touchedOnSaveDay = (side: "above" | "below"): string => `the save day's ${side === "above" ? "high" : "low"} got to it, and that may have been before the save`;
+/** Why a level is not graded: the short code the store keeps, and the sentence the reader sees. */
+export type WhyCode = "save-day-touch" | "at-price" | "no-set" | "no-expiry" | "expired";
+export const WHY: Record<WhyCode, (side: LevelSave["side"]) => string> = {
+  "save-day-touch": (side) => `the save day's ${side === "below" ? "low" : "high"} got to it, and that may have been before the save`,
+  "at-price": () => "at the price when saved",
+  "no-set": () => "its set is not known",
+  "no-expiry": () => "its expiry was not saved",
+  expired: () => "it had expired before the save",
+};
+export const whyText = (code: string, side: LevelSave["side"]): string => (Object.hasOwn(WHY, code) ? WHY[code as WhyCode](side) : "reason not known");
 
 /**
  * A level's grade; null until the save day and every session it is graded on have settled. A stored grade is final.
@@ -150,23 +167,23 @@ const touchedOnSaveDay = (side: "above" | "below"): string => `the save day's ${
  *   - A level whose set or expiry is not known, or at the price when saved, is "not graded" with the reason.
  */
 export function gradeLevel(l: Pick<LevelSave, "value" | "side" | "set"> & { expiry?: string | null }, saveDay: string, settled: readonly DayBar[]): LevelGrade | null {
-  const none = (why: string): LevelGrade => ({ outcome: "not graded", reachedDay: null, why });
+  const none = (why: WhyCode): LevelGrade => ({ outcome: "not graded", reachedDay: null, why });
   const expiry = l.expiry ?? null;
   const days = levelSessions(saveDay, expiry);
   const saveBar = settled.find((b) => b.date === saveDay);
   const bars = days.map((d) => settled.find((b) => b.date === d));
   if (!saveBar || bars.some((b) => !b)) return null;
-  if (!KNOWN_SETS.includes(l.set)) return none("its set is not known");
-  if (EXPIRING_SETS.includes(l.set) && !expiry) return none("its expiry was not saved");
-  if (expiry && expiry < saveDay) return none("it had expired before the save");
-  if (l.side === "at") return none("at the price when saved");
+  if (!KNOWN_SETS.includes(l.set)) return none("no-set");
+  if (EXPIRING_SETS.includes(l.set) && !expiry) return none("no-expiry");
+  if (expiry && expiry < saveDay) return none("expired");
+  if (l.side === "at") return none("at-price");
   if (l.side === "above" ? saveBar.close >= l.value : saveBar.close <= l.value) return { outcome: "reached", reachedDay: saveDay };
   let prev = saveBar.close;
   for (const b of bars as DayBar[]) {
     if (Math.min(b.low, prev) <= l.value && l.value <= Math.max(b.high, prev)) return { outcome: "reached", reachedDay: b.date };
     prev = b.close;
   }
-  if (l.side === "above" ? saveBar.high >= l.value : saveBar.low <= l.value) return none(touchedOnSaveDay(l.side));
+  if (l.side === "above" ? saveBar.high >= l.value : saveBar.low <= l.value) return none("save-day-touch");
   return { outcome: "not reached", reachedDay: null };
 }
 
@@ -179,12 +196,11 @@ export interface LevelCount { low: number; high: number; n: number; leftOut: num
  */
 export function levelCount(levels: ReadonlyArray<{ grade: LevelGrade | null }>): LevelCount {
   const c: LevelCount = { low: 0, high: 0, n: 0, leftOut: 0 };
-  const touches = [touchedOnSaveDay("above"), touchedOnSaveDay("below")];
   for (const { grade } of levels) {
     if (!grade) continue;
     if (grade.outcome === "reached") { c.low++; c.high++; c.n++; }
     else if (grade.outcome === "not reached") c.n++;
-    else if (grade.why && touches.includes(grade.why)) { c.high++; c.n++; }
+    else if (grade.why === "save-day-touch") { c.high++; c.n++; }
     else c.leftOut++;
   }
   return c;
@@ -192,7 +208,7 @@ export function levelCount(levels: ReadonlyArray<{ grade: LevelGrade | null }>):
 /** "between 1 and 3 of 4 reached (n=4)"; one number when both counts agree. */
 export function levelCountText(c: LevelCount): string {
   const main = !c.n ? "none settled yet (n=0)" : `${c.low === c.high ? c.low : `between ${c.low} and ${c.high}`} of ${c.n} reached (n=${c.n})`;
-  return `${main}${c.leftOut ? `; ${c.leftOut} left out (at the price when saved, or its set or expiry not known)` : ""}`;
+  return `${main}${c.leftOut ? `; ${c.leftOut} left out (at the price when saved, its set or expiry not known, or expired before the save)` : ""}`;
 }
 
 /** How close the close came: inside the range and how far from the nearer edge, or outside and how far past it. */
@@ -225,7 +241,7 @@ export const dayName = (iso: string) => `${DOW[dayOfWeek(iso)]}, ${fullDate(iso)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const RECORD_RULE =
-  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, or whose set or expiry is not known, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
+  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, whose set or expiry is not known, or that had expired before the save, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
 
 /** A saved level's name with its expiry as a full date: "max pain, Dec 14, 2026 expiry". */
 export const recordLevelName = (l: Pick<LevelSave, "name" | "expiry">): string => (l.expiry ? l.name.replace(/, [A-Z][a-z]{2} \d{1,2} expiry$/, `, ${fullDate(l.expiry)} expiry`) : l.name);
@@ -242,7 +258,7 @@ export function weekLine(w: WeekRecord): string {
   const reached = w.levels.filter((l) => l.grade?.outcome === "reached").map((l) => `${recordLevelName(l)} ${px(l.value)} on ${dayName(l.grade!.reachedDay!)}`);
   const missed = w.levels.filter((l) => l.grade?.outcome === "not reached").map((l) => `${recordLevelName(l)} ${px(l.value)}`);
   const open = w.levels.filter((l) => !l.grade).length;
-  const skipped = w.levels.filter((l) => l.grade?.outcome === "not graded").map((l) => `${recordLevelName(l)} ${px(l.value)}${l.grade!.why ? ` (${l.grade!.why})` : ""}`);
+  const skipped = w.levels.filter((l) => l.grade?.outcome === "not graded").map((l) => `${recordLevelName(l)} ${px(l.value)}${l.grade!.why ? ` (${whyText(l.grade!.why, l.side)})` : ""}`);
   const levels = [
     reached.length ? `Reached: ${reached.join("; ")}.` : null,
     missed.length ? `Not reached: ${missed.join("; ")}.` : null,

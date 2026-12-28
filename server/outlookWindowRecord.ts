@@ -13,7 +13,7 @@ import { dailyBarEtDate } from "../shared/macroCalendar";
 import { collarLevels, type OutlookLevelIn } from "../shared/outlook";
 import {
   boardReadyToSave, gradeLevel, gradeWindow, nextLookMs, outlookRecordView, saveDue, settledBars, standsAside, weekOf, weekRowsFrom,
-  type AuditJson, type BoardJson, type DayBar, type LevelOutcome, type OutlookRecordView, type WeekRecord,
+  type AuditJson, type BoardJson, type DayBar, type LevelOutcome, type WhyCode, type OutlookRecordView, type WeekRecord,
 } from "../shared/outlookWindowRecord";
 
 sqlite.exec(`
@@ -118,7 +118,7 @@ function readWeeks(): WeekRecord[] {
     })),
     levels: lvls.filter((x) => x.week === w.week).map((x) => ({
       week: x.week, name: x.name, set: x.level_set, value: x.value, side: x.side, expiry: x.expiry ?? null,
-      grade: x.outcome == null ? null : { outcome: x.outcome as LevelOutcome, reachedDay: x.reached_day, ...(x.why ? { why: x.why } : {}) },
+      grade: x.outcome == null ? null : { outcome: x.outcome as LevelOutcome, reachedDay: x.reached_day, ...(x.why ? { why: x.why as WhyCode } : {}) },
     })),
   }));
 }
