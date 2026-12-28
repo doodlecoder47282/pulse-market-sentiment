@@ -71,7 +71,8 @@ test("Models levels: with no VIX, the levels searched for inside its range are l
   // Only what this build would have shown: no dealer-map levels with ?experimental=0, no "below floor" without a floor.
   assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: true, experimental: false })!, /: fast-move zone, second level below\.$/);
   assert.match(rules.levelsNotRead({ vix: null, ceiling: true, floor: false, experimental: false })!, /: fast-move zone\. Stretch/);
-  assert.match(src("client/src/components/ModelsPanel.tsx"), /\{horizon\.levelsNotRead && \([\s\S]{0,260}Some levels not read<\/summary>/, "said on the card's face, the names one tap away");
+  assert.match(src("client/src/components/ModelsPanel.tsx"), /const notRead = horizon\.levelsNotRead && \([\s\S]{0,360}Some levels not read<\/summary>/, "said on the card's face, the names one tap away");
+  assert.match(src("client/src/components/ModelsPanel.tsx"), /\{!phone && notRead\}[\s\S]*\{phone && notRead\}/, "under the plain read, or by the chart title on a phone");
   assert.match(src("server/models.ts"), /levelsNotRead: levelsNotRead\(\{ vix, experimental: input\.experimental \?\? false,/);
   assert.match(src("client/src/components/ModelsPanel.tsx"), /horizon\.levelsNotRead \? \[\.\.\.extra\.notes, horizon\.levelsNotRead\]/, "listed with the chart's other data notes");
   assert.ok(DERIVATIONS.every((d) => !/18 used when it is missing|of the price when either is missing/.test(d.rule)));

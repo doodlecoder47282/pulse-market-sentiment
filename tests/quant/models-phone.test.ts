@@ -3,8 +3,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PHONE_RECORDS, modelsPhoneOrder } from "../../shared/modelsPhone";
+import { PHONE_RECORDS, boardFault, modelsPhoneOrder } from "../../shared/modelsPhone";
 import { stackBlocks } from "../../shared/widgetStack";
+import { livePriceGap } from "../../shared/modelChartWords";
 import { LEAD_CLOSED_NOTE, leadStatus } from "../../shared/modelLead";
 
 const src = (p: string) => readFileSync(new URL(`../../client/src/${p}`, import.meta.url), "utf8");
@@ -38,6 +39,8 @@ test("folds keep their cards mounted, open while customizing, and are nothing at
   assert.match(fold, /<div className=\{bodyClassName\}>\{children\}<\/div>/, "always mounted: Copy for AI and the reads go on");
   assert.match(src("hooks/use-phone.ts"), /\(max-width: 639px\)/);
   assert.match(panel, /<PhoneFold id="records" forceOpen=\{editing\}/);
+  assert.equal(panel.split('<PhoneFold id="board" warn={boardFault} forceOpen={customizing}').length - 1, 2, "the side cards' controls too, on the week board and the others");
+  assert.match(panel, /<PhoneFold id="events" className="mt-2" forceOpen=\{customizing\}/);
   assert.match(stack, /drawOrder && !editing \? drawOrder\(layout\.order\) : layout\.order/, "Customize shows the saved order");
   assert.match(stack, /toolsHidden && !showState \? "hidden"/, "a save that waits or failed is never put away");
 });
@@ -51,12 +54,32 @@ test("one control on a phone: five views, one symbol switch, one state line, one
 
 test("the page's state is said once on a phone; a word of a card's own stays", () => {
   const state = src("components/models/pageState.tsx"), week = src("components/models/WeekBoardCards.tsx"), plan = src("components/models/GamePlanCard.tsx");
+  // Review of 0a093591: a board that is stale beside a live model keeps its word on its cards.
+  assert.match(state, /const words = useMemo\(\(\) => \(sample \? \["sample data"\] : NONE\), \[sample\]\);/, "only the sample is lifted off a live page");
+  assert.match(state, /closed \? \[\.\.\.words, "closed", "last session", "market closed"\] : words/, "closed only when the model itself is");
   assert.match(state, /const said = useMemo\(\(\) => \(!phone \? NONE :/, "from 640 px nothing is left out");
   assert.match(week, /const chips = small \? face\.chips : face\.chips\.filter\(\(c\) => !said\.includes\(c\)\);/, "a day's own card keeps its word");
   assert.match(plan, /face\.chips\.filter\(\(c\) => !said\.includes\(c\)\)/);
   const closed = leadStatus({ session: "last-close", stale: false, chainStale: null, hasLevels: true, levelsAtMs: Date.UTC(2026, 11, 28, 21), priceAtMs: Date.UTC(2026, 11, 28, 21), priceFrom: "model" } as any);
   assert.ok(closed.line.startsWith(`${LEAD_CLOSED_NOTE} `));
   assert.match(src("components/models/ModelLeadBanner.tsx"), /\{closedSaid && <p className="bc-lead-read pb-2">\{LEAD_CLOSED_NOTE\}<\/p>\}/, "the sentence is behind the tap, not lost");
+});
+
+test("a closed fold says what is wrong with the figures inside it", () => {
+  assert.equal(boardFault({ state: "ok", notRead: [] }), null);
+  assert.equal(boardFault({ failed: "503: the option chain did not answer" })?.startsWith("Not read: "), true);
+  assert.equal(boardFault({ state: "not_read", why: "the chain did not answer" }), "Not read: the chain did not answer");
+  assert.equal(boardFault({ state: "stale", readAt: "12:10 PM ET" }), "Stale, read 12:10 PM ET");
+  assert.equal(boardFault({ state: "partial", notRead: ["VIX"] }), "Not read: VIX");
+  assert.equal(boardFault({ state: "stale", readAt: "12:10 PM ET", notRead: ["A", "B", "C"] }), "Stale, read 12:10 PM ET · 3 cards not read");
+  assert.match(src("components/PhoneFold.tsx"), /\{warn && <span className="[^"]*text-amber-300"/);
+  assert.match(src("components/ModelsPanel.tsx"), /chain\{chainStale \? " stale" : chainLast \? " of the last session" : ""\}/, "a stale chain is said on the closed line too");
+});
+
+test("the axis price and the Base path's start: one line on the phone's face when they print two numbers", () => {
+  assert.equal(livePriceGap(7416.2, 7416.4, null), null);
+  assert.equal(livePriceGap(7416, 7419, Date.UTC(2026, 11, 28, 18, 28)), "Price now 7,416; the paths start at 7,419, read 1:28 PM ET.");
+  assert.match(src("components/GlobalEdgeBanner.tsx"), /alerts\.length > 2 \? `and \$\{alerts\.length - 1\} more alerts` : alerts\[1\]\?\.title/, "two alerts: both named");
 });
 
 test("the phone's chart: four labels, the price on its axis, each path's end, change and odds in tiles, the rest one tap away", () => {

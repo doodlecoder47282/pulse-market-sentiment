@@ -50,7 +50,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Activity, ChevronsUpDown, MoreHorizontal } from "lucide-react";
+import { RefreshCw, AlertTriangle, Activity, ChevronDown, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import { BatmanLogo } from "./BatmanLogo";
 import { apiRequest } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -60,7 +60,7 @@ import { BacktestBadge, type BacktestHorizon } from "@/components/BacktestOverla
 import ModelPathChart from "@/components/models/ModelPathChart";
 import PhoneFold from "@/components/PhoneFold";
 import { usePhone } from "@/hooks/use-phone";
-import { PageStateProvider, usePageState } from "@/components/models/pageState";
+import { PageStateProvider, useBoardFault, usePageState } from "@/components/models/pageState";
 import { PHONE_RECORDS, modelsPhoneOrder } from "@shared/modelsPhone";
 import { oddsTriple, viewOdds } from "@shared/viewOdds";
 import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
@@ -1883,8 +1883,22 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   // With no slots (every other view, and any card drawn off the Models tab) the model is laid out as it always was.
   const slots = useContext(WeekSlots);
   // A phone draws the chart first and the build's own lines under it (owner, December 28, 2026).
-  const phone = usePhone();
-  const head = (
+  const phone = usePhone(), customizing = useContext(PhoneEditing), boardFault = useBoardFault();
+  const notRead = horizon.levelsNotRead && (
+          <details className="px-1 text-[13px] text-amber-300 max-sm:relative max-sm:z-10 max-sm:-mb-3 max-sm:-mt-2 max-sm:px-0" data-testid="models-levels-not-read">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">Some levels not read</summary>
+            <p className="text-muted-foreground">{horizon.levelsNotRead}</p>
+          </details>
+  );
+  const plain = (
+        <PlainRead testId="models-model-plain" read={readModel({
+          spot: horizon.spot, gammaZone: a.gammaZone,
+          zeroGamma: horizon.levels.find((l) => l.kind === "zeroGamma")?.price,
+          callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
+          putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
+        })} />
+  );
+  const readLines = (
     <>
       {/* ── Top header strip ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-black/70 px-3 py-2 font-mono text-[11px]">
@@ -1908,18 +1922,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
 
       {/* the model box and the VIX strip, answer first (shared/plainReads.ts) */}
       <div className="space-y-1 border-b border-border/30 px-2 py-1.5">
-        <PlainRead testId="models-model-plain" read={readModel({
-          spot: horizon.spot, gammaZone: a.gammaZone,
-          zeroGamma: horizon.levels.find((l) => l.kind === "zeroGamma")?.price,
-          callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
-          putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
-        })} />
-        {horizon.levelsNotRead && (
-          <details className="px-1 text-[13px] text-amber-300" data-testid="models-levels-not-read">
-            <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">Some levels not read</summary>
-            <p className="text-muted-foreground">{horizon.levelsNotRead}</p>
-          </details>
-        )}
+        {!phone && plain}
+        {!phone && notRead}
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {/* Which set the levels above and below the price belong to, and when it was read (R-X1). */}
         <div className="px-1" data-testid="models-view-set"><LevelSetChips groups={viewSetGroups(horizon)} replyAtMs={horizon.audit.asOf != null ? horizon.audit.asOf * 1000 : null} state={(horizon as any).chainLastSession ? "last_session" : (horizon as any).chainStale ? "stale" : "ok"} expiry={horizon.levelSource?.expiry ?? null} testId="models-view-set-chip" /></div>
@@ -1935,6 +1939,21 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           : <LevelScopeNote panel="models" horizon={horizon.horizon} className="px-1" />}
       </div>
 
+    </>
+  );
+  // On a phone the plain read, then one line for where the levels came from and when: it opens the build's strip, the set
+  // chips and the method. A chain that is stale or of the last session is said on the line itself.
+  const chain = (horizon as any).chainSymbol ?? "chain", chainStale = (horizon as any).chainStale === true, chainLast = (horizon as any).chainLastSession === true;
+  const head = !phone ? readLines : (
+    <>
+      <div className="px-3 pb-2">{plain}</div>
+      <details className="group/read border-t border-border/30" data-phone-fold="read" data-testid="models-read-line">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-[12px] text-muted-foreground [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">{stale ? "Stored build" : "Model read"} {timeStr} ET <span className={chainStale || chainLast ? "text-amber-300" : ""}>· {chain} chain{chainStale ? " stale" : chainLast ? " of the last session" : ""}</span> · level sets</span>
+          <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/read:rotate-180" aria-hidden="true" />
+        </summary>
+        {readLines}
+      </details>
     </>
   );
   // Copy image leaves the audit's written-out working out of the view's picture (data-bc-image-skip): its levels are
@@ -1997,12 +2016,13 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   const chartTitle = chartTitleOf(horizon.horizon, horizon.targetIso ?? null, years, a.asOf * 1000);
   const chartTop = (
     <>
-              <h3 className="mb-2 text-[14px] font-semibold leading-snug text-foreground" data-testid="models-chart-title" data-view={years ? "years" : horizon.horizon}>{chartTitle}</h3>
+              <h3 className="mb-2 text-[14px] font-semibold leading-snug text-foreground max-sm:mb-0" data-testid="models-chart-title" data-view={years ? "years" : horizon.horizon}>{chartTitle}</h3>
+              {phone && notRead}
               {!phone && horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
               {years
                 ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
                 : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touches} />}
-              {phone && horizon.horizon === "weekly" && !years && <PhoneFold id="events" className="mt-2" title="The week's events" hint="Each day's releases, with their source">{<EventBand horizon={horizon} />}</PhoneFold>}
+              {phone && horizon.horizon === "weekly" && !years && <PhoneFold id="events" className="mt-2" forceOpen={customizing} title="The week's events" hint="Each day's releases, with their source">{<EventBand horizon={horizon} />}</PhoneFold>}
     </>
   );
   /**
@@ -2049,7 +2069,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-week-top">
             <div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>
             {phone && head}
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side"><PhoneFold id="board" title="The week in figures" hint="Trend, levels and odds, range, expiries, day odds and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-week-below">{slots.below}</div>}</PhoneFold></div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side"><PhoneFold id="board" warn={boardFault} forceOpen={customizing} title="The week in figures" hint="Trend, levels and odds, range, expiries, day odds and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-week-below">{slots.below}</div>}</PhoneFold></div>
           </div>
           ) : (
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]" data-testid="models-board-top" data-board={slots.board}>
@@ -2058,7 +2078,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
                 follows the side cards. */}
             <div className="min-w-0 p-3" data-board-col="main">{chartTop}</div>
             {phone && head}
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0" data-board-col="side"><PhoneFold id="board" title={slots.board === "daily" ? "Today in figures" : slots.board === "monthly" ? "The month in figures" : "The 3 months in figures"} hint="Trend, levels and odds, range, expiries, events and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-board-below">{slots.below}</div>}</PhoneFold></div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0" data-board-col="side"><PhoneFold id="board" warn={boardFault} forceOpen={customizing} title={slots.board === "daily" ? "Today in figures" : slots.board === "monthly" ? "The month in figures" : "The 3 months in figures"} hint="Trend, levels and odds, range, expiries, events and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-board-below">{slots.below}</div>}</PhoneFold></div>
             {!phone && <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-1 lg:row-start-2" data-testid="models-board-below">{slots.below}</div>}
           </div>
           )}
@@ -2124,7 +2144,7 @@ function PhoneControlBar() {
         <button type="button" onClick={() => setSymbol(now === "SPX" ? "SPY" : "^GSPC")} aria-label={`Showing ${now}. Switch to ${other}`} data-testid={`btn-symbol-${other}`}
           className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-border/60 px-2 text-[13px] font-semibold text-foreground max-[359px]:px-1.5">{now}<ChevronsUpDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" /></button>
       </div>
-      <div className="flex items-center pl-2">
+      <div className="-mt-1 -mb-1 flex items-center pl-2">
         <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground" data-testid="models-page-state" role="status">
           <span className={live && active ? "text-green-400" : "text-amber-300"} data-testid="badge-models-session"><span aria-hidden="true">● </span>{word}</span>
           {state.map((s) => <span key={s} data-testid="models-page-state-word"> · {s}</span>)}

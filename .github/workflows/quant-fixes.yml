@@ -1689,6 +1689,7 @@ jobs:
           done; done
           # The phone layout as first served (owner, December 28, 2026): the level and the chart first, one bar, the state once.
           for w in 320 390; do grep -q "models phone layout at ${w}px:" "$SCAN_LOG" || { echo "FAIL models phone layout at ${w}px did not run"; fail=1; }; done
+          for s in failed stale; do grep -q "models phone fold says its fault at 390px ($s)" "$SCAN_LOG" || { echo "FAIL models phone fold ($s) did not run"; fail=1; }; done
           # Review of #374: a card with a cover of its own (the Model record) on a board says its own cover.
           grep -q "customize models own-cover card on a board at 1024px:" "$SCAN_LOG" || { echo "FAIL customize models own-cover card on a board at 1024px: did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,W6,*)

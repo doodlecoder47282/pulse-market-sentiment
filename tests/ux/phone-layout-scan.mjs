@@ -6458,7 +6458,7 @@ if (PARTS.has("W5")) for (const width of [320, 390]) {
     }, W5_ANCHORS);
     const m = await read(), bad = [];
     if (!(m.bar != null && m.bar < m.lead && m.lead < m.chart && m.chart < m.opening && m.opening < m.plan)) bad.push(`order: bar ${m.bar}, lead ${m.lead}, chart ${m.chart}, opening ${m.opening}, plan ${m.plan}`);
-    if (width === 390 && !(m.fromPanel <= 700)) bad.push(`the chart starts ${m.fromPanel} px into the tab's panel (at most 700)`);
+    if (width === 390 && !(m.fromPanel <= 480)) bad.push(`the chart starts ${m.fromPanel} px into the tab's panel (at most 480)`);
     if (!(m.labels >= 1 && m.labels <= 4)) bad.push(`${m.labels} level labels on the chart`);
     if (m.ends !== 3) bad.push(`${m.ends} path tiles`);
     if (m.said["sample data"] !== 1 || m.said.closed > 1) bad.push(`said: ${JSON.stringify(m.said)}`);
@@ -6474,8 +6474,43 @@ if (PARTS.has("W5")) for (const width of [320, 390]) {
       await p.locator('[data-testid="batcave-chart-more-levels"]').click({ timeout: 8000 });
       if (!(await p.locator('[data-testid="models-working"]').evaluate((d) => d.open))) bad.push("the rest of the levels did not open");
     }
+    // Customize with the folds as served: every card's controls are on the page, none behind a closed fold.
+    await p.evaluate(() => { for (const d of document.querySelectorAll("details[data-phone-fold]")) d.open = false; window.scrollTo(0, 0); });
+    await p.waitForTimeout(300);
+    await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+    await p.waitForTimeout(1000);
+    const cust = await p.evaluate(() => { const c = Array.from(document.querySelectorAll('[data-testid="widgets-models"] [data-testid^="widget-controls-"]')); return { all: c.length, behind: c.filter((x) => !x.checkVisibility({ visibilityProperty: true })).map((x) => x.getAttribute("data-testid").slice(16)) }; });
+    if (!cust.all || cust.behind.length) bad.push(`Customize: ${cust.behind.length} of ${cust.all} cards' controls behind a closed fold (${cust.behind.slice(0, 4).join(", ")})`);
+    await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
     console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page ${m.page} px, the chart ${m.fromPanel} px into the panel, ${m.labels} level labels, said ${JSON.stringify(m.said)}, folds ${m.folds.map(([k]) => k).join(", ")}${bad.length ? `; ${bad.join("; ")}` : ""}`);
     if (bad.length) failed = true;
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
+}
+
+// A closed fold never hides a fault: with the figures board failing, or stale, the fold says so in its own line, and a
+// stale board's cards keep their word (the bar says only how current the model is).
+if (PARTS.has("W5")) for (const [state, want] of [["failed", /^Not read: \S/], ["stale", /^Stale/]]) {
+  const label = `models phone fold says its fault at 390px (${state})`;
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  ctx.errorsMeant = true;
+  try {
+    await ctx.route((u) => u.pathname === "/api/models/horizon-board", async (route) => {
+      if (state === "failed") return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "the option chain did not answer" }) });
+      const r = await route.fetch(), j = await r.json();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...j, state: "stale" }) });
+    });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "models", { folds: false });
+    const warn = p.locator('[data-testid="phone-fold-warn-board"]');
+    await warn.waitFor({ timeout: 60000 }).catch(() => {});
+    const text = ((await warn.textContent({ timeout: 2000 }).catch(() => "")) || "").trim();
+    const m = await p.evaluate(() => { const d = document.querySelector('details[data-phone-fold="board"]'); return { closed: !!d && !d.open, chips: Array.from(d?.querySelectorAll('[data-testid="week-face-chip"]') ?? []).filter((x) => x.textContent === "stale").length }; });
+    const ok = m.closed && want.test(text) && (state === "failed" || m.chips > 0);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: closed ${m.closed}, the fold says "${text}", ${m.chips} cards say stale`);
+    if (!ok) failed = true;
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
   await closeCtx(ctx);
 }

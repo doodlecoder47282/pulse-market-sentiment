@@ -104,8 +104,9 @@ export default function GlobalEdgeBanner({
   if (!phoneFold) return list;
   return (
     <PhoneFold id="alerts" bodyClassName="pt-2"
+      icon={<AlertTriangle className={`h-4 w-4 shrink-0 ${alerts.some((a) => a.tone === "red") ? "text-red-300" : "text-amber-300"}`} aria-hidden="true" />}
       title={<span className={alerts.some((a) => a.tone === "red") ? "text-red-200" : "text-amber-200"}>{alerts[0].title}</span>}
-      hint={alerts.length > 1 ? `and ${alerts.length - 1} more ${alerts.length === 2 ? "alert" : "alerts"}` : undefined}>
+      hint={alerts.length > 2 ? `and ${alerts.length - 1} more alerts` : alerts[1]?.title}>
       {list}
     </PhoneFold>
   );

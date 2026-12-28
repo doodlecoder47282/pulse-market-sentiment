@@ -34,7 +34,7 @@ import {
   pickTiered, pointsOutsideMove, wrapWords, xTickIndexes, type LabelIn,
 } from "@shared/modelChartLayout";
 import {
-  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
+  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, levelPastMove, livePriceGap, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
   pathLegendLine, pathsCaption, type MoveHorizon, type MoveSource, type OddsSource, type PathKind,
 } from "@shared/modelChartWords";
 import { dimLabelColor, modelLead } from "@shared/modelLead";
@@ -900,6 +900,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           ))}
           {!odds && oddsWhy && <p data-testid="batcave-chart-odds-why">Odds not read: {oddsWhy}.</p>}
           {bandGap && <p>{bandGap}</p>}
+          {phone && priceNote && <p className="text-foreground" data-testid="batcave-chart-price-gap">{livePriceGap(px, spot, modelAtMs)}</p>}
           {!phone && priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
           {fractal && <p><span className="text-foreground" data-bc-image-caveat="">Projected ranges from option prices, not prices.</span> <span className="text-foreground" data-bc-image-caveat="">Routes through the model's levels, not a forecast.</span></p>}
           {phone && more && (

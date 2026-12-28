@@ -797,7 +797,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Models tab (lazy) ── */}
-          <TabsContent value="models" className="space-y-3 sm:space-y-6">
+          <TabsContent value="models" className="space-y-2 sm:space-y-6">
             <Suspense fallback={null}><TabHeadline tab="models" /></Suspense>
             <GlobalEdgeBanner
               vix={vol.vix.value}

@@ -62,7 +62,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
           </div>
           {/* On a phone the bar above shows the view, and "nearest level" leads the distance, so the card takes a row less. */}
           {!(phone && n) && <span className="bc-plate bc-plate--text">nearest level · {viewLabel} view</span>}
-          {n && nearSet && <LevelSetChip set={nearSet} takenAtMs={nearSet === "session" || nearSet === "week" ? (levelSource as any)?.readAtMs ?? null : status.chainAtMs ?? null} nameOnly onBright testId="models-lead-set-chip" />}
+          {n && nearSet && <span className="bc-lead-set"><LevelSetChip set={nearSet} takenAtMs={nearSet === "session" || nearSet === "week" ? (levelSource as any)?.readAtMs ?? null : status.chainAtMs ?? null} nameOnly onBright testId="models-lead-set-chip" /></span>}
         </div>
         {n && w.nearest ? (
           <>
@@ -71,7 +71,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
                 {phone && <span className="bc-lead-pct">Nearest level ·{"\u00a0"}</span>}
                 {lead.onIt ? "On it" : `${w.lead}`}{!lead.onIt ? <span className="bc-lead-pct">{"\u00a0"}· {pctText(n.pct)}</span> : null}
               </span>
-              {nOwn && <span className="bc-plate bc-plate--text bc-lead-own" data-testid="models-lead-own">{MODEL_OWN_TAG}, not the Signals level</span>}
+              {phone ? nOwn && <span className="bc-plate bc-plate--text bc-lead-own" data-testid="models-lead-own-mark" title={MODEL_OWN_TAG}>{MODEL_OWN_MARK.toLowerCase()}</span> : <>{nOwn && <span className="bc-plate bc-plate--text bc-lead-own" data-testid="models-lead-own">{MODEL_OWN_TAG}, not the Signals level</span>}</>}
             </div>
             {/* The gradient sits on each piece of text itself, not on the heading: the name is inside a button. */}
             <h2 className="bc-poster bc-lead-headline" data-testid="models-lead-headline">
@@ -104,6 +104,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead,
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/lead:rotate-180" aria-hidden="true" />
           </summary>
           <p className="bc-lead-means pb-2" data-testid="models-lead-means">{means}</p>
+          {nOwn && <p className="bc-lead-read pb-2" data-testid="models-lead-own">{`Read from the ${MODEL_OWN_TAG}, not the Signals level.`}</p>}
           {closedSaid && <p className="bc-lead-read pb-2">{LEAD_CLOSED_NOTE}</p>}
         </details>
       ) : (
