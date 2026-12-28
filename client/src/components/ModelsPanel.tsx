@@ -2132,7 +2132,7 @@ function PhoneControlBar() {
   const now = symbol === "^GSPC" ? "SPX" : "SPY", other = now === "SPX" ? "SPY" : "SPX";
   const stale = !!(data as any)?.stale, live = data?.session === "live" && !stale;
   const word = !(data && active) ? (data ? "Not built" : isFetching ? "Reading" : "Not read") : stale ? "Stale, stored build" : live ? "Live" : "Market closed";
-  const seg = (on: boolean) => `min-h-[44px] min-w-0 flex-auto whitespace-nowrap rounded-lg px-1 text-[13px] font-semibold max-[359px]:px-0.5 max-[359px]:text-[11px] transition-colors ${on ? "bg-amber-400 text-black" : "text-muted-foreground"}`;
+  const seg = (on: boolean) => `min-h-[44px] min-w-0 flex-auto whitespace-nowrap rounded-lg px-1 text-[13px] font-semibold max-[359px]:px-0 max-[359px]:text-[11px] max-[359px]:tracking-tight transition-colors ${on ? "bg-amber-400 text-black" : "text-muted-foreground"}`;
   const icon = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-50";
   return (
     <div className="rounded-xl border border-border/60 bg-card/40 p-1" data-testid="models-phone-bar">
@@ -2144,7 +2144,7 @@ function PhoneControlBar() {
           <button type="button" aria-pressed={years} className={seg(years)} onClick={() => { setHorizon("quarterly"); setYears(true); }} data-testid="btn-horizon-years">Years</button>
         </div>
         <button type="button" onClick={() => setSymbol(now === "SPX" ? "SPY" : "^GSPC")} aria-label={`Showing ${now}. Switch to ${other}`} data-testid={`btn-symbol-${other}`}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-border/60 px-2 text-[13px] font-semibold text-foreground max-[359px]:px-1.5">{now}<ChevronsUpDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" /></button>
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-border/60 px-2 text-[13px] font-semibold text-foreground max-[359px]:px-1.5">{now}<ChevronsUpDown className="h-3 w-3 text-muted-foreground max-[359px]:hidden" aria-hidden="true" /></button>
       </div>
       <div className="-mt-1 -mb-1 flex items-center pl-2">
         <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground" data-testid="models-page-state" role="status">
