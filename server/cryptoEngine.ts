@@ -71,12 +71,15 @@ import { bundleEvidence, BUNDLE_MAX_TX, BUNDLE_WINDOW_SLOTS, type BundleEvidence
 import { startPumpListener, pumpListenerCheck, pumpListenerStatus, launchBundle, launchContextFor } from "./pumpListener";
 import type { LaunchContext } from "../shared/launchContext";
 import { samplePlans, exitPlanRecord } from "./exitPlanBook";
+import { geckoJson, GeckoNotRead } from "./geckoTerminal";
+import { recordTapeDue } from "../shared/geckoBudget";
+import { TAPE_MAX_MINUTES } from "../shared/cryptoProfile";
 import { slotEvidence, creatorEvidence, sumOwnerTokenUi, feePayerOf, type LaunchEvidence, type SigRow } from "../shared/cryptoLaunch";
 import { deskRiskFromMajors, pairDataStale, servedVerdict, staleDataReason, VERDICT_CODE_TEXT, watchFaded, type DeskRisk, type VerdictCode } from "../shared/cryptoVerdict";
 import { parseMintInput, autopsyGates, summarizeGates, holderDumpStress, type Gate, type GateSummary, type HolderStress } from "../shared/cryptoAutopsy";
 import { emptySourceHealth, type SourceHealth } from "../shared/cryptoVerify";
 import { capOf, capOnBasis, evictOverCap, MOMENTUM_CYCLE_MS } from "../shared/cryptoCap";
-import { candleFeatures, parseGtOhlcv, unavailableCandles, type Candle, type CandleFeatures } from "../shared/cryptoCandles";
+import { CANDLES_MIN, candleFeatures, parseGtOhlcv, unavailableCandles, type Candle, type CandleFeatures } from "../shared/cryptoCandles";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -260,7 +263,6 @@ const DERIVS_MS = 120_000;
 const WATCHDOG_MS = 30_000;
 const GRADER_MS = 10 * 60_000;
 
-const GT_BASE = "https://api.geckoterminal.com/api/v2";
 const DS_BASE = "https://api.dexscreener.com";
 const JUP_BASE = "https://api.jup.ag/price/v3"; // keyless tier, 0.5 req/s
 // Per-source health, counted on every real call (shared/cryptoVerify.ts sourceHealthCheck reads it on
@@ -272,9 +274,10 @@ const candleHealth: SourceHealth = emptySourceHealth();
 function markOk(h: SourceHealth): void { h.lastOkAt = Date.now(); h.okCount++; h.lastError = null; }
 function markFail(h: SourceHealth, e: unknown): void { h.lastFailAt = Date.now(); h.failCount++; h.lastError = String((e as any)?.message ?? e).slice(0, 120); }
 /** Source health plus what the desk currently needs from each source. */
-export function getCryptoSourceHealth(): { jupiter: SourceHealth; candles: SourceHealth; candlePairsWanted: number; candlePairsRead: number; jupiterBase: string } {
-  const want = [...tracked.values()].filter((c) => c.chain === "solana" && (c.verdict === "ENTER" || c.verdict === "WATCH"));
-  return { jupiter: { ...jupHealth }, candles: { ...candleHealth }, candlePairsWanted: want.length, candlePairsRead: want.filter((c) => c.candlesReadAt != null).length, jupiterBase: JUP_BASE };
+export function getCryptoSourceHealth(): { jupiter: SourceHealth; candles: SourceHealth; candlePairsWanted: number; jupiterBase: string } {
+  // Wanted: the coins whose signal row is owed a tape now. Quiet is normal when none is (candles are not polled).
+  const want = tapesDue(Date.now());
+  return { jupiter: { ...jupHealth }, candles: { ...candleHealth }, candlePairsWanted: want.length, jupiterBase: JUP_BASE };
 }
 
 // Meme lexicon for the catchy-name scorer. Weighted by how reliably the theme
@@ -439,7 +442,7 @@ function persistSignal(c: Candidate, look: SecondLookMeta | null = null): boolea
         launchCtx: c.launchCtx ?? null,
         // The 1-minute tape at signal time (shared/cryptoCandles.ts), recorded for the grader to correlate; never a gate.
         // The first ENTER/WATCH row is written in the same pass the pair becomes eligible for a read, so it is
-        // null here and back-filled by candlesTick when the first read lands (with minutesAfterSignal).
+        // null here and back-filled when the first read lands (with minutesAfterSignal).
         candles: c.candlesReadAt == null ? null : candleFeatures(c.candles, Date.now(), { readAt: c.candlesReadAt, error: c.candlesError }),
       }),
       JSON.stringify(c.risk),
@@ -650,10 +653,10 @@ function upsertFromGtPool(pool: any, via: Candidate["discoveredVia"]): void {
 }
 
 async function scannerTick(): Promise<void> {
-  // 2 GT calls per tick (well under 30 rpm)
+  // 2 GeckoTerminal calls a minute, kept for this search in the one allowance (shared/geckoBudget.ts); it waits its turn.
   const [fresh, trending] = await Promise.allSettled([
-    getJson(`${GT_BASE}/networks/solana/new_pools?page=1`),
-    getJson(`${GT_BASE}/networks/solana/trending_pools?page=1`),
+    geckoJson("/networks/solana/new_pools?page=1", "scan", 15_000),
+    geckoJson("/networks/solana/trending_pools?page=1", "scan", 15_000),
   ]);
   if (fresh.status === "fulfilled") {
     for (const p of fresh.value?.data ?? []) upsertFromGtPool(p, "new_pools");
@@ -1380,19 +1383,16 @@ function scoreCandidate(c: Candidate): void {
     cost: tradeCost({ liquidityUsd: c.liquidityUsd, sizeUsd: c.risk ? Math.max(1, c.risk.maxPositionUsd) : 100 }),
     liquidityVelocity: liquidityVelocity(c.observations, 60 * 60_000, Date.now()),
     exitStress: exitCostStress(c.liquidityUsd, c.risk ? Math.max(1, c.risk.maxPositionUsd) : 100),
-    candles: c.candlesReadAt == null
-      ? unavailableCandles(c.candlesError ? `read failed (${c.candlesError})` : c.verdict === "ENTER" || c.verdict === "WATCH" ? "not read yet" : "read for ENTER and WATCH pairs only")
-      : candleFeatures(c.candles, Date.now(), { readAt: c.candlesReadAt, error: c.candlesError }),
+    candles: tapeOf(c),
   };
 }
 
 // ─── 3c. CANDLES — the 1-minute tape for ENTER and WATCH pairs ──────────
-// GeckoTerminal's keyless OHLCV (30 requests/min shared with the scanner's 2).
-// Budget: CANDLE_BATCH pairs per tick, ENTER first then WATCH by score, each
-// pair at most once per CANDLE_REFRESH_MS. Candles are measurements recorded on
-// the signal row; they move no verdict (shared/cryptoCandles.ts).
+// GeckoTerminal's keyless OHLCV, inside the one allowance of 5 calls a minute (shared/geckoBudget.ts). Read in two cases
+// only: a person opens a listed coin's tape (readTapeForOpen), or a coin's first signal row is owed its one tape
+// (candlesTick, 2 a minute at most). Never on a timer for every listed coin. Candles are measurements recorded on the
+// signal row; they move no verdict (shared/cryptoCandles.ts), and no outcome is graded from them.
 const CANDLES_MS = 60_000;
-const CANDLE_BATCH = 8;
 const CANDLE_REFRESH_MS = 5 * 60_000;
 const CANDLE_KEEP = 180;
 const CANDLE_LIMIT = 120;
@@ -1418,42 +1418,84 @@ function backfillFirstSignalCandles(c: Candidate, feats: CandleFeatures): void {
   }
 }
 
-async function candlesTick(): Promise<void> {
-  const now = Date.now();
-  const rank = (c: Candidate) => (c.verdict === "ENTER" ? 2 : c.verdict === "WATCH" ? 1 : 0) * 1000 + (c.score ?? 0);
-  const due = [...tracked.values()]
-    .filter((c) => c.chain === "solana" && (c.verdict === "ENTER" || c.verdict === "WATCH"))
-    .filter((c) => c.candlesAttemptAt == null || now - c.candlesAttemptAt > CANDLE_REFRESH_MS)
-    .sort((a, b) => rank(b) - rank(a))
-    .slice(0, CANDLE_BATCH);
-  for (const c of due) {
-    c.candlesAttemptAt = Date.now();
-    try {
-      const r = await getJson(`${GT_BASE}/networks/solana/pools/${encodeURIComponent(c.pairAddress)}/ohlcv/minute?aggregate=1&limit=${CANDLE_LIMIT}&currency=usd`);
-      const fresh = parseGtOhlcv(r?.data?.attributes?.ohlcv_list);
-      // Merge by open time (GT returns the newest window; keep what we had before it).
-      const byT = new Map<number, Candle>();
-      for (const k of c.candles) byT.set(k.t, k);
-      for (const k of fresh) byT.set(k.t, k);
-      c.candles = [...byT.values()].sort((a, b) => a.t - b.t).slice(-CANDLE_KEEP);
-      c.candlesReadAt = Date.now();
-      c.candlesError = null;
-      // A 200 with no parsable candle is a failure of the feed's shape, not a quiet pair, unless the list is genuinely empty.
-      const rawList = r?.data?.attributes?.ohlcv_list;
-      if (fresh.length > 0 || (Array.isArray(rawList) && rawList.length === 0)) markOk(candleHealth);
-      else markFail(candleHealth, Array.isArray(rawList) ? `answered ${rawList.length} rows, none parsable (row shape changed?)` : "answered without data.attributes.ohlcv_list");
-      if (!c.candlesBackfilled) {
-        const feats = candleFeatures(c.candles, c.candlesReadAt, { readAt: c.candlesReadAt });
-        if (feats.state === "ok" || feats.state === "stale") { backfillFirstSignalCandles(c, feats); c.candlesBackfilled = true; }
-      }
-    } catch (e: any) {
-      const msg = String(e?.message ?? e);
-      c.candlesError = msg.slice(0, 80);
-      markFail(candleHealth, e);
-      // Rate-limited: the rest of this tick would be too. Next tick in a minute.
-      if (/^429\b/.test(msg)) break;
-    }
+const isListed = (c: Candidate) => c.chain === "solana" && (c.verdict === "ENTER" || c.verdict === "WATCH");
+let _firstSignal: ReturnType<typeof sqlite.prepare> | null = null;
+
+/** Listed coins whose first signal row is still owed a tape it could use, the one closest to its limit first. */
+function tapesDue(now: number): Candidate[] {
+  _firstSignal ??= sqlite.prepare(`SELECT detected_at, json_extract(features_json, '$.candles.state') AS tape FROM crypto_signals WHERE chain = ? AND pair_address = ? AND verdict IN ('ENTER', 'WATCH') ORDER BY detected_at ASC LIMIT 1`);
+  const due: Array<{ c: Candidate; at: number }> = [];
+  for (const c of tracked.values()) {
+    if (!isListed(c) || c.candlesBackfilled) continue;
+    const row = _firstSignal.get(c.chain, c.pairAddress) as { detected_at: number; tape: string | null } | undefined;
+    const hasTape = row?.tape === "ok" || row?.tape === "stale";
+    if (recordTapeDue({ createdAt: c.pairCreatedAt, firstSignalAt: row?.detected_at ?? null, hasTape, lastTryAt: c.candlesAttemptAt }, now, { minCandles: CANDLES_MIN, maxAfterSignalMin: TAPE_MAX_MINUTES, retryMs: CANDLE_REFRESH_MS })) due.push({ c, at: row!.detected_at });
   }
+  return due.sort((a, b) => a.at - b.at).map((x) => x.c);
+}
+
+/** One read of a coin's 1-minute candles. A refusal by the allowance throws GeckoNotRead and is not a failed attempt. */
+async function readCandles(c: Candidate, use: "open" | "record"): Promise<void> {
+  try {
+    const r = await geckoJson(`/networks/solana/pools/${encodeURIComponent(c.pairAddress)}/ohlcv/minute?aggregate=1&limit=${CANDLE_LIMIT}&currency=usd`, use);
+    c.candlesAttemptAt = Date.now();
+    const fresh = parseGtOhlcv(r?.data?.attributes?.ohlcv_list);
+    // Merge by open time (GT returns the newest window; keep what we had before it).
+    const byT = new Map<number, Candle>();
+    for (const k of c.candles) byT.set(k.t, k);
+    for (const k of fresh) byT.set(k.t, k);
+    c.candles = [...byT.values()].sort((a, b) => a.t - b.t).slice(-CANDLE_KEEP);
+    c.candlesReadAt = Date.now();
+    c.candlesError = null;
+    // A 200 with no parsable candle is a failure of the feed's shape, not a quiet pair, unless the list is genuinely empty.
+    const rawList = r?.data?.attributes?.ohlcv_list;
+    if (fresh.length > 0 || (Array.isArray(rawList) && rawList.length === 0)) markOk(candleHealth);
+    else markFail(candleHealth, Array.isArray(rawList) ? `answered ${rawList.length} rows, none parsable (row shape changed?)` : "answered without data.attributes.ohlcv_list");
+    if (!c.candlesBackfilled) {
+      const feats = candleFeatures(c.candles, c.candlesReadAt, { readAt: c.candlesReadAt });
+      if (feats.state === "ok" || feats.state === "stale") { backfillFirstSignalCandles(c, feats); c.candlesBackfilled = true; }
+    }
+  } catch (e: any) {
+    if (e instanceof GeckoNotRead) throw e;
+    c.candlesAttemptAt = Date.now();
+    const msg = String(e?.message ?? e);
+    c.candlesError = msg.slice(0, 80);
+    markFail(candleHealth, e);
+  }
+}
+
+/** The coin's tape as it stands, or why there is none. */
+function tapeOf(c: Candidate): CandleFeatures {
+  return c.candlesReadAt == null
+    ? unavailableCandles(c.candlesError ? `not read: the last try failed (${c.candlesError})` : isListed(c) ? "not read: read when a coin is opened or its record needs it" : "not read: read for Enter and Watch coins only")
+    : candleFeatures(c.candles, Date.now(), { readAt: c.candlesReadAt, error: c.candlesError });
+}
+
+async function candlesTick(): Promise<void> {
+  for (const c of tapesDue(Date.now())) {
+    // The allowance is spent (or the service asked for a pause): the rest wait for the next minute, still owed.
+    try { await readCandles(c, "record"); } catch (e) { if (e instanceof GeckoNotRead) return; throw e; }
+  }
+}
+
+/** `notRead`: why this opening made no new read; null when it did, or when the last try is under 5 minutes old. */
+export interface OpenTape { candles: CandleFeatures; notRead: string | null; retryAfterSec: number | null }
+const tapeReads = new Map<string, Promise<OpenTape>>();
+
+/** A person opened a coin's tape: read it once, unless the last try is under 5 minutes old or the allowance is spent. */
+export function readTapeForOpen(pairAddress: string): Promise<OpenTape> {
+  const asIs = (candles: CandleFeatures): Promise<OpenTape> => Promise.resolve({ candles, notRead: null, retryAfterSec: null });
+  const c = tracked.get(`solana:${pairAddress}`);
+  if (!c || !isListed(c)) return asIs(unavailableCandles("not read: the desk does not list this coin now"));
+  if (c.candlesAttemptAt != null && Date.now() - c.candlesAttemptAt < CANDLE_REFRESH_MS) return asIs(tapeOf(c));
+  const running = tapeReads.get(pairAddress);
+  if (running) return running;
+  const read = readCandles(c, "open").then((): OpenTape => ({ candles: tapeOf(c), notRead: null, retryAfterSec: null }), (e): OpenTape => {
+    if (!(e instanceof GeckoNotRead)) throw e;
+    return { candles: c.candlesReadAt == null ? unavailableCandles(`not read: ${e.reason}`) : tapeOf(c), notRead: e.reason, retryAfterSec: Math.ceil(e.retryAfterMs / 1000) };
+  }).finally(() => tapeReads.delete(pairAddress));
+  tapeReads.set(pairAddress, read);
+  return read;
 }
 
 // ─── 4. NARRATIVES — RSS keyword heat ───────────────────────────────────

@@ -38,7 +38,7 @@
 //     https://docs.kraken.com/api/docs/rest-api/get-ticker-information
 //   Jupiter Price API v3, keyless 0.5 req/s: https://developers.jup.ag/docs/api-setup.md
 //   DexScreener API reference: https://docs.dexscreener.com/api/reference
-//   GeckoTerminal free API, 10 calls/min: https://www.geckoterminal.com/dex-api
+//   GeckoTerminal keyless, about 5 calls/min (read 2026-12-28): https://docs.coingecko.com/docs/keyless-public-api.md
 //   Solana public RPC: 100 req/10 s per IP, "not intended for production
 //     applications": https://solana.com/docs/references/clusters
 //   Reddit Data API terms: OAuth required, unauthenticated traffic blocked:
@@ -228,9 +228,9 @@ export const SOURCES: Record<string, SourceSpec> = {
   geckoterminal: {
     id: "geckoterminal", name: "GeckoTerminal", publisher: "CoinGecko",
     tier: "aggregator", area: "crypto-dex", access: "documented public API v2", cost: "free", key: "none",
-    terms: "keyless public API, about 10 calls/min; CoinGecko documents the keyless tier as not meant for scheduled polling (https://docs.coingecko.com/docs/keyless-public-api.md). OPEN TERMS RISK: the scanner polls 2 calls/min; no keyless documented alternative for new-pool discovery was found",
-    termsUrl: "https://www.geckoterminal.com/dex-api",
-    feeds: "New and trending Solana pools (discovery)", minIntervalMs: MIN,
+    terms: "keyless public API, about 5 calls/min, lower when busy; its page calls it not suitable for scheduled polling and asks for attribution (read 2026-12-28). Every call shares one allowance of 5 a minute (shared/geckoBudget.ts). OPEN TERMS RISK: the new-pool search still polls 2 a minute on a schedule; no keyless documented alternative was found",
+    termsUrl: "https://docs.coingecko.com/docs/keyless-public-api.md",
+    feeds: "New and trending Solana pools (discovery); 1-minute candles when a coin is opened or its record needs them; daily closes of watched tokens", minIntervalMs: MIN,
   },
   jupiter: {
     id: "jupiter", name: "Jupiter Price v3", publisher: "Jupiter",
