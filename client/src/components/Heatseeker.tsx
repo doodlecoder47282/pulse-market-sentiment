@@ -51,7 +51,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
 import {
   ComposedChart,
   Line,
@@ -152,6 +152,28 @@ function OiStateBanner({ oiState, symbol, onSwitch, className = "" }: { oiState:
 
 type CardProps = Partial<PanelProps>;
 
+/** True where the map stands over its header card (a board's panel): the map's title row then says what is not normal. */
+const MapFirst = createContext(false);
+
+/** What is not normal about a map's read, worst first, in the header card's own words; empty when all is well. */
+function mapWarnings(data: any, now: number): string[] {
+  const oi: OiState | null = data.oiState ?? null, basis = data.oiBasis ?? null;
+  const old = data.chainAsOfMs != null && data.chainMaxAgeMs != null && now - data.chainAsOfMs > data.chainMaxAgeMs;
+  return [
+    data.chainLastSession ? "Last session" : data.chainStale || old ? "Chain stale" : null,
+    oi?.source === "none" ? "No open interest" : oi?.source === "held" ? `OI held from ${oi.sessionDate ? fullDate(oi.sessionDate) : "a past day"}`
+      : !basis?.sessionDate ? "OI date unknown" : basis.postingPending ? "OI posting pending" : null,
+  ].filter((x): x is string => !!x);
+}
+function MapWarning({ data }: { data: unknown }) {
+  const w = mapWarnings(data, Date.now());
+  if (!useContext(MapFirst) || !w.length) return null;
+  return (
+    <span role="status" title={w.join("; ")} data-testid="heat-map-warning" data-warnings={w.join("|")}
+      className="inline-flex min-h-[26px] items-center whitespace-nowrap rounded-full border border-amber-400/40 bg-amber-400/[0.08] px-2.5 py-0.5 text-[13px] font-medium leading-tight text-amber-200">{w.join(" · ")}</span>
+  );
+}
+
 /**
  * The map read where it is not drawn: waiting, failed, or no chain (the tab's own early returns, as they were).
  * `gap`: in the tab's stack, the 16 px each always had under the row before it (the stack's own gap is 20 px).
@@ -207,7 +229,7 @@ function HeatStatusBlock({ gap = "" }: { gap?: string }) {
  * `symbol` given from outside (a Workspace panel): no ticker picker. `embedded`: the board's header holds the one
  * "Copy for AI". `inStack`: drawn as the stack's head, where each row keeps the 16 px the tab always had.
  */
-function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; inStack?: boolean }) {
+function HeatHead({ embedded = false, inStack = false, compact = false, oiBelow = false }: { embedded?: boolean; inStack?: boolean; /** A narrow panel: one line, the expiries in one menu. */ compact?: boolean; /** The open-interest state is drawn under the map. */ oiBelow?: boolean }) {
   const h = useHeat();
   const { symbol, setSymbol, controlled, pickedExpiry, setPickedExpiry, view, setView, data, status } = h;
   const [draft, setDraft] = useState("");
@@ -317,8 +339,23 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
     </div>
   );
 
+  // The same choices in one menu: the quick picks first, then the chain's other expiries, each with its full date.
+  const nearest: string | null = (data as any)?.nearestLiveExpiry ?? (pickedExpiry === null ? data?.expiry ?? null : null);
+  const others = availableExpiries.filter((e) => !quickPicks.some((q) => q.date === e.date));
+  const known = pickedExpiry === null || quickPicks.some((q) => q.date === pickedExpiry) || others.some((e) => e.date === pickedExpiry);
+  const expiryMenu = (
+    <select value={pickedExpiry ?? ""} onChange={(e) => setPickedExpiry(e.target.value || null)} aria-label="Expiry" data-testid="select-expiry-menu" data-word-budget="data"
+      className="h-11 min-w-0 flex-1 truncate rounded-lg border border-border/60 bg-background px-2 text-[16px] text-foreground">
+      {/* The date first: a phone's menu may cut the end of a choice, never its date. */}
+      <option value="">{nearest ? `${fullDate(nearest)} · nearest` : "Nearest expiry"}</option>
+      {quickPicks.map((q) => <option key={q.date} value={q.date}>{`${fullDate(q.date)} · ${q.label.replace(` · ${fullDate(q.date)}`, "")}`}</option>)}
+      {others.map((e) => <option key={e.date} value={e.date}>{fullDate(e.date)} · {e.dte}DTE</option>)}
+      {!known && <option value={pickedExpiry!}>{fullDate(pickedExpiry!)}</option>}
+    </select>
+  );
+
   const viewToggle = (
-    <div className="inline-flex rounded-lg border border-border/40 bg-card/40 overflow-hidden">
+    <div className="inline-flex shrink-0 rounded-lg border border-border/40 bg-card/40 overflow-hidden">
       <button
         data-testid="heatseeker-view-live"
         onClick={() => setView("live")}
@@ -347,7 +384,12 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
   const gap = inStack ? " !mt-4" : "";
   const tail = inStack && h.map ? " !-mb-1" : "";
 
-  const header = (
+  const header = compact ? (
+    <div className="flex items-center gap-2 px-2 pt-2" data-testid="heat-head-line">
+      {view === "live" && expiryMenu}
+      <div className="ml-auto">{viewToggle}</div>
+    </div>
+  ) : (
     <div className={`flex flex-wrap items-center gap-2${banner ? "" : tail}`}>
       {!controlled && picker}
       {view === "live" && expiryPicker}
@@ -363,7 +405,7 @@ function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; i
     <>
       {header}
       {status !== "killbox" ? <HeatStatusBlock gap={gap} /> : inStack ? <div className="!mt-4"><Killbox symbol={symbol} /></div> : <Killbox symbol={symbol} />}
-      {h.map && <OiStateBanner oiState={oiState} symbol={symbol} onSwitch={!controlled ? (sym) => setSymbol(sym) : undefined} className={`${gap}${tail}`} />}
+      {h.map && !oiBelow && <OiStateBanner oiState={oiState} symbol={symbol} onSwitch={!controlled ? (sym) => setSymbol(sym) : undefined} className={`${gap}${tail}`} />}
     </>
   );
 }
@@ -952,6 +994,7 @@ function GridBody({ m }: { m: HeatMap }) {
               <Target className="h-4 w-4 text-primary" />
               Greek heatmap
               <LevelSetChip set="expiryMap" takenAtMs={(m.data as any).chainAsOfMs ?? null} state={(m.data as any).chainLastSession ? "last_session" : (m.data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly className="font-normal" testId="heat-grid-set-chip" />
+              <MapWarning data={m.data} />
             </CardTitle>
             <div className="flex items-center gap-1.5">
               {/* Zero-volume filter toggle — hides strikes with no session prints
@@ -1350,15 +1393,23 @@ function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boo
  * least 1,100 px wide (owner review 2026-12-20, R-W12: "too wide; stack it so more levels show at once") the price, its
  * three levels and the totals stack in a column on the left, with the level bands under them, and the strike grid
  * takes the rest beside them, so a screenful holds more strikes and their levels; the live and profile sections follow.
+ * In a narrower panel: the map first, so the row at the price shows when the panel opens, with a chip in its title row
+ * when something about the read is not normal; the header card follows it. Under 900 px the controls are one line.
  */
 function HeatWhole({ embedded }: { embedded: boolean }) {
-  const { map } = useHeat();
+  const { map, symbol } = useHeat();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [split, setSplit] = useState(false);
-  useEffect(() => {
+  const [narrow, setNarrow] = useState(false);
+  // The panel is measured before its map is drawn (in the same frame): the map centres on the price once, in its final box.
+  const [measured, setMeasured] = useState(false);
+  useLayoutEffect(() => {
     const el = boxRef.current;
+    setMeasured(true);
     if (!el || !embedded || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => { const on = el.clientWidth >= 1100; setSplit((v) => (v === on ? v : on)); });
+    const measure = () => { const w = el.clientWidth; if (w > 0) { setSplit(w >= 1100); setNarrow(w < 900); } };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [embedded]);
@@ -1367,9 +1418,9 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
   const traded = (map?.strikes ?? []).filter((st) => (st.callVol ?? 0) + (st.putVol ?? 0) > 0 || (st.totalVol ?? 0) > 0).length;
   const useSplit = split && traded >= 10;
   return (
-    <div ref={boxRef} className="space-y-4" data-heat-whole={useSplit ? "split" : "stack"}>
-      <HeatHead embedded={embedded} />
-      {map && useSplit && (
+    <div ref={boxRef} className="space-y-4" data-heat-whole={useSplit ? "split" : narrow ? "narrow" : "stack"}>
+      <HeatHead embedded={embedded} compact={narrow} oiBelow={!useSplit} />
+      {map && measured && useSplit && (
         <div className="space-y-5">
           <div className="grid grid-cols-[minmax(300px,360px)_minmax(0,1fr)] items-start gap-4" data-heat-split="1" data-testid="heat-whole-split">
             <div className="min-w-0 space-y-4">
@@ -1390,10 +1441,11 @@ function HeatWhole({ embedded }: { embedded: boolean }) {
           </HeatSection>
         </div>
       )}
-      {map && !useSplit && (
+      {map && measured && !useSplit && (
         <div className="space-y-5">
+          <MapFirst.Provider value={embedded}><HeatGridCard /></MapFirst.Provider>
+          <OiStateBanner oiState={(map.data as any).oiState ?? null} symbol={symbol} />
           <HeatHeaderCard />
-          <HeatGridCard />
           <HeatBandsCard />
           <HeatSection group="live" ids={HEAT_SECTIONS.live.cards}>
             <HeatDsfCard />

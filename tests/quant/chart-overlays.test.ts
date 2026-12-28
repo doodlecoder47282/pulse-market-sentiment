@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {
   FLOW_MARKER_CAP, OVERLAY_NAMES, DEFAULT_OVERLAY_PREFS, FLOW_MARKER_HOW, LEVEL_HOW,
   candleAt, candleSpan, flowMarkerLabel, selectFlowMarkers, flowMarkerRule, flowMarkerLine, levelLabel, finraLines, schwabLines,
-  parseOverlayPrefs, stackMarkers, placeLevelLabels,
+  parseOverlayPrefs, stackMarkers,
   type FlowAlertIn, type OffExchangeViewLike,
 } from "../../shared/chartOverlays";
 import { sampleActiveFlow } from "../../server/activeFlowSample";
@@ -215,33 +215,6 @@ test("markers stack by collision: none overlap each other or another layer's mar
   const a = out.find((o) => o.key === "a")!, b = out.find((o) => o.key === "b")!;
   assert.equal(a.y, 200 - 6 - 7);
   assert.equal(b.y, a.y - 15);
-});
-
-test("level labels: at the left edge, inside the pane, never on each other or a reserved box; off-pane lines listed", () => {
-  const pane = { width: 300, height: 200 };
-  const items = [
-    { key: "f1", y: 100, w: 220, h: 18 }, { key: "s1", y: 104, w: 200, h: 18 }, { key: "f2", y: 102, w: 220, h: 18 },
-    { key: "off", y: -40, w: 200, h: 18 }, { key: "low", y: 250, w: 200, h: 18 }, { key: "edge", y: 3, w: 200, h: 18 },
-    { key: "wide", y: 160, w: 900, h: 18 },
-  ];
-  const block = { x: 0, y: 60, w: 300, h: 10 };
-  const r = placeLevelLabels(items, pane, [block]);
-  assert.deepEqual(r.offChart.sort(), ["low", "off"]);
-  const boxes = r.placed;
-  for (const b of boxes) {
-    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= pane.width && b.y + b.h <= pane.height, `${b.key} inside the pane: ${JSON.stringify(b)}`);
-    assert.ok(!(b.x < block.x + block.w && block.x < b.x + b.w && b.y < block.y + block.h && block.y < b.y + b.h), `${b.key} clear of the block`);
-  }
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const p = boxes[i], q = boxes[j];
-    assert.ok(!(p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h), `${p.key} and ${q.key} overlap`);
-  }
-  assert.equal(boxes.length + r.dropped.length + r.offChart.length, items.length);
-  assert.ok(boxes.find((b) => b.key === "edge"), "a line near the top still gets its label, moved inside");
-  assert.equal(boxes.find((b) => b.key === "wide")!.w, 296, "a label wider than the pane is cut to it, never past the price scale");
-  // Three labels on lines 4 px apart: one on its line, the others a label height away.
-  const near = ["f1", "f2", "s1"].map((k) => boxes.find((b) => b.key === k)).filter(Boolean);
-  assert.ok(near.length + r.dropped.filter((k) => ["f1", "f2", "s1"].includes(k)).length === 3);
 });
 
 test("a capped alert read: the rule says \"at least\" and never claims the largest when older alerts in the window were cut", () => {

@@ -118,7 +118,6 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
     if (p.flow) { out.push(FLOW_MARKER_HOW); for (const m of markers) out.push(`${sym} ${flowMarkerLine(m)}.`); }
     if (p.finra || p.schwab) { out.push(...LEVEL_HOW); for (const l of lines) out.push(l.note); }
     if (rep?.droppedMarkerLabels.length) out.push(`Marker labels with no room on the chart (the markers are drawn): ${rep.droppedMarkerLabels.map((k) => labelOf.get(k) ?? k).join("; ")}.`);
-    if (rep?.droppedLevelLabels.length) out.push(`Level labels with no room on the chart (the lines are drawn): ${rep.droppedLevelLabels.map((k) => labelOf.get(k) ?? k).join("; ")}.`);
     if (rep?.offChart.length) out.push(`Outside this chart's price range, not drawn: ${rep.offChart.map((k) => labelOf.get(k) ?? k).join("; ")}.`);
     out.push("Each overlay has its own switch; the switches are kept in this browser.");
     return out;
