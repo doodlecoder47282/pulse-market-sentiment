@@ -7023,7 +7023,10 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
       const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
       const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 53.25 px at 390, 0.5 at 1024, -0.25 at 1920
       // No strike the base build shows may be missing here (more are fine: a strike a level is named on is always kept).
-      const kept = new Set(hRows.map((r) => r.strike)), lost = bRows.filter((r) => !kept.has(r.strike)).map((r) => r.strike);
+      // In the session the sample's price moves between the two reads and with it the ends of the strike window, so up to
+      // three may leave past either end; one missing between the strikes still shown fails, whatever the hour.
+      const no = (r) => Number(String(r.strike).replace(/\D/g, "")), kept = new Set(hRows.map((r) => r.strike)), lo = Math.min(...hRows.map(no)), hi = Math.max(...hRows.map(no));
+      const gone = bRows.filter((r) => !kept.has(r.strike)), inside = gone.filter((r) => no(r) > lo && no(r) < hi), lost = (gone.length > 3 ? gone : inside).map((r) => r.strike);
       if (lost.length) diffs.push(`grid: ${lost.length} strike row(s) lost: ${lost.slice(0, 5).join(", ")}`);
       if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
       if (head < -0.5 || head > most + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${most} meant)`);

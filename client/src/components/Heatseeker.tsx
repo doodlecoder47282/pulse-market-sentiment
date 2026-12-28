@@ -50,7 +50,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode, type SyntheticEvent } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
 import {
   ComposedChart,
   Line,
@@ -1606,7 +1606,7 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
 }
 /** One of the header's levels on its strike: a tap opens what the level is, and never the strike's contract chart. */
 function MapLevelChip({ plain, value, side }: { plain: string; value: number; side: PlainSide }) {
-  const stop = (e: SyntheticEvent) => e.stopPropagation();
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   return (
     <span onClick={stop} onPointerDown={stop} onKeyDown={stop} className={`inline-block rounded-sm px-1 text-[11px] font-semibold leading-[16px] ${LEVEL_CHIP_TONE[side]}`} data-testid="heat-map-level" data-plain={plain}>
       <DefineLevel label={plain} value={value.toFixed(0)} />

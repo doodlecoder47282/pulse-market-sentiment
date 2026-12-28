@@ -194,7 +194,10 @@ test("Part W7 holds the changed map: exact row heights, one new card, and everyt
   assert.deepEqual(run(lay({ ...H, odds: 430 }), rows(100, 29, 51)), [], "short rows, a named row, the odds card in its place");
   assert.deepEqual(run(lay({ ...H, grid: H.grid + 52, odds: 430 }), rows(100, 29)), [], "one more row of controls");
   assert.deepEqual(run(lay({ ...H, grid: H.grid - 200, odds: 430 }), rows(100, 29), box(390, 390)), [], "few strikes: the card follows its box");
-  assert.ok(run(lay({ ...H, odds: 430 }), rows(99, 29)).some((x) => /^grid: 1 strike row\(s\) lost: s99/.test(x)), "a strike the base build shows is missing");
+  const drop = (...gone: number[]) => run(lay({ ...H, odds: 430 }), rows(100, 29).filter((_, i) => !gone.includes(i)));
+  assert.ok(drop(50).some((x) => /^grid: 1 strike row\(s\) lost: s50/.test(x)), "a strike missing between the ones shown fails");
+  assert.deepEqual(drop(98, 99), [], "the window's end moved with the price");
+  assert.ok(drop(96, 97, 98, 99).some((x) => /^grid: 4 strike row\(s\) lost/.test(x)), "but not by more than three");
   assert.ok(run(lay({ ...H, odds: 430 }), rows(100, 31)).length > 0, "a row of another height fails");
   assert.ok(run(lay({ ...H, grid: H.grid + 90, odds: 430 }), rows(100, 29)).some((x) => /^grid: 90 px more/.test(x)), "the card may not grow past one row of controls");
   const wide = (h: any) => { for (const k of w7.anchors) if (h[k]) h[k].width = 990; return h; };

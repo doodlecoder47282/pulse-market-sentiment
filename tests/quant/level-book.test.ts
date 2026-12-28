@@ -249,14 +249,14 @@ const KEY_WORD = /^(?:ceiling|floor|pin|flip|wall|magnet|turning point|hvl)$/;
 // What may stay written out, each with the reason and the exact count. A new one anywhere fails, and so does an entry
 // that is no longer needed. This is not a list of open renames: none of these prints a level's name on a card.
 const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = {
-  "client/src/components/FlowAlertsPanel.tsx": { why: "The name of a kind of flow alert (a large open position at one strike), not of a level on a map.", names: { "WALL": 7 } },
+  "client/src/components/FlowAlertsPanel.tsx": { why: "The name of a kind of flow alert (a large open position at one strike), not of a level on a map.", names: { "WALL": 8 } },
   "client/src/components/ModelsPanel.tsx": { why: "What modelled hedging does in a cell of the matrix (pin the price), beside FADE and CHASE; not a level.", names: { "PIN": 1 } },
   "client/src/components/TradeDesk.tsx": { why: "One line that ties the brief's own trade words to the boxes above it; the brief's text is graded and copied as written.", names: { "call wall": 1, "put wall": 1, "zero gamma": 1, "gamma flip": 1, "HVL": 1 } },
   "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", names: { "your pin level": 1 } },
   "client/src/pages/method.tsx": { why: "A sentence on the Method page that lists what the Signals card reads.", names: { "the ceiling": 1 } },
   "client/src/workspace/Workspace.tsx": { why: "The button that pins a panel to a ticker.", names: { "Pin": 1 } },
   "shared/chartBannerWords.ts": { why: "The turning point cut to fit the old chart engine's 9.5 px line tag; the banner above it prints the whole name.", names: { "TURNING PT": 1 } },
-  "shared/flowAlerts.ts": { why: "Kinds of flow alert, as stored.", names: { "MAGNET": 1, "WALL": 1 } },
+  "shared/flowAlerts.ts": { why: "Kinds of flow alert, as stored.", names: { "MAGNET": 1, "WALL": 2 } },
   "shared/gamePlan.ts": { why: "A key (where the hold line sits); the tile prints the plan's own level name in its place.", names: { "below floor": 5, "above ceiling": 3 } },
   "shared/horizonBoard.ts": { why: "Keys (where the hold line sits, a block of the picture); the faces print the plan's own level names.", names: { "below floor": 4, "above ceiling": 1, "walls": 1 } },
   "shared/levelConfluence.ts": { why: "The option map's stored labels, turned into the table's names by plainLevelName before they are drawn.", names: { "gamma flip": 1 } },
