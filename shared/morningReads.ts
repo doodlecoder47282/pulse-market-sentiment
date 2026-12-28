@@ -74,6 +74,10 @@ const madeUp = (p: any, spot: unknown): boolean => pos(spot) && !!p && p.o === s
  */
 function oldPivots(r: any, nowMs: number): string | null {
   if (r?.barsStale) return "its daily bars are a held copy";
+  // A month or quarter without its bars is left off the card. Saved like that, the morning would be short of those levels
+  // for good and still count as whole, so it is asked for again until the save time ends.
+  const out = (Array.isArray(r?.notRead) ? r.notRead : []).filter((x: any) => x?.family);
+  if (out.length) return `its ${out.map((x: any) => `${x.family} levels`).join(" and ")} were not read (${out.map((x: any) => x.reason).join("; ")})`;
   const today = etDate(nowMs), want = prevTradingDay(today);
   const last = (Array.isArray(r?.chartBars) ? r.chartBars : []).map((b: any) => (pos(b?.t) ? dailyBarEtDate(b.t * 1000, etDate) : "")).filter((d: string) => d && d !== today).sort().pop();
   if (!last) return "its daily bars carry no dates";
@@ -130,7 +134,7 @@ function partsOf(id: MorningCardId, r: any, nowMs: number): { spot: unknown; dat
     return { spot: r?.spot, dataMs: ms(r?.chainAsOfMs), old: r?.chainStale ? STALE_CHAIN : r?.chainLastSession ? "its option chain is the last session's" : null, levels: calc([["map-calming-above", t.callWall], ["net-zero", turning], ["map-swing-below", t.putWall]]) };
   }
   // The pivots and averages come from finished months, quarters and closes; the walls carry the option data's time.
-  return { spot: r?.spot, dataMs: ms(r?.gammaWallsAtMs), old: r?.chainStale ? STALE_CHAIN : oldPivots(r, nowMs), levels: (Array.isArray(r?.levels) ? r.levels : []).map((l: any) => ({ key: `pivot:${l?.label}`, price: l?.price })) };
+  return { spot: r?.spot, dataMs: ms(r?.gammaWallsAtMs), old: r?.gammaWallsState === "last_session" ? "its option chain is the last session's" : r?.chainStale ? STALE_CHAIN : oldPivots(r, nowMs) ?? (r?.gammaWallsReason && r?.gammaWallsAtMs == null ? `its option levels were not read: ${r.gammaWallsReason}` : null), levels: (Array.isArray(r?.levels) ? r.levels : []).map((l: any) => ({ key: `pivot:${l?.label}`, price: l?.price })) };
 }
 
 /**

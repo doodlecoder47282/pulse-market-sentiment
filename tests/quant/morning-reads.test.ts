@@ -89,6 +89,10 @@ test("the pivot card: bars to the session before, fresh, with a real month; stal
   assert.equal(why("pivot", { chartBars: [day("2026-12-30")] }), "its daily bars end on Dec 30, 2026, not Dec 31, 2026");
   assert.match(why("pivot", { chartBars: [day("2026-12-30"), day(D)] }), /end on Dec 30, 2026/, "today's bar does not hide a gap");
   assert.match(why("pivot", { chartBars: [] }), /no dates/);
+  // A family left off the card is not a whole morning: asked for again, never saved short.
+  assert.match(why("pivot", { notRead: [{ family: "monthly", reason: "1 of its 20 sessions has no daily bar" }] }), /its monthly levels were not read \(1 of its 20 sessions/);
+  assert.match(why("pivot", { chainStale: true, gammaWallsState: "last_session" }), /the last session's/);
+  assert.match(why("pivot", { gammaWallsAtMs: null, gammaWallsReason: "the S&P 500 chain was not read" }), /option levels were not read: the S&P 500 chain/);
   assert.match(why("pivot", { barsStale: true }), /held copy/);
   for (const id of ["pivot", "banner"] as const) assert.match(why(id, { chainStale: true }), /stale copy/);
   const flat = (k: number) => ({ o: 6995, h: 6995 * (1 + k), l: 6995 * (1 - k), c: 6995 });
@@ -100,6 +104,7 @@ test("the pivot card: bars to the session before, fresh, with a real month; stal
   else assert.ok(!made.levels.some((l: any) => /^[MQ]-/.test(l.label)));
   const routes = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.match(routes, /chainStale: gammaWalls \? chainStale : false, barsStale \}\)/);
+  assert.match(routes, /gammaWallsState = gammaWallsAtMs == null \? "not_read" : chainStale \? "stale" : "ok";/, "a stale copy is never called current");
   assert.equal(routes.split("bars = cached.bars; barsStale = true;").length - 1, 2, "both held copies say so");
 });
 
