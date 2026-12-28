@@ -107,6 +107,10 @@ test("Copy image waits for a card that is still reading, longer than the read ma
   assert.equal(plan.shardsFor([], { moment: "weekend" }).find((s: any) => s.scan_parts === "S").run_moment, "midday");
 });
 
+test("a warning canary tile fits a tablet's two columns: the price itself makes room for the word", () => {
+  assert.match(src("client/src/components/CanaryStrip.tsx"), /c\.diverging \? "md:hidden lg:inline-block" : ""/);
+});
+
 const trend = (dataState: "ok" | "unavailable") => ({ bars: [], cumulativeNow: 0, slope15m: 0, slope5m: 0, trend: "NEUTRAL", acceleration: "FLAT", method: "tick-rule-1m", dataState, volumeMissingBars: 0 }) as any;
 test("in the first minutes no minute bar is the normal state; later it is a read that failed", () => {
   const at = (h: number, m: number) => cal.etWallToEpochMs("2026-12-28", h * 60 + m);
