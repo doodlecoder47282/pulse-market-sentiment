@@ -361,7 +361,7 @@ test("Models: its cards are registered once, mounted in the tab's stack in the o
   assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
   const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   // The week board (shared/weekBoard.ts) adds its frame and the Copy image button on the toolbar; the nine cards keep their order.
-  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} imageLabel="One card" onEditingChange=\{onCustomizingChange\} \/>/);
+  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead onOpenWalkMap=\{onOpenWalkMap\} onConnect=\{onConnect\} \/>\} imageLabel="One card" onEditingChange=\{onCustomizingChange\} \/>/);
   // The week board and the horizon boards (shared/horizonBoard.ts) follow the model view: the framed cards first, then the bottom cards.
   assert.ok(tab.includes('const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS.filter((w) => w !== "models-week-days"), ...HORIZON_FRAMED, "models-week-days", ...HORIZON_BENEATH] : [id]));'));
   assert.match(tab, /<ModelsDataProvider drawn=\{drawn\} onTab>/);
@@ -369,7 +369,7 @@ test("Models: its cards are registered once, mounted in the tab's stack in the o
   assert.match(tab, /"collapsed to its header in Customize on this tab"/);
   assert.match(tab, /<AiContextButton testId="ai-context-copy-models" className="ml-auto" \/>/, "Copy for AI stays where it was");
   const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
-  assert.match(dash, /<ModelsPanel onCustomizingChange=\{setWsArranging\} \/>/, "the tab swipe is off while customizing");
+  assert.match(dash, /<ModelsPanel onCustomizingChange=\{setWsArranging\} onOpenWalkMap=\{openHeatPath\} onConnect=\{\(\) => setSettingsOpen\(true\)\} \/>/, "the tab swipe is off while customizing");
   // One place reads: the model build, the re-read, the scorecard and the tape appear once, in models/modelsData.tsx, each
   // asked only while a card that needs it is drawn; the cards fetch nothing themselves.
   for (const k of ['queryKey: ["/api/models", symbol, experimental]', 'queryKey: ["/api/models/opening-read"]', 'queryKey: ["/api/models/plan-scorecard", horizon]', 'queryKey: ["/api/ohlc", symbol, "1D", "5m"]', "useGamePlanQuery(horizon, "]) assert.equal(data.split(k).length - 1, 1, k);

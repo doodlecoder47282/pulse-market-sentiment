@@ -4190,6 +4190,23 @@ to 12. Sample data only: the site was down. After the review: the exit's move to
 the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
 plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
 
+## 2026-12-28: Chart, Outlook, Models and the share picture (branch feat/chart-outlook-models, not pushed)
+
+Objective: Builds C, J and M (R-C18, R-C23, V3, V17; O2, O5, R-O6, R-O7; M3, M12, R-M7, R-M12) and level names that ran past the share picture's panel.
+- Chart: one direction call per ticker from one request (`client/src/components/useTickerLean.ts`); "no call" and "not read"
+  are never "neutral". The outlook card is a verdict, three levels and one range bar, the rest behind Details
+  (`shared/tickerOutlookFace.ts`). An expiry the reader picks is read from the shared level book.
+- Outlook: leads with the read and an if-then path each way; what each expiry removes, only from open interest read
+  (`shared/outlookLead.ts`); hover, tap and arrow keys on the picture (`shared/rangeHit.ts`); prior quarter and year
+  (`shared/longBarLevels.ts`); option levels by horizon.
+- Models: plain words, no Connect Schwab notice above a built model, a button to the 0DTE random-walk (Wiener) map.
+- Share picture: every level name in the table is measured against the panel (`tests/quant/share-picture-names.test.ts`).
+- Evidence: the quant suite; the share picture, the Outlook cards and the Chart outlook card drawn in Chrome at 390 and
+  1440 px from made-up data, outside the app's own build.
+- Known risks: nothing read on live Schwab data; the phone scan and the real build run only in CI, which has not run. The
+  2,000-contract "read these as weak" line is hand-set.
+- Next step: push when the owner says so and read the first CI run, the phone scan above all.
+
 ## 2026-12-28: long-dated flow followed day to day, and flow lists read at a glance (feat/flow-longdated, Build G)
 
 Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389 and #392 left.

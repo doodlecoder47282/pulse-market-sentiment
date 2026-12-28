@@ -8,8 +8,8 @@ import LevelSetChip from "@/components/levels/LevelSetChip";
 import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { levelCalcName } from "@shared/levelPlainName";
 import { readSteps } from "@shared/readSteps";
-import { nextAskMs } from "@shared/retrySoon";
-import React, { useEffect, useMemo, useState } from "react";
+import { askAgain, useNow, useTickerLean } from "@/components/useTickerLean";
+import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,8 +18,7 @@ import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/i
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
-import { leanDisplay, leanLive, leanPlain, leanShareHead, LEAN_BAND, LEAN_REFETCH_LIVE_MS, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen, type Vote } from "@shared/tickerLean";
-import { isRegularSessionOpen } from "@shared/exchangeCalendar";
+import { leanDisplay, leanLive, leanMade, leanPlain, leanShareHead, LEAN_BAND, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen, type Vote } from "@shared/tickerLean";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 import ShareImageButtons from "@/components/ShareImageButtons";
 import { tickerReadShareCard } from "@shared/shareCard";
@@ -29,14 +28,6 @@ interface Heat extends Partial<HeatCells> { chain?: { asOfMs: number | null; sta
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
 interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string; afterHours?: { price: number; timeMs: number | null } | null; averageRange?: number | null; macro?: MacroTie[] }
 interface Cal { nextEarnings: { date: string; timingLabel: string } | null; macro?: Array<{ date: string; label: string; importance: string; daysOut: number }> }
-
-// Asks again soon while a read is empty for a passing reason (shared/retrySoon.ts).
-// A failed request's own message is the reason; an answer that is empty without saying why is not retried early.
-const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; error: unknown; status: string; dataUpdateCount: number; errorUpdateCount: number } }) => {
-  const failed = q.state.status === "error";
-  const reason = failed ? String((q.state.error as any)?.message ?? "") : (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null;
-  return nextAskMs({ read: !failed && isRead(q.state.data), reason, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs, spread: Math.random() });
-};
 
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
 const shortDay = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }); };
@@ -100,6 +91,8 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
   const at = Math.max(1, Math.min(99, lean.score));
   // Three looks (shared/tickerLean.ts leanDisplay): a strong grade A lean on a live read with at least 8 inputs is a
   // poster headline with a heavy bar; any other lean is a smaller headline; no lean or too few inputs is quiet.
+  // Too few inputs for a call: no dial and no 50, which would read as a flat market (R-C18).
+  const made = leanMade(lean);
   const strong = show.tier === "strong", quiet = show.tier === "quiet";
   const ink = lean.direction === "up" ? "text-emerald-300" : lean.direction === "down" ? "text-rose-300" : "text-muted-foreground";
   return (
@@ -132,13 +125,13 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
       {lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.gradeCap}</p>}
 
       {/* The dial: 0 to 100, the no-lean band shaded in the middle, a marker at the score. */}
-      <div className="mt-4" role="img" aria-label={`Score ${lean.score} of 100; 50 is the middle, and ${50 - LEAN_BAND} to ${50 + LEAN_BAND} counts as no lean`} data-testid="ticker-lean-dial">
+      {made && <div className="mt-4" role="img" aria-label={`Score ${lean.score} of 100; 50 is the middle, and ${50 - LEAN_BAND} to ${50 + LEAN_BAND} counts as no lean`} data-testid="ticker-lean-dial">
         <div className={`relative w-full rounded-full bg-gradient-to-r from-rose-400/35 via-background/60 to-emerald-400/35 ${strong ? "h-3.5" : quiet ? "h-1.5" : "h-2"}`}>
           <div className="absolute inset-y-0 rounded-full bg-foreground/10" style={{ left: `${50 - LEAN_BAND}%`, width: `${LEAN_BAND * 2}%` }} />
           <div className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background ${strong ? "h-6 w-6" : quiet ? "h-3 w-3" : "h-4 w-4"} ${dot}`} style={{ left: `${at}%` }} />
         </div>
         <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>0 · down</span><span>50 · no lean</span><span>up · 100</span></div>
-      </div>
+      </div>}
 
       {(plain.forIt.length > 0 || plain.against) && (
         <div className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="ticker-lean-reasons">
@@ -190,13 +183,6 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
   );
 }
 
-// Now, ticking, so a read that goes stale while the page sits open drops the strong look without a new request.
-function useNow(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
-  return now;
-}
-
 export default function TickerReadCard({ symbol }: { symbol: string }) {
   const s = encodeURIComponent(symbol);
   const now = useNow(15_000);
@@ -209,13 +195,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
-  // In the session the call is asked for every 45 seconds; the server holds it 20 seconds and builds it on a quote at
-  // most 20 seconds old, so with time for the build and the answer a live read stays inside the 2-minute limit
-  // (leanCacheAgeWorstMs). Outside it, every 5 minutes. A tab brought back to the front asks at once: the interval
-  // pauses while the tab is hidden, and the app's default is not to ask on focus.
-  const lean = useQuery<{ state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: askAgain(isRegularSessionOpen(now) ? LEAN_REFETCH_LIVE_MS : 5 * 60_000, (d) => d?.state === "ok"), refetchOnWindowFocus: true, staleTime: 30_000, retry: false });
-  // A failed later request leaves the earlier answer on screen: say so, with that answer's time.
-  const leanWhen: LeanWhen = { priceTimeMs: lean.data?.priceTimeMs ?? null, nowMs: now, heldFromMs: lean.data && lean.isError ? lean.dataUpdatedAt : null };
+  // The ticker's one direction call: the outlook card under the chart draws the same answer (useTickerLean.ts).
+  const { lean, leanWhen } = useTickerLean(symbol, now);
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -275,7 +256,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const readShare = () => {
     const L = lean.data?.lean ?? null;
     const live = leanLive({ ...leanWhen, nowMs: Date.now() });
-    const pl = L ? leanPlain(L, name, live) : null;
+    // With too few inputs there is no call to picture: the share card then says "not made".
+    const pl = L && leanMade(L) ? leanPlain(L, name, live) : null;
     // The call's own price and full read time head the picture; the note says which price the levels are measured
     // from when that differs (shared/tickerLean.ts leanShareHead).
     const head = leanShareHead({ callSpot: L ? lean.data?.spot ?? null : null, callTimeMs: lean.data?.priceTimeMs ?? null, cardSpot: spot, cardTimeMs: ah?.timeMs ?? ctx.data?.priceTimeMs ?? null, afterHours: ah != null });
@@ -321,7 +303,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             {/* How to use the tab, in three steps (owner review, Dec 20, 2026, R-C12): the same numbers as below. */}
             {(() => {
               const L = lean.data?.lean ?? null, b = view.tiles.band && !view.tiles.rough ? view.tiles.band : null;
-              const st = readSteps({ name, lean: L ? { direction: L.direction, score: L.score } : null, leanPending: lean.isLoading, up: view.tiles.up ? fx(view.tiles.up.price) : null, down: view.tiles.dn ? fx(view.tiles.dn.price) : null,
+              const st = readSteps({ name, lean: L ? { direction: L.direction, score: L.score, made: leanMade(L) } : null, leanPending: lean.isLoading, up: view.tiles.up ? fx(view.tiles.up.price) : null, down: view.tiles.dn ? fx(view.tiles.dn.price) : null,
                 band: b ? { lo: fx(b.lo), hi: fx(b.hi), when: b.when } : null, bandPending: range.isLoading });
               return (
                 <section className="rounded-2xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] sm:p-4" data-testid="ticker-read-steps" aria-label={st.heading}>

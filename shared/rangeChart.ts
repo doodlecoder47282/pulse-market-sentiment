@@ -79,8 +79,9 @@ export interface RangeChart {
   yMin: number; yMax: number;
   spot: number; nowX: number; ySpot: number;
   slot: number;
-  candles: Array<{ x: number; yO: number; yH: number; yL: number; yC: number; up: boolean; iso: string }>;
-  bands: Array<{ key: string; name: string; upper: Array<{ x: number; y: number }>; lower: Array<{ x: number; y: number }>; end: { iso: string; lo: number; hi: number } }>;
+  /** Each candle's place, and its own prices for the readout (shared/rangeHit.ts). */
+  candles: Array<{ x: number; yO: number; yH: number; yL: number; yC: number; up: boolean; iso: string; o: number; h: number; l: number; c: number }>;
+  bands: Array<{ key: string; name: string; upper: Array<{ x: number; y: number }>; lower: Array<{ x: number; y: number }>; /** Each date's two prices, for the readout. */ pts: Array<{ x: number; iso: string; lo: number; hi: number }>; end: { iso: string; lo: number; hi: number } }>;
   /** `tagDate`: the mark's date is not on the time axis, so its own tag carries it ("Jan 8"); null when the axis prints it. */
   marks: Array<{ x: number; iso: string; lo: number; hi: number; yLo: number; yHi: number; tagDate: string | null }>;
   expiries: Array<{ x: number; iso: string; weight: number | null }>;
@@ -162,12 +163,13 @@ export function buildRangeChart(i: RangeChartIn): RangeChart | null {
   const span = Math.max(1, dayNumber(to) - dayNumber(i.today));
   const xAhead = (iso: string) => pastShare + (1 - pastShare) * Math.min(1, Math.max(0, (dayNumber(iso) - dayNumber(i.today)) / span));
   const slot = all.length ? pastShare / (all.length + 0.5) : 0;
-  const candles = all.map((c, k) => ({ x: slot * (k + 0.5), yO: y(c.o), yH: y(c.h), yL: y(c.l), yC: y(c.c), up: c.c >= c.o, iso: c.iso }));
+  const candles = all.map((c, k) => ({ x: slot * (k + 0.5), yO: y(c.o), yH: y(c.h), yL: y(c.l), yC: y(c.c), up: c.c >= c.o, iso: c.iso, o: c.o, h: c.h, l: c.l, c: c.c }));
 
   const bands = bandsIn.map((b) => ({
     key: b.key, name: b.name,
     upper: [{ x: pastShare, y: y(spot) }, ...b.pts.map((p) => ({ x: xAhead(p.iso), y: y(p.hi) }))],
     lower: [{ x: pastShare, y: y(spot) }, ...b.pts.map((p) => ({ x: xAhead(p.iso), y: y(p.lo) }))],
+    pts: b.pts.map((p) => ({ x: xAhead(p.iso), iso: p.iso, lo: p.lo, hi: p.hi })),
     end: { iso: lastOf(b).iso, lo: lastOf(b).lo, hi: lastOf(b).hi },
   }));
 

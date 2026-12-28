@@ -143,32 +143,32 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
           <Activity className="h-4 w-4 text-indigo-400" />
           <div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80">
-              Multi-Day Forward Cone · 10 sessions
+              Range by date · 10 sessions
             </div>
             <div className="text-[11px] text-muted-foreground">
-              realized vol cone · q10/q25/q50/q75/q90 · honest, not a trained model
+              from past moves, not option prices; not a trained model
             </div>
           </div>
           <Badge variant="outline" className="ml-auto border-amber-500/40 bg-amber-500/5 px-2 py-0.5 text-[11px] text-amber-300">
-            vol cone · not ML
+            not ML
           </Badge>
         </div>
 
         {/* Stats strip */}
         <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
           <div className="rounded border border-border/40 bg-black/30 p-2">
-            <div className="text-[11px] uppercase text-muted-foreground">spot (daily bar)</div>
+            <div className="text-[11px] uppercase text-muted-foreground">price (daily bar)</div>
             <div className="font-mono text-sm text-foreground">{data.spot.toFixed(2)}</div>
             <div className="font-mono text-[10px] text-muted-foreground" data-testid="cone-spot-asof">
               bar as of {new Date(data.asOfTs).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" })}
             </div>
           </div>
           <div className="rounded border border-border/40 bg-black/30 p-2">
-            <div className="text-[11px] uppercase text-muted-foreground">σ daily / annual</div>
+            <div className="text-[11px] uppercase text-muted-foreground">typical move, day / year</div>
             <div className="font-mono text-sm text-foreground">
               {(data.sigmaDaily * 100).toFixed(2)}% / {data.sigmaAnnualizedPct.toFixed(1)}%
             </div>
-            <div className="font-mono text-[10px] text-muted-foreground">bands use σ×{data.volBlowupFactor.toFixed(2)}</div>
+            <div className="font-mono text-[10px] text-muted-foreground">the bands use {data.volBlowupFactor.toFixed(2)} times this</div>
           </div>
           <div className="rounded border border-border/40 bg-black/30 p-2">
             <div className="text-[11px] uppercase text-muted-foreground">drift / day</div>
@@ -178,7 +178,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
             </div>
           </div>
           <div className="rounded border border-border/40 bg-black/30 p-2">
-            <div className="text-[11px] uppercase text-muted-foreground">vol blowup factor</div>
+            <div className="text-[11px] uppercase text-muted-foreground">widened by the VIX</div>
             <div className="font-mono text-sm text-foreground">{data.volBlowupFactor.toFixed(2)}x</div>
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
                 <g key={d}>
                   <line x1={x} y1={PAD_T} x2={x} y2={PAD_T + PLOT_H} stroke="#1f2937" strokeWidth={0.2} />
                   <text x={x} y={PAD_T + PLOT_H + 14} textAnchor="middle" fontSize={11} fill="#64748b" fontFamily="monospace">
-                    {d === 0 ? "now" : `+${d}d`}
+                    {d === 0 ? "now" : `+${d}`}
                   </text>
                 </g>
               );
@@ -246,7 +246,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
             {/* Spot anchor dot */}
             <circle cx={geom.xOf(0)} cy={geom.yOf(data.spot)} r={3} fill="#22d3ee" />
             <text x={geom.xOf(0) + 6} y={geom.yOf(data.spot) - 6} fontSize={11} fill="#22d3ee" fontFamily="monospace">
-              spot {data.spot.toFixed(2)}
+              now {data.spot.toFixed(2)}
             </text>
 
             {/* End labels */}
@@ -257,7 +257,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
               fill="#86efac"
               fontFamily="monospace"
             >
-              q90 {lastBand.q90.toFixed(0)} ({upsidePct >= 0 ? "+" : ""}{upsidePct.toFixed(1)}%)
+              high {lastBand.q90.toFixed(0)} ({upsidePct >= 0 ? "+" : ""}{upsidePct.toFixed(1)}%)
             </text>
             <text
               x={geom.xOf(10) + 4}
@@ -266,7 +266,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
               fill="#a5b4fc"
               fontFamily="monospace"
             >
-              q50 {lastBand.q50.toFixed(0)} ({midPct >= 0 ? "+" : ""}{midPct.toFixed(1)}%)
+              middle {lastBand.q50.toFixed(0)} ({midPct >= 0 ? "+" : ""}{midPct.toFixed(1)}%)
             </text>
             <text
               x={geom.xOf(10) + 4}
@@ -275,7 +275,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
               fill="#fca5a5"
               fontFamily="monospace"
             >
-              q10 {lastBand.q10.toFixed(0)} ({downsidePct.toFixed(1)}%)
+              low {lastBand.q10.toFixed(0)} ({downsidePct.toFixed(1)}%)
             </text>
           </svg>
         </div>
@@ -286,11 +286,11 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
             <thead className="text-muted-foreground">
               <tr>
                 <th className="text-left py-1 px-1">day</th>
-                <th className="text-right py-1 px-1">q10</th>
-                <th className="text-right py-1 px-1">q25</th>
-                <th className="text-right py-1 px-1">q50</th>
-                <th className="text-right py-1 px-1">q75</th>
-                <th className="text-right py-1 px-1">q90</th>
+                <th className="text-right py-1 px-1">1 in 10 below</th>
+                <th className="text-right py-1 px-1">1 in 4 below</th>
+                <th className="text-right py-1 px-1">middle</th>
+                <th className="text-right py-1 px-1">1 in 4 above</th>
+                <th className="text-right py-1 px-1">1 in 10 above</th>
                 <th className="text-right py-1 px-1 text-muted-foreground/80">width</th>
               </tr>
             </thead>
@@ -315,7 +315,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
 
         {/* Honesty footer */}
         <div className="mt-2 rounded border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] text-amber-300/80 3xl:max-w-[66ch]">
-          <span className="font-bold uppercase tracking-wider">methodology:</span> {data.honestyNote}
+          <span className="font-bold uppercase tracking-wider">method:</span> {data.honestyNote}
         </div>
       </CardContent>
     </Card>

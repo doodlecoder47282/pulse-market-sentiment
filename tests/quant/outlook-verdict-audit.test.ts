@@ -57,7 +57,7 @@ test("the nearest level is the nearest, and the card's words match the numbers",
   assert.match(o, /no headline for this ticker was scored up or down, and chatter alone does not set one/);
   assert.match(o, /counted at half, \$\{social\}, for fewer than 20 posts/, "the sentence's chatter figure adds up with the panel's");
   const c = src("client/src/components/TickerOutlookCard.tsx");
-  assert.match(c, /the lean no longer holds \$\{up \? "below" : "above"\}/, "a down lean stops holding ABOVE its level");
+  assert.ok(!/v\.targetPrice|v\.invalidation|v\.direction/.test(c), "the tone's direction and its two levels are not drawn: the ticker has one direction call (R-C18)");
   assert.ok(!/stuck sideways/.test(c), "no lean is not a forecast of sideways");
   assert.ok(!/\{v\.confidence\}\/100/.test(c), "the rescaled 25-70 score is no longer printed as out of 100");
   // The outer band is drawn whole: both bands go to the shared picture as low and high prices by date (shared/rangeByDate.ts).

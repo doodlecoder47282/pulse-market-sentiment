@@ -21,7 +21,7 @@ import { addDays, etClock, etDate, isTradingDay, sessionCloseMs, sessionOpenMs }
 import { sessionsBetween, type Route } from "./modelFractal";
 import { niceScale } from "./modelChartLayout";
 import { fullDate } from "./fullDate";
-import { levelCalcName } from "./levelPlainName";
+import { levelCalcName, levelTightName } from "./levelPlainName";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -458,4 +458,28 @@ export function shortLevelNames(name: string): string[] {
     .replace(/^second pin$/i, "pin 2").replace(/^volatility flip$/i, "vol flip"));
   const least = cap(short.replace(/^(day|week|month) pivot$/i, "pivot").replace(/^(expiry )?max pain$/i, "$1pain"));
   return [name, short, least];
+}
+
+/**
+ * The words beside a pill on the price scale, always within `fits` (owner, December 28, 2026: names ran past the panel's
+ * edge on the 16:9 picture). On one line where it can be: as many whole names as fit with "+n more" for the rest, then the
+ * lead's shorter forms. Else on two (`two`): the lead, and "+n more" under it ("+5" alone read as five points). `one` is what
+ * to draw where there is no height for two: how many levels sit there. `now` puts the names after "Now", for the levels at
+ * the price itself. A name is never cut, and every level is named or counted.
+ */
+export function pillWords(names: readonly string[], fits: (s: string) => boolean, now = false): { one: string; two: [string, string] | null } {
+  const inside = (n: string) => (/^(Day|Week|Month|PIN|EXHAUST|ACCEL|FLIP)\b/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
+  // A name said once: two readings of max pain a few points apart are one name on the pill.
+  const ns = names.map((n, j) => (j || now ? inside(n) : n)).filter((n, j, all) => all.findIndex((q) => q.toLowerCase() === n.toLowerCase()) === j);
+  if (!ns.length) return { one: now ? "Now" : "", two: null };
+  const say = (s: string) => (now ? `Now, ${s}` : s);
+  const rest = ns.length - 1, more = rest ? ` +${rest} more` : "", tight = levelTightName(ns[0]);
+  const forms = [...shortLevelNames(ns[0]).slice(0, 2), now ? inside(tight) : tight];
+  const whole = ns.map((_, j) => ns.length - j).map((k) => `${ns.slice(0, k).join(", ")}${ns.length > k ? ` +${ns.length - k} more` : ""}`);
+  const line = [...whole, ...forms.map((f) => `${f}${more}`)].map(say).find(fits);
+  if (line) return { one: line, two: null };
+  const lead = forms.map(say).find(fits), count = say(`${now ? "on " : ""}${ns.length} level${rest ? "s" : ""}`);
+  // The name does not fit after "Now": it takes the second line whole ("Now +1 more" over "prior-month high").
+  const under = now ? forms.find(fits) : undefined;
+  return { one: count, two: lead && rest ? [lead, more.trim()] : under ? [rest ? `Now${more}` : "Now, at", under] : null };
 }

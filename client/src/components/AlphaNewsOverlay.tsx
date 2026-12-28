@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { headlineTone } from "@shared/tickerOutlookFace";
 import { apiRequest } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -148,14 +149,14 @@ function ProbBar({ bull, base, bear }: { bull: number; base: number; bear: numbe
   return (
     <div className="space-y-1.5">
       <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-        <div className="bg-emerald-500" style={{ width: `${b}%` }} title={`Bull ${bull}%`} />
-        <div className="bg-amber-500" style={{ width: `${m}%` }} title={`Base ${base}%`} />
-        <div className="bg-rose-500" style={{ width: `${r}%` }} title={`Bear ${bear}%`} />
+        <div className="bg-emerald-500" style={{ width: `${b}%` }} title={`Helps ${bull}%`} />
+        <div className="bg-amber-500" style={{ width: `${m}%` }} title={`Little change ${base}%`} />
+        <div className="bg-rose-500" style={{ width: `${r}%` }} title={`Hurts ${bear}%`} />
       </div>
       <div className="flex justify-between text-[11px] tabular-nums text-zinc-400">
-        <span><span className="text-emerald-400">Bull</span> {bull}%</span>
-        <span><span className="text-amber-400">Base</span> {base}%</span>
-        <span><span className="text-rose-400">Bear</span> {bear}%</span>
+        <span><span className="text-emerald-400">Helps</span> {bull}%</span>
+        <span><span className="text-amber-400">Little change</span> {base}%</span>
+        <span><span className="text-rose-400">Hurts</span> {bear}%</span>
       </div>
     </div>
   );
@@ -195,7 +196,8 @@ function WriteUp({ v }: { v: AlphaWriteUp }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <DirIcon dir={v.direction} size={16} />
-            <span className={`text-sm font-bold uppercase tracking-wider ${dirColor(v.direction)}`} data-testid="text-alpha-direction">{v.direction}</span>
+            {/* One headline's own tone, never a second direction call for the ticker (owner review, Dec 20, 2026, R-C18). */}
+            <span className={`text-sm font-bold ${dirColor(v.direction)}`} data-testid="text-alpha-direction">This headline {v.direction === "NEUTRAL" ? "has " : ""}{headlineTone(v.direction)}</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] tabular-nums">
             <span><span className="text-zinc-500" title="The AI write-up's own 0 to 100 score, not a calibrated probability.">Score (AI)</span> <span className="font-semibold text-zinc-200">{v.confidence == null ? "not given" : `${v.confidence}/100`}</span></span>
@@ -223,9 +225,9 @@ function WriteUp({ v }: { v: AlphaWriteUp }) {
         <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Scenarios{weighted ? " · AI weighting, not measured probabilities" : " · the write-up gave no weights"}</div>
         {weighted && <ProbBar bull={v.bull.prob!} base={v.base.prob!} bear={v.bear.prob!} />}
         <div className="mt-2 space-y-1.5 text-[11px] leading-snug">
-          <ScenarioRow name="Bull" s={v.bull} dot="bg-emerald-500" tone="text-emerald-400" />
-          <ScenarioRow name="Base" s={v.base} dot="bg-amber-500" tone="text-amber-400" />
-          <ScenarioRow name="Bear" s={v.bear} dot="bg-rose-500" tone="text-rose-400" />
+          <ScenarioRow name="If it helps" s={v.bull} dot="bg-emerald-500" tone="text-emerald-400" />
+          <ScenarioRow name="Little change" s={v.base} dot="bg-amber-500" tone="text-amber-400" />
+          <ScenarioRow name="If it hurts" s={v.bear} dot="bg-rose-500" tone="text-rose-400" />
         </div>
       </div>
 
@@ -240,7 +242,7 @@ function WriteUp({ v }: { v: AlphaWriteUp }) {
         </div>
       </div>
       <p className="mt-2 text-[11px] leading-snug text-zinc-500" data-testid="text-alpha-basis">
-        Descriptive only. The AI write-up's weights, move and reward to risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice.
+        One headline, not the ticker's direction call. Descriptive only. The AI write-up's weights, move and reward to risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice.
       </p>
     </>
   );

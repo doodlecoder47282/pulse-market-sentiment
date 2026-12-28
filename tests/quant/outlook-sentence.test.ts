@@ -25,7 +25,7 @@ test("the page prints the sentence above the picture; the picture tags each leve
   // Owner's review of 2026-12-20 (R-O2): a price chart with a line out to each named level. The picture is the shared
   // one (client/src/components/RangeChart.tsx), which draws the price and each level's tag as ordinary text.
   const chart = p.slice(p.indexOf('testId="outlook-chart"'), p.indexOf('data-testid="outlook-nearest"'));
-  assert.match(p, /<RangeChart chart=\{range\.wide\} narrow=\{range\.narrow\} px=\{px\} testId="outlook-chart"/);
+  assert.match(p, /<RangeChart chart=\{range\[span\]\.wide\} narrow=\{range\[span\]\.narrow\} px=\{px\} testId="outlook-chart"/);
   assert.ok(!/more here/.test(chart));
   const pic = readFileSync(new URL("../../client/src/components/RangeChart.tsx", import.meta.url), "utf8");
   assert.match(pic, />now \{px\(c\.spot\)\}</, "the picture still carries the price");

@@ -69,7 +69,7 @@ export const LEVEL_NAME_CHOICES: Readonly<LevelNameChoices> = { sideCounts: "wal
 const pick = <K extends string>(key: K, words: Readonly<Record<K, string>>): string => words[key];
 
 export type LevelSetId = "session" | "week" | "month45" | "expiryMap" | "exposureMap" | "offExchange"
-  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "columns" | "days30";
+  | "viewMonth" | "viewQuarter" | "viewOwn" | "horizon" | "pickedExpiry" | "columns" | "days30";
 
 export interface LevelSetWords {
   /** The chip's first words: "Session set". */
@@ -92,6 +92,7 @@ export const LEVEL_SETS: Readonly<Record<LevelSetId, LevelSetWords>> = {
   days30: { label: "30-day set", rule: "every expiry within 30 days, added together", recalc: "Worked out again on every read of the chain. Trading volume is added to open interest when open interest is thin; the card says so." },
   columns: { label: "Column sets", rule: "the expiries in each column's own heading", recalc: "Worked out again on every read of the chain." },
   horizon: { label: "Picked-horizon set", rule: "every expiry inside the horizon picked on the card", recalc: "Read again when the card is opened or another horizon is picked." },
+  pickedExpiry: { label: "Picked-expiry set", rule: "the one expiry picked on the card", recalc: "Read again when another expiry is picked, and every 5 minutes while the card is open." },
   offExchange: { label: "Off-exchange sample", rule: "sampled off-exchange trades, last 30 days", recalc: "Added to whenever the desk reads a quote; the three largest price levels are counted again on every read." },
 };
 
@@ -162,6 +163,28 @@ export const levelCalcWord = (calc: LevelCalcId): string => (calc.startsWith("ba
 /** On a chart line or a poster row: "CALL WALL". */
 export const levelCalcTag = (calc: LevelCalcId): string => levelCalcName(calc).toUpperCase();
 export const levelSetLabel = (set: LevelSetId): string => LEVEL_SETS[set].label;
+
+/**
+ * The tightest form of a name, for a pill on the 16:9 share picture that the name does not fit whole (owner, December 28,
+ * 2026: "Now, turning point +1 more" and "Unusual-volume area" ran past the panel). Each still says which level it is, no
+ * two are the same, and a name not listed is short enough as it stands. The whole name stays wherever it fits.
+ */
+export const LEVEL_TIGHT: Readonly<Partial<Record<LevelCalcId, string>>> = {
+  "net-zero": "Turn point", "map-calming-above": "Calm above", "max-pain-expiry": "Expiry pain",
+  "stacked-readings": "Stacked", "strongest-calming": "Calm peak", "strongest-swing": "Swing peak",
+  "band-exhaust": pick(LEVEL_NAME_CHOICES.bands, { short: "EXHAUST", plain: "Slow band" }), "off-exchange": "Off-exch.", "running-total-flip": "Total flip",
+  "model-strongest-pin": "Pin 1", "model-second-pin": "Pin 2", "model-above-ceiling": "2nd above", "model-below-floor": "2nd below",
+  "model-fast-move": "Fast zone", "model-shelf-below": "Shelf", "model-volatility-flip": "Vol flip", "model-top-above": "Top above",
+  "model-far-above": "Far above", "model-far-below": "Far below", "model-time-decay-flip": "Decay flip", "model-decay-pull": "Decay zone",
+};
+/** The same for the chart's other levels, by the name they carry (shared/fractalLevels.ts, shared/modelLevelWords.ts). */
+const CHART_TIGHT: Readonly<Record<string, string>> = {
+  "unusual-volume area": "Volume area", "prior-month high": "Prior-mo high", "prior-month low": "Prior-mo low", "prior-week high": "Prior-wk high", "prior-week low": "Prior-wk low",
+  "20-session high": "20-day high", "20-session low": "20-day low", "stretch 1 up": "Stretch 1 ↑", "stretch 2 up": "Stretch 2 ↑", "stretch 1 down": "Stretch 1 ↓", "stretch 2 down": "Stretch 2 ↓", "hold line": "Hold",
+};
+const TIGHT = new Map<string, string>([...Object.entries(CHART_TIGHT), ...(Object.entries(LEVEL_TIGHT) as Array<[LevelCalcId, string]>).map(([c, t]): [string, string] => [LEVEL_CALCS[c].name.toLowerCase(), t])]);
+/** The tightest form of a level's name (an expiry's date left off); the name itself when it has none. */
+export const levelTightName = (name: string): string => { const bare = name.replace(/ [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/, ""); return TIGHT.get(bare.toLowerCase()) ?? bare; };
 
 // ── The other name for each level (owner review, December 20, 2026, R-S3 and owner decision R-D1) ─────────────────
 // The same table, its second half: the desk's plain name beside what the trade calls the level, for every tab. "Use

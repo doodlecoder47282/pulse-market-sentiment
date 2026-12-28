@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { demoChain } from "../../server/demoMarket";
 import { etWallToEpochMs, sessionCloseMs } from "../../server/exchangeCalendar";
 import { gexByStrikeFromChain } from "../../server/gammaProfile";
-import { horizonFromChain } from "../../server/levelHorizonMath";
-import { horizonBasis, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES } from "../../shared/levelHorizons";
+import { expiryFromChain, horizonFromChain, pickableExpiries } from "../../server/levelHorizonMath";
+import { thinNote, THIN_OPEN_INTEREST, horizonBasis, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES } from "../../shared/levelHorizons";
 import { wordCount } from "../../shared/aiContext";
 import { hasBannedWord } from "../../shared/activeFlow";
 
@@ -70,4 +70,61 @@ test("after the close on expiry day that expiry is gone from every set: 4 PM, an
   assert.equal(far.reason, "no expiry with time left within 7 days");
   const at = sessionCloseMs("2026-12-17")!;
   assert.equal(horizonFromChain(mk(["2026-12-24:7"], 0), "week", at).reason, "no contract in this set carries open interest");
+});
+
+test("one expiry the reader picks counts only its own contracts, by the same calculation, and sits in the level book under its own chip (R-C23)", async () => {
+  const { pickedExpirySet, levelSetChip } = await import("../../shared/levelBook");
+  const c = chain("2026-11-27"), dates = pickableExpiries(c, NOW);
+  assert.ok(dates.length > 3 && dates.join() === [...dates].sort().join() && new Set(dates).size === dates.length);
+  for (const d of dates) {
+    const one = expiryFromChain(c, d, NOW);
+    assert.equal(one.state, "ok", `${d}: ${one.reason}`);
+    assert.deepEqual([one.key, one.expiries, one.firstExpiry, one.lastExpiry], ["expiry", 1, d, d]);
+    // The same as the one calculation over a chain that holds that date alone.
+    const only = (m: any) => Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith(`${d}:`)));
+    const g = gexByStrikeFromChain({ ...c, callExpDateMap: only(c.callExpDateMap), putExpDateMap: only(c.putExpDateMap) }, NOW, 60);
+    assert.deepEqual([one.ceiling, one.floor, one.turningPoint], [g.callWall, g.putWall, g.zeroGamma], d);
+    const b = horizonBasis(one);
+    assert.match(b, /^This expiry only, [A-Z][a-z]{2} \d{1,2}, 2026 \(n=[\d,]+ contracts\)\.$/); assert.ok(wordCount(b) <= 20 && !hasBannedWord(b), b);
+    const set = pickedExpirySet({ symbol: "NVDA", expiry: d, levels: one, spot: c.underlying.last, readAtMs: NOW, nowMs: NOW });
+    assert.deepEqual([set.set, set.expiry, set.state], ["pickedExpiry", d, "ok"]);
+    assert.ok(set.levels.every((l) => ["Call wall", "Turning point", "Put wall"].includes(l.name)), "the table's names, never floor or ceiling");
+    assert.match(levelSetChip(set.set, set.takenAtMs, set.state), /^Picked-expiry set · \d{1,2}:\d{2} [AP]M ET, Oct 13, 2026$/);
+  }
+  assert.equal(expiryFromChain(c, dates[0], NOW).ceiling, horizonFromChain(c, "day", NOW).ceiling, "the nearest date is the same-day set");
+  const missing = expiryFromChain(c, "2026-12-25", NOW);
+  assert.deepEqual([missing.state, missing.ceiling], ["not_read", null]);
+  const no = pickedExpirySet({ symbol: "NVDA", expiry: "2026-12-25", levels: missing, spot: 1, readAtMs: NOW, nowMs: NOW });
+  assert.deepEqual([no.state, no.levels.length], ["not_read", 0]); assert.match(no.reason!, /Dec 25, 2026/);
+});
+
+test("an expiry with few open contracts says its levels are weak; an older server that sends no count says nothing", () => {
+  const h = { state: "ok" as const, openInterest: THIN_OPEN_INTEREST - 1 };
+  assert.match(thinNote(h)!, /^Few open contracts \(1,999\): read these as weak\.$/);
+  assert.equal(thinNote({ ...h, openInterest: THIN_OPEN_INTEREST }), null);
+  assert.equal(thinNote({ state: "ok" }), null);
+  assert.equal(thinNote({ state: "not_read", openInterest: 0 }), null);
+});
+
+test("a picked expiry's turning point does not move between two closed-hours requests on one chain, nor within the session", () => {
+  // One chain, received at 3:59 PM; asked for in the evening and again in the night.
+  const got = etWallToEpochMs("2026-10-13", 15 * 60 + 59), eve = etWallToEpochMs("2026-10-13", 17 * 60), night = etWallToEpochMs("2026-10-14", 3 * 60);
+  const c = { ...chain("2026-11-27"), receivedAtMs: got }, raw = (d: string, at: number) => {
+    const only = (m: any) => Object.fromEntries(Object.entries(m).filter(([k]) => k.startsWith(`${d}:`)));
+    return gexByStrikeFromChain({ ...c, callExpDateMap: only(c.callExpDateMap), putExpDateMap: only(c.putExpDateMap) }, at, 60).zeroGamma;
+  };
+  const dates = pickableExpiries(c, eve); assert.deepEqual(pickableExpiries(c, night), dates);
+  let moved = 0, turning = 0;
+  for (const d of dates) {
+    const a = expiryFromChain(c, d, eve), b = expiryFromChain(c, d, night);
+    assert.deepEqual([b.turningPoint, b.ceiling, b.floor, b.contracts], [a.turningPoint, a.ceiling, a.floor, a.contracts], d);
+    if (a.turningPoint != null) turning++;
+    if (raw(d, eve) !== raw(d, night)) moved++;
+  }
+  assert.ok(turning > 0, "the sample has a turning point to hold still");
+  assert.ok(moved > 0, "priced at the time of asking, the same chain would have given two numbers");
+  for (const k of ["day", "week", "month"] as const) assert.equal(horizonFromChain(c, k, eve).turningPoint, horizonFromChain(c, k, night).turningPoint, k);
+  // In the session one chain gives one number however long it is held; the next chain has its own time.
+  const live = { ...c, receivedAtMs: etWallToEpochMs("2026-10-13", 11 * 60) }, d = pickableExpiries(live, live.receivedAtMs)[0];
+  assert.equal(expiryFromChain(live, d, live.receivedAtMs + 60_000).turningPoint, expiryFromChain(live, d, live.receivedAtMs + 14 * 60_000).turningPoint);
 });
