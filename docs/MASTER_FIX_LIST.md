@@ -27,6 +27,7 @@ Nothing from the two lists. Small things the reviews found, none of them wrong n
 - **Signals, last hour:** the Today card has 61 words against 60.
 - **Hand-set rules, stated as such:** the market-state label on every tab and the Trade Desk regime score have not been tested on markets with no regime.
 - **Unused file:** `DailyPlaybookChart.tsx` is on no tab; only tests read it.
+- **Models on a phone:** turning the phone sideways draws the side cards again (opened Details come back). "One card" pictures: check on the owner's iPhone that cards in a closed fold appear in the menu. "Path to the close" is still four stacked cards.
 
 ## 2. Needs live data
 
