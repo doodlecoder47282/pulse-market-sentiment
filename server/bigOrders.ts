@@ -8,6 +8,7 @@
 // row per contract per read, so a restart keeps the day and the next session can add the open interest. The whale rule
 // (server/flowAlertEngine.ts) and its alerts are not touched. Read-only: no message, no order.
 
+import { printSide } from "../shared/printSide";
 import type { Express, Request } from "express";
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
@@ -81,6 +82,7 @@ function load(d: string): void {
     const prevRows: BigOrder[] = [];
     for (const r of rows) {
       const o = JSON.parse(r.body) as BigOrder;
+      o.side = printSide({ bid: o.bid, ask: o.ask, last: o.price }); // from the kept quote: rows kept before Dec 27, 2026 carry the old side rule
       o.bucket = bucketOf(o.dte); // rows kept before the ranges changed (Dec 20, 2026) carry the old bucket names
       if (r.day === d) {
         flags.push(o);
