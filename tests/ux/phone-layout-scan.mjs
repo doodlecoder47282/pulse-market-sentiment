@@ -5929,7 +5929,7 @@ const W10_KINDS = ["trend", "levels", "range", "expiries", "events", "strip", "p
 const W10_VIEWS = { daily: "today", monthly: "month", quarterly: "quarter" };
 const W10_FRAMED = Object.values(W10_VIEWS).flatMap((k) => W10_KINDS.filter((x) => x !== "periods").map((x) => `models-${k}-${x}`));
 const W10_BENEATH = Object.values(W10_VIEWS).map((k) => `models-${k}-periods`);
-const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"];
 // The order the page shows the cards in for a view: that view's framed cards are drawn inside the model view (its side
 // column and the strip under the chart), so they come straight after it; the rest follow in the defaults' order.
 function w5Order(view) {
@@ -5951,6 +5951,8 @@ const W5_ANCHORS = [
   // New with the horizon boards (Part W10): the 0DTE path card under the model on the Today view. Drawn on head only.
   ["periods", '[data-testid="models-today-periods"]', false, "head-only"],
   ["score", '[data-testid="models-plan-scorecard"]', false],
+  // New with the weekly record (R-X4): drawn on head only.
+  ["weekly", '[data-testid="models-weekly-record"]', false, "head-only"],
   ["engine", '[data-testid="models-engine"]', false],
   ["record", '[data-testid="quick-details-models-record"]', true],
   ["longer", '[data-testid="quick-details-models-longer"]', true],

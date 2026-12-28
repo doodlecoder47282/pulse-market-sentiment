@@ -1641,7 +1641,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/priced-paths", async (_req, res) => {
     try {
       const { buildPricedPaths } = await import("./pricedPaths");
-      res.json(await buildPricedPaths());
+      const paths = await buildPricedPaths();
+      res.json(paths);
+      // The morning's first current read is kept for the weekly record (server/weeklyRecord.ts); it asks for nothing more.
+      void import("./weeklyRecord").then((m) => m.recordPaths(paths)).catch(() => { /* never into the read */ });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to read the priced paths" });
@@ -4210,6 +4213,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
+    }
+  });
+  // WEEKLY RECORD (server/weeklyRecord.ts): what each tab's saved levels and ranges did, week by week, and whether a
+  // trained forecast may show. Reads the records above; counts first, a percentage only past one gate.
+  app.get("/api/weekly-record", async (_req, res) => {
+    try {
+      const { getWeeklyRecord } = await import("./weeklyRecord");
+      res.json(await getWeeklyRecord());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "weekly_record_failed", message: e?.message ?? String(e) });
     }
   });
   // SCOREBOARD (server/scoreboard.ts): every graded record the desk keeps, side by side, counts only.
