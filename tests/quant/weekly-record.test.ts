@@ -156,7 +156,7 @@ test("a saved level is named by where it was read: the shared map's ceiling, the
 /** Each record's own CREATE TABLE statements, read out of its source, so a changed column fails here. */
 function recordDb(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
-  for (const f of ["odteMapLedger", "protocolReplay", "intoCloseRecord", "outlookWindowRecord", "tickerPlayRecord", "volumeAreaRecord", "gamePlanStore", "projectionRecordStore", "physicsEngine", "mocPlayRecord"]) {
+  for (const f of ["odteMapLedger", "protocolReplay", "intoCloseRecord", "outlookWindowRecord", "tickerPlayRecord", "volumeAreaRecord", "gamePlanStore", "projectionRecordStore", "physicsEngine", "mocPlayRecord", "morningReads"]) {
     for (const m of read(`server/${f}.ts`).matchAll(/CREATE TABLE IF NOT EXISTS [\s\S]*?\n\s*\);/g)) db.exec(m[0]);
   }
   for (const c of ["expiry", "why"]) try { db.exec(`ALTER TABLE outlook_week_levels ADD COLUMN ${c} TEXT`); } catch { /* there */ }
@@ -213,7 +213,7 @@ test("the reader maps every record's own grade, and calls nothing that writes", 
   assert.deepEqual(cut.unread, [{ source: "Play cards", why: "its table has not been made yet" }]);
   assert.equal(cut.rows.length, rows.length - 2);
   assert.doesNotMatch(read("server/weeklyRecordRows.ts"), /\b(INSERT|UPDATE|DELETE|CREATE)\b/);
-  assert.equal(SOURCES.length, 10);
+  assert.equal(SOURCES.length, 11);
 });
 
 test("a saved game plan's levels are named by the plan's own source; one saved without a source names no calculation", async () => {
@@ -331,8 +331,8 @@ test("the layout scan allows this card's own height and nothing wider", () => {
 });
 
 test("what is not recorded is said, each with why; no timer, no copied grading, off in the sample edition", () => {
-  assert.deepEqual(RECORD_TABS, ["Signals", "Outlook", "Chart", "Models", "Trade Desk"]);
-  for (const w of ["Heatseeker", "Regime", "Trade Desk level board", "Models VIX paths", "Edge Lab", "Crypto"]) assert.ok(NOT_RECORDED.some((n) => n.where === w && n.why.length > 20), w);
+  assert.deepEqual(RECORD_TABS, ["Signals", "Outlook", "Chart", "Models", "Heatseeker", "Trade Desk", "Regime"]);
+  for (const w of ["Heatseeker after the morning", "Regime calls", "Trade Desk level board", "Models VIX paths", "Edge Lab", "Crypto"]) assert.ok(NOT_RECORDED.some((n) => n.where === w && n.why.length > 20), w);
   const srv = read("server/weeklyRecord.ts");
   assert.doesNotMatch(srv + read("server/modelsRecord.ts"), /setInterval|setTimeout/);
   assert.match(srv, /peek=1/);

@@ -10,7 +10,7 @@
 // the full level list, the expiry table, each window's lines and every note) is in the card's one closed Details,
 // word for word, and in the tab's "Copy for AI" text (CardDetails, AiContext; compact forms in shared/outlookCompact.ts).
 //
-// Customize (HMDI-3, docs/HMDI_FRAMEWORK.md section 4): the five cards are registered panels (outlook/OutlookCards.tsx,
+// Customize (HMDI-3, docs/HMDI_FRAMEWORK.md section 4): the cards are registered panels (outlook/OutlookCards.tsx,
 // the one registry) in the tab's WidgetStack, in the order the tab always drew them, with the levels and expiries
 // cards side by side from 1024 px as before. Every number is computed once (outlook/outlookData.tsx).
 import { useMemo } from "react";
@@ -24,6 +24,7 @@ import { OUTLOOK_CARDS } from "@/components/outlook/OutlookCards";
 const OUTLOOK_AI_EXPECTED = [
   { id: "outlook-header", title: "Outlook header", why: "not drawn on this screen yet" },
   { id: "outlook-chart", title: "Price and time", why: "not drawn on this screen yet" },
+  { id: "outlook-stretch", title: "Stretch check", why: "not drawn on this screen yet" },
   { id: "outlook-levels", title: "Every mapped level, highest first", why: "not drawn on this screen yet" },
   { id: "outlook-expiries", title: "Option expiries ahead", why: "not drawn on this screen yet" },
   { id: "outlook-windows", title: "Windows ahead", why: "not drawn on this screen yet (no window with an event or an expiry, and the event calendar not settled)" },

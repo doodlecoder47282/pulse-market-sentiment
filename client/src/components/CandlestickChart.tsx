@@ -39,7 +39,11 @@ type Props = {
   showVolume?: boolean;
   showGamma?: boolean;
   symbol: string;
+  /** Named levels from the level book, in this chart's own prices (shared/bookLines.ts): the S&P 500's Session set. */
+  bookLines?: ReadonlyArray<{ price: number; title: string; color: string }>;
 };
+
+const NO_LINES: NonNullable<Props["bookLines"]> = [];
 
 // Extra right padding gives the price scale its own column, tick labels no longer
 // collide with the candles or the gamma-wall badges.
@@ -54,6 +58,7 @@ export function CandlestickChart({
   showVolume = true,
   showGamma = true,
   symbol,
+  bookLines = NO_LINES,
 }: Props) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const width = 1200; // viewBox width; SVG scales responsively
@@ -82,6 +87,7 @@ export function CandlestickChart({
         if (lv > hi) hi = lv;
       }
     }
+    for (const l of bookLines) { lo = Math.min(lo, l.price); hi = Math.max(hi, l.price); }
     const pad = (hi - lo) * 0.06 || hi * 0.02;
     const step = chartWidth / candles.length;
     return {
@@ -90,7 +96,7 @@ export function CandlestickChart({
       xStep: step,
       candleW: Math.max(2, Math.min(14, step * 0.75)),
     };
-  }, [candles, gamma, gammaApplies, chartWidth]);
+  }, [candles, gamma, gammaApplies, chartWidth, bookLines]);
 
   if (!candles.length) {
     return (
@@ -176,6 +182,7 @@ export function CandlestickChart({
       data-testid="candlestick-chart"
       data-chart-engine="svg"
       data-gamma-callwall={gammaApplies && gamma && gamma.callWall != null ? String(gamma.callWall) : ""}
+      data-book-levels={bookLines.map((l) => l.price).join(",")}
       data-last-close={candles.length ? String(candles[candles.length - 1].c) : ""}
     >
       <svg
@@ -398,6 +405,14 @@ export function CandlestickChart({
             )}
           </g>
         )}
+
+        {/* The level book's lines, each with its own name and price. */}
+        {bookLines.map((l) => (
+          <g key={l.price} data-testid="chart-book-line">
+            <line x1={chartLeft} x2={chartRight} y1={priceToY(l.price)} y2={priceToY(l.price)} stroke={l.color} strokeWidth={1.5} strokeDasharray="6 4" opacity={0.85} />
+            <text x={chartLeft + 6} y={priceToY(l.price) - 3} fontSize={10} fill={l.color} fontFamily="var(--font-mono)">{l.title}</text>
+          </g>
+        ))}
 
         {/* Candles */}
         {candles.map((c, i) => {

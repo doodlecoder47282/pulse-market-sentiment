@@ -16,7 +16,6 @@ import DataStateChip from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useChartData, type Interval, type Timeframe } from "@/components/useChartData";
 import { DEFAULT_PRICE_VIEW, PRICE_VIEWS, checkPanelView, type PanelView } from "@shared/workspacePanels";
-import { INDEX_NOT_WIRED_REASON } from "@shared/chartLevels";
 import { chartPriceNote } from "@shared/chartPriceNote";
 import { WHALE_MARKER_DELAY } from "@shared/chartOverlays";
 import { fullStamp } from "../stamp";
@@ -125,7 +124,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   const lastBar = candles[candles.length - 1]?.t ?? null;
   const readMs = ohlc?.dataAsOfMs ?? (ohlc?.asOf ? ohlc.asOf * (ohlc.asOf < 1e12 ? 1000 : 1) : null);
   const state = ohlcQuery.isError ? "unavailable" : !ohlc ? "loading" : ohlc.dataState === "unavailable" ? "unavailable" : candles.length === 0 ? "no_data" : ohlc.stale ? "stale" : "ok";
-  const levelsNote = gamma && !gammaSupported ? (gamma.reason ?? (/SPX/.test(symbol) ? INDEX_NOT_WIRED_REASON : `levels were computed for ${gamma.symbol}, not ${symbol}`)) : null;
+  const levelsNote = gamma && !gammaSupported ? (gamma.reason ?? `levels were computed for ${gamma.symbol}, not ${symbol}`) : null;
   const lines = useMemo(() => [
     `${CANDLE_WORDS[view.interval][0].toUpperCase()}${CANDLE_WORDS[view.interval].slice(1)} candles for ${symbol}, ${WINDOW_WORDS[view.tf]}, from Schwab price history${readMs ? `, read ${fullStamp(readMs)}` : ""}.`,
     "Window and candle size: 1D or 5D in 5, 15, 30 or 60-minute candles, or 1M in daily candles (Schwab's intraday bars do not reach back a month). The pick is kept on this panel.",

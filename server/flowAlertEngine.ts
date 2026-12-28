@@ -369,13 +369,13 @@ export function isWhale(c: SchwabFlowContract, s: FlowSummary | null = null): { 
   const ratioOk = c.volOiRatio >= cfg.volOiRatio;
   const newStrikeOk = c.isNewStrike && c.openInterest === 0;
   if (!ratioOk && !newStrikeOk) {
-    return { whale: false, reason: `vol/OI=${c.volOiRatio.toFixed(1)}x < ${cfg.volOiRatio}x and not new strike` };
+    return { whale: false, reason: `volume ${c.volOiRatio.toFixed(1)}x open interest < ${cfg.volOiRatio}x and not new strike` };
   }
   // Build why-fired reason
   const reasonParts: string[] = [];
   reasonParts.push(`$${(g.premium / 1_000_000).toFixed(2)}M premium (${g.premiumBasis === "observed-prices" ? "at observed prices" : "volume x mid, first scan"})`);
   if (newStrikeOk) reasonParts.push(`NEW STRIKE (OI=0)`);
-  else reasonParts.push(`vol/OI ${c.volOiRatio.toFixed(1)}x`);
+  else reasonParts.push(`volume ${c.volOiRatio.toFixed(1)}x open interest`);
   reasonParts.push(g.sideBasis === "attributed-prints" ? `ask side: ${g.sideDetail}` : `${c.tag} last print`);
   reasonParts.push(`${c.dte}DTE`);
   if ((c.delta ?? 0) !== 0) reasonParts.push(`Δ ${c.delta.toFixed(2)}`);

@@ -25,7 +25,7 @@ export function useNow(ms: number): number {
   return now;
 }
 
-export interface TickerLeanReply { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }
+export interface TickerLeanReply { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string; counts?: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }
 
 /** The call and when it was read. `symbol` is the ticker as shared/tickerFlow.ts tickerSpelling writes it. */
 export function useTickerLean(symbol: string, now: number) {

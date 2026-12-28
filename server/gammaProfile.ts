@@ -492,12 +492,10 @@ export type FlipWeight = "open_interest" | "oi_plus_quarter_volume" | "volume";
  *   - Signals snapshot / gamma curve / thermal / killbox: every expiry inside
  *     the chain request (0-45 or 0-60 DTE), aggregate dealer positioning.
  * Weights: open interest is the standard (SqueezeMetrics, Perfiliev).
- * Killbox / thermal / 0DTE forward default to OI + 0.25 x today's volume
- * because 0DTE open interest is last night's count and misses positions
- * opened today; volume does not say whether a trade opened or closed, so the
- * 0.25 is a heuristic down-weight, not an estimate. The two flips therefore
- * answer different questions and can sit at different levels on the same
- * chain; the label says which one the trader is looking at.
+ * Every tab counts open interest alone (master list X15). OI + 0.25 x the
+ * day's volume is a named second reading beside the option map and the
+ * Killbox; volume does not say whether a trade opened or closed, so the
+ * 0.25 is a heuristic down-weight, not an estimate.
  */
 export interface FlipInputs {
   weight: FlipWeight;

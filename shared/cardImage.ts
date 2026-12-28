@@ -24,7 +24,7 @@ const SCHWAB_CAL = "Schwab data and economic calendars";
 /** The cards whose every figure is Schwab's (prices, chains, the desk's own records built from them). */
 export const CARD_IMAGE_SCHWAB_ONLY: readonly string[] = [
   "whale-flow", "tracked-signals", "pc-flow", "mag7", "canary", "thermal-heatmap", "order-flow", "regime-panel", "depth-skew-flow", "odte-tracker", "ml-accuracy",
-  "outlook-header", "outlook-levels", "outlook-expiries", "chart-market",
+  "outlook-header", "outlook-stretch", "outlook-levels", "outlook-expiries", "chart-market",
   // The ticker box: /api/scan (server/tickerScan.ts: Schwab's instrument, quote, daily bars and option chain).
   "ticker-scan",
   "models-lead", "models-opening", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit",

@@ -300,7 +300,7 @@ export function buildModels(models: any, symbol: string): { daily: BriefingModel
       priceLow: safe(h.priceRange?.[0]),
       priceHigh: safe(h.priceRange?.[1]),
       bias: h.bias ?? null,
-      confidence: safe(h.confidence),
+      confidence: null, // the model names no confidence; the old field held a size word, never a number
     };
   };
   return { daily: horizon(models?.horizons?.daily), weekly: horizon(models?.horizons?.weekly) };

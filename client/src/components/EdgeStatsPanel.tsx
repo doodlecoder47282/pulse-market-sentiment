@@ -159,7 +159,7 @@ function HitMatrix({ w }: { w: WhaleEdge }) {
     { title: "By Symbol", rows: w.bySymbol.map(s => ({ label: s.symbol, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
     { title: "By Type", rows: w.byType.map(s => ({ label: s.type, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
     { title: "By Premium", rows: w.byPremiumTier.map(s => ({ label: s.tier, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
-    { title: "By Vol/OI", rows: w.byVolOiTier.map(s => ({ label: s.tier, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
+    { title: "By volume to open interest", rows: w.byVolOiTier.map(s => ({ label: s.tier, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
     { title: "By Delta", rows: w.byDeltaTier.map(s => ({ label: s.tier, n: s.n, rate: s.hit30Rate, ret: s.avgPctReturn })) },
   ];
   return (

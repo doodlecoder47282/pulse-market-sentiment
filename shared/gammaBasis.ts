@@ -9,8 +9,7 @@
 //              carries the figures posted on D, which count positions as of
 //              the close of the trading day before D. On a weekend or holiday
 //              the chain still carries the last posting (oiHold.postedSession).
-//   weighting  what each tab multiplies gamma by. The tabs differ on purpose
-//              (gammaProfile.ts, FlipInputs); this only says which is which.
+//   weighting  what gamma is multiplied by: open interest on every tab.
 //
 // Pure: imports only the exchange calendar, so the client and the tests can
 // use it. Nothing here changes a number.
@@ -144,66 +143,27 @@ export function oiStampText(basis: Pick<OiBasis, "sessionDate" | "postingPending
 }
 
 // ─── Weighting ────────────────────────────────────────────────────────────
-// The constants the code itself multiplies and compares with
-// (server/odteForward.ts, the /api/killbox/forward route in server/routes.ts).
+// Every tab counts open interest alone (owner, 2026-11-25; master list X15). The option map's named second reading
+// adds a share of the day's volume (server/odteForward.ts), and so does the Killbox's (server/killboxRead.ts); neither
+// is ever a tab's own level.
 
-/** Share of today's volume added to open interest in the hybrid weight. */
+/** Share of today's volume added to open interest in the named with-volume reading. */
 export const HYBRID_VOLUME_WEIGHT = 0.25;
-/** Killbox: hybrid weight when chain volume exceeds this multiple of chain open interest. */
-export const KILLBOX_HYBRID_VOLUME_TO_OI = 5;
-/** Killbox: volume alone when chain open interest is under this many contracts ... */
-export const KILLBOX_VOLUME_ONLY_MAX_OI = 1000;
-/** ... and chain volume is over this many. */
-export const KILLBOX_VOLUME_ONLY_MIN_VOLUME = 1000;
 
-export type KillboxWeightMode = "oi" | "volume" | "hybrid";
-
-/** The Killbox rule, unchanged: which weight a chain's totals select. */
-export function killboxWeightMode(totalOI: number, totalVolume: number): KillboxWeightMode {
-  const useVolume = totalOI < KILLBOX_VOLUME_ONLY_MAX_OI && totalVolume > KILLBOX_VOLUME_ONLY_MIN_VOLUME;
-  return useVolume ? "volume" : (totalOI > 0 && totalVolume > totalOI * KILLBOX_HYBRID_VOLUME_TO_OI ? "hybrid" : "oi");
-}
-
-export type GammaWeightingKind = "oi" | "oi_plus_quarter_volume" | "killbox_adaptive";
+export type GammaWeightingKind = "oi" | "oi_plus_quarter_volume";
 
 export interface GammaWeighting {
   kind: GammaWeightingKind;
   /** One line for the screen. */
   label: string;
-  /** Killbox only: the full switching rule, one short line. */
-  detail?: string;
-  /** Killbox only: the weight this response actually used. */
-  active?: KillboxWeightMode;
 }
-
-const n = (x: number) => x.toLocaleString("en-US");
 
 export const GAMMA_WEIGHTING_LABELS: Readonly<Record<GammaWeightingKind, string>> = Object.freeze({
   oi: "weight: open interest",
   oi_plus_quarter_volume: `weight: open interest + ${HYBRID_VOLUME_WEIGHT} x today's volume`,
-  killbox_adaptive: "weight: open interest, volume or both",
 });
 
-/** The Killbox rule in one short line, from the constants. */
-export const KILLBOX_WEIGHTING_RULE =
-  `rule: OI + ${HYBRID_VOLUME_WEIGHT} x volume when volume exceeds ${KILLBOX_HYBRID_VOLUME_TO_OI} x OI; ` +
-  `volume alone when OI is under ${n(KILLBOX_VOLUME_ONLY_MAX_OI)} and volume over ${n(KILLBOX_VOLUME_ONLY_MIN_VOLUME)}; otherwise OI`;
-
-/** Visible reminder that the tabs differ on purpose. */
-export const WEIGHTING_DIFFERS_TEXT = "differs by tab";
-
-const ACTIVE_LABEL: Record<KillboxWeightMode, string> = {
-  oi: "open interest",
-  volume: "volume alone",
-  hybrid: `open interest + ${HYBRID_VOLUME_WEIGHT} x volume`,
-};
-
-export function gammaWeighting(kind: GammaWeightingKind, active?: KillboxWeightMode): GammaWeighting {
-  if (kind === "killbox_adaptive") {
-    return active
-      ? { kind, label: `weight this read: ${ACTIVE_LABEL[active]}`, detail: KILLBOX_WEIGHTING_RULE, active }
-      : { kind, label: GAMMA_WEIGHTING_LABELS[kind], detail: KILLBOX_WEIGHTING_RULE };
-  }
+export function gammaWeighting(kind: GammaWeightingKind): GammaWeighting {
   return { kind, label: GAMMA_WEIGHTING_LABELS[kind] };
 }
 

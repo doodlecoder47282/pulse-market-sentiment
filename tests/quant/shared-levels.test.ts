@@ -36,8 +36,9 @@ test("the view picks the expiry the top card uses", async () => {
 test("Models: daily reads Today, weekly reads This week, monthly keeps its own; the screen says which", () => {
   const m = read("server/models.ts");
   assert.match(m, /const sharedView = symbol === "\^GSPC" \? \(horizon === "daily" \? "today" : horizon === "weekly" \? "week" : null\) : null;/);
-  // The SPX view is built from the SPY chain: a condition on chainSymbol "SPX" would never be true in production.
-  assert.match(m, /symbol: primarySymbol,[\s\S]{0,700}chainSymbol: "SPY",/);
+  // Month and 3 Months count S&P 500 options; Today and Week read the shared map whichever chain feeds their own count.
+  assert.match(m, /chainSymbol: input\.countOnSpy \? "SPY" : viewChain\(primarySymbol, h\),/);
+  assert.match(m, /return symbol === "\^GSPC" && \(horizon === "monthly" \|\| horizon === "quarterly"\) \? "SPX" : "SPY";/);
   assert.doesNotMatch(m, /const sharedView = [^\n]*chainSymbol/);
   assert.match(m, /if \(shared\?\.turningPoint != null\) scaledProfile\.zeroGammaSpot = shared\.turningPoint/);
   assert.match(m, /const ownWalls = ownWallPick\(band, spot\);\s+const callWall = wallBucket\(band, ownWalls\.call, shared\?\.ceiling\);/);

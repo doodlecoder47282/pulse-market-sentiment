@@ -94,6 +94,12 @@ interface RegimeInputs {
   vannaM: number;             // signed $M (positive = IV↓ pulls spot up)
   vannaBias: "positive" | "negative";
   charmZero: number | null;   // primary charm-zero spot
+  /**
+   * Whether the two dollar cut-offs apply ($1B of gamma, $100M of vanna). Both were set by hand on SPY's dollars, and the
+   * graded record of the 0DTE and Week views was built with them, so they stay there. The Month and 3 Months views, whose
+   * dollars are another chain's, go by the sign and the VIX alone.
+   */
+  spyCutoffs: boolean;
 }
 
 function classifyRegime(inp: RegimeInputs): { regime: MMRegime; note: string } {
@@ -114,15 +120,15 @@ function classifyRegime(inp: RegimeInputs): { regime: MMRegime; note: string } {
   }
 
   // VANNA_DRIVEN if VIX moved >1pt DoD and vanna exposure is material
-  if (inp.vixDelta != null && Math.abs(inp.vixDelta) >= 1.0 && Math.abs(inp.vannaM) > 100) {
+  if (inp.vixDelta != null && Math.abs(inp.vixDelta) >= 1.0 && (inp.spyCutoffs ? Math.abs(inp.vannaM) > 100 : inp.vannaM !== 0)) {
     return {
       regime: "VANNA_DRIVEN",
       note: `VIX ${inp.vixDelta > 0 ? "+" : ""}${inp.vixDelta.toFixed(2)} DoD · vanna ${inp.vannaM > 0 ? "+" : ""}${(inp.vannaM/1000).toFixed(1)}B — IV-flow is steering spot`,
     };
   }
 
-  // NEUTRAL if gamma is thin (< 1B) — dealers aren't anchored either way
-  if (gexB < 1.0) {
+  // NEUTRAL if gamma is thin (< 1B of SPY dollars): the 0DTE and Week views only.
+  if (inp.spyCutoffs && gexB < 1.0) {
     return {
       regime: "NEUTRAL",
       note: `Low GEX (${gexB.toFixed(2)}B) — dealers transitioning, hedge reactively`,
@@ -420,6 +426,7 @@ export function buildMMMatrix(horizon: ModelHorizon, horizonDays: number): MMMat
     vannaM: a.vannaM,
     vannaBias: a.vannaBias,
     charmZero: a.charmZero,
+    spyCutoffs: horizon.horizon === "daily" || horizon.horizon === "weekly",
   };
 
   const { regime: currentRegime, note: regimeNote } = classifyRegime(inp);

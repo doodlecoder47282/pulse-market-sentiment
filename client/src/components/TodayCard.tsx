@@ -44,7 +44,6 @@ import { useIsDemo } from "@/lib/useEdition";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { ArrowRight, Map as MapIcon } from "lucide-react";
 import type { OdteMap } from "@shared/odteMap";
-import LevelScopeNote from "@/components/LevelScopeNote";
 import TodayWeek from "@/components/TodayWeek";
 import { readToday } from "@shared/plainReads";
 import { todayPlan, preopenIsLastSession } from "@shared/todayPlan";
@@ -500,7 +499,6 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 )}
                 <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
                 <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
-                <LevelScopeNote panel="today" />
               </div>
             </>
           )}

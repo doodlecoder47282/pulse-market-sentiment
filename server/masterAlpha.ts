@@ -942,6 +942,7 @@ export async function masterAlphaRoute(req: any, res: any) {
     const snapshot = await buildModelsSnapshot({
       vix, vixPrev, vix3m,
       symbols: [symbol],
+      countOnSpy: true, // the score's dollar cut-offs were set on SPY's count
       horizons: [horizonKey],
     });
     const horizon = snapshot.horizons[horizonKey];

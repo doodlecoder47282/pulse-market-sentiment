@@ -35,6 +35,9 @@ export const LEVEL_RECORD_VERSION = "2026.11.20-2";
 export interface LevelRecordRules { awayPts: number; throughPts: number; horizonMin: number; minCoverage: number }
 export const LEVEL_RECORD_RULES: LevelRecordRules = { awayPts: 10, throughPts: 10, horizonMin: 30, minCoverage: 0.95 };
 
+/** The morning reads (shared/morningReads.ts) use the same rule with this share of the level as the distance: they hold SPY and the index. */
+export const MORNING_DISTANCE = 0.0015;
+
 export type TouchOutcome = "held" | "broke" | "neither" | "ungraded";
 export interface LevelTouch {
   date: string;

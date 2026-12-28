@@ -82,7 +82,13 @@ export function levelBookSymbol(raw: unknown): string | null {
 }
 
 /** The book for one ticker. Never throws: a set that fails is "not read" with the reason. An invalid ticker is asked for nothing. */
-export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(), depsIn: Partial<LevelBookDeps> = {}): Promise<LevelBook> {
+/** Why a set is empty in a book asked for its Session set alone. */
+export const SESSION_ONLY_REASON = "not asked for: this read is the Session set alone";
+/**
+ * `only: "session"`: the Session set by itself, for a card that draws nothing else (the Chart tab on the S&P 500). It
+ * makes the one read Signals makes, not the whole book's; a whole book made in the last seconds answers it too.
+ */
+export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(), depsIn: Partial<LevelBookDeps> = {}, only: "session" | null = null): Promise<LevelBook> {
   const symbol = levelBookSymbol(symbolIn || "$SPX");
   if (!symbol) {
     const no = { data: null, reason: "not a ticker: 1 to 10 letters, digits, dots or dashes" };
@@ -90,14 +96,19 @@ export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(
   }
   // The route passes the snapshot's VIX read and nothing else; a test that swaps any other read is never cached.
   const cacheable = Object.keys(depsIn).every((k) => k === "vix");
-  const hit = cache.get(symbol);
-  if (hit && cacheable && nowMs - hit.at >= 0 && nowMs - hit.at < CACHE_MS) return hit.book;
+  const slot = only ? `${symbol}|${only}` : symbol;
+  for (const k of only ? [symbol, slot] : [slot]) {
+    const hit = cache.get(k);
+    if (hit && cacheable && nowMs - hit.at >= 0 && nowMs - hit.at < CACHE_MS) return hit.book;
+  }
   const deps: LevelBookDeps = { ...(await defaultLevelBookDeps()), ...depsIn };
   const index = INDEX.has(symbol);
+  const skipped = { data: null, reason: SESSION_ONLY_REASON };
+  const rest = <T>(p: () => Promise<Read<T>>): Promise<Read<T>> => (only ? Promise.resolve(skipped) : p());
   const safe = async <T>(p: () => Promise<Read<T>>, what: string): Promise<Read<T>> => {
     try { return await within(p(), 25_000, what); } catch (e) { return { data: null, reason: why(e) }; }
   };
-  const sharedRead = (view: "today" | "week"): Promise<Read<SharedLevelsLike>> => index
+  const sharedRead = (view: "today" | "week"): Promise<Read<SharedLevelsLike>> => only && view !== "today" ? Promise.resolve(skipped) : index
     ? safe(async () => { const s = await deps.shared(view); return { data: s, reason: s ? null : "the option map was not read, or it names no dealer-gamma level" }; }, "the option map")
     : Promise.resolve({ data: null, reason: "the nearest-expiry map is built for the S&P 500 index only" });
   const day = etDate(nowMs), o = sessionOpenMs(day), c = sessionCloseMs(day);
@@ -105,21 +116,21 @@ export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(
   const [session, week, chart, heat, offExchange, vixRead, exposure, views] = await Promise.all([
     sharedRead("today"), sharedRead("week"),
     // The 45-day read is not built for the index, so it is not asked for it (shared/levelBook.ts chartSet).
-    index ? Promise.resolve({ data: null, reason: null } as Read<ChartLevelsLike>) : safe(() => deps.chart(symbol), "the 45-day read"),
-    safe(() => deps.heat(index ? "$SPX" : symbol), "the one-expiry map"),
-    safe(() => deps.offExchange(index ? "SPY" : symbol), "the off-exchange sample"),
-    safe(() => deps.vix(), "the desk snapshot"),
-    safe(() => deps.exposure(index ? "$SPX" : symbol), "the 12-expiry map"),
-    index ? within(deps.views(), 25_000, "the Models build").catch((e) => noViews(why(e))) : Promise.resolve(noViews("the Models views in the book are the S&P 500's")),
+    index ? Promise.resolve({ data: null, reason: null } as Read<ChartLevelsLike>) : rest(() => safe(() => deps.chart(symbol), "the 45-day read")),
+    rest(() => safe(() => deps.heat(index ? "$SPX" : symbol), "the one-expiry map")),
+    rest(() => safe(() => deps.offExchange(index ? "SPY" : symbol), "the off-exchange sample")),
+    rest(() => safe(() => deps.vix(), "the desk snapshot")),
+    rest(() => safe(() => deps.exposure(index ? "$SPX" : symbol), "the 12-expiry map")),
+    only ? Promise.resolve(noViews(SESSION_ONLY_REASON)) : index ? within(deps.views(), 25_000, "the Models build").catch((e) => noViews(why(e))) : Promise.resolve(noViews("the Models views in the book are the S&P 500's")),
   ]);
   const vix: Read<VixLike> = vixRead.data ? { data: { ...vixRead.data, sessionOpen: o != null && c != null && nowMs >= o && nowMs < c }, reason: null } : { data: null, reason: vixRead.reason };
   const inputs: LevelBookInputs = { symbol: index ? "$SPX" : symbol, nowMs, session, week, chart, heat, offExchange, exposure, viewMonth: views.month, viewQuarter: views.quarter, vix };
   const book = composeLevelBook(inputs);
   if (cacheable) {
     for (const [k, v] of cache) if (nowMs - v.at >= CACHE_MS) cache.delete(k);
-    cache.delete(symbol);
+    cache.delete(slot);
     while (cache.size >= LEVEL_BOOK_CACHE_MAX) cache.delete(cache.keys().next().value as string);
-    cache.set(symbol, { at: nowMs, book });
+    cache.set(slot, { at: nowMs, book });
   }
   return book;
 }

@@ -134,7 +134,7 @@ export function getOrthogonalityReport(force = false): OrthogonalityReport {
   const features: OrthoFeature[] = n > 0 && base != null ? [
     bucketize(usable, "sentiment", (r) => r.sentiment, base),
     bucketize(usable, "premium tier", (r) => r.premium >= 10_000_000 ? "$10M+" : r.premium >= 5_000_000 ? "$5-10M" : "$2.5-5M", base),
-    bucketize(usable, "vol/OI band", (r) => r.volOiRatio >= 50 ? "50x+" : r.volOiRatio >= 15 ? "15-50x" : "<15x", base),
+    bucketize(usable, "volume to open interest band", (r) => r.volOiRatio >= 50 ? "50x+" : r.volOiRatio >= 15 ? "15-50x" : "<15x", base),
     bucketize(usable, "delta band", (r) => r.delta >= 0.6 ? "0.6-0.8" : r.delta >= 0.4 ? "0.4-0.6" : "0.2-0.4", base),
     bucketize(usable, "aggressor tag", (r) => r.tag, base),
     bucketize(usable, "dte band", (r) => r.dte <= 1 ? "0-1d" : r.dte <= 3 ? "2-3d" : "4d+", base),

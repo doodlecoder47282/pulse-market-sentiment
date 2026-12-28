@@ -8,9 +8,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  bucketGexByDte, buildOiBasis, chainReadDate, chainReadMs, GEX_DTE_SPLIT_TEXT, KILLBOX_WEIGHTING_RULE, formatSessionDate, gammaWeighting, gexDteShares,
-  GAMMA_WEIGHTING_LABELS, GEX_DTE_BUCKETS, HYBRID_VOLUME_WEIGHT, KILLBOX_HYBRID_VOLUME_TO_OI,
-  KILLBOX_VOLUME_ONLY_MAX_OI, KILLBOX_VOLUME_ONLY_MIN_VOLUME, killboxWeightMode, oiSessionDate, oiStampText,
+  bucketGexByDte, buildOiBasis, chainReadDate, chainReadMs, GEX_DTE_SPLIT_TEXT, formatSessionDate, gammaWeighting, gexDteShares,
+  GAMMA_WEIGHTING_LABELS, GEX_DTE_BUCKETS, HYBRID_VOLUME_WEIGHT,
+  oiSessionDate, oiStampText,
   OI_BASIS_TOOLTIP,
 } from "../../shared/gammaBasis";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
@@ -127,38 +127,11 @@ test("outside the exchange calendar's verified years no session is named", () =>
 
 // ── B. weighting ──────────────────────────────────────────────────────────
 
-test("weighting labels are built from the constants the code multiplies with", () => {
+test("two weighting labels, open interest and the named with-volume reading; no tab picks its own weight", () => {
   assert.equal(gammaWeighting("oi").label, "weight: open interest");
   assert.equal(gammaWeighting("oi_plus_quarter_volume").label, `weight: open interest + ${HYBRID_VOLUME_WEIGHT} x today's volume`);
-  const k = gammaWeighting("killbox_adaptive", "hybrid");
-  assert.equal(k.kind, "killbox_adaptive");
-  assert.equal(k.active, "hybrid");
-  // short visible line: the mode this read used; the rule is a second short line
-  assert.equal(k.label, `weight this read: open interest + ${HYBRID_VOLUME_WEIGHT} x volume`);
-  assert.equal(gammaWeighting("killbox_adaptive", "oi").label, "weight this read: open interest");
-  assert.equal(gammaWeighting("killbox_adaptive", "volume").label, "weight this read: volume alone");
-  assert.equal(k.detail, KILLBOX_WEIGHTING_RULE);
-  assert.ok(k.detail!.includes(`volume exceeds ${KILLBOX_HYBRID_VOLUME_TO_OI} x OI`), k.detail);
-  assert.ok(k.detail!.includes(`${HYBRID_VOLUME_WEIGHT} x volume`), k.detail);
-  assert.ok(k.detail!.includes(KILLBOX_VOLUME_ONLY_MAX_OI.toLocaleString("en-US")), k.detail);
-  assert.ok(k.label.length <= 60 && k.detail!.length <= 130, `${k.label.length}/${k.detail!.length}`);
-  assert.equal(gammaWeighting("oi").detail, undefined);
-  assert.deepEqual(Object.keys(GAMMA_WEIGHTING_LABELS).sort(), ["killbox_adaptive", "oi", "oi_plus_quarter_volume"]);
-  for (const l of Object.values(GAMMA_WEIGHTING_LABELS)) assert.ok(l.startsWith("weight: "), l);
-});
-
-test("Killbox weight rule is the one the route had (volume under thin OI, hybrid past the multiple, else OI)", () => {
-  const old = (totalOI: number, totalVol: number) => {
-    const useVolume = totalOI < 1000 && totalVol > 1000;
-    return useVolume ? "volume" : (totalOI > 0 && totalVol > totalOI * 5 ? "hybrid" : "oi");
-  };
-  for (const [oi, vol] of [[0, 0], [0, 5000], [999, 1001], [999, 1000], [1000, 5000], [1000, 5001], [50_000, 250_000], [50_000, 250_001], [2_000_000, 100]]) {
-    assert.equal(killboxWeightMode(oi, vol), old(oi, vol), `${oi}/${vol}`);
-  }
   assert.equal(HYBRID_VOLUME_WEIGHT, 0.25);
-  assert.equal(KILLBOX_HYBRID_VOLUME_TO_OI, 5);
-  assert.equal(KILLBOX_VOLUME_ONLY_MAX_OI, 1000);
-  assert.equal(KILLBOX_VOLUME_ONLY_MIN_VOLUME, 1000);
+  assert.deepEqual(Object.keys(GAMMA_WEIGHTING_LABELS).sort(), ["oi", "oi_plus_quarter_volume"]);
 });
 
 test("the code uses the named constants, and each tab declares the weighting it applies", () => {
@@ -169,12 +142,11 @@ test("the code uses the named constants, and each tab declares the weighting it 
   assert.match(fwd, /oiBasis: buildOiBasis\(chainReadMs\(/);
   const routes = read("server/routes.ts");
   const kb = routes.slice(routes.indexOf('app.get("/api/killbox/forward"'), routes.indexOf('app.get("/api/killbox/stats"'));
-  assert.ok(kb.length > 1000);
-  assert.match(kb, /weightMode: "oi" \| "volume" \| "hybrid" = killboxWeightMode\(totalOI, totalVol\)/);
-  assert.match(kb, /else weight = oi \+ vol \* HYBRID_VOLUME_WEIGHT;/);
-  assert.match(kb, /weighting: gammaWeighting\("killbox_adaptive", weightMode\)/);
-  assert.match(kb, /oiBasis: buildOiBasis\(chainReadMs\(chain\), chain\.oiState\)/);
-  assert.doesNotMatch(kb, /\* 0\.25/);
+  assert.ok(kb.length > 500);
+  assert.match(kb, /killboxRead\(chain, symbol, nowMs\)/);
+  assert.match(read("server/killboxRead.ts"), /weighting: gammaWeighting\("oi"\)/);
+  assert.match(read("server/killboxRead.ts"), /oiBasis: buildOiBasis\(chainReadMs\(chain\), chain\.oiState\)/);
+  assert.doesNotMatch(routes, /\* 0\.25|HYBRID_VOLUME_WEIGHT|useVolume/);
   // Heatseeker: open interest only (contractExposure is given `contracts: oi`)
   assert.match(read("server/heatseeker.ts"), /contractExposure\(\{[^}]*contracts: oi,/);
   assert.match(routes, /result\.oiBasis = buildOiBasis\(chainReadMs\(chain\), chain\.oiState\);\s*\n\s*result\.weighting = gammaWeighting\("oi"\);/);
@@ -277,8 +249,7 @@ test("every gamma panel renders the stamp from the payload", () => {
   assert.match(stamp, /weighting\.label/);
   // the explanations are visible text, not hover-only
   assert.match(stamp, />\{oiReason\(oiBasis\)\}</);
-  assert.match(stamp, /\(\{WEIGHTING_DIFFERS_TEXT\}\)/);
-  assert.match(stamp, />\{weighting\.detail\}</);
+  assert.match(stamp, /\{weighting\.label\}/);
   assert.equal((stamp.match(/title=/g) ?? []).length, 1);
   assert.doesNotMatch(stamp, /\b(Mon|Tue|Wed|Thu|Fri) \d/); // no hard-coded date
   assert.doesNotMatch(stamp, /<button|onClick/);           // descriptive, not interactive

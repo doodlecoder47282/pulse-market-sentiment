@@ -42,7 +42,7 @@ export interface DipStudy {
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /** `end`: the last index usable as an outcome. A running price is not an outcome: the session has not finished. */
-function afterOf(closes: readonly number[], idx: readonly number[], end: number): AfterCount[] {
+export function afterOf(closes: readonly number[], idx: readonly number[], end: number): AfterCount[] {
   return HORIZONS.map((h) => {
     const rets: number[] = [];
     for (const i of idx) if (i + h <= end) rets.push((closes[i + h] / closes[i] - 1) * 100);

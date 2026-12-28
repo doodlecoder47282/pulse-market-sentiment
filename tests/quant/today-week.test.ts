@@ -32,7 +32,7 @@ test("the chain window reaches the week's last expiry", () => {
 test("the week's wording names the expiry day and makes no next-session statement", () => {
   assert.equal(expiryDayLabel("2026-11-27"), "Fri Nov 27");
   const p = todayPlan({ symbol: "$SPX", spot: 7201, sessionState: "closed", dataState: "stale_session", atSpot: "short", straddle: 140, low: 7061, high: 7341, above: 7300, below: 7100, flip: 7250, weekExpiryLabel: "Fri Nov 27" });
-  assert.equal(p.headline, "For the options that expire Fri Nov 27 alone, the map has dealer hedging leaning with moves at this price (bigger swings in this model). Options are priced for a move of about 140 points either way by the close on Fri Nov 27: roughly 7,061 to 7,341.");
+  assert.equal(p.headline, "For the options that expire Fri Nov 27 alone, the map has dealer hedging leaning with moves at this price (bigger swings in this model). That changes above 7,250, 49 points away. Options are priced for a move of about 140 points either way by the close on Fri Nov 27: roughly 7,061 to 7,341.");
   assert.doesNotMatch(p.headline, /are the setup/, "one expiry is not the whole market's setup");
   assert.doesNotMatch(p.headline, /next session|Market closed/);
 });

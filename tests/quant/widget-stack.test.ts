@@ -260,8 +260,9 @@ test("Outlook: its cards are registered once, mounted in the tab's stack in the 
   for (const [k, name] of [["outlook-header", "OutlookHeaderCard"], ["outlook-chart", "OutlookChartCard"], ["outlook-levels", "OutlookLevelsCard"], ["outlook-expiries", "OutlookExpiriesCard"], ["outlook-windows", "OutlookWindowsCard"]]) {
     assert.ok(reg.includes(`"${k}": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "${name}")`), k);
   }
+  assert.ok(reg.includes(`"outlook-stretch": panel(() => import("@/components/outlook/StretchCard"), () => ({}), "StretchCard")`));
   const cards = readFileSync(new URL("../../client/src/components/outlook/OutlookCards.tsx", import.meta.url), "utf8");
-  assert.match(cards, /export const OUTLOOK_CARDS = \["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"\] as const;/);
+  assert.match(cards, /export const OUTLOOK_CARDS = \["outlook-header", "outlook-chart", "outlook-stretch", "outlook-levels", "outlook-expiries", "outlook-windows"\] as const;/);
   for (const id of ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"]) assert.ok(cards.includes(`data-card="${id}"`), id);
   const tab = readFileSync(new URL("../../client/src/components/Outlook.tsx", import.meta.url), "utf8");
   assert.match(tab, /<WidgetStack tab="outlook" defaults=\{DEFAULTS\} pairs=\{PAIRS\}/);

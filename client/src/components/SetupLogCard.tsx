@@ -34,7 +34,7 @@ interface SetupLog {
   note: string;
 }
 const MARGIN_TEXT: Record<string, string> = {
-  premium: "premium vs floor", volOi: "vol/OI vs floor", wallShare: "wall share vs floor", costMultiple: "target/cost vs rule", rMultiple: "R vs rule", calendarQuiet: "calendar quiet vs rule", impliedMoveRoom: "implied-move room",
+  premium: "premium vs floor", volOi: "volume to open interest vs floor", wallShare: "wall share vs floor", costMultiple: "target/cost vs rule", rMultiple: "R vs rule", calendarQuiet: "calendar quiet vs rule", impliedMoveRoom: "implied-move room",
 };
 
 const KIND_TEXT: Record<string, string> = SETUP_KIND_TEXT;

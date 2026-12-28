@@ -1,3 +1,4 @@
+import { flipNear } from "./flipNear";
 import { levelCalcWord } from "./levelPlainName";
 import { etDayTimeLabel } from "./etTime";
 
@@ -89,7 +90,9 @@ export function todayPlan(m: TodayPlanInput): TodayPlan {
     : closed ? ` Market closed: these are levels for the next session${readOn}.`
     : preopen ? ` Market not open yet: these are levels for today${readOn}.`
     : "";
-  const headline = `${mood}${move}${readAt}`;
+  // How near the flip is, beside the read it would change (shared/flipNear.ts); nothing to add to a side that was not read.
+  const near = here ? flipNear(spot, m.flip) : "";
+  const headline = `${mood}${near ? ` ${near.charAt(0).toUpperCase()}${near.slice(1)}.` : ""}${move}${readAt}`;
 
   const path: string[] = [];
   const flip = fin(m.flip) ? m.flip : null, above = fin(m.above) ? m.above : null, below = fin(m.below) ? m.below : null;

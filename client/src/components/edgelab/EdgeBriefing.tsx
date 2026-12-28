@@ -6,6 +6,7 @@
  *
  * Hits /api/edgelab/briefing?symbol=SPY (server-side aggregator).
  */
+import IndexLevelSets from "@/components/edgelab/IndexLevelSets";
 import LevelSetChips from "@/components/levels/LevelSetChips";
 import { briefingSetGroups } from "@shared/modelLevelWords";
 import { levelCalcWord } from "@shared/levelPlainName";
@@ -234,6 +235,8 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
           short on tablets, a 0.3+ layout shift). The minimum height keeps a
           short or failed briefing from collapsing the card (tablet and up). */}
       <CardContent className="space-y-4 sm:min-h-[740px]">
+        {/* The index's Today and Week sets with their steps, whatever ticker is typed above (master list E2). */}
+        <IndexLevelSets />
         {q.isLoading && (
           <div className="space-y-4" data-testid="briefing-skeleton" aria-busy="true">
             <div className="space-y-1">

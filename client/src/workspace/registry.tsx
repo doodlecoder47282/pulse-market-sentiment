@@ -53,6 +53,7 @@ const COMPONENTS: Record<string, PanelComponent> = {
   // The Outlook tab's cards (HMDI-3): each brings the tab's shared reads when drawn off the tab.
   "outlook-header": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookHeaderCard"),
   "outlook-chart": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookChartCard"),
+  "outlook-stretch": panel(() => import("@/components/outlook/StretchCard"), () => ({}), "StretchCard"),
   "outlook-levels": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookLevelsCard"),
   "outlook-expiries": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookExpiriesCard"),
   "outlook-windows": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookWindowsCard"),

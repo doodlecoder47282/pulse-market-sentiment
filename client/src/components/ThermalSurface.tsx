@@ -9,6 +9,7 @@
 // orthographic projection (shared/surfaceProjection.ts); no WebGL, so it
 // renders on every device the grid does and resizes with its container.
 
+import { greekWords, type GreekKey } from "@shared/greekPlain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pickNode, makeProjector, rowOfLevel, COMPRESS_POWER, type SurfaceNode, type SurfaceView } from "@shared/surfaceProjection";
 import { drawSurface, fmtCell, nodesOf, cellMap, trimForSurface, type SurfaceCell, type SurfaceData } from "@/lib/surfaceDraw";
@@ -108,20 +109,20 @@ export default function ThermalSurface({ data: full, greek }: { data: SurfaceDat
       </div>
       {view && (
         <div className="relative hscroll-contain rounded-md bg-slate-950">
-          <canvas ref={canvasRef} onMouseMove={onPointer} onClick={onPointer} onMouseLeave={() => setPicked(null)} className="cursor-crosshair" data-testid="thermal-surface-canvas" role="img" aria-label={`${greek.toUpperCase()} exposure by strike and expiry. Exact values are available in the data table below.`} />
+          <canvas ref={canvasRef} onMouseMove={onPointer} onClick={onPointer} onMouseLeave={() => setPicked(null)} className="cursor-crosshair" data-testid="thermal-surface-canvas" role="img" aria-label={`${greekWords(greek as GreekKey).label} exposure by strike and expiry. Exact values are available in the data table below.`} />
         </div>
       )}
       {picked && (
         <div className="absolute right-2 top-16 min-w-[170px] rounded border border-slate-700 bg-slate-950/95 px-3 py-2 font-mono text-xs text-slate-200 pointer-events-none" data-testid="thermal-surface-tooltip">
           <div className="mb-1 text-[11px] text-slate-400">{picked.expiry} · {picked.dte}d</div>
           <div className="font-semibold text-slate-100">strike {picked.strike}</div>
-          <div className={`mt-1 ${picked.exposure >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{greek}: {fmtCell(picked.exposure)}</div>
+          <div className={`mt-1 ${picked.exposure >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{greekWords(greek as GreekKey).label}: {fmtCell(picked.exposure)}</div>
           <div className="text-[11px] text-slate-500">OI c/{picked.callOI} p/{picked.putOI}</div>
           <div className="text-[11px] text-slate-500">{(100 * Math.abs(picked.exposure) / Math.max(1, data.maxAbs)).toFixed(0)}% of the surface max</div>
         </div>
       )}
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="thermal-surface-explanation">
-        Tap a point to read it. Height is signed {greek.toUpperCase()} exposure: positive above zero, negative below.
+        Tap a point to read it. Height is signed {greekWords(greek as GreekKey).label} exposure: positive above zero, negative below.
         {greek === "gex" ? " Dealer long/short gamma is modeled, not observed." : " The sign is not a long/short gamma classification."}
         {" "}Same numbers as the grid on one global scale. Strike and expiry positions are equally spaced categories, not elapsed time or proportional price distance.
         {data.strikes.length < full.strikes.length ? ` ${full.strikes.length - data.strikes.length} far strikes under 1% of maximum absolute exposure are trimmed.` : ""}

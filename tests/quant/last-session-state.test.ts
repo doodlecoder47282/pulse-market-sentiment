@@ -31,7 +31,8 @@ test("wiring: the flag travels from the policy to every chip and badge", () => {
   assert.match(sch, /lastSession: f\.lastSession === true,\s*maxAgeMs: f\.maxAgeMs,\s*staleReason: f\.reason,/, "chain payload");
   assert.match(sch, /stale: f\.stale, lastSession: f\.lastSession === true, maxAgeMs: f\.maxAgeMs,/, "price history payload");
   const routes = src("server/routes.ts");
-  assert.equal((routes.match(/chainLastSession: chain\.lastSession === true,/g) ?? []).length, 3);
+  assert.equal((routes.match(/chainLastSession: chain\.lastSession === true,/g) ?? []).length, 2);
+  assert.match(src("server/killboxRead.ts"), /chainLastSession: chain\.lastSession === true,/, "the Killbox, out of routes.ts since December 28, 2026");
   assert.match(src("server/models.ts"), /chainLastSession: chain\.lastSession === true,/);
   assert.match(src("server/exposures.ts"), /chainLastSession: chain\.lastSession === true,/);
   assert.match(src("server/ohlc.ts"), /lastSession: resp\.lastSession === true,/);
