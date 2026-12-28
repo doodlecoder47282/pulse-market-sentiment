@@ -597,10 +597,11 @@ function ConstituentRowCard({
 function CatchupPoints({ c, testId }: { c: ConstituentRow; testId: string }) {
   return (
     <details className="mt-1 text-[11px] text-muted-foreground" data-testid={testId}>
-      <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-0">How it is ranked</summary>
+      <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">How it is ranked</summary>
       <ul className="mt-1 space-y-0.5">
         {(c.catchupInputs ?? []).map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
       </ul>
+      {!c.catchupInputs?.length && <p>The points of each input were not sent by the server.</p>}
       <p className="mt-1">{catchupTotalLine(c.catchupScore)}</p>
     </details>
   );

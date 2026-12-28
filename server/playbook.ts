@@ -133,36 +133,38 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   const conditions: SqueezeCondition[] = [];
   const fire = (up: number, down: number, text: string, list: string[] = triggers) => { upFuel += up; downFuel += down; list.push(text); conditions.push({ text, up, down }); };
 
+  // The words say what was read; a hedging claim is made only as the model's, and only when its gamma sign supports it
+  // (master list T1). The points are unchanged.
   // 1. Distance to walls (nearness boosts fuel)
   const distToCallWall = gamma.callWall - spot;
   const distToPutWall = spot - gamma.putWall;
   const callWallPct = spot ? (distToCallWall / spot) * 100 : 0;
   const putWallPct = spot ? (distToPutWall / spot) * 100 : 0;
   if (distToCallWall > 0 && callWallPct < 1.5) {
-    fire(25, 0, `Spot within ${callWallPct.toFixed(2)}% of call wall ${gamma.callWall.toFixed(0)} — dealer hedging likely to cap or re-accelerate above`);
+    fire(25, 0, `Spot within ${callWallPct.toFixed(2)}% of call wall ${gamma.callWall.toFixed(0)}, ${gamma.regime === "positive" ? "where in the model dealer hedging leans against a rise" : "the heaviest call-side strike"}`);
   }
   if (distToPutWall > 0 && putWallPct < 1.5) {
-    fire(0, 25, `Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)} — in the model, dealer hedging leans with a move down below it`);
+    fire(0, 25, `Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)}, ${gamma.regime === "negative" ? "where in the model dealer hedging leans with a fall" : "the heaviest put-side strike"}`);
   }
 
   // 2. Gamma regime & zero-gamma proximity
   if (gamma.regime === "negative") {
-    fire(0, 20, `Net negative gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans with moves (bigger swings)`);
+    fire(0, 20, `Net negative gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%): in the model, dealer hedging leans with moves (bigger swings)`);
   } else if (gamma.regime === "positive") {
-    fire(10, 0, `Net positive gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans against moves (smaller swings)`);
+    fire(10, 0, `Net positive gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%): in the model, dealer hedging leans against moves (smaller swings)`);
   }
   if (gamma.zeroGamma != null) {
     const distToFlip = spot - gamma.zeroGamma;
     const flipPct = spot ? (distToFlip / spot) * 100 : 0;
     if (Math.abs(flipPct) < 0.5) {
       // Near gamma flip — both directions become explosive
-      fire(15, 15, `Spot within ${Math.abs(flipPct).toFixed(2)}% of zero-gamma flip (${gamma.zeroGamma.toFixed(1)}) — regime instability`);
-      risks.push("Near gamma flip: a small move in either direction can flip dealer hedging behavior");
+      fire(15, 15, `Spot within ${Math.abs(flipPct).toFixed(2)}% of zero-gamma flip (${gamma.zeroGamma.toFixed(1)}), where the modelled hedging changes sign`);
+      risks.push("Near the gamma flip: a small move either way changes the sign of the modelled hedging");
     } else if (distToFlip < 0) {
       // Below flip — negative gamma territory
-      fire(0, 10, `Spot ${Math.abs(flipPct).toFixed(2)}% below zero-gamma (${gamma.zeroGamma.toFixed(1)}) — in negative-gamma zone`);
+      fire(0, 10, `Spot ${Math.abs(flipPct).toFixed(2)}% below zero-gamma (${gamma.zeroGamma.toFixed(1)}), the negative-gamma side`);
     } else {
-      fire(5, 0, `Spot ${flipPct.toFixed(2)}% above zero-gamma (${gamma.zeroGamma.toFixed(1)}) — positive-gamma zone`);
+      fire(5, 0, `Spot ${flipPct.toFixed(2)}% above zero-gamma (${gamma.zeroGamma.toFixed(1)}), the positive-gamma side`);
     }
   }
 
@@ -172,9 +174,9 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
     risks.push("VIX 9D/30D term ratio unavailable: the term-structure rule did not run");
   } else {
     if (termRatio > 1.05) {
-      fire(0, 15, `VIX term backwardated (9D/30D=${termRatio.toFixed(3)}) — near-term stress priced in`);
+      fire(0, 15, `9-day VIX above the 30-day (ratio ${termRatio.toFixed(3)}): options price more movement soon than later`);
     } else if (termRatio < 0.90) {
-      fire(10, 0, `Deep contango (9D/30D=${termRatio.toFixed(3)}) — vol crush fuel for vanna-driven drift higher`);
+      fire(10, 0, `9-day VIX well under the 30-day (ratio ${termRatio.toFixed(3)}): options price less movement soon than later`);
     }
   }
 
@@ -185,9 +187,9 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   if (v == null || vc == null) {
     risks.push("VIX level or change unavailable from Schwab: the VIX rules did not run");
   } else if (v > 25 && vc > 5) {
-    fire(0, 12, `VIX ${v.toFixed(1)} and rising — hedging demand active, short-gamma dealers forced to press`);
+    fire(0, 12, `VIX ${v.toFixed(1)}, up ${vc.toFixed(1)}% today${gamma.regime === "negative" ? "; in the model, negative gamma adds to moves" : ""}`);
   } else if (v < 16 && vc < -3) {
-    fire(10, 0, `VIX ${v.toFixed(1)} and compressing — vanna/charm flows supportive, systematic vol-sellers re-leveraging`);
+    fire(10, 0, `VIX ${v.toFixed(1)}, down ${Math.abs(vc).toFixed(1)}% today`);
   }
 
   // 5. PCR skew
@@ -199,12 +201,12 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
 
   // 6. SKEW (tail risk)
   if (skew.value != null && skew.value > 150) {
-    fire(0, 6, `SKEW at ${skew.value.toFixed(0)} — crash-protection demand is elevated; tail hedges active`, risks);
+    fire(0, 6, `SKEW at ${skew.value.toFixed(0)}, over 150: options charge more than usual for a large drop`, risks);
   }
 
   // 7. VVIX (vol-of-vol) — explosive material
   if (vvix.value != null && vvix.value > 120) {
-    fire(0, 5, `VVIX ${vvix.value.toFixed(0)} — VIX options rich; market expects vol expansion`, risks);
+    fire(0, 5, `VVIX ${vvix.value.toFixed(0)}, over 120: options on the VIX price large swings in it`, risks);
   }
 
   // Score = signed net fuel, clamped
@@ -227,9 +229,9 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
     : "High Downside Squeeze Risk";
 
   const timeHorizon =
-    intensity > 60 ? "0-2 sessions (imminent)"
+    intensity > 60 ? "0-2 sessions"
     : intensity > 35 ? "1-3 sessions"
-    : "3-5 sessions (slow build)";
+    : "3-5 sessions";
 
   return { score, probability: intensity, direction, label, triggers, riskFactors: risks, conditions, timeHorizon };
 }
@@ -652,7 +654,7 @@ export function buildDailyPlaybook(inp: PlaybookInputs): DailyPlaybook {
       ? `Market-only composite ${marketScore}/100 (implied-vol and options-positioning gauges; ${bias === "bullish" ? "tilted up" : bias === "bearish" ? "tilted down" : "mixed"}).`
       : "Market-only composite unavailable.");
     if (squeeze.probability > 40) {
-      parts.push(`Gamma-squeeze intensity ${squeeze.probability}/100 (heuristic) with a ${squeeze.direction.toUpperCase()} skew (${squeeze.timeHorizon}).`);
+      parts.push(`Gamma-squeeze intensity ${squeeze.probability}/100 (heuristic) with a ${squeeze.direction.toUpperCase()} skew.`);
     }
     return parts.join(" ");
   })();

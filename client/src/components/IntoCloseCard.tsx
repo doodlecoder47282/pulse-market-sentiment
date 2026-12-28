@@ -20,7 +20,7 @@ import type { OdteMap } from "@shared/odteMap";
 import { etDate } from "@shared/exchangeCalendar";
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { lastGoodText } from "@shared/snipr";
-import { closeClock, intoClose, CLOSE_MAGNET_NAME, MAGNET_IS, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
+import { closeClock, intoClose, CLOSE_MAGNET_NAME, MAGNET_IS, magnetSourceLine, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
 import { intoCloseLineChip, intoCloseStateChip } from "@shared/signalsCompact";
 import { etTimeLabel } from "@shared/etTime";
 import CardDetails from "@/components/CardDetails";
@@ -149,7 +149,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
       )}
       {/* Straight alpha (owner, 2026-12-08): the full read, the band's note, the limit, the caveat and the record
           are in the card's one Details, word for word. */}
-      <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.what && !read.includes(MAGNET_IS) ? MAGNET_IS : null, r.bandNote, r.limit, r.caveat, record]} ai={{
+      <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.what && !read.includes(MAGNET_IS) ? MAGNET_IS : null, r.what ? magnetSourceLine(m?.levelCheck ?? null, r.state === "live") : null, r.bandNote, r.limit, r.caveat, record]} ai={{
         title: "Into the close", order: 5, read: waiting ? "being read" : [r.headline, r.number, r.sub, r.band, r.what].filter(Boolean).join(" · "),
         readAt: etTimeLabel(nowMs), states: [r.clock, waiting ? "loading" : r.state === "live_not_current" ? "data not current" : r.state === "closed" ? "closed" : null, waiting ? null : stateChip].filter((x): x is string => !!x),
       }} />

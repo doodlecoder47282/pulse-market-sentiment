@@ -21,6 +21,8 @@ import { compareCloseDistributions, impliedClose } from "../shared/impliedClose"
 import { estimateVarianceProfile, flatProfile, remainingVarianceTimeChange, type VarianceProfile } from "../shared/intradayVariance";
 import { etDayMod } from "./spxMinuteBars";
 import { strikeSpacing } from "../shared/odteMap";
+import { charmByTime, type CharmContract } from "./charmByTime";
+import { sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT } from "../shared/gammaBasis";
 
 export interface OdteForwardResult { status: number; body: any }
@@ -252,6 +254,8 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
   // The raw inputs of every contract counted, handed to the second calculation that checks the levels
   // (shared/odteLevelCheck.ts): quotes, weight and time only, nothing this function worked out from them.
   const checkContracts: CheckContract[] = [];
+  // Every weighted contract with its solved volatility and time, for the hedging by hour (server/charmByTime.ts, V21).
+  const charmContracts: CharmContract[] = [];
   for (const { side, map } of passes) {
     const strikes = map?.[nearestKey] || {};
     for (const sk of Object.keys(strikes)) {
@@ -300,6 +304,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
         if (weight <= 0) continue;
         checkContracts.push({ strike, side, weight, bid: Number(c.bid), ask: Number(c.ask), vendorIv: rawIV > 0 && rawIV < 500 ? rawIV / 100 : 0, T });
         const sigma = sigmaClock;
+        charmContracts.push({ strike, side, weight, sigma: sigma > 0 ? sigma : 0, T });
         const sign = side === "C" ? 1 : -1;
         // GEX in $ per 1% move (gamma x contracts x 100 x S^2 x 0.01) on the
         // same basis as the Killbox, thermal map and gamma flip:
@@ -552,5 +557,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     sessionOpen: Number.isFinite(Number(chain.underlying?.openPrice)) && Number(chain.underlying?.openPrice) > 0 ? Number(chain.underlying.openPrice) : null,
     priorClose: bars.priorClose ?? (Number.isFinite(Number(chain.underlying?.close)) && Number(chain.underlying?.close) > 0 ? Number(chain.underlying.close) : null),
     strikeBandPct: 3,
+    // Modelled hedging from time decay in each hour to the close; null when the map is not priced or no hour is left.
+    charmByTime: gexValid ? charmByTime({ spot, contracts: charmContracts, day: expiryDate, pricedMs: pricingMs, openMs: sessionOpenMs(expiryDate), closeMs: sessionCloseMs(expiryDate), r: FLIP_RATE, q: FLIP_DIV_YIELD }) : null,
   } };
 }
