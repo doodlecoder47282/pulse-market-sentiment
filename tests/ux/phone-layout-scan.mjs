@@ -401,7 +401,27 @@ async function open(vp, routeFlow, routeModels = false) {
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   return { ctx, p };
 }
-async function gotoTab(p, t) {
+// The Models tab on a phone keeps its tools, its side cards and its records behind a tap (client/src/components/PhoneFold.tsx).
+// The checks measure every card, so each fold is opened as it is drawn, once (a fold closed afterwards stays closed), and
+// the tools too. "models phone layout" (Part W5) looks at the tab as it is first served, with `folds: false`.
+async function openPhoneFolds(p) {
+  await p.evaluate(() => {
+    if (innerWidth >= 640 || window.__phoneFolds) return;
+    const seen = (window.__phoneFolds = new WeakSet());
+    const open = () => {
+      for (const d of document.querySelectorAll("details[data-phone-fold]")) if (!seen.has(d)) { seen.add(d); d.open = true; }
+      const t = document.querySelector('[data-testid="models-tools-toggle"]');
+      if (t && !seen.has(t)) { seen.add(t); if (t.getAttribute("aria-expanded") === "false") t.click(); }
+    };
+    open();
+    new MutationObserver(open).observe(document.body, { childList: true, subtree: true });
+  }).catch(() => {});
+}
+async function gotoTab(p, t, { folds = true } = {}) {
+  await tapTab(p, t);
+  if (t === "models" && folds) await openPhoneFolds(p);
+}
+async function tapTab(p, t) {
   const top = p.locator(`[data-testid="tab-${t}"]`).first(), bottom = p.locator(`[data-testid="bottomnav-${t}"]`).first();
   if (await top.isVisible().catch(() => false)) return top.click({ timeout: 5000 });
   if (await bottom.isVisible().catch(() => false)) return bottom.click({ timeout: 5000 });
@@ -564,10 +584,11 @@ if (PARTS.has("A2")) try {
     const boxes = Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-level-"], [data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"]')).map((el) => {
       const r = el.getBoundingClientRect();
       const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect());
-      return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), text: el.innerText.replace(/\s+/g, " "), nearest: el.getAttribute("data-nearest") === "true", tag: !!el.querySelector('[data-testid="batcave-chart-nearest-tag"]') };
+      return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, left: r.left, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), text: el.innerText.replace(/\s+/g, " "), nearest: el.getAttribute("data-nearest") === "true", tag: !!el.querySelector('[data-testid="batcave-chart-nearest-tag"]') };
     }).sort((a, c) => a.top - c.top);
     let touching = 0, spill = 0;
-    for (let i = 0; i < boxes.length; i++) { if (boxes[i].textBottom > boxes[i].bottom + 1) spill++; if (i && boxes[i].top < boxes[i - 1].bottom + 1) touching++; }
+    // Two labels touch when they share a column: a phone carries the price on the price axis, across the plot from the names.
+    for (let i = 0; i < boxes.length; i++) { if (boxes[i].textBottom > boxes[i].bottom + 1) spill++; if (boxes.slice(0, i).some((x) => x.left < boxes[i].right && boxes[i].left < x.right && boxes[i].top < x.bottom + 1)) touching++; }
     const prices = boxes.filter((x) => x.id.startsWith("batcave-chart-level-")).map((x) => (x.text.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?(?= [+-])/) || [""])[0]);
     const buttons = Array.from(chart.querySelectorAll("button")).map((x) => x.getBoundingClientRect());
     const merged = boxes.filter((x) => x.id.includes("+"));
@@ -6010,6 +6031,15 @@ function w5Order(view) {
   const at = rest.indexOf("models-view") + 1;
   return [...rest.slice(0, at), ...inside, ...rest.slice(at)];
 }
+// A phone draws the chart straight after the nearest level (shared/modelsPhone.ts); while customizing, the saved order.
+function w5Drawn(view, width) {
+  const order = w5Order(view), after = ["models-opening", "models-game-plan"];
+  if (width >= 640) return order;
+  const rest = order.filter((id) => !after.includes(id)), framed = [...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED];
+  let at = rest.indexOf("models-view") + 1;
+  while (framed.includes(rest[at])) at++;
+  return [...rest.slice(0, at), ...after, ...rest.slice(at)];
+}
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
 const W5_ANCHORS = [
@@ -6072,7 +6102,7 @@ function w5Measure(anchors) {
     if (k === "bar") { const wl = document.querySelector('[data-testid="models-open-walk-map"]')?.getBoundingClientRect(); boxes[k].walk = wl ? c(wl.bottom - r.bottom) : null; }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
-  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
+  return { boxes, phoneBar: !!document.querySelector('[data-testid="models-phone-bar"]'), overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 async function w5Open(vp, url, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -6245,12 +6275,16 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const wideNew = wideTierIsNew(`customize models at ${width}px`, width, baseW, await pageWidth(p));
-    const cmp = before && !wideNew ? w5Compare(now.boxes, before.boxes, width) : { diffs: [], max: null };
+    // The phone's own layout (owner, December 28, 2026: the level and the chart first) against a base build without it: the
+    // boxes moved on purpose, so they are not compared; every section must still be there, in the phone's order.
+    const phoneNew = width < 640 && !!before && !before.phoneBar && now.phoneBar;
+    if (phoneNew) console.log(`NOTE customize models at ${width}px: the base build has no phone layout, so the default's boxes are not compared with it; the sections, the card order and every other check stand`);
+    const cmp = before && !wideNew && !phoneNew ? w5Compare(now.boxes, before.boxes, width) : { diffs: [], max: null, parts: [] };
     if (cmp.diffs.length) cmpDiagPrint(`W5 models at ${width}px`, cmpDiagStore.get(`w5-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
-    const defOk = d.order.join(",") === w5Order("daily").join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
+    const defOk = d.order.join(",") === w5Drawn("daily", width).join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: `${OUT}/36-customize-models-${width}-default.png`, fullPage: true }).catch(() => {});
     // 2. State over a Customize round trip: the Week view, the record opened, the chain audit's tables opened.
@@ -6372,7 +6406,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     await p.locator('[data-testid="models-game-plan"]').first().waitFor({ timeout: 20000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(() => ({ plan: document.querySelectorAll('[data-testid="models-game-plan"]').length, audit: document.querySelectorAll('[data-testid="chain-audit-section"]').length }));
-    const resetOk = r.order.join(",") === w5Order("daily").join(",") && r.collapsed.length === 0 && after.order.join(",") === w5Order("daily").join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
+    const resetOk = r.order.join(",") === w5Order("daily").join(",") && r.collapsed.length === 0 && after.order.join(",") === w5Drawn("daily", width).join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
     const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
@@ -6392,6 +6426,58 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// The Models tab as a phone is first served it (owner, December 28, 2026): the nearest level, then the chart; one bar for the
+// view and the symbol; the tools, the side cards and the records each behind one tap; "sample data" and "closed" once on the
+// page; at most four level labels on the chart, the rest one tap away in the list; every section still on the page.
+if (PARTS.has("W5")) for (const width of [320, 390]) {
+  const label = `models phone layout at ${width}px`;
+  const ctx = await b.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "models", { folds: false });
+    await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 60000 }).catch(() => {});
+    await p.waitForFunction(() => /sample data/.test(document.querySelector('[data-testid="models-page-state"]')?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const read = () => p.evaluate((anchors) => {
+      const q = (s) => document.querySelector(s), top = (s) => { const r = q(s)?.getBoundingClientRect(); return r && r.height > 0 ? Math.round(r.top + scrollY) : null; };
+      const shown = (el) => !!el && el.checkVisibility({ visibilityProperty: true });
+      const said = { "sample data": 0, closed: 0 };
+      const tw = document.createTreeWalker(q('[data-testid="models-panel"]'), NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.replace(/^[\s·]+|\s+$/g, "").toLowerCase(); if (t in said && shown(n.parentElement) && !n.parentElement.closest('[data-testid="week-day-card"]')) said[t]++; }
+      const bar = q('[data-testid="models-phone-bar"]'), panel = q('[data-testid="models-panel"]').getBoundingClientRect();
+      return { bar: top('[data-testid="models-phone-bar"]'), lead: top('[data-testid="models-lead"]'), chart: top('[data-testid="batcave-chart"]'), opening: top('[data-testid="models-opening-read"]'), plan: top('[data-testid="models-game-plan"]'),
+        fromPanel: Math.round((q('[data-testid="batcave-chart"]')?.getBoundingClientRect().top ?? 0) - panel.top), page: document.documentElement.scrollHeight, said,
+        labels: document.querySelectorAll('[data-testid^="batcave-chart-level-"]').length, ends: document.querySelectorAll('[data-testid="batcave-chart-ends"] [data-testid^="batcave-chart-end-"]').length,
+        tools: shown(q('[data-testid="widgets-toggle-models"]')), folds: Array.from(document.querySelectorAll('[data-testid="models-panel"] details[data-phone-fold]')).map((d) => [d.getAttribute("data-phone-fold"), d.open]),
+        small: Array.from(bar?.querySelectorAll("button") ?? []).filter((x) => { const r = x.getBoundingClientRect(); return r.height < 44 || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.textContent || x.getAttribute("aria-label")),
+        gone: anchors.filter(([, s]) => !q(s.replace("^", ""))).map(([k]) => k), overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, W5_ANCHORS);
+    const m = await read(), bad = [];
+    if (!(m.bar != null && m.bar < m.lead && m.lead < m.chart && m.chart < m.opening && m.opening < m.plan)) bad.push(`order: bar ${m.bar}, lead ${m.lead}, chart ${m.chart}, opening ${m.opening}, plan ${m.plan}`);
+    if (width === 390 && !(m.fromPanel <= 700)) bad.push(`the chart starts ${m.fromPanel} px into the tab's panel (at most 700)`);
+    if (!(m.labels >= 1 && m.labels <= 4)) bad.push(`${m.labels} level labels on the chart`);
+    if (m.ends !== 3) bad.push(`${m.ends} path tiles`);
+    if (m.said["sample data"] !== 1 || m.said.closed > 1) bad.push(`said: ${JSON.stringify(m.said)}`);
+    if (m.tools || !["board", "records"].every((id) => m.folds.some(([k, o]) => k === id && !o))) bad.push(`not folded: tools ${m.tools}, folds ${JSON.stringify(m.folds)}`);
+    if (m.small.length) bad.push(`controls under 44 px or cut: ${m.small.join(", ")}`);
+    if (m.gone.length) bad.push(`missing: ${m.gone.join(", ")}`);
+    if (m.overflowX > 0) bad.push(`sideways scroll ${m.overflowX}`);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-models-phone-${width}.png`, fullPage: true }).catch(() => {});
+    await p.locator('[data-testid="models-tools-toggle"]').click({ timeout: 8000 });
+    for (const id of ["models-week-image-copy", "models-week-image-full", "widgets-image-models", "widgets-toggle-models", "ai-context-copy-models"]) if (!(await p.locator(`[data-testid="${id}"]`).first().isVisible())) bad.push(`the tools do not show ${id}`);
+    if (await p.locator('[data-testid="batcave-chart-more-levels"]').count()) {
+      await p.locator('[data-testid="batcave-chart-more-levels"]').click({ timeout: 8000 });
+      if (!(await p.locator('[data-testid="models-working"]').evaluate((d) => d.open))) bad.push("the rest of the levels did not open");
+    }
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page ${m.page} px, the chart ${m.fromPanel} px into the panel, ${m.labels} level labels, said ${JSON.stringify(m.said)}, folds ${m.folds.map(([k]) => k).join(", ")}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+    if (bad.length) failed = true;
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
 }
 
 // Add to a board: a Models card onto a Workspace board, opened there, drawn, and saying it covers the S&P 500 only.
@@ -6656,7 +6742,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
         if (new Set(m.dayTops).size !== 5) place.push(`the day cards are not stacked (tops ${m.dayTops.join(", ")})`);
       }
       // The two columns end where the taller of them ends, and the model's lower sections follow at the full width.
-      if (!(m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1 && m.vix.top >= m.top.bottom - 1 && m.rest.top >= m.vix.bottom - 1 && m.rest.top - m.vix.bottom <= 40)) place.push(`the VIX strip and the lower sections do not follow the two columns (columns end ${m.top.bottom}, VIX ${m.vix.top} to ${m.vix.bottom}, rest top ${m.rest.top})`);
+      if (!(m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1 && (width < 640 ? m.vix.top >= m.odds.bottom - 1 && m.vix.bottom <= m.side.bottom + 1 : m.vix.top >= m.top.bottom - 1) && m.rest.top >= m.vix.bottom - 1 && m.rest.top - m.vix.bottom <= 40)) place.push(`the VIX strip and the lower sections do not follow the two columns (columns end ${m.top.bottom}, VIX ${m.vix.top} to ${m.vix.bottom}, rest top ${m.rest.top})`);
       if (!(m.rest.width >= m.view.width - 4)) place.push(`the model's lower sections are ${m.rest.width} px wide, the model ${m.view.width}`);
       if (!(m.vix.width >= m.view.width - 40)) place.push(`the VIX strip under the chart is ${m.vix.width} px wide, the model ${m.view.width}`);
       if (!(m.days.top >= m.view.bottom)) place.push("the day cards are not beneath the model");
@@ -6756,7 +6842,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     await p.waitForFunction((cards) => cards.every((id) => !!document.querySelector(`[data-testid="${id}"][data-week-card]`)), W6_CARDS, { timeout: 30000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(w6Measure, W6_CARDS);
-    const resetOk = after.order.join(",") === w5Order("weekly").join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
+    const resetOk = after.order.join(",") === w5Drawn("weekly", width).join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny])] : [];
     const ctlBanned = [...c0.words, ...c1.words].filter((x) => W6_BANNED.test(x.text)).map((x) => x.id);
@@ -6857,8 +6943,8 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
             if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push("the side column does not start level with the chart block");
             if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
           } else if (!(m.side.top >= m.main.bottom - 1)) place.push("the side cards are not under the chart block");
-          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone after the side cards.
-          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.bottom - 1)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "under the side cards"}`);
+          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone last of the side cards, in their fold.
+          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.top && m.below.bottom <= m.side.bottom + 1 && m.side.bottom - m.below.bottom <= 24)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "last of the side cards"}`);
           if (!(m.rest.top >= Math.max(m.top.bottom, m.below.bottom) - 1)) place.push("the lower sections do not follow the strip");
           if (!(m.periods.top >= m.view.bottom)) place.push("the periods card is not beneath the model");
         }

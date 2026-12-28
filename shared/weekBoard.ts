@@ -438,7 +438,8 @@ export interface Face {
 
 const STATE_CHIP: Record<GamePlanState, string | null> = { ok: null, partial: null, last_session: "last session", closed: "closed", stale: "stale", not_read: "not read" };
 const face = (id: string, title: string, f: Partial<Face> = {}): Face => ({ id, title, sub: null, chips: [], head: null, rows: [], notes: [], notRead: null, odds: null, ...f });
-const chipsOf = (b: WeekBoard) => [...(STATE_CHIP[b.state] ? [STATE_CHIP[b.state] as string] : []), ...(b.sample ? ["sample data"] : [])];
+/** The board's own state words, as every card of it carries them. */
+export const weekStateChips = (b: WeekBoard) => [...(STATE_CHIP[b.state] ? [STATE_CHIP[b.state] as string] : []), ...(b.sample ? ["sample data"] : [])];
 const dash = "–";
 const wdShort = (iso: string) => `${DAY_SHORT[weekdayOf(iso)] ?? ""} ${md(iso)}`;
 const TREND_WORD: Record<TrendRow["state"], string> = { above: "above", below: "below", at: "at", up: "up", down: "down", mixed: "mixed", not_read: "not read" };
@@ -459,7 +460,7 @@ export function reachedLine(d: Pick<DayCard, "reached" | "bar">, short = false):
 
 /** Every card's face, as the tab draws it and as the share image draws it. At most WEEK_FACE_WORDS words each (tested). */
 export function weekFaces(b: WeekBoard): WeekFaces {
-  const chips = chipsOf(b);
+  const chips = weekStateChips(b);
   const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
   const yr = weekSpan(b.mondayIso);
 

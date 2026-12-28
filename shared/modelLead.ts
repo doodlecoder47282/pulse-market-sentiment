@@ -171,6 +171,8 @@ export interface LeadStatus {
 
 const dayOf = (ms: number): string => fullDate(etDate(ms));
 
+/** The closed market's own sentence: a phone's Models bar says "Market closed" once, so there it moves behind the tap. */
+export const LEAD_CLOSED_NOTE = "Market closed: levels from the last session.";
 /** The banner's honest state and its read time: "Price 2:41 PM ET. Levels read 2:15 PM ET, Monday, December 7, 2026." */
 export function leadStatus(i: LeadStatusIn): LeadStatus {
   const lv = fin(i.levelsAtMs) ? i.levelsAtMs : null, pr = fin(i.priceAtMs) ? i.priceAtMs : null;
@@ -183,7 +185,7 @@ export function leadStatus(i: LeadStatusIn): LeadStatus {
   if (i.stale || i.chainStale) {
     return { state: "not-current", pill: "NOT CURRENT", line: `Not current: ${i.stale ? "this is a stored build, shown because the live one did not come through" : "the option prices behind these levels are past their age limit"}. ${times}` };
   }
-  if (i.session !== "live") return { state: "closed", pill: "MARKET CLOSED", line: `Market closed: levels from the last session. ${times}` };
+  if (i.session !== "live") return { state: "closed", pill: "MARKET CLOSED", line: `${LEAD_CLOSED_NOTE} ${times}` };
   // In the session a price is only LIVE while it is fresh. The tape re-reads every 15 seconds; the model's own
   // price is as old as its last build (up to 30 minutes). Either way the pill says how old, in whole minutes.
   const age = pr != null && fin(i.nowMs) ? i.nowMs - pr : null;

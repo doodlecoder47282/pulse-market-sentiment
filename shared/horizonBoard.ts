@@ -431,7 +431,8 @@ function timeKey(t: string): number {
 
 const STATE_CHIP: Record<GamePlanState, string | null> = { ok: null, partial: null, last_session: "last session", closed: "closed", stale: "stale", not_read: "not read" };
 const face = (id: string, title: string, f: Partial<Face> = {}): Face => ({ id, title, sub: null, chips: [], head: null, rows: [], notes: [], notRead: null, odds: null, ...f });
-const chipsOf = (b: HorizonBoard) => [...(STATE_CHIP[b.state] ? [STATE_CHIP[b.state] as string] : []), ...(b.sample ? ["sample data"] : [])];
+/** The board's own state words, as every card of it carries them. */
+export const horizonStateChips = (b: HorizonBoard) => [...(STATE_CHIP[b.state] ? [STATE_CHIP[b.state] as string] : []), ...(b.sample ? ["sample data"] : [])];
 const TREND_WORD: Record<TrendRow["state"], string> = { above: "above", below: "below", at: "at", up: "up", down: "down", mixed: "mixed", not_read: "not read" };
 const trendTone = (s: TrendRow["state"]): Tone | undefined => (s === "above" || s === "up" ? "up" : s === "below" || s === "down" ? "down" : "muted");
 const gammaWord = (r: ExpiryRow) => (r.status === "expired" ? "settled" : r.sign === 1 ? "long" : r.sign === -1 ? "short" : dash);
@@ -441,7 +442,7 @@ export interface HorizonFaces { trend: Face; levels: Face; range: Face; expiries
 /** Every card's face, as the tab draws it and as the share image draws it. At most 40 words each (tested). */
 export function horizonFaces(b: HorizonBoard): HorizonFaces {
   const h = b.horizon, T = CARD_TITLE[h];
-  const chips = chipsOf(b);
+  const chips = horizonStateChips(b);
   const id = (k: BoardKind) => cardId(h, k);
   const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
   const endFull = fullDate(b.endIso);

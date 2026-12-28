@@ -33,7 +33,7 @@ import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
 import { ONE_ODDS_NOTE, closeOdds } from "@shared/scenarioRegions";
 import { labelNudges } from "@shared/chartLabels";
-import { createContext, useContext, useState, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RegimeChip } from "@/components/RegimeChip";
 import {
@@ -50,7 +50,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { RefreshCw, AlertTriangle, Activity } from "lucide-react";
+import { RefreshCw, AlertTriangle, Activity, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import { BatmanLogo } from "./BatmanLogo";
 import { apiRequest } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -58,6 +58,10 @@ import DataAgeChip from "@/components/DataAgeChip";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
 import { BacktestBadge, type BacktestHorizon } from "@/components/BacktestOverlay";
 import ModelPathChart from "@/components/models/ModelPathChart";
+import PhoneFold from "@/components/PhoneFold";
+import { usePhone } from "@/hooks/use-phone";
+import { PageStateProvider, usePageState } from "@/components/models/pageState";
+import { PHONE_RECORDS, modelsPhoneOrder } from "@shared/modelsPhone";
 import { oddsTriple, viewOdds } from "@shared/viewOdds";
 import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
 import { showFlipRow } from "@shared/modelChartLayout";
@@ -1878,12 +1882,14 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   // VIX strip under it; the header and the audit above, and the level strips and the rail below, keep the full width.
   // With no slots (every other view, and any card drawn off the Models tab) the model is laid out as it always was.
   const slots = useContext(WeekSlots);
+  // A phone draws the chart first and the build's own lines under it (owner, December 28, 2026).
+  const phone = usePhone();
   const head = (
     <>
       {/* ── Top header strip ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-black/70 px-3 py-2 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
-          <BatmanLogo className="h-5 w-10 text-amber-500" />
+          <BatmanLogo className="h-5 w-10 text-amber-500 max-sm:hidden" />
           <span className="font-bold text-foreground tracking-wider" data-testid="text-model-label">
             {horizon.label}
           </span>
@@ -1992,10 +1998,11 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   const chartTop = (
     <>
               <h3 className="mb-2 text-[14px] font-semibold leading-snug text-foreground" data-testid="models-chart-title" data-view={years ? "years" : horizon.horizon}>{chartTitle}</h3>
-              {horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
+              {!phone && horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
               {years
                 ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
                 : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touches} />}
+              {phone && horizon.horizon === "weekly" && !years && <PhoneFold id="events" className="mt-2" title="The week's events" hint="Each day's releases, with their source">{<EventBand horizon={horizon} />}</PhoneFold>}
     </>
   );
   /**
@@ -2033,7 +2040,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
     >
       {slots ? (
         <>
-          {head}
+          {!phone && head}
           {/* The Week view keeps its own element names; the 0DTE, Month and 3 Months boards use models-board-*. */}
           {/* The week board around the model's chart: the side cards beside the chart block from 1024 px, under it on
               a phone. The two columns end where the taller of them ends (the chart block and the side cards are about
@@ -2041,7 +2048,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           {(slots.board ?? "weekly") === "weekly" ? (
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-week-top">
             <div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side">{slots.aside}</div>
+            {phone && head}
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side"><PhoneFold id="board" title="The week in figures" hint="Trend, levels and odds, range, expiries, day odds and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-week-below">{slots.below}</div>}</PhoneFold></div>
           </div>
           ) : (
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]" data-testid="models-board-top" data-board={slots.board}>
@@ -2049,19 +2057,21 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
                 cards run past both: with the chart's notes folded the chart alone ended 200 to 430 px above them. On a phone it
                 follows the side cards. */}
             <div className="min-w-0 p-3" data-board-col="main">{chartTop}</div>
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0" data-board-col="side">{slots.aside}</div>
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-1 lg:row-start-2" data-testid="models-board-below">{slots.below}</div>
+            {phone && head}
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0" data-board-col="side"><PhoneFold id="board" title={slots.board === "daily" ? "Today in figures" : slots.board === "monthly" ? "The month in figures" : "The 3 months in figures"} hint="Trend, levels and odds, range, expiries, events and the VIX">{slots.aside}{phone && <div className="space-y-3" data-testid="models-board-below">{slots.below}</div>}</PhoneFold></div>
+            {!phone && <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-1 lg:row-start-2" data-testid="models-board-below">{slots.below}</div>}
           </div>
           )}
           {/* The week's strip under the chart (the VIX), full width. */}
-          {(slots.board ?? "weekly") === "weekly" && <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>}
+          {!phone && (slots.board ?? "weekly") === "weekly" && <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>}
           {/* The model's lower sections, full width again. */}
           <div className="border-t border-border/30" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-rest" : "models-board-rest"}>{working}</div>
         </>
       ) : (
         <>
-      {head}
+      {!phone && head}
       <div className="min-w-0 p-3">{chartTop}</div>
+      {phone && head}
       <div className="border-t border-border/30">{working}</div>
         </>
       )}
@@ -2083,6 +2093,52 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
  * On the tab it drives every card; off the tab it is the model view card's own.
  */
 export function ModelsControlBar() {
+  const phone = usePhone(), { onTab } = useModels();
+  return phone && onTab ? <PhoneControlBar /> : <WideControlBar />;
+}
+
+/** Whether the phone's tools row (images, One card, Customize, Copy for AI) is open, and the button that opens it. */
+const PhoneTools = createContext<{ open: boolean; toggle: () => void } | null>(null);
+
+/**
+ * The phone's one control: the view and the symbol in a single row, then one quiet line that says the page's state once
+ * (how current the build is, "closed", "sample data"), with Refresh and the tools behind one button.
+ */
+function PhoneControlBar() {
+  const { symbol, setSymbol, horizon, setHorizon, years, setYears, experimental, data, refetch, isFetching, updatedAgo, active } = useModels();
+  const tools = useContext(PhoneTools), state = usePageState();
+  const now = symbol === "^GSPC" ? "SPX" : "SPY", other = now === "SPX" ? "SPY" : "SPX";
+  const stale = !!(data as any)?.stale, live = data?.session === "live" && !stale;
+  const word = !(data && active) ? (data ? "Not built" : isFetching ? "Reading" : "Not read") : stale ? "Stale, stored build" : live ? "Live" : "Market closed";
+  const seg = (on: boolean) => `min-h-[44px] min-w-0 flex-auto whitespace-nowrap rounded-lg px-1 text-[13px] font-semibold max-[359px]:px-0.5 max-[359px]:text-[11px] transition-colors ${on ? "bg-amber-400 text-black" : "text-muted-foreground"}`;
+  const icon = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-50";
+  return (
+    <div className="rounded-xl border border-border/60 bg-card/40 p-1" data-testid="models-phone-bar">
+      <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-1" role="group" aria-label="View">
+          {(["daily", "weekly", "monthly", "quarterly"] as Horizon[]).map((h) => (
+            <button key={h} type="button" aria-pressed={horizon === h && !years} className={seg(horizon === h && !years)} onClick={() => { setHorizon(h); setYears(false); }} data-testid={`btn-horizon-${h}`}>{viewWordOf(h)}</button>
+          ))}
+          <button type="button" aria-pressed={years} className={seg(years)} onClick={() => { setHorizon("quarterly"); setYears(true); }} data-testid="btn-horizon-years">Years</button>
+        </div>
+        <button type="button" onClick={() => setSymbol(now === "SPX" ? "SPY" : "^GSPC")} aria-label={`Showing ${now}. Switch to ${other}`} data-testid={`btn-symbol-${other}`}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-border/60 px-2 text-[13px] font-semibold text-foreground max-[359px]:px-1.5">{now}<ChevronsUpDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" /></button>
+      </div>
+      <div className="flex items-center pl-2">
+        <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground" data-testid="models-page-state" role="status">
+          <span className={live && active ? "text-green-400" : "text-amber-300"} data-testid="badge-models-session"><span aria-hidden="true">● </span>{word}</span>
+          {state.map((s) => <span key={s} data-testid="models-page-state-word"> · {s}</span>)}
+          {updatedAgo && active && <span data-testid="badge-models-updated" title="The upper, middle and lower paths are worked out again every 30 minutes, and sooner when the option data behind them is too old"> · updated {updatedAgo}</span>}
+          {experimental && <span className="text-violet-300" data-testid="badge-experimental"> · Experimental</span>}
+        </p>
+        <button type="button" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh the model" data-testid="btn-models-refresh" className={icon}><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" /></button>
+        {tools && <button type="button" onClick={tools.toggle} aria-expanded={tools.open} aria-label="Images, Customize and Copy for AI" data-testid="models-tools-toggle" className={icon}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>}
+      </div>
+    </div>
+  );
+}
+
+function WideControlBar() {
   const { symbol, setSymbol, horizon, setHorizon, years, setYears, experimental, data, refetch, isFetching, updatedAgo, active } = useModels();
   return (
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2">
@@ -2342,6 +2398,15 @@ const FRAMES: StackFrameView[] = [
   { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days"), ...HORIZON_FRAMED], render: ({ rows }) => <WeekFrame rows={rows} /> },
 ];
 
+/** On a phone the tab's records and deeper tables sit behind one tap, every card still mounted; open while customizing. */
+const PhoneEditing = createContext(false);
+function RecordsFold({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }) {
+  const editing = useContext(PhoneEditing);
+  return <PhoneFold id="records" forceOpen={editing} title="Track record and deeper tables" hint="Plans vs outcome, weekly record, physics engine, backtest, longer range, chain audit">{rows.map((r) => r.node)}</PhoneFold>;
+}
+const phoneOrder = (order: readonly string[]) => modelsPhoneOrder(order, DEFAULTS, [...WEEK_CARDS.filter((id) => id !== "models-week-days"), ...HORIZON_FRAMED]);
+const PHONE_FRAMES: StackFrameView[] = [...FRAMES, { id: "models-records", ids: [...PHONE_RECORDS], render: ({ rows }) => <RecordsFold rows={rows} /> }];
+
 /** The tab's head: the rotation chip and Copy for AI, the control bar and the build's state, above the cards. */
 /**
  * The way to the 0DTE random-walk map (owner review, December 20, 2026, R-M12: "the wiener map, I'm not sure exactly where
@@ -2358,6 +2423,8 @@ function WalkMapLink({ onOpen }: { onOpen: () => void }) {
 }
 
 function ModelsHead({ onOpenWalkMap, onConnect }: { onOpenWalkMap?: () => void; onConnect?: () => void }) {
+  // On a phone the rest of the head is in the tools (ModelsPanel below), so the level and the chart come first.
+  if (usePhone()) return <>{onConnect && <ModelsConnectNotice onConnect={onConnect} />}<ModelsControlBar /><ModelsStatus /></>;
   return (
     <>
       {onConnect && <ModelsConnectNotice onConnect={onConnect} />}
@@ -2384,6 +2451,23 @@ function ModelsHead({ onOpenWalkMap, onConnect }: { onOpenWalkMap?: () => void; 
  */
 export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap, onConnect }: { /** Opens the Schwab sign-in in Settings. */ onConnect?: () => void; /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void; /** Opens the 0DTE random-walk map on Heatseeker. */ onOpenWalkMap?: () => void }) {
   const { layout } = useWidgetLayout("models", DEFAULTS);
+  const phone = usePhone();
+  const [toolsOpen, setToolsOpen] = useState(false), [editing, setEditing] = useState(false);
+  const tools = useMemo(() => ({ open: toolsOpen, toggle: () => setToolsOpen((v) => !v) }), [toolsOpen]);
+  const customizing = useCallback((on: boolean) => { setEditing(on); onCustomizingChange?.(on); }, [onCustomizingChange]);
+  // The phone's own stack: the bar on top, the image buttons, Customize, Copy for AI and the walk map behind its one
+  // button, the chart after the nearest level, the records behind a tap. From 640 px the stack is as it always was.
+  const onPhone = phone ? {
+    frames: PHONE_FRAMES, headFirst: true, toolsHidden: !toolsOpen && !editing, drawOrder: phoneOrder,
+    lead: (
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full [&>span]:flex [&>span>button]:flex-1 [&>span>button]:justify-center"><WeekImageButton /></div>
+        <AiContextButton testId="ai-context-copy-models" />
+        <RegimeChip origin="models" />
+        {onOpenWalkMap && <WalkMapLink onOpen={onOpenWalkMap} />}
+      </div>
+    ),
+  } : null;
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
   // A card hidden or collapsed in Customize is said so in the copied text; every card drawn adds its own live read.
@@ -2395,7 +2479,9 @@ export default function ModelsPanel({ onCustomizingChange, onOpenWalkMap, onConn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead onOpenWalkMap={onOpenWalkMap} onConnect={onConnect} />} imageLabel="One card" onEditingChange={onCustomizingChange} />
+          <PageStateProvider><PhoneTools.Provider value={tools}><PhoneEditing.Provider value={editing}>
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead onOpenWalkMap={onOpenWalkMap} onConnect={onConnect} />} imageLabel="One card" onEditingChange={customizing} {...onPhone} />
+          </PhoneEditing.Provider></PhoneTools.Provider></PageStateProvider>
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

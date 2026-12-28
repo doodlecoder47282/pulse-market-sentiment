@@ -581,7 +581,8 @@ test("re-review: odds dated to their expiry; every turn named; the phone scan ch
   assert.match(chart, /odds of a close inside \$\{oddsBy\}/);
   assert.match(chart, /implied\$\{oddsDate \? ` for \$\{shortDay\(oddsDate\)\}` : ""\}/);
   assert.match(chart, /`\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}`/, "wide: level, price and change at each turn");
-  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); namesTurn = true; \}/, "phone: the level's name at each turn");
+  assert.match(chart, /if \(fractal && !phone\) \{\n\s+const named = new Set/, "phone: no label on the routes (owner, December 28, 2026: at most four on the chart)");
+  assert.match(chart, /\{phone \? "each turn is named in this list" :/, "phone: every turn is named in the note instead");
   assert.match(chart, /Turns: \{turnWords\.join\("; "\)\}/, "every turn named in the legend, labels dropped for room included");
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /oddsExpiry=\{odds\.source === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
@@ -656,7 +657,6 @@ test("review of #344, should-fixes: named turns placed first, the middle range's
   const sorted = [{ ...total, namesTurn: false }, { ...named, namesTurn: true }].sort((a, b) => Number(b.namesTurn) - Number(a.namesTurn));
   assert.deepEqual(placeLabels(sorted, obs, { x: 0, y: 0, w: 200, h: 200 }).map((l) => [l.id, "dropped" in l ? null : l.y]), [["bull:0", 40], ["bear:2", 120]]);
   assert.match(chart, /turnItems\.sort\(\(a, b\) => Number\(b\.namesTurn\) - Number\(a\.namesTurn\)\);\n\s+\}\n[\s\S]*placeLabels\(turnItems, routeBlocks,/, "sorted before they are placed");
-  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); namesTurn = true; \}/);
   assert.match(chart, /text = first \? `\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}` : pctText\(lg\.pct\); namesTurn = first;/);
   // (a) The box's own label seldom finds room on the chart, so the note under it carries the bounds and the odds, with
   // the odds' date (their expiry when it differs from the chart's end), written in full.

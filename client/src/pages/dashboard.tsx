@@ -797,7 +797,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Models tab (lazy) ── */}
-          <TabsContent value="models" className="space-y-6">
+          <TabsContent value="models" className="space-y-3 sm:space-y-6">
             <Suspense fallback={null}><TabHeadline tab="models" /></Suspense>
             <GlobalEdgeBanner
               vix={vol.vix.value}
@@ -806,6 +806,7 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
+              phoneFold
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>

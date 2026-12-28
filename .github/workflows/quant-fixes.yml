@@ -964,7 +964,7 @@ jobs:
             await tp.close();
           } catch (e) { console.log("FAIL macro tape Details at 402px: " + String(e && e.message || e).split("\n")[0]); }
           // Models path chart (owner, 2026-12-07, iPhone): the names in the gutter never touch, each holds its text,
-          // nothing runs off the screen, a phone names at most five levels, every name is a 24 px tap target, and
+          // nothing runs off the screen, a phone names at most four levels, every name is a 24 px tap target, and
           // the time axis carries no price. Measured on the sample data at a phone, a tablet and a laptop width.
           // Also the lead banner above it and the one NEAREST tag on the chart (same day).
           for (const [name, vp] of [["small", { width: 320, height: 700 }], ["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
@@ -984,17 +984,18 @@ jobs:
               const g = await mp.evaluate(() => {
                 const chart = document.querySelector('[data-testid="batcave-chart"]');
                 const boxes = Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-level-"], [data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"]'))
-                  .map((el) => { const r = el.getBoundingClientRect(); const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect()); return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), textTop: Math.min(...kids.map((k) => k.top)) }; })
+                  .map((el) => { const r = el.getBoundingClientRect(); const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect()); return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, left: r.left, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), textTop: Math.min(...kids.map((k) => k.top)) }; })
                   .sort((a, b) => a.top - b.top);
                 let touching = 0, spill = 0;
                 for (let i = 0; i < boxes.length; i++) {
                   if (boxes[i].textBottom > boxes[i].bottom + 1 || boxes[i].textTop < boxes[i].top - 1) spill++;
-                  if (i && boxes[i].top < boxes[i - 1].bottom + 1) touching++;
+                  // Two labels touch when they share a column: a phone carries the price on the price axis, across the plot from the names.
+                    if (boxes.slice(0, i).some((x) => x.left < boxes[i].right && boxes[i].left < x.right && boxes[i].top < x.bottom + 1)) touching++;
                 }
                 const cr = chart.getBoundingClientRect();
                 const buttons = Array.from(chart.querySelectorAll("button")).map((b) => b.getBoundingClientRect());
                 const axis = Array.from(chart.querySelectorAll("svg text")).map((t) => t.textContent || "");
-                return { n: boxes.length, levels: boxes.filter((b) => b.id.startsWith("batcave-chart-level-")).length, ends: boxes.filter((b) => b.id.startsWith("batcave-chart-end-")).length,
+                return { n: boxes.length, levels: boxes.filter((b) => b.id.startsWith("batcave-chart-level-")).length, ends: document.querySelectorAll('[data-testid="batcave-chart-block"] [data-testid^="batcave-chart-end-"]').length,
                   touching, spill, offRight: boxes.filter((b) => b.right > Math.min(innerWidth, cr.right) + 1).length,
                   small: buttons.filter((r) => r.width < 24 || r.height < 24).length, buttons: buttons.length,
                   pricedTick: axis.filter((t) => /[A-Z]\s+\d{1,2},\d{3}$/.test(t)).length, overflowX: document.documentElement.scrollWidth > innerWidth,
@@ -1051,7 +1052,7 @@ jobs:
               await mp.locator('[data-testid="models-lead"]').screenshot({ path: `rep/demo/20-models-lead-${name}.png` }).catch(() => {});
               const okFractal = g.envelopes >= 1 && g.envelopeTags.length >= 1 && g.rangeBoxes >= 1 && g.routeLegs >= 3 && g.head && g.routeNote && g.svgTiny === 0 && g.routeSmall === 0 && g.svgOverlaps === 0
                 && g.arrowOverlaps === 0 && ((name !== "phone" && name !== "small") || (g.futureShare != null && g.futureShare >= 0.6 && g.envelopes <= 2));
-              const okM = okLead && okFractal && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && ((name !== "phone" && name !== "small") || g.levels <= 5);
+              const okM = okLead && okFractal && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && ((name !== "phone" && name !== "small") || g.levels <= 4);
               console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
@@ -1686,6 +1687,8 @@ jobs:
           for w in 390 1024 1920; do for l in "customize models at ${w}px:" "customize models keeps card state at ${w}px:" "customize models copy for AI at ${w}px:" "customize models add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
+          # The phone layout as first served (owner, December 28, 2026): the level and the chart first, one bar, the state once.
+          for w in 320 390; do grep -q "models phone layout at ${w}px:" "$SCAN_LOG" || { echo "FAIL models phone layout at ${w}px did not run"; fail=1; }; done
           # Review of #374: a card with a cover of its own (the Model record) on a board says its own cover.
           grep -q "customize models own-cover card on a board at 1024px:" "$SCAN_LOG" || { echo "FAIL customize models own-cover card on a board at 1024px: did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,W6,*)
