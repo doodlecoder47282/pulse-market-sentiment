@@ -4287,3 +4287,12 @@ Objective: X7, C7 and R-X4 as one build; O4; what was left of R-S6, R-W10 and R-
 
 Not proven: nothing here has met live data. No morning has been saved or graded by a running server.
 Next step: on the first live trading day, read /api/weekly-record/mornings after 10:00 AM ET and again after 4:20 PM ET.
+
+## 2026-12-28: Regime rotation statistics (feat/rotation-stats, off feat/batch-4)
+
+- One rule names a rotation (`shared/rotation.ts`): a pair passes the test corrected for every reading looked at. The
+  headline, axis cards, chip and Edge Lab's tally all read it. `compositeZ` is gone; an axis carries `lead`, its pair.
+- The chance test uses 1,999 draws in one pass (`regimeReplicate`), about 0.7 s for 21 readings on a busy machine, then cached.
+- The sector map sends `pairs` (all 55) for averages; `edges` is only what the map draws. A missing return is null.
+- Edge Lab's tally is printed, never stored or graded, so no record had to be versioned.
+- Results, limits and what is not proven: `docs/CALC_CHECK_2026-12-22.md`.

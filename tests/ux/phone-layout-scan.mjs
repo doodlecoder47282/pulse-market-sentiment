@@ -1092,7 +1092,7 @@ function signalsWorst({ close = false } = {}) {
     }));
     await guardRoute(ctx, (u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
       d.dataState = "partial";
-      if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].compositeZ = -0.74; d.axes[0].direction = -1; }
+      if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].direction = -1; d.axes[0].stage = "early"; d.axes[0].lead = { id: "spy_tlt", label: "SPY / TLT", z: -3.42 }; }
       SIG.applied.regime = true;
     }));
     await guardRoute(ctx, (u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
@@ -2012,10 +2012,10 @@ function regimeWorst(variant) {
       if (!Array.isArray(d.axes)) return;
       d.capturedAt = Math.floor(Date.parse(`${prev}T21:10:00Z`) / 1000);
       const a = d.axes.find((x) => x.axis === "size") || d.axes[d.axes.length - 1];
-      a.readings = []; a.direction = 0; a.compositeZ = 0; a.conviction = 0; a.narrative = "Insufficient data.";
+      a.readings = []; a.direction = 0; a.lead = null; a.conviction = 0; a.narrative = "Not read: no price history.";
       d.dataState = "partial";
-      d.headline = "No dominant rotation on the measured axes";
-      d.narrative = `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${a.label} could not be measured (missing data).`; // server/regime.ts buildNarrative
+      d.headline = "No clear rotation on the axes read";
+      d.narrative = `No axis passes the test once it is corrected for the 18 readings looked at. What a card shows below is within what chance gives. Not read (missing price history): ${a.label}.`; // server/regime.ts buildNarrative
       d.warnings = [...(d.warnings || []), "Symbols with no data: IWO, IWN", `Not refreshed this read (older stored bars used, expected ${day}): SPY ${prev}, TLT ${prev}, HYG ${prev} [price history request failed (fixture)]`];
       d.missingSymbols = ["IWO", "IWN"];
       REGIME_ST.applied.regime = true;
@@ -2202,7 +2202,7 @@ if (PARTS.has("C5")) try {
       : [["regime-read", /read \d{1,2}:\d{2} [AP]M ET/], ["regime-thermal", /12 nearest expiries/]]; // shared/regimeCompact.ts THERMAL_BASIS_CHIP
     const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
     // Never "balanced" for an axis that was not read (worst): the size axis says not read.
-    const balancedNotRead = tag === "-worst" && /Balanced/i.test(text("regime-axis-size"));
+    const balancedNotRead = tag === "-worst" && /Balanced|No clear rotation/i.test(text("regime-axis-size"));
     const banned = isBase ? [] : r.rows.filter((x) => REGIME_BANNED.test(x.text)).map((x) => x.id);
     const fixtureOk = !fixture || Object.values(REGIME_ST.applied).every(Boolean);
     const smallOk = isBase || vp.width >= 1024 || r.small.length === 0;
@@ -2214,7 +2214,7 @@ if (PARTS.has("C5")) try {
     if (!isBase && least != null && least < 5) console.log(`  NOTE least headroom under 5 words at ${vp.width}px${tag}`);
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
-    if (balancedNotRead) console.log(`  the size axis was not read but reads Balanced at ${vp.width}px${tag}`);
+    if (balancedNotRead) console.log(`  the size axis was not read but reads as no rotation at ${vp.width}px${tag}`);
     if (banned.length) console.log(`  buy, sell, take or will on screen in: ${banned.join(", ")}`);
     if (tag.startsWith("-worst")) {
       const at = r.copy?.dom || "";

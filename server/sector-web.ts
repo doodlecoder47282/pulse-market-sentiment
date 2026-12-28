@@ -7,8 +7,10 @@
 //
 // Why its own file: the existing regime.ts focuses on ETF rotation axes — we
 // don't want to bloat that with 80+ single-name tickers. This module runs on
-// its own schedule (10-min cache) and its own Yahoo batch fetcher.
+// its own schedule (10-min cache) and its own Schwab batch fetcher.
 
+import { commonSessions } from "../shared/sessionAlign";
+import { etDate } from "../shared/exchangeCalendar";
 import type { SectorWebResponse, SectorNode, LeaderNode, SectorEdge, SectorGridRow } from "@shared/schema";
 
 
@@ -41,14 +43,17 @@ export const SECTORS: SectorDef[] = [
   { id: "util",   etf: "XLU",  name: "Utilities",              hue: 55,  leaders: ["NEE","SO","DUK","CEG","VST","AEP","D","EXC","SRE","XEL","PCG","ED"] },
   { id: "mat",    etf: "XLB",  name: "Materials",              hue: 85,  leaders: ["LIN","SHW","APD","ECL","FCX","NEM","DOW","DD","NUE","CTVA","MLM","VMC"] },
   { id: "reit",   etf: "XLRE", name: "Real Estate",            hue: 300, leaders: ["PLD","AMT","EQIX","WELL","SPG","O","PSA","CCI","DLR","VICI","EXR","AVB"] },
-  // High-beta / thematic basket — not a real GICS sector, but surfaces names you actually trade
-  { id: "theme",  etf: "QQQ",  name: "High-Beta / Thematic",   hue: 290, leaders: ["COIN","PLTR","SMCI","MSTR","HOOD","AFRM","SOFI","RIVN","LCID","DKNG","RBLX","SNOW","NET","CRWD","ZS"] },
 ];
+
+/** High-beta names people trade, beside the sectors: not a sector, so never in breadth, correlation or the sector count. */
+export const THEME_BASKET: SectorDef = { id: "theme", etf: "QQQ", name: "High-beta names (not a sector)", hue: 290, leaders: ["COIN","PLTR","SMCI","MSTR","HOOD","AFRM","SOFI","RIVN","LCID","DKNG","RBLX","SNOW","NET","CRWD","ZS"] };
+/** The sectors, then the names beside them: the ticker lists and the heatmap's rows. */
+export const SECTOR_ROWS: SectorDef[] = [...SECTORS, THEME_BASKET];
 
 /** Flat list of every ticker we need to fetch (ETFs + leaders + SPY benchmark). */
 export function allSectorTickers(): string[] {
   const set = new Set<string>(["SPY"]);
-  for (const s of SECTORS) {
+  for (const s of SECTOR_ROWS) {
     set.add(s.etf);
     for (const t of s.leaders) set.add(t);
   }
@@ -98,30 +103,29 @@ function pct(a: number, b: number): number {
   return ((a - b) / b) * 100;
 }
 
-/** Returns {r1d, r1w, r1m} from the daily bars array. */
-function computeReturns(bars: DailyBar[]): { r1d: number; r1w: number; r1m: number; last: number; prev: number } {
-  if (bars.length < 2) return { r1d: 0, r1w: 0, r1m: 0, last: 0, prev: 0 };
-  const last = bars[bars.length - 1].close;
-  const prev = bars[bars.length - 2].close;
-  const wIdx = Math.max(0, bars.length - 6);   // 5 trading days back
-  const mIdx = Math.max(0, bars.length - 22);  // ~21 trading days back
-  return {
-    r1d: pct(last, prev),
-    r1w: pct(last, bars[wIdx].close),
-    r1m: pct(last, bars[mIdx].close),
-    last, prev,
-  };
+const dayCloses = (bars: DailyBar[] | undefined) => (bars ?? []).map((b) => ({ date: etDate(b.t * 1000), close: b.close }));
+type Returns = { r1d: number | null; r1w: number | null; r1m: number | null; rs1d: number | null; rs1w: number | null; rs1m: number | null; last: number | null };
+const BACK = { d: 1, w: 5, m: 21 } as const;
+
+/** Returns over 1, 5 and 21 sessions and the same against SPY, both on the sessions the two share. Too few closes, or a fund that lacks SPY's last session, is null: not read, never 0%. */
+export function returnsAgainst(bars: DailyBar[] | undefined, spy: DailyBar[] | undefined): Returns {
+  const { dates, closes: [own = [], mkt = []] } = commonSessions([dayCloses(bars), dayCloses(spy)]);
+  const n = dates.length - 1, current = n >= 0 && dates[n] === dayCloses(spy).at(-1)?.date;
+  const over = (c: number[], k: number) => (current && n >= k ? pct(c[n], c[n - k]) : null);
+  const minus = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
+  const r = { d: over(own, BACK.d), w: over(own, BACK.w), m: over(own, BACK.m) };
+  return { r1d: r.d, r1w: r.w, r1m: r.m, rs1d: minus(r.d, over(mkt, BACK.d)), rs1w: minus(r.w, over(mkt, BACK.w)), rs1m: minus(r.m, over(mkt, BACK.m)), last: bars?.length ? bars[bars.length - 1].close : null };
 }
 
-/** Daily log returns over last N bars for correlation. */
-function logReturns(bars: DailyBar[], n: number): number[] {
-  const slice = bars.slice(-n - 1);
-  const out: number[] = [];
-  for (let i = 1; i < slice.length; i++) {
-    if (slice[i - 1].close <= 0) continue;
-    out.push(Math.log(slice[i].close / slice[i - 1].close));
-  }
-  return out;
+/** Fewer shared sessions than this give no correlation. */
+const MIN_CORR_SESSIONS = 20;
+/** Correlation of two funds' daily log returns over their last 60 shared sessions; null when too few. */
+export function pairCorrelation(a: DailyBar[] | undefined, b: DailyBar[] | undefined, n = 60): number | null {
+  const { closes: [x = [], y = []] } = commonSessions([dayCloses(a), dayCloses(b)]);
+  const logs = (c: number[]) => c.slice(-n - 1).map((v, i, all) => (i ? Math.log(v / all[i - 1]) : 0)).slice(1);
+  if (x.length - 1 < MIN_CORR_SESSIONS) return null;
+  const c = pearson(logs(x), logs(y));
+  return Number.isFinite(c) ? c : null;
 }
 
 function pearson(a: number[], b: number[]): number {
@@ -160,131 +164,52 @@ export async function buildSectorWeb(): Promise<SectorWebResponse> {
   const daily = await fetchAllDaily(tickers);
   _dailyCache = { t: Date.now(), data: daily };
 
-  const spyBars = daily.get("SPY") || [];
-  const spy = computeReturns(spyBars);
-  const spyLog = logReturns(spyBars, 60);
+  const data = sectorWebFrom(daily, new Date().toISOString());
+  _cache = { t: Date.now(), data };
+  return data;
+}
 
-  // Build sector + leader nodes
-  const sectorNodes: SectorNode[] = [];
-  const leaderNodes: LeaderNode[] = [];
-  const grid: SectorGridRow[] = [];
-  const sectorLogReturns = new Map<string, number[]>();
+/** The sector map from the daily bars. Pure. */
+export function sectorWebFrom(daily: ReadonlyMap<string, DailyBar[]>, asOf: string): SectorWebResponse {
+  const spyBars = daily.get("SPY"), spy = returnsAgainst(spyBars, spyBars);
+  const sectorNodes: SectorNode[] = [], leaderNodes: LeaderNode[] = [], grid: SectorGridRow[] = [];
 
-  for (const sec of SECTORS) {
-    const etfBars = daily.get(sec.etf) || [];
-    const etfRet = computeReturns(etfBars);
-    sectorLogReturns.set(sec.id, logReturns(etfBars, 60));
-
-    // RS = sector ETF return minus SPY return over each window
-    const rs1d = etfRet.r1d - spy.r1d;
-    const rs1w = etfRet.r1w - spy.r1w;
-    const rs1m = etfRet.r1m - spy.r1m;
+  for (const sec of SECTOR_ROWS) {
+    const isSector = sec !== THEME_BASKET;
+    const { last, ...ret } = returnsAgainst(daily.get(sec.etf), spyBars);
     // Simple "heat" = weighted blend emphasizing recent
-    const heat = 0.5 * rs1d + 0.3 * rs1w + 0.2 * rs1m;
+    const heat = ret.rs1d == null || ret.rs1w == null || ret.rs1m == null ? null : 0.5 * ret.rs1d + 0.3 * ret.rs1w + 0.2 * ret.rs1m;
+    if (isSector) sectorNodes.push({ id: sec.id, kind: "sector", symbol: sec.etf, name: sec.name, hue: sec.hue, ...ret, heat, last });
 
-    sectorNodes.push({
-      id: sec.id,
-      kind: "sector",
-      symbol: sec.etf,
-      name: sec.name,
-      hue: sec.hue,
-      r1d: etfRet.r1d,
-      r1w: etfRet.r1w,
-      r1m: etfRet.r1m,
-      rs1d, rs1w, rs1m,
-      heat,
-      last: etfRet.last,
-    });
-
-    // Leader satellites + grid row
     const leaders: LeaderNode[] = [];
     for (const t of sec.leaders) {
       const bars = daily.get(t);
       if (!bars || bars.length < 10) continue;
-      const r = computeReturns(bars);
-      const ln: LeaderNode = {
-        id: t,
-        kind: "leader",
-        symbol: t,
-        sectorId: sec.id,
-        name: t,
-        hue: sec.hue,
-        r1d: r.r1d,
-        r1w: r.r1w,
-        r1m: r.r1m,
-        rs1d: r.r1d - spy.r1d,
-        rs1w: r.r1w - spy.r1w,
-        rs1m: r.r1m - spy.r1m,
-        last: r.last,
-      };
+      const ln: LeaderNode = { id: t, kind: "leader", symbol: t, sectorId: sec.id, name: t, hue: sec.hue, ...returnsAgainst(bars, spyBars) };
       leaders.push(ln);
-      leaderNodes.push(ln);
+      if (isSector) leaderNodes.push(ln);
     }
-    grid.push({
-      sectorId: sec.id,
-      sectorName: sec.name,
-      etf: sec.etf,
-      hue: sec.hue,
-      r1d: etfRet.r1d, r1w: etfRet.r1w, r1m: etfRet.r1m,
-      rs1d, rs1w, rs1m,
-      heat,
-      leaders: leaders.sort((a, b) => b.rs1w - a.rs1w),
-    });
+    grid.push({ sectorId: sec.id, sectorName: sec.name, etf: sec.etf, hue: sec.hue, ...ret, heat, isSector, leaders: leaders.sort((a, b) => (b.rs1w ?? -Infinity) - (a.rs1w ?? -Infinity)) });
   }
 
-  // Sector ↔ sector correlation edges (only emit strong ones > 0.35 or < -0.15)
-  const edges: SectorEdge[] = [];
-  for (let i = 0; i < SECTORS.length; i++) {
-    for (let j = i + 1; j < SECTORS.length; j++) {
-      const a = sectorLogReturns.get(SECTORS[i].id) || [];
-      const b = sectorLogReturns.get(SECTORS[j].id) || [];
-      const c = pearson(a, b);
-      if (!isFinite(c)) continue;
-      // We emit edges for any |c| >= 0.3 — strong positive link (tight) or
-      // negative (divergent). Width scales with |c|.
-      if (Math.abs(c) >= 0.3) {
-        edges.push({ source: SECTORS[i].id, target: SECTORS[j].id, corr: c });
-      }
-    }
+  // Every pair of the 11 sectors. The map draws only the clear links (0.30 or more either way), SPY's among them; averages
+  // read all the pairs, since leaving out the small ones pushed the average up (+0.61 against +0.47 on the sample).
+  const pairs: SectorEdge[] = [], edges: SectorEdge[] = [];
+  for (let i = 0; i < SECTORS.length; i++) for (let j = i + 1; j < SECTORS.length; j++) {
+    const corr = pairCorrelation(daily.get(SECTORS[i].etf), daily.get(SECTORS[j].etf));
+    if (corr != null) pairs.push({ source: SECTORS[i].id, target: SECTORS[j].id, corr });
   }
-  // Also SPY ↔ each sector (for pull toward center)
+  edges.push(...pairs.filter((p) => Math.abs(p.corr) >= 0.3));
   for (const sec of SECTORS) {
-    const c = pearson(spyLog, sectorLogReturns.get(sec.id) || []);
-    if (isFinite(c) && Math.abs(c) >= 0.3) {
-      edges.push({ source: "spy", target: sec.id, corr: c });
-    }
+    const corr = pairCorrelation(spyBars, daily.get(sec.etf));
+    if (corr != null && Math.abs(corr) >= 0.3) edges.push({ source: "spy", target: sec.id, corr });
   }
 
-  // Central SPY "market" node
-  const spyNode: SectorNode = {
-    id: "spy",
-    kind: "market",
-    symbol: "SPY",
-    name: "S&P 500",
-    hue: 0,
-    r1d: spy.r1d, r1w: spy.r1w, r1m: spy.r1m,
-    rs1d: 0, rs1w: 0, rs1m: 0,
-    heat: 0,
-    last: spy.last,
+  const read1w = sectorNodes.filter((n) => n.rs1w != null), read1m = sectorNodes.filter((n) => n.rs1m != null);
+  return {
+    asOf,
+    spy: { id: "spy", kind: "market", symbol: "SPY", name: "S&P 500", hue: 0, r1d: spy.r1d, r1w: spy.r1w, r1m: spy.r1m, rs1d: 0, rs1w: 0, rs1m: 0, heat: 0, last: spy.last },
+    sectors: sectorNodes, leaders: leaderNodes, edges, pairs, grid,
+    breadth: { w1: read1w.filter((n) => n.rs1w! > 0).length, m1: read1m.filter((n) => n.rs1m! > 0).length, total: read1w.length, totalM1: read1m.length, of: SECTORS.length },
   };
-
-  // Regime pulse: recent breadth — count sectors above SPY over 1W
-  const breadth1w = sectorNodes.filter((n) => n.rs1w > 0).length;
-  const breadth1m = sectorNodes.filter((n) => n.rs1m > 0).length;
-
-  const out: SectorWebResponse = {
-    asOf: new Date().toISOString(),
-    spy: spyNode,
-    sectors: sectorNodes,
-    leaders: leaderNodes,
-    edges,
-    grid,
-    breadth: {
-      w1: breadth1w,
-      m1: breadth1m,
-      total: sectorNodes.length,
-    },
-  };
-  _cache = { t: Date.now(), data: out };
-  return out;
 }

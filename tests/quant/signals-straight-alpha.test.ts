@@ -139,12 +139,12 @@ test("cross-tab: the SPY turning-point alert stays on Signals, Chart and Models,
   const b = read("client/src/components/GlobalEdgeBanner.tsx");
   assert.match(b, /<CardDetails id=\{`edge-\$\{a\.id\}`\} className="mt-1 border-current\/20" lines=\{\[a\.body\]\}/, "the body, word for word, in the Details");
   const rc = read("client/src/components/RegimeChip.tsx");
-  // The z-score stays in view (review of #351: the owner did not ask for it to go), in plain form: "−0.7σ".
-  assert.match(rc, /const chipText = unavailable \? "Rotation: unavailable" : balanced \? "Rotation: balanced" : `Rotation: \$\{dirCopy\} \$\{top!\.compositeZ < 0 \? "−" : "\+"\}\$\{Math\.abs\(top!\.compositeZ\)\.toFixed\(1\)\}σ \(\$\{top!\.stage\}\$\{partial \? ", partial" : ""\}\)`;/);
+  // The words and the rule are the Regime headline's own (shared/rotation.ts); the sigma stays in view when one is named.
+  assert.match(rc, /const chipText = rotationChipText\(data\?\.axes, data\?\.dataState\);/);
   assert.match(rc, /read: chipText,/, "the AI text reads what the chip shows");
   assert.match(rc, /readAt: readAtText\(data\.capturedAt\),/);
-  assert.match(rc, /σ is the axis's composite z-score against its own history/, "the title says what the sigma is");
-  assert.match(rc, /title=\{`\$\{top!\.label\} \$\{dirCopy\} · z=/, "the z-score is in the title");
+  assert.match(rc, /\$\{SIGMA_BASIS\}/, "the title says what the sigma is against");
+  assert.match(rc, /title=\{`\$\{top\.label\}: \$\{dirCopy\} · \$\{top\.lead!\.label\} \$\{sigmaText\(/, "the pair and its sigma are in the title");
   const ic = read("client/src/components/IntoCloseCard.tsx");
   assert.match(ic, /\{intoCloseLineChip\(r\)\}<\/span>/);
   assert.match(ic, /lines=\{\[r\.read\]\}/);

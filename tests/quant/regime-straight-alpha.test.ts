@@ -23,6 +23,7 @@ test("an axis reading, short: the pair's move over the window in words; the stat
   // The n behind each z: the non-overlapping windows, written out in the Details line.
   const s = readingStatsLine("SPY / TLT", { pZ: 0.467, qZ: 0.913, zCrit95: 1.96, independentWindows: 25, sampleDays: 503, fdrFamily: 21 })!;
   assert.match(s, /^SPY \/ TLT: bootstrap p 0\.467, BH q 0\.913 of 21 readings; \|z\| 5% line 1\.96 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days\.$/);
+  assert.match(readingStatsLine("x", { pZ: 0.467, zCrit95: 1.96, independentWindows: 25, sampleDays: 503, bootstrapReps: 1999 })!, /null of 1,999 draws, n = 25/);
   assert.equal(readingStatsLine("x", null), null);
 });
 
@@ -95,9 +96,9 @@ test("the compact forms and the moved server line never say buy, sell, take or w
   for (const w of Object.values(CANARY_READ_WORDS)) assert.doesNotMatch(w, BANNED);
   const r = read("server/regime.ts");
   assert.ok(!r.includes("Wait for a catalyst"), "the audit's instruction line (plan section 4) is a description now");
-  // True to the branch's gate (conviction 20 or more), not a claim about distance from the baseline (review of #363).
-  assert.match(r, /No axis leans with conviction of 20\/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar\./);
-  assert.match(r, /const active = measured\.filter\(\(a\) => a\.direction !== 0 && a\.conviction >= 20\);/);
+  // The headline's rule is the corrected test, in one place (calculation check, December 28, 2026; it was a hand-set 20 of 100).
+  assert.match(r, /const headline = rotationHeadline\(axes\);/);
+  assert.doesNotMatch(r, /conviction >= \d+\) *;|crowded|innings/);
   assert.ok(!r.includes("sitting close to their 2-year baselines") && !r.includes("are close to their 2-year baselines"));
 });
 
@@ -127,7 +128,7 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   assert.doesNotMatch(p, /toggle-leaders-laggards-/);
   assert.match(p, /label=\{leadersLaggards \? `Details · \$\{leadersLaggards\.all\.length\} names` : "Details"\}/);
   assert.match(p, /\{leadersLaggards && <LeadersLaggardsTable ll=\{leadersLaggards\} \/>\}\s*<\/CardDetails>/);
-  // An axis with no readings says not read, never Balanced.
+  // An axis with no readings says not read, never "no clear rotation".
   assert.match(p, /const headline = notRead \? "Not read"/);
   // Read time on the card, with the full date when it is not today.
   assert.match(p, /const readChip = readAtChip\(data\.capturedAt, now\);/);
@@ -158,9 +159,9 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   // Review of #363: the held open-interest date stays when every cell is $0; the automatic SPY switch says why on a chip.
   assert.match(t, /\{oiChip && \(!allZero \|\| data\.oiState\?\.source === "held"\) && <span/);
   assert.match(t, /\{thermalSymbolChip\(symbol, autoSwitched\) && <span/);
-  // The AI text prints an axis's z as the card does ("0.00σ" for exactly 0, no sign).
-  assert.match(p, /function axisZText\(a: AxisSummary\): string \{\s*const sign = a\.direction === 1 \? "\+" : a\.direction === -1 \? "−" : a\.compositeZ > 0 \? "\+" : a\.compositeZ < 0 \? "−" : "";/);
-  assert.match(p, /value: a\.readings\.length === 0 \? "not read" : `\$\{axisZText\(a\)\}, /);
+  // The AI text and the card print an axis from the pair it rests on; without one, "no clear rotation" and no sigma.
+  assert.match(p, /value: a\.readings\.length === 0 \? "not read" : a\.lead \? /);
+  assert.match(p, /const zText = lead \? sigmaText\(lead\.z, 2\) : null;/);
 
   const o = read("client/src/components/OfiHistogram.tsx");
   assert.match(o, /data-testid="ofi-histogram" data-card="order-flow"/);

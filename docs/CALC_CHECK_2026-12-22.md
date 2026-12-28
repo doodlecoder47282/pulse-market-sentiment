@@ -92,7 +92,7 @@ strike, 7,100, holds about $1 million; 6,950 holds $662 million. Fix: say "a lon
 7. **Flow.** Premium is contracts x price x 100. Net premium on the SPY, QQQ and NVDA sample rows (latest session) was summed again under the app's own side rule and matches; that confirms the adding up, not the side (F1). Volume over open interest, net debit and credit, break-evens and dollars match by hand.
 8. **Whales and big orders.** Every threshold was tested on the line and just past it: $250K or $1M premium, 5 times open interest, 250 contracts, 10 and 5 times the usual read; whale gate $2.5M, 15 times, 1 to 3 days, ask side, delta 0.20 to 0.80. No single "whale score" was found on screen; the gate is pass or fail.
 9. **Lean.** The score matches a separate sum of the stated weights, which add to 1. Eleven inputs were each reversed and voted the other way; RSI was checked by value only.
-10. **Dials.** The squeeze sum matches by hand. The regime strip's rules were read against its words: they agree, but the words leave out the 15% and 25% gamma shares. The rotation panel's statistics (z-scores, bootstrap) were not checked. Its cyclicals basket adds share prices, as its label shows, though the code comment says equal weight: with made-up prices, a 10% rise in XLF alone moves it 1.22%, not 3.33%.
+10. **Dials.** The squeeze sum matches by hand. The regime strip's rules were read against its words: they agree, but the words leave out the 15% and 25% gamma shares. The rotation panel's statistics were checked on December 28, 2026 (section below). At that time its cyclicals basket adds share prices, as its label shows, though the code comment says equal weight: with made-up prices, a 10% rise in XLF alone moves it 1.22%, not 3.33%.
 
 ## Choices, not errors
 
@@ -111,3 +111,26 @@ strike, 7,100, holds about $1 million; 6,950 holds $662 million. Fix: say "a lon
 - R-C15: the contract chart against Schwab.
 - R-W3, R-W11 and R-W14: alert times, delay to the chart, and whether detections were right.
 - R-M5: whether past pivot levels were useful.
+
+## Regime rotation, checked December 28, 2026
+
+An independent recompute matched the ratios, z-scores, runs and q-values. The faults were in what was made of them. All are fixed; the test is `tests/quant/rotation-stats.test.ts`.
+
+| Fault | Before | After |
+|---|---|---|
+| Draws in the chance test | 299: smallest corrected q 0.070 for one reading, so a lone move could never pass 0.05 | 1,999: smallest 0.0105 |
+| Direction named with no rotation in the market | an axis 70% of the time, the chip 94% | the headline in 4 of 150 made-up markets (2.7%) |
+| Rule | headline by a hand-set 20 of 100, axis at z 0.3, chip at 0.5 | one rule for all: a pair passes the corrected test |
+| Axis figure | an average of two z-scores printed as sigma | each pair's own reading; a named axis shows the pair it rests on |
+| Cyclicals basket | average of share prices | equal weight: a 10% rise in one of three funds moves it 3.33% |
+| Average sector correlation (sample) | +0.61, from links of 0.30 or more, SPY and QQQ included | +0.47, from all 55 pairs of the 11 sectors |
+| Sectors counted | 12, QQQ among them | 11 |
+| No session yet | "early" | "not started" |
+
+Sample, closes through December 24, 2026: no clear rotation on 4, 13 or 52 weeks, and on none of the last 120 sessions. The 4-week card used to call it "early-stage risk-on" (z about 1) and "value-led" (z -0.33).
+
+How large a move it needs: in made-up markets where small companies gained an extra 0.4%, 0.8% and 1.2% a day for 20 sessions, it was named in 3, 19 and 35 of 40. A modest rotation is often not told from chance.
+
+Also fixed: both sides of a pair use the sessions they share; closes older than the last two-year refresh are left out, so a split cannot mix two price scales; a fund with no bars is "not read", never 0%; the high is the highest close; returns leave out dividends, and the page says so.
+
+Not proven: nothing here was read on live Schwab data; the 52-week window holds one or two separate years, so its test is weak; whether a named rotation is followed by anything has not been measured. "Fresh" and "lasting" are two test families, so a list entry can appear a little more often than 5% (some name in 7 of 150 made-up markets).

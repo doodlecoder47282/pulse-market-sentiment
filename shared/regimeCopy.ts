@@ -27,8 +27,8 @@ export function catchUpBadge(count: number): string {
 
 /** What a group holds, then how the card reads it. `what` is the plain list of funds in the group. */
 export function cohortDescription(what: string, w: RegimeWindowKey): string {
-  return `${what}, ranked by return over ${regimeWindowWords(w)}. The top of the list are the leaders, the bottom the laggards. `
-    + "A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its 52-week high, with a low RSI. "
+  return `${what}, ranked by price return, dividends left out, over ${regimeWindowWords(w)}. The top of the list are the leaders, the bottom the laggards. `
+    + "A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its highest close of 52 weeks, with a low RSI. "
     + "The score is hand-set and has not been checked against what followed. "
     + RSI_CLAUSE;
 }
@@ -66,7 +66,7 @@ export function catchupInputs(r: { rsi: number | null; pctFrom20DMA: number | nu
   return [
     { name: "RSI, 14 days", value: r.rsi == null || !Number.isFinite(r.rsi) ? "not read" : r.rsi.toFixed(0), points: step(r.rsi, [[30, 30], [35, 25], [40, 18], [45, 10]]), max: 30 },
     { name: "against its 20-day average", value: pct(r.pctFrom20DMA), points: step(r.pctFrom20DMA, [[-5, 20], [-2, 15], [-0.5, 8]]), max: 20 },
-    { name: "against its 52-week high", value: pct(r.pctFrom52WHigh), points: step(r.pctFrom52WHigh, [[-20, 25], [-10, 20], [-5, 12], [-2, 5]]), max: 25 },
+    { name: "against its highest close of 52 weeks", value: pct(r.pctFrom52WHigh), points: step(r.pctFrom52WHigh, [[-20, 25], [-10, 20], [-5, 12], [-2, 5]]), max: 25 },
     { name: "behind the group's leader", value: `${gap.toFixed(1)} points`, points: gap >= 15 ? 25 : gap >= 10 ? 20 : gap >= 6 ? 15 : gap >= 3 ? 8 : 0, max: 25 },
   ];
 }
@@ -85,7 +85,7 @@ export function constituentNote(r: ConstituentNoteIn, w: RegimeWindowKey): strin
   const bits: string[] = [];
   if (rsi) bits.push(rsi);
   if (r.pctFrom20DMA != null && Number.isFinite(r.pctFrom20DMA)) bits.push(`${Math.abs(r.pctFrom20DMA).toFixed(1)}% ${r.pctFrom20DMA >= 0 ? "over" : "under"} its 20-day average`);
-  if (r.pctFrom52WHigh != null && Number.isFinite(r.pctFrom52WHigh)) bits.push(Math.abs(r.pctFrom52WHigh) < 0.05 ? "at its 52-week high" : `${Math.abs(r.pctFrom52WHigh).toFixed(1)}% under its 52-week high`);
+  if (r.pctFrom52WHigh != null && Number.isFinite(r.pctFrom52WHigh)) bits.push(Math.abs(r.pctFrom52WHigh) < 0.05 ? "at its highest close of 52 weeks" : `${Math.abs(r.pctFrom52WHigh).toFixed(1)}% under its highest close of 52 weeks`);
   bits.push(`${(r.gapToLeader ?? 0).toFixed(1)} points behind the leader over ${win}`);
   // The measured inputs, not the hand-set total (master list X8): the total and its points are behind the row's tap.
   return `${r.catchupCandidate ? "Catch-up candidate" : "Laggard"}. ${bits.join(" · ")}.`;
