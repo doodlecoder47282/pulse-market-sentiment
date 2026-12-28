@@ -7192,7 +7192,9 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //              each may only be SHORTER than the base; so may the sections that hold them (rules, map, research).
 //   playbook   a scenario's long name puts its weight on a line of its own, where the two printed over each other. It may
 //              grow by at most 40 px (measured on the sample's three scenarios: 10 px at 390, 14 at 1024, 0 at 1440 and
-//              1920); so may the squeeze card beside it, as tall as its row, and the charts section that holds both.
+//              1920), and its summary is one clause shorter (T1), so it may shrink by at most 40 px, two text lines.
+//   squeeze    beside the playbook, as tall as its row; its condition lines are reworded (T1), some a line shorter or
+//              longer: at most 40 px either way. The charts section holds both, one under the other on a phone: 80 px.
 const W8_REWORDED = {
   protocols: { why: "T4, R-X3", shorter: true, inside: "rules" },
   rules: { why: "T4, R-X3", shorter: true },
@@ -7201,9 +7203,9 @@ const W8_REWORDED = {
   regime: { why: "X8", shorter: true, inside: "research" },
   sizer: { why: "X14", shorter: true, inside: "research" },
   research: { why: "X8, X14", shorter: true },
-  playbook: { why: "colliding columns", grow: 40, inside: "charts" },
-  squeeze: { why: "the playbook's row", grow: 40, inside: "charts" },
-  charts: { why: "holds the playbook", grow: 40 },
+  playbook: { why: "colliding columns, T1", grow: 40, shrink: 40, inside: "charts" },
+  squeeze: { why: "T1, the playbook's row", grow: 40, shrink: 40, inside: "charts" },
+  charts: { why: "holds both", grow: 80, shrink: 80 },
 };
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
@@ -7228,10 +7230,10 @@ function w8Compare(anchors, h, bs, width) {
     else {
       moved = true;
       if (rule.shorter && delta > 0.5) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may only be shorter)`);
-      if (rule.grow != null && (delta < -0.5 || delta > rule.grow)) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may grow by at most ${rule.grow} px)`);
+      if (rule.grow != null && (delta < -rule.shrink || delta > rule.grow)) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may grow by at most ${rule.grow} px or shrink by at most ${rule.shrink})`);
       // A part inside another listed part moves that part with it: counted once, on the outer one.
       if (!(rule.inside && anchors.some(([a]) => a === rule.inside))) allowed += delta;
-      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.grow != null ? `, at most ${rule.grow} px more` : ", shorter only"}`);
+      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.grow != null ? `, at most ${rule.grow} px more or ${rule.shrink} less` : ", shorter only"}`);
     }
     // A part drawn inside the part before (a card in its section) is placed from that section's top when the section's
     // height moved: its bottom moved with the card inside it, its top did not.

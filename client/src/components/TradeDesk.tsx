@@ -765,6 +765,7 @@ function SqueezeDial({ squeeze }: { squeeze: Squeeze }) {
                   ))}
                 </ul>
                 <p className="mt-1">{squeezeSum(squeeze.conditions, squeeze.score)}</p>
+                {squeeze.timeHorizon && <p className="mt-1" data-testid="squeeze-horizon">Hand-set span for this many points: {squeeze.timeHorizon}. Nobody has measured it.</p>}
               </div>
             ) : <p className="mt-2 text-left font-sans text-muted-foreground">No condition counted on this read.</p>}
           </details>

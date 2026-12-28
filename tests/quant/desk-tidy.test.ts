@@ -7,6 +7,8 @@ import { tickerProblem } from "../../shared/tickerFlow";
 import { magnetSourceLine } from "../../shared/intoClose";
 import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, constituentNote } from "../../shared/regimeCopy";
 
+import { computeSqueezeIndicator } from "../../server/playbook";
+
 const read = (f: string) => readFileSync(f, "utf8");
 const HOUSE = /\b(buy\w*|sell\w*|take\w*|will|target\w*|bias\w*)\b/i;
 
@@ -91,4 +93,23 @@ test("the playbook's labels and names have room, and the Cosmos card keeps its f
   assert.match(d, /className="w-\[60px\] flex-shrink-0 font-mono/); assert.match(d, /mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1/);
   const c = read("client/src/components/CosmosPanel.tsx");
   assert.match(c, /data-testid="cosmos-outlook-footer"/); assert.doesNotMatch(c, /\{!claudeAvailable && !gptAvailable && \(/);
+});
+
+test("T1: the squeeze lines say what was read; a hedging claim is the model's and follows the gamma sign; the points do not move", () => {
+  const run = (regime: string, o: Record<string, unknown> = {}) => computeSqueezeIndicator({ spot: 690, gamma: { callWall: 697, putWall: 685, regime, totalGex: regime === "negative" ? -2e9 : 2e9, zeroGamma: 684, pcrOi: 1 }, term: { ratio9dOver30d: 1.08 }, vix: { value: 27, changePct: 6 }, vvix: { value: 130 }, skew: { value: 160 }, ...o } as never);
+  const pos = run("positive"), neg = run("negative"), flat = run("neutral");
+  const line = (x: typeof pos, re: RegExp) => x.conditions.find((c) => re.test(c.text))!;
+  assert.match(line(pos, /call wall/).text, /leans against a rise$/); assert.match(line(neg, /call wall/).text, /the heaviest call-side strike$/);
+  assert.match(line(neg, /put wall/).text, /leans with a fall$/); assert.match(line(pos, /put wall/).text, /the heaviest put-side strike$/);
+  assert.equal(line(pos, /^VIX /).text, "VIX 27.0, up 6.0% today"); assert.match(line(neg, /^VIX /).text, /; in the model, negative gamma adds to moves$/);
+  assert.equal(line(run("positive", { vix: { value: 14, changePct: -4 } }), /^VIX /).text, "VIX 14.0, down 4.0% today");
+  // Points as before the rewording: walls 25 and 25, gamma 10 up or 20 down, flip side 5, term 15, VIX 12, SKEW 6, VVIX 5.
+  assert.deepEqual([pos.score, neg.score, flat.score], [40 - 63, 30 - 83, 30 - 63]);
+  for (const x of [pos, neg, flat]) for (const c of x.conditions) {
+    assert.doesNotMatch(c.text, /forced|likely|fuel|supportive|re-leverag|expects|imminent|—/, c.text); assert.doesNotMatch(c.text, HOUSE, c.text);
+    if (/hedging|gamma adds/.test(c.text)) assert.match(c.text, /in the model|modelled/, c.text);
+  }
+  const pb = read("server/playbook.ts");
+  assert.doesNotMatch(pb, /imminent|slow build|skew \(\$\{squeeze\.timeHorizon/, "no unmeasured time span on the playbook's face");
+  assert.match(read("client/src/components/TradeDesk.tsx"), /Hand-set span for this many points: \{squeeze\.timeHorizon\}\. Nobody has measured it\./);
 });

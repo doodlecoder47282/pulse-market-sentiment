@@ -437,8 +437,8 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
   const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
   assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["protocols", "rules", "odte", "map", "regime", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
-  // Every entry is bounded one way: shorter only, or growing by at most 40 px; #388's own entries are gone.
-  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) assert.match(l, /shorter: true|grow: 40\b/, l);
+  // Every entry is bounded one way: shorter only, or at most 40 px either way (80 for the section that holds two such cards); #388's own entries are gone.
+  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) assert.match(l, /shorter: true|grow: (40|80), shrink: \1\b/, l);
   assert.doesNotMatch(list, /cap:|close:/);
   assert.ok(scan.includes('if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
