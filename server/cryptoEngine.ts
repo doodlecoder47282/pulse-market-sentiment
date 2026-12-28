@@ -1419,15 +1419,14 @@ function backfillFirstSignalCandles(c: Candidate, feats: CandleFeatures): void {
 }
 
 const isListed = (c: Candidate) => c.chain === "solana" && (c.verdict === "ENTER" || c.verdict === "WATCH");
-let _firstSignal: ReturnType<typeof sqlite.prepare> | null = null;
 
 /** Listed coins whose first signal row is still owed a tape it could use, the one closest to its limit first. */
 function tapesDue(now: number): Candidate[] {
-  _firstSignal ??= sqlite.prepare(`SELECT detected_at, json_extract(features_json, '$.candles.state') AS tape FROM crypto_signals WHERE chain = ? AND pair_address = ? AND verdict IN ('ENTER', 'WATCH') ORDER BY detected_at ASC LIMIT 1`);
+  const firstSignal = sqlite.prepare(`SELECT detected_at, json_extract(features_json, '$.candles.state') AS tape FROM crypto_signals WHERE chain = ? AND pair_address = ? AND verdict IN ('ENTER', 'WATCH') ORDER BY detected_at ASC LIMIT 1`);
   const due: Array<{ c: Candidate; at: number }> = [];
   for (const c of tracked.values()) {
     if (!isListed(c) || c.candlesBackfilled) continue;
-    const row = _firstSignal.get(c.chain, c.pairAddress) as { detected_at: number; tape: string | null } | undefined;
+    const row = firstSignal.get(c.chain, c.pairAddress) as { detected_at: number; tape: string | null } | undefined;
     const hasTape = row?.tape === "ok" || row?.tape === "stale";
     if (recordTapeDue({ createdAt: c.pairCreatedAt, firstSignalAt: row?.detected_at ?? null, hasTape, lastTryAt: c.candlesAttemptAt }, now, { minCandles: CANDLES_MIN, maxAfterSignalMin: TAPE_MAX_MINUTES, retryMs: CANDLE_REFRESH_MS })) due.push({ c, at: row!.detected_at });
   }
