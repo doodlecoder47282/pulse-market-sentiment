@@ -30,6 +30,7 @@
 // shown at SPX price scale using SPY's chain rescaled by the ratio — a common
 // approach since SPX·0.1 ≈ SPY to a few bps).
 
+import { PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
 import { liveExpiryKeys } from "../shared/liveExpiries";
 import { buildHorizonDates } from "./horizonDates";
 import { vixToAtmPct } from "@shared/vol";
@@ -1151,7 +1152,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   if ("error" in chain) throw new Error(`Schwab ${chainSymbol} chain unavailable: ${chain.reason ?? chain.error}`);
   const spySpot = chainSpot(chain);
   if (!spySpot) throw new Error(`No spot in the Schwab chain for ${chainSymbol}`);
-  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: 0.05, q: 0.013 });
+  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: PRICING_RATE, q: SP500_YIELD });
 
   // SPX view on the SPY chain: rescale strikes by the real Schwab $SPX / SPY
   // ratio, or fail (unavailable) -- never a fixed x10 (was the fallback when
@@ -1166,7 +1167,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   }
 
   // Build exposure profile at SPY spot (real math), we'll rescale strikes for display
-  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: 0.05, q: 0.013 });
+  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: PRICING_RATE, q: SP500_YIELD });
 
   // Rescale buckets + levels to display spot
   const spyBuckets = bucketByStrike(allRows, spySpot, 0.05, 0.013);

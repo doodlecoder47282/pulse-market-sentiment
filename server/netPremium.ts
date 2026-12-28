@@ -27,7 +27,7 @@ import { sampleRows } from "./netPremiumSample";
 import { dayVolumeOf } from "../shared/volumeAccount";
 import { createPremiumReader, type SqlDb } from "./premiumRecord";
 import { historyView, isHistoryRange, type HistoryRange, type PremiumDay, type PremiumHistoryView } from "../shared/premiumHistory";
-import { dayFinished, initPremiumDaily, keepFinishedDays, premiumDayOf, readPremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
+import { dayFinished, earlierRuleDays, initPremiumDaily, keepFinishedDays, premiumDayOf, readPremiumDays, setCloses, type HistoryDb } from "./premiumHistory";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
 export const LIVE_MAX_AGE_MS = 15 * 60_000;
@@ -281,16 +281,16 @@ export async function premiumHistory(symbol: string, range: HistoryRange, nowMs 
   const key = `${symbol}|${range}`;
   const hit = historyHeld.get(key);
   if (hit && nowMs - hit.at < 5 * 60_000) return hit.v;
-  let days: PremiumDay[];
+  let days: PremiumDay[], earlier: string[] = [];
   if (isDemo()) days = sampleDaysOf(symbol, nowMs);
   else if (!historyReady) return historyView(symbol, range, [], false, "the history table could not be opened");
-  else { await keepDays(symbol, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); }
+  else { await keepDays(symbol, nowMs); days = readPremiumDays(sqlite as unknown as HistoryDb, symbol); earlier = earlierRuleDays(sqlite as unknown as HistoryDb, symbol); }
   if (days.some((d) => d.close == null)) {
     const closes = await closesFor(symbol);
     if (!isDemo() && closes.size) setCloses(sqlite as unknown as HistoryDb, symbol, closes);
     days = days.map((d) => (d.close == null && closes.has(d.day) ? { ...d, close: closes.get(d.day)! } : d));
   }
-  const v = historyView(symbol, range, days, isDemo(), days.length ? null : `no finished session of ${symbol} is in the record: its option chain was not read while the market was open`);
+  const v = historyView(symbol, range, days, isDemo(), days.length ? null : `no finished session of ${symbol} is in the record: its option chain was not read while the market was open`, earlier);
   if (historyHeld.size > 200) historyHeld.clear();
   historyHeld.set(key, { at: nowMs, v });
   return v;

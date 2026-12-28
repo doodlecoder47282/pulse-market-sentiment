@@ -120,7 +120,7 @@ export default function ExposurePanel({ symbol }: Props) {
               <DataAgeChip asOfMs={(data.meta as any).chainAsOfMs ?? null} stale={(data.meta as any).chainStale ?? null} lastSession={(data.meta as any).chainLastSession ?? null} maxAgeMs={(data.meta as any).chainMaxAgeMs ?? null} label="chain" />
             </CardTitle>
             <div className="text-xs text-muted-foreground">
-              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(1)}% · q {(p.q * 100).toFixed(1)}%
+              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(2)}% · q {(p.q * 100).toFixed(2)}%
               {data.meta.solvedIvCount > 0 && (
                 <> · <span className="text-amber-500">{data.meta.solvedIvCount} IV solved</span></>
               )}
