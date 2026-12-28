@@ -32,7 +32,7 @@ export const RATE_INPUT: DatedInput = {
   url: "https://fred.stlouisfed.org/series/SOFR",
 };
 const SP500: DatedInput = {
-  quotedPct: 1.16, asOf: "2026-12-01", what: "S&P 500 index dividend yield", source: "State Street, SPY fund page",
+  quotedPct: 1.16, asOf: "2026-12-23", what: "S&P 500 index dividend yield", source: "State Street, SPY fund page",
   url: "https://www.ssga.com/us/en/intermediary/etfs/state-street-sp-500-etf-trust-spy",
 };
 const RUSSELL: DatedInput = {
@@ -48,8 +48,11 @@ const DECLARED: Readonly<Record<string, DeclaredDividend>> = {
   META: { perQuarter: 0.525, asOf: "2026-12-03", source: "Meta's release", url: "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Announces-Quarterly-Cash-Dividend-f5cb64357/default.aspx" },
   NVDA: { perQuarter: 0.25, asOf: "2026-11-17", source: "NVIDIA's release", url: "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027" },
   GOOGL: ALPHABET, GOOG: ALPHABET,
+  // A company that says it pays none: a sourced zero. The page has no date, so `asOf` is the day it was read.
+  TSLA: { perQuarter: 0, asOf: "2026-12-27", source: "Tesla's investor FAQ", url: "https://ir.tesla.com/node/16" },
 };
-// Looked for on December 27, 2026 and not found on an official page: QQQ (Invesco) and NDX (Nasdaq).
+// Looked for on December 27, 2026 and not found on an official page: QQQ (Invesco), NDX (Nasdaq)
+// and AMZN (Amazon's investor FAQ gave no answer).
 const YIELD_INPUTS: Readonly<Record<string, DatedInput>> = { SPX: SP500, SPXW: SP500, XSP: SP500, SPY: SP500, GSPC: SP500, RUT: RUSSELL, RUTW: RUSSELL, IWM: RUSSELL };
 
 /** SOFR (percent, simple, 360-day year) as a continuous rate on a 365-day year. */
@@ -72,6 +75,14 @@ export function dividendYieldFor(symbol: string | null | undefined, spot: number
   return d && spot != null && spot > 0 ? (4 * d.perQuarter) / spot : 0;
 }
 
+/** False when 0 stands in for a yield that was not read (or a company's price is missing). */
+export function yieldRead(symbol: string | null | undefined, spot: number | null | undefined): boolean {
+  const d = declaredFor(symbol);
+  return yieldInputFor(symbol) != null || (d != null && (d.perQuarter === 0 || (spot != null && spot > 0)));
+}
+/** "q 1.16%", or "q not read": never a bare 0% for a yield nobody read. */
+export const yieldShort = (symbol: string | null | undefined, spot: number | null | undefined, q: number): string => (yieldRead(symbol, spot) ? `q ${(q * 100).toFixed(2)}%` : "q not read");
+
 /** Whole days since the source's date. */
 export const inputAgeDays = (i: { asOf: string }, nowMs: number): number => Math.max(0, Math.floor((nowMs - Date.parse(`${i.asOf}T00:00:00Z`)) / 86_400_000));
 export const inputOld = (i: { asOf: string }, nowMs: number): boolean => inputAgeDays(i, nowMs) > INPUT_OLD_DAYS;
@@ -83,6 +94,7 @@ export function pricingInputsLine(symbol: string | null | undefined, nowMs: numb
   const y = yieldInputFor(symbol), d = declaredFor(symbol);
   const rate = `Interest rate ${(PRICING_RATE * 100).toFixed(2)}%, from ${RATE_INPUT.what} ${RATE_INPUT.quotedPct.toFixed(2)}% on ${fullDate(RATE_INPUT.asOf)} (${RATE_INPUT.source}).${oldNote(RATE_INPUT, nowMs)}`;
   const div = y ? `Dividend yield ${y.quotedPct.toFixed(2)}%, the ${y.what} on ${fullDate(y.asOf)} (${y.source}).${oldNote(y, nowMs)}`
+    : d && d.perQuarter === 0 ? `Dividend yield 0%: the company says it has never declared a dividend (${d.source}, read on ${fullDate(d.asOf)}).${oldNote(d, nowMs)}`
     : d ? `Dividend yield ${spot != null && spot > 0 ? `${(dividendYieldFor(symbol, spot) * 100).toFixed(2)}%` : "not worked out (no price)"}: four times the $${String(d.perQuarter).padEnd(4, "0")} quarterly dividend declared on ${fullDate(d.asOf)}, over the price (${d.source}).${oldNote(d, nowMs)}`
     : `Dividend yield not read for ${root(symbol) || "this ticker"}: 0 is used.`;
   return `${rate} ${div} Both are entered by hand.`;

@@ -1170,7 +1170,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: PRICING_RATE, q: SP500_YIELD });
 
   // Rescale buckets + levels to display spot
-  const spyBuckets = bucketByStrike(allRows, spySpot, 0.05, 0.013);
+  const spyBuckets = bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD);
   const displayBuckets: StrikeBucket[] = spyBuckets.map((b) => ({ ...b, strike: b.strike * scale }));
   const displayRows: ExposureRow[] = allRows.map((r) => ({ ...r, strike: r.strike * scale }));
 
@@ -1464,7 +1464,7 @@ async function impliedContextFor(
     const todayKey = keys.find((k) => k.split(":")[0] === et.iso) ?? null;
     const straddle = todayKey ? straddleExpectedMove(quotesFromSchwabExpiry(calls, puts, todayKey), spot) : null;
     const expKey = pickExpiryKey(keys, horizonTargetIso(horizon, now));
-    const dist = expKey ? impliedDistributionForExpiry(calls, puts, expKey, spot, 0.05) : null;
+    const dist = expKey ? impliedDistributionForExpiry(calls, puts, expKey, spot, PRICING_RATE) : null;
     return { dist, expiry: expKey ? expKey.split(":")[0] : null, straddle };
   } catch {
     return none;

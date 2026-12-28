@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { continuousRate, declaredFor, dividendYieldFor, INPUT_OLD_DAYS, inputOld, PRICING_RATE, pricingInputsLine, RATE_INPUT, SP500_YIELD, yieldInputFor } from "../../shared/pricingInputs";
+import { continuousRate, declaredFor, dividendYieldFor, INPUT_OLD_DAYS, inputOld, PRICING_RATE, pricingInputsLine, RATE_INPUT, SP500_YIELD, yieldInputFor, yieldRead, yieldShort } from "../../shared/pricingInputs";
 import { buildChainAudit } from "../../server/chainAudit";
 import { buildHeatseeker } from "../../server/heatseeker";
 import * as GP from "../../server/gammaProfile";
@@ -24,7 +24,7 @@ test("every input has a date, an official page and a plausible size; the module 
   }
   assert.equal(GP.FLIP_RATE, PRICING_RATE); assert.equal(GP.FLIP_DIV_YIELD, SP500_YIELD);
   for (const s of ["$SPX", "SPXW", "SPY", "^GSPC", "$SPX.X"]) assert.equal(dividendYieldFor(s, 690), SP500_YIELD, s);
-  assert.equal(dividendYieldFor("IWM", 250), 0.01); for (const s of ["QQQ", "$NDX", "TSLA", "", null, "constructor"]) assert.equal(dividendYieldFor(s, 100), 0);
+  assert.equal(dividendYieldFor("IWM", 250), 0.01); for (const s of ["QQQ", "$NDX", "TSLA", "AMZN", "", null, "constructor"]) assert.equal(dividendYieldFor(s, 100), 0);
 });
 
 test("old after 90 days, on the day after and not before", () => {
@@ -36,15 +36,33 @@ test("old after 90 days, on the day after and not before", () => {
 
 test("the Details line gives both figures with their full dates, or says the yield is not read", () => {
   const l = pricingInputsLine("$SPX", at("2026-12-27"));
-  assert.match(l, /Interest rate 4\.25%, from SOFR 4\.19% on [^(]*23, 2026/); assert.match(l, /Dividend yield 1\.16%.* 1, 2026/);
+  assert.match(l, /Interest rate 4\.25%, from SOFR 4\.19% on [^(]*23, 2026/); assert.match(l, /Dividend yield 1\.16%.* 23, 2026/);
   assert.match(pricingInputsLine("NVDA", at("2026-12-27"), 200), /Dividend yield 0\.50%: four times the \$0\.25 quarterly dividend declared on [^,]*17, 2026, over the price/);
   for (const f of ["Heatseeker", "Killbox", "GammaContextBanner", "ExposurePanel"]) assert.match(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /pricingInputsLine\((data\.)?sym(bol)?, Date\.now\(\), /, f);
 });
 
+/** Calls that take a rate or a yield by position or by name. */
+const PRICED = /\b(bucketByStrike|impliedDistributionForExpiry|fitImpliedDistribution|computeGreeks|bsPrice|bsGamma|bsGammaOurClock|bsVega|bsDelta|deltaRQ|impliedVol|ivForClock|contractExposure|recomputeLevels|buildExposureProfile|buildGammaProfile|exposureRowsFromSchwabChain|repricedFlipFrom\w+)\(/;
+const typedIn = (c: string) => PRICED.test(c) && /[,(:]\s*0\.0\d+\s*[,)}]/.test(c.slice(c.search(PRICED)));
+test("the guard sees a rate typed in by position", () => {
+  for (const l of ["const b = bucketByStrike(allRows, spySpot, 0.05, 0.013);", "impliedDistributionForExpiry(calls, puts, expKey, spot, 0.05)", "bsGamma(S, K, v, T, 0.0425, q)", "contractExposure({ spot, r: 0.05 })"]) assert.ok(typedIn(l), l);
+  assert.ok(!typedIn("bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD)"));
+});
+test("every dollar exposure names its rate, yield and side", () => {
+  for (const f of ["routes", "thermalHeatmap", "odteForward", "heatseeker"]) {
+    const calls = readFileSync(new URL(`../../server/${f}.ts`, import.meta.url), "utf8").split("contractExposure({").slice(1).map((x) => x.slice(0, x.indexOf("})")));
+    assert.ok(calls.length > 0, f); for (const c of calls) assert.match(c, /\br\b.*\bq\b.*\btype\b/, `${f}: ${c}`);
+  }
+});
+test("a yield nobody read is never shown as 0%", () => {
+  for (const s of ["QQQ", "$NDX", "AMZN", "ZZZ"]) assert.equal(yieldShort(s, 100, 0), "q not read", s);
+  assert.equal(yieldShort("NVDA", null, 0), "q not read"); assert.equal(yieldShort("NVDA", 200, 0.005), "q 0.50%"); assert.equal(yieldShort("$SPX", null, SP500_YIELD), "q 1.16%");
+  assert.ok(yieldRead("TSLA", null)); assert.equal(yieldShort("TSLA", 400, 0), "q 0.00%"); assert.match(pricingInputsLine("TSLA", at("2026-12-27"), 400), /never declared a dividend \(Tesla's investor FAQ, read on [^)]*27, 2026\)/);
+});
 test("no other file types in a rate or a yield", () => {
   const root = new URL("../../", import.meta.url).pathname, bad: string[] = [];
   const walk = (d: string) => { for (const n of readdirSync(root + d)) { const p = `${d}/${n}`; if (statSync(root + p).isDirectory()) walk(p); else if (/\.ts$/.test(n) && p !== "shared/pricingInputs.ts") {
-    readFileSync(root + p, "utf8").split("\n").forEach((l, i) => { const c = l.replace(/\/\/.*$/, ""); if (!/^\s*\*/.test(c) && /(\b(r|rate|RATE|riskFree\w*)\s*(=|:|\?\?)\s*0\.0[2-6]\d*\b|\bopts\.[rq] \?\? 0\.0|\bq\s*(=|:|\?\?)\s*0\.0\d+\b)/.test(c)) bad.push(`${p}:${i + 1} ${l.trim()}`); });
+    readFileSync(root + p, "utf8").split("\n").forEach((l, i) => { const c = l.replace(/\/\/.*$/, ""); if (!/^\s*\*/.test(c) && (typedIn(c) || /(\b(r|rate|RATE|riskFree\w*)\s*(=|:|\?\?)\s*0\.0[2-6]\d*\b|\bopts\.[rq] \?\? 0\.0|\bq\s*(=|:|\?\?)\s*0\.0\d+\b)/.test(c))) bad.push(`${p}:${i + 1} ${l.trim()}`); });
   } } };
   walk("server"); walk("shared"); assert.deepEqual(bad, []);
 });

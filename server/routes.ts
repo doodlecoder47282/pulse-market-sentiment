@@ -4476,7 +4476,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               if (sigma > 0) {
                 // Dollar exposures in the units the Killbox lenses print
                 // ($/1%vol, $/day): server/greekExposure.ts, same as chainAudit.
-                const x = contractExposure({ spot, strike, sigma, T, contracts: weight });
+                const x = contractExposure({ spot, strike, sigma, T, contracts: weight, r: FLIP_RATE, q: dividendYieldFor(symbol, spot), type: side }); // the carry sigma was solved with
                 row.vanna += sign * x.vannaPerVolPt;
                 row.charm += sign * x.charmPerDay;
                 row.vomma += sign * x.vommaPerVolPt;

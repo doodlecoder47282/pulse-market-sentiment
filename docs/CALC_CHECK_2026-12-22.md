@@ -11,7 +11,7 @@ The checks that pass today are `tests/quant/calc-check-options.test.ts` and `tes
 **Status, December 27, 2026:** F1 to F4 and M1 to M4 below are fixed on main (PR #395, tests in
 `tests/quant/calc-fixes.test.ts`). The tables show what was found on December 22. The interest rate and dividend yields
 now sit in one dated file, `shared/pricingInputs.ts`: 4.25% (from SOFR 4.19% on December 23, 2026) and 1.16% for the
-S&P 500 (December 1, 2026), in place of the undated 5% and 1.3% named below.
+S&P 500 (December 23, 2026), in place of the undated 5% and 1.3% named below.
 The chain audit (`server/chainAudit.ts`) had the same fault as F3 and is fixed too.
 
 ## Result by area

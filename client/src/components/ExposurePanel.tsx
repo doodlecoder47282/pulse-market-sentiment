@@ -8,7 +8,7 @@
 //   - horizontal zero line
 //   - green fill above zero, red fill below (dealer-hedge convention)
 
-import { pricingInputsLine } from "@shared/pricingInputs";
+import { pricingInputsLine, yieldShort } from "@shared/pricingInputs";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -122,7 +122,7 @@ export default function ExposurePanel({ symbol }: Props) {
             </CardTitle>
             <details className="text-xs text-muted-foreground" data-testid="exposure-inputs">
               <summary className="cursor-pointer list-none max-lg:-my-[14px] max-lg:py-[14px] [&::-webkit-details-marker]:hidden">
-              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(2)}% · q {(p.q * 100).toFixed(2)}%
+              {data.meta.chainSize.toLocaleString()} contracts · 0-45 DTE · spot {p.currentSpot.toFixed(2)} · r {(p.r * 100).toFixed(2)}% · {yieldShort(sym, p.currentSpot, p.q)}
               {data.meta.solvedIvCount > 0 && (
                 <> · <span className="text-amber-500">{data.meta.solvedIvCount} IV solved</span></>
               )}
