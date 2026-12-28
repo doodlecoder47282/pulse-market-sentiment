@@ -1105,7 +1105,7 @@ const SIG_GROUPS = {
 };
 // The Today card as a whole (owner, 2026-12-12: board E is about 57 words): checked beside the per-part budget.
 const TODAY_WHOLE_MAX = 60, TODAY_WHOLE_WORST_MAX = 75;
-// On a phone the three strips fold into one line (ShellFold.tsx); the heat card starts within this many px under it.
+// The three strips fold into one line (ShellFold.tsx, at every width from X10); the heat card starts within this many px under it.
 const HEAT_UNDER_FOLD_MAX = 300;
 async function signalsCards(vp, server, tag, fixture = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -1203,9 +1203,9 @@ if (PARTS.has("C2")) try {
     const gate = gated && vp.width === 390;
     // The cards that must be on the tab in every state (review of #351), so a page that drew only some cards fails.
     const ids = new Set(r.rows.map((x) => x.id));
-    // The morning sheet is in the Today card's Details (owner, 2026-12-12). On a phone the two strips are folded into
-    // one line (ShellFold.tsx); from 768 px they are drawn as before.
-    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "signals-rotation", ...(vp.width < 768 ? ["shell-fold"] : ["shell-regime-headline", "shell-trade-environment"])];
+    // The morning sheet is in the Today card's Details (owner, 2026-12-12). The strips above the tabs are folded into
+    // one line at every width (ShellFold.tsx; X10).
+    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "signals-rotation", "shell-fold"];
     const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
     // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab (Part R1 checks it there); it is a
     // failure for it to be drawn on Signals again.

@@ -10,10 +10,14 @@ import { contrastRatio, type Rgb } from "../../shared/glass";
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
-test("the folded line: phones only, the strips mounted and shown in place on a tap, remembered per device with storage guarded", () => {
+test("the folded line: at every width, the strips mounted and shown in place on a tap, remembered per device with storage guarded", () => {
   const f = read("client/src/components/ShellFold.tsx");
-  assert.match(f, /className="flex min-h-\[44px\] items-stretch gap-1 border-b border-border\/60 bc-glass-strip md:hidden" data-testid="shell-fold"/, "not drawn from 768 px");
-  assert.match(f, /<div id="shell-strips" className=\{open \|\| failed \? "contents" : "hidden md:contents"\} data-testid="shell-strips">\s*\{children\}/, "mounted while folded; as before from 768 px; shown if the line fails");
+  assert.match(f, /className="flex min-h-\[44px\] items-stretch gap-1 border-b border-border\/60 bc-glass-strip lg:min-h-\[36px\]" data-testid="shell-fold"/, "drawn at every width (X10, V14)");
+  assert.doesNotMatch(f, /md:hidden|md:contents/);
+  // The price from 768 to 1023 px, where the header has none: the tape's own SPY row, and nothing when it is not ok or stale.
+  assert.match(f, /q\.symbol === "SPY" && \(!q\.dataState \|\| q\.dataState === "ok"\) && q\.stale !== true && q\.price != null/);
+  assert.match(f, /className="hidden whitespace-nowrap font-mono tabular-nums md:inline lg:hidden" data-testid="shell-fold-price"/);
+  assert.match(f, /<div id="shell-strips" className=\{open \|\| failed \? "contents" : "hidden"\} data-testid="shell-strips">\s*\{children\}/, "mounted while folded; shown if the line fails");
   // The line has its own guard: a fault in it drops the line and shows the strips, never takes them down.
   assert.match(f, /<FoldGuard onFail=\{\(\) => setFailed\(true\)\}>\s*<FoldLine /);
   assert.match(f, /static getDerivedStateFromError\(\) \{ return \{ failed: true \}; \}/);

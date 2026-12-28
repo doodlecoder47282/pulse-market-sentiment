@@ -639,8 +639,8 @@ export default function Dashboard() {
       {/* Straight alpha (owner, 2026-12-08): "Copy for AI" on Signals copies every card on the opening screen, the
           two strips above the tabs included, with what each card's Details holds. Heatseeker has its own (nested). */}
       <AiContextProvider tab="Signals" expected={SIGNALS_AI_EXPECTED}>
-      {/* On a phone the three strips fold into one tappable line (owner, 2026-12-12), with Signals' Copy for AI on
-          it; a tap opens them in place. From 768 px they are drawn as before (ShellFold.tsx). */}
+      {/* The three strips fold into one tappable line at every width (owner, 2026-12-12, for phones; X10 and V14 for the
+          rest), with Signals' Copy for AI on it on a phone; a tap opens them in place (ShellFold.tsx). */}
       {/* The line has its own error guard inside ShellFold; the strips keep theirs, so neither takes the other down. */}
       <ShellFold copy={isPhone && activeTab === "signals" ? <AiContextButton testId="ai-context-copy-signals" compact /> : null}>
       {/* Regime headline — one-sentence read on current market state */}
