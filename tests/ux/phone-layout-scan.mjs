@@ -7741,10 +7741,6 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // in the card at each width before the first CI run (103.0, 69.8 and 71.3 px), 5 px either way. From 1920 px the taller Levels
 // card stands beside the map, so the section keeps its height there.
 const W8_REWORDED = {
-  // CI measured -122.14, -69.75 and -90.75 px (run on d81e161b): in its fonts the note is one row longer at 390 and
-  // 1920 than in the local harness these were first taken from. The only text that differs is S4's line and its "(differs by tab)" note.
-  odte: { why: "S4", inside: "map", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-96, -86] } },
-  map: { why: "holds odte", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-1, 0] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
