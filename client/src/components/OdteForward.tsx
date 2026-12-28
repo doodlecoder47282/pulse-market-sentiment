@@ -15,6 +15,7 @@
  * centre of a distribution, not a forecast or a direction call.
  */
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { flipNear } from "@shared/flipNear";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSeenOnce } from "@/hooks/useOnScreen";
@@ -125,7 +126,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
   const details = cleanLines([
     `Expiry ${fullDate(data.expiry)}; ${sessionWords}; chain read ${chainRead ?? "time unknown"}${data.chainStale ? "; chain stale" : ""}.`,
     plain,
-    `Side of the turning point: ${regimeWords}.`,
+    `Side of the turning point: ${regimeWords}${regime === "indeterminate" ? "" : `; ${flipNear(data.spot, levels.gammaFlip)}`}.`,
     `Clock: ${vp?.source === "empirical" ? `own profile · ${vp.sessions}d; busiest 5 min ${vp.peakRatio}x flat; bands only` : /unreadable/.test(vp?.note ?? "") ? "flat: stored bars unreadable" : vp ? `flat: ${vp.sessions} of 10 sessions stored` : "flat: even spread"}.`,
     `One typical move to the close ±${w.sigmaToClose}: ${w.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w.sigmaFromStraddle != null ? `; straddle implies ±${w.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"}.`,
     w.expected && `Expected high left ${w.expected.high} (mean of the remaining high); expected low left ${w.expected.low} (mean of the remaining low); expected range left ${w.expected.range} pts (mean high minus low).`,

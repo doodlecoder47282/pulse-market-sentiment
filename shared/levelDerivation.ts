@@ -43,7 +43,7 @@ export interface Derivation {
 
 const pct = (x: number) => `${+(x * 100).toFixed(2)}%`;
 const win = `${MODEL_DTE_MAX.daily} days out on the Today view, ${MODEL_DTE_MAX.weekly} on Week, ${MODEL_DTE_MAX.monthly} on Month and ${MODEL_DTE_MAX.quarterly} on 3 months`;
-const CHAIN = `Schwab's SPY option chain for every expiry up to ${win}, its strikes scaled to SPX points by the SPX to SPY price ratio read at the same time (the SPY view uses SPY's own). Each contract is weighted by its open interest, not the day's volume, times how strongly it makes a dealer hedge (its gamma).`;
+const CHAIN = `Schwab's option chain for every expiry up to ${win}. The SPX Month and 3 Months views count S&P 500 options in index points; the model's own count on the SPX Today and Week views is SPY's chain, its strikes scaled to SPX points by the SPX to SPY price ratio read at the same time; the SPY views use SPY's own. Each contract is weighted by its open interest, not the day's volume, times how strongly it makes a dealer hedge (its gamma).`;
 const SIGMA = `"Sigma" here is the VIX turned into an at-the-money volatility and scaled to the view (${SIGMA_DAYS.daily}, ${SIGMA_DAYS.weekly}, ${SIGMA_DAYS.monthly} or ${SIGMA_DAYS.quarterly} trading days), with the VIX held between ${SIGMA_VIX_CLAMP[0]} and ${SIGMA_VIX_CLAMP[1]}; with no VIX read, these levels are not named`;
 
 export const DERIVATIONS: Derivation[] = [

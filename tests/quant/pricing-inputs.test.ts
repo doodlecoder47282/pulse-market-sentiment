@@ -49,7 +49,7 @@ test("the guard sees a rate typed in by position", () => {
   assert.ok(!typedIn("bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD)"));
 });
 test("every dollar exposure names its rate, yield and side", () => {
-  for (const f of ["routes", "thermalHeatmap", "odteForward", "heatseeker"]) {
+  for (const f of ["killboxRead", "thermalHeatmap", "odteForward", "heatseeker"]) {
     const calls = readFileSync(new URL(`../../server/${f}.ts`, import.meta.url), "utf8").split("contractExposure({").slice(1).map((x) => x.slice(0, x.indexOf("})")));
     assert.ok(calls.length > 0, f); for (const c of calls) assert.match(c, /\br\b.*\bq\b.*\btype\b/, `${f}: ${c}`);
   }

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pivotName, pivotWords, PIVOT_FAMILIES } from "../../shared/pivotNames";
+import { pivotDetails } from "../../shared/pivotFace";
 
 test("every code the server makes has a whole-word name", () => {
   assert.equal(pivotName("Q-S1"), "Quarterly support 1");
@@ -21,7 +22,10 @@ test("every code the server makes has a whole-word name", () => {
 test("the chart prints the names and explains them", () => {
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
   assert.match(c, /\{pivotName\(lv\.label, lv\.side\)\} · \{lv\.price\.toFixed\(2\)\}/);
-  assert.match(c, /data-testid="pivot-names-legend"/);
+  // Every family is explained in the card's Details (shared/pivotFace.ts).
+  assert.match(c, /<CardDetails id="pivot-projection"[^>]* lines=\{pivotDetails\(data\)\}/);
+  const d = pivotDetails({ levels: [], patterns: [] });
+  for (const f of PIVOT_FAMILIES) assert.ok(d.includes(`${f.name}: ${f.means}`), f.name);
   // The key stays the code: selection and history are keyed on it.
   assert.match(c, /data-testid=\{`pivot-level-\$\{lv\.label\}`\}/);
 });
@@ -34,7 +38,7 @@ test("a sentence carrying level codes reads in whole words", () => {
   assert.equal(pivotWords("M-PP rejection, closed lower"), "Monthly pivot rejection, closed lower");
   assert.equal(pivotWords("no codes here, SMA200 aside"), "no codes here, 200-day average aside");
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
-  assert.match(c, /pivotWords\(p\.message, /);
+  assert.ok(pivotDetails({ levels: [], patterns: [{ message: "Broke above stacked level Q-R3 (7434.88, 3 kinds of level)" }] }).includes("Broke above stacked level Quarterly resistance 3 (7434.88, 3 kinds of level)."));
   assert.match(c, /stackedWith\.map\(\(c\) => pivotName\(c, /);
 });
 

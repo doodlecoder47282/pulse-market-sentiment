@@ -12,12 +12,13 @@ test("the ratio is the two live prices divided, and missing or implausible price
   assert.equal(spxOverSpy(731.3, 731.3), null, "the same price twice is a wrong-symbol quote, not a ratio");
 });
 
-test("the pivot route no longer scales SPX walls by a fixed 10", () => {
+test("the pivot route converts nothing: the S&P 500's levels are its own chain's", () => {
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.ok(!/isIndex \? 10 : 1/.test(r));
-  assert.match(r, /scale = await liveSpxOverSpy\(\)/);
+  const pivot = r.slice(r.indexOf('app.get("/api/pivot-projection"'), r.indexOf('app.get("/api/wef-themes"'));
+  assert.doesNotMatch(pivot, /liveSpxOverSpy|scale/);
+  assert.match(pivot, /if \(isIndex\) \{\s+const \{ spxPivotLevels \} = await import\("\.\/pivotLevels"\);/);
   assert.match(r, /return pairedSpxOverSpy\(/);
-  assert.match(r, /if \(r\.ok && scale != null\)/);
 });
 
 test("outside the session the index close pairs with SPY's regular-session price, not its extended-hours one", () => {
@@ -29,10 +30,10 @@ test("outside the session the index close pairs with SPY's regular-session price
 
 test("a chart without its option levels says why", () => {
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason, gammaWallsAtMs: gammaWalls \? gammaWallsAtMs : null \}\)/);
-  assert.match(r, /no SPX-to-SPY price ratio could be read/);
+  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason, gammaWallsState, gammaWallsAtMs: gammaWalls \? gammaWallsAtMs : null \}\)/);
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
-  assert.match(c, /pivot-option-levels-missing/);
+  assert.match(c, /data-testid="pivot-face-not-read"/);
+  assert.match(readFileSync(new URL("../../shared/pivotFace.ts", import.meta.url), "utf8"), /No 45-day option levels on this chart: \$\{d\.gammaWallsReason\}/);
 });
 
 test("the playbook and the quarterly trajectory take the paired ratio, and the dead fixed-10 helper is gone", () => {

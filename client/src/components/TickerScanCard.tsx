@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useTickers } from "@/components/TickerContext";
+import { flipNear } from "@shared/flipNear";
 import { tickerProblem, tickerSpelling } from "@shared/tickerFlow";
 import { quoteAge, readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
@@ -209,7 +210,7 @@ export default function TickerScanCard(_props: { ticker?: string | null } = {}) 
                 <Stat label={NAMES.up} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
                 <Stat label={NAMES.turning} alt={TURNING_TERM} value={px(d.structure.gammaFlip)} cls="text-amber-200" />
                 <Stat label={NAMES.down} value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
-                <Stat label="regime" value={d.structure.regime === "positive" ? "long γ" : d.structure.regime === "negative" ? "short γ" : "unknown"} title="positive = dealer hedging dampens moves; negative = dealer hedging adds to moves" />
+                <Stat label="regime" value={d.structure.regime === "positive" ? "long γ" : d.structure.regime === "negative" ? "short γ" : "unknown"} title="positive = dealer hedging dampens moves; negative = dealer hedging adds to moves" sub={d.structure.regime === "positive" || d.structure.regime === "negative" ? flipNear(d.structure.spot, d.structure.gammaFlip) : undefined} />
                 <Stat label="P/C OI · vol" value={`${px(d.structure.pcrOi)} · ${px(d.structure.pcrVol)}`} />
                 <Stat label="ATM IV · skew" value={`${d.structure.atmIv == null ? "—" : (d.structure.atmIv * 100).toFixed(0) + "%"} · ${d.structure.ivSkew25d == null ? "—" : (d.structure.ivSkew25d * 100).toFixed(1) + "pp"}`} title="nearest-strike IV (4 samples, 0-45 DTE); 8% OTM put IV minus 8% OTM call IV, all expiries" />
               </div>

@@ -95,11 +95,12 @@ test("ML accuracy windows are session dates with n; no calls is null, not 0%", (
 
 test("killbox: no vendor gamma outside (0, 1], unpriced contracts counted, no_iv state; cone footer comes from the server", () => {
   const routes = src("server/routes.ts");
-  const kb = routes.slice(routes.indexOf('app.get("/api/killbox/forward"'), routes.indexOf('app.get("/api/killbox/stats"'));
+  const kb = src("server/killboxRead.ts");
+  assert.match(routes, /killboxRead\(chain, symbol, nowMs\)/);
   assert.doesNotMatch(kb, /\(c\.gamma \?\? 0\)/);
   assert.match(kb, /rawGamma != null && rawGamma > 0 && rawGamma <= 1 \? rawGamma : 0/);
   assert.match(kb, /if \(!\(gamma > 0\)\) \{ contractsUnpriced\+\+; continue; \}/);
-  assert.match(kb, /dataState: contractsPriced > 0 \? "ok" : "no_iv"/);
+  assert.match(kb, /contractsPriced > 0 \? "ok" : totalOI > 0 \? "no_iv" : "no_oi"/);
   assert.match(kb, /regime: "long_gamma" \| "short_gamma" \| "indeterminate"/);
   const killbox = src("client/src/components/Killbox.tsx");
   assert.match(killbox, /value: p \? p\.exposure : null/);

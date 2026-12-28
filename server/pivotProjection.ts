@@ -10,9 +10,11 @@
 //   • Gamma walls from /api/gamma-levels-enhanced (callWall, putWall, gammaFlip)
 //   • SMA stack: 20d / 50d / 200d
 //   • Volume nodes (top 3 high-volume price levels from last 90 daily bars)
-//   • RSI(14) extreme zones (70/30) projected onto price
 //
-// Confluence Score per level:
+// A pattern is a statement of what the bars did; it carries no score (master list X8: the old ones were set by hand). How
+// oversold the market is lives on Regime's washout check, which counts past cases (M6).
+//
+// Agreement count per level:
 //   +1 for each independent system within ±0.5% of the level price band.
 //   3+ confluence = high-conviction magnet.
 //
@@ -21,6 +23,9 @@
 //   • Pivot Rejection  — close below PP after touching from below
 //   • Magnet Drift     — price grinding toward stacked level (≥3 confluence)
 //   • Stack Break      — clean break of 3+ confluence level on >1.5σ volume
+
+import { addDays, etDate, isCovered, nextTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
+import { fullDate } from "../shared/fullDate";
 
 export type PivotSystem = "monthlyClassic" | "quarterlyFib";
 
@@ -36,8 +41,7 @@ export type PivotLevel = {
     | "quarterlyFib"
     | "gammaWall"
     | "sma"
-    | "volumeNode"
-    | "rsiExtreme";
+    | "volumeNode";
   price: number;
   /** Confluence count — number of other independent sources within ±0.5% */
   confluence: number;
@@ -54,15 +58,19 @@ export type PivotLevel = {
 export type PatternTag = {
   setup: "pivot-reclaim" | "pivot-rejection" | "magnet-drift" | "stack-break";
   message: string;
-  confidence: number; // 0-1
 };
+
+export type PivotNotRead = { family: "monthly" | "quarterly"; reason: string };
 
 export type PivotProjectionResponse = {
   symbol: string;
   spot: number;
   asOf: string;
-  monthlyPriorOhlc: PeriodOHLC;
-  quarterlyPriorOhlc: PeriodOHLC;
+  /** The last finished month and quarter; null when the daily bars do not cover it (`notRead` says why). */
+  monthlyPriorOhlc: PeriodOHLC | null;
+  quarterlyPriorOhlc: PeriodOHLC | null;
+  /** The level families left out, each with its reason. */
+  notRead: PivotNotRead[];
   levels: PivotLevel[];
   // Historical reaction markers — for each level, how many times in last 90d
   // did price come within 0.3% of it and reverse 0.5%+ in the next 5 days?
@@ -105,30 +113,6 @@ function sma(closes: number[], n: number): number {
   return closes.slice(-n).reduce((a, b) => a + b, 0) / n;
 }
 
-/** Wilder RSI(14). */
-function rsi14(closes: number[]): number | null {
-  const p = 14;
-  if (closes.length < p + 2) return null;
-  let g = 0;
-  let l = 0;
-  for (let i = 1; i <= p; i++) {
-    const ch = closes[i] - closes[i - 1];
-    if (ch > 0) g += ch;
-    else l -= ch;
-  }
-  g /= p;
-  l /= p;
-  for (let i = p + 1; i < closes.length; i++) {
-    const ch = closes[i] - closes[i - 1];
-    const gg = ch > 0 ? ch : 0;
-    const ll = ch < 0 ? -ch : 0;
-    g = (g * (p - 1) + gg) / p;
-    l = (l * (p - 1) + ll) / p;
-  }
-  if (l === 0) return 100;
-  return 100 - 100 / (1 + g / l);
-}
-
 /** Top N volume-weighted price clusters from daily bars (volume-by-price proxy). */
 function volumeNodes(
   bars: Array<{ close: number; volume?: number }>,
@@ -156,39 +140,36 @@ function volumeNodes(
     .map(([price]) => price);
 }
 
+type DailyBar = { t: number; open?: number; high?: number; low?: number; close: number };
+/** First and last calendar day (New York) of the last finished month or quarter. */
+function priorPeriod(kind: "month" | "quarter", nowMs: number): { from: string; to: string } {
+  const [y, m] = etDate(nowMs).split("-").map(Number), span = kind === "month" ? 1 : 3;
+  const start = kind === "month" ? m - 1 : Math.floor((m - 1) / 3) * 3; // 0-based month this period began
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return { from: day(new Date(Date.UTC(y, start - span, 1))), to: day(new Date(Date.UTC(y, start, 0))) };
+}
 /**
- * Aggregate daily bars into a single OHLC for a calendar period.
- * `kind = "month"` aggregates the most recent COMPLETED calendar month.
- * `kind = "quarter"` aggregates the most recent COMPLETED quarter.
+ * The open, high, low and close of the last finished month or quarter, from the daily bars alone. The bars must hold
+ * every session of it, counted against the exchange calendar: a range with days missing can leave out its high or its
+ * low. Otherwise the reason, and no range.
  */
-function priorPeriodOhlc(
-  bars: Array<{ t: number; open?: number; high?: number; low?: number; close: number }>,
-  kind: "month" | "quarter",
-): PeriodOHLC | null {
-  if (bars.length === 0) return null;
-  const now = new Date();
-  let startMs: number;
-  let endMs: number;
-  if (kind === "month") {
-    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    startMs = start.getTime() / 1000;
-    endMs = end.getTime() / 1000;
-  } else {
-    const curQ = Math.floor(now.getMonth() / 3);
-    const startMonth = (curQ - 1) * 3;
-    const start = new Date(now.getFullYear(), startMonth, 1);
-    const end = new Date(now.getFullYear(), startMonth + 3, 0, 23, 59, 59);
-    startMs = start.getTime() / 1000;
-    endMs = end.getTime() / 1000;
-  }
-  const slice = bars.filter((b) => b.t >= startMs && b.t <= endMs);
-  if (slice.length === 0) return null;
-  const o = slice[0].open ?? slice[0].close;
-  const c = slice[slice.length - 1].close;
-  const h = Math.max(...slice.map((b) => b.high ?? b.close));
-  const l = Math.min(...slice.map((b) => b.low ?? b.close));
-  return { o, h, l, c };
+export function priorPeriodOhlc(bars: readonly DailyBar[], kind: "month" | "quarter", nowMs: number = Date.now()): { ohlc: PeriodOHLC; reason: null } | { ohlc: null; reason: string } {
+  const { from, to } = priorPeriod(kind, nowMs), dated = bars.map((b) => ({ b, d: etDate(b.t * 1000) }));
+  const slice = dated.filter((x) => x.d >= from && x.d <= to).map((x) => x.b);
+  const none = (why: string) => ({ ohlc: null, reason: `the ${kind} from ${fullDate(from)} to ${fullDate(to)} is not covered: ${why}` });
+  if (!dated.length) return none("no daily bars were read");
+  const first = dated[0].d, last = dated[dated.length - 1].d;
+  if (first > nextTradingDay(addDays(from, -1))) return none(`the daily bars start on ${fullDate(first)}`);
+  if (last < prevTradingDay(addDays(to, 1))) return none(`the daily bars end on ${fullDate(last)}`);
+  if (!isCovered(from) || !isCovered(to)) return none("the exchange calendar does not reach it, so its sessions cannot be counted");
+  const held = new Set(dated.map((x) => x.d)), missing: string[] = [];
+  let sessions = 0;
+  for (let d = nextTradingDay(addDays(from, -1)); d <= to; d = nextTradingDay(d)) { sessions++; if (!held.has(d)) missing.push(d); }
+  if (missing.length) return none(`${missing.length} of its ${sessions} sessions ${missing.length === 1 ? "has" : "have"} no daily bar, the first ${fullDate(missing[0])}`);
+  return { reason: null, ohlc: {
+    o: slice[0].open ?? slice[0].close, c: slice[slice.length - 1].close,
+    h: Math.max(...slice.map((b) => b.high ?? b.close)), l: Math.min(...slice.map((b) => b.low ?? b.close)),
+  } };
 }
 
 function computeConfluence(
@@ -245,6 +226,8 @@ function countHistoricalReactions(
 export interface PivotProjectionInputs {
   symbol: string;
   spot: number;
+  /** The instant the read is for; now when left out. */
+  nowMs?: number;
   /** Last ~6 months of daily bars (need at least 130 for quarterly + SMA200) */
   bars: Array<{
     t: number;
@@ -275,31 +258,19 @@ export function buildPivotProjection(
       ? inp.spot
       : closes[closes.length - 1] ?? 0;
 
-  // Anchor OHLC: prior calendar month + prior quarter
-  const mOhlc =
-    priorPeriodOhlc(bars, "month") ?? {
-      o: last,
-      h: last * 1.05,
-      l: last * 0.95,
-      c: last,
-    };
-  const qOhlc =
-    priorPeriodOhlc(bars, "quarter") ?? {
-      o: last,
-      h: last * 1.1,
-      l: last * 0.9,
-      c: last,
-    };
-
-  const mc = classicPivots(mOhlc);
-  const qf = fibPivots(qOhlc);
+  // The last finished month and quarter. One the bars do not cover gives no levels, and the reply says why.
+  const nowMs = inp.nowMs ?? Date.now();
+  const month = priorPeriodOhlc(bars, "month", nowMs), quarter = priorPeriodOhlc(bars, "quarter", nowMs);
+  const mc = month.ohlc ? classicPivots(month.ohlc) : null, qf = quarter.ohlc ? fibPivots(quarter.ohlc) : null;
+  const notRead: PivotNotRead[] = [
+    ...(month.reason != null ? [{ family: "monthly" as const, reason: month.reason }] : []),
+    ...(quarter.reason != null ? [{ family: "quarterly" as const, reason: quarter.reason }] : []),
+  ];
 
   // Build raw candidate list
   type Candidate = { label: string; source: PivotLevel["source"]; price: number };
   const candidates: Candidate[] = [];
-
-  // Monthly classic
-  candidates.push(
+  if (mc) candidates.push(
     { label: "M-PP", source: "monthlyClassic", price: mc.pp },
     { label: "M-R1", source: "monthlyClassic", price: mc.r1 },
     { label: "M-R2", source: "monthlyClassic", price: mc.r2 },
@@ -308,8 +279,7 @@ export function buildPivotProjection(
     { label: "M-S2", source: "monthlyClassic", price: mc.s2 },
     { label: "M-S3", source: "monthlyClassic", price: mc.s3 },
   );
-  // Quarterly fib
-  candidates.push(
+  if (qf) candidates.push(
     { label: "Q-PP", source: "quarterlyFib", price: qf.pp },
     { label: "Q-R1", source: "quarterlyFib", price: qf.r1 },
     { label: "Q-R2", source: "quarterlyFib", price: qf.r2 },
@@ -341,9 +311,6 @@ export function buildPivotProjection(
   vNodes.forEach((v, i) =>
     candidates.push({ label: `VN${i + 1}`, source: "volumeNode", price: v }),
   );
-  // RSI projection — not a price level by itself, but we mark the price at which
-  // RSI(14) would currently equal 70 or 30 if held flat from now. Skip — too noisy
-  // for monthly horizon. Keep RSI for pattern detection only.
 
   // Compute confluence
   const levels = computeConfluence(candidates);
@@ -367,23 +334,21 @@ export function buildPivotProjection(
 
   // Pattern detection
   const patterns: PatternTag[] = [];
-  const r14 = rsi14(closes);
 
   // Pivot Reclaim: M-PP — count sessions below in last 5 bars
   const recent5 = closes.slice(-6);
-  const mppBelows = recent5.slice(0, 5).filter((p) => p < mc.pp).length;
-  if (mppBelows >= 3 && last > mc.pp) {
+  const mppBelows = mc ? recent5.slice(0, 5).filter((p) => p < mc.pp).length : 0;
+  if (mc && mppBelows >= 3 && last > mc.pp) {
     patterns.push({
       setup: "pivot-reclaim",
       message: `M-PP reclaim — closed above ${mc.pp.toFixed(2)} after ${mppBelows} sessions below`,
-      confidence: 0.65,
     });
   }
 
   // Pivot Rejection: touched M-PP from below in last 3 bars, closed lower
   const recent3 = bars.slice(-3);
   if (
-    recent3.length === 3 &&
+    mc && recent3.length === 3 &&
     last < mc.pp &&
     recent3.some(
       (b) =>
@@ -393,7 +358,6 @@ export function buildPivotProjection(
     patterns.push({
       setup: "pivot-rejection",
       message: `M-PP rejection — wicked through ${mc.pp.toFixed(2)} and closed lower`,
-      confidence: 0.6,
     });
   }
 
@@ -406,7 +370,6 @@ export function buildPivotProjection(
     patterns.push({
       setup: "magnet-drift",
       message: `Drifting toward ${m.label} (${m.price.toFixed(2)}, ${m.distPct >= 0 ? "+" : ""}${m.distPct.toFixed(2)}%) · stacked with ${m.stackedWith.join(", ")}`,
-      confidence: 0.55 + Math.min(0.3, (m.confluence - 3) * 0.1),
     });
   }
 
@@ -424,40 +387,22 @@ export function buildPivotProjection(
     patterns.push({
       setup: "stack-break",
       message: `Broke above stacked level ${brokenUp.label} (${brokenUp.price.toFixed(2)}, ${brokenUp.confluence} kinds of level)`,
-      confidence: 0.7,
     });
   }
   if (brokenDown) {
     patterns.push({
       setup: "stack-break",
       message: `Broke below stacked level ${brokenDown.label} (${brokenDown.price.toFixed(2)}, ${brokenDown.confluence} kinds of level)`,
-      confidence: 0.7,
     });
-  }
-
-  // RSI extreme tag
-  if (r14 != null) {
-    if (r14 >= 70) {
-      patterns.push({
-        setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} above 70; nearest support level below is the next stacked level`,
-        confidence: 0.5,
-      });
-    } else if (r14 <= 30) {
-      patterns.push({
-        setup: "magnet-drift",
-        message: `RSI(14) ${r14.toFixed(1)} below 30; nearest resistance level above is the next stacked level`,
-        confidence: 0.5,
-      });
-    }
   }
 
   return {
     symbol,
     spot: last,
     asOf: new Date().toISOString(),
-    monthlyPriorOhlc: mOhlc,
-    quarterlyPriorOhlc: qOhlc,
+    monthlyPriorOhlc: month.ohlc,
+    quarterlyPriorOhlc: quarter.ohlc,
+    notRead,
     levels,
     historicalReactions: histReactions,
     patterns,

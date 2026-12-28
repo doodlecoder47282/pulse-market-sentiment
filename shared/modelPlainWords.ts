@@ -1,6 +1,7 @@
 // The Models tab's figures in plain words (owner review, December 20, 2026, R-M3 and R-M7: "vol elevated, last recal ...
 // say it once, plainly"). The server's stored keys and labels (DECEL, "Vol Bid Up", "grind up into pin") stay as they are:
 // records and the Discord post are keyed on them. A screen says the words from here. Pure.
+import { flipNear } from "./flipNear";
 import { levelCalcWord } from "./levelPlainName";
 import type { DexSlopeSign } from "./gammaRegime";
 
@@ -13,6 +14,8 @@ export const signedDollars = (n: number | null | undefined, unit: "M" | "B"): st
 export function hedgingWords(zone: string | null | undefined): string {
   return zone === "y+" ? "hedging calms moves" : zone === "y-" ? "hedging adds to moves" : "hedging side not read";
 }
+/** The same where it is said about the price now: with the price at which it changes, and how far that is. */
+export const hedgingHere = (zone: string | null | undefined, spot: number | null | undefined, turningPoint: number | null | undefined): string => `${hedgingWords(zone)}${zone === "y+" || zone === "y-" ? `; ${flipNear(spot, turningPoint)}` : ""}`;
 /** The sign of the modelled position's change as the price rises. A sign only, no size. */
 export const positionSlopeWords = (s: DexSlopeSign): string => ({ positive: "moves up", negative: "moves down", flat: "stays about the same", unavailable: "not read" })[s];
 /** Stored path label to words. It is a hand-set rule, so the screen says that beside it. */
@@ -36,8 +39,25 @@ export function wallSizesLine(ls: ReadonlyArray<{ name: string; gex: number | nu
 }
 /** What moved since the last session ("Vol Bid Up", "Charm Pressing"); null when nothing did. */
 export function sinceLastSessionWords(label: string | null | undefined): string | null {
-  const m: Record<string, string> = { "Vol Bid Up": "VIX up a point or more", "Vol Offered": "VIX down a point or more", "Charm Lifting": "time-decay pull up $0.5 billion or more", "Charm Pressing": "time-decay pull down $0.5 billion or more" };
+  const m: Record<string, string> = { "Vol Bid Up": "VIX up a point or more", "Vol Offered": "VIX down a point or more" };
   return m[String(label ?? "")] ?? null;
+}
+/** Whose options a view's dollars count. */
+export const dollarBasis = (chain: string | null | undefined): string | null => (chain === "$SPX" ? "S&P 500 options" : chain === "SPY" ? "SPY options" : null);
+/** The same on a view whose levels are the Signals map's (0DTE and Week): the dollars are another count, and say so. */
+export const ownCountBasis = (chain: string | null | undefined, mapLevels: boolean): string | null => { const by = dollarBasis(chain); return mapLevels && by ? `the model's own count of ${by}, which can differ from the map's` : by; };
+/** A dollar figure in its own unit, signed: "-$22.20 billion", "+$950 million". */
+export const signedSize = (n: number | null | undefined): string => (n != null && Math.abs(n) >= 1e9 ? signedDollars(n / 1e9, "B") : signedDollars(n == null ? null : n / 1e6, "M"));
+/** The view's modelled hedging as a figure, its share of everything counted, and whose options: no size word. */
+export function hedgingSizeLine(h: { net: number; gross: number; chain: string } | null | undefined, mapLevels = false): string {
+  if (!h || !Number.isFinite(h.net) || !(h.gross > 0)) return "modelled hedging for a 1% move: not read";
+  return `modelled hedging for a 1% move: ${signedSize(h.net)}, ${(Math.abs(h.net) / h.gross * 100).toFixed(1)}% of all calls and puts counted (${ownCountBasis(h.chain, mapLevels) ?? "chain not stated"})`;
+}
+/** How far the time-decay pull moved since the last session, in billions, with whose options; null with nothing to compare. */
+export function decayChangeLine(nowB: number | null | undefined, prevB: number | null | undefined, chain: string | null | undefined): string | null {
+  if (nowB == null || prevB == null || !Number.isFinite(nowB) || !Number.isFinite(prevB)) return null;
+  const by = dollarBasis(chain);
+  return `time-decay pull changed by ${signedSize((nowB - prevB) * 1e9)}${by ? ` (${by})` : ""}`;
 }
 /** The three-month VIX against the VIX. */
 export function vixTermWords(ratio: number | null | undefined): string {
@@ -51,9 +71,9 @@ export type MatrixAction = "defend" | "accelerate" | "fade" | "pin" | "capitulat
 /** The five rows, short for the table; `means` is the rule behind each. */
 export const MATRIX_ROW: Readonly<Record<MatrixRegime, { name: string; means: string }>> = {
   LONG_GAMMA: { name: "hedging calms moves", means: "The model's total is positive: dealers trade against the move." },
-  NEUTRAL: { name: "too close to call", means: "The model's total is small or was not read." },
+  NEUTRAL: { name: "too close to call", means: "The model's total was not read, or, on 0DTE and Week, is under $1 billion of SPY options, a line set by hand." },
   SHORT_GAMMA: { name: "hedging adds to moves", means: "The model's total is negative: dealers trade with the move." },
-  VANNA_DRIVEN: { name: "volatility leads", means: "The VIX moved a point or more since the last session, and the model is sensitive to it." },
+  VANNA_DRIVEN: { name: "volatility leads", means: "The VIX moved a point or more since the last session. On 0DTE and Week the effect on SPY options must also pass $100 million, a line set by hand." },
   CHARM_DRIVEN: { name: "time decay leads", means: "It is Thursday or Friday, and the time-decay pull changes fast near the price." },
 };
 /** What modelled hedging does in a cell. */

@@ -7,7 +7,10 @@
 // Critical for the TradingView engine, where our custom gamma overlay is
 // stripped away. This component preserves the GEX context regardless of engine.
 
+import { flipNear } from "@shared/flipNear";
 import { asOfToMs } from "@shared/asOfTime";
+import { sessionBanner } from "@shared/bookLines";
+import type { LevelBook } from "@shared/levelBook";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import LevelSetChip from "@/components/levels/LevelSetChip";
@@ -56,6 +59,7 @@ function LevelPill({
   color,
   spot,
   hint,
+  pair = false,
 }: {
   /** Stable test id, independent of the wording. */
   id: string;
@@ -64,6 +68,8 @@ function LevelPill({
   color: string;
   spot: number;
   hint?: string;
+  /** Two to a row on a phone: the distance goes under the price where both do not fit. */
+  pair?: boolean;
 }) {
   if (value == null) return null;
   const above = value > spot;
@@ -77,7 +83,7 @@ function LevelPill({
         <span className="font-semibold text-foreground/80">{label}</span>
         {hint && <span className="text-muted-foreground">· {hint}</span>}
       </div>
-      <div className="flex items-baseline gap-1.5">
+      <div className={`flex items-baseline gap-1.5 ${pair ? "max-sm:flex-wrap max-sm:gap-y-0" : ""}`}>
         <span className="font-mono text-sm font-semibold tabular-nums">
           {value.toFixed(2)}
         </span>
@@ -226,6 +232,7 @@ export default function GammaContextBanner({
               <span className="font-semibold text-foreground/80">{k === "maxPain" ? maxPainName(levels.maxPainScope) : CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.{k === "maxPain" && maxPainCounts(levels.maxPainScope, levels.maxPainExpiry) ? ` ${maxPainCounts(levels.maxPainScope, levels.maxPainExpiry)}.` : ""}
             </li>
           ))}
+          {(regimePositive || regimeNegative) && <li data-testid="gamma-banner-flip-near">Dealer hedging {regimePositive ? "leans against moves" : "adds to moves"} here; {flipNear(spot, levels.zeroGamma)}.</li>}
           <li>{CHART_LEVELS_CONVENTION}</li>
           <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>
@@ -233,3 +240,34 @@ export default function GammaContextBanner({
     </div>
   );
 }
+
+/**
+ * The S&P 500's strip: the Session set from the level book (shared/bookLines.ts sessionBanner), the numbers Signals, the
+ * Trade Desk and the Models Today view show. Not read: the reason, and no other ticker's levels in its place.
+ */
+export function SessionLevelsBanner({ book, symbol, spot, timeframe, engine }: { book: LevelBook | null; symbol: string; spot: number | null; timeframe: string; engine: Props["engine"] }) {
+  const b = sessionBanner(book, symbol, spot);
+  return (
+    <div className="space-y-2 rounded-lg border border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-background/40 to-amber-500/5 p-3" data-testid="session-levels-banner" data-state={b.state} data-bc-image-after-chart="">
+      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <LevelSetChip set="session" takenAtMs={b.takenAtMs} state={b.state} reason={b.reason} expiry={b.expiry} testId="session-banner-set-chip" />
+        <span className="uppercase tracking-wider text-muted-foreground">{symbol} · {timeframe}</span>
+        {engine === "tv" && b.pills.length > 0 && <span className="text-amber-300/80">TradingView cannot draw these lines</span>}
+        {b.spot != null && <span className="ml-auto font-mono text-muted-foreground">Spot <span className="text-foreground">{b.spot.toFixed(2)}</span></span>}
+      </div>
+      {b.pills.length > 0 && b.spot != null ? (
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {b.pills.map((p) => <LevelPill key={p.id} id={p.id} label={p.name} value={p.value} color={SESSION_DOT[p.id] ?? "bg-slate-400"} spot={b.spot as number} pair />)}
+        </div>
+      ) : <p className="text-[13px] text-amber-300" data-testid="session-banner-not-read">{b.reason}</p>}
+      <details className="text-[11px] text-muted-foreground" data-testid="session-banner-about">
+        <summary className="cursor-pointer select-none max-lg:-my-[14px] max-lg:py-[14px]">What these levels are</summary>
+        <ul className="mt-1 space-y-0.5">
+          {b.about.map((l) => <li key={l}>{l}</li>)}
+          <li>{pricingInputsLine("$SPX", Date.now(), b.spot)}</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+const SESSION_DOT: Record<string, string> = { "net-calming-above": "bg-rose-500", "net-zero": "bg-amber-400", "net-calming-below": "bg-emerald-500", "pin-near-price": "bg-sky-400" };

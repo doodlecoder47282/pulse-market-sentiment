@@ -15,7 +15,7 @@ import CardDetails from "@/components/CardDetails";
 import { AiContextButton, definitionLines, useAiCard } from "@/components/AiContext";
 import { cleanLines } from "@shared/aiContext";
 import { pricingInputsLine } from "@shared/pricingInputs";
-import { oiStampText, WEIGHTING_DIFFERS_TEXT } from "@shared/gammaBasis";
+import { oiStampText } from "@shared/gammaBasis";
 /**
  * Heatseeker.tsx — 0DTE live Greeks heatseeker view.
  *
@@ -675,7 +675,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
   // What the stamp in the Details says, as text for the AI (the stamp itself is drawn in the Details).
   const basisLines = cleanLines([
     `${oiStampText(oiBasis)}: ${oiReason(oiBasis)}.`,
-    weighting?.label && `Gamma weighting on this tab: ${weighting.label} (${WEIGHTING_DIFFERS_TEXT}).${weighting.detail ? ` ${weighting.detail}` : ""}`,
+    weighting?.label && `Gamma weighting on this tab: ${weighting.label}.`,
   ]);
   // The badge and the chain chip as drawn above the price, written into the AI states in the same words.
   const chainAsOfMs: number | null = (data as any).chainAsOfMs ?? null;

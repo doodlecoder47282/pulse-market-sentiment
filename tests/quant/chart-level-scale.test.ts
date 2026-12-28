@@ -6,19 +6,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chartUnderlying, levelsSourceFor, levelsMatchChart, INDEX_NOT_WIRED_REASON } from "../../shared/chartLevels";
+import { chartUnderlying, levelsSourceFor, levelsMatchChart, INDEX_LEVELS_REASON } from "../../shared/chartLevels";
 
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 test("the S&P 500 index is one underlying under every spelling, and is never answered with SPY's levels", () => {
   for (const s of ["SPX", "spx", "^GSPC", "^SPX", "$SPX", " $spx.x "]) {
     assert.equal(chartUnderlying(s), "SPX", s);
-    assert.equal(levelsSourceFor(s), "index_not_wired", s);
+    assert.equal(levelsSourceFor(s), "index_session_set", s);
   }
   assert.equal(levelsSourceFor("SPY"), "spy_snapshot");
   assert.equal(levelsSourceFor("spy"), "spy_snapshot");
   for (const s of ["QQQ", "NVDA", "IWM"]) assert.equal(levelsSourceFor(s), "per_ticker", s);
-  assert.match(INDEX_NOT_WIRED_REASON, /SPY's price scale/);
+  assert.match(INDEX_LEVELS_REASON, /Session set, read from S&P 500 options in index points/);
+  assert.doesNotMatch(INDEX_LEVELS_REASON, /[Ss]witch/, "the reader is not sent to another ticker");
 });
 
 test("levels draw only on their own underlying's candles", () => {
@@ -40,7 +41,7 @@ test("the route and the chart use the policy; no fixed SPX/SPY ratio anywhere in
   const at = routes.indexOf('app.get("/api/gamma-levels"');
   const route = routes.slice(at, routes.indexOf("app.get(", at + 10));
   assert.match(route, /const source = levelsSourceFor\(symbol\);/);
-  assert.match(route, /if \(source === "index_not_wired"\) \{\n\s+return res\.json\(\{ symbol, supported: false, spot: null, levels: null, reason: INDEX_NOT_WIRED_REASON/);
+  assert.match(route, /if \(source === "index_session_set"\) \{\n\s+return res\.json\(\{ symbol, supported: false, spot: null, levels: null, reason: INDEX_LEVELS_REASON/);
   assert.doesNotMatch(route, /symbol === "\^GSPC" \|\| symbol === "SPX"/, "the index no longer takes the SPY branch");
   assert.doesNotMatch(route, /\*\s*10\b|\/\s*10\b/, "no hard-coded 10:1 conversion");
   // The Chart tab's price chart card (HMDI-3 part 2): its reads in chart/chartData.tsx, its drawing in ChartPriceCard.tsx.

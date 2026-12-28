@@ -15,6 +15,7 @@
 // TanStack v5 object form + array query keys + apiRequest.
 
 import LevelSetChip from "@/components/levels/LevelSetChip";
+import { flipNear } from "@shared/flipNear";
 import { asOfToMs } from "@shared/asOfTime";
 import { levelCalcName } from "@shared/levelPlainName";
 import DefineLevel from "@/components/DefineLevel";
@@ -139,7 +140,7 @@ interface TickerOutlookResponse {
       edgeType: OutlookVerdict["edgeType"];
     };
   };
-  pivots: { spot: number; levels: PivotLevel[] } | null;
+  pivots: { spot: number; levels: PivotLevel[]; notRead?: Array<{ family: "monthly" | "quarterly"; reason: string }> } | null;
   warnings: string[];
 }
 
@@ -420,7 +421,7 @@ function OutlookDetail({ ticker }: { ticker: string }) {
                     ariaLabel={`${ticker}: daily candles, then the range by date for the next ${proj.data.sessionsForward} sessions, with lines to ${rangePicture.wide.levels.length} named levels`} />
                 )}
                 {proj.data && rangePicture && !rangePicture.wide.levels.length && (
-                  <p className="text-[12px] text-muted-foreground" data-testid="chart-range-levels" data-state={q.isLoading ? "reading" : q.isError || !q.data?.pivots ? "not_read" : "none"}>{q.isLoading ? "Reading levels." : q.isError || !q.data?.pivots ? "Levels not read." : "No level near the price."}</p>
+                  <p className="text-[12px] text-muted-foreground" data-testid="chart-range-levels" data-state={q.isLoading ? "reading" : q.isError || !q.data?.pivots || (!q.data.pivots.levels.length && !!q.data.pivots.notRead?.length) ? "not_read" : "none"}>{q.isLoading ? "Reading levels." : q.isError || !q.data?.pivots ? "Levels not read." : !q.data.pivots.levels.length && q.data.pivots.notRead?.length ? "Levels not read: daily bars missing." : "No level near the price."}</p>
                 )}
                 {proj.data && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -467,6 +468,9 @@ function OutlookDetail({ ticker }: { ticker: string }) {
                     title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. The two can be different expiries."
                     value={q.data.alpha.positioning.ivSkew25d != null ? `${(q.data.alpha.positioning.ivSkew25d * 100).toFixed(1)} points` : "not read"} />
                 </div>
+                {(q.data.alpha.positioning.regime === "positive" || q.data.alpha.positioning.regime === "negative") && (
+                  <p className="mt-2 text-[12px] tabular-nums text-muted-foreground" data-testid="outlook-flip-near">Hedging {q.data.alpha.positioning.regime === "positive" ? "calms moves" : "adds to moves"} here; {flipNear(q.data.alpha.positioning.spot, q.data.alpha.positioning.gammaFlip)}.</p>
+                )}
                 {v.positioningNote && (
                   <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="outlook-positioning-note">None of these is part of the direction call or of the tone. The hedging side says how large moves tend to be, not which way; puts outnumber calls on an index fund every day.</p>
                 )}
@@ -578,6 +582,9 @@ function OutlookDetail({ ticker }: { ticker: string }) {
 
               {/* Pivot magnet ladder, and the triggers beside it from 1920 px (review of #380: across the whole card a
                   level's figure stood about 1,000 px from its name; the ladder keeps 640 px). */}
+              {(q.data?.pivots?.notRead ?? []).map((x) => (
+                <p key={x.family} className="text-[12px] text-amber-300" data-testid={`pivot-not-read-${x.family}`}>{x.family === "monthly" ? "Monthly" : "Quarterly"} levels not read: {x.reason}.</p>
+              ))}
               <div className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-3 3xl:space-y-0">
               {sortedPivots.length > 0 && (
                 <div className="rounded border border-border/40 bg-muted/10 p-2">

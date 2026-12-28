@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { closeOdds, ONE_ODDS_NOTE } from "../../shared/scenarioRegions";
 import { levelSetSheet } from "../../shared/levelBook";
 import { MODEL_DTE_MAX } from "../../shared/levelScope";
+import { pivotDetails, PIVOT_SCOPE } from "../../shared/pivotFace";
 
 // 2026-12-07: this file used to pin two sets of odds told apart by name ("UPPER range 0%" beside "BULL 30%"), the
 // range that held the price, and a note explaining the two. The paths now end at the prices the headline odds are
@@ -59,4 +60,9 @@ test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range od
     assert.ok(read(f).includes(`testId="${id}"`), `${f}: ${id}`);
   }
   for (const set of ["session", "week", "viewOwn", "viewMonth", "viewQuarter", "columns", "month45"] as const) assert.match(levelSetSheet(set, 1).counts, /^These levels count .+\. A level with the same name under another set counts other expiries, so its number can differ\./, set);
+  // The pivot card's scope line is in its Details (40 words on its face), and only when it has option levels.
+  assert.match(read("models/PivotProjection.tsx"), /pivotDetails\(data\)/);
+  assert.match(PIVOT_SCOPE, /this chart's own options \(S&P 500 options on SPX, SPY's on SPY\), every expiry within 45 days, not the nearest-expiry map/);
+  assert.ok(pivotDetails({ levels: [], patterns: [] }).includes(PIVOT_SCOPE));
+  assert.ok(!pivotDetails({ levels: [], patterns: [], gammaWallsReason: "not read for QQQ" }).includes(PIVOT_SCOPE));
 });
