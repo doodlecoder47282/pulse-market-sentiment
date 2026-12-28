@@ -43,9 +43,9 @@ test("the RSI word follows the number as printed", () => {
 
 test("a laggard's line spells out every measure", () => {
   const s = constituentNote({ role: "laggard", rank: 10, of: 10, rocPct: -1.6, rsi: 31.4, pctFrom20DMA: -3.21, pctFrom52WHigh: -12.44, gapToLeader: 6.63, catchupScore: 62, catchupCandidate: true }, "w4");
-  assert.equal(s, "Catch-up candidate, score 62 of 100. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its 52-week high · 6.6 points behind the leader over the last 4 weeks.");
+  assert.equal(s, "Catch-up candidate. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its 52-week high · 6.6 points behind the leader over the last 4 weeks.");
   const t = constituentNote({ role: "laggard", rank: 9, of: 10, rocPct: 0.2, rsi: 48, pctFrom20DMA: 0.8, pctFrom52WHigh: 0, gapToLeader: 4.8, catchupScore: 8, catchupCandidate: false }, "w13");
-  assert.equal(t, "Laggard, score 8 of 100. RSI 48 (mid-range) · 0.8% over its 20-day average · at its 52-week high · 4.8 points behind the leader over the last 13 weeks.");
+  assert.equal(t, "Laggard. RSI 48 (mid-range) · 0.8% over its 20-day average · at its 52-week high · 4.8 points behind the leader over the last 13 weeks.");
 });
 
 test("no line carries shorthand, a trade instruction, or a claim about who is trading", () => {
