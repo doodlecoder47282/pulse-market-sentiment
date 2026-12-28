@@ -154,6 +154,9 @@ Moving these numbers would change what they measure, so each keeps its number an
 - **Edge Lab, S&P 500.** The two walls are SPY's 45-day levels converted; the turning point is read from S&P 500 options.
   The chip says "SPY 45-day set" and the card says where the turning point comes from. For SPY all three are now the Chart
   banner's own numbers.
+- **Models, the hedging side.** The Game plan's dealer line counts one expiry and names it; the model strip under it counts the
+  view's own set and names that (0DTE and Week: the Signals map's one expiry; Month and 3 Months: every expiry in the view's window).
+  On the same expiry the plan repeats the strip's read; on another set the two can say opposite things and both be right.
 - **Heatseeker, Killbox.** Its own 30-day set. It counts open interest alone, as every tab does (December 28, 2026); the same levels
   with a quarter of the volume added are a named line in its Details.
 - **Trade Desk, gamma fields.** The Models Week view's levels (Week set), or SPY's 45-day read when that view was not read.

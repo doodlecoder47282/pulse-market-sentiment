@@ -55,7 +55,7 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · 10:26 AM ET$/);
   assert.equal(f.sets?.[0]?.set, "week", "the chip beside the tiles names the set");
   assert.equal(f.sets?.[0]?.takenAtMs, p.readAtMs);
-  assert.equal(f.dealer, "Short gamma: moves tend to speed up");
+  assert.equal(f.dealer, "Dec 18, 2026 expiry, short gamma: moves tend faster");
   assert.equal(f.expiry, "Swing below 7,000 · calming above 7,400 · expiry max pain 7,350");
   assert.equal(f.move, "Priced move: 6,939–7,193");
   // The Week view's fixture has no 0DTE read: the hold tile says so once for the three (review of #382).
@@ -102,7 +102,7 @@ test("hold line falls back to the view's pivot; with neither it is said missing;
 test("dealer line: short, long, unknown when not read or not material, with the read time in Details", () => {
   const i = fixtureInputs("weekly", MON_1030);
   i.heat.sign = 1;
-  assert.equal(gamePlanFace(buildGamePlan(i)).dealer, "Long gamma: moves tend to slow");
+  assert.equal(gamePlanFace(buildGamePlan(i)).dealer, "Dec 18, 2026 expiry, long gamma: moves tend slower");
   i.heat.sign = null;
   const p = buildGamePlan(i);
   assert.equal(gamePlanFace(p).dealer, "Dealer gamma unknown");

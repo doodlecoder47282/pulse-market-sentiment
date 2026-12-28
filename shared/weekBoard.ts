@@ -351,7 +351,7 @@ export function buildWeekBoard(given: WeekBoardInputs): WeekBoard {
     if (closedAt(iso)) return { iso, status: "expired", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "this expiry has settled", maxPainWhy: "this expiry has settled", readAtMs: null };
     if (!e) return { iso, status: "ahead", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "not read", maxPainWhy: "not read", readAtMs: null };
     const ok = e.heat.state === "ok";
-    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
+    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: p.dealer.from === "map" && p.dealer.expiry === iso ? p.dealer.sign : ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
   });
 
   // Day by day.

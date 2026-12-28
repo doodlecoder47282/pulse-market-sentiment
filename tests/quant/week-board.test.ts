@@ -682,3 +682,11 @@ test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesd
   assert.ok(faceStrings(f.days.cards[2]).some((t) => /^(Reached [A-Z]|Reached no plan level)/.test(t)), faceStrings(f.days.cards[2]).join(" | "));
   assert.ok(faceStrings(f.days.cards[3]).some((t) => /^Upside/.test(t)));
 });
+
+test("the board's row for the expiry the plan reads from the Signals map says the same side (one set, one side)", () => {
+  const i = inputs(), iso = i.expiries[4].iso;
+  assert.equal(i.expiries[4].heat.sign, -1);
+  const row = (from?: "map") => buildWeekBoard({ ...i, plan: { ...i.plan, dealer: { sign: 1, atMs: i.nowMs, expiry: iso, why: null, ...(from ? { from } : {}) } } }).expiries.rows.find((r) => r.iso === iso)!.sign;
+  assert.equal(row("map"), 1);
+  assert.equal(row(), -1, "Heatseeker's own read stands when the plan's is Heatseeker's too");
+});
