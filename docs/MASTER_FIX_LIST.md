@@ -18,8 +18,8 @@ Of the 50 not finished: **29 need live data, 19 need you, 2 can be built now.**
 
 | Row | Tab | What | Left |
 |---|---|---|---|
-| X7 | Shared | Record beside every read that uses option levels | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Left: the levels by horizon on Chart. |
-| C7 | Chart | Each level type shows its own record | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Left: the levels by horizon on Chart. |
+| X7 | Shared | Record beside every read that uses option levels | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Built on feat/last-records-2, not seen live: the levels by horizon and dark pool levels on Chart (SPY) and the 13-week path. |
+| C7 | Chart | Each level type shows its own record | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Built on feat/last-records-2, not seen live: the levels by horizon and dark pool levels on Chart (SPY) and the 13-week path. |
 
 ## 2. Needs live data
 
