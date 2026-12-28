@@ -39,6 +39,21 @@ export const MAGNET_IS = "A magnet is the strike in today's expiry where the mod
  * the magnet is"). MAGNET_IS in ten words; the whole sentence, the count and the caveat are in the Details and the tap.
  */
 export const MAGNET_SHORT = "Magnet: today's strike where modelled dealer hedging calms moves most.";
+/**
+ * Whether the magnet is worked out the way the desk's other levels are (owner review, December 20, 2026, R-S8: "do we
+ * define it with the correct calculations that we use to get our levels"). It is: the magnet is the map's pin level,
+ * from the same per-strike figures as the ceiling and floor (shared/odteMap.ts), and one of the four levels the second
+ * calculation covers (shared/odteLevelCheck.ts). `check` is that comparison for the read on screen; after the close the
+ * magnet on the card is the saved one, so no comparison of a live read is claimed for it.
+ */
+export function magnetSourceLine(check: { state: "match" | "differs"; contracts: number } | null | undefined, live: boolean): string {
+  const same = "The magnet comes from the same calculation as the ceiling and floor on the Today card, strike by strike.";
+  if (!live) return `${same} While the session is open, a second, separate calculation is compared with it on each read.`;
+  if (!check) return `${same} The second calculation that checks these levels did not run on this read.`;
+  return check.state === "match"
+    ? `${same} A second, separate calculation of this read agrees (${check.contracts.toLocaleString("en-US")} contracts).`
+    : `${same} A second, separate calculation of this read does not agree; the Today card's Details say which level differs.`;
+}
 /** Said on the card wherever a magnet or a band is shown. */
 export const INTO_CLOSE_CAVEAT = "Nobody knows the closing price. The magnet is a tendency in a model and the band is what option prices imply; neither is a forecast.";
 

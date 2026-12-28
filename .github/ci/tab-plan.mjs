@@ -34,7 +34,7 @@ export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tra
 // Take Five is not here: its module also gives the shell's floating button, so a change to it is a full sweep.
 const C = "client/src/components/";
 export const TAB_ROOTS = {
-  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard",
+  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "CharmLineCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
     "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel", "panels/FlowTidePanel"].map((x) => C + x),
   // Outlook's cards are registered panels in its WidgetStack (HMDI-3); Outlook.tsx imports them, so they are in its closure.

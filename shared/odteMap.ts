@@ -50,6 +50,8 @@ export interface ForwardLike {
   wiener?: WienerMap | null;
   /** The levels worked out a second time by separate code (shared/odteLevelCheck.ts); null when that did not run. */
   levelRecheck?: import("./odteLevelCheck").LevelRecheck | null;
+  /** Modelled hedging from time decay, hour by hour to the close (shared/charmByTime.ts); absent on an older server. */
+  charmByTime?: import("./charmByTime").CharmByTime | null;
 }
 
 export type MapLabel = "pin" | "wall above" | "magnet below" | "pocket above" | "pocket below" | "shelf" | "pocket";
@@ -141,6 +143,8 @@ export interface OdteMap {
    * bands (the check uses the default ones).
    */
   levelCheck: import("./odteLevelCheck").LevelCheck | null;
+  /** Modelled hedging from time decay by hour; null when the map is not priced or the session has no hour left. */
+  charmByTime?: import("./charmByTime").CharmByTime | null;
 }
 
 export type WienerSnapshot = Pick<WienerMap, "state" | "spot" | "sigmaToClose" | "minutesLeft" | "levels">;
@@ -365,6 +369,7 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
     levelCheck: gexOk && f.levelRecheck && opts.bandPct == null && opts.minShare == null
       ? safeLevelCheck({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip, spot }, f.levelRecheck)
       : null,
+    charmByTime: gexOk ? f.charmByTime ?? null : null,
   };
 }
 

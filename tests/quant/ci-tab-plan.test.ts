@@ -438,12 +438,34 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // The ticker box is a Chart card now: a change to it runs the Chart tab's checks, and Signals no longer requires it.
   assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
-  // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with its bound, and
-  // the span moves by its change alone. The list is empty since #388 merged: every part is held to 0.5 px.
-  assert.ok(scan.includes("\nconst W8_REWORDED = {};\n"), "no part is let off");
+  // Part W8 against the base build: the reworded parts are listed in the scan (not marked in the product), each bounded,
+  // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
+  const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
+  assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
+  // Every entry has a floor and a ceiling at each width it names, no wider than one text line either way of the measured
+  // change; no open-ended "shorter only".
+  for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) {
+    const by = [...l.matchAll(/(390|1024|1920): \[(-?\d+), (-?\d+)\]/g)].map((m) => [Number(m[2]), Number(m[3])]);
+    assert.ok(by.length >= 1, l);
+    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= 42, l);
+  }
+  assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:|regime:/);
+  // The function itself, on boxes: with sections closed the list does nothing; open, a change outside its bounds fails.
+  const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
+  const cmp = new Function("console", `${fn}\nreturn w8Compare;`)({ log() {} });
+  const box = (top: number, height: number) => ({ top, left: 0, width: 366, height });
+  const at = (map: number, odte: number) => ({ close: box(0, 44), map: box(60, map), odte: box(100, odte), research: box(76 + map, 900) });
+  const A = [["close"], ["map"], ["odte"], ["research"]], base = at(2427.52, 1160.27);
+  const diffs = (d: number, o: object, research = -229) => { const h = at(2427.52 + d, 1160.27 + d); h.research.height += research; return cmp(A, h, base, 390, o).diffs; };
+  assert.deepEqual(diffs(-54, { open: true }), [], "the measured change passes");
+  assert.ok(diffs(-54, {}, 0).length >= 2, "sections closed: every part is held to 0.5 px");
+  assert.ok(diffs(-1100, { open: true }).some((x: string) => /^odte: .*from -74 to -34 px/.test(x)), "a collapsed card fails");
+  assert.ok(diffs(5, { open: true }).length > 0, "a taller card fails");
+  assert.ok(diffs(-54, { open: true }, -400).some((x: string) => /^research/.test(x)));
+  assert.ok(scan.includes("w8Compare(W8_ANCHORS, now.boxes, before.boxes, width) :"), "the tab as it opens gets no list");
+  assert.ok(scan.includes('if (!by) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   // Cards that print figures from the sample's prices get one server's replies on both builds, never a looser bound.
   assert.ok(scan.includes('const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);') && scan.includes("W8_SHARED.has(new URL(u).pathname)"));
-  assert.ok(scan.includes('if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
   assert.doesNotMatch(scan, /data-face-rev/);
   for (const f of ["TradeDesk", "DeskProtocols", "IntoCloseCard"]) assert.doesNotMatch(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /data-face-rev/, `${f}: the product carries no scan switch`);
