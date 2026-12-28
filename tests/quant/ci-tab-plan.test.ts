@@ -442,12 +442,12 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   // and the span moves by their changes alone. The list holds one branch's own changes and is emptied in the next.
   const list = scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("};", scan.indexOf("const W8_REWORDED = {")));
   assert.deepEqual([...list.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]), ["odte", "map", "sizer", "research", "playbook", "squeeze", "charts"], "these parts and no other");
-  // Every entry has a floor and a ceiling at each width it names, no wider than one text line either way of the measured
-  // change; no open-ended "shorter only".
+  // Every entry has a floor and a ceiling at each width it names, about 5 px either way of the change CI measured, and
+  // one text line for the playbook's row; no open-ended "shorter only".
   for (const l of list.split("\n").filter((x) => /^  \w+: \{/.test(x))) {
     const by = [...l.matchAll(/(390|1024|1920): \[(-?\d+), (-?\d+)\]/g)].map((m) => [Number(m[2]), Number(m[3])]);
     assert.ok(by.length >= 1, l);
-    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= 42, l);
+    for (const [lo, hi] of by) assert.ok(lo < hi && hi - lo <= (/^  (playbook|squeeze|charts)/.test(l) ? 40 : 10), l);
   }
   assert.doesNotMatch(list, /shorter: true|grow:|shrink:|cap:|close:|protocols:|rules:|regime:/);
   // The function itself, on boxes: with sections closed the list does nothing; open, a change outside its bounds fails.
@@ -459,9 +459,25 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   const diffs = (d: number, o: object, research = -229) => { const h = at(2427.52 + d, 1160.27 + d); h.research.height += research; return cmp(A, h, base, 390, o).diffs; };
   assert.deepEqual(diffs(-54, { open: true }), [], "the measured change passes");
   assert.ok(diffs(-54, {}, 0).length >= 2, "sections closed: every part is held to 0.5 px");
-  assert.ok(diffs(-1100, { open: true }).some((x: string) => /^odte: .*from -74 to -34 px/.test(x)), "a collapsed card fails");
+  assert.ok(diffs(-1100, { open: true }).some((x: string) => /^odte: .*from -59 to -49 px/.test(x)), "a collapsed card fails");
   assert.ok(diffs(5, { open: true }).length > 0, "a taller card fails");
   assert.ok(diffs(-54, { open: true }, -400).some((x: string) => /^research/.test(x)));
+  // Two cards side by side at 1920 px (CI's own heights, run 52244626567): the taller one shrinks under its neighbour, and
+  // the section stops at the neighbour. The sizer beside the edge loop is the same case in the last section.
+  const wide = (o: { odte: number; map: number; sizer: number; research: number; push?: number; gap?: number }) => {
+    const b = (top: number, left: number, width: number, height: number) => ({ top, left, width, height });
+    const below = 100 + o.map + 16 + (o.gap ?? 0);
+    return { close: b(0, 42, 1835, 26), map: b(100, 42, 1835, o.map), odte: b(150, 50, 896.75, o.odte), levels: b(150 + (o.push ?? 0), 963, 896.75, 823.75), research: b(below, 42, 1835, o.research), edge: b(below + 800, 50, 896.75, 415.5), sizer: b(below + 800, 963, 896.75, o.sizer) };
+  };
+  const W = [["close"], ["map"], ["odte"], ["levels"], ["research"], ["edge"], ["sizer"]];
+  const was = wide({ odte: 914, map: 989, sizer: 435.75, research: 1263.88 }), now = { odte: 821.63, map: 898.75, sizer: 328, research: 1243.63 };
+  const at1920 = (o: object, open = true) => cmp(W, wide({ ...now, ...o }), was, 1920, { open });
+  assert.deepEqual(at1920({}).diffs, [], "CI's own figures pass"); assert.equal(at1920({}).span, 0);
+  assert.ok(at1920({ gap: 1 }).diffs.some((x: string) => /^research: gap to the section before/.test(x)), "a gap that moved fails");
+  assert.ok(at1920({ push: 1 }).diffs.some((x: string) => /^levels: /.test(x)), "a neighbour that moved fails");
+  assert.ok(at1920({ map: 903 }).diffs.some((x: string) => /^map: space under its lowest card/.test(x)), "inside its bounds, but not following its cards, fails");
+  assert.ok(at1920({ research: 1245 }).diffs.some((x: string) => /^research: space under/.test(x)), "the last section too");
+  assert.ok(at1920({}, false).diffs.length > 0, "no list, no room");
   assert.ok(scan.includes("w8Compare(W8_ANCHORS, now.boxes, before.boxes, width) :"), "the tab as it opens gets no list");
   assert.ok(scan.includes('if (!by) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
   // Cards that print figures from the sample's prices get one server's replies on both builds, never a looser bound.

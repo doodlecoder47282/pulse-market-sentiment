@@ -137,7 +137,7 @@ test("T1: the squeeze lines say what was read; a hedging claim is the model's an
 
 test("R-X3, News: an event's note says what the release is, never how the market moves; notes and sources are a tap away", () => {
   const n = (kind: string, title: string) => eventNote({ kind, title });
-  const all: Array<[string, string]> = [["ECON", "CPI m/m"], ["ECON", "Core PPI"], ["ECON", "Core PCE Price Index"], ["ECON", "Nonfarm Payrolls"], ["ECON", "Unemployment Rate"], ["ECON", "Initial Jobless Claims"], ["ECON", "JOLTS Job Openings"], ["ECON", "ISM Manufacturing PMI"], ["ECON", "Retail Sales"], ["ECON", "GDP (advance)"], ["ECON", "Atlanta Fed GDPNow"], ["ECON", "Housing Starts"], ["ECON", "Michigan Consumer Sentiment"], ["ECON", "Philly Fed Manufacturing Index"], ["ECON", "Durable Goods Orders"], ["FED", "FOMC Rate Decision"], ["FED", "FOMC Minutes"], ["FED", "Powell speaks"], ["TREASURY", "10-Year Note Auction"], ["TREASURY", "13-Week Bill Auction"], ["OPEX", "Monthly Options Expiration (OPEX)"], ["VIX_EXP", "VIX Monthly Expiration (SOQ Print)"], ["WITCH", "Triple Witching"]];
+  const all: Array<[string, string]> = [["ECON", "CPI m/m"], ["ECON", "Core PPI (MoM)"], ["ECON", "Core PCE Price Index"], ["ECON", "Nonfarm Payrolls"], ["ECON", "Unemployment Rate"], ["ECON", "Initial Jobless Claims"], ["ECON", "JOLTS Job Openings"], ["ECON", "ISM Manufacturing PMI"], ["ECON", "Retail Sales"], ["ECON", "GDP (QoQ)"], ["ECON", "Atlanta Fed GDPNow"], ["ECON", "Housing Starts"], ["ECON", "Michigan Consumer Sentiment"], ["ECON", "Philly Fed Manufacturing Index"], ["ECON", "Durable Goods Orders"], ["FED", "FOMC Rate Decision"], ["FED", "FOMC Minutes"], ["FED", "Powell speaks"], ["TREASURY", "10-Year Note Auction"], ["TREASURY", "13-Week Bill Auction"], ["OPEX", "Monthly Options Expiration (OPEX)"], ["VIX_EXP", "VIX Monthly Expiration (SOQ Print)"], ["WITCH", "Triple Witching"]];
   for (const [k, t] of all) {
     const s = n(k, t); assert.ok(s, t);
     assert.doesNotMatch(s!, HOUSE, t); assert.ok(wordCount(s!) <= CARD_WORD_BUDGET, `${t}: ${wordCount(s!)}`);
@@ -146,9 +146,28 @@ test("R-X3, News: an event's note says what the release is, never how the market
   assert.match(n("ECON", "Atlanta Fed GDPNow")!, /not the official GDP/); assert.match(n("ECON", "Philly Fed Manufacturing Index")!, /not a national figure/);
   assert.match(n("TREASURY", "13-Week Bill Auction")!, /within a year/); assert.match(n("TREASURY", "10-Year Note Auction")!, /longer Treasury debt/);
   assert.equal(n("EARNINGS", "NVDA earnings"), null); assert.equal(n("ECON", "Something else"), null);
+  // Real titles that a loose match used to describe wrongly.
+  const says: Array<[string, RegExp]> = [
+    ["ADP Nonfarm Employment Change", /private company's estimate.*not the government's/], ["Nonfarm Productivity (QoQ)", /for each hour worked/], ["Productivity and Costs, Third Quarter 2026", /for each hour worked/], ["Unit Labor Costs (QoQ)", /each unit/],
+    ["GDP Price Index (QoQ)", /prices.*not a growth figure/], ["Dallas Fed PCE", /inflation measure the Dallas Fed/], ["NAHB Housing Market Index", /survey of home builders/], ["Continuing Jobless Claims", /still receiving/], ["Initial Jobless Claims", /first time/],
+    ["Employment Situation", /monthly jobs report/], ["Employment Situation for December 2026", /monthly jobs report/], ["Dec Jobs Report (NFP)", /monthly jobs report/], ["Nonfarm Payrolls", /paid jobs/], ["Average Hourly Earnings (MoM)", /pay per hour/],
+    ["Gross Domestic Product, 3rd Quarter 2026", /everything the economy produced/], ["Gross Domestic Product (Advance Estimate), 3rd Quarter 2026", /everything the economy produced/], ["GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 4th Quarter 2026", /everything the economy produced/],
+    ["Personal Income and Outlays, November 2026", /income and spending/], ["Personal Spending (MoM)", /spent/], ["Core PCE Price Index (MoM)", /PCE price index/], ["CPI Release (CPI)", /Consumer Price Index/], ["Producer Price Index for December 2026", /producers/],
+    ["U.S. Import and Export Price Indexes for December 2026", /brought into the country/], ["Job Openings and Labor Turnover Survey for November 2026", /Job openings/], ["U.S. International Trade in Goods and Services, November 2026", /sent abroad/],
+    ["NY Empire State Manufacturing Index", /own part of the country/], ["Philadelphia Fed Manufacturing Index", /own part of the country/], ["Michigan 1-Year Inflation Expectations", /households expect/], ["NY Fed 1-Year Consumer Inflation Expectations", /households expect/],
+    ["Fed Interest Rate Decision", /2:00 PM ET/], ["FOMC Meeting Minutes", /written account/], ["3-Month Bill Auction", /within a year/], ["Existing Home Sales", /sale closes/], ["New Home Sales", /contract is signed/],
+  ];
+  for (const [t, re] of says) { const s = n("ECON", t); assert.match(s ?? "none", re, t); assert.doesNotMatch(s!, HOUSE, t); assert.ok(wordCount(s!) <= CARD_WORD_BUDGET, t); }
+  // Not sure, so nothing is said.
+  for (const t of ["GDP by State", "Gross Domestic Product by State and Personal Income by State, 3rd Quarter 2026", "Personal Income by State", "Gross Domestic Product for Guam, 2025", "State Employment and Unemployment for November 2026", "New York Fed PCE Nowcast", "Cleveland CPI (MoM)", "St. Louis Fed CPI", "Chicago Fed National Activity", "ISM Manufacturing Prices", "ISM Manufacturing Employment", "Philly Fed Employment", "Private Nonfarm Payrolls", "U6 Unemployment Rate", "FOMC Economic Projections", "MBA Mortgage Applications (WoW)", "Business Inventories (MoM)", "Baker Hughes Oil Rig Count"]) assert.equal(n("ECON", t), null, t);
+  const frn = n("TREASURY", "2-Year FRN Auction (reopening) · $28B")!, tips = n("TREASURY", "10-Year TIPS Auction · $19B")!;
+  assert.match(frn, /13-week bill rate.*discount margin/); assert.doesNotMatch(frn, /its yield/); assert.match(tips, /consumer prices/);
+  for (const s of [frn, tips, n("TREASURY", "42-Day CMB Auction · $60B")!, n("TREASURY", "10-Year Note Auction · $39B")!]) { assert.doesNotMatch(s, HOUSE); assert.ok(wordCount(s) <= CARD_WORD_BUDGET, `${wordCount(s)} ${s}`); }
+  assert.match(n("TREASURY", "10-Year Note Auction · $39B")!, /indirect bidders/);
   const ui = read("client/src/components/NewsPanel.tsx");
   assert.doesNotMatch(ui, /Market Impact|rate-limited|analyzing the tape/);
   for (const id of ["news-alpha", "news-filings", "news-earnings"]) assert.ok(ui.includes(`<CardDetails id="${id}"`), id);
+  assert.match(ui, /if \(isError \|\| !data \|\| [^\n]*!data\.source\)\) \{\s*return <span[^>]*>not read<\/span>/, "a failed implied-move read says so");
   // The note's tap is beside the link, not inside it.
   assert.match(ui, /<\/a>\s*\{\/\*[^\n]*\*\/\}\s*\{bio && \(\s*<details/);
 });
