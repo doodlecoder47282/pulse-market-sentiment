@@ -7,7 +7,7 @@ import type { Express } from "express";
 import { expiryFromChain, horizonFromChain, notRead, pickableExpiries } from "./levelHorizonMath";
 import { pickedExpirySet } from "../shared/levelBook";
 export { horizonFromChain };
-import { getOptionChain, getOptionChainLadder, schwabRequestContext } from "./schwab";
+import { getOptionChain, getOptionChainLadder, heldSpyChain, schwabRequestContext } from "./schwab";
 import { tickerSpelling } from "../shared/tickerFlow";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse, type PickedExpiryResponse } from "../shared/levelHorizons";
 
@@ -71,6 +71,19 @@ export async function pickedExpiry(raw: string, expiry: string, nowMs: number = 
   const w = await wideRead(t, wire, nowMs);
   if (w.year.state !== "ok" && !w.byExpiry.size) return answer(notRead("expiry", w.year.reason ?? "the wider Schwab read was not available"), null, null);
   return answer(w.byExpiry.get(expiry) ?? notRead("expiry", "Schwab lists no options for that date with time left"), w.spot, w.readAtMs, w.state);
+}
+
+/**
+ * One of SPY's horizons for the morning record, from what is already held: same day and 1 week from the chain the Chart
+ * banner was just counted from, 1 year from the wider read when somebody picked it. Never asks Schwab.
+ */
+export function heldHorizon(key: "day" | "week" | "year", nowMs: number = Date.now()): { levels: HorizonLevels; spot: number | null; readAtMs: number | null; readState?: "stale" | "last_session" } {
+  if (key === "year") {
+    const w = yearHeld.get("SPY");
+    return w ? { levels: w.year, spot: w.spot, readAtMs: w.readAtMs, readState: w.state } : { levels: notRead("year", "the 1 year set was not read this morning"), spot: null, readAtMs: null };
+  }
+  const chain = heldSpyChain();
+  return chain ? { levels: horizonFromChain(chain, key, nowMs), spot: Number(chain.underlying?.last) || null, readAtMs: chainTime(chain), readState: chainState(chain) } : { levels: notRead(key, "no SPY option chain is held"), spot: null, readAtMs: null };
 }
 
 export function registerLevelHorizonRoutes(app: Express): void {

@@ -141,6 +141,11 @@ export function offExchangeFor(symbol: string, nowMs: number = Date.now()): OffE
   }
 }
 
+/** When a day's file was read here, or null. */
+export function finraFileReadMs(day: string): number | null {
+  try { return (sqlite.prepare(`SELECT read_ms FROM finra_files WHERE day = ? AND status = 'ok'`).get(day) as { read_ms: number } | undefined)?.read_ms ?? null; } catch { return null; }
+}
+
 // ── Weekly (keyed) ──────────────────────────────────────────────────────────────────────────────────────────────
 
 let token: { value: string; until: number } | null = null;

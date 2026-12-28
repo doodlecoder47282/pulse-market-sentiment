@@ -26,6 +26,7 @@ import { levelCalcName, levelCalcTag, levelCalcWord } from "@shared/levelPlainNa
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
 import { EXPIRY_PAIN_NOTE } from "@shared/chartBannerWords";
+import { useWeeksRecord } from "@/components/useMorningRecord";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
@@ -1565,6 +1566,7 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
 
 // ─── 13-Week Trajectory Panel (quarterly only) ──────────────────────────────
 function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbol: string }) {
+  const record = useWeeksRecord(symbol);
   const isSpx = symbol === "^GSPC";
   const fmtPrice = (n: number | null | undefined): string => {
     if (n == null || !isFinite(n)) return "\u2014";
@@ -1800,6 +1802,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             vix: traj.inputs.vix ?? null, vix9d: traj.inputs.vix9d ?? null, vix3m: traj.inputs.vix3m ?? null, skew: traj.inputs.skew ?? null,
             tilts: { score: traj.drivers.compositeTilt, hedging: traj.drivers.gexTilt, vixTerm: traj.drivers.vixTermTilt, skew: traj.drivers.skewTilt ?? null, total: traj.drivers.totalDriftPerWeek },
           }).map((l) => <li key={l}>{l}</li>)}
+          {record.map((l) => <li key={l} data-testid="weekly-trajectory-record">{l}</li>)}
         </ul>
         {/* The server's own method statement (server/quarterlyTrajectory.ts), for a specialist. */}
         <details data-testid="quarterly-methodology"><summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]">The method in a specialist's words</summary><p className="font-mono text-[11px]">{traj.methodology ?? "Method not stated by the server."}</p></details>

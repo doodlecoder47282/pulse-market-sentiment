@@ -13,7 +13,9 @@
 //   - a level by Outlook's rule (gradeLevel there) carried to the view's end date, and only once that date has settled.
 //     A level reached early is not graded early: the reached ones would otherwise be counted before the others.
 //   - a date the bars have passed without holding is "not graded", never a miss.
-import { etClock, etDate, isRegularSessionOpen, nextTradingDay } from "./exchangeCalendar";
+import { etClock, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
+import { setLine, type RangeRow } from "./weeklyRecord";
 import { SAVE_FROM_MIN, whyText, type DayBar } from "./outlookWindowRecord";
 import type { PathMark, PricedPath } from "./pricedPaths";
 import { looksLikeSplit } from "./projectionRecord";
@@ -49,10 +51,12 @@ export const VIEW_SET: Record<ModelsView, string> = { daily: "Today levels", wee
  */
 export const levelRecordSet = (view: ModelsView, chain: string | null | undefined): string => (!readsShared(view) && chain === "$SPX" ? `${VIEW_SET[view]}, S&P 500 options` : VIEW_SET[view]);
 export interface LevelToSave { view: ModelsView; endDay: string; kind: string; own: boolean; price: number; side: "above" | "below" | "at"; spot: number; /** The chain the view counted ("$SPX", "SPY"); null when the build did not say. */ chain: string | null }
+/** The 13-week path as /api/models carries it (server/quarterlyTrajectory.ts): `cone` is the option chain its width was read from. */
+export interface WeeksJson { spot?: number; sigmaSource?: string; cone?: { asOfMs: number | null; stale: boolean; lastSession: boolean } | null; weeks?: Array<{ weekIndex: number; weekEndDate: string; bull: number; bear: number }> }
 /** The part of /api/models the save reads. */
 export interface ModelsJson {
   session?: string; stale?: boolean;
-  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; chainSymbol?: string; levelSource?: { own: readonly string[]; shared?: readonly string[] } | null; levels?: Array<{ kind: string; price: number }> } | null>>;
+  horizons?: Partial<Record<ModelsView, { spot?: number; targetIso?: string; chainAsOfMs?: number; chainStale?: boolean; chainLastSession?: boolean; chainSymbol?: string; levelSource?: { own: readonly string[]; shared?: readonly string[] } | null; levels?: Array<{ kind: string; price: number }>; weeklyTrajectory?: WeeksJson | null } | null>>;
 }
 const OWN: Record<string, string> = { callWall: "ceiling", putWall: "floor" };
 /** The views that read their ceiling and floor from the Signals map (shared/modelLevelWords.ts). Month and 3 Months never do. */
@@ -74,6 +78,38 @@ export function levelsToSave(m: ModelsJson | null | undefined, nowMs: number): L
     }
   }
   return out;
+}
+
+export const WEEKS_SET = "13-week path";
+export const WEEKS_COUNT = 13;
+export interface WeeksToSave { spot: number; chainMs: number; weeks: Array<{ /** The week's last session: the close the range is about. */ endDay: string; lower: number; upper: number }> }
+/**
+ * The 13 dated ranges to save from the Models build already made, or why not. Only a path whose width came from an option
+ * chain read this session, in the save window, whole, and with every date still ahead.
+ */
+export function weeksToSave(m: ModelsJson | null | undefined, nowMs: number): { ok: true; save: WeeksToSave } | { ok: false; why: string } {
+  const no = (why: string) => ({ ok: false as const, why });
+  if (!saveWindowOpen(nowMs)) return no("outside the save time");
+  if (!m || m.stale || m.session !== "live") return no("no current Models build is held");
+  const t = m.horizons?.quarterly?.weeklyTrajectory;
+  if (!t) return no("the build holds no path");
+  if (t.sigmaSource !== "spx_atm_iv_term") return no("its width is not from option prices");
+  if (!t.cone || t.cone.stale || t.cone.lastSession || !fresh(t.cone.asOfMs, nowMs)) return no("its option chain is not this morning's");
+  if (!pos(t.spot)) return no("no price came with it");
+  const today = etDate(nowMs);
+  const weeks = (t.weeks ?? []).map((w) => ({ endDay: isTradingDay(w.weekEndDate) ? w.weekEndDate : prevTradingDay(w.weekEndDate), lower: w.bear, upper: w.bull }));
+  const good = weeks.length === WEEKS_COUNT && new Set(weeks.map((w) => w.endDay)).size === WEEKS_COUNT && weeks.every((w) => w.endDay > today && pos(w.lower) && pos(w.upper) && w.lower < w.upper);
+  return good ? { ok: true, save: { spot: t.spot, chainMs: t.cone.asOfMs as number, weeks } } : no("its 13 dated ranges are not whole");
+}
+export const WEEKS_RULE =
+  "The rule: all 13 ranges, lower line to upper line, are saved once a week, from the first Models build held between 9:35 AM and noon ET whose width came from that session's option prices, and never changed. Each is graded once, on the settled S&P 500 close of its own last session: inside, edges included, or outside. The lines are set to hold about two closes in three. Each week's save covers mostly the same dates as the one before, so the ranges are not independent; the number of separate end dates is given.";
+/** The count behind the path's Details. `rows` are the path's own; `chainMs`: when the newest save's option chain was read. */
+export function weeksRecordLine(rows: readonly RangeRow[], since: string | null, latest: { savedMs: number; chainMs: number } | null, time: (ms: number) => string): string {
+  if (!since) return "Record of this path: not read, because its start date is not stored.";
+  if (!rows.length) return `Record of this path: none yet. A week is saved from ${fullDate(since)}.`;
+  const weeks = new Set(rows.map((r) => r.savedDay)).size, ends = new Set(rows.filter((r) => r.outcome === "inside" || r.outcome === "outside").map((r) => r.forDay)).size;
+  const line = setLine(rows);
+  return `Record of this path, ${weeks} ${weeks === 1 ? "weekly save" : "weekly saves"} since ${fullDate(since)}: ${line}${line.includes("separate end") ? "" : ` Separate end dates graded: ${ends}.`}${latest ? ` Latest save: ${fullDate(etDate(latest.savedMs))}, ${time(latest.savedMs)}, from an option chain of ${time(latest.chainMs)}.` : ""}`;
 }
 
 const NO_BAR = "the daily bars hold no price for a session it needs";

@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import CardDetails from "@/components/CardDetails";
+import { useMorningRecord } from "@/components/useMorningRecord";
 import { readAtChip } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
 import { etTimeLabel } from "@shared/etTime";
@@ -277,7 +278,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   // The row menus' "show only this contract", one per table.
   const isoAlerts = useIsolate(symbol), isoWhales = useIsolate(symbol);
   // Big orders on every expiry for the chart ticker (shared/bigOrders.ts): the server's scan, not the whale rule.
-  const big = useBigOrders(symbol);
+  const big = useBigOrders(symbol), darkRecord = useMorningRecord("dark", symbol);
   if (!r) {
     return (
       <Card className="p-3" data-card="chart-flow-alerts" data-testid="active-flow" data-state="loading">
@@ -474,7 +475,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           <CardDetails
             id="chart-flow-darkpool"
             className="[&>button]:min-h-[44px]"
-            lines={lines.dark}
+            lines={[...lines.dark, ...darkRecord]}
             ai={{
               title: `Active flow · ${DARK_AI_TITLE} · ${r.symbol}`, order: 43,
               read: darkRead && d.levels.length ? d.levels.map((l) => `${price2(l.price)} (${compactUsd(l.dollars)})`).join(", ") : darkStateText(r),

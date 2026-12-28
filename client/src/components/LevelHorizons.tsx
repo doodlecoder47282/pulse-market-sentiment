@@ -12,6 +12,7 @@ import { fullDate } from "@shared/fullDate";
 import { wordCount } from "@shared/aiContext";
 import { levelSetChip } from "@shared/levelBook";
 import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
+import { useHorizonRecord } from "@/components/useMorningRecord";
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { horizonBasis, levelsBlockText, thinNote, tileDistance, LEVELS_BASIS, LEVELS_NOT_READ, THIN_CHIP, TILE_CALCS, HORIZON_DTE, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES, LATER_EXPIRIES, PICK_EXPIRY, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse, type PickedExpiryResponse } from "@shared/levelHorizons";
 
@@ -22,6 +23,7 @@ const LATER = "later";
 export interface ShownLevels { /** The words this block shows with its Details closed: they count in the card's budget. */ words: number; spot: number | null; above: number | null; turn: number | null; below: number | null }
 
 export default function LevelHorizons({ ticker, onShown }: { ticker: string; onShown?: (l: ShownLevels) => void }) {
+  const record = useHorizonRecord(ticker);
   const [key, setKey] = useState<HorizonKey | "expiry">("month");
   const [expiry, setExpiry] = useState<string | null>(null);
   const [later, setLater] = useState(false);
@@ -119,6 +121,7 @@ export default function LevelHorizons({ ticker, onShown }: { ticker: string; onS
           {d?.readAtMs ? <p>Option chain read {etDayTimeLabel(d.readAtMs)}{d.spot ? `, with the price at ${px(d.spot)}` : ""}. Distances are from that price.</p> : null}
           {d?.horizons.filter((x) => x.key !== "expiry").map((x) => <p key={x.key}>{HORIZON_LABEL[x.key as HorizonKey]}: {x.state === "ok" ? `${levelCalcWord("call-side-above")} ${x.ceiling != null ? px(x.ceiling) : "none found"}, ${levelCalcWord("net-zero")} ${x.turningPoint != null ? px(x.turningPoint) : "none found"}, ${levelCalcWord("put-side-below")} ${x.floor != null ? px(x.floor) : "none found"}. ` : ""}{horizonBasis(x)}</p>)}
           {!year && <p>1 year and later dates: not read until picked.</p>}
+          {record.map((l) => <p key={l} data-testid="level-horizons-record">{l}</p>)}
           {HORIZON_NOTES.map((n) => <p key={n}>{n}</p>)}
         </div>
       </details>

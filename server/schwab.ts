@@ -331,6 +331,28 @@ const payloadFingerprint = (bytes: Uint8Array) => createHash("sha256").update(by
 function fingerprintPayload(data: any): string | undefined {
   try { return payloadFingerprint(serialize(data)); } catch { return undefined; }
 }
+/** SPY's last plain 45-day chain reply, for the morning record (server/morningReads.ts): the copy the Chart banner was just counted from. */
+let _heldSpyChain: OptionChainOk | null = null;
+export const heldSpyChain = (): OptionChainOk | null => _heldSpyChain;
+/**
+ * A symbol's daily bars from the replies already in the cache, the newest that reaches back to `fromMs`, with the time it
+ * was fetched. Asks Schwab for nothing; null when none is held.
+ */
+export function heldDailyBars(symbol: string, fromMs: number): { candles: any[]; fetchedAtMs: number } | null {
+  if (isDemoEdition()) return null;
+  restoreDailyCacheOnce();
+  const wire = _normalizeIndexSymbol(symbol);
+  let best: { candles: any[]; fetchedAtMs: number } | null = null;
+  for (const [key, e] of _cache) {
+    if (e.kind !== "daily_bars" || !key.startsWith("marketdata/v1/pricehistory|")) continue;
+    const p = new URLSearchParams(key.slice(key.indexOf("|") + 1).replace(/\+/g, "%2B"));
+    if (p.get("symbol") !== wire || p.get("frequencyType") !== "daily" || p.get("frequency") !== "1") continue;
+    const candles = Array.isArray(e.data?.candles) ? e.data.candles : [];
+    if (!candles.length || !(Number(candles[0]?.datetime) <= fromMs) || (best && best.fetchedAtMs >= e.fetchedAt)) continue;
+    best = { candles, fetchedAtMs: e.fetchedAt };
+  }
+  return best;
+}
 type SchwabFetchOpts = { skipCache?: boolean; onAcquisition?: (metadata: EvidenceAcquisition) => void;
   priority?: "interactive"; onBudgetBlocked?: () => void;
   /** Serve a cached copy only when it was fetched no longer ago than this (still within the kind's TTL). */
@@ -1348,7 +1370,7 @@ export async function getOptionChain(
     // Age from Schwab's underlying quote time; receive time only as fallback.
     const quoteTimeMs = num(u.quoteTime);
     const ao = chainAsOf(quoteTimeMs, f.asOfMs);
-    return {
+    const out: OptionChainOk = {
       underlying: {
         symbol: wireSymbol,
         last,
@@ -1376,6 +1398,8 @@ export async function getOptionChain(
       strikeCoverage: coverage,
       oiState,
     };
+    if (wireSymbol === "SPY" && dte === 45 && !opts) _heldSpyChain = out;
+    return out;
   } catch (e: any) {
     console.warn("[schwab] getOptionChain error:", e?.message);
     return { error: "schwab_unavailable", source: null, reason: `Schwab chain error: ${e?.message ?? "unknown"}` };

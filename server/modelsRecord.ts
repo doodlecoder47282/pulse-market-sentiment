@@ -4,14 +4,15 @@
 // store for. The database is passed in, so the same code runs on an in-memory one in the tests, and it imports no server
 // module. It asks for nothing itself: the paths come from the answer the tab was just given, the levels from the model
 // build already made. A day nobody opens the tab in the morning has no row, and none is made up for it.
-import { etDate } from "../shared/exchangeCalendar";
-import { settledBars, type DayBar } from "../shared/outlookWindowRecord";
+import { etClock, etDate, isTradingDay, nextTradingDay, sessionCloseMs } from "../shared/exchangeCalendar";
+import { etTimeLabel } from "../shared/etTime";
+import { settledBars, weekOf, type DayBar } from "../shared/outlookWindowRecord";
 import { modelLevelTagFor } from "../shared/modelLevelWords";
 import { levelLabel } from "../shared/levelPlainName";
 import { fullDate } from "../shared/fullDate";
 import { MARK_NAME, type PricedPath } from "../shared/pricedPaths";
-import { PATH_BARS, levelRecordSet, gradeLevelTo, gradePath, levelsToSave, pathToSave, readsShared, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
-import type { LevelOutcome, RangeOutcome, RecordRow } from "../shared/weeklyRecord";
+import { PATH_BARS, SAVE_UNTIL_MIN, WEEKS_SET, saveWindowOpen, weeksRecordLine, weeksToSave, levelRecordSet, gradeLevelTo, gradePath, levelsToSave, pathToSave, readsShared, type ModelsJson, type ModelsView } from "../shared/modelsRecord";
+import type { LevelOutcome, RangeOutcome, RangeRow, RecordRow } from "../shared/weeklyRecord";
 import type { TrialSession } from "./forecastTrial";
 
 /** What both better-sqlite3 and node:sqlite have. */
@@ -40,7 +41,18 @@ const DDL = `
     outcome TEXT, reached_day TEXT, maybe INTEGER NOT NULL DEFAULT 0, why TEXT,
     PRIMARY KEY (view, end_day, kind, price)
   );
+  CREATE TABLE IF NOT EXISTS models_weeks_record (
+    week TEXT NOT NULL,            -- the Monday of the week it was saved in: one save a week
+    for_day TEXT NOT NULL,         -- the session whose close the range is about
+    day TEXT NOT NULL, saved_ms INTEGER NOT NULL,
+    chain_ms INTEGER NOT NULL,     -- when the option chain behind the width was read
+    spot REAL NOT NULL, lower REAL NOT NULL, upper REAL NOT NULL,
+    close REAL, outcome TEXT, why TEXT,
+    PRIMARY KEY (week, for_day)
+  );
+  CREATE TABLE IF NOT EXISTS models_weeks_start (id INTEGER PRIMARY KEY CHECK (id = 1), since TEXT NOT NULL);
 `;
+interface WeeksDb { week: string; for_day: string; day: string; saved_ms: number; chain_ms: number; spot: number; lower: number; upper: number; close: number | null; outcome: string | null; why: string | null }
 
 interface PathDb { day: string; symbol: string; for_day: string; saved_ms: number; quoted_ms: number; spot: number; lower: number; base: number; upper: number; close: number | null; outcome: string | null; why: string | null }
 interface LevelDb { view: ModelsView; end_day: string; kind: string; price: number; own: number; side: "above" | "below" | "at"; day: string; saved_ms: number; spot: number; outcome: string | null; reached_day: string | null; maybe: number; why: string | null; chain: string | null }
@@ -87,10 +99,41 @@ export function createModelsRecord(db: RecordDb) {
     });
   }
 
+  const weekRows = () => all<WeeksDb>("SELECT * FROM models_weeks_record ORDER BY week, for_day");
+  /** Whether this week's 13-week path is still to save at `nowMs`. The first call keeps the day the record starts. */
+  function weeksDue(nowMs: number): boolean {
+    const today = etDate(nowMs), close = sessionCloseMs(today);
+    // The first day a save can still happen on.
+    const from = isTradingDay(today) && close != null && etClock(nowMs).minutes < SAVE_UNTIL_MIN ? today : nextTradingDay(today);
+    db.prepare("INSERT OR IGNORE INTO models_weeks_start (id, since) VALUES (1, ?)").run(from);
+    return saveWindowOpen(nowMs) && !all("SELECT 1 FROM models_weeks_record WHERE week = ? LIMIT 1", weekOf(today)).length;
+  }
+  /** Saves the week's 13 ranges, once. Returns why nothing was saved, or null. */
+  function saveWeeks(m: ModelsJson | null, nowMs: number): string | null {
+    if (!weeksDue(nowMs)) return "not due";
+    const t = weeksToSave(m, nowMs);
+    if (!t.ok) return t.why;
+    once(() => {
+      const ins = db.prepare("INSERT OR IGNORE INTO models_weeks_record (week, for_day, day, saved_ms, chain_ms, spot, lower, upper) VALUES (?,?,?,?,?,?,?,?)"), day = etDate(nowMs);
+      for (const w of t.save.weeks) ins.run(weekOf(day), w.endDay, day, nowMs, t.save.chainMs, t.save.spot, w.lower, w.upper);
+      return t.save.weeks.length;
+    });
+    return null;
+  }
+  const weeksOut = (): RangeRow[] => weekRows().map((r) => ({
+    kind: "range", tab: "Models", set: WEEKS_SET, symbol: "SPX", name: `range to ${fullDate(r.for_day)}`, savedMs: r.saved_ms, savedDay: r.day, lo: r.lower, hi: r.upper, forDay: r.for_day, outcome: r.outcome as RangeOutcome | null, why: r.why,
+  }));
+  /** The path's own record, for its Details. */
+  function weeksLine(): string {
+    const last = weekRows().pop(), since = (db.prepare("SELECT since FROM models_weeks_start WHERE id = 1").get() as { since: string } | undefined)?.since ?? null;
+    return weeksRecordLine(weeksOut(), since, last ? { savedMs: last.saved_ms, chainMs: last.chain_ms } : null, etTimeLabel);
+  }
+
   /** The bar symbols with an ungraded row whose date is before today, or today once `settledToday`. */
   function due(nowMs: number, settledToday: boolean): string[] {
     const today = etDate(nowMs), past = settledToday ? "<=" : "<";
     const out = new Set(all<{ symbol: string }>(`SELECT DISTINCT symbol FROM models_path_record WHERE outcome IS NULL AND for_day ${past} ?`, today).map((r) => PATH_BARS[r.symbol]));
+    if (all(`SELECT 1 FROM models_weeks_record WHERE outcome IS NULL AND for_day ${past} ? LIMIT 1`, today).length) out.add(PATH_BARS.SPX);
     if (all(`SELECT 1 FROM models_level_record WHERE outcome IS NULL AND end_day ${past} ? LIMIT 1`, today).length) out.add(PATH_BARS.SPX);
     return [...out].filter(Boolean);
   }
@@ -108,6 +151,12 @@ export function createModelsRecord(db: RecordDb) {
         if (g) n += Number(gp.run(g.close, g.outcome, g.why, r.day, r.symbol, r.for_day).changes);
       }
       if (barSymbol !== PATH_BARS.SPX) return n;
+      const gw = db.prepare("UPDATE models_weeks_record SET close = ?, outcome = ?, why = ? WHERE week = ? AND for_day = ? AND outcome IS NULL");
+      for (const r of weekRows()) {
+        if (r.outcome != null) continue;
+        const g = gradePath({ date: r.for_day, spot: r.spot, lower: r.lower, upper: r.upper }, settled);
+        if (g) n += Number(gw.run(g.close, g.outcome, g.why, r.week, r.for_day).changes);
+      }
       const gl = db.prepare("UPDATE models_level_record SET outcome = ?, reached_day = ?, maybe = ?, why = ? WHERE view = ? AND end_day = ? AND kind = ? AND price = ? AND outcome IS NULL");
       for (const l of levels()) {
         if (l.outcome != null) continue;
@@ -124,6 +173,7 @@ export function createModelsRecord(db: RecordDb) {
   /** The rows in the weekly record's shape. Names come from the shared tables at the time of reading. */
   function rows(): RecordRow[] {
     return [
+      ...weeksOut(),
       ...paths().map((r): RecordRow => ({
         kind: "range", tab: "Models", set: "priced paths", symbol: r.symbol, name: `${MARK_NAME.lower} to ${MARK_NAME.upper}, ${fullDate(r.for_day)}`,
         savedMs: r.saved_ms, savedDay: r.day, lo: r.lower, hi: r.upper, forDay: r.for_day, outcome: r.outcome as RangeOutcome | null, why: r.why,
@@ -160,6 +210,6 @@ export function createModelsRecord(db: RecordDb) {
     };
   }
 
-  return { savePaths, saveLevels, due, grade, rows, trial };
+  return { savePaths, saveLevels, weeksDue, saveWeeks, weeksLine, due, grade, rows, trial };
 }
 export type ModelsRecord = ReturnType<typeof createModelsRecord>;

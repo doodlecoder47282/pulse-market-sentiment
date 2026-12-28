@@ -864,6 +864,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // expiries to ~5 weeks past the 13-week horizon (ATM strikes only).
           // No chain -> the builder falls back to labelled 20d realized vol.
           let spxIvTerm: import("./tickerConeMath").AtmIvPoint[] = [];
+          let cone: { asOfMs: number | null; stale: boolean; lastSession: boolean } | null = null; // the chain behind the width, for the record
           let conePricedAtMs = chainPricingClock(null); // the volatility and the weeks are measured from one instant
           try {
             const { atmTermAt } = await import("./tickerConeMath");
@@ -871,6 +872,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             const spxLast = "error" in spxChain ? null : spxChain.underlying?.last ?? null;
             if (!("error" in spxChain) && spxLast != null && spxLast > 0) {
               ({ term: spxIvTerm, pricedAtMs: conePricedAtMs } = atmTermAt(spxChain, spxLast, Date.now()));
+              cone = { asOfMs: spxChain.asOfMs ?? null, stale: spxChain.stale === true, lastSession: spxChain.lastSession === true };
             }
           } catch { /* realized-vol fallback below, labelled */ }
 
@@ -898,6 +900,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           }
           // When the SPY chain behind the four levels was read: the chip under the chart says this, not the build's time.
           (traj as any).levelsReadAtMs = snap.gammaAsOf != null ? snap.gammaAsOf * 1000 : null;
+          (traj as any).cone = traj.sigmaSource === "spx_atm_iv_term" ? cone : null;
           q.weeklyTrajectory = traj;
         }
       } catch (err: any) {
