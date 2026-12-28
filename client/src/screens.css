@@ -80,6 +80,22 @@
    scrolling sideways; "OI and Vol" swaps DEX, Vanna and Charm for open interest and volume. A saved level's name goes on
    its own line under its strike there, over the row's free foot. No row is drawn again for any of this. */
 .bc-heat-host { container-type: inline-size; }
+/* The strike grid's colours: green for calls and above zero, red for puts and below, as before. A figure lies on them at any
+   strength, so in the dark themes they are deep and the ink is light, and in the light theme the other way round. Each ink
+   reads at 4.5 to 1 or better on each colour at full strength, and so on every mix of it with the card, glass or solid
+   (tests/quant/heat-workspace.test.ts measures it). */
+:root { --bc-heat-up: 16 185 129; --bc-heat-down: 251 113 133; --bc-heat-ink: #171717; --bc-heat-ink-up: #022c22; --bc-heat-ink-down: #4c0519; }
+.dark { --bc-heat-up: 4 120 87; --bc-heat-down: 190 18 60; --bc-heat-ink: #ffffff; --bc-heat-ink-up: #ecfdf5; --bc-heat-ink-down: #fff1f2; }
+.bc-heat-ink { color: var(--bc-heat-ink); }
+.bc-heat-ink-up { color: var(--bc-heat-ink-up); }
+.bc-heat-ink-down { color: var(--bc-heat-ink-down); }
+.bc-heat-bar-up { background: rgb(var(--bc-heat-up) / 0.85); }
+.bc-heat-bar-down { background: rgb(var(--bc-heat-down) / 0.85); }
+/* On a Workspace board the panel has a height of its own, not the window's: the box stays inside it on a tall window too,
+   so the row at the price, in the box's middle, is on screen when the panel is. */
+[data-testid="ws-panel"] .bc-heat-box { max-height: min(70vh, 640px); }
+/* Stacked (a panel under 1,100 px), the header card stands over the map: a shorter box, so its middle is still in the panel. */
+@media (min-width: 768px) { [data-testid="ws-panel"] [data-heat-whole="stack"] .bc-heat-box { max-height: min(70vh, 480px); } }
 .bc-heat-swap { display: none; }
 @container (max-width: 639px) {
   .bc-heat-swap { display: inline-block; }

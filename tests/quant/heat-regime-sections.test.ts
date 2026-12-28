@@ -64,11 +64,11 @@ test("CI opens the path section before it checks the chart at phone width", () =
 
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
-  assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
+  assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "bc-heat-box hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
   assert.match(h, /className=\{`bc-heat-row sticky top-0 z-30 grid \$\{HEAT_COLS_BY_NAMES\[nameRoom\]\}/, "the header row stays in view");
   // The Strike column: 150 px only when a level's name sits on a row; the grid fits its card from 768 px (review of #380).
-  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
-  assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
+  assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_112px\]"/);
+  assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_112px\]"/);
   // Under 640 px of the card's own width: the strike and four figures, nothing scrolling sideways (screens.css; H7, R-W12).
   assert.doesNotMatch(h, /min-w-\[700px\]/);
   const css = src("client/src/screens.css");

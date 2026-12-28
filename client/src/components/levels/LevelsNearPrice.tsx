@@ -25,9 +25,9 @@ function SetChip({ s }: { s: LevelBookSet }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5">
       <Mark set={s.set} />
-      {/* On a phone the chip is the set's name (its tap has the time): the read time is said once, on the line above. */}
-      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} className="max-sm:hidden" />
-      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} nameOnly className="sm:hidden" testId="level-set-chip-phone" />
+      {/* Under 1280 px the chip is the set's name (its tap has the time): the read time is said once, on the line above. */}
+      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} className="max-xl:hidden" />
+      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} nameOnly className="xl:hidden" testId="level-set-chip-phone" />
     </span>
   );
 }
@@ -76,7 +76,7 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
       <CardContent className="space-y-2 p-3 sm:space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {/* The panel's own header carries the title; on the face, whose levels these are and the sets on the ladder. */}
-          <span className="text-[13px] text-muted-foreground" data-testid="levels-near-sub" aria-label={NEAR_TITLE}>{symbol === "$SPX" ? "S&P 500" : symbol} · read-only{p && <span className="sm:hidden" data-testid="plan-read-time">{` · ${planReadTime(p)}`}</span>}</span>
+          <span className="text-[13px] text-muted-foreground" data-testid="levels-near-sub" aria-label={NEAR_TITLE}>{symbol === "$SPX" ? "S&P 500" : symbol} · read-only{p && <span className="xl:hidden" data-testid="plan-read-time">{` · ${planReadTime(p)}`}</span>}</span>
           {/* On a phone the VIX stands up here, above the ladder: a full day's board is taller than the phone's panel. */}
           {book && <span className="w-full text-[13px] tabular-nums text-foreground/90 sm:hidden" data-testid="plan-vix-phone" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</span>}
           {p?.lanes.map((s) => <SetChip key={s.set} s={s} />)}

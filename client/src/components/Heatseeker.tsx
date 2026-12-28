@@ -97,13 +97,11 @@ const fmtM = (n: number) => {
 };
 const fmtStrike = (n: number) => n.toFixed(0);
 
-// Map a signed value to a background color. Positive = emerald, negative = rose.
+// Map a signed value to a cell's fill: green above zero, red below, stronger for more. The two colours and the figures' ink
+// are per theme (screens.css, "The strike grid's colours"): the ink keeps 4.5 to 1 on them at any strength, glass or solid.
 function cellColor(value: number, max: number): string {
   if (max === 0 || !isFinite(value)) return "rgba(100,116,139,0.08)";
-  const intensity = Math.min(Math.abs(value) / max, 1);
-  const alpha = 0.08 + intensity * 0.75;
-  if (value >= 0) return `rgba(16,185,129,${alpha.toFixed(3)})`;
-  return `rgba(244,63,94,${alpha.toFixed(3)})`;
+  return `rgb(var(--bc-heat-${value >= 0 ? "up" : "down"}) / ${(0.1 + Math.min(Math.abs(value) / max, 1) * 0.85).toFixed(3)})`;
 }
 
 // ─── Main component ────────────────────────────────────────────────────────
@@ -950,25 +948,26 @@ function GridBody({ m }: { m: HeatMap }) {
               Greek heatmap
               <LevelSetChip set="expiryMap" takenAtMs={(m.data as any).chainAsOfMs ?? null} state={(m.data as any).chainLastSession ? "last_session" : (m.data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly className="font-normal" testId="heat-grid-set-chip" />
             </CardTitle>
-            {/* Zero-volume filter toggle — hides strikes with no session prints
-                so the grid stays focused on strikes that actually traded today. */}
-            <button
-              type="button"
-              onClick={() => setHideZeroVol((v) => !v)}
-              data-testid="toggle-hide-zero-vol"
-              className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
-                hideZeroVol
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                  : "border-border text-muted-foreground hover:bg-muted/40"
-              }`}
-              title={hideZeroVol ? `Showing only strikes with session volume${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ""}` : "Showing all strikes"}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${hideZeroVol ? "bg-emerald-400" : "bg-muted-foreground/50"}`} />
-              {hideZeroVol
-                ? <>traded only{hiddenCount > 0 && <span className="bc-heat-count">{` · ${hiddenCount} hidden`}</span>}</>
-                : "all strikes"}
-            </button>
-            <div className="flex items-center gap-1.5" data-bc-image-controls="">
+            <div className="flex items-center gap-1.5">
+              {/* Zero-volume filter toggle — hides strikes with no session prints
+                  so the grid stays focused on strikes that actually traded today. */}
+              <button
+                type="button"
+                onClick={() => setHideZeroVol((v) => !v)}
+                data-testid="toggle-hide-zero-vol"
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
+                  hideZeroVol
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                    : "border-border text-muted-foreground hover:bg-muted/40"
+                }`}
+                title={hideZeroVol ? `Showing only strikes with session volume${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ""}` : "Showing all strikes"}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${hideZeroVol ? "bg-emerald-400" : "bg-muted-foreground/50"}`} />
+                {hideZeroVol
+                  ? <>traded only{hiddenCount > 0 && <span className="bc-heat-count">{` · ${hiddenCount} hidden`}</span>}</>
+                  : "all strikes"}
+              </button>
+              <span className="contents" data-bc-image-controls="">
               <button type="button" aria-pressed={wholeMap} onClick={() => setWholeMap((v) => !v)} data-testid="heat-whole-map"
                 title={wholeMap ? "Put the strikes back in a box that scrolls" : "Show every strike on the page, with no box to scroll"}
                 className={`min-h-[44px] rounded-md border px-3 text-[13px] transition-colors lg:min-h-[28px] lg:px-2 ${wholeMap ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
@@ -979,6 +978,7 @@ function GridBody({ m }: { m: HeatMap }) {
                 className={`bc-heat-swap min-h-[44px] rounded-md border px-3 text-[13px] transition-colors ${cols === "size" ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
                 OI · Vol
               </button>
+              </span>
             </div>
           </div>
         </CardHeader>
@@ -987,7 +987,7 @@ function GridBody({ m }: { m: HeatMap }) {
               opens on the row at the price; the header row stays in view. Beside the box every strike is drawn small, so the
               whole map is seen at once (HeatOverview); "Whole map" puts every row on the page instead (master list H7). */}
           <div className="flex gap-2" data-word-budget="data">
-          <div ref={gridBoxRef} className={`relative min-w-0 flex-1 ${wholeMap ? "" : "hscroll-contain max-h-[70vh] overflow-y-auto"}`} data-testid="heatseeker-grid-box" data-whole={wholeMap ? "1" : "0"} data-word-budget="data">
+          <div ref={gridBoxRef} className={`relative min-w-0 flex-1 ${wholeMap ? "" : "bc-heat-box hscroll-contain max-h-[70vh] overflow-y-auto"}`} data-testid="heatseeker-grid-box" data-whole={wholeMap ? "1" : "0"} data-word-budget="data">
             {/* The columns go by the card's own width (screens.css, "bc-heat-grid"), not the screen's: under 640 px four
                 figures beside the strike and nothing scrolls sideways; from 640 px all of them. The Strike column is
                 150 px only when a saved level's name sits on a strike row (so the name stays on one line), else 92 px. */}
@@ -1617,9 +1617,9 @@ function MapLevelChip({ plain, value, side }: { plain: string; value: number; si
 // The strike grid's columns: Strike, GEX, DEX, Vanna, Charm, OI · Vol. The wide Strike column holds a level's name.
 // 92 px only from 768 to 1023 px (an iPad), where the grid now fits its card; elsewhere as before, 150 px.
 // Under 640 px of the card's own width screens.css sets the columns instead ("bc-heat-row").
-const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_96px]";
-const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
-const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px] lg:grid-cols-[272px_repeat(4,1fr)_96px]";
+const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_112px]";
+const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_112px]";
+const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px] lg:grid-cols-[272px_repeat(4,1fr)_112px]";
 const HEAT_COLS_BY_NAMES = [HEAT_COLS, HEAT_COLS_WIDE, HEAT_COLS_TWO] as const;
 /** A level named on its strike row: the header's three (a tap opens what the level is), or a saved level (`technical`: its
  *  saved name, on a tap). Two on one strike are both named. */
@@ -1661,7 +1661,7 @@ const HeatRow = memo(function HeatRow({
       {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="bc-heat-greek flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}
       <HeatCell value={s.netVanna} max={maxAbsVanna} />
       <HeatCell value={s.netCharm} max={maxAbsCharm} />
-      <div className="bc-heat-size self-start whitespace-nowrap leading-[24px] text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+      <div className="bc-heat-size flex h-[24px] items-center justify-end whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
         {fmtM(s.totalOI)} · {fmtM(s.totalVol)}
       </div>
     </div>
@@ -1672,7 +1672,7 @@ function HeatCell({ value, max }: { value: number; max: number }) {
   const bg = cellColor(value, max);
   return (
     <div
-      className="bc-heat-greek flex h-[24px] items-center justify-center rounded-sm font-mono text-[11px] tabular-nums"
+      className="bc-heat-greek bc-heat-ink flex h-[24px] items-center justify-center rounded-sm font-mono text-[11px] tabular-nums"
       style={{ background: bg }}
       title={fmtM(value)}
     >
@@ -1719,7 +1719,7 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { cal
   const net = callGex - putGex;
   const callPct = max > 0 ? Math.min((callGex / max) * 100, 100) : 0;
   const putPct = max > 0 ? Math.min((putGex / max) * 100, 100) : 0;
-  const labelColor = net >= 0 ? "text-emerald-300" : "text-rose-300";
+  const labelColor = net >= 0 ? "bc-heat-ink-up" : "bc-heat-ink-down";
 
   // Session baseline (only when we have symbol + strike context)
   let arrow: { dir: "up" | "down" | "flat"; pct: number; since: string } | null = null;
@@ -1744,11 +1744,11 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { cal
       data-testid={symbol && strike != null ? `gex-cell-${strike}` : undefined}
     >
       <div
-        className="absolute right-1/2 top-0 h-full bg-emerald-500/55"
+        className="bc-heat-bar-up absolute right-1/2 top-0 h-full"
         style={{ width: `${callPct / 2}%` }}
       />
       <div
-        className="absolute left-1/2 top-0 h-full bg-rose-500/55"
+        className="bc-heat-bar-down absolute left-1/2 top-0 h-full"
         style={{ width: `${putPct / 2}%` }}
       />
       <div className="absolute left-1/2 top-0 h-full w-px bg-border/60" />
@@ -1756,7 +1756,7 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { cal
       {arrow && arrow.dir !== "flat" && (
         <span
           className={`bc-heat-delta absolute right-1 top-1/2 z-10 -translate-y-1/2 text-[11px] font-semibold ${
-            arrow.dir === "up" ? "text-emerald-400" : "text-rose-400"
+            arrow.dir === "up" ? "bc-heat-ink-up" : "bc-heat-ink-down"
           }`}
           aria-label={`gex ${arrow.dir} ${arrow.pct.toFixed(0)} percent since first view ${arrow.since}`}
         >
