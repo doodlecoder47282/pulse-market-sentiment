@@ -705,7 +705,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
               point is the map's; this is the model's own sum over its window, so it carries no side colour then. */}
           If the price rises 1%, it changes by{" "}
           <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
-            {signedDollars(a.gexTotal / 1e6, "M")}
+            {Math.abs(a.gexTotal) >= 1e9 ? signedDollars(a.gexTotal / 1e9, "B") : signedDollars(a.gexTotal / 1e6, "M")}
           </span>{" "}({(horizon as any).chainSymbol === "$SPX" ? "S&P 500 options, " : (horizon as any).chainSymbol === "SPY" ? "SPY options, " : ""}every expiry in this view)
         </span>
         <span>|</span>
