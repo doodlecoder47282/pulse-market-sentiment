@@ -703,20 +703,10 @@ function OutlookPanel() {
   const [horizon, setHorizon] = useState<"weekly" | "monthly">("weekly");
   const [source, setSource] = useState<"deterministic" | "claude" | "gpt">("deterministic");
 
-  if (isLoading) {
-    return (
-      <Card className="cm-card">
-        <CardContent className="p-5">
-          <Skeleton className="h-5 w-40 mb-3" />
-          <Skeleton className="h-3 w-full mb-2" />
-          <Skeleton className="h-3 w-5/6 mb-2" />
-          <Skeleton className="h-3 w-4/6" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (error || !data) {
+  // While the calendar is read the card is drawn whole: the same header, counts row, body height and footer, with
+  // placeholders where the read goes. It is asked for only after the sky read lands, so a small loading box that grew
+  // into the card pushed everything under it down by 428 px (tablet portrait, December 22, 2026: layout shift 0.131).
+  if (!isLoading && (error || !data)) {
     return (
       <Card className="cm-card">
         <CardContent className="p-5 text-sm" style={{ color: ACCENT_DANGER }}>
@@ -726,35 +716,37 @@ function OutlookPanel() {
     );
   }
 
-  const active = data[horizon];
+  const active = data?.[horizon];
   // No direction call: the card border is neutral (netBias is not displayed).
   const biasColor = MUTED;
 
   // Pick body content based on source toggle
   const bodyText =
-    source === "claude" ? active.claude
-    : source === "gpt" ? active.gpt
-    : active.markdown;
+    source === "claude" ? active?.claude
+    : source === "gpt" ? active?.gpt
+    : active?.markdown;
 
-  const claudeAvailable = !!active.claude;
-  const gptAvailable = !!active.gpt;
+  const claudeAvailable = !!active?.claude;
+  const gptAvailable = !!active?.gpt;
 
-  const startFmt = new Date(active.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const endFmt = new Date(active.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dayFmt = (d: string | number) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  // The placeholders are as long as the text they stand for (the font is fixed-width), so the row wraps the same way.
+  const span = active ? `${dayFmt(active.startDate)} → ${dayFmt(active.endDate)}` : "Dec 00 → Dec 00";
+  const hold = active ? undefined : ("hidden" as const);
 
-  const highCount = active.events.filter((e) => e.severity === "high").length;
-  const medCount = active.events.filter((e) => e.severity === "medium").length;
+  const highCount = active ? active.events.filter((e) => e.severity === "high").length : "—";
+  const medCount = active ? active.events.filter((e) => e.severity === "medium").length : "—";
 
   return (
-    <Card className="cm-card" data-testid="cosmos-outlook-panel" style={{ borderColor: biasColor, borderWidth: 1, borderStyle: "solid", boxShadow: `0 0 24px ${biasColor}22` }}>
+    <Card className="cm-card" data-testid="cosmos-outlook-panel" data-state={active ? "ok" : "loading"} aria-busy={!active} style={{ borderColor: biasColor, borderWidth: 1, borderStyle: "solid", boxShadow: `0 0 24px ${biasColor}22` }}>
       <CardContent className="p-0">
         {/* Header bar */}
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b flex-wrap" style={{ borderColor: BORDER_COL, background: BG3 }}>
           <div className="flex items-center gap-3 flex-wrap">
             <div style={{ fontFamily: "monospace", fontSize: 11, color: ACCENT_GOLD, letterSpacing: "0.08em" }}>SKY CALENDAR</div>
-            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED }}>{startFmt} → {endFmt}</div>
-            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.06em" }}>
-              UPDATED {etTimeLabel(data.meta.generatedAt)}
+            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, visibility: hold }}>{span}</div>
+            <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.06em", visibility: hold }}>
+              UPDATED {data ? etTimeLabel(data.meta.generatedAt) : "00:00 AM ET"}
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -856,23 +848,30 @@ function OutlookPanel() {
           </div>
         </div>
 
-        {/* Body */}
-        <div className="px-5 py-4" style={{ fontFamily: "Georgia, serif", fontSize: 13, lineHeight: 1.65, color: TEXT, maxHeight: 380, overflowY: "auto" }}>
+        {/* Body: a set height with its own scroll, so neither the read landing nor Weekly / Monthly moves the page. */}
+        <div className="px-5 py-4" style={{ fontFamily: "Georgia, serif", fontSize: 13, lineHeight: 1.65, color: TEXT, height: 380, overflowY: "auto" }}>
           {source !== "deterministic" && (
             <div style={{ fontFamily: "monospace", fontSize: 10, color: MUTED, letterSpacing: "0.06em", marginBottom: 6 }}>
               AI-WRITTEN NARRATIVE · CONTEXT ONLY, NOT A TRADING SIGNAL · MAY CONTAIN ERRORS
-              {active.filteredSentences && (source === "claude" || source === "gpt") && active.filteredSentences[source] > 0
+              {active?.filteredSentences && (source === "claude" || source === "gpt") && active.filteredSentences[source] > 0
                 ? ` · ${active.filteredSentences[source]} SENTENCE(S) WITH TRADE OR DIRECTION LANGUAGE REMOVED`
                 : ""}
             </div>
           )}
-          <OutlookMarkdown text={bodyText ?? active.markdown} />
+          {active ? <OutlookMarkdown text={bodyText ?? active.markdown} /> : (
+            <div role="status" aria-label="Reading the sky calendar" data-testid="cosmos-outlook-loading">
+              <Skeleton className="h-5 w-40 mb-3" />
+              <Skeleton className="h-3 w-full mb-2" />
+              <Skeleton className="h-3 w-5/6 mb-2" />
+              <Skeleton className="h-3 w-4/6" />
+            </div>
+          )}
         </div>
 
         {/* Footer note if LLM unavailable */}
         {!claudeAvailable && !gptAvailable && (
           <div className="px-5 py-2 border-t text-center" style={{ borderColor: BORDER_COL, fontSize: 10, fontFamily: "monospace", color: MUTED, letterSpacing: "0.06em" }}>
-            LLM NARRATIVE LOCKED — SET ANTHROPIC_API_KEY OR OPENAI_API_KEY TO ENABLE CLAUDE/GPT TABS
+            <span style={{ visibility: hold }}>LLM NARRATIVE LOCKED — SET ANTHROPIC_API_KEY OR OPENAI_API_KEY TO ENABLE CLAUDE/GPT TABS</span>
           </div>
         )}
       </CardContent>

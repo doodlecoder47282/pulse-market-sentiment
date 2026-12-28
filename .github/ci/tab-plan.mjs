@@ -34,12 +34,13 @@ export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tra
 // Take Five is not here: its module also gives the shell's floating button, so a change to it is a full sweep.
 const C = "client/src/components/";
 export const TAB_ROOTS = {
-  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "TickerScanCard",
+  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
     "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel", "panels/FlowTidePanel"].map((x) => C + x),
   // Outlook's cards are registered panels in its WidgetStack (HMDI-3); Outlook.tsx imports them, so they are in its closure.
   outlook: [C + "Outlook"],
-  chart: [C + "ChartPanel", C + "TickerDesk"],
+  // The ticker box sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
+  chart: [C + "ChartPanel", C + "TickerDesk", C + "TickerScanCard"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
   heatseeker: [C + "Heatseeker", C + "OdteForward"],
   tradedesk: [C + "TradeDesk"],
@@ -339,6 +340,10 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // Part I (the price chart's overlays and the flow row menus, HMDI-4: the Chart tab and a Workspace board at 390 and
     // 1232 px, the switches, the layout inside the plot, the row menu's actions; four page loads and a reload).
     { shard: "phone-overlays", kind: "demo", scan_parts: "I" },
+    // Part R1 (the owner's review of December 20, 2026, the Signals items: the ticker box at the top of the Chart tab and
+    // not on Signals at 390, 768, 1024, 1440 and 1920 px, a typed ticker shown on the chart, a scan with the level pairs,
+    // and the trade's term in the definition sheet; five page loads, nothing measured against the base build).
+    { shard: "phone-review", kind: "demo", scan_parts: "R1" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
