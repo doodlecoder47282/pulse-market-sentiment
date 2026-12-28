@@ -30,7 +30,7 @@ test("outside the session the index close pairs with SPY's regular-session price
 
 test("a chart without its option levels says why", () => {
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason, gammaWallsState, gammaWallsAtMs: gammaWalls \? gammaWallsAtMs : null \}\)/);
+  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason, gammaWallsState, gammaWallsAtMs: gammaWalls \? gammaWallsAtMs : null, chainStale: gammaWalls \? chainStale : false, barsStale \}\)/);
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
   assert.match(c, /data-testid="pivot-face-not-read"/);
   assert.match(readFileSync(new URL("../../shared/pivotFace.ts", import.meta.url), "utf8"), /No 45-day option levels on this chart: \$\{d\.gammaWallsReason\}/);

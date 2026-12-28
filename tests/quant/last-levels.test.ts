@@ -160,6 +160,11 @@ test("a prior month or quarter the bars do not cover is not read, with the reaso
   // Bars that stop early, and none at all.
   assert.match(priorPeriodOhlc(barsFrom("2026-06-26", "2026-11-20"), "month", NOW).reason!, /the daily bars end on Nov 20, 2026/);
   assert.match(priorPeriodOhlc([], "quarter", NOW).reason!, /no daily bars were read/);
+  // Daily bars are stamped at a midnight (Central, Eastern or UTC): each reads as its own session, so a whole month stays whole.
+  for (const hour of [0, 5, 6]) {
+    const at = gap.map((b) => ({ ...b, t: Date.parse(`${etDate(b.t * 1000)}T0${hour}:00:00Z`) / 1000 }));
+    assert.equal(priorPeriodOhlc(at, "month", NOW).reason, null, `stamped ${hour}:00 UTC`);
+  }
   assert.doesNotMatch(src("server/pivotProjection.ts"), /last \* (1\.05|0\.95|1\.1|0\.9)/);
   assert.doesNotMatch(src("server/tickerOutlook.ts"), /PriorOhlc: \{ o: 0/);
 });

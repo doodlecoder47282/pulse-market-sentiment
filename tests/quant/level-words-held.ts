@@ -146,7 +146,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "shared/outlook.ts": [CALMING, 3, "906e9656"],
   "shared/outlookFace.ts": [CALMING, 4, "1a5017ce"],
   "shared/outlookWindowRecord.ts": [PAIN, 1, "b99011f0"],
-  "shared/pivotFace.ts": [SIDES, 1, "2b6f0032"],
+  "shared/pivotFace.ts": [SIDES, 1, "e2a299a9"],
   "shared/plainReads.ts": [SIDES, 4, "12e4765c"],
   "shared/planGrading.ts": [CALMING, 3, "647371d0"],
   "shared/planParser.ts": [STORED, 1, "cfa0b2d8"],

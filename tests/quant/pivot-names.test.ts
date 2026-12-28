@@ -23,7 +23,7 @@ test("the chart prints the names and explains them", () => {
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
   assert.match(c, /\{pivotName\(lv\.label, lv\.side\)\} · \{lv\.price\.toFixed\(2\)\}/);
   // Every family is explained in the card's Details (shared/pivotFace.ts).
-  assert.match(c, /<CardDetails id="pivot-projection"[^>]* lines=\{pivotDetails\(data\)\}/);
+  assert.match(c, /<CardDetails id="pivot-projection"[^>]* lines=\{\[\.\.\.pivotDetails\(data\), \.\.\.record\]\}/);
   const d = pivotDetails({ levels: [], patterns: [] });
   for (const f of PIVOT_FAMILIES) assert.ok(d.includes(`${f.name}: ${f.means}`), f.name);
   // The key stays the code: selection and history are keyed on it.

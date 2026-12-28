@@ -26,6 +26,7 @@
 
 import { addDays, etDate, isCovered, nextTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
 import { fullDate } from "../shared/fullDate";
+import { dailyBarSessionDate } from "./dayChange";
 
 export type PivotSystem = "monthlyClassic" | "quarterlyFib";
 
@@ -154,7 +155,7 @@ function priorPeriod(kind: "month" | "quarter", nowMs: number): { from: string; 
  * low. Otherwise the reason, and no range.
  */
 export function priorPeriodOhlc(bars: readonly DailyBar[], kind: "month" | "quarter", nowMs: number = Date.now()): { ohlc: PeriodOHLC; reason: null } | { ohlc: null; reason: string } {
-  const { from, to } = priorPeriod(kind, nowMs), dated = bars.map((b) => ({ b, d: etDate(b.t * 1000) }));
+  const { from, to } = priorPeriod(kind, nowMs), dated = bars.map((b) => ({ b, d: dailyBarSessionDate(b.t) }));
   const slice = dated.filter((x) => x.d >= from && x.d <= to).map((x) => x.b);
   const none = (why: string) => ({ ohlc: null, reason: `the ${kind} from ${fullDate(from)} to ${fullDate(to)} is not covered: ${why}` });
   if (!dated.length) return none("no daily bars were read");
