@@ -2,7 +2,8 @@
 //
 // The store and timer of the morning reads (rules: shared/morningReads.ts). Once a trading day at 9:45 AM ET it asks the
 // cards' own routes, in process, for the replies they draw and saves their levels; later it grades them from the stored
-// 1-minute bars. Costs a morning: the four replies (an option chain is asked for only when no fresh one is held), and
+// 1-minute bars. Costs a morning: the four replies (an option chain is asked for only when no fresh one is held); the levels by horizon
+// and the dark pool levels come from copies already held; when finished daily bars of SPY are not, one daily-bar request. Then
 // after a close with ungraded rows one 1-minute-bar request a symbol. Read-only data: no message, no order. Off in the
 // sample edition. The store takes the database it is given, so the tests run it in memory.
 import { editionFromEnv } from "../shared/edition";
@@ -11,16 +12,17 @@ import type { IntraBar } from "../shared/levelBoard";
 import { SETTLE_MARGIN_MS } from "../shared/outlookWindowRecord";
 import {
   MORNING_CARDS, MORNING_RULE, firstMorning, gradeMorning, morningCard, morningCardView, morningRow, morningSaveOf, morningWindow, nextMorningLookMs,
-  type MorningCard, type MorningCardId, type MorningReply, type StoredMorning,
+  darkNeedsBars, type HeldDark, type MorningCard, type MorningCardId, type MorningReply, type StoredMorning,
 } from "../shared/morningReads";
 import type { LevelRow } from "../shared/weeklyRecord";
+import { WEEKS_RULE } from "../shared/modelsRecord";
 import type { RecordDb } from "./modelsRecord";
 
 const DDL = `
   CREATE TABLE IF NOT EXISTS morning_reads_start (id INTEGER PRIMARY KEY CHECK (id = 1), since TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS morning_reads (
     day TEXT NOT NULL,             -- the session it was saved in (New York date)
-    card TEXT NOT NULL,            -- banner, map12, heat or pivot
+    card TEXT NOT NULL,            -- a MorningCardId (shared/morningReads.ts)
     saved_ms INTEGER NOT NULL,
     data_ms INTEGER NOT NULL,      -- when the option data behind it was produced
     spot REAL NOT NULL,
@@ -33,7 +35,10 @@ const DDL = `
     outcome TEXT, touched_ms INTEGER, maybe INTEGER NOT NULL DEFAULT 0, why TEXT,
     PRIMARY KEY (day, card, level)
   );
+  CREATE TABLE IF NOT EXISTS morning_card_start (card TEXT PRIMARY KEY, since TEXT NOT NULL);
 `;
+/** The cards recorded since the first start; one added later starts on its own first morning, so the earlier ones are not misses. */
+const FIRST_CARDS: readonly MorningCardId[] = ["banner", "map12", "heat", "pivot"];
 
 /** Every saved level in the weekly record's shape (server/weeklyRecordRows.ts reads it too). */
 export function readMorningRows(db: RecordDb, card?: MorningCardId): LevelRow[] {
@@ -44,11 +49,16 @@ export function readMorningRows(db: RecordDb, card?: MorningCardId): LevelRow[] 
 
 export function createMorningReads(db: RecordDb) {
   db.exec(DDL);
+  // Added after the table's first form, in place: the trade date of FINRA's file, for the dark pool levels.
+  if (!(db.prepare("PRAGMA table_info(morning_reads)").all() as Array<{ name: string }>).some((c) => c.name === "file_day")) db.exec("ALTER TABLE morning_reads ADD COLUMN file_day TEXT");
   const once = <T>(work: () => T): T => { db.exec("BEGIN"); try { const x = work(); db.exec("COMMIT"); return x; } catch (e) { db.exec("ROLLBACK"); throw e; } };
 
   /** Keeps the first morning this record could save; a later start never moves it. */
-  const begin = (nowMs: number): void => { db.prepare("INSERT OR IGNORE INTO morning_reads_start (id, since) VALUES (1, ?)").run(firstMorning(nowMs)); };
-  const since = (): string | null => (db.prepare("SELECT since FROM morning_reads_start WHERE id = 1").get() as { since: string } | undefined)?.since ?? null;
+  const begin = (nowMs: number): void => { db.prepare("INSERT OR IGNORE INTO morning_reads_start (id, since) VALUES (1, ?)").run(firstMorning(nowMs));
+    const old = (db.prepare("SELECT since FROM morning_reads_start WHERE id = 1").get() as { since: string }).since;
+    for (const c of MORNING_CARDS) db.prepare("INSERT OR IGNORE INTO morning_card_start (card, since) VALUES (?, ?)").run(c.id, FIRST_CARDS.includes(c.id) ? old : firstMorning(nowMs));
+  };
+  const since = (card: MorningCardId): string | null => (db.prepare("SELECT since FROM morning_card_start WHERE card = ?").get(card) as { since: string } | undefined)?.since ?? null;
 
   /** The cards still to save this morning; none outside the save time. */
   function due(nowMs: number): MorningCard[] {
@@ -63,7 +73,7 @@ export function createMorningReads(db: RecordDb) {
     if (!t.ok) return t.why;
     const day = etDate(nowMs);
     return once(() => {
-      const r = db.prepare("INSERT OR IGNORE INTO morning_reads (day, card, saved_ms, data_ms, spot) VALUES (?,?,?,?,?)").run(day, id, nowMs, t.save.dataMs, t.save.spot);
+      const r = db.prepare("INSERT OR IGNORE INTO morning_reads (day, card, saved_ms, data_ms, spot, file_day) VALUES (?,?,?,?,?,?)").run(day, id, nowMs, t.save.dataMs, t.save.spot, t.save.fileDay ?? null);
       if (!Number(r.changes)) return "already saved this morning";
       const ins = db.prepare("INSERT OR IGNORE INTO morning_read_levels (day, card, level, price) VALUES (?,?,?,?)");
       for (const l of t.save.levels) ins.run(day, id, l.key, l.price);
@@ -96,11 +106,10 @@ export function createMorningReads(db: RecordDb) {
     return n;
   }
 
-  const latest = (id: MorningCardId) => (db.prepare("SELECT saved_ms AS savedMs, data_ms AS dataMs FROM morning_reads WHERE card = ? ORDER BY day DESC LIMIT 1").get(id) as { savedMs: number; dataMs: number } | undefined) ?? null;
-  /** What the four cards' Details say. */
+  const latest = (id: MorningCardId) => (db.prepare("SELECT saved_ms AS savedMs, data_ms AS dataMs, file_day AS fileDay FROM morning_reads WHERE card = ? ORDER BY day DESC LIMIT 1").get(id) as { savedMs: number; dataMs: number; fileDay: string | null } | undefined) ?? null;
+  /** What the cards' Details say. */
   function reply(nowMs: number): MorningReply {
-    const from = since();
-    return { state: "ok", reason: null, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, readMorningRows(db, c.id), { since: from, nowMs, latest: latest(c.id) })])) };
+    return { state: "ok", reason: null, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, readMorningRows(db, c.id), { since: since(c.id), nowMs, latest: latest(c.id) })])) };
   }
   return { begin, since, due, save, gradeDue, grade, reply };
 }
@@ -148,10 +157,40 @@ function gradeWhenDue(s: MorningReads, nowMs: number): void {
 }
 
 export async function getMorningReads(nowMs: number = Date.now()): Promise<MorningReply> {
-  if (isDemo()) return { state: "off", reason: MORNING_OFF, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, [], { since: null, nowMs, off: MORNING_OFF })])) };
+  if (isDemo()) return { state: "off", reason: MORNING_OFF, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, [], { since: null, nowMs, off: MORNING_OFF })])), weeks13: { line: `Record of this path: not kept, because ${MORNING_OFF}.`, rule: WEEKS_RULE } };
   const s = await store();
   try { gradeWhenDue(s, nowMs); } catch { /* graded at a later look */ }
-  return s.reply(nowMs);
+  const out = s.reply(nowMs);
+  try { const { weeksRecord } = await import("./weeklyRecord"); out.weeks13 = weeksRecord(nowMs); } catch (e: any) { console.warn(`[morningReads] 13-week path: ${e?.message ?? e}`); }
+  return out;
+}
+
+/**
+ * The dark pool levels from what is held, asking for SPY's daily bars when they are the one thing missing: at most one
+ * request a day. `asked` holds the day it was made, whatever came back.
+ */
+export async function darkMorning(read: () => Promise<HeldDark>, askBars: () => Promise<unknown>, asked: { day: string }, clock: () => number): Promise<HeldDark> {
+  const first = await read(), now = clock(), day = etDate(now);
+  if (asked.day === day || !darkNeedsBars(first, now)) return first;
+  asked.day = day;
+  try { await askBars(); } catch { /* the reason is said by the read below */ }
+  return read();
+}
+const barsAsked = { day: "" };
+
+/** What a card saves from: its own route, or copies already held. The dark pool levels may ask for one daily-bar reply. */
+async function askFor(path: string): Promise<unknown> {
+  if (path === "held:dark") {
+    const { heldDark } = await import("./activeFlow");
+    // Runs inside the recorder's background context, so it waits behind the screens and is counted under this caller
+    // (/api/schwab/diag requestsByCaller).
+    return darkMorning(heldDark, async function morningDarkBars() {
+      console.log("[morningReads] SPY daily bars were not held: asked for once");
+      return (await import("./schwab")).getPriceHistory("SPY", "month", 2, "daily", 1);
+    }, barsAsked, Date.now);
+  }
+  if (path.startsWith("held:")) return (await import("./levelHorizons")).heldHorizon(path.slice(5) as "day" | "week" | "year");
+  return (await import("./internalApi")).internalJson(path, { timeoutMs: 60_000 });
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -159,13 +198,14 @@ let logged = "";
 async function look(): Promise<number> {
   const s = await store();
   if (s.due(Date.now()).length) {
-    const { internalJson } = await import("./internalApi");
     const { schwabRequestContext } = await import("./schwab");
-    await schwabRequestContext.run({ interactive: false, route: "morning-reads" }, () => takeMorning(s, (p) => internalJson(p, { timeoutMs: 60_000 }), Date.now, (line) => {
+    await schwabRequestContext.run({ interactive: false, route: "morning-reads" }, () => takeMorning(s, askFor, Date.now, (line) => {
       const k = `${etDate()}|${line}`;
       if (logged !== k) { logged = k; console.log(`[morningReads] ${line}`); }
     }));
   } else gradeWhenDue(s, Date.now());
+  // The 13-week path, once a week, out of the Models build already made: never starts one.
+  try { await (await import("./weeklyRecord")).saveWeeks(Date.now()); } catch { /* a later look this week saves it */ }
   return nextMorningLookMs(Date.now(), s.due(Date.now()).length > 0);
 }
 /** Runs with the server, so a morning is saved with no screen open. */

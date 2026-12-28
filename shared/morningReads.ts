@@ -16,10 +16,13 @@ import { etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
 import { dailyBarEtDate } from "./macroCalendar";
 import type { IntraBar } from "./levelBoard";
+import type { DarkPoolView } from "./activeFlow";
+import type { HorizonLevels } from "./levelHorizons";
 import { LEVEL_RECORD_RULES, MORNING_DISTANCE, type LevelRecordRules } from "./levelRecord";
-import { levelCalcName, type LevelCalcId } from "./levelPlainName";
+import { levelCalcName, levelCalcWord, type LevelCalcId } from "./levelPlainName";
 import { namedSessionTouches } from "./optionLevelRecord";
 import { pivotName } from "./pivotNames";
+import { SETTLE_MARGIN_MS } from "./outlookWindowRecord";
 import { setLine, type LevelOutcome, type LevelRow, type RecordTab } from "./weeklyRecord";
 
 /** The save's fixed time, and the last minute a read not ready at that time is still asked for (minutes after midnight ET). */
@@ -30,19 +33,25 @@ export { MORNING_DISTANCE };
 /** A session whose bars are not whole is graded with what is stored once this old: the bars request reaches ten sessions back. */
 export const MORNING_FINAL_MS = 10 * 86_400_000;
 
-export type MorningCardId = "banner" | "map12" | "heat" | "pivot";
-export interface MorningCard { id: MorningCardId; tab: RecordTab; /** The source's name in the weekly record. */ set: string; symbol: string; name: string; /** The symbol its minute bars are stored under. */ bars: string; path: string }
+export type MorningCardId = "banner" | "hday" | "hweek" | "hyear" | "dark" | "map12" | "heat" | "pivot";
+export interface MorningCard { id: MorningCardId; tab: RecordTab; /** The source's name in the weekly record. */ set: string; symbol: string; name: string; /** The symbol its minute bars are stored under. */ bars: string; /** The card's own route, or "held:" and what is read from copies already held, with no request. */ path: string }
 export const MORNING_CARDS: readonly MorningCard[] = [
   { id: "banner", tab: "Chart", set: "level banner, SPY", symbol: "SPY", name: "SPY", bars: "SPY", path: "/api/gamma-levels?symbol=SPY" },
+  // Chart's levels by horizon, from the chain the banner above was just counted from. The 1 month set IS the banner's (one
+  // function, one chain, every expiry within 45 days), so it is not saved a second time: its count is the banner's.
+  { id: "hday", tab: "Chart", set: "levels by horizon, same day, SPY", symbol: "SPY", name: "SPY, same day", bars: "SPY", path: "held:day" },
+  { id: "hweek", tab: "Chart", set: "levels by horizon, 1 week, SPY", symbol: "SPY", name: "SPY, 1 week", bars: "SPY", path: "held:week" },
+  { id: "hyear", tab: "Chart", set: "levels by horizon, 1 year, SPY", symbol: "SPY", name: "SPY, 1 year", bars: "SPY", path: "held:year" },
+  { id: "dark", tab: "Chart", set: "dark pool levels, SPY", symbol: "SPY", name: "SPY", bars: "SPY", path: "held:dark" },
   { id: "map12", tab: "Regime", set: "12-expiry map", symbol: "SPX", name: "the S&P 500", bars: "$SPX", path: "/api/heatmap/thermal?symbol=%24SPX&greek=gex&dte=45" },
   { id: "heat", tab: "Heatseeker", set: "strike map, nearest expiry", symbol: "SPX", name: "the S&P 500's nearest expiry", bars: "$SPX", path: "/api/heatseeker?symbol=%24SPX" },
   { id: "pivot", tab: "Models", set: "pivot card", symbol: "SPX", name: "the S&P 500", bars: "$SPX", path: "/api/pivot-projection?symbol=%5EGSPC" },
 ];
 export const morningCard = (id: MorningCardId): MorningCard => MORNING_CARDS.find((c) => c.id === id)!;
 
-/** `key`: a calculation id from shared/levelPlainName.ts, or "pivot:" and the pivot card's code. Names are looked up when read. */
+/** `key`: a calculation id from shared/levelPlainName.ts, "dark:" and the level's rank by dollars, or "pivot:" and the pivot card's code. Names are looked up when read. */
 export interface MorningLevel { key: string; price: number }
-export interface MorningSave { spot: number; /** When the option data behind it was produced. */ dataMs: number; levels: MorningLevel[] }
+export interface MorningSave { spot: number; /** When the option data behind it was produced; for the dark pool levels, when FINRA's file was read here. */ dataMs: number; /** The dark pool levels only: the trade date of FINRA's newest file in them. */ fileDay?: string; levels: MorningLevel[] }
 export type MorningTry = { ok: true; save: MorningSave } | { ok: false; why: string };
 
 const pos = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
@@ -78,12 +87,47 @@ function oldPivots(r: any, nowMs: number): string | null {
   return null;
 }
 
+/** What the server holds for the dark pool levels (server/activeFlow.ts heldDark). */
+export interface HeldDark { view: DarkPoolView; /** Days FINRA's stored files give a volume for. */ filed: number; fileReadMs: number | null; barsReadMs: number | null }
+/**
+ * The dark pool levels at `nowMs`. They are kept under the date of FINRA's newest file, which must be the session before
+ * today: it was published after that session's close, and today's session is the first one after it. Every price bar in
+ * them must be a finished one, and every day in FINRA's files must have its bar, or they are not the levels on the card.
+ */
+function darkSaveOf(r: HeldDark | null, nowMs: number): MorningTry {
+  const no = (why: string): MorningTry => ({ ok: false, why });
+  const v = r?.view;
+  if (!r || !v) return no("the stored files were not read");
+  if (v.state !== "ok") return no(v.reason ?? `the block is ${v.state.replace("_", " ")}`);
+  const file = v.through, before = prevTradingDay(etDate(nowMs));
+  if (file !== before) return no(`FINRA's newest file is ${file ? fullDate(file) : "not dated"}, not ${fullDate(before)}`);
+  const close = sessionCloseMs(before);
+  if (close == null || r.fileReadMs == null || r.fileReadMs <= close || r.fileReadMs > nowMs) return no("when FINRA's file was read is not known, or does not fit its date");
+  if (r.barsReadMs == null || r.barsReadMs < close + SETTLE_MARGIN_MS || r.barsReadMs > nowMs) return no(`the daily bars held were read before ${fullDate(before)} had settled`);
+  if (v.lastDay !== before || v.daysUsed !== r.filed) return no("a day in FINRA's files has no price bar");
+  if (!pos(v.lastClose?.close)) return no("no price came with it");
+  const levels = v.levels.map((l, i) => ({ key: `dark:${i + 1}`, price: l.price })).filter((l) => pos(l.price));
+  return levels.length ? { ok: true, save: { spot: v.lastClose!.close, dataMs: r.fileReadMs, fileDay: before, levels } } : no("it named no level");
+}
+
+/** Whether daily bars are the one thing missing from a morning's dark pool levels: FINRA's file is there, and finished prices for its days are not. */
+export function darkNeedsBars(r: HeldDark | null, nowMs: number): boolean {
+  const before = prevTradingDay(etDate(nowMs)), close = sessionCloseMs(before);
+  if (morningWindow(nowMs) !== "open" || !r || !r.filed || r.view.through !== before || close == null || r.fileReadMs == null) return false;
+  return r.barsReadMs == null || r.barsReadMs < close + SETTLE_MARGIN_MS || r.view.daysUsed !== r.filed;
+}
+
 /** The levels each card's reply draws, with its price, its data time and whether the reply calls itself old. */
 function partsOf(id: MorningCardId, r: any, nowMs: number): { spot: unknown; dataMs: number | null; old: string | null; levels: Array<{ key: string; price: unknown }> } {
   const calc = (x: Array<[LevelCalcId, unknown]>) => x.map(([key, price]) => ({ key, price }));
   if (id === "banner") {
     const l = r?.levels ?? {};
     return { spot: r?.spot, dataMs: ms(r?.asOf), old: r?.chainStale ? STALE_CHAIN : null, levels: calc([["call-side-above", l.callWall], ["net-zero", l.zeroGamma], ["put-side-below", l.putWall], [l.maxPainScope === "nearest" ? "max-pain-expiry" : "max-pain", l.maxPain]]) };
+  }
+  if (id === "hday" || id === "hweek" || id === "hyear") {
+    const h: HorizonLevels | undefined = r?.levels, ok = h?.state === "ok";
+    return { spot: r?.spot, dataMs: ms(r?.readAtMs), old: h && !ok ? h.reason ?? "it was not read" : r?.readState === "stale" ? STALE_CHAIN : r?.readState === "last_session" ? "its option chain is the last session's" : null,
+      levels: ok ? calc([["call-side-above", h!.ceiling], ["net-zero", h!.turningPoint], ["put-side-below", h!.floor]]) : [] };
   }
   if (id === "map12") {
     const l = r?.levels ?? {}, c = r?.chain ?? {};
@@ -108,6 +152,7 @@ export function morningSaveOf(id: MorningCardId, reply: unknown, nowMs: number):
   const no = (why: string): MorningTry => ({ ok: false, why });
   if (morningWindow(nowMs) !== "open") return no("outside the save time");
   if (!reply || typeof reply !== "object") return no("the card's read did not answer");
+  if (id === "dark") return darkSaveOf(reply as HeldDark, nowMs);
   const p = partsOf(id, reply, nowMs), open = sessionOpenMs(etDate(nowMs));
   if (p.old) return no(p.old);
   if (p.dataMs == null) return no("its option data carries no time");
@@ -146,7 +191,7 @@ export function gradeMorning(day: string, savedMs: number, levels: readonly Morn
 }
 
 /** A saved level's name, from the shared tables. */
-export const morningLevelName = (key: string): string => (key.startsWith("pivot:") ? pivotName(key.slice(6)) : levelCalcName(key as LevelCalcId)).toLowerCase();
+export const morningLevelName = (key: string): string => (key.startsWith("dark:") ? `dark pool level ${key.slice(5)}` : key.startsWith("pivot:") ? pivotName(key.slice(6)) : levelCalcName(key as LevelCalcId)).toLowerCase();
 
 export interface StoredMorning { day: string; card: MorningCardId; savedMs: number; key: string; price: number; outcome: LevelOutcome | null; maybe: boolean; why: string | null }
 /** One stored level in the weekly record's row shape. */
@@ -158,6 +203,10 @@ export function morningRow(r: StoredMorning): LevelRow {
 // ── What the cards say ──────────────────────────────────────────────────────────────────────────────────────────────
 export const MORNING_RULE =
   `The rule: levels are saved once each trading day at 9:45 AM ET, or by 10:00 AM ET when the read was late, and never changed. Only 1-minute prices after the save, in that same session, are read. The first touch counts: held is a 1-minute close ${(MORNING_DISTANCE * 100).toFixed(2)}% of the level back from it, broke is one that far through it, whichever came first inside ${LEVEL_RECORD_RULES.horizonMin} minutes; neither is counted as reached only. A level within that distance when saved is not graded. Levels saved together are not independent.`;
+
+/** What only the dark pool levels need said. */
+export const DARK_RULE = "Dark pool levels are kept under the date of FINRA's newest file and graded only in the next session: the file is posted after its own session's close, so that session is never used. They are saved only when that file was read and finished daily prices for every day in it are held; when they are not, the record asks for them once that morning.";
+const YEAR_RULE = "The 1 year levels are saved only on a morning when somebody had already picked 1 year: the record asks Schwab for nothing extra. The other mornings are counted as missed.";
 
 /** Trading days from the first recorded morning to the last one whose save time is over, that hold no save. */
 export function morningsMissed(since: string, saved: ReadonlySet<string>, nowMs: number): number {
@@ -171,23 +220,36 @@ export const firstMorning = (nowMs: number): string => { const d = etDate(nowMs)
 
 export interface MorningCardView { line: string; mornings: number }
 /** The count behind one card's Details: none yet and since when, or the counts with their n. `rows` are that card's own. */
-export function morningCardView(id: MorningCardId, rows: readonly LevelRow[], o: { since: string | null; nowMs: number; off?: string | null; /** The newest save, with the time of the option data in it. */ latest?: { savedMs: number; dataMs: number } | null }): MorningCardView {
+export function morningCardView(id: MorningCardId, rows: readonly LevelRow[], o: { since: string | null; nowMs: number; off?: string | null; /** The newest save, with the time of the option data in it. */ latest?: { savedMs: number; dataMs: number; fileDay?: string | null } | null }): MorningCardView {
   const c = morningCard(id), lead = `Record of these levels on ${c.name}`;
   if (o.off) return { mornings: 0, line: `${lead}: not kept, because ${o.off}.` };
   if (!o.since) return { mornings: 0, line: `${lead}: not read, because its start date is not stored.` };
   const days = new Set(rows.map((r) => r.savedDay)), mornings = days.size, missed = morningsMissed(o.since, days, o.nowMs);
   const miss = missed ? ` ${missed} ${missed === 1 ? "morning was" : "mornings were"} missed and ${missed === 1 ? "is" : "are"} in no count.` : "";
   if (!mornings) return { mornings, line: `${lead}: none yet. Mornings are saved from ${fullDate(o.since)}.${miss}` };
-  return { mornings, line: `${lead}, ${mornings} ${mornings === 1 ? "morning" : "mornings"} since ${fullDate(o.since)}: ${setLine(rows)}${miss}${o.latest ? ` Latest save: ${fullDate(etDate(o.latest.savedMs))}, ${etTimeLabel(o.latest.savedMs)}, from option data of ${etTimeLabel(o.latest.dataMs)}.` : ""}` };
+  return { mornings, line: `${lead}, ${mornings} ${mornings === 1 ? "morning" : "mornings"} since ${fullDate(o.since)}: ${setLine(rows)}${miss}${o.latest ? ` Latest save: ${fullDate(etDate(o.latest.savedMs))}, ${etTimeLabel(o.latest.savedMs)}, from ${o.latest.fileDay ? `FINRA's file of ${fullDate(o.latest.fileDay)}` : `option data of ${etTimeLabel(o.latest.dataMs)}`}.` : ""}` };
 }
-export interface MorningReply { state: "ok" | "off" | "not_read"; rule: string; cards: Partial<Record<MorningCardId, MorningCardView>>; reason: string | null }
+export interface MorningReply { state: "ok" | "off" | "not_read"; rule: string; cards: Partial<Record<MorningCardId, MorningCardView>>; /** The 13-week path's record (shared/modelsRecord.ts): one line, and its rule. */ weeks13?: { line: string; rule: string } | null; reason: string | null }
 /** The lines a card's Details shows, in every state of the read. `shown`: the ticker on the card, when it can be another one. */
 export function morningDetailLines(id: MorningCardId, r: MorningReply | null | undefined, failed = false, shown?: string | null): string[] {
   const c = morningCard(id), v = r?.cards[id];
   if (!v) return [failed || r ? `Record of these levels: not read (${r?.reason ?? "the request failed"}).` : "Record of these levels: being read."];
   const bare = (s: string) => s.replace(/^[$^]/, "").replace(/^GSPC$/, "SPX").toUpperCase();
-  const other = shown && bare(shown) !== c.symbol ? `The record is kept on ${c.name} only, not on ${bare(shown)}.` : null;
-  return [other, v.line, r!.state === "ok" ? r!.rule : null].filter((x): x is string => !!x);
+  const other = shown && bare(shown) !== c.symbol ? `The record is kept on ${c.symbol === "SPY" ? "SPY" : c.name} only, not on ${bare(shown)}.` : null;
+  return [other, v.line, r!.state === "ok" ? r!.rule : null, r!.state === "ok" && id === "dark" ? DARK_RULE : null].filter((x): x is string => !!x);
+}
+/** The levels by horizon: one line for each horizon, the rule once. */
+export function horizonRecordLines(r: MorningReply | null | undefined, failed = false, shown?: string | null): string[] {
+  const [first, ...rest] = morningDetailLines("hday", r, failed, shown);
+  if (r?.state !== "ok" || !r.cards.hday || !r.cards.hweek || !r.cards.hyear) return [first];
+  const lead = rest.length === 2 ? [first] : []; // the ticker shown is not SPY
+  return [...lead, r.cards.hday.line, r.cards.hweek.line, r.cards.banner ? `1 month is the Chart banner's set, saved once, and this is the banner's count: it also holds the banner's ${levelCalcWord("max-pain-expiry")}, from the nearest expiry, which is not one of the three levels here. ${r.cards.banner.line}` : null, r.cards.hyear.line, YEAR_RULE, r.rule].filter((x): x is string => !!x);
+}
+/** The 13-week path's lines. `shown`: the symbol on the Models tab. */
+export function weeksRecordLines(r: MorningReply | null | undefined, failed = false, shown?: string | null): string[] {
+  if (!r) return [failed ? "Record of this path: not read (the request failed)." : "Record of this path: being read."];
+  if (!r.weeks13) return [`Record of this path: not read (${r.reason ?? "no reason given"}).`];
+  return [shown && shown !== "^GSPC" ? "The record is kept on the S&P 500 only." : null, r.weeks13.line, r.weeks13.rule].filter((x): x is string => !!x);
 }
 
 /** When the recorder looks next: at the save time, every minute while a card is still due, else within five minutes. */

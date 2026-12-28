@@ -11,7 +11,7 @@ import { etDate, isTradingDay, sessionCloseMs } from "../shared/exchangeCalendar
 import { dailyBarEtDate } from "../shared/macroCalendar";
 import { SETTLE_MARGIN_MS } from "../shared/outlookWindowRecord";
 import type { ForecastView } from "../shared/forecastView";
-import type { ModelsJson } from "../shared/modelsRecord";
+import { WEEKS_RULE, type ModelsJson } from "../shared/modelsRecord";
 import type { PricedPathsReply } from "../shared/pricedPaths";
 import { weeklyView, type WeeklyView } from "../shared/weeklyRecord";
 import { forecastView } from "./forecastModel";
@@ -39,6 +39,29 @@ async function saveLevels(nowMs: number): Promise<void> {
   } catch { /* not built yet: a later read this morning saves them */ }
 }
 
+/** Saves the week's 13-week path when it is due, from the build already made. The morning recorder looks (server/morningReads.ts), so it needs no screen on this card. */
+export async function saveWeeks(nowMs: number = Date.now()): Promise<void> {
+  if (isDemo()) return;
+  await gradeHeld(nowMs);
+  if (!store().weeksDue(nowMs)) return;
+  const { internalJson } = await import("./internalApi");
+  store().saveWeeks(await internalJson<ModelsJson>("/api/models?symbol=^GSPC&peek=1", { timeoutMs: 5_000 }), Date.now());
+}
+/** How far back held daily bars must reach before they grade a row: past the oldest open one (a 3 Months level, the path's 13th week). */
+const HELD_REACH_MS = 170 * 86_400_000;
+/** Grades the S&P 500 rows that are due from daily bars already held (the pivot card's own read each morning). Asks Schwab for nothing. */
+async function gradeHeld(nowMs: number): Promise<void> {
+  const today = etDate(nowMs), close = isTradingDay(today) ? sessionCloseMs(today) : null;
+  if (!store().due(nowMs, close != null && nowMs >= close + SETTLE_MARGIN_MS).includes("$SPX")) return;
+  const h = (await import("./schwab")).heldDailyBars("$SPX", nowMs - HELD_REACH_MS);
+  if (h) store().grade("$SPX", h.candles.map((c) => ({ date: dailyBarEtDate(c.datetime, etDate), high: c.high, low: c.low, close: c.close })), h.fetchedAtMs);
+}
+/** The path's own count for its Details. */
+export function weeksRecord(nowMs: number = Date.now()): { line: string; rule: string } {
+  store().weeksDue(nowMs);
+  return { line: store().weeksLine(nowMs), rule: WEEKS_RULE };
+}
+
 const GRADE_EVERY_MS = 30 * 60_000;
 let lastGrade = 0, grading: Promise<void> | null = null;
 function gradeDue(nowMs: number): void {
@@ -62,6 +85,7 @@ function gradeDue(nowMs: number): void {
 export async function getWeeklyRecord(nowMs: number = Date.now()): Promise<WeeklyRecordReply> {
   if (isDemo()) return { ...weeklyView([], { asOfMs: nowMs, off: OFF_IN_SAMPLE }), forecast: forecastView([], null) };
   await saveLevels(nowMs);
+  try { await saveWeeks(nowMs); } catch { /* a later look saves it */ }
   try { gradeDue(nowMs); } catch { /* graded at a later read */ }
   const { rows, unread } = await readRecordRows(sqlite as any, nowMs);
   let forecast: ForecastView | null = null;

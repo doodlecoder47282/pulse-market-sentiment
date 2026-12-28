@@ -14,9 +14,10 @@
 import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
+import type { HeldDark } from "../shared/morningReads";
 import { barDay, gateShort, expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type ActiveFlowResponse } from "../shared/activeFlow";
 import { assembleStructures, LEG_MIN_CONTRACTS, spreadSet, type SpreadSet, type StructuresView } from "../shared/structures";
-import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
+import { assembleActiveFlow, darkPoolView, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
 import { alertsSince, WHALE_SINCE_MAX_ROWS, type WhaleSinceReply } from "../shared/chartOverlays";
 import { coverage } from "../shared/scanCoverage";
@@ -126,6 +127,20 @@ export async function readStructuresInput(rawSymbol: string, nowMs: number): Pro
     out.state = "not_read"; out.reason = "read failed"; out.detail = detailOf(e);
   }
   return out;
+}
+
+/**
+ * SPY's dark pool levels for the morning record, from FINRA's stored files and daily bars already held. Asks neither
+ * Schwab nor FINRA for anything. `fileReadMs`: when the newest file was read here; `barsReadMs`: when the bars were fetched.
+ */
+export async function heldDark(nowMs: number = Date.now()): Promise<HeldDark> {
+  const { offExchangeFor, finraFileReadMs } = await import("./finraOffExchange");
+  const { heldDailyBars } = await import("./schwab");
+  const offEx = offExchangeFor("SPY", nowMs), first = offEx?.days[0]?.day;
+  const h = first ? heldDailyBars("SPY", Date.parse(`${first}T23:59:59Z`)) : null;
+  const bars = h ? h.candles.map((c: any) => ({ day: barDay(c.datetime), high: c.high, low: c.low, close: c.close, volume: Number.isFinite(c.volume) ? c.volume : null })) : null;
+  const view = darkPoolView({ applicable: true, expected: expectedFinraDay(nowMs), offEx, bars, barsReason: "no daily bars of SPY are held", weekly: { state: "not_read", reason: null, weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null } });
+  return { view, filed: offEx?.days.length ?? 0, fileReadMs: view.through ? finraFileReadMs(view.through) : null, barsReadMs: h?.fetchedAtMs ?? null };
 }
 
 const heldStructures = new Map<string, { at: number; r: StructuresView }>();

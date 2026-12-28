@@ -77,7 +77,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "server/mmMatrix.ts": [PINNED, 9, "2e56d015"],
   "server/mmPredictions.ts": [PINNED, 5, "a15c6bba"],
   "server/models.ts": [STORED, 11, "fd7c0f3c"],
-  "server/modelsRecord.ts": [STORED, 5, "084330a0"],
+  "server/modelsRecord.ts": [STORED, 5, "0e9f7f00"],
   "server/odteAlertEngine.ts": [OTHER, 13],
   "server/odteForward.ts": [PINNED, 1, "1833c471"],
   "server/odteGrader.ts": [OTHER, 1],
