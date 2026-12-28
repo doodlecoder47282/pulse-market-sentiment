@@ -3,7 +3,7 @@
 // own stored labels, which tests and records are keyed on; this turns a label
 // (or a line that joins several) into the words the reader sees.
 
-import { levelCalcWord } from "./levelPlainName";
+import { levelCalcShort, levelCalcWord } from "./levelPlainName";
 
 const NAMES: Array<[RegExp, string]> = [
   [/\bwall above\b/gi, `${levelCalcWord("net-calming-above")} above`],
@@ -47,4 +47,13 @@ export function plainLevelName(label: string | null | undefined): string {
   let out = src;
   for (const h of hits) out = out.slice(0, h.at) + h.to + out.slice(h.at + h.len);
   return out;
+}
+
+/**
+ * The same words where a sentence has one line to fit on (the level board's plain sentence): the table's short form for the
+ * close magnet, and the ceiling and floor without the side their name already says.
+ */
+export function plainLevelNameTight(label: string | null | undefined): string {
+  const up = levelCalcWord("net-calming-above"), down = levelCalcWord("net-calming-below");
+  return plainLevelName(label).replaceAll(levelCalcWord("pin-near-price"), levelCalcShort("pin-near-price").toLowerCase()).replaceAll(`${up} above`, up).replaceAll(`${down} below`, down);
 }
