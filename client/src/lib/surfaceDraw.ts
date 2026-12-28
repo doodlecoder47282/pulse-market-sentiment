@@ -5,6 +5,7 @@
 // payload (tests/ux/surface-harness) and screenshotted at several widths.
 
 import { MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
+import { greekWords, type GreekKey } from "@shared/greekPlain";
 import { makeProjector, surfaceQuads, thinLabels, rowOfLevel, heightFraction, COMPRESS_POWER, type SurfaceNode, type SurfaceView } from "@shared/surfaceProjection";
 
 export type SurfaceCell = { expIdx: number; strikeIdx: number; expiry: string; dte: number; strike: number; exposure: number; callOI: number; putOI: number };
@@ -241,7 +242,7 @@ export function drawSurface(ctx: CanvasRenderingContext2D, data: SurfaceData, vi
     ctx.fillStyle = "rgba(226,232,240,0.85)";
     ctx.font = "10px ui-monospace, monospace";
     ctx.textAlign = "left";
-    const t1 = `${greek.toUpperCase()} surface · one scale, max ${fmtCell(view.maxAbs).replace(/^[+-]/, "")}`;
+    const t1 = `${greekWords(greek as GreekKey).label} surface · one scale, max ${fmtCell(view.maxAbs).replace(/^[+-]/, "")}`;
     const t2 = `height ${scale === "linear" ? "linear" : `|v/max|^${COMPRESS_POWER}`} · open interest only`;
     if (ctx.measureText(`${t1} · ${t2}`).width <= view.width - 16) ctx.fillText(`${t1} · ${t2}`, 8, 14);
     else { ctx.fillText(t1, 8, 14); ctx.fillText(t2, 8, 26); }

@@ -7572,8 +7572,12 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 //   odte: { why: "R-X3", inside: "map", by: { 390: [-59, -49], 1024: [-74, -64] } },
 // Once that branch is on main both builds draw the card alike: the part is then the same height in both and passes, and the
 // log asks for this list to be emptied. Empty it in the next pull request.
-// Empty: #391's set chips are on main, so both builds draw them.
+// S4: the "Why levels differ" line is gone from the 0DTE map (its set chip says it). Its height was measured on the line itself
+// in the card at each width before the first CI run (103.0, 69.8 and 71.3 px), 5 px either way. From 1920 px the taller Levels
+// card stands beside the map, so the section keeps its height there.
 const W8_REWORDED = {
+  odte: { why: "S4", inside: "map", by: { 390: [-108, -98], 1024: [-75, -65], 1920: [-76, -66] } },
+  map: { why: "holds odte", by: { 390: [-108, -98], 1024: [-75, -65], 1920: [-1, 0] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -10458,6 +10462,8 @@ if (PARTS.has("S")) {
         let list = "";
         if (t === "signals" && own) {
           const key = (x) => `${x.symbol}-${x.type}-${x.strike}-${x.expiration}`;
+          // The list is folded behind the line that gives its record (S7): open it as a reader would.
+          await p.locator('[data-testid="look-toggle"][aria-expanded="false"]').first().click({ timeout: 30000 }).catch(() => {});
           await p.locator('[data-testid="look-list"]').first().waitFor({ timeout: 30000 }).catch(() => {});
           await p.evaluate(() => { const more = Array.from(document.querySelectorAll('[data-testid="look-list"] ~ button, [data-testid="look-list"] + * button')).find((x) => /show all/i.test(x.textContent || "")); more?.click(); });
           await p.waitForTimeout(500);

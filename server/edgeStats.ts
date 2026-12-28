@@ -384,7 +384,7 @@ function sweeps(): Array<{ field: ThresholdSuggestion["field"]; current: number;
   const cfg = getFlowConfig();
   return [
     { field: "premiumFloor", current: cfg.premiumFloor, currentNote: `$${(cfg.premiumFloor / 1e6).toFixed(1)}M`, values: sweepAboveGate(cfg.premiumFloor, PREMIUM_GRID), get: (p) => Number(p.premium ?? 0), label: (v) => `$${(v / 1e6).toFixed(1)}M premium floor` },
-    { field: "volOiRatio", current: cfg.volOiRatio, currentNote: `${cfg.volOiRatio}x`, values: sweepAboveGate(cfg.volOiRatio, VOLOI_GRID), get: (p) => Number(p.volOiRatio ?? 0), label: (v) => `vol/OI ${v}x` },
+    { field: "volOiRatio", current: cfg.volOiRatio, currentNote: `${cfg.volOiRatio}x`, values: sweepAboveGate(cfg.volOiRatio, VOLOI_GRID), get: (p) => Number(p.volOiRatio ?? 0), label: (v) => `volume ${v}x open interest` },
     { field: "deltaMin", current: cfg.deltaMin, currentNote: cfg.deltaMin.toFixed(2), values: sweepAboveGate(cfg.deltaMin, DELTA_GRID), get: (p) => Math.abs(Number(p.delta ?? 0)), label: (v) => `delta floor ${v.toFixed(2)}` },
   ];
 }

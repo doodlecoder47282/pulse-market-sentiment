@@ -250,7 +250,6 @@ const KEY_WORD = /^(?:ceiling|floor|pin|flip|wall|magnet|turning point|hvl)$/;
 // that is no longer needed. This is not a list of open renames: none of these prints a level's name on a card.
 const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = {
   "client/src/components/FlowAlertsPanel.tsx": { why: "The name of a kind of flow alert (a large open position at one strike), not of a level on a map.", names: { "WALL": 8 } },
-  "client/src/components/TradeDesk.tsx": { why: "One line that ties the brief's own trade words to the boxes above it; the brief's text is graded and copied as written.", names: { "call wall": 1, "put wall": 1, "zero gamma": 1, "gamma flip": 1, "HVL": 1 } },
   "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", names: { "your pin level": 1 } },
   "client/src/pages/method.tsx": { why: "A sentence on the Method page that lists what the Signals card reads.", names: { "the ceiling": 1 } },
   "client/src/workspace/Workspace.tsx": { why: "The button that pins a panel to a ticker.", names: { "Pin": 1 } },
@@ -273,10 +272,7 @@ const WRITTEN: Record<string, { why: string; names: Record<string, number> }> = 
   "shared/tickerHeatmap.ts": { why: "The turning point cut short for a phone's narrow column; the tap opens the whole name.", names: { "turn pt": 1 } },
   "shared/weekBoard.ts": { why: "A key: a block of the share picture.", names: { "walls": 1 } },
   "server/deskBoard.ts": { why: "The option map's stored label.", names: { "gamma flip": 1 } },
-  "server/discordBatcaveCard.ts": { why: "The model's level name in the Discord post, not a tab.", names: { "TOP LEVEL ABOVE": 1 } },
-  "server/eodEnhancer.ts": { why: "The closing brief's own trade words: its text is stored, graded and copied as written.", names: { "Put Wall": 4, "Zero Gamma (flip)": 1, "HVL": 4, "Zero Gamma": 3, "Gamma Flip": 3, "Call Wall": 1 } },
   "server/models.ts": { why: "Stored label fields of the model's levels; no card prints them (the Models tab names a level by its kind, shared/modelLevelWords.ts).", names: { "CALL WALL": 2, "CEILING": 1, "PUT WALL": 2, "FLOOR": 1, "ZERO-Γ FLIP": 2, "FLIP": 1, "PIN": 1, "TOP LEVEL ABOVE": 1 } },
-  "server/routes.ts": { why: "The closing brief's own trade words: its text is stored, graded and copied as written.", names: { "HVL": 16, "put wall": 6, "call wall": 6, "gamma flip": 2, "Call Wall": 2, "Put Wall": 2, "Zero Gamma": 2, "Gamma Flip": 2 } },
 };
 const KEYED: Record<string, Record<string, number>> = {
   "client/src/components/ChartLevelsCard.tsx": { "wall": 1, "magnet": 1 },
@@ -356,7 +352,6 @@ const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
   "client/src/components/EdgeInfo.tsx": { why: "\"Magnet strength\", the name of a score of the strike ranking, not of a level.", n: 1 },
   "client/src/components/FlowAlertsPanel.tsx": { why: "\"Strike magnet\", a kind of flow alert.", n: 1 },
   "client/src/components/OdteMapCard.tsx": { why: "The option map's stored label, read as a key.", n: 1 },
-  "client/src/components/TradeDesk.tsx": { why: "The line that ties the brief's own trade words to the boxes.", n: 4 },
   "client/src/components/edgelab/EdgeBriefing.tsx": { why: "A number the owner typed in himself, said as his (\"your pin level\").", n: 1 },
   "shared/flowAlerts.ts": { why: "A kind of flow alert, as stored.", n: 1 },
   "shared/gamePlanFixture.ts": { why: "An outside plan as the owner would paste it, for the tests and the sample.", n: 1 },
@@ -371,18 +366,14 @@ const RETIRED_KEPT: Record<string, { why: string; n: number }> = {
   "shared/setupRules.ts": { why: "A sentence of the setup rules about how large a strike has to be.", n: 1 },
   "server/dailyPlaybook.ts": { why: "A field of the reply (\"magnets\"), not printed.", n: 1 },
   "server/deskBoard.ts": { why: "The option map's stored labels, read as keys.", n: 2 },
-  "server/discordBatcaveCard.ts": { why: "The Discord post, not a tab: its wording is not part of this change.", n: 7 },
   "server/discordScheduler.ts": { why: "A line of the server's log.", n: 1 },
-  "server/eodEnhancer.ts": { why: "The closing brief's own trade words: its text is stored, graded and copied as written.", n: 6 },
   "server/intoCloseRecord.ts": { why: "A comment inside the database table's text.", n: 1 },
-  "server/levelPlaybook.ts": { why: "The Discord post's lines, not a tab.", n: 2 },
   "server/masterAlpha.ts": { why: "The instruction to the language model, not printed.", n: 1 },
   "server/masterAlphaFit.ts": { why: "A stand-in sentence of the stored model row.", n: 1 },
   "server/models.ts": { why: "Stored label fields of the model's levels; no card prints them.", n: 7 },
   "server/odteProjection.ts": { why: "What a strike does in the projection's notes (\"magnet into the close\"), beside its own name.", n: 2 },
   "server/openingReadStore.ts": { why: "A comment inside the database table's text.", n: 1 },
   "server/protocolReplay.ts": { why: "The option map's stored label, named in a note on what a replay leaves out.", n: 1 },
-  "server/routes.ts": { why: "The closing brief's own trade words and the stored keys around it.", n: 28 },
   "server/sources.ts": { why: "The error when a chain cannot be priced, not a level.", n: 1 },
   "server/targetDerivation.ts": { why: "A note on what a backtest's stand-ins are.", n: 1 },
 };

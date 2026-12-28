@@ -37,5 +37,5 @@ test("the worth a look list opens to its first rows, says how many there are, an
   const ui = src("client/src/components/WhaleFlowPanel.tsx");
   assert.match(ui, /shown = all \? rows : rows\.slice\(0, LOOK_FACE_ROWS\)/);
   assert.match(ui, /`Show all \$\{rows\.length\}`/);
-  assert.match(ui, /data-testid="look-count" data-word-budget="data">\{rows\.length\}/, "the header count uses every row");
+  assert.match(ui, /data-testid="look-count" data-word-budget="data">\{counted \? rows\.length : /, "the header count uses every row");
 });

@@ -4,7 +4,8 @@
 // marketStateFace); the levels and the if-then path are the Signals card's own, from the same option map
 // (/api/odte/map, nearest expiry and the week's last expiry) worded by the same function (todayPlan); the record is the
 // Signals card's own count (server/optionLevelRecord.ts). A part that did not come back says "not read" with the reason.
-// The week's map is not saved, so its levels have never been graded: that is said, and nothing stands in for a record.
+// The week's levels are saved and graded by the Models tab's store (shared/modelsRecord.ts, set "Week levels"); this read says
+// where that record is and gives no count of its own.
 import { etFullLabel } from "./etTime";
 import { fullDate } from "./fullDate";
 import { levelCalcName } from "./levelPlainName";
@@ -35,6 +36,8 @@ export interface AlphaLevelSet {
   levels: AlphaLevel[];
   headline: string | null;
   path: string[];
+  /** The first step in a few words, for a card's face; null when the price's side or the turning point was not read. */
+  step: string | null;
   readAt: string | null;
   /** Why it is not read, or why the read is not current; null when there is nothing to say. */
   note: string | null;
@@ -48,7 +51,8 @@ export interface AlphaMarket { label: string; labelState: "read" | "not_read"; s
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const px = (x: number | null | undefined) => (fin(x) ? Math.round(x).toLocaleString("en-US") : null);
 const reason = (s: string | null | undefined, fallback: string) => (s && s.trim() ? s.trim().replace(/\.+$/, "") : fallback);
-export const WEEK_RECORD = "no record yet: the week's levels are not saved, so none has been graded (n=0)";
+/** Where the week's record is: shared/modelsRecord.ts saves the Week view's levels once for each end date and grades them once it has settled. */
+export const WEEK_RECORD = "The week's levels are saved once for each week, on a morning the Models tab has a current read, and graded when the week has ended. The counts are in the weekly record on the Models tab.";
 export const PATH_RECORD = "The path is a set of rules on the option map, with no record yet of its own (n=0).";
 
 function recordOf(r: Read<RecordReply>): { short: string; lines: string[] } {
@@ -60,9 +64,15 @@ function recordOf(r: Read<RecordReply>): { short: string; lines: string[] } {
   return { short: `record: ${n} session${n === 1 ? "" : "s"}`, lines: [`Morning levels over ${n} session${n === 1 ? "" : "s"} (n=${n})${span}: ${c.rows.join("; ")}.`, ...(c.caution ? [c.caution] : [])] };
 }
 
+/** "Below 7,330: bigger swings in this model." The same rule as todayPlan's first step: the far side of the turning point is the other one. */
+export function shortStep(atSpot: string | null | undefined, spot: number, flip: number | null | undefined): string | null {
+  if (!fin(flip) || (atSpot !== "long" && atSpot !== "short")) return null;
+  return `${flip > spot ? "Above" : "Below"} ${px(flip)}: ${atSpot === "long" ? "bigger" : "smaller"} swings in this model.`;
+}
+
 function setOf(title: AlphaLevelSet["title"], r: Read<MapReply>, record: { short: string; lines: string[] }): AlphaLevelSet {
   const none = (state: AlphaLevelSet["state"], note: string, expiry: string | null = null, readAt: string | null = null): AlphaLevelSet =>
-    ({ title, state, expiry, levels: [], headline: null, path: [], readAt, note, recordShort: record.short, record: record.lines });
+    ({ title, state, expiry, levels: [], headline: null, path: [], step: null, readAt, note, recordShort: record.short, record: record.lines });
   if (!r.ok) return none("not_read", reason(r.why, "the option map did not come back"));
   const m = r.body, expiry = m.expiry ? fullDate(m.expiry) : null, readAt = etFullLabel(m.chainAsOfMs) || null;
   if (title === "This week" && m.sameAsNearest) return none("same", "the week's last expiry is the one today's levels are read for", expiry, readAt);
@@ -77,7 +87,7 @@ function setOf(title: AlphaLevelSet["title"], r: Read<MapReply>, record: { short
     readAtMs: m.chainAsOfMs, weekExpiryLabel: title === "This week" ? expiry : null,
   });
   return {
-    title, state: "ok", expiry, headline: plan.headline, path: plan.path, readAt,
+    title, state: "ok", expiry, headline: plan.headline, path: plan.path, step: shortStep(m.band?.atSpot, spot, lm.flip), readAt,
     note: m.dataState === "ok" ? null : `not current: ${reason(m.reason, "the option data is from an earlier read")}`,
     levels: [
       { name: levelCalcName(pinAbove ? "pin-near-price" : "net-calming-above"), value: px(above) ?? "none" },
@@ -95,7 +105,7 @@ export function buildAlphaMarket(i: AlphaMarketInput): AlphaMarket {
     sentence: face?.sentence ?? `Not read: ${reason(i.state.ok ? null : i.state.why, "the market state did not come back")}.`, rule: face?.rule ?? "",
     sets: [
       setOf("Today", i.today, recordOf(i.record)),
-      setOf("This week", i.week, { short: "no record yet", lines: [`${WEEK_RECORD[0].toUpperCase()}${WEEK_RECORD.slice(1)}.`] }),
+      setOf("This week", i.week, { short: "record on Models", lines: [WEEK_RECORD] }),
     ],
   };
 }

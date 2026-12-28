@@ -172,7 +172,7 @@ test("hand-set numbers are behind a tap with what builds them, and never called 
   assert.match(p, /data-testid=\{`theme-rank-\$\{tone\}-\$\{i\}`\}>[\s\S]{0,260}Rank \{t\.conviction\} of 100: up to 60 points/);
   const why = d.indexOf("{showWhy && (");
   for (const x of ["<CandidateRow key", "Read strength {conf} of 100", "{top3.map("]) assert.ok(d.indexOf(x) > why, `${x} is behind the tap`);
-  for (const code of ["GEX", "Vanna", "Charm", "Vomma", "Zomma", "2.5D", "Per-date"]) assert.ok(HEDGING_MAP_WORDS.some((l) => l.includes(code)), code);
+  for (const code of ["GEX", "Vanna", "Charm", "Vomma", "Zomma", "2.5D", "per-date"]) assert.ok(HEDGING_MAP_WORDS.some((l) => l.includes(code)), code);
   assert.doesNotMatch(HEDGING_MAP_WORDS.join(" "), HOUSE);
   assert.match(src("client/src/workspace/registry.tsx"), /"thermal-heatmap": panel\(\(\) => import\("@\/components\/regime\/HedgingMap"\)\)/);
 });

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { contractAlerts, heavyStrikes, mergeAlerts, strikeOnly, alertKey, type FlowAlert } from "../../shared/flowAlerts.ts";
 import { barLine, glanceFlow, glanceLine, GLANCE_NOTES } from "../../shared/flowChart.ts";
 import { flowFeedState } from "../../shared/flowFeed.ts";
-import { flagDay, gateFace, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, whyText, worthALook, type LookCluster, type LookFollow, type LookWhale } from "../../shared/worthALook.ts";
+import { flagDay, gateFace, LOOK_EARLIER_COUNT, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, whyText, worthALook, type LookCluster, type LookFollow, type LookWhale } from "../../shared/worthALook.ts";
 import { barDay, gateShort, levelDistance } from "../../shared/activeFlow.ts";
 import { LONG_FACE_NOTE } from "../../shared/longFlow.ts";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar.ts";
@@ -96,7 +96,7 @@ test("R-C21, R-W23 and the words: built from the live gate, short, and none of t
   assert.ok(words(LOOK_NOTE) + words("Worth a look Details") <= 40);
   assert.ok(words(`Listed: ${ABNORMAL_RULE}.`) + words(REPEAT_LIMIT) <= 40);
   assert.match(REPEAT_LIMIT, /cannot be seen in chain totals/); assert.match(src("client/src/components/FlowAlertsPanel.tsx"), /data-testid="flow-repeat-limit">\{REPEAT_LIMIT\}/);
-  assert.deepEqual([LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, ...GLANCE_NOTES].filter(hasFlowBanned), []);
+  assert.deepEqual([LOOK_NOTE, LOOK_RECORD, LOOK_EARLIER_COUNT, REPEAT_LIMIT, ...GLANCE_NOTES].filter(hasFlowBanned), []);
 });
 
 test("the new card is registered, on Signals, with a Copy image source", () => {

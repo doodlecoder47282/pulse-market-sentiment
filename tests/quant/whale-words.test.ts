@@ -34,9 +34,9 @@ test("the direction label is described as the gate makes it", () => {
 test("every label a new reader meets is explained, and the claims the first draft got wrong stay corrected", () => {
   const words = whaleWords();
   const by = (t: string) => words.find((w) => w.term.startsWith(t))!.meaning;
-  for (const t of ["whale", "call / put", "premium", "vol/OI", "NEW STRIKE", "why it is listed", "volume rose", "tracking", "entry / mark / mid", "peak", "volume since flagged", "up / down", "gave back", "no quote"]) assert.ok(by(t), t);
+  for (const t of ["whale", "call / put", "premium", "volume 44.2x open interest", "NEW STRIKE", "why it is listed", "volume rose", "tracking", "entry / mark / mid", "peak", "volume since flagged", "up / down", "gave back", "no quote"]) assert.ok(by(t), t);
   assert.match(by("premium"), /an estimate of today's dollars traded/);
-  assert.match(by("vol/OI"), /does not show whether trades opened or closed positions/);
+  assert.match(by("volume 44.2x open interest"), /does not show whether trades opened or closed positions/);
   assert.match(by("volume rose"), /scans of quotes, not individual trades, so the same size traded again and again cannot be seen/);
   assert.match(by("volume rose"), /the first counting the day's volume so far, each later one the new volume since the previous scan/);
   assert.match(by("volume rose"), /company size, read from Schwab once a day \(index products and funds use the largest floors\)\. While the size is not read, one that passes the mega-cap rule/);

@@ -113,7 +113,6 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Trade Desk, Gamma fields when the week view was not read | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
 | Trade Desk, Weekly levels | Second level above, Second level below, Max pain | View set | `model-above-ceiling`, `model-below-floor`, `max-pain` |
 | Trade Desk, Gamma map | Call wall, Put wall, Turning point | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
-| Trade Desk, Daily playbook chart | Call wall, Put wall, Turning point, Expiry max pain | SPY 45-day set | `call-side-above`, `put-side-below`, `net-zero`, `max-pain-expiry` |
 | Workspace, Level bands | PIN band, EXHAUST band, ACCEL band, FLIP band | Single-expiry set | `band-pin`, `band-exhaust`, `band-accel`, `band-flip` |
 | Workspace, 0DTE plan board | Ceiling, Floor, Turning point, Close magnet | Session set | `net-calming-above`, `net-calming-below`, `net-zero`, `pin-near-price` |
 | Workspace, 0DTE plan board, the week | Ceiling, Floor, Turning point | Week set | `net-calming-above`, `net-calming-below`, `net-zero` |
@@ -126,6 +125,8 @@ number; two numbers under one name stand under two different chips (`tests/quant
 | Workspace, 0DTE Greek map, saved levels | Saved pin | none: Kept prices, not read from a chain: the name says "Saved", and the card gives when they were saved. | `saved-pin` |
 | Regime, Exposure map | Calming above, Swing below, Turning point | 12-expiry set | `map-calming-above`, `map-swing-below`, `net-zero` |
 | Edge Lab, Key levels | Call wall, Put wall, Turning point | 45-day set | `call-side-above`, `put-side-below`, `net-zero` |
+| Edge Lab, S&P 500 levels, today | Ceiling, Turning point, Floor, Close magnet | Session set | `net-calming-above`, `net-zero`, `net-calming-below`, `pin-near-price` |
+| Edge Lab, S&P 500 levels, this week | Ceiling, Turning point, Floor, Close magnet | Week set | `net-calming-above`, `net-zero`, `net-calming-below`, `pin-near-price` |
 | Edge Lab, Gamma curve | Turning point | 45-day set | `net-zero` |
 | Outlook, Expiries | Expiry max pain | Single-expiry set | `max-pain-expiry` |
 | Outlook, Option levels by horizon | Call wall, Turning point, Put wall | Picked-horizon set | `call-side-above`, `net-zero`, `put-side-below` |

@@ -4258,3 +4258,15 @@ Evidence: the quant suite, and CI's phone checks of the tab and the boards (Part
 Not verified: nothing was seen live. The site is down, so every figure looked at is the sample edition's.
 
 Next step: the owner's five choices in PR #411, then the merge is his.
+
+## 2026-12-28: the last small rows (`feat/last-small-rows`, local, not pushed)
+
+Built: S4, S6, S7, X5, X20, R-X3, R5, E2, V14, and two wrong statements in the code (the week's levels are saved and graded;
+the daily playbook chart is on no tab). No level, odds, score or grade changed: the closing brief's saved plays hold types,
+directions and prices, no level names, so its record is the same one.
+
+Evidence: `tests/quant/last-small-rows.test.ts` and the quant suite; the changed cards drawn alone in Chromium at 360, 390 and
+1440 px on made-up replies. Not verified: the whole page, CI's scan, live data. `W8_REWORDED` in the phone scan holds the 0DTE
+map's removed line with bounds measured outside CI: check them on the first run, and empty the list once this is on main.
+
+Next step: merge main once the four builds are on it, then push and read the first CI run.

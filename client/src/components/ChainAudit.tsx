@@ -28,7 +28,6 @@ import { apiRequest } from "@/lib/queryClient";
 // ─── Types (mirror server/chainAudit.ts) ─────────────────────────────────────
 
 import PlainRead from "@/components/PlainRead";
-import LevelScopeNote from "@/components/LevelScopeNote";
 import { readDex, readGexLadder, readKeyLevels, readPinning, readUnusualVolume, readVolSurface, readVrp, type PlainRead as PlainReadT } from "@shared/plainReads";
 
 interface DEXResult {
@@ -511,7 +510,6 @@ export default function ChainAudit() {
           {/* Row 2: GEX Decay Ladder */}
           <Section title="GEX Decay Ladder — by DTE Bucket" testId="section-gex-decay" plain={readGexLadder(audit.gexDecay, data.spot, audit.oiState)}>
             <div className="mb-2" data-testid="gex-decay-set"><LevelSetChip set="columns" takenAtMs={(data as any).chainAsOfMs ?? null} replyAtMs={data.asOf ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="gex-decay-set-chip" /></div>
-            <LevelScopeNote panel="chainAudit" />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <GEXBucketCard label="0DTE" bucket={audit.gexDecay.zerodte} testId="gex-bucket-0dte" />
               <GEXBucketCard label="1–2 DTE" bucket={audit.gexDecay.short} testId="gex-bucket-short" />
@@ -786,7 +784,7 @@ export default function ChainAudit() {
           </Section>
 
           {/* Row 6: Unusual Volume Table */}
-          <Section title="Unusual Volume — Vol/OI Ratio > 2x" testId="section-unusual-vol" plain={readUnusualVolume(audit.unusualVolume, audit.oiState)}>
+          <Section title="Unusual volume: more than twice open interest" testId="section-unusual-vol" plain={readUnusualVolume(audit.unusualVolume, audit.oiState)}>
             {audit.unusualVolume.length === 0 ? (
               <div className="font-mono text-[11px] text-muted-foreground text-center py-4">no unusual volume — flow is quiet at current thresholds</div>
             ) : (

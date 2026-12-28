@@ -2,6 +2,7 @@ import LevelSetChip from "@/components/levels/LevelSetChip";
 import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
+import { GREEK_PLAIN, MAP_VIEWS, SCALE_WORDS, greekWords, mapTapWords, type GreekKey } from "@shared/greekPlain";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalCellWidth, thermalOiChip, thermalPartialChip, thermalSymbolChip } from "@shared/regimeCompact";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -61,14 +62,11 @@ type ThermalResp = {
   source: string;
 };
 
-type Greek = "gex" | "vanna" | "charm" | "vomma" | "zomma";
-const GREEKS: Array<{ key: Greek; label: string; desc: string; unit: string }> = [
-  { key: "gex", label: "GEX", desc: "Dealer gamma: $ of delta hedge per 1% move", unit: "$ delta hedge per 1% spot move" },
-  { key: "vanna", label: "Vanna", desc: "Dealer delta change per +1 vol point", unit: "$ delta hedge per +1 vol point" },
-  { key: "charm", label: "Charm", desc: "Dealer delta change over one day", unit: "$ delta hedge over 1 day" },
-  { key: "vomma", label: "Vomma", desc: "Dealer vega change per +1 vol point", unit: "$ vega per +1 vol point" },
-  { key: "zomma", label: "Zomma", desc: "GEX change per +1 vol point", unit: "$ GEX per +1 vol point" },
-];
+type Greek = GreekKey;
+const UNITS: Record<Greek, string> = {
+  gex: "$ delta hedge per 1% spot move", vanna: "$ delta hedge per +1 vol point", charm: "$ delta hedge over 1 day",
+  vomma: "$ vega per +1 vol point", zomma: "$ GEX per +1 vol point",
+};
 
 // Diverging color: positive = emerald (long gamma / support), negative = rose (short gamma / risk)
 function colorFor(exposure: number, maxAbs: number): string {
@@ -119,6 +117,11 @@ export default function ThermalHeatmap() {
   // per-date: each expiry column normalizes to its own max, so every date lights
   // up green at its hottest strike and shades out from there. global: one scale
   // across the whole grid (near-dated OI dominates and far dates look dead).
+  /** The measure's plain label, on the picture, the legend and the copied text. */
+  const G = greekWords(greek).label;
+  const [tapped, setTapped] = useState<{ kind: "greek" | "view"; key: string } | null>(null);
+  const tapWords = (kind: "greek" | "view", key: string) => setTapped((t) => (t?.kind === kind && t.key === key ? null : { kind, key }));
+  const words = tapped ? mapTapWords(tapped.kind, tapped.key) : null;
   const [scaleMode, setScaleMode] = useState<"per-date" | "global">("per-date");
   // grid: the strike x expiry table with the dollar in every cell; surface: the
   // same numbers as a 3D height field on one scale (ThermalSurface.tsx).
@@ -378,7 +381,7 @@ export default function ThermalHeatmap() {
     ctx.fillStyle = "rgba(226,232,240,0.85)";
     ctx.font = "11px ui-monospace, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(`${greek.toUpperCase()} · strike × expiry · ${scaleMode === "per-date" ? "each date to its own max" : "one scale"} · open interest only`, marginLeft, marginTop - 32);
+    ctx.fillText(`${G} · strike × expiry · ${scaleMode === "per-date" ? "each date to its own max" : "one scale"} · open interest only`, marginLeft, marginTop - 32);
   }, [data, grid, greek, scaleMode, colMax, viewMode]);
 
   // Hover handler
@@ -409,7 +412,7 @@ export default function ThermalHeatmap() {
     : null;
   const oiChip = thermalOiChip(data?.oiState);
   const partialChip = canPlot ? thermalPartialChip(data?.method?.contractsNoSigma) : null;
-  const unit = GREEKS.find((g) => g.key === greek)?.unit;
+  const unit = UNITS[greek];
   const showLevels = greek === "gex" && !!data && canPlot;
   const methodLine = data ? `${unit} · reported open interest, not intraday inventory, marked with the supplied spot and volatility${data.method ? ` · assumed r ${(data.method.r * 100).toFixed(1)}% q ${(data.method.q * 100).toFixed(1)}% · ${data.method.contractsUsed} contracts priced` : ""}${data.method && data.method.contractsNoSigma > 0 ? `, ${data.method.contractsNoSigma} without an implied vol` : ""}` : null;
   const DEALER_LINE = "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.";
@@ -425,7 +428,7 @@ export default function ThermalHeatmap() {
     DEALER_LINE,
     ...edgeInfoLines("thermal-heatmap"),
   ];
-  const legendText = data ? [`positive ${greek.toUpperCase()} exposure (model)`, `negative ${greek.toUpperCase()} exposure (model)`, `colour scale: ${scaleMode === "per-date" ? "each date to its own max" : "one scale across the grid"}`].join(" · ") : null;
+  const legendText = data ? [`positive ${G} exposure (model)`, `negative ${G} exposure (model)`, `colour scale: ${scaleMode === "per-date" ? "each date to its own max" : "one scale across the grid"}`].join(" · ") : null;
   const levelFigures = showLevels && data ? [
     { label: MAP_UP, value: data.levels.callWall != null ? String(data.levels.callWall) : "n/a", tag: THERMAL_BASIS_CHIP },
     { label: MAP_DOWN, value: data.levels.putWall != null ? String(data.levels.putWall) : "n/a", tag: THERMAL_BASIS_CHIP },
@@ -435,7 +438,7 @@ export default function ThermalHeatmap() {
     : !data ? null
     : allZero ? `Every ${symbol} cell is $0: no open interest from Schwab`
     : !canPlot ? `Nothing drawn: ${data.reason ?? data.dataState ?? "no exposure"}`
-    : `${symbol} ${greek.toUpperCase()} map${showLevels ? `: ${MAP_UP} ${data.levels.callWall ?? "n/a"} · ${MAP_DOWN} ${data.levels.putWall ?? "n/a"} · ${MAP_TURN} ${data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a"}` : ""}`;
+    : `${symbol} ${G} map${showLevels ? `: ${MAP_UP} ${data.levels.callWall ?? "n/a"} · ${MAP_DOWN} ${data.levels.putWall ?? "n/a"} · ${MAP_TURN} ${data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a"}` : ""}`;
   const CHIP = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight";
 
   return (
@@ -445,43 +448,45 @@ export default function ThermalHeatmap() {
           <Flame className="w-4 h-4 text-amber-400" />
           <h3 className="bc-rg-head text-foreground font-semibold text-sm tracking-wide">Thermal · dealer exposure map</h3>
         </div>
-        <div className="flex flex-wrap items-center gap-1" data-testid="thermal-greek-selector">
-          {(["grid", "3d", "surface"] as const).map(m => (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" data-testid="thermal-greek-selector">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="How the map is drawn">
+          {MAP_VIEWS.map(({ key: m, label }) => (
             <button
               key={m}
+              type="button"
               data-testid={`thermal-view-${m}`}
               aria-pressed={viewMode === m}
-              onClick={() => setViewMode(m)}
-              className={`min-h-[44px] px-2 py-0.5 text-xs rounded font-mono uppercase tracking-wider transition text-foreground ${
-                viewMode === m
-                  ? "bg-primary/15 border border-primary"
-                  : "border border-border"
-              }`}
+              onClick={() => { setViewMode(m); tapWords("view", m); }}
+              className={`min-h-[44px] rounded-lg border px-2.5 py-0.5 text-[13px] text-foreground transition lg:min-h-[32px] ${viewMode === m ? "border-primary bg-primary/15 font-medium" : "border-border hover:bg-white/[0.04]"}`}
               disabled={m === "3d" && !webgl}
-              title={m === "grid" ? "Strike x expiry table with the dollar value in every cell" : m === "3d" ? (webgl ? "Interactive 3D: drag to rotate, pinch to zoom, call/put/net layers" : "WebGL is not available on this device; use 2.5D") : "Projected surface with rotate/tilt sliders (works without WebGL)"}
+              title={m === "3d" && !webgl ? "3D graphics are not available on this device; use Tilted" : undefined}
             >
-              {m === "grid" ? "grid" : m === "3d" ? "3D" : "2.5D"}
+              {label}
             </button>
           ))}
-          <span className="mx-1 h-3 w-px bg-slate-700" />
-          {GREEKS.map(g => (
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="What the map measures">
+          {GREEK_PLAIN.map(g => (
             <button
               key={g.key}
+              type="button"
               data-testid={`thermal-greek-${g.key}`}
               aria-pressed={greek === g.key}
-              onClick={() => setGreek(g.key)}
-              className={`min-h-[44px] px-2 py-0.5 text-xs rounded font-mono uppercase tracking-wider transition text-foreground ${
-                greek === g.key
-                  ? "bg-primary/15 border border-primary"
-                  : "border border-border"
-              }`}
-              title={g.desc}
+              onClick={() => { setGreek(g.key); tapWords("greek", g.key); }}
+              className={`min-h-[44px] rounded-lg border px-2.5 py-0.5 text-[13px] text-foreground transition lg:min-h-[32px] ${greek === g.key ? "border-primary bg-primary/15 font-medium" : "border-border hover:bg-white/[0.04]"}`}
             >
               {g.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
+      {/* What the button just tapped means, with the trade's word for it; a second tap on the same button closes it (R5). */}
+      {words && (
+        <p role="note" className="mb-2 rounded-lg border border-border/40 bg-white/[0.03] px-3 py-2 text-[13px] leading-snug text-muted-foreground" data-testid="thermal-tap-words">
+          <span className="font-medium text-foreground">{words.title}.</span> {words.text}
+        </p>
+      )}
 
       {/* The honest states and the read time, as chips; each state's own words */}
       {data && (
@@ -535,7 +540,7 @@ export default function ThermalHeatmap() {
       )}
       {canPlot && data && grid && viewMode === "3d" && (
         <Suspense fallback={<div className="py-8 text-center text-xs text-slate-400" data-testid="thermal-surface3d-loading">loading 3D view…</div>}>
-          <ThermalSurface3D data={data} greek={greek} unit={GREEKS.find(g => g.key === greek)?.unit} />
+          <ThermalSurface3D data={data} greek={greek} unit={UNITS[greek]} />
         </Suspense>
       )}
       {canPlot && data && grid && viewMode === "grid" && (
@@ -550,7 +555,7 @@ export default function ThermalHeatmap() {
             onMouseLeave={() => setHover(null)}
             data-testid="thermal-heatmap-canvas"
             role="img"
-            aria-label={`${greek.toUpperCase()} exposure grid. Exact values are available in the data table below.`}
+            aria-label={`${G} exposure grid. Exact values are available in the data table below.`}
             className="cursor-crosshair"
           />
         </div>
@@ -563,7 +568,7 @@ export default function ThermalHeatmap() {
               <div className="text-slate-400 text-[11px] mb-1">{hover.expiry} · {hover.dte}d</div>
               <div className="text-slate-100 font-semibold">strike {hover.strike}</div>
               <div className={`mt-1 ${hover.exposure >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                {greek}: {fmtNum(hover.exposure)}
+                {G}: {fmtNum(hover.exposure)}
               </div>
               {colMax[hover.expIdx] > 0 && (
                 <div className="text-[11px] text-slate-400">
@@ -614,19 +619,19 @@ export default function ThermalHeatmap() {
               }`}
               title={m === "per-date" ? "Each expiry date normalizes to its own max — hottest strike lights up green, shading out within that date" : "One scale across the whole grid"}
             >
-              {m}
+              {SCALE_WORDS[m]}
             </button>
           ))}
         </div>
         {data && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono" data-testid="thermal-heatmap-legend">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500/70" /> positive {greek.toUpperCase()} exposure (model)</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-rose-500/70" /> negative {greek.toUpperCase()} exposure (model)</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500/70" /> positive {G} exposure (model)</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-rose-500/70" /> negative {G} exposure (model)</span>
           </div>
         )}
         {canPlot && data && (
           <details className="text-xs text-foreground" onToggle={e => setShowTable(e.currentTarget.open)} data-testid="thermal-data-table">
-            <summary className="cursor-pointer min-h-[44px] py-3">Read exact {greek.toUpperCase()} values</summary>
+            <summary className="cursor-pointer min-h-[44px] py-3">Read exact {G} values</summary>
             {showTable && <div className="max-h-80 overflow-auto">
               <table className="w-full text-left tabular-nums">
                 <caption className="text-left pb-2">{unit}. Signed model exposure, not observed dealer inventory.</caption>
