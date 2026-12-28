@@ -10,7 +10,7 @@ import CardDetails from "@/components/CardDetails";
 import DefineLevel from "@/components/DefineLevel";
 import LevelSetChip from "./LevelSetChip";
 import { useLevelBook } from "./useLevelBook";
-import { levelSetChip, vixFace, NEAR_LEFT_OUT, NEAR_TITLE, type LevelBookSet } from "@shared/levelBook";
+import { levelSetChip, vixFace, NEAR_LEFT_OUT, NEAR_PRICE_PCT, NEAR_TITLE, type LevelBookSet } from "@shared/levelBook";
 import { apartWords, planBoard, planHow, pointsText, type Rung } from "@shared/planBoard";
 import { fullDate } from "@shared/fullDate";
 import { LEVEL_SETS, type LevelSetId } from "@shared/levelPlainName";
@@ -97,10 +97,25 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
                 )}
               </div>
               <div className="min-w-0 space-y-3">
+                {/* The nearest line each side, large, where there is room beside the ladder. */}
+                {p.price != null && (
+                  <div className="hidden grid-cols-2 gap-3 lg:grid" data-word-budget="data" data-testid="plan-nearest">
+                    {([["Next above", p.above[p.above.length - 1]], ["Next below", p.below[0]]] as const).map(([word, r]) => (
+                      <div key={word} className={`${GLASS} min-w-0 p-3`}>
+                        <div className="text-[13px] text-muted-foreground">{word}</div>
+                        {r ? <>
+                          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3"><span className="font-mono text-[26px] font-semibold leading-8 tabular-nums text-foreground">{px(r.value)}</span><span className={`font-mono text-[15px] tabular-nums ${r.side === "above" ? "text-emerald-300" : "text-rose-300"}`}>{pointsText(r.points)}</span></div>
+                          <div className="mt-1 space-y-0.5">{r.levels.map((l) => <div key={`${l.set}-${l.name}`} className="flex items-center gap-2 text-[13px] text-foreground/90"><Mark set={l.set} />{l.name}</div>)}</div>
+                        </> : <div className="mt-0.5 text-[13px] text-foreground/90">none within {NEAR_PRICE_PCT}%</div>}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {p.apart.map((s) => (
                   <section key={s.set} className={`${GLASS} p-3`} data-testid={`plan-apart-${s.set}`} data-state={s.state}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><SetChip s={s} /><span className="text-[13px] text-muted-foreground">{apartWords(s)}</span></div>
-                    {s.levels.length === 0 ? <p className="mt-1.5 font-mono text-[13px] text-muted-foreground" title={s.reason ?? undefined} aria-label="not read">&ndash;</p> : (
+                    {/* The chip says "not read"; the reason is its tap and a line in the Details. */}
+                    {s.levels.length > 0 && (
                       <ul className="mt-1.5 divide-y divide-white/[0.05]" data-word-budget="data">
                         {s.levels.map((l) => (
                           <li key={l.name} className="flex items-baseline gap-3 py-1" title={l.basis} data-level-name={l.name} data-level-set={s.set} data-level-value={l.value}>

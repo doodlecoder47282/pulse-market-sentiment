@@ -7022,6 +7022,9 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
       for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
       const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
       const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 53.25 px at 390, 0.5 at 1024, -0.25 at 1920
+      // No strike the base build shows may be missing here (more are fine: a strike a level is named on is always kept).
+      const kept = new Set(hRows.map((r) => r.strike)), lost = bRows.filter((r) => !kept.has(r.strike)).map((r) => r.strike);
+      if (lost.length) diffs.push(`grid: ${lost.length} strike row(s) lost: ${lost.slice(0, 5).join(", ")}`);
       if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
       if (head < -0.5 || head > most + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${most} meant)`);
       gridDelta = x.height - y.height;

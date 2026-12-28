@@ -17,7 +17,7 @@ import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { forwardFreshness } from "@shared/odteFreshness";
 import type { WienerMap } from "@shared/odteWiener";
-import { oddsDetails, oddsPct, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "@shared/levelOdds";
+import { ODDS_MIN_N, oddsDetails, oddsPct, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "@shared/levelOdds";
 
 interface Forward { symbol: string; asOf: string; expiry: string; chainStale?: boolean; chainAsOfMs?: number | null; wiener?: WienerMap }
 
@@ -42,19 +42,19 @@ export default function LevelOddsCard() {
   const data = q.data, w = data?.wiener, sc = ledger.data?.wienerScorecard;
   const fresh = useMemo(() => forwardFreshness(data ? { asOf: data.asOf, receivedAtMs: q.dataUpdatedAt, expiry: data.expiry, horizon: w?.horizon ?? null } : null, nowMs), [data, w, q.dataUpdatedAt, nowMs]);
   const usable = !!data && w?.state === "ok" && fresh.state !== "out_of_date" && fresh.state !== "wrong_expiry";
-  const rows = useMemo(() => (usable ? oddsRows(w!.levels, sc) : []), [usable, w, sc]);
+  const rows = useMemo(() => (usable ? oddsRows(w!.levels, sc, ledger.isLoading) : []), [usable, w, sc, ledger.isLoading]);
   const why = usable ? (rows.length ? null : "the map names no level right now") : q.isLoading ? null : !data ? "the 0DTE forward request failed" : w?.state === "ok" ? (fresh.state === "current" ? "the read is not usable" : fresh.reason) : w?.reason ?? "the forward did not include the odds";
   const readAt = data?.chainAsOfMs ? `${etTimeLabel(data.chainAsOfMs)} on ${fullDate(etDate(data.chainAsOfMs))}` : null;
-  const details = useMemo(() => (rows.length && data && w ? oddsDetails({ rows, sc, expiry: data.expiry, symbol: data.symbol, spot: w.spot, readAt, next: w.horizon === "next_session" }) : []), [rows, sc, data, w, readAt]);
+  const details = useMemo(() => (rows.length && data && w ? oddsDetails({ rows, sc, expiry: data.expiry, symbol: data.symbol, spot: w.spot, readAt, next: w.horizon === "next_session", reading: ledger.isLoading }) : []), [rows, sc, data, w, readAt, ledger.isLoading]);
   useAiCard(q.isLoading ? null : {
     id: "heat-odds", order: 30, title: `${TITLE} · S&P 500${data ? ` · exp ${fullDate(data.expiry)}` : ""}`,
-    read: rows.length ? `${rows.length} levels; ${oddsScoreChip(sc)}.` : `Not read: ${why ?? "no reason given"}.`,
+    read: rows.length ? `${rows.length} levels; ${oddsScoreChip(sc, ledger.isLoading)}.` : `Not read: ${why ?? "no reason given"}.`,
     readAt, states: data?.chainStale ? ["chain stale"] : [],
-    figures: rows.map((r) => ({ label: `${r.name} ${Math.round(r.price)}`, value: `${r.away}; touch by close ${r.touchText}${r.record ? `; odds like it happened ${oddsPct(r.record.observed)}` : ""}`, n: r.record?.n ?? (sc ? 0 : null), tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
+    figures: rows.map((r) => ({ label: `${r.name} ${Math.round(r.price)}`, value: `${r.away}${r.touchText ? `; touch by close ${r.touchText}` : ""}${r.record ? `; odds like it happened ${oddsPct(r.record.observed)}` : ""}`, n: r.record?.n ?? (sc ? 0 : null), tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
     details,
   });
   const better = oddsVersusBase(sc) === "better" && !!sc?.tested;
-  const buckets = (sc?.touch.buckets ?? []).filter((b) => b.n > 0 && b.stated != null && b.observed != null);
+  const buckets = (sc?.touch.buckets ?? []).filter((b) => b.n >= ODDS_MIN_N && b.stated != null && b.observed != null);
 
   return (
     <Card data-card="heat-odds" data-testid="level-odds-card" data-state={q.isLoading ? "loading" : rows.length ? "ok" : "not_read"}>
@@ -63,7 +63,7 @@ export default function LevelOddsCard() {
           <span>{TITLE}</span>
           <span className="text-[13px] font-normal text-muted-foreground">S&amp;P 500</span>
           {data && <LevelSetChip set="session" takenAtMs={data.chainAsOfMs ?? null} state={data.chainStale ? "stale" : "ok"} expiry={data.expiry} nameOnly className="font-normal" testId="level-odds-set-chip" />}
-          <span className={`rounded-full border px-2.5 py-0.5 text-[13px] font-medium tabular-nums ${better ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-border/60 bg-white/[0.04] text-muted-foreground"}`} data-testid="level-odds-score">{oddsScoreChip(sc)}</span>
+          <span className={`rounded-full border px-2.5 py-0.5 text-[13px] font-medium tabular-nums ${better ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-border/60 bg-white/[0.04] text-muted-foreground"}`} data-testid="level-odds-score">{oddsScoreChip(sc, ledger.isLoading)}</span>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -75,7 +75,7 @@ export default function LevelOddsCard() {
               <thead className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="pb-1.5 pr-2 font-medium">Level</th>
-                  <th className="pb-1.5 pr-2 text-right font-medium">Away</th>
+                  <th className="pb-1.5 pr-2 text-right font-medium max-sm:hidden">Away</th>
                   <th className="w-[72px] pb-1.5 pr-2 font-medium sm:w-[150px]">Touch</th>
                   <th className="pb-1.5 text-right font-medium">Record</th>
                 </tr>
@@ -86,15 +86,16 @@ export default function LevelOddsCard() {
                     <td className="py-1.5 pr-2">
                       <span className="flex items-baseline gap-2">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${TONE[r.kind] ?? "bg-slate-400"}`} aria-hidden="true" />
-                        <span className="min-w-0"><span className="mr-2 font-mono text-[14px] font-semibold text-foreground">{Math.round(r.price).toLocaleString("en-US")}</span><span className="text-foreground/80"><DefineLevel label={r.name} value={String(Math.round(r.price))} /></span></span>
+                        {/* On a phone the distance stands beside the price and the name has the line under them to itself. */}
+                        <span className="min-w-0 whitespace-nowrap"><span className="mr-2 font-mono text-[14px] font-semibold text-foreground">{Math.round(r.price).toLocaleString("en-US")}</span><span className="font-mono text-muted-foreground sm:hidden">{r.away.replace(/ \(.*/, "")}</span><span className="text-foreground/80 max-sm:block"><DefineLevel label={r.name} value={String(Math.round(r.price))} /></span></span>
                       </span>
                     </td>
-                    <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono text-muted-foreground">{r.away.replace(/ \(.*/, "")}</td>
+                    <td className="whitespace-nowrap py-1.5 pr-2 text-right font-mono text-muted-foreground max-sm:hidden">{r.away.replace(/ \(.*/, "")}</td>
                     <td className="py-1.5 pr-2">
-                      <span className="relative block overflow-hidden rounded-sm bg-white/[0.05] px-1.5 font-mono leading-5" title={r.touchedToday ? "Traded there earlier today" : undefined}>
-                        {r.touch != null && <span className="absolute inset-y-0 left-0 bg-sky-400/25" style={{ width: `${Math.round(r.touch * 100)}%` }} aria-hidden="true" />}
+                      {r.touch != null && <span className="relative block overflow-hidden rounded-sm bg-white/[0.05] px-1.5 font-mono leading-5" title={r.touchedToday ? "Traded there earlier today" : undefined}>
+                        <span className="absolute inset-y-0 left-0 bg-sky-400/25" style={{ width: `${Math.round(r.touch * 100)}%` }} aria-hidden="true" />
                         <span className="relative whitespace-nowrap">{r.touchText}</span>
-                      </span>
+                      </span>}
                     </td>
                     <td className={`whitespace-nowrap py-1.5 text-right font-mono ${r.record ? "text-foreground" : "text-muted-foreground"}`}>{r.recordText}</td>
                   </tr>

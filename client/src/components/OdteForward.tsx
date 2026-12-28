@@ -32,7 +32,7 @@ import { projectedClose } from "@shared/odteProjection";
 import { forwardFreshness } from "@shared/odteFreshness";
 import { etDate } from "@shared/exchangeCalendar";
 import { hourAxisLabels } from "@shared/chartLabels";
-import { oddsLevelName as odteLevelName, oddsPct as pct } from "@shared/levelOdds";
+import { ODDS_MIN_N, oddsLevelName as odteLevelName, oddsPct as pct } from "@shared/levelOdds";
 import { useHeatWhole } from "@/components/heatseeker/heatData";
 type BandKey = "p025" | "p10" | "p25" | "p50" | "p75" | "p90" | "p975";
 interface WienerBand { minute: number; et: string; q: Record<BandKey, number> }
@@ -146,7 +146,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
       : `Chain's own settle distribution not readable: ${ic?.reason ?? "no chain mids"}. Nothing is drawn in its place.`,
     !sc ? "Scorecard unavailable: the settle ledger did not answer."
       : sc.days === 0 ? `No scored days yet. Each session's morning map (the first map after the open) has its odds scored after the close; the odds stay untested until ${sc.minDays} days are scored.`
-      : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n > 0).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
+      : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n >= ODDS_MIN_N).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
   ]);
   const card: AiCardContext = {
     id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${fullDate(data.expiry)}`,

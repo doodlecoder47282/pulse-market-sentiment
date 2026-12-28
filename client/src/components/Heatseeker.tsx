@@ -50,7 +50,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode, type SyntheticEvent } from "react";
 import {
   ComposedChart,
   Line,
@@ -78,7 +78,7 @@ import StackNoticeLine from "@/components/StackNoticeLine";
 import { useStackReveal } from "@/lib/useStackReveal";
 import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
-import { plainLevelNames, type PlainSide, levelCalcName, levelSetLabel, levelTermFor, type LevelCalcId } from "@shared/levelPlainName";
+import { plainLevelNames, type PlainSide, levelCalcName, levelSetLabel, type LevelCalcId } from "@shared/levelPlainName";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
 import { HeatOverview } from "@/components/heatseeker/HeatOverview";
@@ -803,25 +803,23 @@ function GridBody({ m }: { m: HeatMap }) {
   // The header's three levels, named on the strike nearest each (R-W12): the same numbers and names the header prints.
   const { callWall, putWall, zeroGamma } = m.totals;
   const turningAt = m.data.sharedTurningPoint?.value ?? zeroGamma;
-  const mapMarks = useMemo(() => {
-    const out = new Map<number, RowMark>();
-    const put = (value: number | null | undefined, calc: LevelCalcId, side: PlainSide) => {
+  const marks = useMemo(() => {
+    const out = new Map<number, RowMark[]>();
+    const put = (strike: number, m: RowMark) => { const at = out.get(strike); if (at) at.push(m); else out.set(strike, [m]); };
+    const add = (value: number | null | undefined, calc: LevelCalcId, side: PlainSide) => {
       if (value == null || !Number.isFinite(value) || strikes.length === 0) return;
       const near = strikes.reduce((b, x) => (Math.abs(x.strike - value) < Math.abs(b - value) ? x.strike : b), strikes[0].strike);
-      // Two levels on one strike: the first is named on the row, the other in the row's title and in Details.
-      const at = out.get(near), name = `${levelCalcName(calc)} ${value.toFixed(0)}`;
-      if (at) at.also = [...(at.also ?? []), name];
-      else out.set(near, { value, plain: levelCalcName(calc), label: levelTermFor(levelCalcName(calc)) ?? levelCalcName(calc), side });
+      put(near, { value, plain: levelCalcName(calc), side, technical: null });
     };
-    put(callWall, "map-calming-above", "up");
-    put(putWall, "map-swing-below", "down");
-    put(turningAt, "net-zero", "pin");
+    add(callWall, "map-calming-above", "up");
+    add(turningAt, "net-zero", "pin");
+    add(putWall, "map-swing-below", "down");
+    for (const st of strikes) for (const l of namedLevels) if (Math.abs(l.value - st.strike) < 2.5) put(st.strike, { value: l.value, plain: l.plain, side: l.side, technical: l.label });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callWall, putWall, turningAt, strikes.length, strikes[0]?.strike, strikes[strikes.length - 1]?.strike]);
-  const markAt = (strike: number): RowMark | null => mapMarks.get(strike) ?? namedLevels.find((l) => Math.abs(l.value - strike) < 2.5) ?? null;
-  // True when some strike row carries a level's name (the Strike column is drawn wide for it).
-  const chipRows = useMemo(() => mapMarks.size > 0 || strikes.some((st) => namedLevels.some((l) => Math.abs(l.value - st.strike) < 2.5)), [strikes, namedLevels, mapMarks]);
+  }, [callWall, putWall, turningAt, namedLevels, strikes.length, strikes[0]?.strike, strikes[strikes.length - 1]?.strike]);
+  // How wide the Strike column is drawn: for a strike alone, for one name beside it, or for two.
+  const nameRoom = Math.min(2, Math.max(0, ...[...marks.values()].map((m) => m.length))) as 0 | 1 | 2;
   // Drill-down selection: which strike + which side are we viewing as a contract chart?
   const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
   // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
@@ -873,10 +871,10 @@ function GridBody({ m }: { m: HeatMap }) {
     return base.filter((s) => {
       const hasVolume = (s.callVol ?? 0) + (s.putVol ?? 0) > 0 || (s.totalVol ?? 0) > 0;
       const isSpotRow = s.strike === atmStrike;
-      const isLockedLevel = mapMarks.has(s.strike) || effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
+      const isLockedLevel = marks.has(s.strike) || effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
       return hasVolume || isSpotRow || isLockedLevel;
     });
-  }, [strikes, hideZeroVol, atmStrike, effectiveLevels, mapMarks]);
+  }, [strikes, hideZeroVol, atmStrike, effectiveLevels, marks]);
 
   // Open the strike box on the row at the price: once per symbol and expiry, never fighting the reader's scroll.
   const gridBoxRef = useRef<HTMLDivElement | null>(null);
@@ -925,7 +923,7 @@ function GridBody({ m }: { m: HeatMap }) {
     hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any level named on a row are always kept.` : "All strikes shown, including those with no session volume.",
     "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume. On a narrow card \"OI · Vol\" swaps DEX, Vanna and Charm for open interest and volume.",
     "The strip beside the strikes is the whole map in small: one line for each strike shown, longer for more net GEX, green above zero and red below; the bright line is the price and the frame is what the box shows now. Tap the strip to go there. \"Whole map\" puts every strike on the page, with nothing to scroll.",
-    mapMarks.size > 0 && `Named on their strikes, the header's levels: ${[...mapMarks.values()].map((l) => `${[`${l.plain} ${l.value.toFixed(0)}`, ...(l.also ?? [])].join(" and ")}`).join("; ")}. Two on one strike: the first is named there. Tap a name for the trade's words.`,
+    (callWall ?? putWall ?? turningAt) != null && `Named on the strike nearest each, the header's levels: ${[[callWall, "map-calming-above"], [turningAt, "net-zero"], [putWall, "map-swing-below"]].filter((x): x is [number, LevelCalcId] => x[0] != null).map(([v, c]) => `${levelCalcName(c)} ${v.toFixed(0)}`).join("; ")}. Tap a name for what it is.`,
     namedLevels.length > 0 && `Saved levels on their strikes, in plain words (tap a name for its technical name): ${namedLevels.map((l) => `${l.plain} ${fmtStrike(l.value)} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}. An upside pivot is a saved level above the price, a downside pivot one at or below it, a pin a strike where large open interest or dealer hedging tends to hold the price; numbered from the price out.`,
     savedNote,
   ]);
@@ -993,11 +991,11 @@ function GridBody({ m }: { m: HeatMap }) {
             {/* The columns go by the card's own width (screens.css, "bc-heat-grid"), not the screen's: under 640 px four
                 figures beside the strike and nothing scrolls sideways; from 640 px all of them. The Strike column is
                 150 px only when a saved level's name sits on a strike row (so the name stays on one line), else 92 px. */}
-            <div className="bc-heat-grid" data-wide-strike={chipRows ? "1" : "0"} data-cols={cols}>
+            <div className="bc-heat-grid" data-wide-strike={nameRoom ? "1" : "0"} data-cols={cols}>
               {/* Header row. Layers, bottom to top: the GEX cell's figures (z-10), the rows' pinned Strike cells (z-20),
                   this row (z-30) with its Strike corner on top (z-40). Seen in review: scrolled sideways on a phone, the
                   GEX figures (z-10, later in the page) were drawn over the Strike cells (z-10 too). */}
-              <div className={`bc-heat-row sticky top-0 z-30 grid ${chipRows ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground`}>
+              <div className={`bc-heat-row sticky top-0 z-30 grid ${HEAT_COLS_BY_NAMES[nameRoom]} gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground`}>
                 <div className="sticky left-0 z-40 bg-card pr-1">Strike</div>
                 <div className="text-center">
                   <span className="bc-heat-side text-emerald-400">call</span>
@@ -1017,8 +1015,8 @@ function GridBody({ m }: { m: HeatMap }) {
                   key={s.strike}
                   s={s}
                   isSpotRow={s.strike === atmStrike}
-                  lockedHit={markAt(s.strike)}
-                  wideStrike={chipRows}
+                  names={marks.get(s.strike) ?? null}
+                  nameRoom={nameRoom}
                   isSelectedRow={selected != null && selected.strike === s.strike}
                   defaultSide={s.strike >= spot ? "call" : "put"}
                   maxAbsGex={maxAbsGex}
@@ -1599,10 +1597,20 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
       onClick={(e) => { e.stopPropagation(); setTech((v) => !v); }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`whitespace-nowrap rounded-sm px-1 max-lg:relative max-lg:z-[1] max-lg:min-w-[44px] text-[11px] font-semibold leading-[16px] underline decoration-dotted underline-offset-2 max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px] ${LEVEL_CHIP_TONE[side]}`}
+      className="whitespace-nowrap bg-transparent max-lg:relative max-lg:z-[1] max-lg:min-w-[44px] text-left text-[11px] font-semibold leading-[16px] max-lg:-my-[14px] max-lg:py-[14px] [@media(pointer:coarse)]:-my-[14px] [@media(pointer:coarse)]:py-[14px]"
     >
-      {tech ? technical : plain}
+      {/* Only the 16 px label is painted: the tap area round it is clear, so it never covers the strike's own figures. */}
+      <span className={`block rounded-sm px-1 underline decoration-dotted underline-offset-2 ${LEVEL_CHIP_TONE[side]}`}>{tech ? technical : plain}</span>
     </button>
+  );
+}
+/** One of the header's levels on its strike: a tap opens what the level is, and never the strike's contract chart. */
+function MapLevelChip({ plain, value, side }: { plain: string; value: number; side: PlainSide }) {
+  const stop = (e: SyntheticEvent) => e.stopPropagation();
+  return (
+    <span onClick={stop} onPointerDown={stop} onKeyDown={stop} className={`inline-block rounded-sm px-1 text-[11px] font-semibold leading-[16px] ${LEVEL_CHIP_TONE[side]}`} data-testid="heat-map-level" data-plain={plain}>
+      <DefineLevel label={plain} value={value.toFixed(0)} />
+    </span>
   );
 }
 
@@ -1611,12 +1619,15 @@ function LevelChip({ plain, technical, side }: { plain: string; technical: strin
 // Under 640 px of the card's own width screens.css sets the columns instead ("bc-heat-row").
 const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_96px]";
 const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
-/** A level named on its strike row: the header's three, or a saved level. */
-type RowMark = { value: number; plain: string; label: string; side: PlainSide; also?: string[] };
+const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px]";
+const HEAT_COLS_BY_NAMES = [HEAT_COLS, HEAT_COLS_WIDE, HEAT_COLS_TWO] as const;
+/** A level named on its strike row: the header's three (a tap opens what the level is), or a saved level (`technical`: its
+ *  saved name, on a tap). Two on one strike are both named. */
+type RowMark = { value: number; plain: string; side: PlainSide; technical: string | null };
 const HeatRow = memo(function HeatRow({
-  s, isSpotRow, lockedHit, wideStrike, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
+  s, isSpotRow, names, nameRoom, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
 }: {
-  s: Strike; isSpotRow: boolean; wideStrike: boolean; lockedHit: RowMark | null; isSelectedRow: boolean; defaultSide: "call" | "put";
+  s: Strike; isSpotRow: boolean; nameRoom: 0 | 1 | 2; names: readonly RowMark[] | null; isSelectedRow: boolean; defaultSide: "call" | "put";
   maxAbsGex: number; maxAbsDex: number; maxAbsVanna: number; maxAbsCharm: number;
   symbol: string; expiry: string; dayKey: string; onPick: (strike: number, side: "call" | "put") => void;
 }) {
@@ -1630,10 +1641,9 @@ const HeatRow = memo(function HeatRow({
       // 29 px on a phone too, not the 44 px the site gives a button there: a strike is one line of a map, the lines touch,
       // and the point is to see many (owner review 2026-12-20, R-W12). The strike opened is named above its chart.
       data-tap-exempt=""
-      title={lockedHit?.also ? `Also here: ${lockedHit.also.join(", ")}` : undefined}
       data-testid={`row-heatmap-${s.strike}`}
       data-spot-row={isSpotRow ? "1" : undefined}
-      className={`bc-heat-row grid cursor-pointer ${wideStrike ? HEAT_COLS_WIDE : HEAT_COLS} gap-px border-b border-border/30 py-[2px] transition-colors hover:bg-sky-500/10 ${
+      className={`bc-heat-row grid cursor-pointer ${HEAT_COLS_BY_NAMES[nameRoom]} gap-px border-b border-border/30 py-[2px] transition-colors hover:bg-sky-500/10 ${
         isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
       }`}
     >
@@ -1641,7 +1651,11 @@ const HeatRow = memo(function HeatRow({
         <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
         {/* The at-price mark (the contract chip's dot): a mark, not a word, so the 92 px strike column keeps its height. */}
         {isSpotRow && <span role="img" aria-label="at the price" title="the strike nearest the price" className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/80" data-testid="heat-at-price" />}
-        {lockedHit && <LevelChip plain={lockedHit.plain} technical={lockedHit.label} side={lockedHit.side} />}
+        {names && (
+          <span className="inline-flex gap-1 whitespace-nowrap" data-testid="heat-row-names">
+            {names.map((l) => (l.technical != null ? <LevelChip key={`${l.plain}-${l.value}`} plain={l.plain} technical={l.technical} side={l.side} /> : <MapLevelChip key={l.plain} plain={l.plain} value={l.value} side={l.side} />))}
+          </span>
+        )}
       </div>
       <GexCell callGex={s.callGex} putGex={s.putGex} max={maxAbsGex} symbol={symbol} strike={s.strike} expiry={expiry} dayKey={dayKey} />
       {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="bc-heat-greek flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}

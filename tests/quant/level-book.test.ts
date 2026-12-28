@@ -543,8 +543,8 @@ test("R-W15: the 0DTE plan board is one ladder from the book, each level under i
   // Its own registered Workspace panel, with a decided picture source, on the Confluence board.
   assert.match(read("client/src/workspace/registry.tsx"), /"levels-near-price": panel\(\(\) => import\("@\/components\/levels\/LevelsNearPrice"\)\),/);
   const panels = read("shared/workspacePanels.ts");
-  assert.match(panels, /P\("levels-near-price", "0DTE plan board", "market", false, \[4, 7\], \[12, 9\], 13, 90, \[\], "Models",/);
-  assert.match(panels, /key: "confluence"[\s\S]{0,1200}\{ key: "levels-near-price", desktop: \[0, 39, 12, 9\], tablet: \[0, 49, 6, 12\], phone: 6 \},/);
+  assert.match(panels, /P\("levels-near-price", "0DTE plan board", "market", false, \[4, 7\], \[12, 13\], 20, 90, \[\], "Models",/);
+  assert.match(panels, /key: "confluence"[\s\S]{0,1200}\{ key: "levels-near-price", desktop: \[0, 39, 12, 13\], tablet: \[0, 49, 6, 14\], phone: 6 \},/);
   assert.match(read("shared/cardImage.ts"), /"game-plan", "levels-near-price",/);
   assert.doesNotMatch(read("client/src/workspace/panels/GamePlanPanel.tsx"), /LevelsNearPrice/, "the plan panel is as it was");
   const list = read("client/src/components/levels/LevelsNearPrice.tsx");

@@ -65,7 +65,7 @@ test("CI opens the path section before it checks the chart at phone width", () =
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
   assert.match(h, /ref=\{gridBoxRef\} className=\{`relative min-w-0 flex-1 \$\{wholeMap \? "" : "hscroll-contain max-h-\[70vh\] overflow-y-auto"\}`\}/);
-  assert.match(h, /className=\{`bc-heat-row sticky top-0 z-30 grid \$\{chipRows \? HEAT_COLS_WIDE : HEAT_COLS\}/, "the header row stays in view");
+  assert.match(h, /className=\{`bc-heat-row sticky top-0 z-30 grid \$\{HEAT_COLS_BY_NAMES\[nameRoom\]\}/, "the header row stays in view");
   // The Strike column: 150 px only when a level's name sits on a row; the grid fits its card from 768 px (review of #380).
   assert.match(h, /const HEAT_COLS = "grid-cols-\[92px_repeat\(4,1fr\)_96px\] lg:grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
   assert.match(h, /const HEAT_COLS_WIDE = "grid-cols-\[150px_repeat\(4,1fr\)_96px\]"/);
@@ -83,6 +83,12 @@ test("the two strike grids scroll inside a box that opens on the current price",
   const chip = h.slice(h.indexOf("function LevelChip("), h.indexOf("const HEAT_COLS ="));
   assert.doesNotMatch(chip, /data-tap-exempt/);
   assert.match(chip, /max-lg:-my-\[14px\] max-lg:py-\[14px\]/);
+  // The painted label is the 16 px inside the tap area, never the area itself: painted, it cut the strike's figures (CI, #411).
+  const button = chip.slice(chip.indexOf("<button"), chip.indexOf("</button>"));
+  assert.doesNotMatch(button.slice(0, button.indexOf("<span")), /LEVEL_CHIP_TONE/);
+  assert.match(button, /<span className=\{`block rounded-sm px-1 [^`]*\$\{LEVEL_CHIP_TONE\[side\]\}`\}>/);
+  // Two levels on one strike are both named on the row.
+  assert.match(h, /names\.map\(\(l\) => \(l\.technical != null \? <LevelChip [^\n]* : <MapLevelChip /);
   assert.match(chip, /onClick=\{\(e\) => \{ e\.stopPropagation\(\);/);
   // Sticky zones: the at-price mark carries no words on the card face (five zones fill its 40 words; "at the price"
   // took it to 43 whenever a zone sat at the price). The words are in its label, its title and the zone's Details line.

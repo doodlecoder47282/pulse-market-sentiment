@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BAND_GAP_PCT, bandRangeText, groupBands } from "../../shared/bandGroups";
 import { overviewBars, overviewPriceY, overviewScrollTo, overviewWindow } from "../../shared/heatOverview";
-import { oddsBucket, oddsDetails, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "../../shared/levelOdds";
+import { ODDS_MIN_N, oddsLevelName, oddsBucket, oddsDetails, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "../../shared/levelOdds";
 import { planBoard, planFaceText, planHow, pointsText } from "../../shared/planBoard";
 import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines";
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
@@ -45,6 +45,7 @@ test("H7: the map in small holds every strike, the price's place and the part th
   const bars = overviewBars(rows, 100, 18, 590);
   assert.equal(bars.length, rows.filter((r) => r.netGex !== 0).length);
   assert.ok(bars.every((b) => b.y >= 0 && b.y + b.h <= 590.01 && b.len >= 1 && b.len <= 18));
+  assert.ok(overviewBars(rows.slice(0, 4), 100, 18, 590).every((b) => b.h === 12), "with few strikes a line stays a line");
   assert.deepEqual([bars[0].len, bars[1].len], [18, 9], "length by the square root of the size");
   assert.deepEqual(overviewBars(rows, 0, 18, 590), []);
   const y = overviewPriceY(rows, 7797.5, 590)!, step = 590 / 149;
@@ -76,10 +77,26 @@ test("H4: each level has its distance, its odds and the record of odds like it, 
   const rows = oddsRows(LEVELS, sc);
   assert.deepEqual(rows.map((r) => [r.name, r.price, r.away, r.touchText, r.recordText]), [
     ["Strongest calming strike", 7050, "+50 (1.1σ)", "27%", "20% n=300"],
-    ["VWAP", 7000, "at price", "at price", ""],
+    ["VWAP", 7000, "at price", "", ""],
     ["Strongest swing strike", 6950, "-50 (1.1σ)", "95%", "n=0"],
   ]);
   assert.deepEqual([oddsBucket(1, sc)!.lo, oddsBucket(0.1, sc)!.lo, oddsBucket(0, sc)!.lo], [0.9, 0.1, 0], "the scorecard's own edges");
+  // Under the desk's own gate a range of odds shows its count alone, everywhere it is written.
+  const few = (n: number): OddsScore => ({ days: 1, minDays: 50, tested: false, touch: { n, buckets: [{ lo: 0.1, hi: 0.3, n, stated: 0.2, observed: 1 }], brier: 0.6, brierBaseRate: 0 } });
+  assert.equal(ODDS_MIN_N, 30);
+  for (const n of [1, 29]) {
+    const r = oddsRows(LEVELS, few(n)), said = oddsDetails({ rows: r, sc: few(n), expiry: "2026-12-28", symbol: "$SPX", spot: 7000, readAt: null, next: false }).join(" ");
+    assert.deepEqual([r[0].recordText, r[0].record], [`n=${n}`, null]);
+    assert.match(said, new RegExp(`Stated 10% to 30%: n=${n}, too few for a rate\\.`));
+    assert.doesNotMatch(said, /happened|were reached [<>\d]|100% of/);
+  }
+  assert.equal(oddsRows(LEVELS, few(30))[0].recordText, "100% n=30");
+  const oc = src("client/src/components/heatseeker/LevelOddsCard.tsx");
+  assert.match(oc, /filter\(\(b\) => b\.n >= ODDS_MIN_N && b\.stated/, "the chart of ranges keeps the gate");
+  assert.match(src("client/src/components/OdteForward.tsx"), /buckets\.filter\(\(b\) => b\.n >= ODDS_MIN_N\)/, "and the path's own Details");
+  // A GEX peak is not a price below zero; a record still being read is not "not read".
+  assert.deepEqual(["GEX \u22127445", "GEX +7470"].map((label) => oddsLevelName({ kind: "gex_peak", label })), ["GEX peak, negative", "GEX peak, positive"]);
+  assert.deepEqual([oddsRows(LEVELS, null, true)[1 - 1].recordText, oddsScoreChip(null, true)], ["", "reading the record"]);
   // No scorecard: said so; never a rate without n.
   assert.deepEqual(oddsRows(LEVELS, null).map((r) => r.recordText), ["not read", "", "not read"]);
   const text = oddsDetails({ rows, sc, expiry: "2026-12-28", symbol: "$SPX", spot: 7000, readAt: "11:04 AM ET on Dec 28, 2026", next: false }).join(" ");
@@ -176,7 +193,8 @@ test("Part W7 holds the changed map: exact row heights, one new card, and everyt
   const base = lay(H), run = (h: any, r: any[], hb = box(590)) => w7.cmp(h, base, r, rows(100, 37), box(590), hb).diffs as string[];
   assert.deepEqual(run(lay({ ...H, odds: 430 }), rows(100, 29, 51)), [], "short rows, a named row, the odds card in its place");
   assert.deepEqual(run(lay({ ...H, grid: H.grid + 52, odds: 430 }), rows(100, 29)), [], "one more row of controls");
-  assert.deepEqual(run(lay({ ...H, grid: H.grid - 200, odds: 430 }), rows(12, 29), box(390, 390)), [], "few strikes: the card follows its box");
+  assert.deepEqual(run(lay({ ...H, grid: H.grid - 200, odds: 430 }), rows(100, 29), box(390, 390)), [], "few strikes: the card follows its box");
+  assert.ok(run(lay({ ...H, odds: 430 }), rows(99, 29)).some((x) => /^grid: 1 strike row\(s\) lost: s99/.test(x)), "a strike the base build shows is missing");
   assert.ok(run(lay({ ...H, odds: 430 }), rows(100, 31)).length > 0, "a row of another height fails");
   assert.ok(run(lay({ ...H, grid: H.grid + 90, odds: 430 }), rows(100, 29)).some((x) => /^grid: 90 px more/.test(x)), "the card may not grow past one row of controls");
   const wide = (h: any) => { for (const k of w7.anchors) if (h[k]) h[k].width = 990; return h; };

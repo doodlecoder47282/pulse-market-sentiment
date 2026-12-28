@@ -16,7 +16,9 @@ export function overviewBars(rows: readonly OverviewRow[], max: number, width: n
   rows.forEach((r, i) => {
     if (!Number.isFinite(r.netGex) || r.netGex === 0) return;
     const len = Math.max(1, Math.sqrt(Math.min(1, Math.abs(r.netGex) / max)) * width);
-    out.push({ y: i * step, h: Math.max(1, step - (step >= 3 ? 1 : 0)), len, up: r.netGex > 0 });
+    // With few strikes a line stays a line (12 px at most), in the middle of its row's share.
+    const h = Math.max(1, Math.min(12, step - (step >= 3 ? 1 : 0)));
+    out.push({ y: i * step + (h === 12 ? (step - h) / 2 : 0), h, len, up: r.netGex > 0 });
   });
   return out;
 }
