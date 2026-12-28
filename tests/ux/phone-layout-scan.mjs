@@ -2458,7 +2458,7 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
       await p.waitForTimeout(500);
       const box = await el.boundingBox().catch(() => null);
       const png = box ? await el.screenshot({ path: `${OUT}/42-models-3m-${name}-chart-${width}.png`, animations: "disabled" }).catch(() => null) : null;
-      charts.push({ name, h: Math.round(box?.height ?? 0), lit: png ? Number(litShare(png, 0, Math.floor(box.height)).toFixed(4)) : 0 });
+      charts.push({ name, h: Math.round(box?.height ?? 0), lit: png ? Number(litShare(png, 0, Math.floor(box.height)).share.toFixed(4)) : 0 });
     }
     const drawnOk = charts.every((x) => x.h > 100 && x.lit >= 0.01);
     console.log(`${drawnOk ? "PASS" : "FAIL"} models 3 Months charts drawn at ${width}px: ${charts.map((x) => `${x.name} ${x.h} px tall, ${(x.lit * 100).toFixed(1)}% lit`).join("; ")} (at least 1%)`);
@@ -5887,7 +5887,9 @@ function w5Measure(anchors) {
       const lg = el.querySelector('[data-testid="batcave-chart-legend"]');
       boxes[k].legend = c(lg?.getBoundingClientRect().height ?? 0);
       // The parts of that top, each by itself: the chart, what the side column holds, and the strip.
-      const span = (x) => (x?.children.length ? c(x.lastElementChild.getBoundingClientRect().bottom - x.firstElementChild.getBoundingClientRect().top) : 0);
+      // The cards sit in wrappers with no box of their own (display: contents), so a wrapper is looked through to what it holds.
+      const drawn = (x) => (x ? Array.from(x.children).flatMap((k) => (getComputedStyle(k).display === "contents" ? drawn(k) : [k.getBoundingClientRect()])).filter((q) => q.height > 0) : []);
+      const span = (x) => { const q = drawn(x); return q.length ? c(Math.max(...q.map((v) => v.bottom)) - Math.min(...q.map((v) => v.top))) : 0; };
       boxes[k].chartH = c(el.querySelector('[data-testid="batcave-chart"]')?.getBoundingClientRect().height ?? 0);
       boxes[k].sideH = span(el.querySelector('[data-week-col="side"], [data-board-col="side"]'));
       boxes[k].stripH = span(el.querySelector('[data-testid="models-week-below"], [data-testid="models-board-below"]'));
