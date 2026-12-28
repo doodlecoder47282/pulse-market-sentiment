@@ -48,6 +48,11 @@ export function AiContextProvider({ tab, expected = [], children }: { tab: strin
   return <Ctx.Provider value={reg.current}>{children}</Ctx.Provider>;
 }
 
+/** Cards inside say nothing to Copy for AI: a card laid out only for its size (models/CardGhost.tsx). */
+export function AiContextNone({ children }: { children: ReactNode }) {
+  return <Ctx.Provider value={null}>{children}</Ctx.Provider>;
+}
+
 /**
  * A panel's cards on a Workspace board (docs/HMDI_FRAMEWORK.md section 5.3): every card registered inside is filed
  * under `prefix:` its own id, with the panel's label before its title, so two copies of one card on a board (two

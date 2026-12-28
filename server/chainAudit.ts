@@ -16,12 +16,13 @@
  * 10. Vol Risk Premium (VRP)
  */
 
+import { ivForClock } from "./chainClock";
 import { expirySummary, type ExpiryRow } from "../shared/outlook";
 import type { OptionChainResponse } from "./schwab";
 import { etEpochMs } from "./etTime";
 import { timeToExpiry, settlementStyleOf, type SettlementStyle } from "./timeToExpiry";
 import { gamma as bsGamma, vega as bsVega, impliedVol, normCdf } from "./greeks";
-import { dollarGexPerPct, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromRows } from "./gammaProfile";
+import { dividendYieldFor, dollarGexPerPct, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromRows } from "./gammaProfile";
 import { cdfAt, fitImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
 
 // ─── Internal contract shape ──────────────────────────────────────────────────
@@ -33,7 +34,8 @@ export interface Contract {
   dte: number;                 // whole calendar days (bucket label only; 0 = expires today)
   style: SettlementStyle;      // AM (SOQ, 09:30 ET open) or PM (session close)
   tYears: number;              // timeToExpiry(): calendar minutes to settlement / 525,600, 15-min floor
-  sigma?: number;              // effectiveIV(c, spot), cached once per audit (buildChainAudit)
+  sigma?: number;              // effectiveIV(c, spot), cached once per audit (buildChainAudit); no carry, for vanna to zomma
+  sigmaCarry?: number;         // the same solved with the rate and dividend yield, for the gamma priced with them
   /** Vendor delta in [-1, 1]; null = missing or Schwab's -999 sentinel (never 0). */
   delta: number | null;
   gamma: number;
@@ -500,6 +502,11 @@ const RESOLVE_IV_MAX_T = 3 / 365;
  * conventions is large. For expiries within 3 days we therefore solve sigma
  * from the two-sided quote mid with our T (r = q = 0; carry over <= 3 days is
  * negligible). Otherwise, or if the quote is unusable, the vendor IV is used.
+ *
+ * That zero-carry sigma belongs with greeks priced at r = q = 0 (vanna to
+ * zomma). The GEX buckets price gamma with a rate and a dividend yield, so
+ * they use carryIV: solving without and pricing with is what the calculation
+ * check called F3 (docs/CALC_CHECK_2026-12-22.md).
  */
 function effectiveIV(c: Contract, spot: number): number {
   if (c.sigma != null) return c.sigma;
@@ -509,6 +516,12 @@ function effectiveIV(c: Contract, spot: number): number {
     if (solved != null && isFinite(solved) && solved > 0.005 && solved < 4.99) return solved;
   }
   return c.iv;
+}
+
+/** The sigma that goes with gamma priced at r = FLIP_RATE and dividend yield q. */
+function carryIV(c: Contract, spot: number, q: number): number {
+  if (c.sigmaCarry != null) return c.sigmaCarry;
+  return ivForClock({ vendorIv: c.iv, bid: c.bid, ask: c.ask, spot, strike: c.strike, T: c.tYears, type: c.side === "call" ? "C" : "P", r: FLIP_RATE, q });
 }
 
 interface BsTerms { T: number; sigma: number; d1: number; d2: number; phiD1: number }
@@ -886,16 +899,16 @@ function computeDealerScore(contracts: Contract[], spot: number): DealerScoreRes
 
 // ─── 8. GEX Decay Ladder ─────────────────────────────────────────────────────
 
-function computeSingleGEXBucket(contracts: Contract[], spot: number): GEXBucket {
+function computeSingleGEXBucket(contracts: Contract[], spot: number, q: number): GEXBucket {
   const strikeMap = new Map<number, { callGex: number; putGex: number; netGex: number }>();
 
   for (const c of contracts) {
-    const sigma = effectiveIV(c, spot);
+    const sigma = carryIV(c, spot, q);
     if (!(sigma > 0) || !(c.tYears > 0) || !(c.oi > 0)) continue;
     if (!strikeMap.has(c.strike)) strikeMap.set(c.strike, { callGex: 0, putGex: 0, netGex: 0 });
     const row = strikeMap.get(c.strike)!;
     // $ per 1% move: gamma x OI x 100 x S^2 x 0.01, gamma on the flip's basis
-    const gex = dollarGexPerPct(bsGamma(spot, c.strike, sigma, c.tYears, FLIP_RATE, FLIP_DIV_YIELD), c.oi, spot);
+    const gex = dollarGexPerPct(bsGamma(spot, c.strike, sigma, c.tYears, FLIP_RATE, q), c.oi, spot);
     if (c.side === "call") row.callGex += gex;
     else row.putGex -= gex;
     row.netGex = row.callGex + row.putGex;
@@ -917,9 +930,9 @@ function computeSingleGEXBucket(contracts: Contract[], spot: number): GEXBucket 
   // Gamma flip: app-wide re-priced definition (gammaProfile.ts), not the
   // cumulative-by-strike sign change.
   const zeroGamma = repricedFlipFromRows(
-    contracts.map((c) => ({ type: c.side === "call" ? "C" as const : "P" as const, strike: c.strike, iv: effectiveIV(c, spot), oi: c.oi, dte: c.dte, T: c.tYears })),
+    contracts.map((c) => ({ type: c.side === "call" ? "C" as const : "P" as const, strike: c.strike, iv: carryIV(c, spot, q), oi: c.oi, dte: c.dte, T: c.tYears })),
     spot,
-    { r: FLIP_RATE, q: FLIP_DIV_YIELD },
+    { r: FLIP_RATE, q },
   ).zeroGamma;
 
   const totalGex = profile.reduce((s, p) => s + p.netGex, 0);
@@ -934,18 +947,18 @@ function computeSingleGEXBucket(contracts: Contract[], spot: number): GEXBucket 
   };
 }
 
-function computeGEXDecay(contracts: Contract[], spot: number): GEXDecayResult {
+function computeGEXDecay(contracts: Contract[], spot: number, q: number): GEXDecayResult {
   const zeroContracts = contracts.filter(c => c.dte === 0);
   const shortContracts = contracts.filter(c => c.dte >= 1 && c.dte <= 2);
   const weeklyContracts = contracts.filter(c => c.dte >= 3 && c.dte <= 7);
   const monthlyContracts = contracts.filter(c => c.dte >= 8);
 
   return {
-    zerodte: computeSingleGEXBucket(zeroContracts, spot),
-    short: computeSingleGEXBucket(shortContracts, spot),
-    weekly: computeSingleGEXBucket(weeklyContracts, spot),
-    monthly: computeSingleGEXBucket(monthlyContracts, spot),
-    combined: computeSingleGEXBucket(contracts, spot),
+    zerodte: computeSingleGEXBucket(zeroContracts, spot, q),
+    short: computeSingleGEXBucket(shortContracts, spot, q),
+    weekly: computeSingleGEXBucket(weeklyContracts, spot, q),
+    monthly: computeSingleGEXBucket(monthlyContracts, spot, q),
+    combined: computeSingleGEXBucket(contracts, spot, q),
   };
 }
 
@@ -1105,6 +1118,10 @@ export function buildChainAudit(
   const contracts = extractContracts(chain.callExpDateMap, chain.putExpDateMap, nowMs);
   // sigma valid for each contract's T, solved once (Newton on the mid inside 3 days)
   for (const c of contracts) c.sigma = effectiveIV(c, spot);
+  // The underlying's own dividend yield; a chain that does not name it is the S&P 500's, as in gammaProfile.
+  const sym = (chain as any).symbol ?? (chain as any).underlying?.symbol ?? null;
+  const q = sym ? dividendYieldFor(sym, spot) : FLIP_DIV_YIELD;
+  for (const c of contracts) c.sigmaCarry = carryIV(c, spot, q);
 
   const expiries = [...new Set(contracts.map(c => c.expiry))];
 
@@ -1129,7 +1146,7 @@ export function buildChainAudit(
     termStructure: computeTermStructure(contracts, spot),
     unusualVolume: computeUnusualVolume(contracts, spot),
     dealerScore: computeDealerScore(contracts, spot),
-    gexDecay: computeGEXDecay(contracts, spot),
+    gexDecay: computeGEXDecay(contracts, spot, q),
     pinning: pinning.pins,
     pinningMeta: pinning.meta,
     vrp: computeVRP(contracts, spot),

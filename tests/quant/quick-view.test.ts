@@ -24,18 +24,20 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   assert.match(sig, /<QuickDetails id="signals-flow" startClosed label="option flow: /);
   assert.match(sig, /<QuickDetails id="signals-detail" startClosed /);
   assert.ok(sig.indexOf('<QuickDetails id="signals-flow"') < sig.indexOf('<WidgetStack tab="signals"') && sig.indexOf('<WidgetStack tab="signals"') < cut);
-  for (const keep of ['<TabHeadline tab="signals"', "<TickerScanCard", "<WidgetStack tab=\"signals\""]) {
+  for (const keep of ['<TabHeadline tab="signals"', "<WidgetStack tab=\"signals\""]) {
     const at = sig.indexOf(keep);
     assert.ok(at > 0 && at < cut, `${keep} stays above the fold`);
   }
   // The Today card is the first thing on the opening tab: above the stock search and everything in the tab body.
   const today = d.indexOf("<TodayCard");
-  assert.ok(today > 0 && today < d.indexOf('data-testid="stock-research-workspace"') && today < d.indexOf('<TabsContent value="signals"'), "Today comes first");
+  assert.ok(today > 0 && today < d.indexOf('<TabsContent value="signals"'), "Today comes first");
+  // Owner review, December 20, 2026 (R-S4): the ticker box moved to the Chart tab, which it opens.
+  assert.doesNotMatch(sig, /TickerScanCard/, "no ticker box on Signals");
   assert.match(d, /<div hidden=\{activeTab !== "signals"\} className="mb-4" data-testid="today-block">/);
   const models = d.slice(d.indexOf('<TabsContent value="models"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="models"')));
-  assert.ok(models.indexOf("<ModelsPanel") < models.indexOf('<QuickDetails id="models-detail"'));
-  // V7: the model view is the main view; its record and longer-range tools start closed, as does the ML lab.
-  assert.match(models, /<QuickDetails id="models-detail" startClosed /);
+  // Owner review, Sunday, December 20, 2026: one chart per view (R-M2, the daily playbook stays on the Trade Desk) and
+  // the empty ML lab off the default layout (R-M4): neither is drawn under the Models tab's stack.
+  assert.ok(models.includes("<ModelsPanel") && !models.includes("<DailyPlaybookChart") && !models.includes("<MLProjectionPanel") && !models.includes('id="models-detail"'));
   // HMDI-3 part 3: the record and the longer range are cards of the tab's stack (models/ModelsCards.tsx), after the
   // model view card (ModelsPanel.tsx) in the tab's order.
   const mp = src("client/src/components/ModelsPanel.tsx");
@@ -43,7 +45,9 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   const order = JSON.parse(src("client/src/components/models/modelsData.tsx").match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
   assert.deepEqual([...mc.matchAll(/<QuickDetails id="(models-[a-z]+)" startClosed /g)].map((m) => m[1]), ["models-record", "models-longer"]);
   assert.ok(mp.includes('<ErrorBoundary label="BATCAVE Model View">') && order.indexOf("models-view") < order.indexOf("models-record") && order.indexOf("models-record") < order.indexOf("models-longer"), "the model view stays outside and above");
-  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />"]) assert.ok(mc.includes(panel), `${panel} is still rendered`);
+  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />", "<MLProjectionPanel />"]) assert.ok(mc.includes(panel), `${panel} is still rendered`);
+  // The cone and the ML lab are cards of their own, off the default order (R-M4, R-M6), still under Customize, Add.
+  assert.ok(!order.includes("models-cone") && !order.includes("models-ml-lab") && /"models-cone": panel\(/.test(src("client/src/workspace/registry.tsx")) && /"models-ml-lab": panel\(/.test(src("client/src/workspace/registry.tsx")));
   const c = src("client/src/components/CryptoPanel.tsx");
   assert.ok(c.indexOf("<DeskBrief") < c.indexOf('<QuickDetails id="crypto-context"'));
   assert.ok(c.indexOf("<AutopsyCard") < c.indexOf('<QuickDetails id="crypto-context"'));
@@ -127,11 +131,12 @@ test("Crypto: the desk read and the lists are the main view; the brief's section
   assert.ok(b.indexOf('data-testid="crypto-alpha-brief-headline"') < b.indexOf("{open && ("), "the headline shows while the sections are closed");
 });
 
-test("the tab lines name the trend-or-chop model as its own model, not as a second 'regime'", () => {
+test("the tab lines carry no second name for the market: the strip's label leads them, and hedging is named as its own measure", () => {
   const h = readFileSync(new URL("../../server/headline.ts", import.meta.url), "utf8");
-  assert.match(h, /const hedgeRead = `trend-or-chop model: \$\{regimeWord\(currentRegime\)\}`;/);
-  // No tab line words it as "<word> regime" any more: that read beside the strip's market state looked like a contradiction.
-  assert.doesNotMatch(h, /\$\{(cap\()?regimeWord\(currentRegime\)\)?\} regime/);
-  assert.match(h, /a separate model from the market state in the top strip/);
-  assert.doesNotMatch(h, /HedgeRead\}: in the model/);
+  // X3 and R1: "strong trend" or "heavy chop" beside the strip's market state read as a contradiction.
+  assert.doesNotMatch(h, /regimeWord|trend-or-chop model:|Trend-or-chop model:|"(strong|weak) trend"|"(heavy|light) chop"/);
+  assert.match(h, /a separate measure from the market state/);
+  const t = readFileSync(new URL("../../client/src/components/TabHeadline.tsx", import.meta.url), "utf8");
+  assert.match(t, /const MARKET_TABS: readonly Tab\[\] = \["signals", "chart", "models", "heatseeker", "tradedesk", "regime"\];/);
+  assert.match(t, /<MarketStateText face=\{face\} place=\{tab\}/);
 });

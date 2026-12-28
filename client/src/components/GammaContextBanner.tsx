@@ -11,7 +11,8 @@ import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import LevelSetChip from "@/components/levels/LevelSetChip";
-import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
+import { pricingInputsLine } from "@shared/pricingInputs";
+import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
   /** null when the chain had no positive (negative) strike: the pill is not shown. */
@@ -21,6 +22,8 @@ export type GammaLevels = {
   putWallGex?: number;
   zeroGamma: number | null;
   maxPain?: number | null;
+  maxPainScope?: MaxPainScope;
+  maxPainExpiry?: string | null;
   /** "neutral": net gamma inside the server's materiality band; "unknown": the chain could not give a sign. */
   regime: "positive" | "negative" | "neutral" | "unknown";
   totalGex?: number;
@@ -212,6 +215,7 @@ export default function GammaContextBanner({
           value={levels.maxPain}
           color="bg-violet-500"
           spot={spot}
+          hint={maxPainShort(levels.maxPainScope) || undefined}
         />
       </div>
       <details className="text-[11px] text-muted-foreground" data-testid="gamma-banner-about">
@@ -219,10 +223,11 @@ export default function GammaContextBanner({
         <ul className="mt-1 space-y-0.5">
           {(["callWall", "zeroGamma", "putWall", "maxPain"] as const).map((k) => (
             <li key={k}>
-              <span className="font-semibold text-foreground/80">{CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.
+              <span className="font-semibold text-foreground/80">{CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.{k === "maxPain" && maxPainCounts(levels.maxPainScope, levels.maxPainExpiry) ? ` ${maxPainCounts(levels.maxPainScope, levels.maxPainExpiry)}.` : ""}
             </li>
           ))}
           <li>{CHART_LEVELS_CONVENTION}</li>
+          <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>
       </details>
     </div>

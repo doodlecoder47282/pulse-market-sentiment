@@ -21,6 +21,7 @@ import { livePoll } from "@/lib/pollInterval";
 import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
 import type { ScorecardView } from "@shared/planScorecard";
 import { modelLead } from "@shared/modelLead";
+import { paceOrRetry, readModelsCard } from "@/components/models/modelsReads";
 import { useGamePlanQuery } from "@/components/models/useGamePlan";
 import type { Horizon, ModelsResponse } from "@/components/ModelsPanel";
 
@@ -80,7 +81,7 @@ export function freshestPrice(modelSpot: number, modelAtMs: number, tape: Intrad
 }
 
 /** The view's word on the Game plan's loading line, and the lead banner's word for the view. */
-export const viewWordOf = (horizon: Horizon) => (horizon === "daily" ? "Today" : horizon === "weekly" ? "Week" : horizon === "monthly" ? "Month" : "3M");
+export const viewWordOf = (horizon: Horizon) => (horizon === "daily" ? "0DTE" : horizon === "weekly" ? "Week" : horizon === "monthly" ? "Month" : "3 Months");
 export const viewLabelOf = (horizon: Horizon) => (horizon === "daily" ? "day" : horizon === "weekly" ? "week" : horizon === "monthly" ? "month" : "3 months");
 
 /** A failed read in a few words, for the card that says it was not read. */
@@ -146,10 +147,10 @@ function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
   const openingShown = symbol === "^GSPC" && horizon === "daily" && !years;
   const openingQ = useQuery<OpeningView>({
     queryKey: ["/api/models/opening-read"],
-    queryFn: async () => (await apiRequest("GET", "/api/models/opening-read")).json(),
+    queryFn: readModelsCard<OpeningView>("/api/models/opening-read"),
     // Read while a card that shows it, or the levels it lays over, is drawn.
     enabled: symbol === "^GSPC" && need("models-lead", "models-opening", "models-view"),
-    refetchInterval: livePoll(60_000),
+    refetchInterval: paceOrRetry(60_000),
     staleTime: 20_000,
     retry: false,
   });
@@ -159,9 +160,9 @@ function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
   const planQ = useGamePlanQuery(horizon, planShown && need("models-game-plan"));
   const scoreQ = useQuery<ScorecardView>({
     queryKey: ["/api/models/plan-scorecard", horizon],
-    queryFn: async () => (await apiRequest("GET", `/api/models/plan-scorecard?view=${horizon}`)).json(),
+    queryFn: readModelsCard<ScorecardView>(`/api/models/plan-scorecard?view=${horizon}`),
     enabled: planShown && need("models-scorecard"),
-    refetchInterval: livePoll(10 * 60_000),
+    refetchInterval: paceOrRetry(10 * 60_000),
     staleTime: 60_000,
     retry: false,
   });
@@ -212,7 +213,7 @@ export function useModels(): ModelsState {
 }
 
 /** What a Models card covers off the tab, by card (review of #374: one sentence for every "own" card was untrue for two). */
-export type ModelsScope = "spx" | "switches" | "week" | "record" | "longer" | "audit";
+export type ModelsScope = "spx" | "switches" | "week" | "today" | "month" | "quarter" | "record" | "longer" | "audit";
 
 /**
  * A Models card's frame. On the Models tab: the card as the tab draws it. Elsewhere (another tab's stack, a Workspace
@@ -245,10 +246,13 @@ const SCOPE_COVER: Record<ModelsScope, string> = {
   spx: "The Models tab covers the S&P 500 only (SPX, the Today view).",
   switches: "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below).",
   week: "The Models tab covers the S&P 500 only (SPX, the Week view).",
+  today: "The Models tab covers the S&P 500 only (SPX, the 0DTE view).",
+  month: "The Models tab covers the S&P 500 only (SPX, the Month view).",
+  quarter: "The Models tab covers the S&P 500 only (SPX, the 3 Months view).",
   // The record has no switch of its own: the backtest and the accuracy history are the S&P 500 index's.
   record: "The Models tab covers the S&P 500 only (SPX).",
   // The 10-session range has no switch (SPX); the pivot levels have their own index switch.
-  longer: "The 10-session range is SPX. The pivot levels pick their own index, SPX first.",
+  longer: "The pivot levels pick their own index, SPX first.",
   // The chain audit's own bar picks the symbol.
   audit: "The Models tab covers the S&P 500 only (SPX or SPY, picked below).",
 };

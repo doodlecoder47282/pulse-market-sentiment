@@ -7,6 +7,8 @@
 // No I/O. All prices are per share in index points (SPX: $100 per point per
 // contract; nothing here is a dollar P&L).
 
+import { monthlyExpiryIso, monthlyTargetAt } from "../shared/monthlyRoll";
+import { isTradingDay } from "../shared/exchangeCalendar";
 import { black76, fitImpliedDistribution, type ImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
 import { settlementStyleOf, timeToExpiry } from "./timeToExpiry";
 import { normCdf } from "./greeks";
@@ -312,29 +314,24 @@ function isoAddDays(iso: string, days: number): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-function thirdFridayIso(year: number, month0: number): string {
-  const first = new Date(Date.UTC(year, month0, 1, 12));
-  const offset = (5 - first.getUTCDay() + 7) % 7;
-  return new Date(Date.UTC(year, month0, 1 + offset + 14, 12)).toISOString().slice(0, 10);
-}
-
 /** Target expiry date (ET calendar) for a models.ts horizon: today, this week's
- *  Friday, this month's (or next) third Friday, third Friday three months out. */
+ *  Friday, this month's third Friday (the next month's when it is under a week away), third Friday three months out. */
 export function horizonTargetIso(h: "daily" | "weekly" | "monthly" | "quarterly", now: Date): string {
   const et = etNowParts(now);
   if (h === "daily") return et.iso;
   if (h === "weekly") {
     const toFri = et.dow === 6 ? 6 : et.dow === 0 ? 5 : 5 - et.dow;
-    return isoAddDays(et.iso, toFri);
+    // The week's last trading day: on a holiday Friday (Christmas, Friday, December 25, 2026) its Thursday, the expiry
+    // pickExpiryKey already chose; the header (server/horizonDates.ts) names the same date.
+    let d = isoAddDays(et.iso, toFri);
+    for (let k = 0; k < 4 && !isTradingDay(d); k++) d = isoAddDays(d, -1);
+    return d;
   }
   const y = parseInt(et.iso.slice(0, 4), 10), m0 = parseInt(et.iso.slice(5, 7), 10) - 1;
-  if (h === "monthly") {
-    const tf = thirdFridayIso(y, m0);
-    if (et.iso < tf) return tf; // on OPEX day itself buildHorizonDates rolls to next month
-    return thirdFridayIso(m0 === 11 ? y + 1 : y, (m0 + 1) % 12);
-  }
+  // This month's expiry while it is a week or more away, else the next month's (shared/monthlyRoll.ts).
+  if (h === "monthly") return monthlyTargetAt(now.getTime()).iso;
   const m3 = m0 + 3;
-  return thirdFridayIso(y + Math.floor(m3 / 12), m3 % 12);
+  return monthlyExpiryIso(y + Math.floor(m3 / 12), m3 % 12);
 }
 
 // ─── Schwab chain adapter ───────────────────────────────────────────────────

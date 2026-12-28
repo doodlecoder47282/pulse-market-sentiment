@@ -283,6 +283,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
         const sigmaClock = ivForClock({
           vendorIv: rawIV > 0 && rawIV < 500 ? rawIV / 100 : 0,
           bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side,
+          r: FLIP_RATE, q: FLIP_DIV_YIELD, // the carry the gamma below is priced with
         });
         const ivPct = sigmaClock > 0 ? sigmaClock * 100 : 0; // calendar-clock IV, %
         // One date key can hold two contracts per strike and side (a monthly Friday: the index option that
@@ -316,7 +317,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
           // -phi(d1) d2 / (2 T sigma sqrt T) / 365 x S x 0.01: sign flipped and
           // 1/(sigma sqrt T) too large (~360x with 3 h left), so the tilt sat
           // at its clamp.
-          row.charm += sign * contractExposure({ spot, strike, sigma, T, contracts: weight }).charmPerDay;
+          row.charm += sign * contractExposure({ spot, strike, sigma, T, contracts: weight, r: FLIP_RATE, q: FLIP_DIV_YIELD, type: side }).charmPerDay;
         }
       }
     }
@@ -526,7 +527,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     netGex: gexValid ? +netGex.toFixed(0) : null, netCharm: gexValid ? +netCharm.toFixed(0) : null, regime,
     // units of the two numbers above (additive fields)
     netGexUnits: "$ per 1% spot move (dealer-signed)", netCharmUnits: "$ dealer delta-notional change to settlement, spot and vol held",
-    gexBasis: "Black-Scholes gamma (r 5%, q 1.3%), time to the real settlement instant, sigma solved from the mid inside 3 days; same basis as Killbox and the gamma flip",
+    gexBasis: `Black-Scholes gamma (r ${(FLIP_RATE * 100).toFixed(2)}%, q ${(FLIP_DIV_YIELD * 100).toFixed(2)}%), time to the real settlement instant, sigma solved from the mid inside 3 days; same rate and yield as this map's gamma flip`,
     gexContracts: { priced: validGammaCount, unpriced: unpricedGammaCount },
     levelRecheck,
     levels: gexValid ? { callWall, putWall, gammaFlip: gammaFlip != null ? +gammaFlip.toFixed(0) : null, pin } : { callWall: null, putWall: null, gammaFlip: null, pin: null },

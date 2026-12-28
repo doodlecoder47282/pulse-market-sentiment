@@ -114,7 +114,7 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
     "Tap any strike to open the contract chart. Hover GEX cells for call/put split.",
     "weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.",
     "Score = 50% |GEX| + 30% OI density + 20% charm acceleration.",
-    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.",
+    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = your saved levels · solid = spot.",
   ]) assert.ok(h.includes(s), s);
   // Honest states stay on screen as chips.
   assert.match(h, /data-testid="heatseeker-oi-flag" title=\{oiFlag \?\? undefined\}>\{oiChip\}</);

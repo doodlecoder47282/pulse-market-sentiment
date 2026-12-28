@@ -17,7 +17,7 @@
 // Panels off screen are not mounted (their polling stops; react-query keeps their last answer), and react-query does
 // not poll while the browser tab is hidden. A board reads at most 8 option chains (shared/workspacePanels.ts).
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
-import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronsUp, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
 import { AiCardScope, AiCardTrack, AiContextButton, AiContextProvider, aiTrackText, type AiCardTrackMap } from "@/components/AiContext";
@@ -40,12 +40,12 @@ async function panelOnScreen(id: string): Promise<void> {
   await new Promise((r) => setTimeout(r, 1200));
 }
 import {
-  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
+  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, closeGap, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   nextGridBox, placeNew, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
   MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, usableSize, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
-  panelMeta, panelTicker, presetBoard, type Board, type BoardPanel,
+  panelMeta, panelTicker, presetBoard, checkPanelView, type Board, type BoardPanel, type PanelView,
 } from "@shared/workspacePanels";
 import { REGISTRY } from "./registry";
 import { useBoards, type SaveState } from "./useBoards";
@@ -362,6 +362,8 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
       if (id) requestContract(id, { symbol: boardTicker(r.symbol) ?? r.symbol, occ: r.occ, type: r.type, strike: r.strike, expiry: r.expiry });
     },
   };
+  // A panel's own view (the price chart's window and candle size, R-W11), kept on the panel; a view it does not offer is not kept.
+  const setView = (id: string, view: PanelView) => tryUpdate((b) => ({ ...b, panels: b.panels.map((p) => { if (p.id !== id) return p; const v = checkPanelView(p.key, view); return v ? { ...p, view: v } : p; }) }));
   const setPin = (id: string, pin: string | null) => tryUpdate((b) => ({ ...b, panels: b.panels.map((p) => (p.id === id ? { ...p, pin } : p)) }));
   const arrange = () => {
     if (!board) return;
@@ -446,6 +448,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
                 key={id} board={board} panel={p} item={it} cls={cls} rowPx={rowPx} gap={gap} grabbed={grab === id} dragging={!!preview && (drag.current?.id === id)}
                 arranging={arranging} readOnly={readOnly} first={idx === 0} last={idx === ordered.length - 1}
                 onDown={onDown} onKey={onKey} onClose={() => closePanel(id)} onPin={(pin) => setPin(id, pin)}
+                onView={(view) => setView(id, view)} onCloseGap={(rows) => { commit(closeGap(layout, id, rows, minOf(id).h)); setNotice("Gap closed: the panels below moved up."); }}
                 onPhoneMove={(dir) => commit(phoneMove(layout, id, dir))}
               />
             );
@@ -663,6 +666,9 @@ function PanelCard(props: {
   first: boolean; last: boolean;
   onDown: (e: RPointerEvent, id: string, mode: "move" | "resize", drawnRows?: number) => void; onKey: (e: RKeyboardEvent, id: string, title: string) => void;
   onClose: () => void; onPin: (pin: string | null) => void; onPhoneMove: (dir: -1 | 1) => void;
+  onView: (view: PanelView) => void;
+  /** "Close the gap": the panel's place becomes `rows` tall and the panels under it move up. */
+  onCloseGap: (rows: number) => void;
 }) {
   const { board, panel, item, cls, rowPx, readOnly } = props;
   const entry = REGISTRY[panel.key];
@@ -762,6 +768,11 @@ function PanelCard(props: {
         ...(fitPx != null && canFit ? { alignSelf: "start" as const, height: fitPx + HEADER_PX[cls] + 2 } : {}),
       };
   const min = meta.min[cls];
+  // Review of #380: "folded cards leave a hole". A card drawn at least two rows shorter than its place offers to close
+  // the gap: its place shrinks to the card's height and the panels under it move up (shared/workspaceLayout.ts closeGap).
+  // Offered, never done by itself: content that grows back would otherwise push the board around while it is read.
+  const drawnRows = fitPx != null && canFit ? Math.max(min.h, rowsFor(fitPx + HEADER_PX[cls] + 2)) : null;
+  const gapRows = drawnRows != null ? item.h - drawnRows : 0;
   return (
     <section
       ref={sectionRef}
@@ -817,6 +828,12 @@ function PanelCard(props: {
             source={{ title: meta.title, ticker: meta.ticker === "board" ? ticker : null, key: panel.key, aiText: () => aiTrackText(aiTrack.current, "Workspace"),
               nodes: () => (bodyRef.current ? (Array.from(bodyRef.current.children) as HTMLElement[]) : []) }} />
         )}
+        {!readOnly && gapRows >= 2 && item.w >= 4 && (
+          <button type="button" className={ICON_BTN} title="Close the gap under this card" aria-label={`Close the gap under ${meta.title}: its place shrinks to the card's height and the panels below move up`}
+            onClick={() => props.onCloseGap(drawnRows!)} data-testid={`ws-panel-close-gap-${panel.id}`} data-gap-rows={gapRows}>
+            <ChevronsUp className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         <button type="button" className={ICON_BTN} disabled={readOnly} aria-label={`Remove ${meta.title} from the board`} onClick={props.onClose} data-testid={`ws-panel-close-${panel.id}`}><X className="h-4 w-4" aria-hidden="true" /></button>
       </header>
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>
@@ -826,7 +843,7 @@ function PanelCard(props: {
           <ErrorBoundary compact label={meta.title}>
             <Suspense fallback={<p className="p-3 text-[13px] text-muted-foreground" data-ws-placeholder="">Loading {meta.title}…</p>}>
               <AiCardScope prefix={panel.id} label={`${meta.title}${ticker ? ` (${ticker})` : ""}`}>
-                <AiCardTrack track={aiTrack.current}><Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} /></AiCardTrack>
+                <AiCardTrack track={aiTrack.current}><Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} view={panel.view ?? null} onView={readOnly ? undefined : props.onView} /></AiCardTrack>
               </AiCardScope>
             </Suspense>
           </ErrorBoundary>

@@ -2,16 +2,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, Activity, AlertTriangle, ChevronDown } from "lucide-react";
 
-import { stripRead } from "@shared/stripRead";
+import { marketStateFace, type MarketStateReply } from "@shared/stripRead";
 import AsOfNote from "@/components/AsOfNote";
 import { useAiCard } from "@/components/AiContext";
 import { etTimeLabel } from "@shared/etTime";
 type Tier = "bullish" | "bearish" | "neutral" | "warning";
 
-export interface HeadlineResponse {
-  regime: "vol_expansion" | "gamma_squeeze" | "pinning" | "mean_reversion" | "trend_continuation" | "neutral" | "unavailable";
+export interface HeadlineResponse extends MarketStateReply {
   headline: string;
-  confidence: "high" | "medium" | "low";
   tier: Tier;
   asOf: number;
   inputs: {
@@ -26,6 +24,7 @@ export interface HeadlineResponse {
     totalAbsGex: number;
     gexShare: number;
     gexRegime: string;
+    week?: MarketStateReply["inputs"]["week"];
     gexTrend: string;
     gexTrendPct: number | null;
     spot: number | null;
@@ -57,7 +56,7 @@ export default function RegimeHeadline() {
   });
 
   // Copy for AI (straight alpha, owner 2026-12-08): the label, the sentence and the facts behind the tap.
-  const read0 = data ? stripRead(data.regime, data.inputs) : null;
+  const read0 = data ? marketStateFace({ data, isError }) : null;
   useAiCard(read0 && data ? {
     id: "shell-regime-headline", order: 1, title: "Market state strip (above every tab)",
     read: read0.label, readAt: etTimeLabel(data.asOf) || null,
@@ -81,8 +80,8 @@ export default function RegimeHeadline() {
   }
 
   const style = TIER_STYLES[data.tier];
-  // Plain words from the same inputs (shared/stripRead.ts): a label, one sentence, two facts.
-  const read = stripRead(data.regime, data.inputs);
+  // Plain words from the same inputs (shared/stripRead.ts), the ones every tab prints: a label, one sentence, the facts.
+  const read = marketStateFace({ data });
 
   return (
     <div

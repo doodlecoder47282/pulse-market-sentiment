@@ -30,6 +30,8 @@
 // shown at SPX price scale using SPY's chain rescaled by the ratio — a common
 // approach since SPX·0.1 ≈ SPY to a few bps).
 
+import { PRICING_RATE, SP500_YIELD } from "../shared/pricingInputs";
+import { liveExpiryKeys } from "../shared/liveExpiries";
 import { buildHorizonDates } from "./horizonDates";
 import { vixToAtmPct } from "@shared/vol";
 import { dexSlopeSignAt, dexSlopeSignValue, dexSlopeLegacyLabel, flipDistanceEM, type DexSlopeSign } from "@shared/gammaRegime";
@@ -632,8 +634,8 @@ function extractLevels(
     const charmTarget = charmBand.sort((a, b) => b.netGex - a.netGex)[0];
     if (charmTarget) {
       out.push({
-        label: `CHARM TGT ${fmtK(charmTarget.strike)}`,
-        name: "CHARM TARGET",
+        label: `TOP ABOVE ${fmtK(charmTarget.strike)}`,
+        name: "TOP LEVEL ABOVE",
         price: charmTarget.strike,
         kind: "charmTarget",
         gex: charmTarget.netGex,
@@ -1150,7 +1152,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   if ("error" in chain) throw new Error(`Schwab ${chainSymbol} chain unavailable: ${chain.reason ?? chain.error}`);
   const spySpot = chainSpot(chain);
   if (!spySpot) throw new Error(`No spot in the Schwab chain for ${chainSymbol}`);
-  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: 0.05, q: 0.013 });
+  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: PRICING_RATE, q: SP500_YIELD });
 
   // SPX view on the SPY chain: rescale strikes by the real Schwab $SPX / SPY
   // ratio, or fail (unavailable) -- never a fixed x10 (was the fallback when
@@ -1165,10 +1167,10 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   }
 
   // Build exposure profile at SPY spot (real math), we'll rescale strikes for display
-  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: 0.05, q: 0.013 });
+  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: PRICING_RATE, q: SP500_YIELD });
 
   // Rescale buckets + levels to display spot
-  const spyBuckets = bucketByStrike(allRows, spySpot, 0.05, 0.013);
+  const spyBuckets = bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD);
   const displayBuckets: StrikeBucket[] = spyBuckets.map((b) => ({ ...b, strike: b.strike * scale }));
   const displayRows: ExposureRow[] = allRows.map((r) => ({ ...r, strike: r.strike * scale }));
 
@@ -1456,16 +1458,13 @@ async function impliedContextFor(
     const calls = chain.callExpDateMap, puts = chain.putExpDateMap;
     const now = new Date();
     const et = etNowParts(now);
-    // Regular session per the exchange calendar (holidays, 13:00 half days)
-    const rth = isRegularSessionOpen(now.getTime());
-    // Today's expiry is only live during the regular session; after the close
-    // its quotes are stale, so it is excluded rather than shown as a move.
-    const keys = Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})]))
-      .filter((k) => k.split(":")[0] > et.iso || (rth && k.split(":")[0] === et.iso));
-    const todayKey = rth ? keys.find((k) => k.split(":")[0] === et.iso) ?? null : null;
+    // Today's expiry is live until today's close (shared/liveExpiries.ts), before the open too, so the 0DTE view prices
+    // today's expiry from midnight; after the close it has settled and is left out rather than shown as a move.
+    const keys = liveExpiryKeys(Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})])), now.getTime());
+    const todayKey = keys.find((k) => k.split(":")[0] === et.iso) ?? null;
     const straddle = todayKey ? straddleExpectedMove(quotesFromSchwabExpiry(calls, puts, todayKey), spot) : null;
     const expKey = pickExpiryKey(keys, horizonTargetIso(horizon, now));
-    const dist = expKey ? impliedDistributionForExpiry(calls, puts, expKey, spot, 0.05) : null;
+    const dist = expKey ? impliedDistributionForExpiry(calls, puts, expKey, spot, PRICING_RATE) : null;
     return { dist, expiry: expKey ? expKey.split(":")[0] : null, straddle };
   } catch {
     return none;

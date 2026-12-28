@@ -98,14 +98,14 @@ export function thermalPartialChip(contractsNoSigma: number | null | undefined):
   return contractsNoSigma && contractsNoSigma > 0 ? `partial: ${contractsNoSigma} unpriced` : null;
 }
 
-/** The canary read in plain capitals for the card's headline (the server's sentence is in the Details). */
+/** The early-warning read in plain words for the card's headline (the sentence, shared/canaryWords.ts, is in the Details). */
 export const CANARY_READ_WORDS: Record<string, string> = {
-  alarm: "Alarm",
-  divergence: "Divergence",
-  canaries_chirping: "Chirping",
-  confirming_risk_on: "Risk-on aligned",
+  alarm: "Several warn, stocks hold",
+  divergence: "Warning, stocks hold",
+  canaries_chirping: "Some stress showing",
+  confirming_risk_on: "Calmer than usual",
   quiet: "Quiet",
-  no_data: "No data yet",
+  no_data: "Not read",
 };
 
 /**

@@ -297,3 +297,48 @@ export function placeLevelLabels(
   }
   return { placed, dropped, offChart };
 }
+
+// ── New whale alerts between Active Flow reads (owner review, Dec 20, 2026, R-W11) ───────────────────────────────
+// The check asked: "do whale alerts reach the chart within a minute of detection?" Traced through the code as it
+// stood: the scanner reads SPX, QQQ and SPY every 30 seconds and each other name on its list every 2 minutes
+// (server/flowAlertEngine.ts EVAL_INTERVAL_MS and the watch-list halves); a hit is written to the alert record in the
+// same scan (whaleFollowThrough.ts registerWhale); the server holds an Active Flow reply for 20 seconds
+// (server/activeFlow.ts HOLD_MS) and a chart asks for it every 60 seconds while the session is open
+// (ActiveFlowSection.tsx useActiveFlow). So a marker could be 80 seconds behind the scan that flagged it: not within
+// a minute. Asking for Active Flow more often would cost a Schwab price-history request each time, so a chart with
+// the markers on also asks a light route, GET /api/whales/since (the alert record only: no Schwab, no FINRA request),
+// every WHALE_SINCE_POLL_MS while the session is open, and draws what is new. From the flagging scan a marker is
+// then at most one such poll behind. Pinned by tests/quant/workspace-review.test.ts against those constants.
+
+/** How often a chart with whale markers on asks for alerts newer than its last Active Flow read (session open only). */
+export const WHALE_SINCE_POLL_MS = 15_000;
+/** The light read looks back at most this far (an Active Flow read is never older than its own 60-second poll). */
+export const WHALE_SINCE_MAX_ROWS = 50;
+
+export interface WhaleSinceReply { symbol: string; asOfMs: number; afterMs: number; state: "ok" | "not_read"; alerts: FlowAlertIn[] }
+
+/** The alert record's rows newer than `afterMs`, as the chart's markers read them, oldest first. */
+export function alertsSince(rows: ReadonlyArray<{ id: string | number; occ?: string | null; type: string; strike: number; expiration: string; detectedAt: number; premium: number }>, afterMs: number): FlowAlertIn[] {
+  const after = Number.isFinite(afterMs) ? afterMs : 0;
+  return rows
+    .filter((r) => r && Number.isFinite(r.detectedAt) && r.detectedAt > after && (r.type === "C" || r.type === "P") && Number.isFinite(r.premium) && r.premium > 0)
+    .map((r) => ({ id: r.id, occ: r.occ ?? null, type: r.type as OptType, strike: r.strike, expiry: r.expiration, detectedAt: r.detectedAt, premium: r.premium }))
+    .sort((a, b) => a.detectedAt - b.detectedAt);
+}
+
+/** The Active Flow read's alerts with the newer ones from the light read after them, each alert once (by id and time). */
+export function mergeFlowAlerts(base: readonly FlowAlertIn[], newer: readonly FlowAlertIn[] | null | undefined): FlowAlertIn[] {
+  if (!newer || !newer.length) return base.slice();
+  const seen = new Set(base.map((a) => `${a.id}:${a.detectedAt}`));
+  const out = base.slice();
+  for (const a of newer) { const k = `${a.id}:${a.detectedAt}`; if (!seen.has(k)) { seen.add(k); out.push(a); } }
+  return out;
+}
+
+/** The time a chart asks for alerts after: its Active Flow read's newest alert, else a minute before that read. */
+export function sinceCursor(base: readonly FlowAlertIn[], readAtMs: number): number {
+  const newest = base.reduce((m, a) => (Number.isFinite(a.detectedAt) && a.detectedAt > m ? a.detectedAt : m), 0);
+  return Math.max(newest, readAtMs - 60_000);
+}
+
+export const WHALE_MARKER_DELAY = "Whale alert markers: the scanner reads SPX, QQQ and SPY every 30 seconds and its other names every 2 minutes. While the session is open this chart asks for new alerts every 15 seconds, so a marker is drawn within about 15 seconds of the scan that flags it. Traced in code; not measured on the live site.";

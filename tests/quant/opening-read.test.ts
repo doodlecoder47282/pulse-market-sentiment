@@ -180,6 +180,8 @@ test("states: closed (weekend, holiday, after the close), before 9:35, re-readin
   assert.equal(view(marks(600), 16 * 60).state, "closed", "after the close");
   assert.equal(view(marks(600, () => ({})), 13 * 60 + 5, 0, "2026-12-24").state, "closed", "half day after 1:00 PM");
   assert.equal(view([read("premarket", 565)], 9 * 60 + 31).state, "before");
+  // Owner review R-S2: the levels shown before 9:35 name their read and its time (the magnet on Signals is the live map).
+  assert.match(openingFace(view([read("premarket", 565)], 9 * 60 + 31)).levelsRead ?? "", /^(pre-market read|live map) \d{1,2}:\d{2} (AM|PM) ET$/);
   assert.equal(view([], 576).state, "before", "first mark pending within the grace");
   const v = view(marks(585), 586);
   assert.deepEqual([v.state, v.markIndex, v.marksTotal, v.inCharge, v.shown!.markMin], ["rereading", 3, 6, true, 585]);

@@ -3,6 +3,7 @@
 // walls as persistent price lines. Designed to drop into the Chart tab as an
 // alternative engine to the custom SVG renderer.
 
+import { maxPainShort, type MaxPainScope } from "@shared/chartBannerWords";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
@@ -277,6 +278,8 @@ export type OverlayReport = { droppedMarkerLabels: string[]; droppedLevelLabels:
 const OVERLAY_FONT = "500 12px ui-sans-serif, system-ui, -apple-system, sans-serif";
 const OVERLAY_LABEL_H = 18;
 const FLOW_R = 7;
+/** The chart library's attribution mark (lightweight-charts: 35 by 19 px, about 10 px in from the pane's bottom left), with a margin. */
+const LOGO_BOX = { w: 56, h: 38 };
 const LEVEL_STYLE: Record<LevelSource, { color: string; dash: number[] }> = {
   finra: { color: "#cbd5e1", dash: [7, 4] },
   schwab: { color: "#f0abfc", dash: [2, 3] },
@@ -383,7 +386,10 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
       lineItems.push({ key: l.key, y, w: textW(l.label, OVERLAY_FONT) + 2 * LABEL_PAD, h: OVERLAY_LABEL_H });
     }
     const markerBlocks = this.points.map((pt) => ({ x: pt.x - pt.r, y: pt.y - pt.r, w: 2 * pt.r, h: 2 * pt.r }));
-    const lv = placeLevelLabels(lineItems, { width, height }, [...gammaBlocks, ...insiderBlocks, ...markerBlocks]);
+    // The chart library's own mark sits at the pane's bottom left, where level labels are placed (review of #380: an
+    // off-exchange label was drawn over it): its box is reserved, so a label there steps away from its line instead.
+    const logoBlock = height > LOGO_BOX.h ? [{ x: 0, y: height - LOGO_BOX.h, w: LOGO_BOX.w, h: LOGO_BOX.h }] : [];
+    const lv = placeLevelLabels(lineItems, { width, height }, [...gammaBlocks, ...insiderBlocks, ...markerBlocks, ...logoBlock]);
     this.lineLabels = lv.placed.map((b) => { const l = lineByKey.get(b.key)!; return { ...b, text: l.label, source: l.source }; });
     // Large-print labels beside their markers, clear of everything above.
     const items = this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => {
@@ -482,6 +488,7 @@ type GammaLevels = {
   putWall: number | null;
   zeroGamma: number | null;
   maxPain: number | null;
+  maxPainScope?: MaxPainScope;
   regime: "positive" | "negative" | "neutral" | "unknown";
 };
 
@@ -806,7 +813,7 @@ export default function LightweightCandlestick({
     if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Ceiling ${gamma.callWall.toFixed(0)}`);
     if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Floor ${gamma.putWall.toFixed(0)}`);
     if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
-    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}`, 1);
+    if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}${maxPainShort(gamma.maxPainScope) ? ` (${maxPainShort(gamma.maxPainScope)})` : ""}`, 1);
     insiderLayerRef.current?.setLevels(levels);
     overlayLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);

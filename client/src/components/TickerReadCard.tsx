@@ -4,6 +4,7 @@
 // option pricing, chart, off-exchange), ordered by distance, with the priced chance of the week finishing
 // past it and a mark where two sources agree; then the short sentences in a fixed order. No score and no
 // direction: shared/tickerRead.ts. It reuses the requests the cards below already make (same query keys).
+import { readSteps } from "@shared/readSteps";
 import { nextAskMs } from "@shared/retrySoon";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -314,6 +315,29 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
           <p className="text-sm text-amber-300" data-testid="ticker-read-empty">Nothing to read for {name} just now: no price or no levels came back.</p>
         ) : (
           <>
+            {/* How to use the tab, in three steps (owner review, Dec 20, 2026, R-C12): the same numbers as below. */}
+            {(() => {
+              const L = lean.data?.lean ?? null, b = view.tiles.band && !view.tiles.rough ? view.tiles.band : null;
+              const st = readSteps({ name, lean: L ? { direction: L.direction, score: L.score } : null, leanPending: lean.isLoading, up: view.tiles.up ? fx(view.tiles.up.price) : null, down: view.tiles.dn ? fx(view.tiles.dn.price) : null,
+                band: b ? { lo: fx(b.lo), hi: fx(b.hi), when: b.when } : null, bandPending: range.isLoading });
+              return (
+                <section className="rounded-2xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] sm:p-4" data-testid="ticker-read-steps" aria-label={st.heading}>
+                  <h3 className="text-sm font-semibold tracking-tight text-foreground">{st.heading}</h3>
+                  <ol className="mt-2 grid gap-2 md:grid-cols-3">
+                    {st.steps.map((t, k) => (
+                      <li key={k} className="flex items-start gap-2 rounded-xl bg-background/40 px-2.5 py-2" data-testid={`ticker-read-step-${k + 1}`}>
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-foreground/10 font-mono text-[11px] font-semibold text-foreground" aria-hidden="true">{k + 1}</span>
+                        <span className="min-w-0 text-[13px] leading-snug text-foreground tabular-nums">{t}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <details className="mt-1 text-[12px] text-muted-foreground" data-testid="ticker-read-steps-how">
+                    <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details: how to use this tab, step by step</summary>
+                    <ol className="mt-1 space-y-1.5">{st.how.map((t) => <li key={t}>{t}</li>)}</ol>
+                  </details>
+                </section>
+              );
+            })()}
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
               <LeanBlock lean={lean.data.lean} name={name} when={leanWhen} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
@@ -324,7 +348,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
               ); })}
               <Tile label="Options see it finishing"
                 value={view.tiles.band && !view.tiles.rough ? `${fx(view.tiles.band.lo)} to ${fx(view.tiles.band.hi)}` : range.isLoading ? "reading…" : view.tiles.rough ? "too rough" : "not read"}
-                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · the middle 80% of the pricing` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : range.data?.state === "ok" && range.data.implied.state === "ok" ? "the middle 80% could not be placed from this week's strikes" : "this week's option pricing did not come back"} />
+                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · priced 8 times in 10` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : range.data?.state === "ok" && range.data.implied.state === "ok" ? "the 8-in-10 range could not be placed from this week's strikes" : "this week's option pricing did not come back"} />
               {(() => {
                 const t = view.tiles, d = t.s5 ? Math.round((t.s5.ticker - t.s5.market) * 10) / 10 : null;
                 if (t.isMarket) return <Tile label="Against the market" value="the market" sub={`${name} is what the other tickers here are compared with`} />;
@@ -348,7 +372,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold tracking-tight text-foreground">How to play {name}</h3>
-                  <span className="text-[11px] text-muted-foreground">both sides, by rule · record below{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
+                  <span className="text-[11px] text-muted-foreground">both sides, by rule · record in the notes{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {view.play.up && <Side s={view.play.up} fx={fx} pending={ctx.isLoading} />}
@@ -378,15 +402,16 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                 ) : range.data.movePrice.reason ? <p className="mt-3 text-[12px] text-muted-foreground" data-testid="ticker-read-moveprice-off">What options cost here: not read ({range.data.movePrice.reason}).</p> : null)}
                 {flowLine && <p className="mt-3 text-[12px] leading-relaxed text-foreground" data-testid="ticker-read-flow">{flowLine}</p>}
                 {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
-                {rec.data?.record && (
-                  <div className="mt-3 space-y-1 text-[12px] text-muted-foreground" data-testid="ticker-read-record">
-                    {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, stop ${fx(p.stop)}, first target ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
-                    <p>{rec.data.record.ticker.sentence}</p>
-                    {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
-                  </div>
-                )}
                 <details className="mt-2 text-[12px] text-muted-foreground">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set</summary>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set, and the record</summary>
+                  {/* Straight alpha (owner review, December 20, 2026, R-X3): the record sits here, one tap away, word for word. */}
+                  {rec.data?.record && (
+                    <div className="mt-1 space-y-1" data-testid="ticker-read-record">
+                      {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, invalidation ${fx(p.stop)}, first level ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
+                      <p>{rec.data.record.ticker.sentence}</p>
+                      {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
+                    </div>
+                  )}
                   {view.play.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}
                   <p className="mt-1">Gamma map words: a node is a strike holding at least a quarter of the largest strike's hedging dollars; positive gamma means calls outweigh puts there in the model, negative the reverse; stacked means the largest strike of more than one expiry.</p>
                 </details>

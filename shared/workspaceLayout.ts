@@ -493,6 +493,40 @@ function layoutForRaw(panels: readonly PlacedPanel[], target: ScreenClass, sizin
   return out;
 }
 
+/**
+ * "Close the gap" under a card drawn shorter than its place (a list folded inside it, a short table): the card's place
+ * becomes `rows` tall (never under `minH`, never taller than it was) and the panels resting under it move up by the
+ * rows freed, each as far as it can without touching another panel. A panel rests under it when it starts at or below
+ * the card's old foot and shares a column with it, or with a panel that already moves. Nothing moves down, sideways
+ * or past another panel; panels beside the card stay where they are. Unknown id or nothing to free: the same items.
+ */
+export function closeGap(items: readonly Item[], id: string, rows: number, minH = 1): Item[] {
+  const it = items.find((i) => i.id === id);
+  if (!it) return items.slice();
+  const h = Math.max(1, Math.floor(minH), Math.min(it.h, Math.floor(rows)));
+  const freed = it.h - h;
+  if (!(freed > 0)) return items.slice();
+  const out = items.map((i) => (i.id === id ? { ...i, h } : { ...i }));
+  const cols = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w;
+  // The columns the freed space spans grow as panels under it join.
+  const movers: Item[] = [];
+  const span: Rect[] = [{ x: it.x, y: it.y, w: it.w, h: it.h }];
+  for (const c of readingOrder(out)) {
+    if (c.id === id || c.y < it.y + it.h) continue;
+    if (span.some((s) => cols(s, c) && c.y >= s.y + s.h)) { movers.push(c); span.push({ x: c.x, y: c.y, w: c.w, h: c.h }); }
+  }
+  for (const m of movers) {
+    let y = m.y;
+    for (let step = 0; step < freed && y > 0; step++) {
+      const next = { ...m, y: y - 1 };
+      if (out.some((o) => o.id !== m.id && overlaps(o, next))) break;
+      y -= 1;
+    }
+    m.y = y;
+  }
+  return out;
+}
+
 /** Phone: the panels in stack order (reading order of the phone rectangles). */
 export function phoneOrder(items: readonly Item[]): string[] {
   return readingOrder(items).map((i) => i.id);

@@ -169,12 +169,6 @@ export const SOURCES: Record<string, SourceSpec> = {
     terms: "undocumented; no published terms for automated use. No free official forward earnings-date source exists (SEC filings are after the fact)",
     termsUrl: null, feeds: "Earnings calendar", minIntervalMs: 30 * MIN,
   },
-  mag7_baseline: {
-    id: "mag7_baseline", name: "Estimated date", publisher: "Batcave hardcoded baseline",
-    tier: "weak", weakReason: "estimate", area: "earnings", access: "static table", cost: "free", key: "none",
-    terms: "n/a (shown only for dates Nasdaq failed, labeled estimated)", termsUrl: null,
-    feeds: "Earnings calendar fallback (MAG7 only)", minIntervalMs: 0,
-  },
   exchange_rules: {
     id: "exchange_rules", name: "Exchange rule (computed)", publisher: "Cboe expiration rules",
     tier: "computed", area: "calendar", access: "date arithmetic", cost: "free", key: "none",

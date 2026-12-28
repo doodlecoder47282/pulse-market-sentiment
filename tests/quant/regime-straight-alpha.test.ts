@@ -136,8 +136,10 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   const c = read("client/src/components/CanaryStrip.tsx");
   assert.match(c, /data-testid="canary-panel" data-card="regime-canary"/);
   assert.match(c, /<CardDetails id="regime-canary" lines=\{lines\}/);
-  assert.match(c, /const lines = \[\s*"Cross-asset divergence · z vs own 20d vol\.",\s*data\.headline,\s*compositeLine,\s*data\.compositeMethod \?\? null,/);
-  assert.match(c, /CANARY_RULE,\s*\.\.\.edgeInfoLines\("canary"\),/);
+  // Plain words (R4): the sentence first, then the combined score with its lines, the rule, and the method last.
+  assert.match(c, /const lines = \[\s*data\.headline,\s*`Combined stress /);
+  assert.match(c, /\.\.\.CANARY_RULE_PLAIN,/);
+  assert.match(c, /data\.compositeMethod \? `Method: /);
   assert.doesNotMatch(c, /<EdgeInfo /, "the field manual is in the Details, not a 28 px button");
   assert.match(c, /canary-not-read-\$\{c\.id\}/, "a canary with no data says not read, not a dash");
 

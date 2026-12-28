@@ -10,6 +10,7 @@
 // fields become null; a contract without open interest is skipped where OI is
 // the weight, but a reported 0 stays 0.
 
+import { PRICING_RATE } from "../shared/pricingInputs";
 import type { ExposureRow } from "./exposureProfile";
 import { settlementStyleOf, timeToExpiry, type SettlementStyle } from "./timeToExpiry";
 import { ivForClock } from "./chainClock";
@@ -131,7 +132,7 @@ export function exposureRowsFromSchwabChain(
   chain: SchwabChainLike,
   opts: { maxDte?: number; spot: number; r?: number; q?: number; nowMs?: number },
 ): { rows: ExposureRow[]; solvedIvCount: number; droppedNoIv: number } {
-  const r = opts.r ?? 0.05, q = opts.q ?? 0;
+  const r = opts.r ?? PRICING_RATE, q = opts.q ?? 0;
   const nowMs = opts.nowMs ?? Date.now();
   const rows: ExposureRow[] = [];
   let solvedIvCount = 0, droppedNoIv = 0;
@@ -143,7 +144,7 @@ export function exposureRowsFromSchwabChain(
     if (!(T > 0)) continue;
     let iv: number | null = c.iv != null && c.iv > 0 && c.iv < 5 ? c.iv : null;
     if (iv != null && opts.spot > 0) {
-      const ivc = ivForClock({ vendorIv: iv, bid: c.bid, ask: c.ask, spot: opts.spot, strike: c.strike, T, type: c.side });
+      const ivc = ivForClock({ vendorIv: iv, bid: c.bid, ask: c.ask, spot: opts.spot, strike: c.strike, T, type: c.side, r, q });
       if (Number.isFinite(ivc) && ivc > 0) iv = ivc;
     }
     if (iv == null && opts.spot > 0) {

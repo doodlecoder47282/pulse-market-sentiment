@@ -1,18 +1,15 @@
-// Macro event calendar: official FOMC (Fed, 2025-09-05 release) and CPI (BLS schedule) dates.
+// Macro event calendar: official FOMC (Fed, revised schedule of 2026-11-12) and CPI (BLS schedule) dates.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { CPI_RELEASES, FED_DECISIONS } from "../../shared/releaseDates";
 
-const src = readFileSync(new URL("../../server/volCalendar.ts", import.meta.url), "utf8");
-const list = (name: string) => {
-  const m = new RegExp(`const ${name}: string\\[\\] = \\[([\\s\\S]*?)\\];`).exec(src);
-  assert.ok(m, name);
-  return Array.from(m![1].matchAll(/"(\d{4}-\d{2}-\d{2})"/g)).map((x) => x[1]);
-};
+const list = (name: "FOMC_DATES" | "CPI_DATES"): string[] => [...(name === "FOMC_DATES" ? FED_DECISIONS : CPI_RELEASES).dates];
 
 test("FOMC: 2027 decision days from the Federal Reserve's schedule", () => {
   const f = list("FOMC_DATES");
-  for (const d of ["2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-10-27", "2027-12-08"]) assert.ok(f.includes(d), d);
+  for (const d of ["2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"]) assert.ok(f.includes(d), d);
+  // The Fed revised 2027 on November 12, 2026: no December meeting, and October 26-27 ends with no rate decision.
+  assert.ok(!f.includes("2027-12-08") && !f.includes("2027-10-27"));
   assert.deepEqual([...f].sort(), f, "chronological");
   for (const d of f) assert.notEqual(new Date(d + "T12:00:00Z").getUTCDay() % 6, 0, `${d} is a weekday`);
 });

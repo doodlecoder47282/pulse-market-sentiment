@@ -1,7 +1,7 @@
 name: Batcave quant fixes check
 
 # Type-check, build, quant tests, and a route-by-route regression comparison
-# between origin/main (base) and this branch (head). The report is pushed to
+# between the commit of main this branch is built on (base) and this branch (head). The report is pushed to
 # the ci-reports-quant branch because agent sessions cannot read Actions logs.
 #
 # The work runs as parallel jobs (2026-12-08; one serial job took 35 to 45 minutes):
@@ -61,9 +61,12 @@ jobs:
           cache: npm
       - name: Install head
         run: npm ci --no-audit --no-fund
-      - name: Prepare base (origin/main)
+      # The main this branch holds, not main's tip (.github/ci/base-sha.sh says why).
+      - name: Prepare base (the commit of main this branch is built on)
         run: |
-          git worktree add ../base origin/main
+          BASE="$(bash .github/ci/base-sha.sh origin/main)"
+          echo "base $BASE, main's tip $(git rev-parse origin/main)"
+          git worktree add ../base "$BASE"
           cd ../base && npm ci --no-audit --no-fund
       - name: Base sha
         id: basesha
@@ -193,7 +196,7 @@ jobs:
           retention-days: 7
 
   types:
-    # The base is the commit the build job checked out, so both compare against one origin/main.
+    # The base is the commit the build job checked out, so both compare against one commit.
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.base_sha != '' }}
     runs-on: ubuntu-latest
@@ -583,8 +586,8 @@ jobs:
               const rows = e.rows || [];
               const past = rows.filter((r) => r.state !== "future");
               const priced = past.filter((r) => r.state === "ok" || r.state === "partial");
-              const nfp = rows.filter((r) => r.name === "NFP").length;
-              const eOk = ["ok","partial","unavailable","no_data"].includes(e.dataState) && nfp === 12 && e.coverage && /November 2026/.test(e.coverage.CPI) && /does not forecast/.test(e.note)
+              const nfpIn = (y) => rows.filter((r) => r.name === "NFP" && r.date.startsWith(y)).length; // the BLS schedule has 12 a year
+              const eOk = ["ok","partial","unavailable","no_data"].includes(e.dataState) && nfpIn("2026") === 12 && nfpIn("2027") === 12 && e.coverage && /November 2026/.test(e.coverage.CPI) && /does not forecast/.test(e.note)
                 && (e.dataState === "unavailable" || e.dataState === "no_data" || (e.bars > 0 && priced.length > 0 && priced.every((r) => r.closeMovePct == null || Math.abs(r.closeMovePct) < 0.2)));
               const sOk = s.edition === "demo" && s.dataState === "no_data" && s.days === 0 && /Sample edition/.test(s.note);
               console.log(((eOk && sOk) ? "PASS" : "FAIL") + " research: events state " + e.dataState + ", " + e.bars + " bars, " + priced.length + "/" + past.length + " past sessions priced, " + (e.summary || []).map((x) => x.name + " n=" + x.n).join(" ") + "; snapshots " + s.dataState);
@@ -733,7 +736,9 @@ jobs:
             const consistent = /ok|stale|last session|no data/i.test(stateTxt) ? !tags.includes("unavailable") : tags.every((t) => t === "unavailable");
             console.log(((rows === 3 && tagOk && consistent) ? "PASS" : "FAIL") + " chart levels: " + rows + " rows, tags " + tags.join("/") + ", map state " + stateTxt.replace(/\s+/g, " ").slice(0, 40));
             await p.locator('[data-testid="chart-levels-card"]').screenshot({ path: "rep/demo/16-chart-levels.png" });
-            await p.locator('[data-testid="tab-signals"]').first().click({ timeout: 5000 });
+            // The ticker box is at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
+            await p.locator('[data-testid="tab-chart"]').first().click({ timeout: 5000 });
+            await p.locator('[data-testid="ticker-scan-input"]').waitFor({ timeout: 30000 });
             await p.locator('[data-testid="ticker-scan-input"]').fill("QQQ");
             await p.locator('[data-testid="ticker-scan-go"]').click();
             await p.locator('[data-testid="ticker-scan-quote"]').waitFor({ timeout: 60000 });
@@ -1076,6 +1081,19 @@ jobs:
           }
           // A strip of a plain shared card's left padding (no text there), brought to the middle of the screen.
           async function glassCardStrip(p) {
+            // A shared card with no tint of its own. Signals drew one above its closed sections (the ticker box) until the box
+            // moved to the Chart tab (owner review, December 20, 2026, R-S4): when Signals has none in view, the same card
+            // is measured on the Chart tab, over the same glass.
+            const first = await glassCardStripOn(p);
+            if (first) return first;
+            const top = p.locator('[data-testid="tab-chart"]').first(), bottom = p.locator('[data-testid="bottomnav-chart"]').first();
+            if (await top.isVisible().catch(() => false)) await top.click({ timeout: 5000 }).catch(() => {});
+            else await bottom.click({ timeout: 5000 }).catch(() => {});
+            await p.locator('[data-testid="ticker-scan-card"]').waitFor({ timeout: 30000 }).catch(() => {});
+            await p.waitForTimeout(600);
+            return await glassCardStripOn(p);
+          }
+          async function glassCardStripOn(p) {
             return await p.evaluate(() => {
               const cards = Array.from(document.querySelectorAll("main .bc-glass-card")).filter((el) => !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface") && el.getBoundingClientRect().height >= 80 && el.getBoundingClientRect().width >= 200);
               const el = cards[0]; if (!el) return null;
@@ -1524,6 +1542,10 @@ jobs:
           [ "$(grep -c 'models opening re-read at 390px (' "$SCAN_LOG")" -ge 9 ] || { echo "FAIL models opening re-read states at 390px did not all run (9 expected)"; fail=1; }
           [ "$(grep -c 'models opening re-read at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL models opening re-read at 1232px did not run (2 expected)"; fail=1; }
           grep -q 'models opening re-read Copy for AI at 390px (rereading)' "$SCAN_LOG" || { echo "FAIL models opening re-read Copy for AI did not run"; fail=1; }
+          grep -q 'models card reads over reset connections:' "$SCAN_LOG" || { echo "FAIL models card reads over reset connections did not run"; fail=1; }
+          grep -q 'models opening re-read with no answer at 390px:' "$SCAN_LOG" || { echo "FAIL models opening re-read with no answer did not run"; fail=1; }
+          # The room the opening re-read, the Game plan and the scorecard keep while they read: eight states at three widths.
+          for w in 390 820 1280; do [ "$(grep -c "models cards keep their room at ${w}px (" "$SCAN_LOG")" -ge 8 ] || { echo "FAIL models cards keep their room at ${w}px did not all run (8 expected)"; fail=1; }; done
           ;; esac
           case ",$SCAN_PARTS," in *,F,*)
           # The Models Game plan, the plan scorecard and the paste box (Part F): the four views' sample replies, the six
@@ -1607,6 +1629,8 @@ jobs:
           for w in 390 1024 1920; do for l in "customize chart at ${w}px:" "customize chart overlays after collapse at ${w}px:" "customize chart add to a board at ${w}px:" "customize chart copy for AI at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
+          # Review of #389: the Chart views behind a switch, opened and drawn at 390 and 1440 px.
+          for w in 390 1440; do grep -q "chart longer views at ${w}px:" "$SCAN_LOG" || { echo "FAIL chart longer views at ${w}px did not run"; fail=1; }; done
           # Review of #373: card state kept over Customize (Chart and Outlook), the HMDI-2 panels off the tab, and flow-row
           # actions on a collapsed and on a hidden card.
           for l in 'customize chart keeps card state at 1024px:' 'customize outlook keeps card state at 1024px:' 'customize chart panels off the tab at 1024px:' 'customize chart flow row on a collapsed card at 1024px:' 'customize chart flow row on a hidden card at 1024px:'; do
@@ -1636,6 +1660,18 @@ jobs:
           for w in 390 1024 1920; do for l in "customize heatseeker at ${w}px:" "customize heatseeker keeps card state at ${w}px:" "customize heatseeker copy for AI at ${w}px:" "customize heatseeker collapsed map reads at ${w}px:" "customize heatseeker add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
+          case ",$SCAN_PARTS," in *,W10,*)
+          # The Models horizon boards and their share cards (Part W10) at 390, 1024 and 1920 px on the 0DTE, Month and 3
+          # Months views: the cards and where they sit, the word budget, odds with their expiry, the view button and the
+          # chart's title, Copy image and Large image read back from the canvas; each prints one line. The 0DTE line also
+          # says its option-priced odds read the session's own expiry (review of #382).
+          for w in 390 1024 1920; do for k in today month quarter; do for l in "models ${k} board at ${w}px:" "models ${k} image at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done
+            grep -q "models today board at ${w}px:.*0DTE odds date = session date" "$SCAN_LOG" || { echo "FAIL models today board at ${w}px: the 0DTE odds date check did not run"; fail=1; }
+          done
+          # Copy image follows the view on screen (0DTE, Week, Month, 3 Months), none on the years zoom, SPX only on SPY.
+          for w in 390 1024; do grep -q "models copy image follows the view at ${w}px:" "$SCAN_LOG" || { echo "FAIL models copy image follows the view at ${w}px: did not run"; fail=1; }; done ;; esac
           case ",$SCAN_PARTS," in *,W4,*)
           # Every tab on every screen (Part W4, HMDI-5): each tab and the Models Week view at ten widths from 390 to 2560 px
           # (sideways scroll, clipping, starved text, tap sizes, the width used, line length, the tab strip), then the
@@ -1690,6 +1726,14 @@ jobs:
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
           grep -q 'flow read options flow rows at 390px:' "$SCAN_LOG" || { echo "FAIL flow read options flow rows at 390px: did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,R,*)
+          # The range picture (Part R): the Outlook picture at five widths and the Chart tab's range by date at two.
+          for w in 390 768 834 1024 1440 1920; do
+            grep -q "range picture outlook at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture outlook at ${w}px did not run"; fail=1; }
+          done
+          for w in 390 1440; do
+            grep -q "range picture chart at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture chart at ${w}px did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
@@ -1699,6 +1743,24 @@ jobs:
           done; done
           grep -q 'glass as before, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL glass as before: the total did not print"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,R1,*)
+          # The owner's review of December 20, 2026, the Signals items (Part R1): the ticker box on the Chart tab at five
+          # widths, one line each. The level-terms line prints PASS, FAIL or NOTE (no level name drawn to tap).
+          for w in 390 768 1024 1440 1920; do
+            grep -q "review lookup at ${w}px:" "$SCAN_LOG" || { echo "FAIL review lookup at ${w}px: did not run"; fail=1; }
+          done
+          for w in 390 1440; do
+            grep -qE "^(PASS|FAIL|NOTE) review level terms at ${w}px:" "$SCAN_LOG" || { echo "FAIL review level terms at ${w}px: did not run"; fail=1; }
+          done ;; esac
+          case ",$SCAN_PARTS," in *,R2,*)
+          # The rule labels on the Game plan's levels (Part R2, review item R-M10): each case at three widths, the sample
+          # edition's own reply without them, Copy for AI and the Copy image picture; each prints one line.
+          for w in 390 768 1440; do for k in today-long today-pocket today-short week-long week-short week-none; do
+            grep -q "rule labels at ${w}px ($k):" "$SCAN_LOG" || { echo "FAIL rule labels at ${w}px ($k) did not run"; fail=1; }
+          done; done
+          for l in 'rule labels sample edition:' 'rule labels Copy for AI at 390px:' 'rule labels Copy image at 390px:'; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390
           # and 1232 px, the switches over a reload, Details, the row menu's actions; each prints one line.

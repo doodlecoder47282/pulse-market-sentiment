@@ -6,6 +6,7 @@
 // source, tier and age; each source shows ok / empty / stale / failed /
 // not configured.
 
+import { weekStart } from "@/lib/newsWeek";
 import { groupHeadlines } from "@shared/newsGroups";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { useMemo, useState } from "react";
@@ -340,7 +341,7 @@ function resolveEventBio(e: CalendarEvent): string | null {
   // -- Fed events --
   if (e.kind === "FED") {
     if (/decision|rate|fomc statement|fomc meeting/.test(t)) {
-      return "FOMC decision day. The move lives in the SEP dots + Powell presser, not the statement. Hawkish surprise → yields up, duration + mega-cap tech get hit, dollar rips. Dovish → everything-rally, especially small-caps and junk credit.";
+      return "FOMC decision day. The move lives in the SEP dots + the Chair's press conference, not the statement. Hawkish surprise → yields up, duration + mega-cap tech get hit, dollar rips. Dovish → everything-rally, especially small-caps and junk credit.";
     }
     if (/minute/.test(t)) {
       return "FOMC minutes — hunt for the distribution of views (how many hawks, how many doves). Reveals internal split and quietly resets rate-path odds.";
@@ -566,20 +567,6 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
       )}
     </Card>
   );
-}
-
-// Week bucketing: ISO week-year string (e.g. "Week of Mon 4/21")
-/**
- * The Monday of the event's week ON THE ET CALENDAR, as an epoch at 12:00 UTC of that date (so formatting
- * it in ET prints that Monday). It was Monday 00:00 UTC, which is Sunday evening in New York: every header
- * read "Week of Sun", and an event on a Sunday evening ET was filed under the following week.
- */
-export function weekStart(epoch: number): number {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(epoch * 1000)).split("-").map(Number);
-  const et = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12));
-  const day = et.getUTCDay(); // 0=Sun..6=Sat, of the ET calendar date
-  const offset = day === 0 ? -6 : 1 - day; // shift to Monday
-  return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2] + offset, 12) / 1000);
 }
 
 function weekLabel(epoch: number): string {
@@ -960,7 +947,7 @@ interface EarningsResponse {
   mag7Reports: EarningsRow[];
   weeks: EarningsWeek[];
   warnings: string[];
-  sourceInfo?: { name: string; tier: "weak"; note: string; state: "ok" | "partial" | "failed"; failedDates: number; estimatedRows: number };
+  sourceInfo?: { name: string; tier: "weak"; note: string; state: "ok" | "partial" | "failed"; failedDates: number };
 }
 
 function formatMarketCap(cap: number | null): string {
@@ -1101,7 +1088,6 @@ function EarningsTab() {
                 >
                   Nasdaq · unofficial API
                   {data?.sourceInfo && data.sourceInfo.state !== "ok" && ` · ${data.sourceInfo.state} (${data.sourceInfo.failedDates} day${data.sourceInfo.failedDates === 1 ? "" : "s"} failed)`}
-                  {data?.sourceInfo?.estimatedRows ? ` · ${data.sourceInfo.estimatedRows} estimated` : ""}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
@@ -1489,6 +1475,9 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
                 {imp === "ALL" ? "ALL" : imp === "MED" ? "MED+" : "HIGH ONLY"}
               </button>
             ))}
+            <span className="text-[11px] text-[#e6d388]/70" data-testid="importance-basis">
+              Batcave&apos;s own ranking, by release type
+            </span>
           </div>
         </div>
       </div>

@@ -62,12 +62,12 @@ test("weekly structure uses every scheduled session, not five assumed weekdays",
 });
 
 test("unknown years and malformed dates fail closed with no weekday fallback", () => {
-  for (const date of ["2025-12-31", "2027-01-04", "2026-02-30", "not-a-date"]) assert.equal(equityDay(date).kind, "unknown");
+  for (const date of ["2025-12-31", "2029-01-02", "2026-02-30", "not-a-date"]) assert.equal(equityDay(date).kind, "unknown");
   assert.equal(previousSessions("2026-01-02", 1), null);
-  assert.equal(referenceSessions("2027-01-04", "swing"), null);
+  assert.equal(referenceSessions("2029-01-02", "swing"), null);
   assert.equal(previousSessions("2026-10-01", 61), null);
   assert.throws(() => shiftSessionDate("2026-02-30", -1));
-  const b = build("2027-01-04", "swing", ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]);
+  const b = build("2029-01-02", "swing", ["2028-12-26", "2028-12-27", "2028-12-28", "2028-12-29"]);
   assert.equal(b.levels.length, 0);
   assert.equal(levelStatus(b).status, "unsupported");
   assert.equal(value(b, "atr14"), undefined);

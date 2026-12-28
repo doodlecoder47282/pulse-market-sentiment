@@ -34,9 +34,8 @@ export interface EarningsRow {
   // Importance: derived from market cap + S&P / MAG7 membership.
   importance: "HIGH" | "MED" | "LOW";
   isMag7: boolean;
-  /** "nasdaq" = Nasdaq calendar row (unofficial API); "estimated" = hardcoded
-   *  MAG7 baseline shown only for a date the Nasdaq request failed. */
-  source: "nasdaq" | "estimated";
+  /** Nasdaq calendar row (unofficial API). There are no estimated rows: a date Nasdaq did not answer for is not known. */
+  source: "nasdaq";
 }
 
 export interface EarningsDay {
@@ -72,62 +71,10 @@ export interface EarningsResponse {
     note: string;
     state: "ok" | "partial" | "failed";
     failedDates: number;
-    estimatedRows: number;
   };
 }
 
 const MAG7 = new Set(["AAPL", "MSFT", "NVDA", "GOOGL", "GOOG", "META", "AMZN", "TSLA"]);
-
-// Synthetic MAG7 earnings baseline. Used when Nasdaq feed is rate-limited /
-// 403'd so the calendar always has the big tentpole prints. Dates are typical
-// fiscal-quarter end timing — the user can refresh once Nasdaq comes back.
-// Format: ticker → list of {date: 'YYYY-MM-DD', timing, fiscalQuarter, marketCap (USD), company}
-const MAG7_BASELINE: Record<string, { dates: string[]; timing: EarningsTiming; timingLabel: string; marketCap: number; company: string }> = {
-  AAPL:  { dates: ["2026-05-01", "2026-07-31", "2026-10-30", "2027-01-29"], timing: "AMC", timingLabel: "After Close", marketCap: 3_400_000_000_000, company: "Apple Inc." },
-  MSFT:  { dates: ["2026-04-29", "2026-07-24", "2026-10-23", "2027-01-29"], timing: "AMC", timingLabel: "After Close", marketCap: 3_100_000_000_000, company: "Microsoft Corp." },
-  GOOGL: { dates: ["2026-04-29", "2026-07-24", "2026-10-29", "2027-02-04"], timing: "AMC", timingLabel: "After Close", marketCap: 2_200_000_000_000, company: "Alphabet Inc. (Class A)" },
-  AMZN:  { dates: ["2026-04-30", "2026-07-31", "2026-10-29", "2027-02-04"], timing: "AMC", timingLabel: "After Close", marketCap: 2_000_000_000_000, company: "Amazon.com Inc." },
-  META:  { dates: ["2026-04-29", "2026-07-30", "2026-10-28", "2027-01-28"], timing: "AMC", timingLabel: "After Close", marketCap: 1_500_000_000_000, company: "Meta Platforms Inc." },
-  NVDA:  { dates: ["2026-05-27", "2026-08-26", "2026-11-18", "2027-02-24"], timing: "AMC", timingLabel: "After Close", marketCap: 3_300_000_000_000, company: "NVIDIA Corp." },
-  TSLA:  { dates: ["2026-04-23", "2026-07-23", "2026-10-22", "2027-01-28"], timing: "AMC", timingLabel: "After Close", marketCap: 1_000_000_000_000, company: "Tesla Inc." },
-};
-
-function syntheticMag7Earnings(fromIso: string, toIso: string): EarningsRow[] {
-  const out: EarningsRow[] = [];
-  for (const [ticker, info] of Object.entries(MAG7_BASELINE)) {
-    for (const date of info.dates) {
-      if (date < fromIso || date > toIso) continue;
-      const dt = new Date(date + "T00:00:00Z");
-      const month = dt.getUTCMonth() + 1; // 1-12
-      // Reporting month → fiscal quarter ending month (one calendar quarter prior).
-      // Apr-Jun reports cover Q1 (Mar end). Jul-Sep → Q2 (Jun). Oct-Dec → Q3 (Sep). Jan-Mar → Q4 prev year (Dec).
-      let fqMonth: string; let fqYear = dt.getUTCFullYear();
-      if (month >= 4 && month <= 6) fqMonth = "Mar";
-      else if (month >= 7 && month <= 9) fqMonth = "Jun";
-      else if (month >= 10 && month <= 12) fqMonth = "Sep";
-      else { fqMonth = "Dec"; fqYear -= 1; }
-      const fq = `${fqMonth}/${fqYear}`;
-      out.push({
-        date,
-        ticker,
-        company: info.company,
-        marketCap: info.marketCap,
-        marketCapBucket: bucketCap(info.marketCap),
-        fiscalQuarter: fq,
-        epsForecast: null,
-        lastYearEps: null,
-        numEstimates: null,
-        timing: info.timing,
-        timingLabel: info.timingLabel,
-        lastYearReportDate: null,
-        importance: "HIGH",
-        isMag7: true,
-        source: "estimated",
-      });
-    }
-  }
-  return out;
-}
 
 // Parse USD strings from Nasdaq: "$1,234,567,890" → number, "" → null
 function parseMarketCap(raw: any): number | null {
@@ -290,12 +237,6 @@ export async function getEarnings(horizon: "weekly" | "monthly" = "weekly"): Pro
   const warnings: string[] = [];
   const dayResults = await Promise.allSettled(dates.map((d) => fetchNasdaqEarnings(d)));
 
-  // #6: prefer real Nasdaq data over MAG7_BASELINE.
-  // Track which dates the API successfully covered so synthetic MAG7 rows are
-  // ONLY injected for dates we have no upstream data for. Previously we
-  // always pushed synthetic baseline regardless and relied on dedup ordering
-  // to suppress duplicates, but that meant a synthetic MAG7 print would still
-  // appear on a date when the live feed (correctly) showed no MAG7 reporting.
   const allRows: EarningsRow[] = [];
   const failedDates: string[] = [];
   for (let i = 0; i < dayResults.length; i++) {
@@ -309,17 +250,9 @@ export async function getEarnings(horizon: "weekly" | "monthly" = "weekly"): Pro
     }
   }
 
-  // Inject synthetic MAG7 baseline ONLY for dates where Nasdaq failed.
-  // If every date succeeded, we trust the upstream entirely.
-  if (failedDates.length > 0) {
-    const failedSet = new Set(failedDates);
-    const fromIso = failedDates[0];
-    const toIso = failedDates[failedDates.length - 1];
-    for (const row of syntheticMag7Earnings(fromIso, toIso)) {
-      if (failedSet.has(row.date)) allRows.push(row);
-    }
-    warnings.push(`mag7 baseline injected for ${failedDates.length} failed date(s)`);
-  }
+  // A failed day stays unknown. (A hand-typed table of Mag 7 dates stood in here until December 27, 2026: they were
+  // guesses at the usual timing, not dates the companies had announced.)
+  if (failedDates.length > 0) warnings.push(`report dates not known for ${failedDates.length} day(s) Nasdaq did not answer for`);
 
   // Deduplicate by ticker+date (sometimes Nasdaq repeats)
   const seen = new Set<string>();
@@ -397,10 +330,9 @@ export async function getEarnings(horizon: "weekly" | "monthly" = "weekly"): Pro
     sourceInfo: {
       name: "Nasdaq (unofficial API)",
       tier: "weak",
-      note: "undocumented Nasdaq calendar JSON; dates are as listed by Nasdaq. Rows marked estimated are a hardcoded MAG7 baseline shown only where Nasdaq failed.",
+      note: "undocumented Nasdaq calendar JSON; dates are as listed by Nasdaq. Report dates on a day Nasdaq did not answer for are not known.",
       state: failedDates.length === 0 ? "ok" : failedDates.length === dates.length ? "failed" : "partial",
       failedDates: failedDates.length,
-      estimatedRows: deduped.filter((r) => r.source === "estimated").length,
     },
   };
 

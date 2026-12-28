@@ -14,6 +14,7 @@
 // Schwab is the only source. Each part fails on its own and says why; nothing is filled in. Read-only toward the
 // market: no order, no message.
 
+import { heldBuild } from "./heldBuild";
 import { etDate, etClock, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs, REGULAR_OPEN_MIN } from "../shared/exchangeCalendar";
 import { editionFromEnv } from "../shared/edition";
 import { buildGamePlan, planWindow, type GamePlan, type GamePlanInputs, type PlanLevelIn } from "../shared/gamePlan";
@@ -58,7 +59,7 @@ async function defaultDeps(): Promise<GamePlanDeps> {
 }
 
 /** Where the ceiling, floor and turning point come from, in words. */
-function levelsFromWords(ls: any, openingLine: string | null): string {
+export function levelsFromWords(ls: any, openingLine: string | null): string {
   if (openingLine) return `the 0DTE opening re-read (${openingLine.replace(/\.$/, "")})`;
   if (!ls || !Array.isArray(ls.shared) || !ls.shared.length) return "the model's own count over the view's expiries";
   const own = Array.isArray(ls.own) && ls.own.length ? `; ${ls.own.join(" and ")}: the model's own count` : "";
@@ -71,13 +72,31 @@ function viewExpiry(view: PlanView, h: any, endIso: string): string | null {
   return h?.audit?.impliedDistribution?.expiry ?? h?.audit?.expectedMove?.expiry ?? h?.audit?.impliedCdfGrid?.expiry ?? endIso ?? null;
 }
 
+/**
+ * The 0DTE view's own ceiling, floor and turning point (owner review, Sunday, December 20, 2026, R-M11), as the 0DTE
+ * Game plan reads them (the opening re-read in charge, else the served levels), with their read time.
+ */
+async function todayLevels(d: any, opening: any): Promise<{ ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null> {
+  if (!d || !Array.isArray(d.levels) || !fin(d.spot)) return null;
+  let levels: Array<{ kind: string; price: number }> = d.levels.filter((l: any) => fin(l?.price) && typeof l?.kind === "string").map((l: any) => ({ kind: l.kind, price: l.price }));
+  let asOfMs: number | null = fin(d.chainAsOfMs) ? d.chainAsOfMs : null;
+  if (opening?.inCharge) {
+    const { applyOpeningRead } = await import("../shared/openingRead");
+    levels = applyOpeningRead(levels.map((l) => ({ ...l, label: l.kind })), opening, d.spot).map((l: any) => ({ kind: l.kind, price: l.price }));
+    asOfMs = fin(opening?.shown?.readAtMs) ? opening.shown.readAtMs : asOfMs;
+  }
+  const at = (k: string) => levels.find((l) => l.kind === k)?.price ?? null;
+  const out = { ceiling: at("callWall"), floor: at("putWall"), hold: at("zeroGamma"), asOfMs };
+  return out.ceiling == null && out.floor == null && out.hold == null ? null : out;
+}
+
 /** Gather the inputs for one view now. Every part that fails says why. */
 export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlanDeps): Promise<GamePlanInputs> {
   const [mr, fr, rec, opening] = await Promise.all([
     deps.models().catch((e: any) => ({ data: null, reason: String(e?.message ?? e) })),
     deps.fractal().catch(() => null),
     view === "daily" ? deps.record().catch(() => null) : Promise.resolve(null),
-    view === "daily" ? deps.opening().catch(() => null) : Promise.resolve(null),
+    deps.opening().catch(() => null),
   ]);
   const h = mr.data?.horizons?.[view] ?? null;
   const modelReason = h ? null : mr.reason ?? (mr.data ? `the ${view} view was not built${Array.isArray(mr.data.warnings) && mr.data.warnings[0] ? ` (${String(mr.data.warnings[0]).slice(0, 120)})` : ""}` : "the models read failed");
@@ -99,6 +118,7 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
     cdf: a?.impliedCdfGrid?.points?.length ? { expiry: a.impliedCdfGrid.expiry ?? null, points: a.impliedCdfGrid.points } : null,
     oddsSource: a?.scenarioProbSource ?? null,
     levelsFrom: levelsFromWords(h.levelSource, openingLine),
+    today: view === "daily" ? null : await todayLevels(mr.data?.horizons?.daily ?? null, opening),
   } : null;
   const window = planWindow(view, nowMs, h?.targetIso ?? null);
 
@@ -146,16 +166,19 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
   return { view, nowMs, model, modelReason, priorClose, fractal, record, heat, maxPain, timing: view === "weekly" ? timing : null };
 }
 
-const planCache = new Map<PlanView, { at: number; plan: GamePlan }>();
 const PLAN_CACHE_MS = 60_000;
+// Twice the slowest normal build (25 to 55 seconds): only a build that hangs is given up.
+const PLAN_DEADLINE_MS = 120_000;
+/** The held builds, with the plan's own rules: a plan that says "not read" is never held, so the next request asks again. */
+export const heldPlans = (o: { clock?: () => number; deadlineMs?: number } = {}) =>
+  heldBuild<PlanView, GamePlan>({ holdMs: PLAN_CACHE_MS, deadlineMs: PLAN_DEADLINE_MS, keep: (p) => p.state !== "not_read", ...o });
+const planNow = heldPlans();
 
-/** The view's Game plan now (held a minute). */
+/** The view's Game plan now (held a minute from when its build finished, unless it was not read; one build at a time per view). */
 export async function getGamePlan(view: PlanView, nowMs: number = Date.now(), depsIn?: GamePlanDeps): Promise<GamePlan> {
-  const hit = planCache.get(view);
-  if (!depsIn && hit && nowMs - hit.at < PLAN_CACHE_MS) return { ...hit.plan, nowMs };
-  const plan = buildGamePlan(await gatherInputs(view, nowMs, depsIn ?? (await defaultDeps())));
-  if (!depsIn) planCache.set(view, { at: nowMs, plan });
-  return plan;
+  if (depsIn) return buildGamePlan(await gatherInputs(view, nowMs, depsIn));
+  const plan = await planNow(view, async () => buildGamePlan(await gatherInputs(view, nowMs, await defaultDeps())));
+  return { ...plan, nowMs };
 }
 
 /** The demo edition's fixed examples (shared/gamePlanFixture.ts), so the card can be seen in every state at any hour. */
@@ -235,7 +258,7 @@ export interface GradeDeps {
   minuteBars: (dateEt: string) => Promise<Array<{ t: number; open: number; high: number; low: number; close: number }>>;
 }
 
-async function defaultGradeDeps(): Promise<GradeDeps> {
+export async function defaultGradeDeps(): Promise<GradeDeps> {
   return {
     dailyBars: async () => {
       const { getPriceHistory } = await import("./schwab");
@@ -399,6 +422,8 @@ export async function planTick(nowMs: number = Date.now()): Promise<void> {
       } else rebuildState = { at: nowMs, rebuilt: 0, skipped: 0, why: "the demo edition keeps no stored rows" };
     }
     await gradeDuePlans(nowMs, st, await defaultGradeDeps()).catch((e: any) => console.warn(`[game-plan] grading failed: ${e?.message ?? e}`));
+    // The rule labels' own counts (server/levelActions.ts): personal edition only.
+    await import("./levelActions").then((m) => m.levelActionTick(nowMs)).catch((e: any) => console.warn(`[level-actions] tick failed: ${e?.message ?? e}`));
   })().finally(() => { ticking = null; });
   return ticking;
 }

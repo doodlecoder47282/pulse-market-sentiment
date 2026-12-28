@@ -85,7 +85,7 @@ test("the areas picture: highest area first, the price line between above and be
   assert.deepEqual(c.notes, ["The nearest area above NVDA is 101.00 to 101.30.", "Not a forecast."]);
   assert.equal(c.head.length, (c.rows[0] as any).cells.length);
   assert.deepEqual((c.rows[0] as any).tags, [{ text: "above", tone: "up" }, { text: "Dec 3, Dec 4, 2026", tone: "plain" }]);
-  assert.equal(c.tagsHead, "Dates it traded");
+  assert.equal(c.tagsHead, "Sessions it traded");
   assert.equal(volumeAreasShareCard("NVDA", { last: 100, sessions: 10, unusualBars: 0, unusualDollars: 0, allDollars: 1, areas: [], line: "", notes: [], readLabel: "" }), null);
   // All areas above the price: the price line goes last.
   const top = volumeAreasShareCard("NVDA", { last: 90, sessions: 10, unusualBars: 1, unusualDollars: 1e6, allDollars: 1e7, areas: [area(96, 96.5, 1e6, "above", 6.7)], line: "x", notes: [], readLabel: "" })!;

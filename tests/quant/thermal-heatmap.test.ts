@@ -15,6 +15,7 @@
 // "YYYY-MM-DD:DTE" -> "strike.0" -> [contract]). bid = ask = 0 on hand-built
 // rows so chainClock.ivForClock never re-solves sigma from a mid and the
 // vendor `volatility` is the sigma in play.
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildThermalHeatmap, THERMAL_GREEKS, type ThermalGreek, type ThermalHeatmap } from "../../server/thermalHeatmap";
@@ -29,8 +30,8 @@ import { FLIP_RATE, gexByStrikeFromChain, repricedFlipFromChain } from "../../se
 const TODAY = "2026-10-12";
 const NOW = etWallToEpochMs(TODAY, 11 * 60);
 const SPOT = 6700;
-const R = 0.05;      // FLIP_RATE: the module's rate
-const Q = 0.013;     // dividendYieldFor("$SPX")
+const R = PRICING_RATE;      // FLIP_RATE: the module's rate
+const Q = SP500_YIELD;     // dividendYieldFor("$SPX")
 const MULT = 100;    // Cboe SPX contract multiplier ($100 x the index)
 const MINUTES_PER_YEAR = 525_600; // Cboe VIX methodology
 const TOL = 1e-6;
@@ -224,7 +225,7 @@ const T_FAR = pmT(FAR);
 test("1. GEX cell = +/- e^(-qT) phi(d1)/(S sigma sqrtT) x OI x 100 x S^2 x 0.01 at r = 0.05, q = 0.013", () => {
   // Clock check by hand: 18 days x 1440 + 5 h x 60 = 26,220 minutes, both instants EDT.
   assertRel(T_FAR, 26_220 / MINUTES_PER_YEAR, "T to 2026-10-30 16:00 ET from 2026-10-12 11:00 ET (Cboe minutes / 525,600)", 1e-12);
-  assert.equal(FLIP_RATE, 0.05, "module rate FLIP_RATE");
+  assert.equal(FLIP_RATE, R, "module rate FLIP_RATE");
 
   const nCall = 1234, nPut = 987, sigma = 0.18;
   const h = build(chainOf([

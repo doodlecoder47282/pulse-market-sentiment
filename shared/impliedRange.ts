@@ -88,6 +88,26 @@ export interface RangeRead {
   heading: string;
   lines: string[];
   range: ImpliedRange | null;
+  /** The one plain line and the one use line for the card's face (R-C14); null when the range could not be placed. */
+  plain?: RangePlain | null;
+}
+
+export interface RangePlain { line: string; use: string }
+
+/**
+ * The priced range in one plain line, and how it is used (owner review, Dec 20, 2026, R-C14: "the middle of the middle
+ * 80%" did not read). "8 times in 10" is the middle 80% of the pricing, "half the time" the middle half. Same numbers
+ * as the full lines; null when the 8-in-10 range runs past the strikes quoted.
+ */
+export function rangePlain(i: { spot: number; range: ImpliedRange }): RangePlain | null {
+  const r = i.range;
+  if (r.q10 == null || r.q90 == null) return null;
+  const p = (n: number) => px(n, i.spot);
+  const half = r.q25 != null && r.q75 != null;
+  // The card's heading already says whose range and by when, so the line starts at the numbers.
+  const line = `Between ${p(r.q10)} and ${p(r.q90)} 8 times in 10${half ? `, and ${p(r.q25 as number)} to ${p(r.q75 as number)} half the time` : ""}.`;
+  const use = `Use: options gave a close outside ${p(r.q10)} to ${p(r.q90)} about 2 chances in 10${half ? `; inside ${p(r.q25 as number)} to ${p(r.q75 as number)} is ordinary` : ""}.`;
+  return { line, use };
 }
 
 export const RANGE_BASIS =
@@ -136,7 +156,7 @@ export function rangeRead(i: RangeReadInput): RangeRead {
   if ((r.q10 == null || r.q90 == null) && i.straddle != null && i.straddle > 0) {
     lines.push(`The strikes quoted stop short of the full range, so as a simpler figure: options are priced for a move of about ${p(i.straddle)} either way, roughly ${p(i.spot - i.straddle)} to ${p(i.spot + i.straddle)}.`);
   }
-  return { state: "ok", heading, lines, range: r };
+  return { state: "ok", heading, lines, range: r, plain: rangePlain({ spot: i.spot, range: r }) };
 }
 
 // ── the record ───────────────────────────────────────────────────────────────────────────────────────────

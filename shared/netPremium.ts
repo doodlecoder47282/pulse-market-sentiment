@@ -12,7 +12,8 @@
 // folded into either side. Volume already traded when a contract was first recorded that day (its `baseline`) has
 // no timing and no side: it is counted in contracts as "before first read", never as premium.
 //
-// The record keeps about ten sessions, so the longest view is 5D; nothing older is read.
+// The record keeps about ten sessions: 1D and 5D are read from it. 1M, 3M and 1Y are drawn from one saved row a session
+// (shared/premiumHistory.ts).
 
 import { printSide, PRINT_SIDE_RULE, type PrintSide } from "./printSide";
 import { fullDate, fullDates } from "./fullDate";
@@ -188,8 +189,8 @@ export interface CoveragePart { occs: Set<string>; expiries: Set<string>; symbol
  */
 export const PRINT_SIDE_SQL = `CASE
   WHEN bid IS NULL OR ask IS NULL OR last IS NULL OR NOT (ask > 0) OR NOT (ask >= bid) OR NOT (last > 0) THEN 'noquote'
-  WHEN last >= ask - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
-  WHEN last <= bid + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
+  WHEN last >= ask - MAX(0.01, 0.02 * MAX(0, ask - bid)) - 1e-9 AND ask - last < last - bid - 1e-9 THEN 'ask'
+  WHEN last <= bid + MAX(0.01, 0.02 * MAX(0, ask - bid)) + 1e-9 AND last - bid < ask - last - 1e-9 THEN 'bid'
   WHEN last > (bid + ask) / 2 + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
   WHEN last < (bid + ask) / 2 - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
   ELSE 'between' END`;
@@ -441,7 +442,17 @@ export function askShareOf(rows: ReadonlyArray<{ vol: number; last: number | nul
   return { askShare: all > 0 ? ask / all : null, sided: all };
 }
 
-export interface StoredContractsResponse { symbol: string; day: string | null; state: "ok" | "not_read"; sample: boolean; contracts: StoredContract[]; total: number; reason: string | null }
+export interface StoredContractsResponse {
+  symbol: string; day: string | null; state: "ok" | "not_read"; sample: boolean; contracts: StoredContract[]; total: number; reason: string | null;
+  /** Every expiry the session's record holds, soonest first, with its contract count (absent on older servers). */
+  expiries?: Array<{ expiry: string; contracts: number }>;
+  /** The expiry the list was narrowed to; null for the busiest of every expiry. */
+  expiry?: string | null;
+}
+
+/** What the contract chart is and is not, said once (R-C15: "is it exact?"). */
+export const CONTRACT_CHART_EXACT =
+  "How exact this is: the volume bars are exact counts of contracts added between two reads of Schwab's chain, in five-minute steps. The side of each step (at the ask, at the bid) is an estimate from its last trade. The price line is one last price per step, so a step's high and low are not known. Volume traded before the contract's first read that day has no time, so it is no bar: the Day volume strip shows it.";
 
 export interface StoredChartResponse {
   key: string; occ: string; symbol: string | null; expiry: string | null; strike: number | null; side: "C" | "P" | null;
@@ -449,6 +460,8 @@ export interface StoredChartResponse {
   state: "ok" | "none" | "not_read"; sample: boolean; source: "stored";
   baseline: number; premium: number; atAsk: number; atBid: number; between: number; noQuote: number; steps: number;
   last: number | null; bid: number | null; ask: number | null; oi: number | null; reason: string | null;
+  /** The day's volume as the record's running total last had it (null when the rows carry none): caps the untimed part. */
+  dayVolume?: number | null;
 }
 
 // ── Words (shared by the cards, their Details and Copy for AI) ─────────────
@@ -480,7 +493,7 @@ export function methodLines(): string[] {
     "Net premium: premium at the ask minus premium at the bid, for calls and for puts apart. It is an estimate: each step is given the side of its last trade against the quote at that read, so one trade stands for the whole step.",
     "Unclassified: premium whose step traded between the bid and ask, or had no quote or no last price. It is shown apart, never added to either side.",
     "Before first read: contracts already traded when a contract was first recorded that day. The record keeps a contract only once it has traded 250 contracts that day, so this also holds what traded before it reached 250. It has no timing and no side, and is counted in contracts, never as premium.",
-    `The record keeps about ${SESSIONS_KEPT} sessions, so the longest view is 5D (the latest five sessions it holds).`,
+    `The record keeps about ${SESSIONS_KEPT} sessions; 1D and 5D are read from it. For one ticker, 1M, 3M and 1Y are drawn from one saved row for each finished session.`,
     "Contracts are counted only while their chain is read: a ticker whose chain nobody reads that day is not read, never zero.",
   ];
 }

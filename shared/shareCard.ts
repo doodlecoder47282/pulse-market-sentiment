@@ -213,7 +213,7 @@ export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard
       { label: "Unusual volume", value: `${usd(v.unusualDollars)} in ${v.unusualBars} bars`, tone: "plain" },
     ],
     head: [{ text: "Low" }, { text: "High" }, { text: "Dollars" }, { text: "Share" }, { text: "Days" }, { text: "Bars" }, { text: "Away" }],
-    tagsHead: "Dates it traded",
+    tagsHead: "Sessions it traded",
     rows,
     legend: [{ swatch: "pos", text: "dollars traded in unusual bars" }, { swatch: "line", text: "the price" }],
     legendNote: "darker is more dollars",

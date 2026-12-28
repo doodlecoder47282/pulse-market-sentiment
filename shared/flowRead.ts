@@ -9,7 +9,7 @@
 // sat against the quote has its own pair that is neither: teal at the ask (--bc-ask), violet at the bid (--bc-bid),
 // grey between or with no quote (--bc-between). Severity is drawn as weight and an icon, never as a call/put colour.
 import { fullDate } from "./fullDate";
-import { etDate } from "./exchangeCalendar";
+import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { etTime } from "./etTime";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,6 +71,8 @@ export interface ChipInput {
   spot?: number | null;
   /** The contract is followed in Tracked signals. */
   watching?: boolean;
+  /** Now, epoch ms: from the close on expiry day the contract reads "expired", not "0DTE". */
+  nowMs?: number;
 }
 
 export interface ContractChip {
@@ -100,13 +102,16 @@ export interface ContractChip {
 export function contractChip(x: ChipInput): ContractChip {
   const iso = String(x.expiry ?? "").slice(0, 10);
   const days = daysTo(iso, x.today);
-  const dte = days == null ? "n/a" : days < 0 ? "expired" : `${days}DTE`;
+  // Expiry day after the close has expired: "expired", not "0DTE" (R-C7).
+  const close = days === 0 && x.nowMs != null ? sessionCloseMs(iso) : null;
+  const ended = close != null && (x.nowMs as number) >= close;
+  const dte = days == null ? "n/a" : days < 0 || ended ? "expired" : `${days}DTE`;
   const strike = `${strikeText(x.strike)}${x.type}`;
   const date = fullDate(iso);
   const dateShort = monthDay(iso);
   const spot = x.spot != null && Number.isFinite(x.spot) && x.spot > 0 ? x.spot : null;
   const atPrice = spot != null && Math.abs(x.strike - spot) <= AT_PRICE_PCT * spot;
-  const today = days === 0;
+  const today = days === 0 && !ended;
   const watching = !!x.watching;
   const flags = [atPrice ? "at the price" : null, today ? "expires today" : null, watching ? "watching" : null].filter(Boolean);
   return {

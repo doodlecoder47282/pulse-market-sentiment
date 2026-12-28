@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -295,7 +295,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W11", "H", "I", "X"];'), "W3, W4, W5, W6, W7, W8, W11 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];'), "W3, W4, W5, W6, W7, W8, W9, W9W, W10, W11 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
   const wf = src(".github/workflows/quant-fixes.yml");
@@ -315,6 +315,9 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(scan.includes("const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];"), "the ten widths");
   // W6 (the Models week board and its share image) has its own shard; it measures nothing against the base build.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-week" && x.scan_parts === "W6" && !x.base_demo));
+  // W10 (the Models horizon boards and their share cards) has its own shard; it measures nothing against the base build.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-horizons" && x.scan_parts === "W10" && !x.base_demo));
+  for (const l of ["models ${k} board at ${w}px:", "models ${k} image at ${w}px:", "models copy image follows the view at ${w}px:"]) assert.ok(wf.includes(l), l);
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W6,*)"), "the workflow checks the W6 lines");
   for (const l of ["models week board at ${w}px:", "models week image at ${w}px:", "models week customize at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["models week board at ${width}px:", "models week image at ${width}px:", "models week customize at ${width}px:"]) assert.ok(scan.includes(l), l);
@@ -387,6 +390,11 @@ test("the phone scan refuses a part it does not know", () => {
   // and the phone rows line.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-flow-read" && x.scan_parts === "W11" && x.base_demo === "1"));
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W11,*)"), "the workflow checks the W11 lines");
+  // R (the range picture, owner's review of 2026-12-20: R-O2 and R-C5): its own shard, no base build, one line per width.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-range" && x.scan_parts === "R" && x.base_demo === ""));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,R,*)"), "the workflow checks the R lines");
+  assert.ok(scan.includes("range picture outlook at ${width}px") && scan.includes("range picture chart at ${width}px"));
+  assert.ok(wf.includes('grep -q "range picture outlook at ${w}px:" "$SCAN_LOG"') && wf.includes('grep -q "range picture chart at ${w}px:" "$SCAN_LOG"'));
   for (const l of ["flow read workspace at ${w}px:", "flow read big orders at ${w}px:", "flow read active flow at ${w}px:", "flow read copy for AI at ${w}px:", "flow read alerts abnormal at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["flow read workspace at ${width}px:", "flow read big orders at ${width}px:", "flow read active flow at ${width}px:", "flow read copy for AI at ${width}px:", "flow read options flow rows at 390px:", "flow read alerts abnormal at ${width}px:"]) assert.ok(scan.includes(l), l);
   assert.ok(wf.includes("'flow read options flow rows at 390px:'"));
@@ -418,6 +426,32 @@ test("the Workspace is a tab of its own: its root plans only that tab, and every
   for (const l of ["workspace keyboard move at 1024px:", "workspace saving states at 1024px:", "workspace phone arrange at 390px:"]) assert.ok(wf.includes(l), l);
 });
 
+// Part R1: the owner's review of December 20, 2026, the Signals items (the ticker box on the Chart tab, the level terms on tap).
+test("R1 (owner review, Signals items): its own shard with no base build, a line per width, and the workflow checks each", () => {
+  const scan = readFileSync(new URL("../../tests/ux/phone-layout-scan.mjs", import.meta.url), "utf8");
+  const wf = readFileSync(new URL("../../.github/workflows/quant-fixes.yml", import.meta.url), "utf8");
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-review" && x.scan_parts === "R1" && !x.base_demo));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,R1,*)"), "the workflow checks the R1 lines");
+  assert.ok(wf.includes('"review lookup at ${w}px:"') && wf.includes('review level terms at ${w}px:'));
+  assert.ok(scan.includes("const label = `review lookup at ${width}px:`;") && scan.includes("const l2 = `review level terms at ${width}px:`;"));
+  assert.ok(scan.includes("for (const width of [390, 768, 1024, 1440, 1920])"), "phone, tablet, laptop, desktop and wide");
+  // The ticker box is a Chart card now: a change to it runs the Chart tab's checks, and Signals no longer requires it.
+  assert.ok(plan.TAB_ROOTS.chart.some((x: string) => x.endsWith("TickerScanCard")) && !plan.TAB_ROOTS.signals.some((x: string) => x.endsWith("TickerScanCard")));
+  assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
+  // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with its bound, and
+  // the span moves by its change alone. The list is empty since #388 merged: every part is held to 0.5 px.
+  assert.ok(scan.includes("\nconst W8_REWORDED = {};\n"), "no part is let off");
+  // Cards that print figures from the sample's prices get one server's replies on both builds, never a looser bound.
+  assert.ok(scan.includes('const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);') && scan.includes("W8_SHARED.has(new URL(u).pathname)"));
+  assert.ok(scan.includes('if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);'), "every other part's height is held to 0.5 px");
+  assert.ok(scan.includes("const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB - allowed)) : null;"), "the span is gated");
+  assert.doesNotMatch(scan, /data-face-rev/);
+  for (const f of ["TradeDesk", "DeskProtocols", "IntoCloseCard"]) assert.doesNotMatch(readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8"), /data-face-rev/, `${f}: the product carries no scan switch`);
+  // R1 also holds the scanned box folded on a later visit, and the chart in view after Enter.
+  assert.ok(scan.includes("const foldCap = width === 390 ? 300 : width === 768 ? 240 : null;") && scan.includes("const chartInView = !!view && view.top >= view.head - 1 && view.bottom <= view.screen;"));
+  assert.ok(scan.includes('const W3_DEFAULTS = ["ticker-scan", "watchlist", "chart-price",'));
+});
+
 // 2026-12-21, run 50816754997: the base build's sample server was compared seconds after it started while head's had
 // been warmed. Its first Models page had no pre-market read yet, so the Opening re-read card was 48 px shorter.
 test("a base-versus-head shard starts both sample servers together and warms both the same way", () => {
@@ -435,4 +469,13 @@ test("a base-versus-head shard starts both sample servers together and warms bot
   const scan = src("tests/ux/phone-layout-scan.mjs");
   assert.match(scan, /async function cmpDiag\(anchors\) \{[\s\S]{0,900}sel\.startsWith\("\^"\)/);
   assert.doesNotMatch(scan, /evaluate\(cmpDiag, \w+\)\.catch\(\(\) => null\)/);
+});
+
+// Part R2: the rule labels on levels (review item R-M10), with the personal edition's reply passed in on the sample server.
+test("R2 (rule labels on levels): its own shard with no base build, a line per width and case, and the workflow checks each", () => {
+  const scan = src("tests/ux/phone-layout-scan.mjs"), wf = src(".github/workflows/quant-fixes.yml");
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-rule-labels" && x.scan_parts === "R2" && !x.base_demo));
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,R2,*)'), "the workflow checks the R2 lines");
+  for (const k of Object.keys(JSON.parse(src("tests/ux/level-actions.json")))) assert.ok(wf.includes(k), k);
+  assert.ok(scan.includes("const label = `rule labels at ${width}px (${name}):`;"));
 });

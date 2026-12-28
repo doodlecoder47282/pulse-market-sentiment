@@ -18,6 +18,7 @@ import { expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type Acti
 import { assembleStructures, LEG_MIN_CONTRACTS, type StructuresView } from "../shared/structures";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
+import { alertsSince, WHALE_SINCE_MAX_ROWS, type WhaleSinceReply } from "../shared/chartOverlays";
 import { coverage } from "../shared/scanCoverage";
 
 const SYMBOL_RE = /^[A-Z0-9.$^\/-]{1,15}$/;
@@ -161,6 +162,27 @@ export function registerActiveFlowRoutes(app: Express): void {
     } catch (e: any) {
       console.warn("[structures] read failed:", String(e?.message ?? e).slice(0, 200));
       res.status(500).json({ message: "structures read failed" });
+    }
+  });
+
+  // New whale alerts for a ticker since a time (R-W11): the alert record only, so a chart can ask every few seconds
+  // between its Active Flow reads. No Schwab request, no FINRA request, nothing held. The sample edition has none.
+  app.get("/api/whales/since", async (req, res) => {
+    const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
+    if (!symbol || !SYMBOL_RE.test(symbol)) return res.status(400).json({ message: "symbol required (letters, digits, . - / $ ^; up to 15)" });
+    const afterMs = Number(req.query.after);
+    if (!Number.isFinite(afterMs) || afterMs < 0) return res.status(400).json({ message: "after must be a time in epoch milliseconds" });
+    res.setHeader("Cache-Control", "no-store");
+    const key = whaleSymbol(symbol), asOfMs = Date.now();
+    try {
+      if (editionFromEnv() === "demo") return res.json({ symbol: key, asOfMs, afterMs, state: "ok", alerts: [] } satisfies WhaleSinceReply);
+      const { getWhaleAlertHistoryOrNull } = await import("./whalePersistence");
+      const rows = getWhaleAlertHistoryOrNull({ days: 1, symbol: key, limit: WHALE_SINCE_MAX_ROWS });
+      if (rows == null) return res.json({ symbol: key, asOfMs, afterMs, state: "not_read", alerts: [] } satisfies WhaleSinceReply);
+      res.json({ symbol: key, asOfMs, afterMs, state: "ok", alerts: alertsSince(rows, afterMs) } satisfies WhaleSinceReply);
+    } catch (e: any) {
+      console.warn("[whalesSince] read failed:", String(e?.message ?? e).slice(0, 200));
+      res.status(500).json({ message: "whale alerts read failed" });
     }
   });
 

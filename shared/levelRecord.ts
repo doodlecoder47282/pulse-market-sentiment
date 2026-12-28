@@ -157,7 +157,7 @@ export interface LevelRecord {
 const zero = () => ({ touches: 0, held: 0, broke: 0, neither: 0, ungraded: 0 });
 const add = (t: ReturnType<typeof zero>, o: TouchOutcome) => { t.touches++; t[o]++; };
 /** Order the board lists levels in. */
-const ORDER = ["pdh", "pdl", "pdc", "pp", "r1", "s1", "orh", "orl", "pwh", "pwl", "pwc", "pmh", "pml", "pmc"];
+export const LEVEL_RECORD_KINDS: readonly string[] = ["pdh", "pdl", "pdc", "pp", "r1", "s1", "orh", "orl", "pwh", "pwl", "pwc", "pmh", "pml", "pmc"];
 
 export function combineLevelRecord(sessions: SessionTouches[], rules: LevelRecordRules = LEVEL_RECORD_RULES): LevelRecord {
   const sorted = sessions.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -174,7 +174,7 @@ export function combineLevelRecord(sessions: SessionTouches[], rules: LevelRecor
       t.keys.forEach((k, i) => add(by.get(k) ?? by.set(k, { key: k, label: labels[i] ?? k, ...zero() }).get(k)!, t.outcome));
     }
   }
-  const rank = (k: string) => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
+  const rank = (k: string) => { const i = LEVEL_RECORD_KINDS.indexOf(k); return i < 0 ? LEVEL_RECORD_KINDS.length : i; };
   return {
     version: LEVEL_RECORD_VERSION, rules,
     sessions: done.length, firstSession: done[0]?.date ?? null, lastSession: done[done.length - 1]?.date ?? null,

@@ -15,14 +15,14 @@ test("a read from a minute ago with today's expiry is current", () => {
 test("yesterday's read is out of date and says when it was read", () => {
   const f = forwardFreshness({ asOf: "2026-11-19T15:00:00Z", expiry: "2026-11-19", horizon: "rest_of_today" }, NOW);
   assert.equal(f.state, "out_of_date");
-  assert.match((f as any).reason, /10:00 ET on 2026-11-19/);
+  assert.match((f as any).reason, /10:00 AM ET on Nov 19, 2026/);
   assert.match((f as any).reason, /24 h 0 min ago/);
 });
 
 test("a read older than five missed polls on the same day is out of date; one at the limit is not", () => {
   const old = forwardFreshness({ asOf: new Date(NOW - FORWARD_MAX_AGE_MS - 1000).toISOString(), expiry: "2026-11-20", horizon: "rest_of_today" }, NOW);
   assert.equal(old.state, "out_of_date");
-  assert.match((old as any).reason, /09:54 ET, 5 min ago/);
+  assert.match((old as any).reason, /9:54 AM ET, 5 min ago/);
   const edge = forwardFreshness({ asOf: new Date(NOW - FORWARD_MAX_AGE_MS).toISOString(), expiry: "2026-11-20", horizon: "rest_of_today" }, NOW);
   assert.equal(edge.state, "current");
 });
@@ -30,7 +30,7 @@ test("a read older than five missed polls on the same day is out of date; one at
 test("a recent read built on an expired chain is its own state, not 'out of date'", () => {
   const f = forwardFreshness({ asOf: "2026-11-20T14:59:30Z", expiry: "2026-11-19", horizon: "rest_of_today" }, NOW);
   assert.equal(f.state, "wrong_expiry");
-  assert.match((f as any).reason, /expired 2026-11-19/);
+  assert.match((f as any).reason, /expired Nov 19, 2026/);
 });
 
 test("a rest-of-today read on a later expiry is the wrong expiry; a next-session read on it is current", () => {
@@ -61,7 +61,7 @@ test("the age is measured on the device's own clock when the receipt time is kno
   // A read that arrived long ago is old whatever its server time says.
   const old = forwardFreshness({ asOf: new Date(NOW).toISOString(), receivedAtMs: NOW - 20 * 60_000, expiry: "2026-11-20", horizon: "rest_of_today" }, NOW);
   assert.equal(old.state, "out_of_date");
-  assert.match((old as any).reason, /09:40 ET, 20 min ago/);
+  assert.match((old as any).reason, /9:40 AM ET, 20 min ago/);
   // No receipt time (0 before the first read): the server time is used.
   assert.equal(forwardFreshness({ asOf: new Date(NOW - 1000).toISOString(), receivedAtMs: 0, expiry: "2026-11-20", horizon: "rest_of_today" }, NOW).state, "current");
 });

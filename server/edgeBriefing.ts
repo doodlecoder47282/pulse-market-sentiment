@@ -12,6 +12,7 @@
 import type express from "express";
 import { internalJson, isInternalRoute } from "./internalApi";
 import { shortDate } from "../shared/barDates";
+import { savedLevelsMissing } from "../shared/savedLevels";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -168,7 +169,9 @@ export function buildLevels(symbol: string, heatseeker: any, playbook: any, gamm
   gammaCurve = ownsBriefingSymbol(symbol, gammaCurve) ? gammaCurve : null;
   const lv = (heatseeker?.levels ?? []) as any[];
   const updatedAt = safe(heatseeker?.updatedAt);
-  const gate = weeklyTargetsGate(symbol, updatedAt, now);
+  // Nothing saved, or the file not read: said as that, whatever time the file carries.
+  const missing = heatseeker && SPX_SCALE.has(symbol.toUpperCase()) ? savedLevelsMissing(heatseeker) : null;
+  const gate = missing ? { shown: false, note: `${missing} Enter them in Heatseeker.` } : weeklyTargetsGate(symbol, updatedAt, now);
   const find = (id: string) => (gate.shown ? safe(lv.find((l) => l.id === id)?.value) : null);
   return {
     // Walls and flip come from this symbol's own chain-derived routes only.
@@ -458,7 +461,7 @@ export async function buildBriefing(symbol: string): Promise<BriefingPayload> {
     { name: "econ-week", ok: !!econ },
     { name: "news", ok: !!news },
     { name: "models", ok: !!(matchingModels.daily || matchingModels.weekly), note: matchingModels.daily || matchingModels.weekly ? undefined : "No matching-symbol model; broad-market models are not ticker forecasts." },
-    { name: "heatseeker-levels", ok: !!heatseeker },
+    { name: "heatseeker-levels", ok: !!heatseeker && heatseeker.state !== "not_read", note: savedLevelsMissing(heatseeker, !heatseeker) ?? undefined },
     { name: "gamma-curve", ok: !!matchingGamma },
     { name: "quotes", ok: !!quotes },
   ];

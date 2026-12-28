@@ -349,9 +349,15 @@ export function phoneEnvelopeSegs(view: FractalView): SegKey[] {
 }
 
 const SEG_WORD: Record<SegKey, string> = { day: "Today", week: "Week", month: "Month", quarter: "3 months" };
-/** The tag at an envelope's right edge: "Week to Fri 12/11: 7,140 to 7,260". */
+/** "Fri Dec 11, 2026": a horizon's end on the chart, the year always (owner, 2026-12-13: the real expiry dates). */
+export const tagDay = (iso: string) => `${DOW[dowOf(iso)]} ${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
+/** A horizon's name with its real end date: "Today", "Next session Mon Dec 14, 2026", "Week to Fri Dec 18, 2026", "3 months to Fri Mar 19, 2027". */
+export function horizonHead(seg: SegKey, endIso: string, todayIso: string): string {
+  return seg === "day" ? (endIso === todayIso ? "Today" : `Next session ${tagDay(endIso)}`) : `${SEG_WORD[seg]} to ${tagDay(endIso)}`;
+}
+/** The tag at an envelope's right edge: "Week to Fri Dec 11, 2026: 7,140 to 7,260". */
 export function envelopeTag(r: EnvelopeRange, todayIso: string): { head: string; range: string; full: string } {
-  const head = r.seg === "day" ? (r.endIso === todayIso ? "Today" : `Next session ${shortDay(r.endIso)}`) : `${SEG_WORD[r.seg]} to ${shortDay(r.endIso)}`;
+  const head = horizonHead(r.seg, r.endIso, todayIso);
   const range = `${priceText(r.lo)} to ${priceText(r.hi)}`;
   return { head: `${head}:`, range, full: `${head}: ${range}` };
 }
@@ -583,16 +589,25 @@ export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> 
   return { pct, raw, rawBase, excess, overShown };
 }
 
+/** The least distance between two arrowheads that still leaves them apart: a head's own length on the chart, and a hair. */
+export const HEAD_APART_MIN = 12.5;
+
 /**
  * Arrowheads kept apart: each route's turn points in order, and any turn closer than `gap` px to one already
  * placed (another route turning at the same level, at the same spot) slides along its level line, right then
  * left, within xMin..xMax. The route's end (its last point) does not move. Review of PR #344: the bull and
  * base arrowheads lay on top of each other at the first level.
+ *
+ * Those slides are whole steps of `gap`. On a 320 px phone, with the first level above and the first below both close
+ * to the price, none of them is free, and the two heads stayed on each other (seen on the 3-month view on Dec 28, 2026).
+ * Then the turns are placed together (placeTurns): any spot on their own levels, each route still running left to right,
+ * the first that keeps them `gap` apart, or the most room under it that can be had.
  */
 export function separateTurns<T extends { x: number; y: number }>(routes: ReadonlyArray<ReadonlyArray<T>>, gap: number, xMin: number, xMax: number): T[][] {
   const placed: Array<{ x: number; y: number }> = [];
   const near = (x: number, y: number) => placed.some((p) => Math.hypot(p.x - x, p.y - y) < gap);
-  return routes.map((pts) => pts.map((p, i) => {
+  let clash = false;
+  const stepped = routes.map((pts) => pts.map((p, i) => {
     if (i === 0) return p;
     let x = p.x;
     if (i < pts.length - 1 && near(x, p.y)) {
@@ -601,10 +616,42 @@ export function separateTurns<T extends { x: number; y: number }>(routes: Readon
         if (right <= xMax && !near(right, p.y)) { x = right; break; }
         if (left >= xMin && !near(left, p.y)) { x = left; break; }
       }
+      if (x === p.x) clash = true;
     }
     placed.push({ x, y: p.y });
     return x === p.x ? p : { ...p, x };
   }));
+  if (!clash) return stepped;
+  for (const g of [gap, (gap + HEAD_APART_MIN) / 2, HEAD_APART_MIN]) {
+    const xs = placeTurns(routes, Math.min(gap, g), xMin, xMax);
+    if (xs) return routes.map((pts, r) => pts.map((p, i) => (xs[r][i] === p.x ? p : { ...p, x: xs[r][i] })));
+  }
+  return stepped;
+}
+
+/** Every turn's x so that all heads are `gap` apart, each as near its own spot as the ones before it allow; null when none is found. */
+function placeTurns(routes: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>, gap: number, xMin: number, xMax: number): number[][] | null {
+  const xs = routes.map((pts) => pts.map((p) => p.x));
+  // The ends are fixed, so they are taken first.
+  const taken = routes.filter((pts) => pts.length > 1).map((pts) => ({ x: pts[pts.length - 1].x, y: pts[pts.length - 1].y }));
+  const turns = routes.flatMap((pts, r) => pts.map((p, i) => ({ r, i, p })).filter(({ i }) => i > 0 && i < pts.length - 1));
+  const free = (x: number, y: number) => taken.every((t) => Math.hypot(t.x - x, t.y - y) >= gap);
+  let budget = 20_000; // a chart draws at most eight turns; this bounds a drawing that has no answer
+  const put = (k: number): boolean => {
+    if (k === turns.length) return true;
+    const { r, i, p } = turns[k];
+    // Left to right: past the route's last turn, with room for the ones still to come.
+    const from = i === 1 ? xMin : Math.max(xMin, xs[r][i - 1] + 1);
+    for (let d = 0; d <= xMax - xMin; d += 2) for (const x of d === 0 ? [p.x] : [p.x + d, p.x - d]) {
+      if (x < from || x > xMax || !free(x, p.y)) continue;
+      if (--budget < 0) return false;
+      xs[r][i] = x; taken.push({ x, y: p.y });
+      if (put(k + 1)) return true;
+      taken.pop(); xs[r][i] = p.x;
+    }
+    return false;
+  };
+  return put(0) ? xs : null;
 }
 
 /** Option-implied chance of a close between lo and hi, from (strike, P(close below strike)) points; null outside the grid. */

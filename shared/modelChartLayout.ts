@@ -195,17 +195,20 @@ export function groupLevelsAtSamePrice<T extends LevelLike>(levels: readonly T[]
 
 /**
  * `text` broken into lines no wider than `maxWidth`, by words, the way a browser wraps: as many words on a
- * line as fit. A single word wider than the line keeps a line to itself. `measure` gives a string's width.
+ * line as fit. A single word wider than the line breaks after its hyphens ("PRIOR-" then "MONTH", CI job 161518808239:
+ * "PRIOR-MONTH" ran off a 320 px phone), and with none keeps a line to itself. `measure` gives a string's width.
  */
 export function wrapWords(text: string, maxWidth: number, measure: (s: string) => number): string[] {
   const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   if (!(maxWidth > 0)) return [words.join(" ")];
+  // Each part with what joins it to the one before: a space, or nothing after a hyphen.
+  const [first, ...rest] = words.flatMap((w) => (measure(w) <= maxWidth ? [w] : w.replace(/(\w-)(?=\w)/g, "$1\n").split("\n")).map((t, i) => ({ t, by: i ? "" : " " })));
   const lines: string[] = [];
-  let cur = words[0];
-  for (const w of words.slice(1)) {
-    if (measure(`${cur} ${w}`) <= maxWidth) cur = `${cur} ${w}`;
-    else { lines.push(cur); cur = w; }
+  let cur = first.t;
+  for (const { t, by } of rest) {
+    if (measure(`${cur}${by}${t}`) <= maxWidth) cur = `${cur}${by}${t}`;
+    else { lines.push(cur); cur = t; }
   }
   lines.push(cur);
   return lines;

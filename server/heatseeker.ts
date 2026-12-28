@@ -260,7 +260,7 @@ export function buildHeatseeker(
   // flip's rate and this underlying's dividend yield (S&P 500 index yield for
   // SPX/SPY/XSP, 0 for anything else unless known).
   const r = FLIP_RATE;
-  const q = dividendYieldFor(symbol);
+  const q = dividendYieldFor(symbol, spot);
 
   // 2. Aggregate per-strike
   const strikeMap = new Map<number, HeatseekerStrike>();
@@ -313,7 +313,7 @@ export function buildHeatseeker(
         // sigma valid for OUR T (re-solved from the mid inside 3 days)
         const ivDec = ivForClock({
           vendorIv: iv > 0 && iv < 500 ? iv / 100 : 0,
-          bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side === "call" ? "C" : "P",
+          bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side === "call" ? "C" : "P", r, q,
         });
 
         const s = ensure(strike);
@@ -426,7 +426,7 @@ export function buildHeatseeker(
   // across the window and take the zero crossing of net dealer gamma nearest
   // spot (gammaProfile.ts). Same per-contract clock as the greeks above
   // (rowsFromChain defaults to chainClock.contractYears).
-  const flipRows = rowsFromChain(chain, { expiryKeys: [expKey], spot, nowMs: pricingMs });
+  const flipRows = rowsFromChain(chain, { expiryKeys: [expKey], spot, nowMs: pricingMs, r, q });
   const flipOpts = {
     r,
     q,
@@ -571,9 +571,9 @@ export function buildHeatseeker(
     const read =
       role === "flip" ? `net dealer gamma changes sign near ${c} (model): hedging dampens on one side, adds to moves on the other` :
       role === "accelerant" ? `short-gamma band at ${c} (model): dealer hedging goes with the move here` :
-      role === "pin" ? `largest long-gamma concentration ${side === "at" ? "at spot" : "near spot"}, centered ${c} (model)` :
-      role === "exhaust-high" ? `largest long-gamma concentration above spot, centered ${c} (model)` :
-      `largest long-gamma concentration below spot, centered ${c} (model)`;
+      role === "pin" ? `long-gamma concentration ${side === "at" ? "at spot" : "near spot"}, centered ${c} (model)` :
+      role === "exhaust-high" ? `long-gamma concentration above spot, centered ${c} (model)` :
+      `long-gamma concentration below spot, centered ${c} (model)`;
 
     rawBands.push({
       center: Math.round(center * 10) / 10,

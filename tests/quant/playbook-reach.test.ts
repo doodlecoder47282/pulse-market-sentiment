@@ -92,3 +92,21 @@ test("positive gamma: the middle path does not name a far wall as a one-day boun
   setSnapshotProvider(snap(710, 685));
   assert.match((await buildDailyPlaybook("SPY")).paths.base.trigger.condition, /^Hold inside 685\.00–710\.00/);
 });
+
+test("the daily header after the close names the next session, as the pricing does (review of #382)", () => {
+  // Monday, December 14, 2026: 3:59 PM is today; 4:01 PM to midnight is Tuesday's session.
+  assert.equal(buildHorizonDates("daily", etWallToEpochMs("2026-12-14", 15 * 60 + 59)).targetIso, "2026-12-14");
+  assert.equal(buildHorizonDates("daily", etWallToEpochMs("2026-12-14", 16 * 60 + 1)).targetIso, "2026-12-15");
+  assert.equal(buildHorizonDates("daily", etWallToEpochMs("2026-12-14", 23 * 60 + 59)).targetDateLong, "TUE DEC 15, 2026");
+  // Thursday, December 24, 2026 closes at 1:00 PM; Christmas is closed, so 1:01 PM names Monday, December 28.
+  assert.equal(buildHorizonDates("daily", etWallToEpochMs("2026-12-24", 13 * 60 + 1)).targetIso, "2026-12-28");
+});
+
+test("the weekly header ends on the week's last trading day: Thursday in Christmas week (review of #382)", () => {
+  const w = buildHorizonDates("weekly", etWallToEpochMs("2026-12-21", 10 * 60));
+  assert.equal(w.targetIso, "2026-12-24");
+  assert.equal(w.targetDateLong, "THU DEC 24, 2026");
+  assert.equal(buildHorizonDates("weekly", etWallToEpochMs("2026-12-14", 10 * 60)).targetIso, "2026-12-18");
+  // On Christmas Day itself the week is still the one that ends Thursday.
+  assert.equal(buildHorizonDates("weekly", etWallToEpochMs("2026-12-25", 10 * 60)).targetIso, "2026-12-24");
+});

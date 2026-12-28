@@ -1,4 +1,4 @@
-import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { QueryClient, type QueryFunction } from "@tanstack/react-query";
 import { withRequestDeadline } from "@shared/requestDeadline";
 
 // API base resolution, highest priority first:

@@ -218,3 +218,77 @@ export function areasLine(v: VolumeAreas, name: string): string {
   if (below) parts.push(`${at || above ? "the nearest one below is" : `The nearest area below ${name} is`} ${band(below)}, ${below.awayPct.toFixed(1)}% away`);
   return parts.join("; ") + ".";
 }
+
+// ── Longer-dated levels: one year of daily bars (owner review, Dec 20, 2026, R-C13) ───────────────────────────────
+//
+// The areas above come from five-minute bars, and Schwab's minute bars reach back about ten sessions. For levels that
+// matter over months, the same idea is run on a year of daily bars: a session is unusual when its volume is at least
+// LONG_MULTIPLE times the median of the LONG_LOOKBACK sessions before it; its dollars (volume x typical price) are put
+// at its typical price ((high + low + close) / 3), and sessions within LONG_GROUP_PCT of each other form one level.
+// The heaviest LONG_MAX levels are shown. Coarser than the ten-session areas, and said so.
+
+export const LONG_MULTIPLE = 2;
+export const LONG_LOOKBACK = 20;
+export const LONG_GROUP_PCT = 0.01;
+export const LONG_MAX = 3;
+
+export interface DayBar { day: string; high: number; low: number; close: number; volume: number }
+export interface LongLevel {
+  price: number; low: number; high: number; dollars: number;
+  /** The sessions that traded it, oldest first, and the largest multiple of usual volume among them. */
+  dayList: string[]; multiple: number;
+  where: "above" | "below" | "at"; awayPct: number;
+}
+export interface LongAreas {
+  state: "ok" | "thin" | "unavailable";
+  reason: string | null;
+  sessions: number; from: string | null; to: string | null;
+  /** Sessions that met the rule (n). */
+  unusualDays: number;
+  levels: LongLevel[];
+}
+
+export function longVolumeAreas(bars: readonly DayBar[], last: number | null): LongAreas {
+  const good = bars.filter((b) => [b.high, b.low, b.close].every((x) => ok(x) && x > 0) && ok(b.volume) && b.volume >= 0).slice().sort((a, b) => a.day.localeCompare(b.day));
+  const base = { sessions: good.length, from: good[0]?.day ?? null, to: good[good.length - 1]?.day ?? null, unusualDays: 0, levels: [] as LongLevel[] };
+  if (good.length < LONG_LOOKBACK + 1) return { ...base, state: "thin", reason: `${good.length} daily bars read; ${LONG_LOOKBACK + 1} are needed to know what is usual` };
+  if (!good.some((b) => b.volume > 0)) return { ...base, state: "unavailable", reason: "its daily bars carry no volume (an index does not trade; use the ETF or the future)" };
+  const hot: Array<{ b: DayBar; tp: number; dollars: number; multiple: number }> = [];
+  for (let i = LONG_LOOKBACK; i < good.length; i++) {
+    const usual = median(good.slice(i - LONG_LOOKBACK, i).map((b) => b.volume));
+    if (!(usual > 0) || good[i].volume < LONG_MULTIPLE * usual) continue;
+    const tp = (good[i].high + good[i].low + good[i].close) / 3;
+    hot.push({ b: good[i], tp, dollars: good[i].volume * tp, multiple: good[i].volume / usual });
+  }
+  const groups: Array<{ wsum: number; dollars: number; low: number; high: number; days: string[]; multiple: number }> = [];
+  for (const x of hot.slice().sort((a, b) => b.dollars - a.dollars)) {
+    const g = groups.find((l) => Math.abs(x.tp - l.wsum / l.dollars) <= LONG_GROUP_PCT * (l.wsum / l.dollars));
+    if (g) { g.wsum += x.tp * x.dollars; g.dollars += x.dollars; g.low = Math.min(g.low, x.tp); g.high = Math.max(g.high, x.tp); g.days.push(x.b.day); g.multiple = Math.max(g.multiple, x.multiple); }
+    else groups.push({ wsum: x.tp * x.dollars, dollars: x.dollars, low: x.tp, high: x.tp, days: [x.b.day], multiple: x.multiple });
+  }
+  const p = last != null && last > 0 ? last : good[good.length - 1].close;
+  const levels = groups.sort((a, b) => b.dollars - a.dollars).slice(0, LONG_MAX).map((g): LongLevel => {
+    const price = g.wsum / g.dollars;
+    const where = Math.abs(price / p - 1) <= 0.001 ? "at" : price > p ? "above" : "below";
+    return { price, low: g.low, high: g.high, dollars: g.dollars, dayList: g.days.slice().sort(), multiple: g.multiple, where, awayPct: where === "at" ? 0 : Math.abs(price / p - 1) * 100 };
+  }).sort((a, b) => b.price - a.price);
+  return { ...base, state: "ok", reason: null, unusualDays: hot.length, levels };
+}
+
+/** One plain sentence for the year view. Describes; never says what price does next. */
+export function longAreasLine(v: LongAreas, name: string): string {
+  if (v.state === "unavailable") return `Not read: ${name}'s one-year levels could not be worked out (${v.reason}).`;
+  if (v.state !== "ok") return `Not read: too little daily history for ${name}'s one-year levels (${v.reason}).`;
+  if (!v.levels.length) return `No session of ${name}'s last ${v.sessions} traded ${LONG_MULTIPLE} times its usual volume, so there is no one-year level to mark.`;
+  const near = v.levels.slice().sort((a, b) => a.awayPct - b.awayPct)[0];
+  return `Nearest one-year level for ${name}: ${px(near.price)}, ${near.where === "at" ? "at the price" : `${near.awayPct.toFixed(1)}% ${near.where}`} (${money(near.dollars)} on ${near.dayList.length} session${near.dayList.length === 1 ? "" : "s"}, n=${v.unusualDays} unusual of ${v.sessions}).`;
+}
+
+/** The method lines for the year view's Details. */
+export const LONG_NOTES = [
+  `One-year levels: a session is unusual when its volume is at least ${LONG_MULTIPLE} times the median of the ${LONG_LOOKBACK} sessions before it (Schwab daily bars, one year). Its dollars are its volume times its typical price, (high + low + close) / 3, and sessions within ${(LONG_GROUP_PCT * 100).toFixed(0)}% of each other form one level. The heaviest ${LONG_MAX} are shown.`,
+  "A daily bar does not say where inside the day the volume traded, so a one-year level is coarser than a ten-session area. It has no graded record yet.",
+];
+
+/** Said on the card and in Details: these dates are when the stock traded, not when options expire (R-C13). */
+export const SESSIONS_NOT_EXPIRIES = "Dates are trading sessions (New York dates): the days the stock traded this volume. They are not option expiry dates.";

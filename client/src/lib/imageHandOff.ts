@@ -1,4 +1,4 @@
-// One way to hand a picture over, for every "Copy image" on the site: the Models week board (weekBoardImage.ts) and
+// One way to hand a picture over, for every "Copy image" on the site: the Models share card (shareCardImage.ts) and
 // any card (cardImage.ts). First found in the week board's button (PR #376) and moved here so both use one path.
 //
 // The picture is a promise, so the click itself starts the clipboard write as Safari requires (a ClipboardItem built

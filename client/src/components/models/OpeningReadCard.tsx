@@ -17,7 +17,10 @@ import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { faceText, markIndexOf, openingDetails, openingFace, type LevelsLike, type OpeningView } from "@shared/openingRead";
+import { openingShape, openingShapeOf, openingStandIn, shapeId } from "@shared/modelsStandIn";
+import { keptRead } from "@shared/keptRead";
 import { readAtText } from "@shared/signalsCompact";
+import CardGhost, { useKeepShape, useShapeIn } from "./CardGhost";
 
 const TONE: Record<OpeningView["state"], string> = {
   closed: "text-foreground",
@@ -96,35 +99,53 @@ function Progress({ v }: { v: OpeningView }) {
   );
 }
 
-export default function OpeningReadCard({ view, failed, loading, premarketLevels }: {
+// The share card's colours, as on the Game plan's tiles (owner review, Sunday, December 20, 2026, R-M11).
+const LEVEL_INK: Record<string, string> = { Ceiling: "text-[rgb(var(--bc-call))]", Floor: "text-[rgb(var(--bc-put))]" };
+
+/** While it reads: the card in the state it will most likely draw, unseen, so nothing below it jumps. */
+function OpeningLoading() {
+  const i = useShapeIn();
+  const shape = openingShape(i);
+  const view = useMemo(() => openingStandIn(shape, i.nowMs), [shape, i.nowMs]);
+  return <CardGhost card="models-opening-read" title="Opening re-read" words="reading…" shape={shape}><OpeningReadCard view={view} premarketLevels={null} standIn /></CardGhost>;
+}
+
+export default function OpeningReadCard({ view, failed, loading, premarketLevels, standIn = false }: {
   view: OpeningView | null | undefined;
   /** The route itself failed (not the chain): its message. */
   failed?: string | null;
   loading?: boolean;
   /** The Models Today levels as served (the pre-market map), for the closed and before-9:35 states. */
   premarketLevels: LevelsLike | null;
+  /** Laid out for its size only (CardGhost): its state is not kept as drawn. */
+  standIn?: boolean;
 }) {
   const face = useMemo(() => (view ? openingFace(view, premarketLevels) : null), [view, premarketLevels]);
-  const details = useMemo(() => (view ? openingDetails(view) : []), [view]);
   const readMs = view?.shown?.readAtMs ?? view?.mapNow?.readAtMs ?? null;
+  // The newest read failed and the last good one is still drawn: said on the face, with the reason in Details.
+  const kept = useMemo(() => (face ? keptRead({ failed, readAtMs: readMs, nowMs: Date.now(), faceText: faceText(face) }) : null), [failed, readMs, face]);
+  const details = useMemo(() => (view ? [...(kept ? [kept.line] : []), ...openingDetails(view)] : []), [view, kept]);
   const ai = useMemo(() => (face && view ? {
     title: "Opening re-read",
     order: 1,
     read: faceText(face),
     readAt: readAtText(readMs, view.nowMs),
-    states: [view.state.replace(/_/g, " "), ...face.chips, ...(view.contextMissing.length ? [`${view.contextMissing.join(" and ")} not read`] : [])],
+    states: [...(kept ? [kept.chip] : []), view.state.replace(/_/g, " "), ...face.chips, ...(view.contextMissing.length ? [`${view.contextMissing.join(" and ")} not read`] : [])],
     figures: [
       ...face.levels.map((l) => ({ label: l.name, value: l.value, tag: view.inCharge ? "re-read" : "pre-market map" })),
       ...(view.record ? [{ label: "Locked levels touched", value: `${view.record.held} held, ${view.record.broke} broke`, n: view.record.touches, tag: "in testing" }] : []),
     ],
-  } : null), [face, view, readMs]);
+  } : null), [face, view, readMs, kept]);
 
+  useKeepShape(shapeId("opening"), view && face && !standIn ? openingShapeOf(view, face.levels.length > 0) : null);
+
+  if ((!view || !face) && loading && !failed) return <OpeningLoading />;
   if (!view || !face) {
     return (
-      <Card data-card="models-opening-read" data-testid="models-opening-read" data-state={failed ? "unavailable" : "loading"}>
+      <Card data-card="models-opening-read" data-testid="models-opening-read" data-state="unavailable">
         <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
           <span className="font-semibold text-foreground">Opening re-read</span>{" "}
-          {failed ? `not read: ${failed}` : loading ? "reading…" : "not read"}
+          {failed ? `not read: ${failed}` : "not read"}
         </CardContent>
       </Card>
     );
@@ -148,9 +169,10 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
             {locked && <LockIcon className="shrink-0" />}
             <span className="min-w-0">{face.title}</span>
           </h3>
-          {(showSteps || face.chips.length > 0) && (
+          {(showSteps || face.chips.length > 0 || kept) && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               {showSteps && <Progress v={view} />}
+              {kept && <span className={WARN} data-testid="opening-read-kept">{kept.chip}</span>}
               {face.chips.map((c) => (
                 <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
               ))}
@@ -163,12 +185,13 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
             {face.levels.map((l) => (
               <div key={l.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={l.name}>
                 <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{l.name}</div>
-                <div className={`font-mono text-xl font-semibold leading-tight tabular-nums ${l.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{l.value}</div>
+                <div className={`font-mono text-xl font-semibold leading-tight tabular-nums ${l.value === "none" ? "text-muted-foreground" : LEVEL_INK[l.name] ?? "text-foreground"}`}>{l.value}</div>
               </div>
             ))}
           </div>
         )}
 
+        {face.levelsRead && face.levels.length > 0 && <p className="text-[12px] leading-snug text-muted-foreground" data-testid="opening-read-levels-read">Levels: {face.levelsRead}</p>}
         {face.compare && <p className="text-[13px] leading-snug text-foreground/90" data-testid="opening-read-compare">{face.compare}</p>}
 
         {face.flags.length > 0 && (

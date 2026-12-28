@@ -73,7 +73,6 @@ import TodayCard from "@/components/TodayCard";
 import IntoCloseCard from "@/components/IntoCloseCard";
 import ScoreboardCard from "@/components/ScoreboardCard";
 
-import TickerScanCard from "@/components/TickerScanCard";
 import TrackedSignalsPanel from "@/components/signals/TrackedSignalsPanel";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
@@ -82,7 +81,6 @@ const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
 const StockProjectionCard = lazy(() => import("@/components/StockProjectionCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
-const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
 import QuickDetails from "@/components/QuickDetails";
 
@@ -102,9 +100,11 @@ function SectionOpenNote({ id, title, order }: { id: string; title: string; orde
 // Regime (straight alpha): cards that can be off the screen (a widget hidden in Customize, a read not back yet) and the
 // closed sections, whose panels are not mounted: the copied text says so instead of leaving them out silently.
 const REGIME_AI_EXPECTED = [
+  { id: "regime-washout", title: "Market state and washout check", why: "not drawn on this screen (not loaded yet, or the panel is hidden in Customize)" },
   { id: "regime-read", title: "This week's read", why: "not drawn on this screen (the rotation read has not loaded, or the panel is hidden in Customize)" },
   { id: "regime-canary", title: "Canary (cross-asset)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-thermal", title: "Thermal dealer exposure map", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "regime-map-words", title: "What the hedging map's codes mean", why: "not drawn on this screen (not loaded yet, or the map is hidden in Customize)" },
   { id: "order-flow", title: "Signed tick volume (order flow)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-sections", title: "Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes", why: "closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)" },
 ];
@@ -112,7 +112,6 @@ const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const CanaryStrip = lazy(() => import("@/components/CanaryStrip"));
 const BreadthCard = lazy(() => import("@/components/BreadthCard"));
-const MLProjectionPanel = lazy(() => import("@/components/MLProjectionPanel"));
 
 // These are lighter but still benefit from lazy loading on non-default tabs
 const ChartPanelEager = lazy(() => import("@/components/ChartPanel"));
@@ -192,7 +191,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   useEffect(() => { const id = setInterval(() => setStock(stockSessionAt()), 30_000); return () => clearInterval(id); }, []);
   if (status === "CLOSED" && (stock.state === "overnight" || stock.state === "pause")) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
+      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
         <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
         <span className="font-mono text-[11px] font-semibold tracking-wider">{stock.chip}</span>
       </div>
@@ -206,7 +205,7 @@ function MarketStatusPill({ status }: { status: MarketStatus }) {
   }[status];
 
   return (
-    <div className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 ${cfg.cls}`}>
+    <div className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 ${cfg.cls}`}>
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           cfg.pulse ? "animate-pulse bg-emerald-400" : "bg-current"
@@ -519,10 +518,13 @@ export default function Dashboard() {
           </div>
 
           {/* Right: Clock + market status + last-update + refresh */}
-          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3">
+          {/* 1024 to 1279 px (review of #380: the time, the session pill and SAMPLE DATA each wrapped to two lines and
+              the last control was cut off): the clock, the pill and the data pill never wrap or shrink, the gaps are
+              8 px, Refresh is its icon and the shortcuts hint waits for 1280 px (the ? key and the help page still open it). */}
+          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3 lg:gap-2 xl:gap-3">
             {/* Clock + market status: stacked, visible on md+ */}
             <div className="hidden items-end gap-2 lg:flex">
-              <div className="flex flex-col items-end gap-0.5">
+              <div className="flex flex-col items-end gap-0.5 whitespace-nowrap">
                 <LiveClock />
                 <MarketStatusPill status={marketStatus} />
               </div>
@@ -556,13 +558,14 @@ export default function Dashboard() {
               onClick={() => refreshMut.mutate()}
               disabled={refreshMut.isPending}
               data-testid="button-refresh"
-              className="h-11 w-11 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8"
+              aria-label="Refresh"
+              className="h-11 w-11 shrink-0 p-0 sm:w-auto sm:px-3 lg:h-auto lg:min-h-8 lg:px-2 xl:px-3"
             >
-              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw className={`h-3.5 w-3.5 sm:mr-2 lg:mr-0 xl:mr-2 ${refreshMut.isPending ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline lg:hidden xl:inline">Refresh</span>
             </Button>
             {/* Schwab status pill — desktop only; mobile uses the gear icon (same dialog) */}
-            <div className="hidden md:flex">
+            <div className="hidden shrink-0 whitespace-nowrap md:flex">
               <SchwabStatusPill onClick={() => setSettingsOpen(true)} />
             </div>
 
@@ -626,7 +629,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => setHelpOpen(true)}
               title="Keyboard shortcuts (?)"
-              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground lg:flex"
+              className="hidden items-center rounded-md border border-border/60 p-1.5 text-muted-foreground transition hover:border-border hover:text-muted-foreground xl:flex"
               data-testid="button-shortcuts-hint"
             >
               <Keyboard className="h-3.5 w-3.5" />
@@ -778,6 +781,8 @@ export default function Dashboard() {
                 (one ticker, three views: gamma map, unusual option activity, off-exchange levels; owner, 2026-12-01). */}
             <ErrorBoundary label="Chart Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
+                {/* The ticker box ("Look up a ticker") is the tab's first card, registered in its stack (owner review,
+                    December 20, 2026, R-S4: it jumped straight to Chart, so it was moved here from Signals). */}
                 <ChartPanelEager onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
@@ -805,27 +810,10 @@ export default function Dashboard() {
               <Suspense fallback={null}><StockProjectionCard /></Suspense>
             </ErrorBoundary>
 
-            <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">
-            <>
-            {/* ── ML Lab ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">ML Lab</h2>
-            <ErrorBoundary label="ML Lab">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading ml lab...</p><PanelSkeleton variant="card" /></div>}>
-                <MLProjectionPanel />
-              </Suspense>
-            </ErrorBoundary>
-
-            {/* ── Daily Playbook (additive) ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">Daily Playbook</h2>
-            <ErrorBoundary label="Daily Playbook">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading playbook...</p><PanelSkeleton variant="chart" /></div>}>
-                <DailyPlaybookChart symbol="SPY" />
-              </Suspense>
-            </ErrorBoundary>
-            </>
-            </QuickDetails>
+            {/* Owner review, Sunday, December 20, 2026: one chart per view. The daily playbook repeated the chart with
+                other levels (R-M2), so it is no longer drawn anywhere (client/src/components/DailyPlaybookChart.tsx is kept only
+                for the tests that read its source; the Trade Desk has its own playbook card), and the ML lab (R-M4) is empty: it is a card under
+                Customize, Add (models-ml-lab), off by default. */}
           </TabsContent>
 
           {/* ── Heatseeker tab (lazy) ─ 0DTE live Greeks + sticky zones ── */}
@@ -932,12 +920,6 @@ export default function Dashboard() {
             <Suspense fallback={null}><TabHeadline tab="signals" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="option flow data" />
 
-
-            {/* One ticker box, two actions (straight alpha, owner 2026-12-08; it was two boxes, "Look up a ticker" and
-                "Scan any ticker"): Chart opens the ticker on the Chart tab; Scan reads it here (server/tickerScan.ts). */}
-            <div data-testid="stock-research-workspace">
-              <TickerScanCard />
-            </div>
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
             <div className="flex items-center gap-2" data-card="signals-rotation">
