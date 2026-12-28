@@ -2,6 +2,7 @@ import { SlowNote } from "@/components/ui/panel-skeleton";
 import { expiryQuickPicks } from "@shared/opexDay";
 import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
+import { savedOn } from "@shared/savedLevels";
 import { shortDate } from "@shared/barDates";
 import { fullDate } from "@shared/fullDate";
 import { strikeText } from "@shared/flowRead";
@@ -419,7 +420,7 @@ function LevelsEditor({
   });
 
   const updateRow = (idx: number, patch: Partial<ServerLevel>) => {
-    setDraft((d) => d.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+    setDraft((d) => d.map((r, i) => (i === idx ? { ...r, ...patch, updatedAt: Date.now() } : r)));
   };
   const removeRow = (idx: number) => setDraft((d) => d.filter((_, i) => i !== idx));
   const addRow = () => {
@@ -619,7 +620,7 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
 
 /** The header strip: the price, the three levels, the four net totals and the read time. */
 function HeaderBody({ m }: { m: HeatMap }) {
-  const { data, totals, spot, expiry, dte, symbol, tickTime, serverLevels } = m;
+  const { data, totals, spot, expiry, dte, symbol, tickTime, serverLevels, savedNote } = m;
   const [editOpen, setEditOpen] = useState(false);
 
   // ── Straight alpha (owner, 2026-12-08). The header shows the price, the three levels, the four totals and the read
@@ -658,6 +659,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
     totals.callWall !== null && `Largest calming level above ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
     totals.putWall !== null && `Largest bigger-swing level below ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
     turning?.line,
+    savedNote && `${savedNote} The pencil on this card adds your own; none is filled in for you.`,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
     totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the gamma flip.`,
@@ -786,7 +788,7 @@ function HeatGate({ Body }: { Body: ComponentType<{ m: HeatMap }> }) {
 
 /** The Greek heatmap: one row per strike, and the contract drill-down a row opens. */
 function GridBody({ m }: { m: HeatMap }) {
-  const { strikes, spot, expiry, dte, symbol, tickTime, isNearestExpiry, effectiveLevels, visibleLevels } = m;
+  const { strikes, spot, expiry, dte, symbol, tickTime, isNearestExpiry, effectiveLevels, visibleLevels, savedNote } = m;
   // Saved levels in plain words (R-W12): upside pivot, downside pivot, pin; the saved label is the technical name, on tap.
   const namedLevels = useMemo(() => plainLevelNames(visibleLevels, spot), [visibleLevels, spot]);
   // True when some strike row carries a level's name (the Strike column is drawn wide for it).
@@ -887,7 +889,8 @@ function GridBody({ m }: { m: HeatMap }) {
     "A small arrow and number in a GEX cell is the change in that strike's net GEX since this browser first saw it this session (since first view, not since the open); under 5% is not marked.",
     hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any saved level are always kept.` : "All strikes shown, including those with no session volume.",
     "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.",
-    namedLevels.length > 0 && `Saved levels on their strikes, in plain words (tap a name for its technical name): ${namedLevels.map((l) => `${l.plain} ${fmtStrike(l.value)} (${l.label})`).join(", ")}. An upside pivot is a saved level above the price, a downside pivot one at or below it, a pin a strike where large open interest or dealer hedging tends to hold the price; numbered from the price out.`,
+    namedLevels.length > 0 && `Saved levels on their strikes, in plain words (tap a name for its technical name): ${namedLevels.map((l) => `${l.plain} ${fmtStrike(l.value)} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}. An upside pivot is a saved level above the price, a downside pivot one at or below it, a pin a strike where large open interest or dealer hedging tends to hold the price; numbered from the price out.`,
+    savedNote,
   ]);
   useAiCard({
     id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${fullDate(expiry)}`,
@@ -1105,7 +1108,7 @@ export function HeatBandsCard({ ticker = null, size = null }: CardProps) {
 
 /** The Greek profile curves. On the tab it sits in the "exposure curves and sticky zones" section. */
 function ProfileBody({ m }: { m: HeatMap }) {
-  const { strikes, spot, expiry, symbol, tickTime, chainDead, minStrike, maxStrike, visibleLevels } = m;
+  const { strikes, spot, expiry, symbol, tickTime, chainDead, minStrike, maxStrike, visibleLevels, savedNote } = m;
   const h = useHeat();
   // Chart data — ascending for x-axis
   const chartData = useMemo(
@@ -1137,9 +1140,10 @@ function ProfileBody({ m }: { m: HeatMap }) {
   const profileShown = useHeldWhileHidden<ProfileProps>({ chartData, spot, visibleLevels: namedProfileLevels, topLanes }, profileOnScreen);
 
   const profileDetails = cleanLines([
-    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.",
+    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = your saved levels · solid = spot.",
     chainDead && "exposures populate once today's session prints · nothing to read overnight",
-    namedProfileLevels.length > 0 && `Saved levels drawn as dashed lines, in plain words with the technical name in brackets: ${namedProfileLevels.map((l) => `${l.plain} ${l.value} (${l.label})`).join(", ")}.`,
+    namedProfileLevels.length > 0 && `Saved levels drawn as dashed lines, in plain words with the technical name in brackets: ${namedProfileLevels.map((l) => `${l.plain} ${l.value} (${l.label}${savedOn(l.updatedAt)})`).join("; ")}.`,
+    savedNote,
   ]);
   useAiCard({
     id: "heat-profile", order: 50, title: `Greek profile · ${symbol} · exp ${fullDate(expiry)}`,
@@ -1172,6 +1176,7 @@ function ProfileBody({ m }: { m: HeatMap }) {
             {profileSeen && <GreekProfileChart p={profileShown} />}
           </div>
           )}
+          {savedNote && <p className="mt-2 text-[13px] text-muted-foreground" data-testid="saved-levels-not-read">{savedNote}</p>}
           <CardDetails id="heat-profile" lines={profileDetails} className="mt-3" />
         </CardContent>
       </Card>

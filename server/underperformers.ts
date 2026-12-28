@@ -25,7 +25,7 @@
 
 import { SECTORS } from "./sector-web";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
-import type { BounceCounts } from "../shared/bounceList";
+import { STRETCHED_Z, type BounceCounts } from "../shared/bounceList";
 
 type DailyBar = { t: number; close: number; volume?: number };
 
@@ -45,7 +45,10 @@ export type UnderperformerRow = {
   rsi2: number | null;
   advUsd: number | null;     // average daily dollar volume, last 30 sessions (null: fewer than 20 sessions with volume)
   bounceRR: number | null;   // R:R to 5d reclaim vs 20d break
+  /** Where the price sits against its averages. */
   setup: "pullback-in-uptrend" | "stretched-below" | "falling-knife";
+  /** Down at least 1.5 standard deviations of its own 60-day daily moves, whatever the averages say (R8). */
+  stretched: boolean;
 };
 
 export type UnderperformerResponse = {
@@ -174,6 +177,7 @@ export function buildUnderperformers(
 
     const advUsd = avgDollarVolume(bars, opts?.nowMs ?? Date.now());
 
+    const stretched = z <= STRETCHED_Z;
     // Setup classification
     let setup: UnderperformerRow["setup"];
     if (last > s50 && last < s5) setup = "pullback-in-uptrend";
@@ -183,7 +187,7 @@ export function buildUnderperformers(
     // In bounce mode, only keep pullback-in-uptrend or stretched-below with z<-1
     if (mode === "bounce") {
       if (setup === "falling-knife") { fallingKnives++; continue; }
-      if (z > -1.5) { notStretched++; continue; }
+      if (!stretched) { notStretched++; continue; }
       // Liquidity is applied last, so the counts are of names that otherwise qualified.
       if (advUsd == null) { noVolume++; continue; }
       if (advUsd < minAdv) { thin++; continue; }
@@ -211,6 +215,7 @@ export function buildUnderperformers(
       advUsd,
       bounceRR,
       setup,
+      stretched,
     });
   }
 

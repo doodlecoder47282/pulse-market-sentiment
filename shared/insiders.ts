@@ -23,6 +23,19 @@ import type { InsiderSummaryView } from "./insiderSummary";
 export type InsiderState = "ok" | "partial" | "none" | "not_filer" | "not_read" | "not_connected" | "reading";
 
 export const INSIDER_NOT_CONNECTED = "SEC contact not set; insider filings not read";
+/** Why the declared SEC contact cannot be used, and the variable that holds it (null when none is set). Never its value. */
+export interface SecContactGap { kind: "not_set" | "no_email" | "bad_form"; variable: string | null }
+/** What is missing, in one plain clause. */
+export function secContactMissing(g: SecContactGap): string {
+  return g.kind === "no_email" ? `the SEC contact (${g.variable}) is set, but it has no email address`
+    : g.kind === "bad_form" ? `the SEC contact (${g.variable}) is set, but it is over 200 characters or on more than one line`
+      : "no SEC contact is set on the server (neither SEC_USER_AGENT nor BATCAVE_SEC_USER_AGENT)";
+}
+/** The card's face line for it. */
+export function insiderNotConnected(g?: SecContactGap | null): string {
+  return g?.kind === "no_email" ? "SEC contact has no email address; insider filings not read"
+    : g?.kind === "bad_form" ? "SEC contact is not usable as written; insider filings not read" : INSIDER_NOT_CONNECTED;
+}
 
 /** The SEC's own words for each Form 4 transaction code (Form 4 General Instructions, item 8). */
 export const CODE_LABELS: Record<string, string> = {
@@ -148,6 +161,8 @@ export interface InsiderResponse {
   state: InsiderState;
   /** Why, for not_read, not_filer, partial, not_connected. */
   reason: string | null;
+  /** For not_connected: what is wrong with the SEC contact. Absent on an older reply. */
+  contactGap?: SecContactGap;
   months: 12 | 24;
   /** First trade date in the window (Eastern), "YYYY-MM-DD". */
   windowStart: string;
@@ -284,9 +299,9 @@ function totalText(t: InsiderTotals, one: string, many: string): string {
  * The headline read, in trades (the Notable line's unit): "Last 12 months: 3 purchases ($1.2M, n=3) · 14 sales
  * ($48.6M, n=14)". The last filing date is in Details. Without trade totals (an older reply) the row totals stand in.
  */
-export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress"> & { coverage?: InsiderResponse["coverage"]; tradeTotals?: InsiderResponse["tradeTotals"] }): string {
+export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress"> & { coverage?: InsiderResponse["coverage"]; tradeTotals?: InsiderResponse["tradeTotals"]; contactGap?: InsiderResponse["contactGap"] }): string {
   switch (r.state) {
-    case "not_connected": return INSIDER_NOT_CONNECTED;
+    case "not_connected": return insiderNotConnected(r.contactGap);
     case "not_filer": return `${r.symbol}: not a US filer, so no insider filings${r.reason ? ` (${shortNotFiler(r.reason)})` : ""}`;
     case "not_read": return `Insider filings not read${r.reason ? `: ${shortReason(r.reason)}` : ""}`;
     case "reading": return r.progress && r.progress.total > 0 ? `Reading SEC filings: ${r.progress.done} of ${r.progress.total}` : "Reading SEC filings";
@@ -370,7 +385,11 @@ export function insiderDetailLines(r: InsiderResponse): string[] {
   out.push("Source: SEC EDGAR Form 4 and 4/A filings, read from sec.gov with a declared contact (SEC fair access). The owner approved this source on Dec 12, 2026 for insider filings only; prices and charts stay Schwab only.");
   if (r.sample) out.push("Sample edition: these rows come from written fixtures in the SEC's Form 4 format, with made-up names, dates moved to recent weeks. They are not real filings.");
   if (r.issuer) out.push(`Issuer: ${r.issuer.name} (CIK ${r.issuer.cik}).`);
-  if (r.state === "not_connected") out.push("The server reads SEC only with a declared contact. The owner sets SEC_USER_AGENT in Railway (for example \"Batcave yourname@yourdomain\"; BATCAVE_SEC_USER_AGENT, the news feeds' variable, also works); until then no request goes to SEC.");
+  if (r.state === "not_connected") {
+    const gap = r.contactGap ?? { kind: "not_set" as const, variable: null };
+    out.push(`What is missing: ${secContactMissing(gap)}. The SEC asks every program that reads its filings to state a name and a contact email. Until this server has both, it sends no request to the SEC, so no filing here is read.`);
+    out.push(`What the owner does: in Railway, open this app's Variables and set ${gap.variable ?? "SEC_USER_AGENT"} to a name and an email address on one line, for example "Batcave yourname@yourdomain". It is entered in Railway only, never here and never in a chat. The next read after that uses it.`);
+  }
   if (r.reason && r.state !== "not_connected") out.push(`${r.state === "not_filer" ? "Why no filings" : r.state === "partial" ? "Why partial" : "Reason"}: ${r.reason}`);
   if (["ok", "partial", "none"].includes(r.state)) {
     out.push(`Window: trades dated ${fullDate(r.windowStart)} to today (Eastern), last ${r.months} months. Insiders have 2 business days to file, so each row shows the trade date and the filing date.`);
