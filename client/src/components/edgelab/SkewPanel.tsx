@@ -4,6 +4,9 @@ import { apiRequest } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import CardDetails from "@/components/CardDetails";
+import { fullDate } from "@shared/fullDate";
+import { etFullLabel } from "@shared/etTime";
 
 interface SkewPoint {
   tenorDays: number;
@@ -25,6 +28,7 @@ interface SkewSnapshot {
     front: number | null;
     second: number | null;
     third: number | null;
+    days?: Array<number | null>;
     slope: "contango" | "backwardation" | "flat" | "n/a";
     slopeNote: string;
   };
@@ -36,6 +40,11 @@ const pct = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n) ? "—" : `${(n * 100).toFixed(2)}%`;
 const pctSigned = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${(n * 100).toFixed(2)}%`;
+
+/** Signed colour; a figure that was not read has none. */
+const signColor = (n: number | null | undefined) => (n == null || !Number.isFinite(n) || n === 0 ? "text-muted-foreground" : n < 0 ? "text-rose-500" : "text-emerald-500");
+const SLOPE_WORDS: Record<string, string> = { contango: "later expiry higher", backwardation: "near expiry higher", flat: "about level", "n/a": "not read" };
+const dayLabel = (n: number | null | undefined) => (n == null ? "not read" : `${n} day${n === 1 ? "" : "s"}`);
 
 const slopeColor = (s: string) => {
   if (s === "contango") return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
@@ -77,27 +86,28 @@ export default function SkewPanel() {
         <Button size="sm" data-testid="button-skew-load" onClick={() => symbol && setActive(symbol)}>load</Button>
       </div>
 
-      {q.isLoading && <div className="text-xs text-muted-foreground">loading skew for {active}…</div>}
-      {isError && <div className="text-xs text-rose-500">error: {(d as any).error}</div>}
+      {q.isLoading && <div className="text-xs text-muted-foreground">Reading {active}'s option chains…</div>}
+      {isError && <div className="text-xs text-muted-foreground" data-testid="skew-not-read">Not read: {(d as any).error}.</div>}
+      {q.isError && !d && <div className="text-xs text-muted-foreground" data-testid="skew-failed">Not read: the request failed.</div>}
 
       {data && (
         <>
           <div className="flex items-center justify-between">
             <div className="text-sm font-semibold">
-              {data.symbol} <span className="text-muted-foreground font-normal">spot ${data.spot?.toFixed(2) ?? "—"}</span>
+              {data.symbol} <span className="text-muted-foreground font-normal">price ${data.spot?.toFixed(2) ?? "not read"}</span>
             </div>
             <Badge variant="outline" className={`text-xs ${slopeColor(data.termStructure.slope)}`} data-testid="badge-skew-slope">
-              {data.termStructure.slope}
+              {SLOPE_WORDS[data.termStructure.slope] ?? data.termStructure.slope}
             </Badge>
           </div>
 
           {/* term structure */}
           <div className="rounded border border-border p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">ATM term structure</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">At-the-money implied volatility by expiry</div>
             <div className="grid grid-cols-3 gap-2">
-              <Tile label="front" value={pct(data.termStructure.front)} />
-              <Tile label="second" value={pct(data.termStructure.second)} />
-              <Tile label="third" value={pct(data.termStructure.third)} />
+              <Tile label={dayLabel(data.termStructure.days?.[0])} value={pct(data.termStructure.front)} />
+              <Tile label={dayLabel(data.termStructure.days?.[1])} value={pct(data.termStructure.second)} />
+              <Tile label={dayLabel(data.termStructure.days?.[2])} value={pct(data.termStructure.third)} />
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 leading-snug">{data.termStructure.slopeNote}</p>
           </div>
@@ -106,18 +116,16 @@ export default function SkewPanel() {
           <div className="rounded border border-border p-3">
             <div className="flex items-center justify-between mb-1">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">25Δ risk reversal (call IV minus put IV)</div>
-              <span className={`text-sm font-mono font-semibold tabular-nums ${
-                (data.riskReversalNow ?? 0) < 0 ? "text-rose-500" : "text-emerald-500"
-              }`} data-testid="text-risk-reversal">
+              <span className={`text-sm font-mono font-semibold tabular-nums ${signColor(data.riskReversalNow)}`} data-testid="text-risk-reversal">
                 {pctSigned(data.riskReversalNow)}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground leading-snug">{data.riskReversalNote}</p>
+            <p className="text-[11px] text-muted-foreground leading-snug">{data.riskReversalNote || "Not read: no pair of listed strikes stands either side of 25 delta."}</p>
           </div>
 
           {/* skew points table */}
           <div className="rounded border border-border p-3 hscroll-contain">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">skew by tenor</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Skew by expiry</div>
             <table className="w-full text-xs">
               <thead className="text-muted-foreground">
                 <tr className="border-b border-border">
@@ -135,13 +143,13 @@ export default function SkewPanel() {
                 {data.points.map(p => (
                   <tr key={p.expiry} className="border-b border-border/40" data-testid={`row-skew-${p.tenorDays}`}>
                     <td className="py-1 pr-2 font-mono">{p.tenorDays}d</td>
-                    <td className="py-1 pr-2 text-muted-foreground font-mono">{p.expiry}</td>
+                    <td className="py-1 pr-2 text-muted-foreground whitespace-nowrap">{fullDate(p.expiry)}</td>
                     <td className="py-1 pr-2 text-right font-mono">{pct(p.atmIv)}</td>
                     <td className="py-1 pr-2 text-right font-mono">{pct(p.put25dIv)}</td>
                     <td className="py-1 pr-2 text-right font-mono">{pct(p.call25dIv)}</td>
-                    <td className="py-1 pr-2 text-right font-mono text-rose-500">{pctSigned(p.putSkew)}</td>
-                    <td className="py-1 pr-2 text-right font-mono text-emerald-500">{pctSigned(p.callSkew)}</td>
-                    <td className={`py-1 pr-2 text-right font-mono ${(p.riskReversal25d ?? 0) < 0 ? "text-rose-500" : "text-emerald-500"}`}>
+                    <td className="py-1 pr-2 text-right font-mono">{pctSigned(p.putSkew)}</td>
+                    <td className="py-1 pr-2 text-right font-mono">{pctSigned(p.callSkew)}</td>
+                    <td className={`py-1 pr-2 text-right font-mono ${signColor(p.riskReversal25d)}`}>
                       {pctSigned(p.riskReversal25d)}
                     </td>
                   </tr>
@@ -150,9 +158,13 @@ export default function SkewPanel() {
             </table>
           </div>
 
-          <p className="text-[11px] text-muted-foreground leading-snug">
-            Risk reversal is the 25-delta call implied volatility minus the 25-delta put implied volatility; a percent here is vol points, and negative means the puts carry more. Contango: the later expiry's at-the-money implied volatility is above the front's. Backwardation: the front's is above the later one's. These describe option prices; they are not a forecast.
-          </p>
+          <CardDetails id="edge-skew" lines={[
+            "Risk reversal is the 25-delta call's implied volatility minus the 25-delta put's, read between the two listed strikes either side of 25 delta. A percent here is volatility points. Negative means the puts carry more.",
+            "At-the-money is the mean of the call's and the put's implied volatility at the listed strike nearest the price. Put skew and call skew are each wing minus that figure.",
+            "The expiries are the listed ones nearest 7, 30, 60 and 90 days. Two at-the-money figures within 0.5 points of each other are called about level; that line is hand-set.",
+            "These describe option prices. They are not a forecast.",
+            data.asOf ? `Chain time: ${etFullLabel(data.asOf)} (the oldest of the expiries read).` : null,
+          ]} />
         </>
       )}
     </div>

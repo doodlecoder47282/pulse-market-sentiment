@@ -355,7 +355,7 @@ export default function TakeFive({ mode = "embedded", open = true, onClose }: Ta
             <div className="mb-3 text-[11px] uppercase tracking-[0.25em] text-[#ffd000]">
               Hard Rules
             </div>
-            <ul className="space-y-2 font-mono text-[12.5px] leading-relaxed">
+            <ul className="space-y-2 font-mono text-[13px] leading-relaxed">
               {HARD_RULES.map((t, i) => (
                 <li key={i} className="flex gap-3">
                   <span className="select-none text-[#00ff88]">●</span>
@@ -369,7 +369,7 @@ export default function TakeFive({ mode = "embedded", open = true, onClose }: Ta
             <div className="mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-[#ff2d2d]">
               Stop Conditions
             </div>
-            <ul className="space-y-2 font-mono text-[12.5px] leading-relaxed">
+            <ul className="space-y-2 font-mono text-[13px] leading-relaxed">
               {STOP_CONDITIONS.map((t, i) => (
                 <li key={i} className="flex gap-3">
                   <span className="select-none text-[#ff2d2d]">■</span>

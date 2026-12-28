@@ -21,8 +21,9 @@
 // fetched time; the response carries a per-source state (ok / empty / stale
 // / failed / not_configured) so an outage never reads as a quiet tape.
 
+import { stillAhead } from "../shared/newsCalendar";
 import { etEpochMs } from "./etTime";
-import { addDays, etDate } from "../shared/exchangeCalendar";
+import { addDays, etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { monthlyExpirationDay, vixExpirationDay } from "../shared/opexDay";
 import { SOURCES, TIER_LABEL, sourceTable, type SourceTier, type SourceSpec } from "./sources/registry";
 import { sourceStatus, aggregateState, type SourceStatus, type SourceState } from "./sources/state";
@@ -71,7 +72,7 @@ export interface CalendarEvent {
   kind: CalendarKind;
   title: string;
   when: number;   // epoch seconds (UTC)
-  whenLabel: string; // e.g. "Tue 4/22 · 8:30 AM ET"
+  whenLabel: string; // e.g. "Wed, Dec 30, 2026, 8:30 AM ET"
   importance: "HIGH" | "MED" | "LOW";
   previous?: string;
   forecast?: string;
@@ -84,6 +85,8 @@ export interface CalendarEvent {
   tierLabel?: string;
   /** false when the source gives a date but not the clock time */
   timeExact?: boolean;
+  /** Epoch seconds when a row without an exact time is over (shared/newsCalendar.ts stillAhead). */
+  endsAt?: number;
   /** official page for this event when known */
   sourceUrl?: string;
   /** join key for one release across sources (CPI, NFP, GDP, ...) */
@@ -397,6 +400,7 @@ export function treasuryAuctionEvents(auctions: Array<{ cusip: string; securityT
       tier: spec.tier,
       tierLabel: TIER_LABEL[spec.tier],
       timeExact: false,
+      endsAt: when,
       sourceUrl: "https://www.treasurydirect.gov/auctions/upcoming/",
       notes: `CUSIP ${a.cusip || "n/a"}${a.issueDate ? ` · issues ${a.issueDate}` : ""} · offering amount from Treasury Fiscal Data`,
     };
@@ -509,24 +513,17 @@ function buildMarketStructureEvents(from: Date, monthsAhead: number): CalendarEv
   return out;
 }
 
-function formatEtLabel(whenSec: number): string {
-  const d = new Date(whenSec * 1000);
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "Wed, Dec 30, 2026, 8:30 AM ET": the full date, with the year (the calendar runs past New Year). */
+export function formatEtLabel(whenSec: number): string {
   const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
+    timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
   });
-  return `${fmt.format(d)} ET`;
+  return `${fmt.format(new Date(whenSec * 1000)).replace(/\s/g, " ").replace(" at ", ", ")} ET`;
 }
 
-function formatEtDateLabel(whenSec: number): string {
-  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "numeric", day: "numeric" });
-  return `${fmt.format(new Date(whenSec * 1000))} (time TBA)`;
+export function formatEtDateLabel(whenSec: number, part: string | null = null): string {
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return `${fmt.format(new Date(whenSec * 1000))}${part ? `, ${part}` : ""} (time not given)`;
 }
 
 // ---- Aggregator ----
@@ -613,6 +610,12 @@ async function fetchVolEventCalendar(): Promise<CalendarEvent[]> {
   return out;
 }
 
+/** "Before the open" is over at the open, "during market hours" at the close; the rest run to the end of the day. */
+export function earningsEndsAt(date: string, timing: string | null | undefined): number | undefined {
+  const ms = timing === "BMO" ? sessionOpenMs(date) : timing === "DMH" ? sessionCloseMs(date) : null;
+  return ms == null ? undefined : Math.floor(ms / 1000);
+}
+
 // Pull MAG7 + high-importance earnings from getEarnings() and convert into
 // CalendarEvent shape so they appear in the unified News tab calendar.
 async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarEvent[]> {
@@ -630,21 +633,23 @@ async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarE
         if (!r.isMag7 && r.importance !== "HIGH") continue;
         // Time-of-day from BMO/AMC/DMH timing
         const hourEt = r.timing === "BMO" ? 7 : r.timing === "AMC" ? 16 : r.timing === "DMH" ? 12 : 16;
-        const minEt = r.timing === "BMO" ? 30 : 30;
+        const minEt = 30;
         const dayDate = new Date(`${r.date}T00:00:00Z`);
+        // A place in the day's order only. Nasdaq gives the side of the session at most, never a clock time.
         const when = makeUtcEvent(dayDate, hourEt, minEt);
         out.push({
           id: `earn:${r.date}:${r.ticker}`,
           kind: "EARNINGS",
           title: `${r.ticker} ${r.fiscalQuarter} Earnings${r.isMag7 ? " (MAG7)" : ""}`,
           when,
-          whenLabel: formatEtLabel(when),
+          whenLabel: formatEtDateLabel(when, r.timing === "BMO" ? "before the open" : r.timing === "AMC" ? "after the close" : r.timing === "DMH" ? "during market hours" : null),
           importance: r.isMag7 ? "HIGH" : r.importance,
           source: "Nasdaq (unofficial API)",
           sourceId: "nasdaq_earnings",
           tier: "weak",
           tierLabel: TIER_LABEL.weak,
           timeExact: false,
+          endsAt: earningsEndsAt(r.date, r.timing),
           ticker: r.ticker,
           forecast: r.epsForecast != null ? `EPS est ${r.epsForecast}` : undefined,
           previous: r.lastYearEps != null ? `LY EPS ${r.lastYearEps}` : undefined,
@@ -771,7 +776,7 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
     .filter((e) => {
       if (seenIds.has(e.id)) return false;
       seenIds.add(e.id);
-      if (e.when < cutoff || e.when > forwardLimit) return false;
+      if (e.when > forwardLimit || (e.when < cutoff && !stillAhead(e, now))) return false;
       if (e.kind !== "EARNINGS" && e.kind !== "TREASURY" && e.kind !== "ECON") {
         const k = `${e.kind}:${isoDay(e.when)}`;
         if (seenKindDay.has(k)) return false;

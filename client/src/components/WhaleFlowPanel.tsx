@@ -124,7 +124,9 @@ interface UoaCluster {
   strike: number;
   expiration: string;
   dte: number;
-  bucket: "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO";
+  size: { basis: "index" | "read" | "not_read"; bucket: "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO" | null };
+  flag: "flagged" | "flagged_size_not_read" | "depends_on_size" | "not_flagged";
+  sizeNote: string;
   hitCount: number;
   totalPremium: number;
   totalVolume: number;
@@ -531,6 +533,7 @@ function LookRowView({ row, max }: { row: Look; max: number }) {
             <span data-testid="look-why">{whyText(row).join(" · ")}</span>
             <LeanTag type={row.type} lean={row.lean} testId="look-side" />
             {rep && <QuietTag testId="whale-repeat">{rep}</QuietTag>}
+            {cluster?.flag === "depends_on_size" ? <QuietTag testId="look-size">flag depends on company size</QuietTag> : cluster?.flag === "flagged_size_not_read" ? <QuietTag testId="look-size">company size not read</QuietTag> : null}
             {whale?.isNewStrike && <QuietTag testId="look-newstrike">new strike</QuietTag>}
             {follow && row.why.includes("followed") && <span className="tabular-nums text-muted-foreground" data-testid="look-since">{follow.entry.mark.toFixed(2)} → {follow.live.mark.toFixed(2)}</span>}
           </span>

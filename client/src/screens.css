@@ -83,6 +83,8 @@
 .bc-heat-swap { display: none; }
 @container (max-width: 639px) {
   .bc-heat-swap { display: inline-block; }
+  /* The three controls on one line; the count is in Details and the control's title. */
+  .bc-heat-count { display: none; }
   .bc-heat-row, .bc-heat-grid[data-wide-strike="1"] .bc-heat-row { grid-template-columns: 52px repeat(4, minmax(0, 1fr)); }
   .bc-heat-grid[data-cols="size"] .bc-heat-row { grid-template-columns: 52px minmax(0, 3fr) minmax(0, 2fr); }
   .bc-heat-grid[data-cols="greeks"] .bc-heat-size, .bc-heat-grid[data-cols="size"] .bc-heat-greek { display: none; }

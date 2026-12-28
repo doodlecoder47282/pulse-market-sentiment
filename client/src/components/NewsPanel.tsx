@@ -11,8 +11,10 @@ import CardDetails from "@/components/CardDetails";
 import { eventNote } from "@shared/eventNotes";
 import { fullDate } from "@shared/fullDate";
 import { groupHeadlines } from "@shared/newsGroups";
+import { nextEvents, untilLabel, WEEKS_OPEN } from "@shared/newsCalendar";
+import { alphaDetailLines, alphaMarketText, type AlphaMarket } from "@shared/alphaMarket";
 import { etTime, etTimeLabel } from "@shared/etTime";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -176,6 +178,7 @@ interface CalendarEvent {
   tier?: SourceTier;
   tierLabel?: string;
   timeExact?: boolean;
+  endsAt?: number;
   sourceUrl?: string;
   /** Sample edition: a written fixture row (server/sampleCalendars.ts). */
   sample?: boolean;
@@ -347,6 +350,42 @@ interface AlphaBriefResult {
   llmEnhancersEnabled?: boolean;
   errors?: { claude: string | null; gpt: string | null };
   error?: string;
+  /** The desk's one market label, today's and the week's levels, path and record. Null when the server could not build it. */
+  market?: AlphaMarket | null;
+}
+
+/** What the Alpha run states first: the one market label and the shared levels, each with its record or "no record yet". */
+export function AlphaMarketBlock({ m }: { m: AlphaMarket }) {
+  return (
+    <div className="rounded-lg border border-border/50 bg-card/50 p-3" data-testid="alpha-market" data-state={m.labelState}>
+      <div data-testid="alpha-market-face">
+        <div className="text-[13px] text-muted-foreground">Market state: <span className="text-[15px] font-semibold text-foreground" data-testid="alpha-market-label">{m.label}</span></div>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {m.sets.map((s) => (
+            <div key={s.title} className="min-w-0 rounded-md border border-border/40 p-2.5" data-testid={`alpha-levels-${s.title === "Today" ? "today" : "week"}`} data-state={s.state}>
+              <div className="text-[13px] font-semibold">SPX {s.title.toLowerCase()}{s.expiry && <span className="ml-1.5 font-normal text-muted-foreground">{s.expiry}</span>}</div>
+              {s.state === "ok" ? (
+                <>
+                  <dl className="mt-1.5 grid grid-cols-3 gap-2">
+                    {s.levels.map((l) => (
+                      <div key={l.name} className="min-w-0">
+                        <dt className="text-[11px] leading-tight text-muted-foreground">{l.name}</dt>
+                        <dd className="font-mono text-[15px] font-semibold tabular-nums">{l.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="mt-1.5 text-[11px] text-muted-foreground" data-testid="alpha-record">{s.recordShort}</div>
+                </>
+              ) : (
+                <div className="mt-1.5 text-[13px] text-muted-foreground">{s.state === "same" ? "same as today" : "not read"}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <CardDetails id="news-alpha-market" label="Path, record and read times" lines={alphaDetailLines(m)} className="mt-2" />
+    </div>
+  );
 }
 
 function AlphaCard({ headlines }: { headlines: Headline[] }) {
@@ -371,7 +410,7 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
     >
       <CardHeader className="flex flex-row items-start justify-between pb-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-400 flex-shrink-0" />
             <h3 className="font-mono tracking-wider text-amber-300 text-sm font-semibold">ALPHA</h3>
             <Badge
@@ -418,6 +457,7 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
 
       <div className="px-[var(--card-pad)] pb-3">
         <CardDetails id="news-alpha" lines={[
+          "A run states the desk's market state, then today's and this week's levels and path from the Signals tab's option map, with their record.",
           "Scores the headlines in the feed by keyword rules: category, score, direction tag.",
           "When a model key is set on the server (ANTHROPIC_API_KEY or OPENAI_API_KEY), a model writes a descriptive summary from them.",
         ]} />
@@ -441,6 +481,9 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
 
           {mutation.data?.brief && !mutation.isPending && (
             <div className="space-y-2">
+              {mutation.data.market
+                ? <AlphaMarketBlock m={mutation.data.market} />
+                : <p className="text-[13px] text-muted-foreground" data-testid="alpha-market-missing">Market state and levels: not read. The server did not send them with this run.</p>}
               {mutation.data.mode === "knowledge_only" && (
                 <div className="text-xs text-amber-400/70 border border-amber-500/20 rounded px-2 py-1">
                   No web search: written from this feed and what the model already knew.
@@ -476,7 +519,7 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
                 </ReactMarkdown>
               </div>
               <div className="flex justify-end">
-                <AlphaCopyButton text={mutation.data.brief} />
+                <AlphaCopyButton text={[mutation.data.market ? alphaMarketText(mutation.data.market) : null, mutation.data.brief].filter(Boolean).join("\n\n")} />
               </div>
             </div>
           )}
@@ -487,13 +530,7 @@ function AlphaCard({ headlines }: { headlines: Headline[] }) {
 }
 
 function weekLabel(epoch: number): string {
-  const d = new Date(epoch * 1000);
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    month: "numeric",
-    day: "numeric",
-  }).format(d);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(epoch * 1000));
 }
 
 function timeAgo(epoch: number): string {
@@ -502,14 +539,6 @@ function timeAgo(epoch: number): string {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   return `${Math.floor(s / 86400)}d ago`;
-}
-
-function timeUntil(epoch: number): string {
-  const s = Math.floor(epoch - Date.now() / 1000);
-  if (s < 0) return `(past)`;
-  if (s < 3600) return `in ${Math.floor(s / 60)}m`;
-  if (s < 86400) return `in ${Math.floor(s / 3600)}h`;
-  return `in ${Math.floor(s / 86400)}d`;
 }
 
 /** One headline row: title, source, age, topics and tickers. */
@@ -615,21 +644,26 @@ export default function NewsPanel() {
   }
 
   return (
-    <Tabs defaultValue="feed" className="w-full" data-testid="news-panel">
+    // The event calendar is first and open (owner's list N3: the most useful part of News).
+    <Tabs defaultValue="calendar" className="bc-min24 w-full" data-testid="news-panel">
       <TabsList className="mb-3">
-        <TabsTrigger value="feed" className="gap-1.5" data-testid="news-tab-feed">
-          <Newspaper className="h-3.5 w-3.5" /> Feed
-        </TabsTrigger>
         <TabsTrigger value="calendar" className="gap-1.5" data-testid="news-tab-calendar">
           <CalendarDays className="h-3.5 w-3.5" /> Calendar
           <Badge variant="outline" className="ml-1 border-amber-500/40 px-1 py-0 text-[11px] text-amber-300">
             {data.calendar.length}
           </Badge>
         </TabsTrigger>
+        <TabsTrigger value="feed" className="gap-1.5" data-testid="news-tab-feed">
+          <Newspaper className="h-3.5 w-3.5" /> Headlines
+        </TabsTrigger>
         <TabsTrigger value="earnings" className="gap-1.5" data-testid="news-tab-earnings">
           <TrendingUp className="h-3.5 w-3.5" /> Earnings
         </TabsTrigger>
       </TabsList>
+
+      <TabsContent value="calendar" className="mt-0">
+        <FullCalendar events={data.calendar} asOf={data.asOf} state={data.calendarState} sources={(data.sources ?? []).filter((x) => CALENDAR_SOURCE_IDS.has(x.id))} />
+      </TabsContent>
 
       <TabsContent value="feed" className="mt-0">
       <div className="mb-4">
@@ -741,15 +775,6 @@ export default function NewsPanel() {
 
       {data.filings && <FilingsCard filings={data.filings} sources={(data.sources ?? []).filter((x) => FILING_SOURCE_IDS.has(x.id))} />}
     </div>
-      </TabsContent>
-
-      <TabsContent value="calendar" className="mt-0">
-        {data.sources && (
-          <div className="mb-2">
-            <SourceStrip title="Calendar sources" sources={data.sources.filter((x) => CALENDAR_SOURCE_IDS.has(x.id))} />
-          </div>
-        )}
-        <FullCalendar events={data.calendar} asOf={data.asOf} />
       </TabsContent>
 
       <TabsContent value="earnings" className="mt-0">
@@ -1277,22 +1302,27 @@ function StatTile({ label, value, accent }: { label: string; value: string; acce
   );
 }
 
-// ---- Full Calendar sub-tab ----
-// Groups events by week, with kind filter chips (ECON / FED / OPEX / VIX EXP / TRIPLE WITCH / TREASURY / EARNINGS).
-// Rich per-event card with importance coloring + forecast/prev/actual where present.
+// ---- Event calendar (first on the tab) ----
+// What is next leads; then the events by week, two weeks open and the rest a tap away. Kind and importance chips filter.
 
-function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number }) {
+const chip = (on: boolean, tone = "border-foreground/60 bg-foreground/10 text-foreground") =>
+  `min-h-[44px] rounded border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition lg:h-[28px] lg:min-h-0 ${on ? tone : "border-border/40 text-muted-foreground hover:text-foreground"}`;
+
+function FullCalendar({ events, asOf, state, sources }: { events: CalendarEvent[]; asOf: number; state?: string; sources: SourceStatus[] }) {
   const [kindFilter, setKindFilter] = useState<CalendarKind | null>(null);
   const [importanceFilter, setImportanceFilter] = useState<"HIGH" | "MED" | "ALL">("ALL");
+  const [allWeeks, setAllWeeks] = useState(false);
 
-  // Counts by kind for chip badges
   const kindCounts = useMemo(() => {
     const m = new Map<CalendarKind, number>();
     for (const e of events) m.set(e.kind, (m.get(e.kind) ?? 0) + 1);
     return m;
   }, [events]);
+  // By the clock, checked every minute, not by the read time: a kept read must not hold a finished event on the face.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setClock(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  const next = useMemo(() => nextEvents(events, Math.max(asOf, clock / 1000)), [events, asOf, clock]);
 
-  // Filter + group by week
   const weeks = useMemo(() => {
     const filtered = events.filter((e) => {
       if (kindFilter && e.kind !== kindFilter) return false;
@@ -1308,200 +1338,136 @@ function FullCalendar({ events, asOf }: { events: CalendarEvent[]; asOf: number 
     }
     return Array.from(buckets.entries())
       .sort((a, b) => a[0] - b[0])
-      .map(([wk, list]) => ({
-        week: wk,
-        label: weekLabel(wk),
-        events: list.sort((a, b) => a.when - b.when),
-      }));
+      .map(([wk, list]) => ({ week: wk, label: weekLabel(wk), events: list.sort((a, b) => a.when - b.when) }));
   }, [events, kindFilter, importanceFilter]);
-
-  const kindsWithCounts: CalendarKind[] = ["ECON", "FED", "OPEX", "VIX_EXP", "WITCH", "TREASURY", "EARNINGS"];
-  // vault aesthetic: override hover/default chip colors to gold trim
-  // (KIND_COLOR uses slate defaults, we keep it so selected chips stay themed).
-  void kindsWithCounts;
+  const shown = allWeeks ? weeks : weeks.slice(0, WEEKS_OPEN);
+  const later = weeks.slice(WEEKS_OPEN);
+  const laterCount = later.reduce((n, w) => n + w.events.length, 0);
+  const kinds: CalendarKind[] = ["ECON", "FED", "OPEX", "VIX_EXP", "WITCH", "TREASURY", "EARNINGS"];
 
   return (
-    <div className="vault-shell" data-testid="vault-calendar">
-      <div className="vault-content p-4 md:p-6">
-      <div className="mb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <CalendarDays className="h-5 w-5 text-[#d4af37]" />
-            <div>
-              <div
-                className="vault-title text-2xl leading-none"
-                data-testid="vault-title"
-              >
-                THE VAULT
-              </div>
-              <div className="mt-0.5 text-[11px] uppercase tracking-[0.25em] text-[#e6d388]/70">
-                Full Market Calendar · {events.length} events · next 6 months
-              </div>
-            </div>
-          </div>
-          <div className="text-[11px] text-[#e6d388]/60">
-            {etTimeLabel(asOf * 1000)}
-          </div>
-        </div>
+    <div className="space-y-4" data-testid="event-calendar">
+      <Card data-testid="next-events">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm" data-card-title="Next events">
+            <CalendarDays className="h-4 w-4 text-amber-400" /> Next events
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {next.length ? (
+            <ol className="divide-y divide-border/30">
+              {next.map((e) => (
+                <li key={e.id} className="flex flex-col gap-x-4 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between" data-testid={`next-event-${e.id}`}>
+                  <span className="min-w-0 text-[15px] font-semibold leading-snug">{e.title}</span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{e.when}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="next-events-none">
+              {state === "unavailable" || state === "failed" ? "Not read: the calendar sources did not answer." : "No release of high or medium importance is listed ahead."}
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
-        {/* Filters */}
-        <div className="mt-3 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#e6d388]/70">
-              Kind
-            </span>
-            <button
-              onClick={() => setKindFilter(null)}
-              className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition ${
-                kindFilter === null
-                  ? "border-foreground/60 bg-foreground/10 text-foreground"
-                  : "border-border/40 text-muted-foreground hover:text-foreground"
-              }`}
-              data-testid="kind-all"
-            >
-              ALL · {events.length}
-            </button>
-            {kindsWithCounts.map((k) => {
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <CardTitle className="text-sm" data-card-title="Event calendar">Event calendar</CardTitle>
+            <span className="text-[11px] text-muted-foreground">{events.length} events, next 6 months · {etTimeLabel(asOf * 1000)}</span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <button type="button" aria-pressed={kindFilter === null} onClick={() => setKindFilter(null)} className={chip(kindFilter === null)} data-testid="kind-all">All · {events.length}</button>
+            {kinds.map((k) => {
               const n = kindCounts.get(k) ?? 0;
-              if (n === 0) return null;
-              return (
-                <button
-                  key={k}
-                  onClick={() => setKindFilter(kindFilter === k ? null : k)}
-                  className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition ${
-                    kindFilter === k ? KIND_COLOR[k] : "border-border/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                  data-testid={`kind-${k}`}
-                >
+              return n === 0 ? null : (
+                <button key={k} type="button" aria-pressed={kindFilter === k} onClick={() => setKindFilter(kindFilter === k ? null : k)} className={chip(kindFilter === k, KIND_COLOR[k])} data-testid={`kind-${k}`}>
                   {KIND_LABEL[k]} · {n}
                 </button>
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Importance
-            </span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] text-muted-foreground">Importance</span>
             {(["ALL", "MED", "HIGH"] as const).map((imp) => (
-              <button
-                key={imp}
-                onClick={() => setImportanceFilter(imp)}
-                className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition ${
-                  importanceFilter === imp
-                    ? imp === "HIGH"
-                      ? "border-rose-500/60 bg-rose-500/10 text-rose-300"
-                      : imp === "MED"
-                      ? "border-amber-500/50 bg-amber-500/10 text-amber-300"
-                      : "border-foreground/60 bg-foreground/10 text-foreground"
-                    : "border-border/40 text-muted-foreground hover:text-foreground"
-                }`}
-                data-testid={`imp-${imp}`}
-              >
-                {imp === "ALL" ? "ALL" : imp === "MED" ? "MED+" : "HIGH ONLY"}
+              <button key={imp} type="button" aria-pressed={importanceFilter === imp} onClick={() => setImportanceFilter(imp)}
+                className={chip(importanceFilter === imp, imp === "ALL" ? undefined : IMPORTANCE_COLOR[imp])} data-testid={`imp-${imp}`}>
+                {imp === "ALL" ? "All" : imp === "MED" ? "Medium and high" : "High only"}
               </button>
             ))}
-            <span className="text-[11px] text-[#e6d388]/70" data-testid="importance-basis">
+            <span className="text-[11px] text-muted-foreground" data-testid="importance-basis">
               Batcave&apos;s own ranking, by release type
             </span>
           </div>
-        </div>
-      </div>
-
-      <div className="space-y-5">
-        {weeks.length === 0 ? (
-          <div className="rounded-md border border-[#d4af37]/25 bg-black/30 p-6 text-center text-sm text-[#e6d388]/70">
-            No events match your filters.
-          </div>
-        ) : (
-          weeks.map(({ week, label, events: wkEvents }) => (
-            <div key={week} data-testid={`week-${week}`}>
-              <div className="mb-2 flex items-center gap-2 border-b border-[#d4af37]/25 pb-1">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#d4af37]">
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {weeks.length === 0 ? (
+            <div className="rounded-md border border-border/40 bg-muted/10 p-4 text-center text-sm text-muted-foreground">No events match your filters.</div>
+          ) : (
+            shown.map(({ week, label, events: wkEvents }) => (
+              <section key={week} data-testid={`week-${week}`}>
+                <h3 className="mb-2 flex items-baseline gap-2 border-b border-border/40 pb-1 text-[13px] font-semibold">
                   Week of {label}
+                  <span className="text-[11px] font-normal text-muted-foreground">{wkEvents.length} event{wkEvents.length !== 1 ? "s" : ""}</span>
+                </h3>
+                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+                  {wkEvents.map((e) => <CalendarCard key={e.id} e={e} />)}
                 </div>
-                <div className="text-[11px] text-[#e6d388]/60">
-                  {wkEvents.length} event{wkEvents.length !== 1 ? "s" : ""}
-                </div>
-              </div>
-              <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-                {wkEvents.map((e) => {
-                  const url = resolveEventUrl(e);
-                  const bio = resolveEventBio(e);
-                  return (
-                    <div
-                      key={e.id}
-                      className={`vault-card group rounded-md p-2.5 ${e.importance === "HIGH" ? "!border-rose-500/50" : ""}`}
-                      data-testid={`cal-full-${e.id}`}
-                    >
-                      <a href={url} target="_blank" rel="noopener noreferrer" className="block" title={`Open source → ${url}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-1.5 text-[11px]">
-                            <span className={`rounded border px-1 py-0.5 font-semibold uppercase tracking-wider ${KIND_COLOR[e.kind]}`}>
-                              {KIND_LABEL[e.kind]}
-                            </span>
-                            {e.kind === "WITCH" && <Flame className="h-3 w-3 text-rose-400" />}
-                            {e.sample && <span className="rounded border border-amber-300/40 px-1 py-0.5 text-amber-200" data-testid={`cal-sample-${e.id}`}>sample</span>}
-                            <ExternalLink className="ml-auto h-3 w-3 text-[#9eff2e]/60 transition group-hover:text-[#d4ff00]" />
-                          </div>
-                          <div className="mt-1 text-[12px] font-semibold leading-snug text-[#f2ffcc] group-hover:text-[#d4ff00]">
-                            {e.title}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-[#adff2f]/70">
-                            {e.whenLabel} · {timeUntil(e.when)}
-                          </div>
-                        </div>
-                        <Badge variant="outline" className={`text-[11px] ${IMPORTANCE_COLOR[e.importance]}`}>
-                          {e.importance}
-                        </Badge>
-                      </div>
-                      {(e.forecast || e.previous || e.actual) && (
-                        <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-[#d4ff66]/80">
-                          {e.previous && (
-                            <span>
-                              Prev: <span className="font-mono text-[#f2ffcc]">{e.previous}</span>
-                            </span>
-                          )}
-                          {e.forecast && (
-                            <span>
-                              Est: <span className="font-mono text-[#f2ffcc]">{e.forecast}</span>
-                            </span>
-                          )}
-                          {e.actual && (
-                            <span>
-                              Act: <span className="font-mono text-[#f2ffcc]">{e.actual}</span>
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {e.notes && (
-                        <div className="mt-1.5 text-[11px] italic text-[#adff2f]/60">
-                          {e.notes}
-                        </div>
-                      )}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-[#9eff2e]/55">
-                        <TierBadge label={e.tierLabel} />
-                        <span>{e.source}</span>
-                        {e.timeExact === false && <span>· time not exact</span>}
-                        <span>· tap to open</span>
-                      </div>
-                      </a>
-                      {/* What the release is (specific releases only): a tap away, and no claim about how it trades. */}
-                      {bio && (
-                        <details className="vault-bio mt-1.5 text-[11px] leading-snug text-[#eaff66]/85" data-testid={`cal-bio-${e.id}`}>
-                          <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">What it is</summary>
-                          <p className="pb-1">{bio}</p>
-                        </details>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              </section>
+            ))
+          )}
+          {later.length > 0 && (
+            <button type="button" onClick={() => setAllWeeks((v) => !v)} aria-expanded={allWeeks}
+              className="h-[44px] w-full rounded-md border border-border/50 px-3 text-sm font-semibold text-primary hover:bg-muted/30" data-testid="calendar-more-weeks">
+              {allWeeks ? "Show the first two weeks only" : `Show ${later.length} later week${later.length === 1 ? "" : "s"} (${laterCount} events)`}
+            </button>
+          )}
+          <SourceStrip title="Calendar sources" sources={sources} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function CalendarCard({ e }: { e: CalendarEvent }) {
+  const bio = resolveEventBio(e);
+  return (
+    <div className={`rounded-md border bg-card/40 p-2.5 ${e.importance === "HIGH" ? "border-rose-500/50" : "border-border/40"}`} data-testid={`cal-full-${e.id}`}>
+      <a href={resolveEventUrl(e)} target="_blank" rel="noopener noreferrer" className="group block">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <span className={`rounded border px-1 py-0.5 font-semibold uppercase tracking-wider ${KIND_COLOR[e.kind]}`}>{KIND_LABEL[e.kind]}</span>
+              {e.kind === "WITCH" && <Flame className="h-3 w-3 text-rose-400" />}
+              {e.sample && <span className="rounded border border-amber-300/40 px-1 py-0.5 text-amber-200" data-testid={`cal-sample-${e.id}`}>sample</span>}
             </div>
-          ))
+            <div className="mt-1 text-[13px] font-semibold leading-snug group-hover:text-primary">{e.title}</div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground">{e.whenLabel} · {untilLabel(e, Date.now() / 1000)}</div>
+          </div>
+          <Badge variant="outline" className={`text-[11px] ${IMPORTANCE_COLOR[e.importance]}`}>{e.importance}</Badge>
+        </div>
+        {(e.forecast || e.previous || e.actual) && (
+          <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+            {e.previous && <span>Before: <span className="font-mono text-foreground">{e.previous}</span></span>}
+            {e.forecast && <span>Estimate: <span className="font-mono text-foreground">{e.forecast}</span></span>}
+            {e.actual && <span>Actual: <span className="font-mono text-foreground">{e.actual}</span></span>}
+          </div>
         )}
-      </div>
-      </div>
+        {e.notes && <div className="mt-1.5 text-[11px] text-muted-foreground">{e.notes}</div>}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+          <TierBadge label={e.tierLabel} />
+          <span>{e.source}</span>
+          <ExternalLink className="ml-auto h-3 w-3" aria-hidden />
+        </div>
+      </a>
+      {/* What the release is (specific releases only): a tap away, and no claim about how it trades. */}
+      {bio && (
+        <details className="mt-1 text-[11px] leading-snug" data-testid={`cal-bio-${e.id}`}>
+          <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">What it is</summary>
+          <p className="pb-1">{bio}</p>
+        </details>
+      )}
     </div>
   );
 }

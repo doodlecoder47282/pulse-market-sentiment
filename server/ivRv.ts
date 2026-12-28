@@ -15,29 +15,12 @@
 import { sqlite } from "./storage";
 import { isTradingDay } from "./exchangeCalendar";
 import { getOptionChain } from "./schwab";
+import { atmIv as atmIvAt, CONE_LOOKBACK, realizedVol, rvCone, type RvCone } from "../shared/vol";
 import { harVolForecast, spreadVerdict, spreadZScore, SPREAD_MIN_HISTORY, SPREAD_Z_CUT, type SpreadZ } from "./harRv";
 
 // ----- helpers -----
 function nyDate(epochMs: number): string {
   return new Date(epochMs).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-}
-
-function annualize(stdDevDailyLogReturn: number): number {
-  return stdDevDailyLogReturn * Math.sqrt(252);
-}
-
-function realizedVol(closes: number[]): number | null {
-  if (!Array.isArray(closes) || closes.length < 3) return null;
-  const rets: number[] = [];
-  for (let i = 1; i < closes.length; i++) {
-    const a = closes[i - 1], b = closes[i];
-    if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) continue;
-    rets.push(Math.log(b / a));
-  }
-  if (rets.length < 2) return null;
-  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
-  const variance = rets.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (rets.length - 1);
-  return annualize(Math.sqrt(variance));
 }
 
 function loadCloses(symbol: string, lookbackDays: number): number[] {
@@ -84,13 +67,9 @@ export interface RealizedVolBreakdown {
 }
 
 export function computeRealizedVol(symbol: string): RealizedVolBreakdown {
-  return {
-    rv5: realizedVol(loadCloses(symbol, 5)),
-    rv10: realizedVol(loadCloses(symbol, 10)),
-    rv20: realizedVol(loadCloses(symbol, 20)),
-    rv30: realizedVol(loadCloses(symbol, 30)),
-    rv60: realizedVol(loadCloses(symbol, 60)),
-  };
+  const closes = loadCloses(symbol, 60);
+  const rv = (w: number) => realizedVol(closes, w);
+  return { rv5: rv(5), rv10: rv(10), rv20: rv(20), rv30: rv(30), rv60: rv(60) };
 }
 
 // ----- ATM IV pull from chain -----
@@ -102,6 +81,8 @@ interface AtmIvResult {
   iv60: number | null;
   iv90: number | null;
   spotUsed: number | null;
+  /** The expiry each figure was read from, and why a missing one is missing. */
+  tenors: Array<{ target: 30 | 60 | 90; days: number | null; expiry: string | null; why: string | null }>;
 }
 
 /**
@@ -122,8 +103,10 @@ const TENOR_WINDOWS: Array<{ target: 30 | 60 | 90; from: number; to: number }> =
 ];
 
 async function atmIvByTenor(symbol: string): Promise<AtmIvResult> {
-  const result: AtmIvResult = { iv30: null, iv60: null, iv90: null, spotUsed: null };
+  const result: AtmIvResult = { iv30: null, iv60: null, iv90: null, spotUsed: null, tenors: [] };
   for (const w of TENOR_WINDOWS) {
+    const row: AtmIvResult["tenors"][number] = { target: w.target, days: null, expiry: null, why: "the option chain did not come back from Schwab" };
+    result.tenors.push(row);
     try {
       const chain = await getChainWindow(symbol, w.to, { fromDte: w.from });
       if (!chain || "error" in chain) continue;
@@ -143,31 +126,15 @@ async function atmIvByTenor(symbol: string): Promise<AtmIvResult> {
         if (!Number.isFinite(dte) || dte < w.from || dte > w.to) continue;
         if (!best || Math.abs(dte - w.target) < Math.abs(best.dte - w.target)) best = { key: k, dte };
       }
-      if (!best) continue;
+      if (!best) { row.why = `no expiry is listed between ${w.from} and ${w.to} days`; continue; }
+      row.days = best.dte; row.expiry = best.key.split(":")[0];
 
-      // ATM = strike closest to spot. Average call & put IV for that strike.
-      const callStrikes = callMap[best.key] ?? {};
-      const putStrikes = putMap[best.key] ?? {};
-      const allStrikes = Array.from(new Set([...Object.keys(callStrikes), ...Object.keys(putStrikes)]));
-      let bestStrike: string | null = null;
-      let bestStrikeDiff = Infinity;
-      for (const s of allStrikes) {
-        const d = Math.abs(parseFloat(s) - (spot as number));
-        if (d < bestStrikeDiff) { bestStrikeDiff = d; bestStrike = s; }
-      }
-      if (!bestStrike) continue;
-
-      const callOpt = (callStrikes[bestStrike] ?? [])[0];
-      const putOpt = (putStrikes[bestStrike] ?? [])[0];
-      const ivs: number[] = [];
-      // Schwab sends -999 when closed: only (0, 500) percent is a real IV.
-      if (callOpt && Number.isFinite(callOpt.volatility) && callOpt.volatility > 0 && callOpt.volatility < 500) ivs.push(callOpt.volatility);
-      if (putOpt && Number.isFinite(putOpt.volatility) && putOpt.volatility > 0 && putOpt.volatility < 500) ivs.push(putOpt.volatility);
-      if (!ivs.length) continue;
-
-      // Schwab returns IV as a percentage (e.g. 18.5). Normalize to decimal.
-      const avg = ivs.reduce((a, b) => a + b, 0) / ivs.length;
-      result[`iv${w.target}` as "iv30" | "iv60" | "iv90"] = avg / 100;
+      // ATM: the call and the put at the listed strike nearest the price (shared/vol.ts). Schwab quotes IV in percent.
+      const side = (m: Record<string, any[]>) => Object.entries(m ?? {}).map(([k, v]) => ({ strike: parseFloat(k), iv: Number((v ?? [])[0]?.volatility) / 100 }));
+      const iv = atmIvAt(side(callMap[best.key]), side(putMap[best.key]), spot as number);
+      if (iv == null) { row.why = "the strike at the price has no quoted call and put volatility"; continue; }
+      row.why = null;
+      result[`iv${w.target}` as "iv30" | "iv60" | "iv90"] = iv;
     } catch {
       // this tenor unavailable (null), the others still try
     }
@@ -190,7 +157,9 @@ export interface IvRvSnapshot {
   /** IV30 - HAR forecast (decimal vol) and its z-score vs its own history. */
   spread?: SpreadZ & { minHistory: number; zCut: number };
   notes: string;
-  rvCones: { window: number; current: number | null; p10: number | null; p50: number | null; p90: number | null }[];
+  rvCones: RvCone[];
+  /** The expiry behind each implied figure, and why a missing one is missing. */
+  tenors: AtmIvResult["tenors"];
   spot: number | null;
   source: "schwab" | "no-data";
 }
@@ -234,21 +203,6 @@ function persist(symbol: string, snap: IvRvSnapshot): void {
   } catch {}
 }
 
-function rvConePercentiles(symbol: string, windowDays: number): { p10: number | null; p50: number | null; p90: number | null } {
-  const col = `rv_${windowDays}`;
-  try {
-    const rows = sqlite.prepare(
-      `SELECT date, ${col} as v FROM iv_rv_daily WHERE symbol = ? AND ${col} IS NOT NULL ORDER BY date DESC LIMIT 252`
-    ).all(symbol.toUpperCase()) as { date: string; v: number }[];
-    const xs = rows.filter((r) => tradingDate(r.date)).map(r => r.v).filter(Number.isFinite).sort((a, b) => a - b);
-    if (xs.length < 30) return { p10: null, p50: null, p90: null };
-    const pick = (p: number) => xs[Math.min(xs.length - 1, Math.floor(xs.length * p))];
-    return { p10: pick(0.1), p50: pick(0.5), p90: pick(0.9) };
-  } catch {
-    return { p10: null, p50: null, p90: null };
-  }
-}
-
 export async function computeIvRvSnapshot(symbol: string): Promise<IvRvSnapshot> {
   const sym = symbol.toUpperCase();
   const rv = computeRealizedVol(sym);
@@ -259,15 +213,15 @@ export async function computeIvRvSnapshot(symbol: string): Promise<IvRvSnapshot>
 
   const asOf = nyDate(Date.now());
 
-  // HAR-RV forecast now, and the same forecast at each past IV30 snapshot
-  // using only closes up to that date (no look-ahead).
+  // HAR-RV forecast now, and the same forecast at each past IV30 snapshot. Both use the closes BEFORE the reading's
+  // day: a saved reading was made during its session, when that day's close was not yet known.
   const dated = loadDatedCloses(sym, HAR_LOOKBACK);
-  const closesNow = dated.filter((r) => r.date <= asOf).map((r) => r.close);
+  const closesNow = dated.filter((r) => r.date < asOf).map((r) => r.close);
   const har = harVolForecast(closesNow, HAR_HORIZON);
   const pastSpreads: number[] = [];
   if (har) {
     for (const h of loadIv30History(sym, asOf)) {
-      const upTo = dated.filter((r) => r.date <= h.date).map((r) => r.close);
+      const upTo = dated.filter((r) => r.date < h.date).map((r) => r.close);
       const f = harVolForecast(upTo, HAR_HORIZON);
       if (f) pastSpreads.push(h.iv30 - f.annualVol);
     }
@@ -276,14 +230,10 @@ export async function computeIvRvSnapshot(symbol: string): Promise<IvRvSnapshot>
   const sz = spreadZScore(spreadNow, pastSpreads);
   const verdict: IvRvSnapshot["verdict"] = Number.isFinite(spreadNow) ? spreadVerdict(sz.z) : "insufficient";
   let notes: string;
-  if (ivAtm.iv30 == null) notes = "no 30-day ATM implied vol from the Schwab chain: nothing to grade";
-  else if (!har) notes = `HAR forecast unavailable: need >= 250 daily returns in daily_bars (have ${Math.max(0, closesNow.length - 1)})`;
-  else if (sz.z == null) notes = `IV30 - HAR forecast = ${(spreadNow * 100).toFixed(1)} vol pts; z-score needs ${SPREAD_MIN_HISTORY} past snapshots (have ${sz.historyN})`;
-  else notes = verdict === "rich"
-    ? `IV30 sits ${sz.z.toFixed(1)} sd above its usual premium to forecast vol: options rich vs their own history`
-    : verdict === "cheap"
-      ? `IV30 sits ${Math.abs(sz.z).toFixed(1)} sd below its usual premium to forecast vol: options cheap vs their own history`
-      : `IV30 premium to forecast vol within ${SPREAD_Z_CUT} sd of its history: fair`;
+  if (ivAtm.iv30 == null) notes = `Not read: ${ivAtm.tenors.find((t) => t.target === 30)?.why ?? "no 30-day implied volatility"}.`;
+  else if (!har) notes = `Not read: the forecast needs 250 daily returns, and ${Math.max(0, closesNow.length - 1)} are stored.`;
+  else if (sz.z == null) notes = `The 30-day implied volatility is ${(spreadNow * 100).toFixed(1)} points from the forecast. No comparison with its own history yet: ${sz.historyN} of ${SPREAD_MIN_HISTORY} saved days.`;
+  else notes = `The gap between implied volatility and the forecast is ${Math.abs(sz.z).toFixed(1)} standard deviations ${sz.z >= 0 ? "above" : "below"} its own average (n=${sz.historyN} saved days).`;
   const snap: IvRvSnapshot = {
     symbol: sym,
     asOf,
@@ -300,20 +250,13 @@ export async function computeIvRvSnapshot(symbol: string): Promise<IvRvSnapshot>
     },
     spread: { ...sz, minHistory: SPREAD_MIN_HISTORY, zCut: SPREAD_Z_CUT },
     notes,
-    rvCones: [],
+    // From the stored closes, not from the days somebody opened this panel: the range used to be made of saved readings.
+    rvCones: [5, 10, 20, 30, 60].map((w) => rvCone(dated.slice(-(CONE_LOOKBACK + 61)).map((r) => r.close), w)),
+    tenors: ivAtm.tenors,
     spot: ivAtm.spotUsed,
     source: ivAtm.spotUsed != null ? "schwab" : "no-data",
   };
 
-  // Persist before computing cones so today's row contributes to future percentile context.
   persist(sym, snap);
-
-  const cones = [5, 10, 20, 30, 60].map(w => {
-    const cur = (rv as any)[`rv${w}`] as number | null;
-    const pct = rvConePercentiles(sym, w);
-    return { window: w, current: cur, p10: pct.p10, p50: pct.p50, p90: pct.p90 };
-  });
-  snap.rvCones = cones;
-
   return snap;
 }

@@ -2,6 +2,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import CardDetails from "@/components/CardDetails";
+import { fullDate } from "@shared/fullDate";
 
 interface FredObservation {
   seriesId: string;
@@ -23,6 +25,8 @@ interface CotSnapshotRow {
   oi: number | null;
   nonCommercialPctile: number | null;
   weekChangeNonComm: number | null;
+  weeks?: number;
+  ageDays?: number | null;
   bias: "spec-extreme-long" | "spec-extreme-short" | "neutral" | "tilting-long" | "tilting-short";
 }
 
@@ -31,6 +35,9 @@ const fmtNum = (n: number | null | undefined, dp = 2) =>
 const fmtSigned = (n: number | null | undefined, dp = 2) =>
   n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(dp)}`;
 
+/** Where the large traders' net position sits among the stored weekly reports. It says nothing about price. */
+const PLACE_WORDS: Record<string, string> = { "spec-extreme-long": "top tenth", "spec-extreme-short": "bottom tenth", "tilting-long": "upper 30%", "tilting-short": "lower 30%", neutral: "middle" };
+const day = (s: string | null | undefined) => (s ? fullDate(String(s).slice(0, 10)) : "no date");
 const biasColor = (b: string) => {
   if (b === "spec-extreme-long") return "bg-rose-500/15 text-rose-500 border-rose-500/30";
   if (b === "spec-extreme-short") return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
@@ -64,14 +71,14 @@ export default function MacroFlowPanel() {
       {/* FRED */}
       <div className="rounded border border-border p-3">
         <div className="flex items-center justify-between mb-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">macro (FRED)</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Official macro series (FRED)</div>
           <Button size="sm" variant="outline" data-testid="button-fred-refresh" onClick={() => refreshFred.mutate()} disabled={refreshFred.isPending}>
             refresh
           </Button>
         </div>
         {fredQ.isLoading && <div className="text-xs text-muted-foreground">loading macro series…</div>}
         {fredQ.data && fredQ.data.series.length === 0 && (
-          <div className="text-xs text-muted-foreground">no FRED data yet — hit refresh</div>
+          <div className="text-xs text-muted-foreground">Not read yet. Refresh asks FRED again.</div>
         )}
         {fredQ.data && fredQ.data.series.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
@@ -79,12 +86,12 @@ export default function MacroFlowPanel() {
               <div key={s.seriesId} className="rounded border border-border/60 bg-muted/20 p-2" data-testid={`tile-fred-${s.seriesId}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-mono">{s.seriesId}</span>
-                  <span className="text-[11px] text-muted-foreground">{s.latestDate ?? "—"}</span>
+                  <span className="text-[11px] text-muted-foreground">{day(s.latestDate)}</span>
                 </div>
                 <div className="text-[11px] text-muted-foreground leading-tight mb-1">{s.label}</div>
                 <div className="text-sm font-semibold tabular-nums">{fmtNum(s.latest, 2)}</div>
                 <div className="flex gap-2 text-[11px] mt-1">
-                  <span className={(s.change ?? 0) >= 0 ? "text-emerald-500" : "text-rose-500"}>
+                  <span className={s.change == null ? "text-muted-foreground" : s.change >= 0 ? "text-emerald-500" : "text-rose-500"}>
                     Δ {fmtSigned(s.change, 3)}
                   </span>
                   <span className={s.weekChange == null ? "text-muted-foreground" : s.weekChange >= 0 ? "text-emerald-500" : "text-rose-500"} title="Change from the latest observation 7 to 13 calendar days before the newest one; a dash when the series has none (monthly series)">
@@ -100,14 +107,14 @@ export default function MacroFlowPanel() {
       {/* COT */}
       <div className="rounded border border-border p-3">
         <div className="flex items-center justify-between mb-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">commitments of traders (CFTC)</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Weekly futures positions (CFTC)</div>
           <Button size="sm" variant="outline" data-testid="button-cot-refresh" onClick={() => refreshCot.mutate()} disabled={refreshCot.isPending}>
             refresh
           </Button>
         </div>
         {cotQ.isLoading && <div className="text-xs text-muted-foreground">loading COT…</div>}
         {cotQ.data && cotQ.data.markets.length === 0 && (
-          <div className="text-xs text-muted-foreground">no COT data yet — hit refresh</div>
+          <div className="text-xs text-muted-foreground">Not read yet. Refresh asks the CFTC again.</div>
         )}
         {cotQ.data && cotQ.data.markets.length > 0 && (
           <div className="hscroll-contain">
@@ -115,20 +122,20 @@ export default function MacroFlowPanel() {
               <thead className="text-muted-foreground">
                 <tr className="border-b border-border">
                   <th className="text-left py-1 pr-2">market</th>
-                  <th className="text-left py-1 pr-2">report</th>
-                  <th className="text-right py-1 pr-2">non-comm net</th>
-                  <th className="text-right py-1 pr-2">comm net</th>
-                  <th className="text-right py-1 pr-2">OI</th>
-                  <th className="text-right py-1 pr-2">pctile (3y)</th>
-                  <th className="text-right py-1 pr-2">1w Δ</th>
-                  <th className="text-left py-1 pl-2">bias</th>
+                  <th className="text-left py-1 pr-2">as of</th>
+                  <th className="text-right py-1 pr-2">large traders, net</th>
+                  <th className="text-right py-1 pr-2">hedgers, net</th>
+                  <th className="text-right py-1 pr-2">open interest</th>
+                  <th className="text-right py-1 pr-2">percentile (weeks)</th>
+                  <th className="text-right py-1 pr-2">1-week change</th>
+                  <th className="text-left py-1 pl-2">place in range</th>
                 </tr>
               </thead>
               <tbody>
                 {cotQ.data.markets.map(r => (
                   <tr key={r.market} className="border-b border-border/40" data-testid={`row-cot-${r.market}`}>
                     <td className="py-1 pr-2 font-mono font-semibold">{r.market}</td>
-                    <td className="py-1 pr-2 text-muted-foreground font-mono">{r.reportDate}</td>
+                    <td className="py-1 pr-2 whitespace-nowrap text-muted-foreground">{day(r.reportDate)}{r.ageDays != null && r.ageDays > 13 ? <span className="text-amber-500"> ({r.ageDays} days old)</span> : null}</td>
                     <td className={`py-1 pr-2 text-right font-mono ${r.nonCommercialNet == null ? "text-muted-foreground" : r.nonCommercialNet >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
                       {r.nonCommercialNet == null ? "—" : r.nonCommercialNet.toLocaleString()}
                     </td>
@@ -136,13 +143,13 @@ export default function MacroFlowPanel() {
                       {r.commercialNet == null ? "—" : r.commercialNet.toLocaleString()}
                     </td>
                     <td className="py-1 pr-2 text-right font-mono text-muted-foreground">{r.oi == null ? "—" : r.oi.toLocaleString()}</td>
-                    <td className="py-1 pr-2 text-right font-mono">{r.nonCommercialPctile == null ? "—" : `${r.nonCommercialPctile.toFixed(0)}%`}</td>
-                    <td className={`py-1 pr-2 text-right font-mono ${(r.weekChangeNonComm ?? 0) >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
+                    <td className="py-1 pr-2 text-right font-mono">{r.nonCommercialPctile == null ? "—" : `${r.nonCommercialPctile.toFixed(0)}% (n=${r.weeks ?? "unknown"})`}</td>
+                    <td className={`py-1 pr-2 text-right font-mono ${r.weekChangeNonComm == null ? "text-muted-foreground" : r.weekChangeNonComm >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
                       {r.weekChangeNonComm == null ? "—" : r.weekChangeNonComm.toLocaleString()}
                     </td>
                     <td className="py-1 pl-2">
                       <Badge variant="outline" className={`text-[11px] py-0 px-1 h-4 ${biasColor(r.bias)}`}>
-                        {r.bias.replace(/-/g, " ")}
+                        {r.nonCommercialPctile == null ? "not read" : PLACE_WORDS[r.bias] ?? r.bias}
                       </Badge>
                     </td>
                   </tr>
@@ -153,9 +160,12 @@ export default function MacroFlowPanel() {
         )}
       </div>
 
-      <p className="text-[11px] text-muted-foreground leading-snug">
-        FRED = official macro plumbing (rates, fed balance sheet, credit spreads, inflation). COT non-commercial pctile flags positioning extremes — &gt;90% = crowded long, &lt;10% = crowded short. extremes mean-revert at turning points.
-      </p>
+      <CardDetails id="edge-macro" lines={[
+        "FRED is the St. Louis Fed's library of official series: rates, the Fed's balance sheet, credit spreads, inflation. Daily at best, some monthly; each tile carries its own date.",
+        "The CFTC counts futures positions each Tuesday and publishes them on Friday. Large traders are its non-commercial group, hedgers its commercial group.",
+        "The percentile ranks this week's net position among the stored weekly reports; n is how many there are, and under 30 none is given. The tenth and the 30% lines are hand-set.",
+        "Whether a crowded position is followed by a turn has not been measured here.",
+      ]} />
     </div>
   );
 }

@@ -6988,7 +6988,7 @@ async function w7Open(vp, url, setup = null) {
 const w7Notes = [];
 // A strike row's height (Heatseeker.tsx HEAT_ROW_PX: a 24 px cell, 2 px either side, a 1 px rule), one whose level name is
 // on its own line under the strike (narrow cards), and the most one more row of controls above the grid takes.
-const W7_ROW = 29, W7_ROW_NAMED = 58, W7_GRID_HEAD = 56;
+const W7_ROW = 29, W7_ROW_NAMED = 58, W7_GRID_HEAD = 40;
 const w7RowsAreNew = (hRows, bRows) => hRows.length > 0 && bRows.length > 0 && Math.min(...hRows.map((r) => r.h)) < Math.min(...bRows.map((r) => r.h)) - 0.5;
 // A card this tab gained (master list H4, the level odds): while the base build does not draw it, it takes exactly its own
 // height and one stack gap, and every section after it is held as if it were not there. Drawn by both: compared like any.
@@ -7021,7 +7021,7 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
       // by nothing else. Once both builds have the short rows this branch is never entered and the strict one below holds.
       for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
       const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
-      const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 53.25 px at 390, 0.5 at 1024, -0.25 at 1920
+      const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 0 to 0.5 px at 1024 and 1920
       // No strike the base build shows may be missing here (more are fine: a strike a level is named on is always kept).
       // In the session the sample's price moves between the two reads and with it the ends of the strike window, so up to
       // three may leave past either end; one missing between the strikes still shown fails, whatever the hour.

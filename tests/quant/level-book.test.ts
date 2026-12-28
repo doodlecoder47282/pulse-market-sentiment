@@ -296,6 +296,7 @@ const KEYED: Record<string, Record<string, number>> = {
   "client/src/components/heatseeker/heatData.tsx": { "pin": 3, "flip": 1 },
   "client/src/components/models/PivotProjection.tsx": { "magnet": 7 },
   "client/src/lib/surfaceDraw.ts": { "flip": 1 },
+  "shared/alphaMarket.ts": { "flip": 1, "pin": 1 },
   "shared/cryptoSteps.ts": { "floor": 1 },
   "shared/gamePlan.ts": { "turning point": 5, "ceiling": 3, "floor": 3 },
   "shared/horizonBoard.ts": { "ceiling": 3, "floor": 3 },
@@ -324,7 +325,6 @@ const KEYED: Record<string, Record<string, number>> = {
   "shared/snipr.ts": { "ceiling": 6, "turning point": 4, "floor": 3, "pin": 2 },
   "shared/weekBoard.ts": { "ceiling": 5, "floor": 5 },
   "shared/workspacePanels.ts": { "ceiling": 1, "floor": 1, "pin": 1 },
-  "server/alphaFusion.ts": { "pin": 2 },
   "server/convexityFit.ts": { "wall": 1 },
   "server/deskBoard.ts": { "pin": 2, "flip": 1 },
   "server/discord.ts": { "wall": 1 },
@@ -543,7 +543,7 @@ test("R-W15: the 0DTE plan board is one ladder from the book, each level under i
   // Its own registered Workspace panel, with a decided picture source, on the Confluence board.
   assert.match(read("client/src/workspace/registry.tsx"), /"levels-near-price": panel\(\(\) => import\("@\/components\/levels\/LevelsNearPrice"\)\),/);
   const panels = read("shared/workspacePanels.ts");
-  assert.match(panels, /P\("levels-near-price", "0DTE plan board", "market", false, \[4, 7\], \[12, 13\], 20, 90, \[\], "Models",/);
+  assert.match(panels, /P\("levels-near-price", "0DTE plan board", "market", false, \[4, 7\], \[12, 13\], 13, 90, \[\], "Models",/);
   assert.match(panels, /key: "confluence"[\s\S]{0,1200}\{ key: "levels-near-price", desktop: \[0, 39, 12, 13\], tablet: \[0, 49, 6, 14\], phone: 6 \},/);
   assert.match(read("shared/cardImage.ts"), /"game-plan", "levels-near-price",/);
   assert.doesNotMatch(read("client/src/workspace/panels/GamePlanPanel.tsx"), /LevelsNearPrice/, "the plan panel is as it was");

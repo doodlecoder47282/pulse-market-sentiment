@@ -961,11 +961,11 @@ function GridBody({ m }: { m: HeatMap }) {
                   ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
                   : "border-border text-muted-foreground hover:bg-muted/40"
               }`}
-              title={hideZeroVol ? "Showing only strikes with session volume" : "Showing all strikes"}
+              title={hideZeroVol ? `Showing only strikes with session volume${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ""}` : "Showing all strikes"}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${hideZeroVol ? "bg-emerald-400" : "bg-muted-foreground/50"}`} />
               {hideZeroVol
-                ? `traded only${hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ""}`
+                ? <>traded only{hiddenCount > 0 && <span className="bc-heat-count">{` · ${hiddenCount} hidden`}</span>}</>
                 : "all strikes"}
             </button>
             <div className="flex items-center gap-1.5" data-bc-image-controls="">

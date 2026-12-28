@@ -11,7 +11,7 @@ import DefineLevel from "@/components/DefineLevel";
 import LevelSetChip from "./LevelSetChip";
 import { useLevelBook } from "./useLevelBook";
 import { levelSetChip, vixFace, NEAR_LEFT_OUT, NEAR_PRICE_PCT, NEAR_TITLE, type LevelBookSet } from "@shared/levelBook";
-import { apartWords, planBoard, planHow, pointsText, type Rung } from "@shared/planBoard";
+import { apartWords, planBoard, planHow, planReadTime, pointsText, type Rung } from "@shared/planBoard";
 import { fullDate } from "@shared/fullDate";
 import { LEVEL_SETS, type LevelSetId } from "@shared/levelPlainName";
 
@@ -25,7 +25,9 @@ function SetChip({ s }: { s: LevelBookSet }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5">
       <Mark set={s.set} />
-      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} />
+      {/* On a phone the chip is the set's name (its tap has the time): the read time is said once, on the line above. */}
+      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} className="max-sm:hidden" />
+      <LevelSetChip set={s.set} takenAtMs={s.takenAtMs} state={s.state} reason={s.reason} expiry={s.expiry} nameOnly className="sm:hidden" testId="level-set-chip-phone" />
     </span>
   );
 }
@@ -33,7 +35,7 @@ function SetChip({ s }: { s: LevelBookSet }) {
 function RungRow({ r, widest }: { r: Rung; widest: number }) {
   const up = r.side === "above";
   return (
-    <li className="relative flex items-baseline gap-3 px-3 py-1.5" data-testid="plan-rung" data-side={r.side} data-level-value={r.value}>
+    <li className="relative flex items-baseline gap-2 px-3 py-1 sm:gap-3 sm:py-1.5" data-testid="plan-rung" data-side={r.side} data-level-value={r.value}>
       {/* The distance to scale: the furthest level's bar is the full width. */}
       <span aria-hidden="true" className={`absolute inset-y-0.5 left-0 rounded-r-md ${up ? "bg-emerald-400/[0.09]" : "bg-rose-400/[0.09]"}`} style={{ width: `${Math.max(1, (Math.abs(r.points) / widest) * 100)}%` }} />
       <span className="relative w-[78px] shrink-0 font-mono text-[15px] font-semibold tabular-nums text-foreground">{px(r.value)}</span>
@@ -41,7 +43,7 @@ function RungRow({ r, widest }: { r: Rung; widest: number }) {
         {r.levels.map((l) => (
           <span key={`${l.set}-${l.name}`} className="flex items-center gap-2 text-[13px] leading-5 text-foreground/90" title={l.basis} data-level-name={l.name} data-level-set={l.set}>
             <Mark set={l.set} />
-            <span className="min-w-0"><DefineLevel label={l.name.replace(/ \d+$/, "")} value={px(r.value)} dense>{l.name}</DefineLevel>{l.range && <span className="ml-2 tabular-nums text-muted-foreground">{l.range}</span>}</span>
+            <span className="min-w-0"><DefineLevel label={l.name.replace(/ \d+$/, "")} value={px(r.value)} dense>{l.name}</DefineLevel>{l.range && <span className="ml-2 whitespace-nowrap tabular-nums text-muted-foreground" title={l.range}>{l.range.split(", ")[0]}<span className="max-sm:hidden">, {l.range.split(", ")[1]}</span></span>}</span>
           </span>
         ))}
       </span>
@@ -71,10 +73,10 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
   const read = p ? [...p.above.map((r) => `${r.levels.map((l) => l.name).join(" and ")} ${px(r.value)}`), p.price != null ? `price ${px(p.price)}` : "price not read", ...p.below.map((r) => `${r.levels.map((l) => l.name).join(" and ")} ${px(r.value)}`)].join(", ") : "";
   return (
     <Card data-card="levels-near-price" data-testid="levels-near-price" data-state={q.isLoading ? "loading" : book ? "ok" : "not_read"} >
-      <CardContent className="space-y-3 p-3 sm:p-4">
+      <CardContent className="space-y-2 p-3 sm:space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {/* The panel's own header carries the title; on the face, whose levels these are and the sets on the ladder. */}
-          <span className="text-[13px] text-muted-foreground" data-testid="levels-near-sub" aria-label={NEAR_TITLE}>{symbol === "$SPX" ? "S&P 500" : symbol} · read-only</span>
+          <span className="text-[13px] text-muted-foreground" data-testid="levels-near-sub" aria-label={NEAR_TITLE}>{symbol === "$SPX" ? "S&P 500" : symbol} · read-only{p && <span className="sm:hidden" data-testid="plan-read-time">{` · ${planReadTime(p)}`}</span>}</span>
           {p?.lanes.map((s) => <SetChip key={s.set} s={s} />)}
         </div>
         {!book || !p ? (
@@ -96,7 +98,7 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
                   </>
                 )}
               </div>
-              <div className="min-w-0 space-y-3">
+              <div className="flex min-w-0 flex-col gap-2 sm:gap-3">
                 {/* The nearest line each side, large, where there is room beside the ladder. */}
                 {p.price != null && (
                   <div className="hidden grid-cols-2 gap-3 lg:grid" data-word-budget="data" data-testid="plan-nearest">
@@ -112,22 +114,22 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
                   </div>
                 )}
                 {p.apart.map((s) => (
-                  <section key={s.set} className={`${GLASS} p-3`} data-testid={`plan-apart-${s.set}`} data-state={s.state}>
+                  <section key={s.set} className={`${GLASS} px-3 py-2 sm:py-3`} data-testid={`plan-apart-${s.set}`} data-state={s.state}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><SetChip s={s} /><span className="text-[13px] text-muted-foreground">{apartWords(s)}</span></div>
                     {/* The chip says "not read"; the reason is its tap and a line in the Details. */}
                     {s.levels.length > 0 && (
-                      <ul className="mt-1.5 divide-y divide-white/[0.05]" data-word-budget="data">
+                      <ul className="mt-1.5 max-sm:flex max-sm:flex-wrap max-sm:gap-x-4 sm:divide-y sm:divide-white/[0.05]" data-word-budget="data">
                         {s.levels.map((l) => (
                           <li key={l.name} className="flex items-baseline gap-3 py-1" title={l.basis} data-level-name={l.name} data-level-set={s.set} data-level-value={l.value}>
-                            <span className="w-[78px] shrink-0 font-mono text-[15px] font-semibold tabular-nums text-foreground">{px(l.value)}</span>
-                            <span className="min-w-0 text-[13px] text-foreground/90">{l.name}</span>
+                            <span className="shrink-0 font-mono text-[15px] font-semibold tabular-nums text-foreground sm:w-[78px]">{px(l.value)}</span>
+                            <span className="min-w-0 text-[13px] text-foreground/90 max-sm:sr-only">{l.name}</span>
                           </li>
                         ))}
                       </ul>
                     )}
                   </section>
                 ))}
-                <p className={`${GLASS} px-3 py-2.5 text-[13px] leading-snug tabular-nums text-foreground/90`} data-testid="levels-near-vix" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</p>
+                <p className={`${GLASS} px-3 py-2 text-[13px] sm:py-2.5 leading-snug tabular-nums text-foreground/90`} data-testid="levels-near-vix" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</p>
               </div>
             </div>
             <CardDetails id="levels-near-price" lines={details} ai={{ title: NEAR_TITLE, order: 2, read }} />

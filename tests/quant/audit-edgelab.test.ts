@@ -32,16 +32,15 @@ test("playbook levels: a target on the wrong side of the entry is dropped and R:
 });
 
 test("wiring: anomaly value never undefined, drift gate first and in fractions, cost once, side honoured, gamma ratio nullable and names say what the gamma is, pivots by side of spot", () => {
-  const an = read("server/anomalyDetector.ts");
-  assert.match(an, /const raw = n === "spy_ret_5d_z" \? spy5dRet\(rows, 0\) :/);
-  assert.match(an, /value: typeof raw === "number" && Number\.isFinite\(raw\) \? raw : null/);
+  const an = read("server/anomalyMath.ts");
+  assert.match(an, /return raw\.every\(fin\) \? \[/, "a day with a blank reading is never scored");
   assert.match(an, /if \(prior\.length < 30\) \{ status = "n\/a";/, "the sample gate comes before any verdict");
   assert.doesNotMatch(an, /model degrading, retrain or distrust|degrade signal confidence/);
   const ap = read("client/src/components/edgelab/AnomalyPanel.tsx");
   assert.match(ap, /f\.value == null \? "—"/);
   assert.match(ap, /\(d\.recent30\.meanAbsPctReturn \* 100\)\.toFixed\(0\)/, "fractions are shown as percent");
   assert.doesNotMatch(ap, /MAE \$\{/);
-  const bt = read("server/signalBacktest.ts");
+  const bt = read("server/signalRules.ts");
   assert.match(bt, /const DEFAULT_COST_BPS = 6;/);
   assert.match(bt, /const netBps = grossBps - costBps; \/\/ costBps is the round trip/);
   assert.doesNotMatch(bt, /costBps \* 2/);

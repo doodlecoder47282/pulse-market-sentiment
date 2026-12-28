@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { BAND_GAP_PCT, bandRangeText, groupBands } from "../../shared/bandGroups";
 import { overviewBars, overviewPriceY, overviewScrollTo, overviewWindow } from "../../shared/heatOverview";
 import { ODDS_MIN_N, oddsLevelName, oddsBucket, oddsDetails, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "../../shared/levelOdds";
-import { planBoard, planFaceText, planHow, pointsText } from "../../shared/planBoard";
+import { planBoard, planFaceText, planHow, planReadTime, pointsText } from "../../shared/planBoard";
 import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines";
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
 import { wienerScorecard } from "../../shared/odteWiener";
@@ -137,6 +137,9 @@ test("R-W15: one ladder, bands in one rung, another ticker's prices apart, and n
   assert.deepEqual(p.apart.map((s) => [s.symbol, s.levels.map((l) => l.value)]), [["SPY", [700.5, 697]]], "SPY prices as they are: nothing converted to the index");
   assert.ok(![...p.above, ...p.below].some((r) => r.levels.some((l) => l.set === "offExchange")));
   assert.deepEqual([pointsText(28.44), pointsText(-3.2), pointsText(0.04)], ["+28.4", "−3.2", "at price"]);
+  assert.equal(planReadTime(p), "oldest read 11:03 AM ET, Dec 28, 2026");
+  assert.equal(planReadTime({ lanes: p.lanes.slice(0, 2) }), "read 11:03 AM ET, Dec 28, 2026");
+  assert.equal(planReadTime({ lanes: [] }), "not read");
   assert.match(planHow(p).join(" "), /nothing is averaged, moved or converted/);
   assert.equal(planBoard(composeLevelBook(inputs({ week: { data: { expiry: null, ceiling: 7400, floor: 6900, turningPoint: null, spot: 7000, readAtMs: T }, reason: null } }))).far, 1);
 });
@@ -192,7 +195,7 @@ test("Part W7 holds the changed map: exact row heights, one new card, and everyt
   const box = (shows: number, holds = 4000) => ({ shows, holds });
   const base = lay(H), run = (h: any, r: any[], hb = box(590)) => w7.cmp(h, base, r, rows(100, 37), box(590), hb).diffs as string[];
   assert.deepEqual(run(lay({ ...H, odds: 430 }), rows(100, 29, 51)), [], "short rows, a named row, the odds card in its place");
-  assert.deepEqual(run(lay({ ...H, grid: H.grid + 52, odds: 430 }), rows(100, 29)), [], "one more row of controls");
+  assert.deepEqual(run(lay({ ...H, grid: H.grid + 34, odds: 430 }), rows(100, 29)), [], "one more row of controls");
   assert.deepEqual(run(lay({ ...H, grid: H.grid - 200, odds: 430 }), rows(100, 29), box(390, 390)), [], "few strikes: the card follows its box");
   const drop = (...gone: number[]) => run(lay({ ...H, odds: 430 }), rows(100, 29).filter((_, i) => !gone.includes(i)));
   assert.ok(drop(50).some((x) => /^grid: 1 strike row\(s\) lost: s50/.test(x)), "a strike missing between the ones shown fails");

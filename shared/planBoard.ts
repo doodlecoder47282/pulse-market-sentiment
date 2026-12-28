@@ -11,6 +11,9 @@
 //   - A set in another ticker's prices (the S&P 500's off-exchange sample is SPY's) never goes on the ladder: it is
 //     listed apart, in its own prices.
 import { bandRangeText, groupBands } from "./bandGroups";
+import { etTimeLabel } from "./etTime";
+import { etDate } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
 import { NEAR_PRICE_PCT, NEAR_SETS, NEAR_TITLE, levelSetChip, vixFace, type BookLevel, type LevelBook, type LevelBookSet } from "./levelBook";
 import type { LevelSetId } from "./levelPlainName";
 
@@ -68,6 +71,14 @@ export function pointsText(points: number): string {
 
 /** Whose prices a set apart is in, for its face: "SPY prices". */
 export const apartWords = (s: Pick<LevelBookSet, "symbol">): string => `${s.symbol.replace(/^\$/, "")} prices`;
+
+/** When the ladder's sets were read, once, for a face with no room to say it beside each: the oldest of them. */
+export function planReadTime(p: Pick<PlanBoard, "lanes">): string {
+  const at = p.lanes.filter((s) => s.state !== "not_read" && s.takenAtMs != null).map((s) => s.takenAtMs!);
+  if (!at.length) return "not read";
+  const text = (ms: number) => `${etTimeLabel(ms)}, ${fullDate(etDate(ms))}`, first = text(Math.min(...at));
+  return `${text(Math.max(...at)) === first ? "read" : "oldest read"} ${first}`;
+}
 
 /** Every word on the board's face outside its number rows, for the 40-word budget (tested over every state). */
 export function planFaceText(b: LevelBook): string {

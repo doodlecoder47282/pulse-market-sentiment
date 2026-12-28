@@ -231,7 +231,7 @@ export const PANELS: readonly PanelMeta[] = [
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 18], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
   // The level book's list (R-W15): it reads no chain of its own, only the reads the other tabs' routes already make.
-  P("levels-near-price", "0DTE plan board", "market", false, [4, 7], [12, 13], 20, 90, [], "Models", "S&P 500 levels, bands, off-exchange and VIX on one ladder"),
+  P("levels-near-price", "0DTE plan board", "market", false, [4, 7], [12, 13], 13, 90, [], "Models", "S&P 500 levels, bands, off-exchange and VIX on one ladder"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
   P("flow-alerts", "Flow alerts", "board", true, [7, 5], [7, 9], 10, 65, [], "Signals", "alerts from the chain reads"),
