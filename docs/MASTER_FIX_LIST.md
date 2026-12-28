@@ -8,18 +8,25 @@ One list of everything asked for: the master list of November and December 2026 
 
 | Set | Total | Done | Partly | Not started | Your decision | Dropped |
 |---|---|---|---|---|---|---|
-| Master list | 145 | 121 | 8 | 12 | 4 | 0 |
-| December 20 review | 82 | 53 | 14 | 5 | 8 | 2 |
-| Together, repeats counted once | 220 | 168 | 21 | 17 | 12 | 2 |
+| Master list | 145 | 123 | 6 | 12 | 4 | 0 |
+| December 20 review | 82 | 54 | 13 | 5 | 8 | 2 |
+| Together, repeats counted once | 220 | 170 | 19 | 17 | 12 | 2 |
 
-Of the 50 not finished: **29 need live data, 19 need you, 2 can be built now.**
+Of the 48 not finished: **29 need live data, 19 need you, 0 can be built now.**
 
 ## 1. Can be built now
 
-| Row | Tab | What | Left |
-|---|---|---|---|
-| X7 | Shared | Record beside every read that uses option levels | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Built on feat/last-records-2, not seen live: the levels by horizon and dark pool levels on Chart (SPY) and the 13-week path. |
-| C7 | Chart | Each level type shows its own record | The Chart banner, both gamma maps, the pivot card, Signals, Outlook, Models and Heatseeker keep a record. Built on feat/last-records-2, not seen live: the levels by horizon and dark pool levels on Chart (SPY) and the 13-week path. |
+Nothing from the two lists. Small things the reviews found, none of them wrong numbers on screen:
+
+- **Models on a phone:** if a refresh fails while older figures are held, the closed fold says "Not read" though its cards still show numbers. A last-session board under a live model is said only on the cards inside.
+- **Models, more of the look:** trim the three boxes above the level card so more of the chart is on the first screen.
+- **Chart tab, "SVG" engine (not the default):** it still writes level names on the plot.
+- **Phone board, Greek map:** the header's "stale" can also mean the price stopped while the chain is fine; the new warning chip does not cover that.
+- **768 px board:** a chart with a two-line key scrolls 12 px to the end of Details.
+- **Regime, washout record:** a split on a day the fund also moves more than 2%, or a 5-for-1, drops the older rows instead of rescaling them. The line should say "look like they were stored before a split".
+- **Signals, last hour:** the Today card has 61 words against 60.
+- **Hand-set rules, stated as such:** the market-state label on every tab and the Trade Desk regime score have not been tested on markets with no regime.
+- **Unused file:** `DailyPlaybookChart.tsx` is on no tab; only tests read it.
 
 ## 2. Needs live data
 
@@ -44,7 +51,7 @@ These are looks, measurements and comparisons. Nothing here is a missing build.
 | K2 | Crypto | Test the entry bar against the log | The readout exists (shared/cryptoCandidates.ts); the answer needs the stored log on Railway. |
 | K4 | Crypto | Narrow the intake; reason for each cut | Reasons and counts done. The intake is not narrowed: the record on file does not support a tighter rule yet (docs/CRYPTO_DESK.md section 11). |
 | K8 | Crypto | Full live read of the tab | Not done. |
-| R-X2 | Across every tab | Independent check of every calculation | Written result and fixes on main (docs/CALC_CHECK_2026-12-22.md). Left: its seven live comparisons; the rotation panel's statistics were never checked. |
+| R-X2 | Across every tab | Independent check of every calculation | Written result and fixes on main (docs/CALC_CHECK_2026-12-22.md), the rotation panel now included. Left: seven comparisons on live data. |
 | R-S10 | Signals (review) | Whale record of 27%: report by gate | Needs the stored positions. |
 | R-C4 | Chart (review) | How often each lean has shown | The count of saved lean calls is built. Its numbers need the live database. |
 | R-C15 | Chart (review) | Contract chart: is it exact | Expiry chips, day volume and "estimate" are done. Exactness against Schwab's own contract chart was never compared; the old list rounded this up. |
@@ -133,13 +140,13 @@ Each has a working default, so nothing waits on it.
 
 ## 4. Finished
 
-**Shared (16):** X1 One source for price, levels and expected move; X2 Hold levels still without new option data; X3 One market-state label everywhere; X4 Strip in plain words; X5 One set of level names everywhere; X6 Times the normal way in Eastern time; X8 Remove hand-set scores or show their inputs; X10 Less page furniture above every tab; X11 Desktop layout from 1,024 px and readable text; X13 Seasonality dates from one calculation; X14 Nothing asks the user to type for a read; X15 Gamma on open interest alone, every tab; X17 Weekly Schwab reconnect survives a reload; X18 No fixed 10 to 1 SPX and SPY conversion; X19 CI whale check does not fail by date; X20 CI ceiling for controls under 24 px lowered.
+**Shared (17):** X1 One source for price, levels and expected move; X2 Hold levels still without new option data; X3 One market-state label everywhere; X4 Strip in plain words; X5 One set of level names everywhere; X6 Times the normal way in Eastern time; X7 Record beside every read that uses option levels; X8 Remove hand-set scores or show their inputs; X10 Less page furniture above every tab; X11 Desktop layout from 1,024 px and readable text; X13 Seasonality dates from one calculation; X14 Nothing asks the user to type for a read; X15 Gamma on open interest alone, every tab; X17 Weekly Schwab reconnect survives a reload; X18 No fixed 10 to 1 SPX and SPY conversion; X19 CI whale check does not fail by date; X20 CI ceiling for controls under 24 px lowered.
 
 **Signals (14):** S1 The strip and one regime label; S2 Record for option levels beside the top read; S3 Hold levels still; S4 Remove "Why levels differ" and the path card; S5 Plain line when the ceiling is below the turning point; S6 One "worth a look" list in plain words; S7 Whale list: fix the rule or remove it; S8 Group flow alerts; S9 "No baseline" said once; S10 Call and put flow chart redrawn; S11 Chain table at a readable size; S13 Stock search below the reads; S14 Plain words for old tracked positions; S16 Same-day contracts unusual only for a burst.
 
 **Outlook (5):** O1 Signals names on Outlook; O2 Lead with the read and the if-then path; O3 Levels from the shared source, each with its set; O5 What each coming expiry removes; O6 Record beside the read.
 
-**Chart (8):** C1 The chart first; C2 Pivot labels in plain words; C3 Levels from the shared source, shared names; C4 Chart's chip says "last session" correctly; C5 Old outlook playbook and score removed; C6 "Feed offline" says what is missing; C9 Pivot codes in whole words; C10 Index symbols and the "major" mark.
+**Chart (9):** C1 The chart first; C2 Pivot labels in plain words; C3 Levels from the shared source, shared names; C4 Chart's chip says "last session" correctly; C5 Old outlook playbook and score removed; C6 "Feed offline" says what is missing; C7 Each level type shows its own record; C9 Pivot codes in whole words; C10 Index symbols and the "major" mark.
 
 **Models (14):** M1 Models levels from the shared source; M3 Plain words for levels and side panel; M4 Times the normal way; M5 Path percentages say where they come from; M6 Oversold read moves to the stretch read; M7 Label fixes of November 25, 2026; M8 Record for ranges and paths; M10 Every chart line explained; M11 Tags clear of paths and axis; M12 No "Connect Schwab" above a built model; M13 Source line says next session after the close; M14 Client guide sent; M15 Pivot summary without codes; M16 Header chips without shorthand.
 
@@ -157,7 +164,7 @@ Each has a working default, so nothing waits on it.
 
 **Visual design pass (section 8) (27):** V1 Outlook map: at most five labels; V2 Outlook level names in a list; V3 AI Outlook: verdict, three levels, one bar; V4 Record for the verdict; V5 Trade Desk: one line a ticker; V6 Signals: four closed sections; V7 Models: one read, one chart; V8 Heatseeker: strike map first; V9 ML lab: fill it or say so; V10 Regime: one sentence and four dials; V11 Edge Lab: one tool at a time; V12 News grouped, three a topic; V13 Crypto watch list as rows; V14 One shared header strip and card style; V15 Per-ticker heat map; V16 Off-exchange price levels; V17 Chart main view and outlook card layout; V18 One ticker's unusual options as rows; V19 Second calculation of the 0DTE levels; V20 Levels in a trader's sheet; V21 VIX line, calendar, time decay, close read; V23 Morning levels that stay put; V24 Releases and earnings with times; V25 Make gamma map and flow findable; V26 Trim Signals; V27 Grade pasted plans beside ours; V28 Our own importance for Nasdaq releases.
 
-**Across every tab (2):** R-X1 One level, one name, one number, or its basis; R-X3 Record lines behind Details on every tab.
+**Across every tab (3):** R-X1 One level, one name, one number, or its basis; R-X3 Record lines behind Details on every tab; R-X4 Weekly graded record of every tab.
 
 **Signals (review) (8):** R-S1 Say what the magnet is; R-S2 Magnet 7,000 against 6,975; R-S4 Ticker lookup leaves Signals; R-S5 Explain "unscored", "burn", "W / L"; R-S6 Long-dated flow followed for months; R-S7 Flow alerts with a tighter gate; R-S8 Is the magnet the same calculation; R-S9 Lookup that did not respond.
 
