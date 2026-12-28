@@ -235,10 +235,9 @@ export default function RegimePredictPanel() {
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-2">
             <Activity className="h-4 w-4 text-amber-400" />
-            <span className="text-sm font-semibold text-amber-200">Regime now</span>
+            {/* One line, as tall as before: the market state itself is in the strip above the tab, and in Copy for AI. */}
+            <span className="text-sm font-semibold text-amber-200">Dealer hedging score: warming up</span>
           </div>
-          <p className="mb-1 text-sm"><MarketStateLabel place="desk" /></p>
-          <p className="text-sm text-muted-foreground">Dealer hedging score: warming up.</p>
           <p className="text-sm text-amber-100/90 leading-relaxed">
             {data.headline}
           </p>

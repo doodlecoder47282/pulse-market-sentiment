@@ -104,6 +104,7 @@ const REGIME_AI_EXPECTED = [
   { id: "regime-read", title: "This week's read", why: "not drawn on this screen (the rotation read has not loaded, or the panel is hidden in Customize)" },
   { id: "regime-canary", title: "Canary (cross-asset)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-thermal", title: "Thermal dealer exposure map", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "regime-map-words", title: "What the hedging map's codes mean", why: "not drawn on this screen (not loaded yet, or the map is hidden in Customize)" },
   { id: "order-flow", title: "Signed tick volume (order flow)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-sections", title: "Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes", why: "closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)" },
 ];

@@ -188,3 +188,13 @@ test("batch 2: every laggard's score has a tap, all the regimes' scores are list
   assert.match(stripRead("pinning", i).rule, /leaning against moves \(more than 15% net\), the usual VIX curve/);
   assert.match(stripRead("gamma_squeeze", i).rule, /leaning strongly against moves \(more than 25% net\), SPX/);
 });
+
+test("batch 2: the map's words are copied for AI under a title the tab expects, and the warming card keeps one title line", () => {
+  const m = src("client/src/components/regime/HedgingMap.tsx"), d = src("client/src/pages/dashboard.tsx"), scan = src("tests/ux/phone-layout-scan.mjs"), r = src("client/src/components/RegimePredictPanel.tsx");
+  assert.match(m, /ai=\{\{ title: "What the hedging map's codes mean"/);
+  for (const [id, title] of [["regime-map-words", "What the hedging map's codes mean"], ["regime-washout", "Market state and washout check"]]) {
+    assert.ok(d.includes(`{ id: "${id}", title: "${title}"`), `${id} is named when it is not drawn`); assert.ok(scan.includes(`"${id}": /^## ${title}$/m`), `${id} is looked for in the copied text`);
+  }
+  const w = r.slice(r.indexOf('data-testid="card-regime-predict-warming"'), r.indexOf("samples build as the regime sampler runs"));
+  assert.match(w, />Dealer hedging score: warming up<\/span>/); assert.doesNotMatch(w, /MarketStateLabel place|<p className="text-sm text-muted-foreground">/);
+});

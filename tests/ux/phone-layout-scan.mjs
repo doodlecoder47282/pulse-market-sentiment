@@ -2162,8 +2162,8 @@ async function regimeCards(vp, server, tag, fixture = null, openAll = false) {
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, small: m.small, copy, allOpen };
 }
 // The title each card is copied under (RegimePanel.tsx, CanaryStrip.tsx, ThermalHeatmap.tsx, OfiHistogram.tsx,
-// TabHeadline.tsx): a card on screen must be in the copied text.
-const REGIME_TITLES = { "regime-headline": /^## Tab headline$/m, "regime-read": /^## This week's read$/m, "regime-canary": /^## Canary \(cross-asset\)$/m, "regime-thermal": /^## Thermal dealer exposure map$/m, "order-flow": /^## Signed tick volume \(order flow\)$/m };
+// TabHeadline.tsx, WashoutCard.tsx, HedgingMap.tsx): a card on screen must be in the copied text.
+const REGIME_TITLES = { "regime-washout": /^## Market state and washout check$/m, "regime-map-words": /^## What the hedging map's codes mean$/m, "regime-headline": /^## Tab headline$/m, "regime-read": /^## This week's read$/m, "regime-canary": /^## Canary \(cross-asset\)$/m, "regime-thermal": /^## Thermal dealer exposure map$/m, "order-flow": /^## Signed tick volume \(order flow\)$/m };
 const regimeTitle = (id) => REGIME_TITLES[id] ?? (id.startsWith("regime-axis-") ? /^## Axis: /m : null);
 const REGIME_BANNED = /\b(buy|sell|take|will)\b/i;
 const regimeRows = {};
@@ -7203,6 +7203,20 @@ if (PARTS.has("W8")) {
   try { state = w8Regime ? JSON.parse(w8Regime).status ?? null : null; } catch { w8Regime = null; }
   console.log(`customize tradedesk regime read: ${w8Regime ? `the head server's reply (status ${state}) is served to both builds` : "not read from the head server; each build shows its own"}`);
 }
+// The playbook, squeeze, gamma map, price charts and 0DTE map print figures worked out from the sample's option prices,
+// and those prices can differ between the two builds (the sample uses the terminal's own rate and dividend yield,
+// shared/pricingInputs.ts). A line that wraps on one build's figure and not on the other's is not a layout change. So the
+// head server's reply to each of these reads, taken once per address, is served to both builds: the same figures and the
+// same server sentences on both, and what is left to compare is how each build draws them.
+const W8_SHARED = new Set(["/api/trade-desk", "/api/odte/map", "/api/odte/map/ledger"]);
+const w8Replies = new Map();
+function w8Reply(pathAndQuery) {
+  if (!w8Replies.has(pathAndQuery)) w8Replies.set(pathAndQuery, fetch(`${base}${pathAndQuery}`).then((r) => (r.ok ? r.text() : null)).catch(() => null).then((t) => {
+    console.log(`customize tradedesk shared read ${pathAndQuery}: ${t ? "the head server's reply is served to both builds" : "not read from the head server; each build shows its own"}`);
+    return t;
+  }));
+  return w8Replies.get(pathAndQuery);
+}
 // Runs in the page: each part's box in page coordinates, to the hundredth of a px; and how far the first card sits
 // under the top of the tab's own block (its parent: the desk's root on the base build, the stack on head).
 function w8Measure(anchors) {
@@ -7223,6 +7237,10 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
   if (open) await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W8_SECTIONS);
   if (w8Regime) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/regime/predict", (r) => r.fulfill({ status: 200, contentType: "application/json", body: w8Regime }));
+  await guardRoute(ctx, (u) => W8_SHARED.has(new URL(u).pathname), async (r) => {
+    const u = new URL(r.request().url()), body = await w8Reply(u.pathname + u.search);
+    if (body == null) await r.continue(); else await r.fulfill({ status: 200, contentType: "application/json", body });
+  });
   if (setup) await setup(ctx);
   const p = await ctx.newPage();
   p.setDefaultTimeout(45000);
@@ -7250,21 +7268,11 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   }
   return { ctx, p };
 }
-// The parts whose height differs from the base build by design on the branch that reworded them (owner review, December
-// 20, 2026). The list is here, in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever.
-// TO BE EMPTIED in the first pull request after #388 merges (the base build then draws the same cards).
-//   close      "Into the close" says what a magnet is (R-S1): one more line. Its height also turns on the clock (a quiet
-//              line before the card's hour, a card with a band in the last hour, a short card after the close), so it is
-//              held under a stated cap per width in place of the base build's height. Measured: 325.95 px at 390, 266.08
-//              at 1024 and 269.58 at 1920 after the close with the read line still drawn (run 50920545473); the live card
-//              with its band 332 px at 390 (Part C2's 3:25 PM picture). Caps: 360 px under 768 px, 320 px from there.
-//   protocols  each rule's "Record:" line moved into the rule's opened body (R-X3): it may only be SHORTER than the base.
-//   rules      the section that holds the protocols card: it moves with it, so it too may only be shorter.
-const W8_REWORDED = {
-  close: { why: "r-s1", cap: (width) => (width < 768 ? 360 : 320) },
-  protocols: { why: "r-x3", shorter: true, inside: "rules" },
-  rules: { why: "r-x3", shorter: true },
-};
+// The parts whose height differs from the base build by design on the branch that reworded them. The list is here, in the
+// scan, and nowhere in the product; a part not named here is held to 0.5 px. Empty: every part is held. A branch that
+// rewords a card names it here with a stated bound, and the next pull request after it merges empties the list again
+// (#388's close, protocols and rules went that way: the base build draws those cards now).
+const W8_REWORDED = {};
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
 // but for the parts in W8_REWORDED, whose heights are bounded as said there; the span must then move by exactly the sum

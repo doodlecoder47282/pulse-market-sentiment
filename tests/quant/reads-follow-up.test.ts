@@ -108,3 +108,11 @@ test("the three cards draw the chip and carry the reason in Details, and the sca
   assert.deepEqual(bare, []);
   for (const p of ["/api/chain-audit", "/api/desk/board", "/api/vol-calendar", "/api/insiders"]) assert.ok(scan.includes(`guardRoute(ctx, (u) => u.pathname === "${p}"`), p);
 });
+
+test("a build that throws at once is not filed as running for good: the next request builds again", async () => {
+  const get = heldBuild<string, number>({ holdMs: 1000, deadlineMs: 1000 });
+  let calls = 0;
+  await assert.rejects(get("k", () => { calls++; throw new Error("at once"); }), /at once/);
+  assert.equal(await get("k", async () => { calls++; return 7; }), 7);
+  assert.equal(calls, 2);
+});

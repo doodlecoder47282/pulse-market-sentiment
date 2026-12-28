@@ -30,7 +30,9 @@ export function heldBuild<K, V>({ holdMs, deadlineMs, keep = () => true, clock =
     const p = (async () => {
       try {
         // Held only from here, after the race: a result that comes after the deadline never reaches the map.
-        const value = await Promise.race([build(), deadline]);
+        // The build starts at once; inside a promise, so that one which throws straight away is a rejection like any
+        // other. Thrown here, it would clear `busy` before the line below files it, and be "running" for good.
+        const value = await Promise.race([new Promise<V>((done) => done(build())), deadline]);
         if (keep(value)) held.set(key, { at: clock(), value });
         return value;
       } finally {
