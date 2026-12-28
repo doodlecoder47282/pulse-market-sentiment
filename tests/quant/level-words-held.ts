@@ -119,7 +119,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "shared/gamePlanFixture.ts": [STORED, 1, "90bcdd74"],
   "shared/gamePlanRules.ts": [CALMING, 3, "a2490f69"],
   "shared/headlineLines.ts": [CALMING, 2, "cc4c9e4c"],
-  "shared/horizonBoard.ts": [CALMING, 16, "1e6f439a"],
+  "shared/horizonBoard.ts": [CALMING, 16, "ce49051b"],
   "shared/intoClose.ts": [CALMING, 1, "044fe21f"],
   "shared/levelActionRules.ts": [CALMING, 22, "62ba05ee"],
   "shared/levelAlertWords.ts": [CALMING, 6, "3302b3db"],
@@ -161,7 +161,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "shared/signalHeadline.ts": [CALMING, 10, "ae7beed7"],
   "shared/snipr.ts": [CALMING, 19, "ef5222ee"],
   "shared/todayPlan.ts": [CALMING, 2, "abb2e270"],
-  "shared/weekBoard.ts": [CALMING, 13, "9543d0d3"],
+  "shared/weekBoard.ts": [CALMING, 13, "34f4a1b3"],
   "shared/whaleWords.ts": [OTHER, 2],
   "shared/workspacePanels.ts": [CALMING, 5, "6e9786aa"],
 };

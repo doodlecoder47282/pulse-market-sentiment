@@ -15,7 +15,7 @@ import { fixtureInputs } from "../../shared/gamePlanFixture";
 import { composeOdteMap, renderOdteMapText, type ForwardLike } from "../../shared/odteMap";
 import {
   ACTION_FACE_WORDS, ACTION_LABEL, ACTION_NOTE, ACTION_RECORD_GATE, actionDetail, actionFaceText, actionRecordText, buildLevelActions, gradeAction,
-  LEVEL_ACTION_RULES_VERSION, ownCountLevels, type LevelActions, type LevelActionsReply,
+  LEVEL_ACTION_RULES_VERSION, WEEK_SIDE_RULE, ownCountLevels, type LevelActions, type LevelActionsReply,
 } from "../../shared/levelActionRules";
 import { actionCounts, gradeDueActions, levelActionsAllowed, levelActionsFor, levelActionTick, saveDueActions, sqliteActionStore, type LevelActionDeps } from "../../server/levelActions";
 import { levelsFromWords, type GradeDeps } from "../../server/gamePlan";
@@ -50,7 +50,8 @@ const planOf = (view: GamePlanInputs["view"], edit: (i: GamePlanInputs) => void 
 const today = (over: Partial<ForwardLike> = {}, plan = planOf("daily")) => buildLevelActions({ symbol: "$SPX", view: "daily", plan, map: mapOf(over), nowMs: NOW })!;
 /** The Week at 7,066 with the turning point 7,023, the ceiling 7,195 and the floor given. */
 const weekPlan = (sign: 1 | -1 | null, floor = 7045, edit: (i: GamePlanInputs) => void = () => {}) => planOf("weekly", (i) => {
-  i.heat.sign = sign; i.model!.levels.find((l) => l.kind === "putWall")!.price = floor; edit(i);
+  // The side is the Signals map's (rules version 3); Heatseeker's own count says the opposite here, so a label that read it would show.
+  i.heat.sign = sign === 1 ? -1 : 1; i.model!.side = { sign, expiry: i.heat.expiry!, readAtMs: NOW - 60_000 }; i.model!.levels.find((l) => l.kind === "putWall")!.price = floor; edit(i);
 });
 const week = (plan: GamePlan) => buildLevelActions({ symbol: "$SPX", view: "weekly", plan, nowMs: NOW })!;
 const by = (a: LevelActions, role: string) => a.rows.find((r) => r.role === role);
@@ -395,6 +396,27 @@ test("a label read with the price at its level is saved and never counted", asyn
   const c = actionCounts(store.rows()).get("weekly:buy:floor")!;
   assert.deepEqual([c.saved, c.settled, c.notCounted], [1, 0, 1]);
   assert.match(actionRecordText(c, "weekly"), /No record yet \(1 week not counted\)/);
+});
+
+test("rules version 3: a Week label's side is the Signals map's, says so, and is never counted with version 2's", async () => {
+  assert.equal(LEVEL_ACTION_RULES_VERSION, "3 (2026-12-28)");
+  // A side that is Heatseeker's own count gets no label at all, whichever way it points.
+  for (const sign of [1, -1] as const) {
+    const a = week(planOf("weekly", (i) => { i.heat.sign = sign; }));
+    assert.deepEqual([a.rows.length, a.reason], [0, "dealer sign is not from the Signals map"]);
+  }
+  for (const r of week(weekPlan(1)).rows) assert.ok(actionDetail(r, "weekly").includes(WEEK_SIDE_RULE));
+  assert.match(WEEK_SIDE_RULE, /comes from the Signals map.*Rules version 3 \(December 28, 2026\).*Heatseeker's own count.*counted apart/);
+  for (const r of today().rows) assert.ok(!actionDetail(r, "daily").includes(WEEK_SIDE_RULE), "Today's side was always the 0DTE map's");
+  // The same label in two weeks, one saved under each version, both reached: each version counts its own week only.
+  const store = await memory(), a = week(weekPlan(1));
+  const save = (version: string, mon: string, fri: string) => store.save({ ...a, version, windowKey: `weekly:${mon}` }, { startIso: mon, endIso: fri }, at(mon, 8));
+  assert.ok(save("2 (2026-12-27)", "2026-12-07", "2026-12-11"));
+  assert.ok(save(LEVEL_ACTION_RULES_VERSION, "2026-12-14", "2026-12-18"));
+  for (const x of store.rows()) store.grade(x, { reached: true, held: x.rulesVersion.startsWith("2") }, NOW);
+  const one = (v?: string) => { const c = actionCounts(store.rows(), v).get("weekly:buy:floor")!; return [c.saved, c.reached, c.held]; };
+  assert.deepEqual(one(), [1, 1, 0]);
+  assert.deepEqual(one("2 (2026-12-27)"), [1, 1, 1]);
 });
 
 // ── The layout scan's examples ──────────────────────────────────────────────

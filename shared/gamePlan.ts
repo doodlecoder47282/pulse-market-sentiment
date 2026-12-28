@@ -448,6 +448,10 @@ export function readWhen(ms: number | null, nowMs: number, verb = "read"): strin
 
 const STATE_CHIP: Record<GamePlanState, string | null> = { ok: null, partial: "partial", last_session: "last session", closed: "closed", stale: "stale", not_read: "not read" };
 
+/** A board row's side: the plan's, when the plan read it from the Signals map of that expiry, with that map's time; else Heatseeker's. */
+export function rowSide(p: Pick<GamePlan, "dealer">, iso: string, heatSign: 1 | -1 | null): { sign: 1 | -1 | null; signMap?: { atMs: number | null } } {
+  return p.dealer.from === "map" && p.dealer.expiry === iso ? { sign: p.dealer.sign, signMap: { atMs: p.dealer.atMs } } : { sign: heatSign };
+}
 /** The Game plan's own dealer line: the one expiry it counts, by name, so it is not read as the view's every expiry. */
 export function planDealerLine(d: GamePlan["dealer"]): string {
   if (d.sign == null || !d.expiry) return dealerFace(d.sign);

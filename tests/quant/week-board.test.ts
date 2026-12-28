@@ -683,10 +683,17 @@ test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesd
   assert.ok(faceStrings(f.days.cards[3]).some((t) => /^Upside/.test(t)));
 });
 
-test("the board's row for the expiry the plan reads from the Signals map says the same side (one set, one side)", () => {
-  const i = inputs(), iso = i.expiries[4].iso;
+test("the board's row for the expiry the plan reads from the Signals map says the same side, and Details names that map and its time", () => {
+  const i = inputs(), iso = i.expiries[4].iso, atMs = etWallToEpochMs("2026-12-14", 10 * 60 + 11);
   assert.equal(i.expiries[4].heat.sign, -1);
-  const row = (from?: "map") => buildWeekBoard({ ...i, plan: { ...i.plan, dealer: { sign: 1, atMs: i.nowMs, expiry: iso, why: null, ...(from ? { from } : {}) } } }).expiries.rows.find((r) => r.iso === iso)!.sign;
-  assert.equal(row("map"), 1);
-  assert.equal(row(), -1, "Heatseeker's own read stands when the plan's is Heatseeker's too");
+  const board = (from?: "map") => buildWeekBoard({ ...i, plan: { ...i.plan, dealer: { sign: 1, atMs, expiry: iso, why: null, ...(from ? { from } : {}) } } });
+  const sign = (b: ReturnType<typeof board>) => b.expiries.rows.find((r) => r.iso === iso)!.sign;
+  const lines = (b: ReturnType<typeof board>) => weekDetails(b)["models-week-expiries"];
+  assert.equal(sign(board("map")), 1);
+  assert.equal(sign(board()), -1, "Heatseeker's own read stands when the plan's is Heatseeker's too");
+  const named = lines(board("map")).filter((l) => /\(the Signals map of this expiry, /.test(l));
+  assert.equal(named.length, 1, "only the row whose side is the map's");
+  assert.match(named[0], /^Fri Dec 18, 2026: .*10:27 AM ET.*; long gamma: moves tend to slow \(the Signals map of this expiry, [^)]*10:11 AM ET[^)]*\)\.$/);
+  assert.ok(!lines(board()).some((l) => /the Signals map of this expiry/.test(l)));
+  assert.ok(lines(board("map")).some((l) => /are Heatseeker's, for that one expiry, except where a row says its sign is the Signals map's/.test(l)));
 });

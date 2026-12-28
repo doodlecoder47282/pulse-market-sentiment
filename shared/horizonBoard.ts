@@ -21,7 +21,7 @@
 // Every word on a face, in Details, in Copy for AI and on the image comes from here (tests/quant/horizon-board.test.ts).
 
 import { BANNED_WORDS_RE } from "./gamePlanRules";
-import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, rowSide, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
 import { eventLine, eventShort, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
@@ -170,7 +170,7 @@ export interface HorizonBoardInputs {
 
 export interface TrendRow { tf: string; state: "above" | "below" | "at" | "up" | "down" | "mixed" | "not_read"; line: number | null; lineName: string; why: string | null }
 export interface LevelRow { name: string; price: number; kind: "ceiling" | "hold" | "floor" | "ladder" | "pivot"; side: "above" | "below"; odds: number | null }
-export interface ExpiryRow { iso: string; tag: BoardExpiryIn["tag"]; status: "ahead" | "expired"; callWall: number | null; putWall: number | null; maxPain: number | null; sign: 1 | -1 | null; wallsWhy: string | null; maxPainWhy: string | null; readAtMs: number | null }
+export interface ExpiryRow { iso: string; tag: BoardExpiryIn["tag"]; status: "ahead" | "expired"; callWall: number | null; putWall: number | null; maxPain: number | null; sign: 1 | -1 | null; wallsWhy: string | null; maxPainWhy: string | null; readAtMs: number | null; /** Set when the side is the Signals map's, with that map's read time; readAtMs is Heatseeker's. */ signMap?: { atMs: number | null } }
 export interface EventRow { iso: string; time: string; title: string; estimated: boolean }
 export interface PeriodCard {
   /** 0DTE: the path's instant; Month and 3 Months: the step's last session. */
@@ -300,7 +300,7 @@ export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
   const exRows: ExpiryRow[] = i.expiries.slice().sort((a, b) => (a.iso < b.iso ? -1 : 1)).map((e) => {
     if (closedAt(e.iso)) return { iso: e.iso, tag: e.tag, status: "expired", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "this expiry has settled", maxPainWhy: "this expiry has settled", readAtMs: null };
     const ok = e.heat.state === "ok";
-    return { iso: e.iso, tag: e.tag, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: p.dealer.from === "map" && p.dealer.expiry === e.iso ? p.dealer.sign : ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
+    return { iso: e.iso, tag: e.tag, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, ...rowSide(p, e.iso, ok ? e.heat.sign : null), maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
   });
 
   // Events.
@@ -606,8 +606,8 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
   ];
   const expiries = [
     head, ...dead,
-    `${EXPIRY_NAMES.above}, ${EXPIRY_WORDS.below} and the dealer gamma sign are Heatseeker's, for that one expiry; the ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. ${EXPIRY_NAMES.pain} is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ${planWallNames(b.plan).up.toLowerCase()} and ${planWallNames(b.plan).down.toLowerCase()} are the view's levels, a third measure.`,
-    ...b.expiries.rows.map((r) => `${tagDay(r.iso)}${r.tag === "monthly" ? " (monthly expiry)" : r.tag === "quarterly" ? " (quarterly expiry)" : ""}: ${r.status === "expired" ? "settled" : `${EXPIRY_WORDS.below} ${r.putWall != null ? px(r.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${readWhenYear(r.readAtMs, b.nowMs)})`}; ${EXPIRY_WORDS.pain} ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}`}.`),
+    `${EXPIRY_NAMES.above}, ${EXPIRY_WORDS.below} and the dealer gamma sign are Heatseeker's, for that one expiry, except where a row says its sign is the Signals map's; the ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. ${EXPIRY_NAMES.pain} is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ${planWallNames(b.plan).up.toLowerCase()} and ${planWallNames(b.plan).down.toLowerCase()} are the view's levels, a third measure.`,
+    ...b.expiries.rows.map((r) => `${tagDay(r.iso)}${r.tag === "monthly" ? " (monthly expiry)" : r.tag === "quarterly" ? " (quarterly expiry)" : ""}: ${r.status === "expired" ? "settled" : `${EXPIRY_WORDS.below} ${r.putWall != null ? px(r.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${readWhenYear(r.readAtMs, b.nowMs)})`}; ${EXPIRY_WORDS.pain} ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}${r.signMap ? ` (the Signals map of this expiry, ${readWhenYear(r.signMap.atMs, b.nowMs)})` : ""}`}.`),
     h === "monthly" ? "Listed: the last expiry of each week to the month's end; M marks the monthly (third Friday) expiry." : h === "quarterly" ? "Listed: each monthly (third Friday) expiry to the end of the 3 months." : "",
     "Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.",
   ];

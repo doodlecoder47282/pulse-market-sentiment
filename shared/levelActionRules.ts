@@ -13,7 +13,8 @@
 // Which levels get one:
 //   - Today: the 0DTE map's own zones (shared/odteMap.ts) and its turning point.
 //   - Week: the Game plan's floor, ceiling and hold line, S&P 500 only, where they come from the Signals map (the
-//     calming kind). A level on "the model's own count" gets none.
+//     calming kind), and the hedging side from the same map (version 3; Heatseeker's before). A level on "the model's own
+//     count" gets none, and neither does a week whose hedging side is not the Signals map's.
 //   - Month, 3 Months and every other symbol: none.
 // Pure, no I/O.
 
@@ -24,7 +25,9 @@ import { TOUCH_AWAY_PTS } from "./gamePlanRules";
 import type { MapZone, OdteMap } from "./odteMap";
 import { etDate } from "./exchangeCalendar";
 
-export const LEVEL_ACTION_RULES_VERSION = "2 (2026-12-27)";
+export const LEVEL_ACTION_RULES_VERSION = "3 (2026-12-28)";
+/** What version 3 changed, said in each Week label's detail. Labels saved under version 2 are never counted with these. */
+export const WEEK_SIDE_RULE = "Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are counted apart, never together with these.";
 /** A zone's premise fails this share past its far edge (the 0DTE map's own fallback for its lower zone). Hand-set: 21 points at 7,000. */
 export const FAIL_SHARE = 0.003;
 /** The price is "at the turning point" within this many points of it (the level record's yardstick). */
@@ -159,8 +162,10 @@ function week(p: GamePlan, base: LevelActions, own: ReadonlySet<string>): LevelA
   const spot = p.spot;
   if (!fin(spot) || !(spot > 0)) return none("price not read");
   const sign = p.dealer.sign;
-  if (sign == null) return none("dealer sign not read");
   if (p.dealer.expiry && (p.dealer.expiry < p.window.startIso || p.dealer.expiry > p.window.endIso)) return none("dealer sign is for another week's expiry");
+  // Version 3: one source for the side, so one count never mixes the Signals map's with Heatseeker's.
+  if (sign != null && p.dealer.from !== "map") return none("dealer sign is not from the Signals map");
+  if (sign == null) return none("dealer sign not read");
   if (!p.hold || p.hold.kind !== "turning point" || !fin(p.hold.price) || own.has("turning point")) return none("turning point not read");
   const turn = p.hold.price;
   const floor = p.floor && !own.has("floor") ? p.floor.price : null;
@@ -293,5 +298,5 @@ export function actionDetail(a: LevelAction, view: ActionView): string[] {
   const counted = a.grade
     ? `Counted from settled ${bars} bars: reached at ${px(a.grade.near)}; held when no close from then on is ${a.grade.from === "above" ? "under" : "over"} ${px(a.grade.beyond)}.`
     : "Not counted from this read: the price is at or past the level.";
-  return [a.rule, lim, counted].filter((x): x is string => !!x);
+  return [a.rule, lim, counted, view === "weekly" ? WEEK_SIDE_RULE : null].filter((x): x is string => !!x);
 }
