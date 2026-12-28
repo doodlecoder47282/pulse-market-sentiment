@@ -24,7 +24,7 @@ import { prevTradingDay } from "../shared/exchangeCalendar";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
 import { axisCall, axisWord, namedAxes, readingDirection, rotationHeadline, rotationStage, STAGE_WORD, NO_ROTATION, type RotationStage } from "../shared/rotation";
-import { afterSplitStep, commonSessions, equalWeightIndex, refreshedRows } from "../shared/sessionAlign";
+import { oneSplitScale, commonSessions, equalWeightIndex, refreshedRows } from "../shared/sessionAlign";
 import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
@@ -254,8 +254,10 @@ export async function buildWashoutRead(nowMs = Date.now()): Promise<WashoutRead 
   const storage = await store();
   const symbols = ["SPY", ...SECTOR_FUNDS];
   const refresh = await refreshSettledDailyBars(symbols, fetchSymbol2Y, storage, nowMs);
-  const bars = Object.fromEntries(symbols.map((s) => [s, afterSplitStep(storage.getDailyBars(s, 5200))]));
-  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), asOf: nowMs };
+  // Rows older than the last refresh keep their old prices: put on one scale where a split explains the step, and said in Details.
+  const scaled = symbols.map((s) => [s, oneSplitScale(storage.getDailyBars(s, 5200))] as const);
+  const bars = Object.fromEntries(scaled.map(([s, x]) => [s, x.rows]));
+  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), scaled: scaled.flatMap(([s, x]) => x.notes.map((n) => `${s}: ${n}`)), asOf: nowMs };
 }
 
 // ----- Ratio + stats -----
@@ -794,7 +796,8 @@ export async function rotationFrom(rowsBySymbol: Map<string, DailyRow[]>, window
   const { fresh: freshThemes, durable: durableThemes } = buildThemes(allReadings);
   return {
     ...buildNarrative(axes, allReadings.length), axes, freshThemes, durableThemes, tests: allReadings.length,
-    through: readings.reduce<string | null>((m, r) => (m == null || r.through > m ? r.through : m), null),
+    // The newest over every window and pair; a pair that stops earlier carries its own date.
+    through: allReadings.reduce<string | null>((m, r) => (m == null || r.through > m ? r.through : m), null),
   };
 }
 

@@ -290,7 +290,7 @@ export function computeComposite(
         vix < 14 ? "Complacent — cheap hedges, low realized vol expected"
         : vix < 20 ? "Calm — normal range, positioning friendly"
         : vix < 28 ? "Elevated — hedging demand, wider daily ranges"
-        : "Stress — risk-off regime, expect large intraday swings",
+        : "High: VIX 28 or more, larger daily ranges priced",
     });
   }
 

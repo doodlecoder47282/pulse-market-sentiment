@@ -1,5 +1,5 @@
+import { DAY_PATTERN_WORDS } from "@shared/rotation";
 import { useQuery } from "@tanstack/react-query";
-import { Badge } from "@/components/ui/badge";
 import CardDetails from "@/components/CardDetails";
 import { closesThroughLine, shortDate } from "@shared/barDates";
 
@@ -40,18 +40,7 @@ const cellColor = (n: number | null | undefined) => {
   return "text-muted-foreground";
 };
 
-/** The rule's label in plain words: what one day's closes did, not a regime. A "not read" label passes through. */
-const PATTERN_WORDS: Record<string, string> = {
-  "clean risk-on": "Stocks and credit up together", "suspicious rally": "Stocks up without credit", "risk-off": "Stocks and credit down, bonds up",
-  "stagflation-flavor": "Stocks and bonds both down", "mixed regime": "No pattern fits",
-};
 const CORR_WORDS: Record<string, string> = { tight: "strong", loose: "some", broken: "weak or changed", "n/a": "not read" };
-const riskColor = (r: string) => {
-  if (r === "on") return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
-  if (r === "off") return "bg-rose-500/15 text-rose-500 border-rose-500/30";
-  return "bg-amber-500/15 text-amber-500 border-amber-500/30";
-};
-
 const regimeColor = (r: string) => {
   if (r === "tight") return "text-emerald-500";
   if (r === "loose") return "text-amber-500";
@@ -79,13 +68,8 @@ export default function CrossAssetPanel() {
           <div className="rounded border border-border p-3">
             <div className="flex items-center justify-between mb-2">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">One day's pattern</div>
-              <div className="flex gap-1">
-                <Badge variant="outline" className={`text-xs ${riskColor(d.regimeVerdict.risk)}`} data-testid="badge-regime-risk">
-                  {d.regimeVerdict.risk === "on" ? "toward risk" : d.regimeVerdict.risk === "off" ? "away from risk" : "neither"}
-                </Badge>
-              </div>
             </div>
-            <div className="text-sm font-semibold mb-1" data-testid="text-regime-label">{PATTERN_WORDS[d.regimeVerdict.label] ?? d.regimeVerdict.label}</div>
+            <div className="text-sm font-semibold mb-1" data-testid="text-regime-label">{DAY_PATTERN_WORDS[d.regimeVerdict.label] ?? d.regimeVerdict.label}</div>
             <ul className="text-xs text-muted-foreground space-y-0.5 leading-snug">
               {d.regimeVerdict.notes.map((n, i) => <li key={i}>· {n}</li>)}
             </ul>

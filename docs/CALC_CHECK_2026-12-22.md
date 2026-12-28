@@ -134,3 +134,20 @@ How large a move it needs: in made-up markets where small companies gained an ex
 Also fixed: both sides of a pair use the sessions they share; closes older than the last two-year refresh are left out, so a split cannot mix two price scales; a fund with no bars is "not read", never 0%; the high is the highest close; returns leave out dividends, and the page says so.
 
 Not proven: nothing here was read on live Schwab data; the 52-week window holds one or two separate years, so its test is weak; whether a named rotation is followed by anything has not been measured. "Fresh" and "lasting" are two test families, so a list entry can appear a little more often than 5% (some name in 7 of 150 made-up markets).
+
+### Other places that named a regime or rotation by their own lines (December 28, 2026)
+
+| Place | What it did | Now |
+|---|---|---|
+| Sector map's first tile (`ConstellationPulse.tsx`) | named Risk-On, Risk-Off, Rotation or Defensive Tilt from one week (about half the time on noise) | two averages against SPY, titled one week; no name |
+| Edge Lab brief, cross-asset (`edgeLabBrief.ts`) | called one day's closes "clean risk-on" or "risk-off", said the regime "persists", and counted it as a lean | says what the closes did; shown, not counted |
+| Edge Lab brief, macro (`edgeLabBrief.ts`) | VIX over 22 or under 14 counted as risk-off or risk-on | the levels only; not counted |
+| VIX gauge (`composite.ts`) | "risk-off regime" at 28 | "High: VIX 28 or more"; the score is unchanged |
+| Alpha brief's top headline (`alphaEngine.ts`) | tagged "risk-on" or "risk-off" | "bullish" or "bearish", the rule's own tag |
+| Edge Lab's one-day cross-asset card (`CrossAssetPanel.tsx`) | plain words, with a "toward risk" or "away from risk" badge | the plain words; no badge |
+| Trade Desk environment (`tradeEnvironment.ts`) | "all flashing risk-off" at two stressed markets | "two or more of the six outside markets are under stress" |
+| Regime headline text (`headline.ts`) | "leadership rotation, risk-on vs risk-off" | each sector's price return against SPY |
+
+Left as they are: the market-state label (`shared/marketState.ts`), whose lines are hand-set and say so; the Trade Desk's regime score (`regimePredictor.ts`), hand-set; the early-warning card, whose lines come from its own history; dealer-gamma labels, which are the sign of a modelled figure. None of these has been tested against made-up markets.
+
+The washout record rescales closes stored before a usual split (2, 3 or 4 for 1, 3 for 2, and the reverse, within 2%) and dates it in Details; a step that matches none drops the older rows.

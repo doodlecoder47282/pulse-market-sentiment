@@ -6,8 +6,9 @@ import { readFileSync } from "node:fs";
 import { AXIS_PAIRS, REGIME_UNIVERSE, buildNarrative, rotationFrom } from "../../server/regime.ts";
 import { REGIME_BOOTSTRAP_REPS, benjaminiHochberg, horizonZSeries, neweyWestLRV, neweyWestLag, regimeReplicate, terminalRun } from "../../server/macroStats.ts";
 import { SECTORS, pairCorrelation, returnsAgainst, sectorWebFrom } from "../../server/sector-web.ts";
-import { averageCorrelation, axisCall, namedAxes, pctOrNotRead, readingDirection, rotationChipText, rotationHeadline, rotationStage, sigmaText } from "../../shared/rotation.ts";
-import { afterSplitStep, commonSessions, equalWeightIndex, refreshedRows } from "../../shared/sessionAlign.ts";
+import { averageCorrelation, axisCall, namedAxes, pctOrNotRead, readingDirection, rotationChipText, weekAgainstSpy, DAY_PATTERN_WORDS, rotationHeadline, rotationStage, sigmaText } from "../../shared/rotation.ts";
+import { commonSessions, equalWeightIndex, oneSplitScale, refreshedRows } from "../../shared/sessionAlign.ts";
+import { readWashout, washoutFace } from "../../shared/washout.ts";
 import { synthesizeVerdict } from "../../server/edgeBriefing.ts";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar.ts";
 import { fullDate } from "../../shared/fullDate.ts";
@@ -101,15 +102,35 @@ test("a missing bar on one side: both returns are over the same sessions", async
   const [, q, d] = /^QQQ \+?(-?[\d.]+)% vs DIA \+?(-?[\d.]+)%/.exec(r.evidence)!;
   assert.deepEqual([q, d], [pct(closes[0]), pct(closes[1])]);
   assert.equal(r.through, DAYS[DAYS.length - 1]);
+  // A fund that stops a session early: its pair keeps its own date under the page's newer one, and the card prints it.
+  m.set("LQD", m.get("LQD")!.slice(0, -1));
+  const s = await rotationFrom(m, "w4"), last = s.axes[0].readings.map((x) => x.through);
+  assert.equal(s.through, DAYS[DAYS.length - 1]); assert.deepEqual(last, [DAYS[DAYS.length - 1], DAYS[DAYS.length - 2]]);
+  assert.match(src("client/src/components/RegimePanel.tsx"), /r\.through < newest \? fullDate\(r\.through\) : null/); assert.match(src("client/src/components/RegimePanel.tsx"), / to \{olderThrough\(r, through\)\}/);
 });
 
 test("stored rows older than the last refresh are left out, so a split cannot mix two price scales", () => {
   const rows = [...["2024-11-01", "2024-12-20"].map((date) => ({ date, close: 400 })), { date: "2025-01-02", close: 200 }, { date: "2026-12-24", close: 210 }];
   assert.deepEqual(refreshedRows(rows).map((r) => r.date), ["2025-01-02", "2026-12-24"]);
   assert.deepEqual(refreshedRows([]), []);
-  assert.deepEqual(afterSplitStep(rows).map((r) => r.date), ["2025-01-02", "2026-12-24"], "the washout record keeps older rows, but only after a split step");
-  assert.equal(afterSplitStep([{ date: "a", close: 100 }, { date: "b", close: 88 }]).length, 2, "a hard fall is not a split");
-  assert.match(src("server/regime.ts"), /refreshedRows\(storage\.getDailyBars\(sym, 520\)\)/); assert.match(src("server/regime.ts"), /afterSplitStep\(storage\.getDailyBars\(s, 5200\)\)/);
+  assert.match(src("server/regime.ts"), /refreshedRows\(storage\.getDailyBars\(sym, 520\)\)/); assert.match(src("server/regime.ts"), /oneSplitScale\(storage\.getDailyBars\(s, 5200\)\)/);
+});
+
+test("the washout record rescales older closes by a clean split and dates it; a step that fits none drops them", () => {
+  const at = (closes: number[]) => closes.map((close, i) => ({ date: DAYS[i], close }));
+  // The older rows at 200, the newer at 200 / ratio with a 1% move that day: exactly the ratio is taken out, the move stays.
+  for (const [ratio, name] of [[2, "2-for-1"], [3, "3-for-1"], [4, "4-for-1"], [1.5, "3-for-2"], [1 / 2, "1-for-2"], [1 / 3, "1-for-3"], [1 / 4, "1-for-4"], [2 / 3, "2-for-3"]] as const) {
+    const now = 200 / ratio, x = oneSplitScale(at([200, 204, now * 1.03, now]));
+    assert.deepEqual(x.rows.map((r) => +(r.close / now).toFixed(6)), [1, 1.02, 1.03, 1], name);
+    assert.deepEqual(x.notes, [`closes before ${fullDate(DAYS[2])} were stored before a ${name} split and are rescaled for it.`]);
+  }
+  const two = oneSplitScale(at([600, 200, 100])); // 3-for-1, then 2-for-1
+  assert.deepEqual(two.rows.map((r) => +r.close.toFixed(6)), [100, 100, 100]); assert.equal(two.notes.length, 2);
+  const odd = oneSplitScale(at([180, 180, 100, 101])); // 1.8: no usual split
+  assert.deepEqual(odd.rows.map((r) => r.close), [100, 101]); assert.match(odd.notes[0], /are left out: the step there matches no usual split/);
+  assert.equal(oneSplitScale(at([205, 100])).rows.length, 1, "2.05 is outside 2% of 2"); assert.equal(oneSplitScale(at([203, 100])).rows.length, 2);
+  assert.deepEqual(oneSplitScale(at([100, 88])), { rows: at([100, 88]), notes: [] }, "a hard fall is not a split");
+  assert.ok(washoutFace({ ...readWashout({}, "2026-12-24", "2026-12-23"), scaled: ["XLK: closes before Jan 2, 2025 were stored before a 2-for-1 split and are rescaled for it."] }).details.includes("Split. XLK: closes before Jan 2, 2025 were stored before a 2-for-1 split and are rescaled for it."));
 });
 
 // ── the sector map ──
@@ -163,4 +184,21 @@ test("the words: 40 or fewer on a face, closes through a full date, the readings
   const panel = src("client/src/components/RegimePanel.tsx");
   assert.match(panel, /closes through \{fullDate\(data\.through\)\}/); assert.equal(fullDate("2026-12-24"), "Dec 24, 2026");
   assert.match(panel, /dividends are left out/);
+});
+
+test("the sector map's first tile: one week in two figures, no name for it", () => {
+  const rows = ["tech", "comm", "disc", "fin", "ind", "mat"].map((id) => ({ id, rs1w: 0.3 as number | null })).concat(["stap", "hlth", "util", "reit"].map((id) => ({ id, rs1w: 1.01 }))).concat([{ id: "enrg", rs1w: 9 }]);
+  const w = weekAgainstSpy(rows);
+  assert.equal(w.read, "This week against SPY: cyclical sectors +0.3%, defensive +1.0%");
+  assert.equal(weekAgainstSpy(rows.map((r) => (r.id === "util" ? { ...r, rs1w: null } : r))).basis, "Averages over 5 sessions of 6 of 6 cyclical and 3 of 4 defensive sector funds.");
+  assert.equal(weekAgainstSpy([]).read, "This week against SPY: cyclical sectors not read, defensive not read");
+  assert.ok(wordCount(`${w.read} ${w.basis}`) <= 40);
+  assert.doesNotMatch(src("client/src/components/ConstellationPulse.tsx"), /Risk-O(n|ff)|Defensive Tilt|classifyRegime|"Rotation"/);
+});
+
+test("no other place names a regime from one untested day or level, and nothing says money is flowing", () => {
+  for (const f of ["server/headline.ts", "server/composite.ts", "server/alphaEngine.ts", "server/tradeEnvironment.ts", "server/edgeLabBrief.ts"]) assert.doesNotMatch(src(f).replace(/^\s*\/\/.*$/gm, ""), /risk-o(n|ff)|regime (persists|is in transition)/i, f);
+  for (const f of ["client/src/components/RegimePanel.tsx", "client/src/components/SectorWeb.tsx", "server/headline.ts"]) assert.doesNotMatch(src(f), /(money|capital) is flowing|flow tracking/, f);
+  assert.equal(src("server/edgeLabBrief.ts").match(/key: "(cross-asset|macro-flow)", label: "[a-z-]+", bias: "not-counted"/g)?.length, 2);
+  for (const t of Object.values(DAY_PATTERN_WORDS)) assert.doesNotMatch(t, /risk|regime/i);
 });

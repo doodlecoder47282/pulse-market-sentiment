@@ -43,6 +43,8 @@ type AxisReading = {
   fresh: boolean;
   durable: boolean;
   direction: 1 | -1 | 0;
+  /** The last session both sides hold. */
+  through?: string;
   evidence: string;
   window: WindowKey;
   conviction: number;
@@ -202,10 +204,10 @@ function RotationRead() {
   const states = [stateChip, ...warnChips].filter((x): x is string => !!x);
   // ── the moved text, word for word (the read card's Details and its AI context) ──
   const readLines = [
-    `Regime rotation tracker: where capital is flowing · ${data.universeSize} symbols · z-scored vs 2-year baseline.`,
+    `Regime rotation tracker: price returns of one group of funds against another · ${data.universeSize} symbols · z-scored vs 2-year baseline.`,
     data.through ? `Closes through ${fullDate(data.through)}: today's price is not in it.` : null,
     data.narrative,
-    "The four axes: leaders show where money is flowing · laggards (relative) show where it is not (each axis's Details lists them).",
+    "The four axes: leaders are the funds with the largest price return over the window, laggards the smallest (each axis's Details lists them).",
     ...data.warnings.map((w) => `Warning: ${fullDatesIn(w)}`),
     data.missingSymbols?.length ? `No price history for: ${data.missingSymbols.join(", ")}.` : null,
     `Methodology: ${METHODOLOGY}`,
@@ -277,6 +279,7 @@ function RotationRead() {
               axis={a}
               order={20 + i}
               readText={readText}
+              through={data.through}
               leadersLaggards={data.leadersLaggards[a.axis]}
             />
           ))}
@@ -388,11 +391,14 @@ function AxisCard({
   leadersLaggards,
   order,
   readText,
+  through,
 }: {
   axis: AxisSummary;
   leadersLaggards?: LeadersLaggards;
   order: number;
   readText: string | null;
+  /** The newest close on the page: a pair that stops earlier prints its own date. */
+  through: string | null;
 }) {
   // An axis with no readings has no data: "not read", never "Balanced" with a +0.00σ (server/regime.ts summarizeAxis).
   const notRead = axis.readings.length === 0;
@@ -413,7 +419,7 @@ function AxisCard({
   const lines = [
     notRead ? "No reading: this axis's price history could not be loaded, so it is not read (not the same as no rotation)." : axis.narrative,
     notRead ? null : convictionLine(axis.conviction),
-    ...axis.readings.map((r) => `${r.label}: ${r.evidence}`),
+    ...axis.readings.map((r) => `${r.label}: ${r.evidence}${olderThrough(r, through) ? ` Closes to ${olderThrough(r, through)} only.` : ""}`),
     ...axis.readings.map((r) => readingStatsLine(r.label, r.stats)),
   ];
   const llLines = leadersLaggards ? [
@@ -445,7 +451,7 @@ function AxisCard({
         {/* One line per reading: the pair's move over the window and its z; p, q and the sample are in the Details */}
         {axis.readings.map((r) => (
           <div key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[12px]" data-testid={`axis-reading-${r.id}`}>
-            <span className="min-w-0 break-words font-mono tabular-nums text-foreground/85">{evidenceShort(r.evidence)}</span>
+            <span className="min-w-0 break-words font-mono tabular-nums text-foreground/85">{evidenceShort(r.evidence)}{olderThrough(r, through) && <span className="text-amber-500" data-testid={`axis-reading-through-${r.id}`}> to {olderThrough(r, through)}</span>}</span>
             <span className="flex shrink-0 items-center gap-1.5">
               {r.fresh && (
                 <Badge variant="outline" className="border-primary/50 bg-primary/10 text-[11px] text-primary">
@@ -492,6 +498,11 @@ function AxisCard({
       </CardContent>
     </Card>
   );
+}
+
+/** A pair's own last session, in full, when it is older than the newest one on the page. */
+function olderThrough(r: AxisReading, newest: string | null): string | null {
+  return r.through && newest && r.through < newest ? fullDate(r.through) : null;
 }
 
 function LeadersLaggardsTable({ ll }: { ll: LeadersLaggards }) {

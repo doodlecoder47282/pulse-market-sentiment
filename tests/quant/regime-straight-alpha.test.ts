@@ -120,7 +120,7 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   // Moved, not rewritten: the methodology paragraph, the tracker's line and the narrative are in the read's Details.
   assert.match(p, /const METHODOLOGY = "For each axis pair \(e\.g\. SPY\/TLT\), the ratio's log return/);
   assert.match(p, /`Methodology: \$\{METHODOLOGY\}`/);
-  assert.match(p, /Regime rotation tracker: where capital is flowing · \$\{data\.universeSize\} symbols · z-scored vs 2-year baseline\./);
+  assert.match(p, /Regime rotation tracker: price returns of one group of funds against another · \$\{data\.universeSize\} symbols · z-scored vs 2-year baseline\./);
   assert.match(p, /const readLines = \[[\s\S]*?data\.narrative,/);
   assert.doesNotMatch(p, /data-testid="text-narrative"/, "the narrative is off the card face");
   assert.doesNotMatch(p, /<summary[^>]*>Methodology<\/summary>/, "no second disclosure for the method");

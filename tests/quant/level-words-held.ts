@@ -97,7 +97,7 @@ export const HELD: Readonly<Record<string, Held>> = {
   "server/tickerScan.ts": [STORED, 1, "42025e56"],
   "server/tradeBrief.ts": [STORED, 1, "76e73358"],
   "server/tradeBriefEnrichment.ts": [STORED, 1, "6256f120"],
-  "server/tradeEnvironment.ts": [SIDES, 7, "89286371"],
+  "server/tradeEnvironment.ts": [SIDES, 6, "1481b303"],
   "server/validationMath.ts": [OTHER, 1],
   "server/weeklyRecordRows.ts": [CALMING, 1, "ec1cee8e"],
   "server/uoaScanner.ts": [OTHER, 1],
