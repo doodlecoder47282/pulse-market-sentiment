@@ -1,6 +1,7 @@
 // The Models tab's figures in plain words (owner review, December 20, 2026, R-M3 and R-M7: "vol elevated, last recal ...
 // say it once, plainly"). The server's stored keys and labels (DECEL, "Vol Bid Up", "grind up into pin") stay as they are:
 // records and the Discord post are keyed on them. A screen says the words from here. Pure.
+import { flipNear } from "./flipNear";
 import { levelCalcWord } from "./levelPlainName";
 import type { DexSlopeSign } from "./gammaRegime";
 
@@ -12,6 +13,8 @@ export const signedDollars = (n: number | null | undefined, unit: "M" | "B"): st
 export function hedgingWords(zone: string | null | undefined): string {
   return zone === "y+" ? "hedging calms moves" : zone === "y-" ? "hedging adds to moves" : "hedging side not read";
 }
+/** The same where it is said about the price now: with the price at which it changes, and how far that is. */
+export const hedgingHere = (zone: string | null | undefined, spot: number | null | undefined, turningPoint: number | null | undefined): string => `${hedgingWords(zone)}${zone === "y+" || zone === "y-" ? `; ${flipNear(spot, turningPoint)}` : ""}`;
 /** The sign of the modelled position's change as the price rises. A sign only, no size. */
 export const positionSlopeWords = (s: DexSlopeSign): string => ({ positive: "moves up", negative: "moves down", flat: "stays about the same", unavailable: "not read" })[s];
 /** Stored path label to words. It is a hand-set rule, so the screen says that beside it. */

@@ -5,6 +5,7 @@
 // to do about it, and a reading that is missing says so instead of reading as zero or as calm.
 //
 // These sit above the detailed tables; the tables stay for anyone who wants the figures.
+import { flipNear } from "./flipNear";
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const strike = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -236,13 +237,15 @@ export function readVixTerm(vix: number | null | undefined, ratio: number | null
 // ─── The rest of the Models tab ─────────────────────────────────────────────────────────────────
 
 /** The daily model box: which side of the gamma flip price is on, what that means under the model, and the two walls. */
-export function readModel(m: { spot: number | null | undefined; zeroGamma: number | null | undefined; callWall: number | null | undefined; putWall: number | null | undefined; gammaZone: "y+" | "y-" | "y?" | string | null | undefined }): PlainRead {
-  const zone = m.gammaZone === "y-" ? "Model read: dealer hedging adds to moves here." : m.gammaZone === "y+" ? "Model read: dealer hedging damps moves here." : "The model could not read whether dealer hedging adds to moves or damps them.";
+export function readModel(m: { spot: number | null | undefined; zeroGamma: number | null | undefined; callWall: number | null | undefined; putWall: number | null | undefined; gammaZone: "y+" | "y-" | "y?" | string | null | undefined; /** The net dollars, their share of the total and whose options (shared/modelPlainWords.ts hedgingSizeLine). */ net?: string | null }): PlainRead {
+  const near = flipNear(m.spot, m.zeroGamma);
+  const zone = m.gammaZone === "y-" ? `Model read: dealer hedging adds to moves here; ${near}.` : m.gammaZone === "y+" ? `Model read: dealer hedging damps moves here; ${near}.` : "The model could not read whether dealer hedging adds to moves or damps them.";
   const rel = (lvl: number, spot: number) => (lvl === spot ? "at the price" : `${pts(lvl - spot)} ${lvl > spot ? "above" : "below"} the price`);
   const parts: string[] = [];
   if (fin(m.spot)) {
     if (fin(m.zeroGamma)) parts.push(`The level where that would switch (the turning point) is ${strike(m.zeroGamma)}, ${rel(m.zeroGamma, m.spot)}.`);
     else parts.push("The level where that would switch (the turning point) was not found.");
+    if (m.net) parts.push(`${m.net}.`);
     const walls = [fin(m.callWall) ? `the largest call hedging level at or above the price is ${strike(m.callWall)} (${rel(m.callWall, m.spot)})` : null, fin(m.putWall) ? `the largest put hedging level at or below the price is ${strike(m.putWall)} (${rel(m.putWall, m.spot)})` : null].filter(Boolean) as string[];
     if (walls.length) { const w = walls.join(" and "); parts.push(`${w.charAt(0).toUpperCase()}${w.slice(1)}.`); } else parts.push("The call and put hedging levels were not read.");
   } else parts.push("The price was not read, so the levels cannot be placed against it.");

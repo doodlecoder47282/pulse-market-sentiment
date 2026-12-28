@@ -140,11 +140,13 @@ test("the short answers say the same thing as the sentences behind them", () => 
 
 test("the model box: the model's read in words, the flip and walls placed against price, and an unread regime is not guessed", () => {
   const r = readModel({ spot: 7324, zeroGamma: 7572, callWall: 7522, putWall: 7271, gammaZone: "y-" });
-  assert.equal(r.answer, "Model read: dealer hedging adds to moves here.");
+  assert.equal(r.answer, "Model read: dealer hedging adds to moves here; that changes above 7,572, 248 points away.");
   assert.match(r.detail!, /\(the turning point\) is 7,572, 248 points above the price\./);
   assert.match(r.detail!, /The largest call hedging level at or above the price is 7,522 \(198 points above the price\) and the largest put hedging level at or below the price is 7,271 \(53 points below the price\)\./);
   assert.match(r.detail!, /assumption about who holds what, not a measurement, and it says nothing about direction\.$/);
-  assert.equal(readModel({ spot: 7324, zeroGamma: 7300, callWall: null, putWall: null, gammaZone: "y+" }).answer, "Model read: dealer hedging damps moves here.");
+  assert.equal(readModel({ spot: 7324, zeroGamma: 7300, callWall: null, putWall: null, gammaZone: "y+" }).answer, "Model read: dealer hedging damps moves here; that changes below 7,300, 24 points away.");
+  assert.equal(readModel({ spot: 7324, zeroGamma: null, callWall: null, putWall: null, gammaZone: "y-" }).answer, "Model read: dealer hedging adds to moves here; the turning point, where that changes, was not read.");
+  assert.match(readModel({ spot: 7463.54, zeroGamma: 7467.61, callWall: null, putWall: null, gammaZone: "y-", net: "The net is 0.9% of the total" }).detail!, /The net is 0\.9% of the total\./);
   const unread = readModel({ spot: 7324, zeroGamma: null, callWall: null, putWall: null, gammaZone: "y?" });
   assert.match(unread.answer, /could not read whether dealer hedging adds to moves or damps them/);
   assert.match(unread.detail!, /turning point\) was not found\. The call and put hedging levels were not read\./);

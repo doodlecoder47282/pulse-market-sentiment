@@ -13,7 +13,10 @@ import { buildPivotProjection, priorPeriodOhlc } from "../../server/pivotProject
 import { bookLines, sessionBanner } from "../../shared/bookLines";
 import { pivotDetails, pivotFace, PIVOT_TITLE } from "../../shared/pivotFace";
 import { PIVOT_WASHOUT_POINTER } from "../../shared/pivotNames";
-import { hedgingSizeLine } from "../../shared/modelPlainWords";
+import { hedgingHere, hedgingSizeLine } from "../../shared/modelPlainWords";
+import { flipNear } from "../../shared/flipNear";
+import { readModel } from "../../shared/plainReads";
+import { todayPlan } from "../../shared/todayPlan";
 import { wordCount } from "../../shared/aiContext";
 import { buildMMMatrix } from "../../server/mmMatrix";
 
@@ -196,4 +199,32 @@ test("the hand-set table's SPY dollar lines stay on 0DTE and Week, whose graded 
   assert.deepEqual([row("daily", 9e8, "y+"), row("weekly", 9e8, "y+"), row("monthly", 9e8, "y+"), row("quarterly", -9e8, "y-")], ["NEUTRAL", "NEUTRAL", "LONG_GAMMA", "SHORT_GAMMA"]);
   assert.deepEqual([row("weekly", 3e9, "y+", 90, 1.5), row("monthly", 3e9, "y+", 90, 1.5), row("monthly", 3e9, "y+", 90, 0.5)], ["LONG_GAMMA", "VANNA_DRIVEN", "LONG_GAMMA"]);
   assert.equal(row("monthly", 3e9, "y?"), "NEUTRAL", "a total that was not read is no side");
+});
+
+test("how near the flip is: the level, the side it is on and the distance, or that it was not read", () => {
+  assert.equal(flipNear(7463.54, 7467.61), "that changes above 7,468, 4 points away", "counted between the two prices as printed: 7,464 and 7,468");
+  assert.equal(flipNear(7463.54, 7462), "that changes below 7,462, 2 points away");
+  assert.equal(flipNear(7463.54, 7462.6), "that changes below 7,463, 1 point away");
+  assert.equal(flipNear(7463.54, 7463.9), "that changes above 7,464, less than a point away");
+  assert.equal(flipNear(7463.54, 7463.54), "that changes at 7,464, the price now");
+  assert.equal(flipNear(744.21, 743.86), "that changes below 743.86, 0.35 points away", "a fund in cents");
+  for (const none of [null, undefined, NaN, 0]) assert.equal(flipNear(7463.54, none), "the turning point, where that changes, was not read");
+  assert.match(flipNear(null, 7467.61), /^that changes at 7,468; the price was not read/);
+});
+
+test("the four Models views and the Signals sentences never say calming or adding without how near that changes", () => {
+  for (const zone of ["y+", "y-"]) for (const turn of [7467.61, 7462, null]) {
+    const near = flipNear(7463.54, turn);
+    assert.ok(readModel({ spot: 7463.54, zeroGamma: turn, callWall: null, putWall: null, gammaZone: zone }).answer.endsWith(`here; ${near}.`));
+    assert.ok(hedgingHere(zone, 7463.54, turn).endsWith(`; ${near}`));
+  }
+  assert.equal(hedgingHere("y?", 7463.54, 7467.61), "hedging side not read", "no side, no distance to a change of side");
+  const p = src("client/src/components/ModelsPanel.tsx");
+  assert.doesNotMatch(p, /hedgingWords\(|hedging (damps|amplifies|calms|adds to) moves(?!; below)/, "no bare sentence is left on the panel");
+  assert.equal((p.match(/hedgingHere\(/g) ?? []).length, 4);
+  const today = (o: object) => todayPlan({ symbol: "$SPX", spot: 7463.54, sessionState: "intraday", dataState: "ok", atSpot: "long", straddle: 36, low: 7427, high: 7500, above: 7475, below: 7460, flip: 7462, ...o } as any).headline;
+  assert.match(today({}), /^Smaller swings are the setup today: [^.]+\. That changes below 7,462, 2 points away\. Options are priced/);
+  assert.match(today({ weekExpiryLabel: "Thu Dec 24", atSpot: "short", flip: 7467 }), /\(bigger swings in this model\)\. That changes above 7,467, 3 points away\./);
+  assert.match(today({ flip: null }), /\. The turning point, where that changes, was not read\./);
+  assert.doesNotMatch(today({ atSpot: "indeterminate" }), /changes (above|below)|was not read/);
 });
