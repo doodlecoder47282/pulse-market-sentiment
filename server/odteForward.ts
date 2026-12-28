@@ -7,7 +7,7 @@
 // an HTTP round trip. The route is a thin wrapper. Returns { status, body }:
 // 503 bodies carry dataState and reason (chain or spot unavailable).
 
-import { inSettlingWindow, lastSettledCloseMs } from "./schwabDataPolicy";
+import { chainPricingClock } from "./pricingClock";
 import { schwabNum } from "./schwabChainRows";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain } from "./gammaProfile";
 import { contractStyle, contractYears, expiryOfKey, ivForClock } from "./chainClock";
@@ -95,45 +95,8 @@ export function weekDteWindow(nowMs: number): number {
   return Math.max(chainDteWindow(nowMs), Math.round((Date.parse(`${far}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400_000) + 1);
 }
 
-/** First minute (ET) of a trading day from which pre-open option quotes are treated as fresh reads. */
-export const PREOPEN_LIVE_FROM_MIN = 8 * 60;
-
-/**
- * The instant the options are priced at: now during the session and from 8:00 AM ET before the open;
- * otherwise the settle of the last finished session (its close plus 15 minutes), so the same option data
- * gives the same levels however late it is and across restarts. In the 15 minutes after a close, before
- * that session has settled, it is now.
- */
-export function pricingClockMs(sessionState: "preopen" | "intraday" | "closed", nowMinEt: number, nowMs: number): number {
-  if (sessionState === "intraday") return nowMs;
-  if (sessionState === "preopen" && nowMinEt >= PREOPEN_LIVE_FROM_MIN) return nowMs;
-  if (inSettlingWindow(nowMs)) return nowMs;
-  const settled = lastSettledCloseMs(nowMs);
-  return settled != null && settled <= nowMs ? settled : nowMs;
-}
-
-/** The pricing clock for an instant, working out the session state from the exchange calendar itself. For
- *  every map that prices options (Heatseeker's too), so two maps of one expiry never disagree by the clock. */
-export function pricingClockAt(nowMs: number): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(nowMs));
-  const hh = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10) % 24;
-  const mm = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
-  const nowMin = hh * 60 + mm;
-  const close = sessionCloseMinutes(etDate(nowMs));
-  const state = close != null && nowMin < REGULAR_OPEN_MIN ? "preopen" : close != null && nowMin < close ? "intraday" : "closed";
-  return pricingClockMs(state, nowMin, nowMs);
-}
-
-/**
- * The pricing clock of one chain, for a map built again on every request (the 12-expiry gamma map): while option quotes
- * are live, the time the chain itself was received, so every reply built from one chain gives one number; outside the
- * session, the last settle, as every other map. A chain with no receive time, or one from the future, is priced now.
- */
-export function chainPricingClock(receivedAtMs: number | null | undefined, nowMs: number): number {
-  const clock = pricingClockAt(nowMs);
-  if (clock !== nowMs) return clock;
-  return receivedAtMs != null && Number.isFinite(receivedAtMs) && receivedAtMs > 0 && receivedAtMs < nowMs ? pricingClockAt(receivedAtMs) : nowMs;
-}
+// The one pricing clock (server/pricingClock.ts), still named here for the callers that read it from this file.
+export { PREOPEN_LIVE_FROM_MIN, pricingClockMs, pricingClockAt, chainPricingClock } from "./pricingClock";
 
 /** Which contract count the gamma figures use: open interest plus a quarter of today's volume (as served
  *  today), or open interest alone (the standard notional-gamma measure; master list X15). */
@@ -211,13 +174,14 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
   if (todayClose != null && nowMin < OPEN) { sessionState = "preopen"; startMin = 0; }
   else if (todayClose != null && nowMin < CLOSE) { sessionState = "intraday"; startMin = nowMin - OPEN; }
   else { sessionState = "closed"; startMin = 0; }
-  // The clock the options are priced at. During the session it is now. Outside it the option data is the
+  // The clock the options are priced at. During the session it is the time the chain was received (two requests
+  // on one chain give one number). Outside it the option data is the
   // last session's, so it is priced at that session's settle, not at the wall clock: seen live 2026-11-25,
   // the card said "option data read 4:32 PM ET" all evening while its ceiling went 7,200 -> 7,300 and its
   // turning point 7,208 -> 7,242, because every hour on the clock re-priced the same data (a restart drops
   // the hold of server/odteMapHold.ts, and each deploy is a restart). From 8:00 AM ET on a trading day the
-  // pre-open quotes are being re-read, so the clock is now again.
-  const pricingMs = pricingClockMs(sessionState, nowMin, nowMs);
+  // pre-open quotes are being re-read, so it is the chain's receive time again.
+  const pricingMs = chainPricingClock(Number((chain as any).receivedAtMs), nowMs);
   // Projection window: the rest of today, or the whole NEXT session when closed
   // (its own length from the calendar: 210 minutes before a half day).
   const projMinutes = (sessionState === "closed" ? (sessionMinutes(nextTradingDay(todayEt)) || 390) : sessionLen) - startMin;

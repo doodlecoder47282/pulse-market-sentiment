@@ -80,6 +80,7 @@ function chainExpiryKeys(chain: any): string[] {
   return Array.from(new Set([...Object.keys(chain?.callExpDateMap ?? {}), ...Object.keys(chain?.putExpDateMap ?? {})]));
 }
 import { contractYears, expiryOfKey, ivForClock } from "./chainClock";
+import { chainPricingClock } from "./pricingClock";
 import { timeToExpiry } from "./timeToExpiry";
 import { etDate, intradayTapeState, isRegularSessionOpen, REGULAR_OPEN_MIN, sessionCloseMinutes, sessionCloseMs } from "./exchangeCalendar";
 import { gamma as bsGammaOurClock } from "./greeks";
@@ -3869,6 +3870,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         const chain = await getOptionChainLadder("$SPX", 30);
         if (!("error" in chain)) {
           spot = chain.underlying.last ?? null;
+          const pricedAtMs = chainPricingClock(chain.receivedAtMs); // one clock on every tab (server/pricingClock.ts)
           let totalOI = 0, totalVol = 0;
           const sides: Array<{ side: "C" | "P"; map: any }> = [
             { side: "C", map: chain.callExpDateMap },
@@ -3898,7 +3900,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
                     // sigma valid for it, Black-Scholes gamma; vendor gamma only
                     // when no sigma and only inside (0, 1] (Schwab sends -999
                     // sentinels when the market is closed). Settled -> skip.
-                    const T = contractYears(ek, c);
+                    const T = contractYears(ek, c, pricedAtMs);
                     if (!(T > 0)) continue;
                     const ivPct = c.volatility || 0;
                     const sigma = ivForClock({
@@ -4382,6 +4384,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
 
       // Second pass: per-strike across all expiries.
       const nowMs = Date.now();
+      const pricedAtMs = chainPricingClock(chain.receivedAtMs, nowMs); // one clock on every tab (server/pricingClock.ts)
       let contractsPriced = 0, contractsUnpriced = 0;
       for (const { side, map } of passes) {
         for (const ek of Object.keys(map || {})) {
@@ -4399,7 +4402,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               if (oi === 0 && vol === 0) continue;
               // One clock: calendar minutes to the real settlement instant
               // (AM SPX vs PM SPXW, half days) / 525,600; settled -> skip.
-              const T = contractYears(ek, c);
+              const T = contractYears(ek, c, pricedAtMs);
               if (!(T > 0)) continue;
               const sqrtT = Math.sqrt(T);
               const ivPct = schwabNum(c.volatility) ?? 0;
@@ -4474,6 +4477,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         // weighting as the profile. The old cumulative loop fired on the first
         // strike (cum starts at 0), so it always returned the lowest strike.
         gammaFlip = repricedFlipFromChain(chain, spot, {
+          nowMs: pricedAtMs,
           r: FLIP_RATE,
           q: dividendYieldFor(symbol, spot),
           weight: (c: any) => weightMode === "oi" ? (Number(c?.openInterest) || 0)

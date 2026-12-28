@@ -6,7 +6,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { demoChain } from "../../server/demoMarket.ts";
 import { buildThermalHeatmap } from "../../server/thermalHeatmap.ts";
-import { chainPricingClock } from "../../server/odteForward.ts";
+import { chainPricingClock } from "../../server/pricingClock.ts";
+import { buildOdteForward } from "../../server/odteForward.ts";
+import { gexByStrikeFromChain, repricedFlipFromChain } from "../../server/gammaProfile.ts";
+import { buildGammaStructure } from "../../server/sources.ts";
+import { horizonFromChain } from "../../server/levelHorizonMath.ts";
+import { buildChainAudit } from "../../server/chainAudit.ts";
+import { buildHeatseeker } from "../../server/heatseeker.ts";
+import { exposureRowsFromSchwabChain } from "../../server/schwabChainRows.ts";
+import { bucketByStrike, buildExposureProfile } from "../../server/exposureProfile.ts";
 import { mergeChainSegments } from "../../server/schwabDataPolicy.ts";
 import { addDays, etDate, etWallToEpochMs } from "../../server/exchangeCalendar.ts";
 
@@ -23,6 +31,10 @@ test("the clock: a chain's own receive time in the session, the last settle outs
   assert.equal(chainPricingClock(T(DAY, 20), T("2026-12-24", 3)), SETTLE);
   assert.equal(chainPricingClock(T(DAY, 20), T("2026-12-24", 8, 5)), SETTLE, "last night's chain before the open is still last night's");
   assert.equal(chainPricingClock(T("2026-12-24", 8, 4), T("2026-12-24", 8, 5)), T("2026-12-24", 8, 4));
+  // Across a bell: a chain read just before it is priced at the bell, where what settled has no time left.
+  assert.equal(chainPricingClock(T(DAY, 15, 59), T(DAY, 16, 5)), T(DAY, 16));
+  assert.equal(chainPricingClock(T(DAY, 9, 29), T(DAY, 9, 31)), T(DAY, 9, 30));
+  assert.equal(chainPricingClock(T("2026-12-24", 12, 59), T("2026-12-24", 13, 5)), T("2026-12-24", 13), "a half day closes at 1 PM");
   for (const bad of [null, undefined, NaN, 0, got + 60_000]) assert.equal(chainPricingClock(bad, got), got, "no usable receive time: now");
 });
 
@@ -59,4 +71,50 @@ test("a view built from several requests is priced at the last one to arrive; th
   const seg = (k: string, asOfMs: number, receivedAtMs: number): any => ({ underlying: { last: 1 }, callExpDateMap: { [k]: {} }, putExpDateMap: {}, asOfMs, ageMs: 0, servedFromCache: false, stale: false, maxAgeMs: 1, staleReason: null, strikeCount: 1, strikePlan: "", strikeCoverage: null, receivedAtMs });
   assert.equal((mergeChainSegments([seg("a", 5, 90), seg("b", 5, 20)]) as any).receivedAtMs, 90);
   assert.match(readFileSync("shared/levelBook.ts", "utf8"), /pricedAtMs: h\.pricedAtMs \?\? null/);
+});
+
+/** Every other count worked out from a chain, as its tab asks for it (no clock given: the chain's own). */
+const EXPOSURE = { r: 0.0425, q: 0.0115 };
+const COUNTS: Record<string, (ch: any, t: number) => any> = {
+  "45-day levels": (ch) => { const g = gexByStrikeFromChain(ch); return { up: g.callWall, dn: g.putWall, turn: g.zeroGamma, profile: g.profile }; },
+  "Signals snapshot": (ch) => buildGammaStructure(ch),
+  "horizon day": (ch, t) => horizonFromChain(ch, "day", t),
+  "horizon month": (ch, t) => horizonFromChain(ch, "month", t),
+  "exposures and Models": (ch, t) => {
+    const spot = ch.underlying.last, nowMs = chainPricingClock(ch.receivedAtMs, t), { rows } = exposureRowsFromSchwabChain(ch, { maxDte: 45, spot, ...EXPOSURE });
+    const { asOf: _reply, ...p } = buildExposureProfile("X", rows, spot, { ...EXPOSURE, nowMs });
+    return { p, b: bucketByStrike(rows, spot, EXPOSURE.r, EXPOSURE.q, nowMs) };
+  },
+  "chain audit, killbox seed": (ch) => { const a = buildChainAudit(ch, ch.underlying.last); return { vanna: a.vanna, charm: a.charm, vomma: a.vomma, zomma: a.zomma }; },
+  "killbox and regime net": (ch) => repricedFlipFromChain(ch, ch.underlying.last, {}),
+  Heatseeker: (ch) => { const h = buildHeatseeker(ch, "$SPX", ch.underlying.last); return { totals: h.totals, strikes: h.strikes }; },
+  "0DTE map": async (ch, t) => { const { body: b } = await buildOdteForward("$SPX", t, { getOptionChain: async () => ch, getPriceHistory: async () => ({ candles: [] }) } as any); return { at: b.pricedAsOfMs, levels: b.levels, map: b.levelMap, net: b.netGex, decay: b.netCharm }; },
+};
+const held = async (t: number, f: () => any) => { const now = Date.now; Date.now = () => t; try { return await f(); } finally { Date.now = now; } };
+
+test("every other count holds still too: one chain gives one number, in the session and closed", async () => {
+  for (const [name, count] of Object.entries(COUNTS)) {
+    for (const [read, later] of [[T(DAY, 15, 40), [T(DAY, 15, 41), T(DAY, 15, 45)]], [T(DAY, 16, 20), [T(DAY, 20), T("2026-12-24", 2), T("2026-12-24", 7, 30)]]] as [number, number[]][]) {
+      const ch = chain("$SPX", read), first = await held(read, () => count(ch, read));
+      assert.ok(JSON.stringify(first).length > 60, `${name} reads something`);
+      for (const t of later) assert.deepEqual(await held(t, () => count(ch, t)), first, `${name} at ${new Date(t).toISOString()}`);
+    }
+  }
+});
+
+test("the clock is the only thing that changed: at the instant a chain arrives in the session the numbers are the wall clock's", async () => {
+  const t = T(DAY, 11), ch = chain("$SPX", t);
+  assert.deepEqual(await held(t + 45_000, () => gexByStrikeFromChain(ch)), gexByStrikeFromChain(ch, t));
+  assert.deepEqual(await held(t + 45_000, () => buildGammaStructure(ch)), buildGammaStructure(ch, t));
+  assert.deepEqual(await held(t + 45_000, () => buildChainAudit(ch, ch.underlying.last)), buildChainAudit(ch, ch.underlying.last, t));
+});
+
+test("the callers that hold the chain hand its clock on", () => {
+  const src = (p: string) => readFileSync(p, "utf8");
+  assert.match(src("server/exposures.ts"), /pricedAtMs = chainPricingClock\(chain\.receivedAtMs\)[\s\S]*nowMs: pricedAtMs[\s\S]*nowMs: pricedAtMs/);
+  assert.match(src("server/models.ts"), /bucketByStrike\(allRows, spySpot, PRICING_RATE, SP500_YIELD, pricedAtMs\)/);
+  assert.match(src("server/tickerAlpha.ts"), /nowMs: number = chainPricingClock\(chain\?\.receivedAtMs\)/);
+  const routes = src("server/routes.ts");
+  assert.equal(routes.match(/contractYears\(ek, c, pricedAtMs\)/g)?.length, 2, "killbox forward and the regime headline");
+  assert.ok(!/contractYears\(ek, c\)/.test(routes));
 });

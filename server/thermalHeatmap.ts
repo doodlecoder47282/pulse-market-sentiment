@@ -26,7 +26,7 @@
 //              r = FLIP_RATE, q = the symbol's dividend yield. The gamma flip
 //              uses the same basis (gammaProfile.repricedFlipFromChain), so
 //              the flip line and the cells agree. The clock is the option
-//              map's and Heatseeker's (odteForward.chainPricingClock): in the
+//              map's and Heatseeker's (pricingClock.chainPricingClock): in the
 //              session the time this chain was received, so every reply built
 //              from one chain gives one number; outside it the last settle,
 //              so nothing moves while the market is closed. A contract with no usable
@@ -48,7 +48,7 @@
 import { contractYears, ivForClock } from "./chainClock";
 import { gamma as bsGamma } from "./greeks";
 import { contractExposure } from "./greekExposure";
-import { chainPricingClock } from "./odteForward";
+import { chainPricingClock } from "./pricingClock";
 import { dividendYieldFor, dollarGexPerPct, flipInputs, FLIP_RATE, repricedFlipFromChain, type FlipInputs } from "./gammaProfile";
 
 export type ThermalGreek = "gex" | "vanna" | "charm" | "vomma" | "zomma";
@@ -133,7 +133,7 @@ export interface ThermalHeatmap {
 }
 
 export interface ThermalOptions {
-  /** The instant to price at; default the chain's pricing clock (odteForward.chainPricingClock). */
+  /** The instant to price at; default the chain's pricing clock (pricingClock.chainPricingClock). */
   nowMs?: number;
   /** Rate and dividend yield (decimal); default FLIP_RATE and dividendYieldFor(symbol). */
   r?: number;

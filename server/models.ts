@@ -41,6 +41,7 @@ import { horizonExpectedMove, type HorizonExpectedMove } from "@shared/horizonEx
 import type { ExposureProfile, ExposureRow } from "./exposureProfile";
 import { bucketByStrike, buildExposureProfile, type StrikeBucket } from "./exposureProfile";
 import { exposureRowsFromSchwabChain, chainSpot } from "./schwabChainRows";
+import { chainPricingClock } from "./pricingClock";
 import { gexRegime } from "./gammaProfile";
 import { storage } from "./storage";
 import { getQuotes as schwabGetQuotes, getOptionChainLadder } from "./schwab";
@@ -1006,7 +1007,9 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   if ("error" in chain) throw new Error(`Schwab ${chainSymbol} chain unavailable: ${chain.reason ?? chain.error}`);
   const spySpot = chainSpot(chain);
   if (!spySpot) throw new Error(`No spot in the Schwab chain for ${chainSymbol}`);
-  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: PRICING_RATE, q: SP500_YIELD });
+  // One instant for the volatility solve, the profile and the strikes (server/pricingClock.ts).
+  const pricedAtMs = chainPricingClock(chain.receivedAtMs);
+  const { rows: allRows } = exposureRowsFromSchwabChain(chain, { maxDte: DTE_MAX[horizon], spot: spySpot, r: PRICING_RATE, q: SP500_YIELD, nowMs: pricedAtMs });
 
   // SPX view on the SPY chain: rescale strikes by the real Schwab $SPX / SPY
   // ratio, or fail (unavailable) -- never a fixed x10 (was the fallback when
@@ -1021,10 +1024,10 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   }
 
   // Build exposure profile at SPY spot (real math), we'll rescale strikes for display
-  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: PRICING_RATE, q: SP500_YIELD });
+  const profile = buildExposureProfile(chainSymbol, allRows, spySpot, { r: PRICING_RATE, q: SP500_YIELD, nowMs: pricedAtMs });
 
   // Rescale buckets + levels to display spot
-  const spyBuckets = bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD);
+  const spyBuckets = bucketByStrike(allRows, spySpot, PRICING_RATE, SP500_YIELD, pricedAtMs);
   const displayBuckets: StrikeBucket[] = spyBuckets.map((b) => ({ ...b, strike: b.strike * scale }));
   const displayRows: ExposureRow[] = allRows.map((r) => ({ ...r, strike: r.strike * scale }));
 

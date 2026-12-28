@@ -13,6 +13,7 @@
 import { PRICING_RATE } from "../shared/pricingInputs";
 import type { ExposureRow } from "./exposureProfile";
 import { settlementStyleOf, timeToExpiry, type SettlementStyle } from "./timeToExpiry";
+import { chainPricingClock } from "./pricingClock";
 import { ivForClock } from "./chainClock";
 import { impliedVol } from "./greeks";
 
@@ -133,7 +134,7 @@ export function exposureRowsFromSchwabChain(
   opts: { maxDte?: number; spot: number; r?: number; q?: number; nowMs?: number },
 ): { rows: ExposureRow[]; solvedIvCount: number; droppedNoIv: number } {
   const r = opts.r ?? PRICING_RATE, q = opts.q ?? 0;
-  const nowMs = opts.nowMs ?? Date.now();
+  const nowMs = opts.nowMs ?? chainPricingClock(chain.receivedAtMs);
   const rows: ExposureRow[] = [];
   let solvedIvCount = 0, droppedNoIv = 0;
   for (const c of flattenSchwabChain(chain)) {

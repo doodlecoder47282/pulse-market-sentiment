@@ -12,7 +12,7 @@
  * Returned to the frontend every 5s (client-driven polling).
  */
 
-import { pricingClockAt } from "./odteForward";
+import { chainPricingClock } from "./pricingClock";
 import type { OptionChainResponse } from "./schwab";
 import { contractYears, ivForClock } from "./chainClock";
 import { timeToExpiry } from "./timeToExpiry";
@@ -201,10 +201,10 @@ export function buildHeatseeker(
   // (T = 0), so picking it drew "unavailable" all evening while tomorrow's
   // chain was sitting there (server/odteForward.ts skips settled keys too, by date).
   const nowMs = nowMsArg ?? Date.now();
-  // The same pricing clock as the option map behind the Signals card (server/odteForward.ts): now during the
-  // session, the last settle outside it. Seen live 2026-11-29 with the market closed: this map's turning
+  // The same pricing clock as the option map behind the Signals card (server/pricingClock.ts): the chain's receive time
+  // during the session, the last settle outside it. Seen live 2026-11-29 with the market closed: this map's turning
   // point 7,350 against the card's 7,298 for the same expiry, the two priced at different instants.
-  const pricingMs = nowMsArg != null ? nowMsArg : pricingClockAt(nowMs);
+  const pricingMs = nowMsArg != null ? nowMsArg : chainPricingClock((chain as any).receivedAtMs, nowMs);
   // A key has settled when every contract in it has (AM SPX and PM SPXW can share a date key and
   // settle at different times, so the date alone does not decide it); a key with no contracts
   // falls back to the PM settlement of its date.
