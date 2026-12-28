@@ -58,6 +58,6 @@ test("max pain is named by the expiries it counts: SPY's nearest expiry is not t
 test("the second chart engine's lines use the same names", () => {
   const l = read("client/src/components/LightweightCandlestick.tsx");
   assert.doesNotMatch(l, /`Call Wall |`Put Wall |`0γ /);
-  assert.match(l, /`\$\{CHART_LEVEL_WORDS\.callWall\.label\} \$\{gamma\.callWall\.toFixed\(0\)\}`/);
-  assert.match(l, /`\$\{CHART_LEVEL_WORDS\.zeroGamma\.label\} \$\{gamma\.zeroGamma\.toFixed\(0\)\}`/);
+  assert.match(l, /add\(gamma\.callWall, "#f43f5e", CHART_LEVEL_WORDS\.callWall\.label\)/);
+  assert.match(l, /add\(gamma\.zeroGamma, "#f59e0b", CHART_LEVEL_WORDS\.zeroGamma\.label\)/);
 });

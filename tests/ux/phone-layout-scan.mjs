@@ -3747,17 +3747,17 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
           const r = e.getBoundingClientRect(), q = (s) => e.querySelector(s)?.getBoundingClientRect(), mid = (x) => x.top + x.height / 2;
           const name = q('header [data-testid^="ws-panel-handle-"] > span'), close = q('header [data-testid^="ws-panel-close-"]');
           const row = q('[data-spot-row="1"]'), box = q('[data-testid="heatseeker-grid-box"]'), line = q('[data-testid="heat-head-line"]');
-          const names = Array.from(e.querySelectorAll('[data-testid="chart-level-key"] li')).map((x) => x.lastElementChild.textContent);
+          const names = Array.from(e.querySelectorAll('[data-testid="chart-level-key"] li[data-kind="price"] [data-part="prices"]')).map((x) => x.textContent);
           const lw = e.querySelector('[data-chart-engine="lightweight"]');
-          return { off: name && close ? Math.round((mid(name) - mid(close)) * 10) / 10 : null, h: Math.round(r.height), row: row ? [Math.round(row.top - r.top), Math.round(row.bottom - r.top)] : null, box: box ? [Math.round(box.top - r.top), Math.round(box.bottom - r.top)] : null, line: line ? Math.round(line.height) : null, scrolled: e.querySelector('[data-testid^="ws-panel-body-"]').scrollTop, keys: names, onPlot: lw ? JSON.parse(lw.getAttribute("data-level-label-boxes") || "[]").length : null };
+          return { off: name && close ? Math.round((mid(name) - mid(close)) * 10) / 10 : null, h: Math.round(r.height), row: row ? [Math.round(row.top - r.top), Math.round(row.bottom - r.top)] : null, box: box ? [Math.round(box.top - r.top), Math.round(box.bottom - r.top)] : null, line: line ? Math.round(line.height) : null, scrolled: e.querySelector('[data-testid^="ws-panel-body-"]').scrollTop, keys: names, titles: lw?.hasAttribute("data-plot-titles") ? JSON.parse(lw.getAttribute("data-plot-titles")) : null };
         }));
         await shoot(p, el, `${OUT}/31-workspace-phone-open-${key}.png`).catch(() => {});
       }
       const [c, g] = at;
-      const okC = c.keys.length > 0 && new Set(c.keys).size === c.keys.length && c.onPlot === 0;
+      const okC = c.keys.length > 0 && new Set(c.keys).size === c.keys.length && Array.isArray(c.titles) && c.titles.length > 0 && c.titles.every((t) => t === "");
       const okG = !!g.row && !!g.box && g.scrolled === 0 && g.row[0] >= g.box[0] && g.row[1] <= Math.min(g.box[1], g.h) && g.line != null && g.line <= 60;
       const okT = at.every((x) => x.off != null && Math.abs(x.off) <= 1.5);
-      console.log(`${okC && okG && okT ? "PASS" : "FAIL"} workspace GEX Sniper as opened at ${width}px: price row at ${g.row} in a ${g.h} px panel (map box ${g.box}, controls ${g.line} px); chart key ${c.keys.join(", ") || "none"}, names on the plot ${c.onPlot}; panel names off their buttons' middle by ${at.map((x) => x.off).join(" and ")} px`);
+      console.log(`${okC && okG && okT ? "PASS" : "FAIL"} workspace GEX Sniper as opened at ${width}px: price row at ${g.row} in a ${g.h} px panel (map box ${g.box}, controls ${g.line} px); chart key ${c.keys.join(", ") || "none"}, names on the plot ${JSON.stringify(c.titles)}; panel names off their buttons' middle by ${at.map((x) => x.off).join(" and ")} px`);
       if (!(okC && okG && okT)) failed = true;
     } catch (e) { failed = true; console.log(`FAIL workspace GEX Sniper as opened at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
 
@@ -4791,7 +4791,7 @@ if (PARTS.has("H")) try {
 // marker and label inside the plot (never over the price scale), no two labels or markers on each other (insider
 // ones included), the label texts by width ("$5.5M call flow" on a phone, "$5.5M call flow, whale alert" from 560 px of
 // plot; a whale alert is a day's premium, many trades, so no label says print)
-// and the level labels by source, the Details rule with its n, no house-banned word (nor sweep or block) on the
+// and the key by source, no name on the plot, the Details rule with its n, no house-banned word (nor sweep or block) on the
 // switches, the labels or in Details; a switch off clears its overlay, survives a reload and on again redraws it.
 // Then the row menu on the Active Flow alerts: 44 px button and items inside the screen, the keyboard (Enter opens
 // on the first item, arrows move, Escape closes and gives focus back), isolate contract and back, Copy for AI for
@@ -4870,8 +4870,11 @@ function ovMeasure(sel) {
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   return {
     markersN: Number(w.getAttribute("data-flow-markers") || "0"), markers: J("data-flow-marker-boxes"), flowLabels: J("data-flow-label-boxes"),
-    flowDropped: Number(w.getAttribute("data-flow-labels-dropped") || "0"), levelLabels: J("data-level-label-boxes"), lines: J("data-level-lines"),
-    levelDropped: Number(w.getAttribute("data-level-labels-dropped") || "0"), insLabels: J("data-insider-label-boxes"), insMarkers: J("data-insider-marker-boxes"),
+    flowDropped: Number(w.getAttribute("data-flow-labels-dropped") || "0"), lines: J("data-level-lines"),
+    // The names given to the chart library to write on the plot (null: the chart said nothing), and the key under it.
+    titles: w.hasAttribute("data-plot-titles") ? J("data-plot-titles") : null,
+    key: Array.from(w.querySelectorAll('[data-testid="chart-level-key"] li')).map((li) => { const r = li.getBoundingClientRect(), o = w.getBoundingClientRect(); return { kind: li.getAttribute("data-kind"), names: li.querySelector('[data-part="names"]').textContent, prices: li.querySelector('[data-part="prices"]').textContent.split(" · "), text: li.textContent.trim(), inside: r.left >= o.left && r.right <= o.right + 0.5 && r.bottom <= o.bottom + 0.5 }; }),
+    insLabels: J("data-insider-label-boxes"), insMarkers: J("data-insider-marker-boxes"),
     pane: { w: Number(w.getAttribute("data-overlay-pane-width") || "0"), h: Number(w.getAttribute("data-overlay-pane-height") || "0") },
     contW: cont ? cont.clientWidth : 0, shown: shown(w),
   };
@@ -4883,7 +4886,7 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   if (!(m.pane.w > 50 && m.pane.h > 50)) bad.push(`pane ${m.pane.w}x${m.pane.h}`);
   if (!(m.contW > m.pane.w)) bad.push(`no price scale right of the plot (container ${m.contW}, plot ${m.pane.w})`);
   if (wantMarkers != null && m.markersN !== wantMarkers) bad.push(`${m.markersN} markers (want ${wantMarkers})`);
-  const boxes = [...m.flowLabels.map((b) => ({ ...b, kind: "flow label" })), ...m.levelLabels.map((b) => ({ ...b, kind: "level label" })), ...m.insLabels.map((b) => ({ ...b, kind: "insider label" }))];
+  const boxes = [...m.flowLabels.map((b) => ({ ...b, kind: "flow label" })), ...m.insLabels.map((b) => ({ ...b, kind: "insider label" }))];
   for (const b of boxes) if (b.kind !== "insider label" && !(b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= m.pane.w + 0.5 && b.y + b.h <= m.pane.h + 0.5)) bad.push(`${b.kind} "${b.text}" outside the plot (${b.x},${b.y} ${b.w}x${b.h} in ${m.pane.w}x${m.pane.h})`);
   for (const p of m.markers) if (!(p.x - p.r >= -1 && p.x + p.r <= m.pane.w + 1 && p.y - p.r >= -1 && p.y + p.r <= m.pane.h + 1)) bad.push(`marker at ${p.x},${p.y} outside the plot`);
   const hit = (a, c) => a.x < c.x + c.w - 0.5 && c.x < a.x + a.w - 0.5 && a.y < c.y + c.h - 0.5 && c.y < a.y + a.h - 0.5;
@@ -4896,23 +4899,33 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   // The label names the contract (flow you can read): "$2.6M 710P Dec 14", ", whale alert" from 560 px of plot.
   for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}$/ : /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
   // The basis said plainly (owner review, Dec 20, 2026, R-C2): "FINRA off-exchange volume", "Schwab off-exchange trades".
-  for (const b of m.levelLabels) if (!/^(FINRA off-exchange volume|Schwab off-exchange trades) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
-  for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
+  // Every level is named in the key under the chart and none on the plot, where a name covered the last candles.
+  if (!m.titles) bad.push("the chart did not say what it writes on the plot");
+  else if (m.titles.some((t) => t !== "")) bad.push(`names on the plot ${JSON.stringify(m.titles.filter((t) => t !== ""))}`);
+  for (const [source, name] of [["finra", "FINRA off-exchange volume"], ["schwab", "Schwab off-exchange trades"]]) {
+    const on = m.lines.filter((l) => l.source === source && l.y != null && l.y >= 0 && l.y <= m.pane.h).length, rows = m.key.filter((r) => r.kind === source);
+    if (rows.length !== (on ? 1 : 0) || rows.some((r) => r.names !== name || r.prices.length !== on || !r.prices.every((x) => /^[\d,]+(\.\d{1,2})?$/.test(x)))) bad.push(`key for ${on} ${source} line(s): ${JSON.stringify(rows.map((r) => r.text))}`);
+  }
+  const named = m.key.filter((r) => r.kind === "price").map((r) => r.prices.join());
+  if (new Set(named).size !== named.length) bad.push(`one price on two rows of the key: ${named.join(" ")}`);
+  for (const r of m.key) if (!r.inside || !r.names) bad.push(`key row "${r.text}" cut or unnamed`);
+  for (const t of [...m.flowLabels, ...m.key].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
   return bad;
 }
 async function ovToggles(p, scope) {
   return p.evaluate((s) => Array.from(document.querySelectorAll(`${s} [data-testid^="overlay-toggle-"]`)).map((x) => { const r = x.getBoundingClientRect(); return { key: x.getAttribute("data-testid").replace("overlay-toggle-", ""), pressed: x.getAttribute("aria-pressed"), state: x.getAttribute("data-state"), text: (x.textContent || "").trim(), h: Math.round(r.height), w: Math.round(r.width), right: Math.round(r.right), vw: innerWidth }; }), scope);
 }
-// Waits for the chart's reported overlay state: "drawn" (markers and level labels), "levels", "none" (no marker),
+// Waits for the chart's reported overlay state: "drawn" (markers and off-exchange levels in the key), "levels", "none" (no marker),
 // "six" (six markers), "finraOff" and "finraOn" (FINRA lines gone or back).
 const ovWait = (p, sel, kind, ms = 30000) => p.waitForFunction(([s, k]) => {
   const w = document.querySelector(s);
   if (!w) return false;
   const J = (a) => { try { return JSON.parse(w.getAttribute(a) || "[]"); } catch { return []; } };
   const n = Number(w.getAttribute("data-flow-markers") || 0);
-  if (k === "drawn") return n > 0 && J("data-level-label-boxes").length > 0;
+  const levels = !!w.querySelector('[data-testid="chart-level-key"] li:is([data-kind="finra"], [data-kind="schwab"])');
+  if (k === "drawn") return n > 0 && levels;
   if (k === "markers") return n > 0;
-  if (k === "levels") return J("data-level-label-boxes").length > 0;
+  if (k === "levels") return levels;
   if (k === "none") return w.getAttribute("data-flow-markers") === "0";
   if (k === "six") return n === 6;
   if (k === "finraOff") return !J("data-level-lines").some((l) => l.source === "finra");
@@ -4983,10 +4996,10 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (tg.length !== 3 || !tg.every((x) => x.pressed === "true" && x.h >= floor && x.right <= x.vw + 1 && !OV_BANNED.test(x.text))) bad.push(`switches ${JSON.stringify(tg)}`);
     if (st.errors.length || !st.flow || !st.off) bad.push(`fixture flow ${st.flow} off ${st.off} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
     const ok = bad.length === 0;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} whale alert markers drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.levelLabels.length} level labels (${[...sources].join(", ")}), ${m?.levelDropped} dropped, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} whale alert markers drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.key.length} key rows (${[...sources].join(", ")}), names on the plot ${JSON.stringify(m?.titles)}, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
     if (!ok) failed = true;
     console.log(`  flow labels: ${(m?.flowLabels || []).map((x) => x.text).join(" | ")}`);
-    console.log(`  level labels: ${(m?.levelLabels || []).map((x) => x.text).join(" | ")}`);
+    console.log(`  level key: ${(m?.key || []).map((x) => x.text).join(" | ")}`);
     ovRows.push({ label, m, tg, bad });
     await shoot(p, p.locator(W).first(), `${OUT}/34-overlays-chart-${width}.png`).catch(() => {});
 
@@ -5150,7 +5163,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.key.length} key rows, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 
@@ -5854,7 +5867,7 @@ for (const width of [390, 1024, 1920]) {
     const fixtureOk = !!st && st.flow > 0 && st.off > 0 && st.errors.length === 0;
     const ok = bad1.length === 0 && bad2.length === 0 && pollOk && fixtureOk && m1?.markersN === m2?.markersN;
     w3Rows[`overlays-${width}`] = { m1, m2, bad1, bad2, open1, shut, gone, ok };
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: before ${m1?.markersN} markers and ${m1?.levelLabels.length} level labels${bad1.length ? ` (problems ${JSON.stringify(bad1.slice(0, 4))})` : ""}; collapsed: chart not mounted ${gone.chart === 0}, header ${gone.header}, candle reads while collapsed ${shut.during} over ${Math.round((shut.ms || 0) / 1000)} s with a focus event (drawn: ${open1.afterFocus} on the focus refetch); expanded: ${m2?.markersN} markers and ${m2?.levelLabels.length} level labels inside the plot${bad2.length ? ` (problems ${JSON.stringify(bad2.slice(0, 4))})` : ""}; fixtures ${fixtureOk ? "applied" : JSON.stringify(st)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: before ${m1?.markersN} markers and ${m1?.key.length} key rows${bad1.length ? ` (problems ${JSON.stringify(bad1.slice(0, 4))})` : ""}; collapsed: chart not mounted ${gone.chart === 0}, header ${gone.header}, candle reads while collapsed ${shut.during} over ${Math.round((shut.ms || 0) / 1000)} s with a focus event (drawn: ${open1.afterFocus} on the focus refetch); expanded: ${m2?.markersN} markers and ${m2?.key.length} key rows inside the plot${bad2.length ? ` (problems ${JSON.stringify(bad2.slice(0, 4))})` : ""}; fixtures ${fixtureOk ? "applied" : JSON.stringify(st)}`);
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }

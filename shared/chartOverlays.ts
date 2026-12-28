@@ -241,19 +241,21 @@ export interface Box { key: string; x: number; y: number; w: number; h: number }
 const hits = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, gap = 0) =>
   a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
-/** A level as the key under a phone's chart lists it. */
+/** A level as the key under a chart lists it. */
 export interface KeyLevel { price: number; name: string; color: string; dash: "price" | "finra" | "schwab" }
-export interface KeyRow { price: string; names: string; marks: Array<{ color: string; dash: KeyLevel["dash"] }> }
+export interface KeyRow { names: string; prices: string[]; kind: KeyLevel["dash"]; colors: string[] }
 
-/** The key's rows, highest price first; levels at one price (as shown, to the cent) share a row. */
+/** The key's rows: the named levels highest first, those at one price (as shown, to the cent) sharing a row; then a row for
+ *  each off-exchange source with every price it draws. */
 export function levelKey(levels: readonly KeyLevel[]): KeyRow[] {
   const rows = new Map<string, KeyRow>();
-  for (const l of [...levels].sort((a, b) => b.price - a.price)) {
-    const price = l.price.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    const row = rows.get(price) ?? { price, names: "", marks: [] };
+  for (const l of [...levels].sort((a, b) => Number(a.dash !== "price") - Number(b.dash !== "price") || b.price - a.price)) {
+    const price = l.price.toLocaleString("en-US", { maximumFractionDigits: 2 }), id = l.dash === "price" ? price : l.dash;
+    const row = rows.get(id) ?? { names: "", prices: [], kind: l.dash, colors: [] };
     if (!row.names.split(" · ").includes(l.name)) row.names = row.names ? `${row.names} · ${l.name}` : l.name;
-    if (!row.marks.some((m) => m.color === l.color && m.dash === l.dash)) row.marks.push({ color: l.color, dash: l.dash });
-    rows.set(price, row);
+    if (!row.prices.includes(price)) row.prices.push(price);
+    if (!row.colors.includes(l.color)) row.colors.push(l.color);
+    rows.set(id, row);
   }
   return [...rows.values()];
 }
@@ -310,38 +312,6 @@ export function stackMarkers(
     out.push({ key: c.key, x: c.x, y, r: c.r, extent: c.edge - (y - c.r) });
   }
   return out;
-}
-
-/**
- * Level labels at the pane's left edge, each centred on its line, inside the pane (never over the price scale or
- * the time axis): one that would touch a placed label or a reserved box steps away from its line a label height at a
- * time, down then up, up to `maxSteps`; one with no free spot is dropped (the page lists it in Details). Lines off the
- * pane (y outside 0..height) are not labelled and are reported as off chart.
- */
-export function placeLevelLabels(
-  items: ReadonlyArray<{ key: string; y: number; w: number; h: number }>,
-  pane: { width: number; height: number },
-  blocks: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [],
-  opts: { x?: number; gap?: number; maxSteps?: number } = {},
-): { placed: Box[]; dropped: string[]; offChart: string[] } {
-  const x0 = opts.x ?? 4, gap = opts.gap ?? 2, maxSteps = opts.maxSteps ?? 3;
-  const placed: Box[] = [], dropped: string[] = [], offChart: string[] = [];
-  for (const it of [...items].sort((a, b) => a.y - b.y)) {
-    if (!(it.y >= 0 && it.y <= pane.height)) { offChart.push(it.key); continue; }
-    const w = Math.ceil(Math.min(it.w, Math.max(0, pane.width - x0))), h = Math.ceil(it.h);
-    let done: Box | null = null;
-    for (let step = 0; step <= maxSteps && !done; step++) {
-      for (const dir of step === 0 ? [0] : [1, -1]) {
-        const b: Box = { key: it.key, x: x0, y: Math.round(it.y - h / 2 + dir * step * (h + gap)), w, h };
-        if (b.y < 0 || b.y + b.h > pane.height || b.x + b.w > pane.width) continue;
-        if (placed.some((p) => hits(b, p, gap)) || blocks.some((p) => hits(b, p, gap))) continue;
-        done = b;
-        break;
-      }
-    }
-    if (done) placed.push(done); else dropped.push(it.key);
-  }
-  return { placed, dropped, offChart };
 }
 
 // ── New whale alerts between Active Flow reads (owner review, Dec 20, 2026, R-W11) ───────────────────────────────

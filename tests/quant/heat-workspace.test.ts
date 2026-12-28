@@ -12,6 +12,7 @@ import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines"
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
 import { wienerScorecard } from "../../shared/odteWiener";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
+import { fullDate } from "../../shared/fullDate";
 import { levelKey, levelTagRoom } from "../../shared/chartOverlays";
 import { contrastRatio, glassAlphas, over, type Rgb } from "../../shared/glass";
 import { THEME, THEMES, backdrops } from "./glass-pairs";
@@ -253,16 +254,17 @@ test("the odds table is full width with no Record column until a level is scored
   assert.match(c, /const scored = rows\.some\(\(r\) => \(r\.n \?\? 0\) > 0\);/);
   assert.match(c, /\{scored && <th [^\n]*>Record<\/th>\}/);
   assert.match(c, /buckets\.length > 0 \? "lg:grid-cols-/);
-  assert.match(src("client/src/screens.css"), /:is\(\[data-heat-whole="stack"\], \[data-heat-whole="narrow"\]\) \.bc-heat-box \{ max-height: min\(70vh, 480px\); \}/);
+  assert.match(src("client/src/screens.css"), /:is\(\[data-heat-whole="stack"\], \[data-heat-whole="narrow"\]\) \.bc-heat-box \{ max-height: min\(70vh, 600px\); \}/);
   assert.match(src("client/src/screens.css"), /\[data-testid="ws-panel"\] \.bc-heat-box \{ max-height: min\(70vh, 640px\); \}/);
 });
 
-test("a phone's chart key: highest first, one row a price, both names on it", () => {
+test("the chart's key: highest first, one row a price, both names on it", () => {
   const rows = levelKey([
     { price: 7430.6, name: "ACCEL band 1", color: "#a78bfa", dash: "price" }, { price: 7465, name: "Ceiling", color: "#f43f5e", dash: "price" },
-    { price: 7465, name: "Close magnet", color: "#38bdf8", dash: "price" }, { price: 7466, name: "Turning point", color: "#f59e0b", dash: "price" }]);
-  assert.deepEqual(rows.map((r) => `${r.names} ${r.price}`), ["Turning point 7,466", "Ceiling · Close magnet 7,465", "ACCEL band 1 7,430.6"]);
-  assert.equal(rows[1].marks.length, 2);
+    { price: 7465, name: "Close magnet", color: "#38bdf8", dash: "price" }, { price: 7466, name: "Turning point", color: "#f59e0b", dash: "price" },
+    { price: 7500, name: "FINRA off-exchange volume", color: "#cbd5e1", dash: "finra" }, { price: 7400.25, name: "FINRA off-exchange volume", color: "#cbd5e1", dash: "finra" }]);
+  assert.deepEqual(rows.map((r) => `${r.names} ${r.prices.join(" · ")}`), ["Turning point 7,466", "Ceiling · Close magnet 7,465", "ACCEL band 1 7,430.6", "FINRA off-exchange volume 7,500 · 7,400.25"], "a source's levels share its one row, after the named ones");
+  assert.equal(rows[1].colors.length, 2);
   assert.deepEqual(levelKey([]), []);
 });
 
@@ -281,11 +283,31 @@ test("no level's price tag is cut by the plot's edge, however close the levels s
   }
 });
 
-test("a phone's board: the map before its header card, one line of controls, names in the chart's key", () => {
+test("a board's narrower panel: the map before its header card, what is not normal in its title row, dates in the menu", () => {
   const h = src("client/src/components/Heatseeker.tsx"), whole = h.slice(h.indexOf("function HeatWhole("), h.indexOf("export default function Heatseeker("));
-  assert.match(whole, /\{!narrow && <HeatHeaderCard \/>\}\s*<HeatGridCard \/>\s*\{narrow && <OiStateBanner [^\n]*\}\s*\{narrow && <HeatHeaderCard \/>\}/);
+  assert.match(whole, /<MapFirst\.Provider value=\{embedded\}><HeatGridCard \/><\/MapFirst\.Provider>\s*<OiStateBanner [^\n]*\/>\s*<HeatHeaderCard \/>/);
   assert.match(whole, /map && measured && !useSplit/);
+  assert.match(h, /if \(!useContext\(MapFirst\) \|\| !w\.length\) return null;/, "nothing when all is well");
+  assert.match(h, /`\$\{fullDate\(nearest\)\} · nearest`/);
+  assert.match(h, /`\$\{fullDate\(q\.date\)\} · /);
   assert.match(h, /fullDate\(e\.date\)\} · \{e\.dte\}DTE/);
-  assert.match(src("client/src/workspace/panels/PriceChartPanel.tsx"), /levelNames=\{size\?\.cls === "phone" \? "key" : "plot"\}/);
+  // The rule itself, run from the source: worst first, in the header card's words, empty on a good read.
+  const js = h.slice(h.indexOf("function mapWarnings("), h.indexOf("function MapWarning(")).replace(/\(data: any, now: number\): string\[\]/, "(data, now)").replace("const oi: OiState | null", "const oi").replace("(x): x is string => !!x", "(x) => !!x");
+  const warn = new Function("fullDate", `${js}; return mapWarnings;`)(fullDate) as (d: unknown, now: number) => string[];
+  const good = { chainAsOfMs: 1000, chainMaxAgeMs: 60_000, oiState: { source: "live" }, oiBasis: { sessionDate: "2026-12-28", postingPending: false } };
+  assert.deepEqual(warn(good, 2000), []);
+  assert.deepEqual(warn({ ...good, chainStale: true }, 2000), ["Chain stale"]);
+  assert.deepEqual(warn(good, 100_000), ["Chain stale"], "a read past its age says so without the server's flag");
+  assert.deepEqual(warn({ ...good, chainLastSession: true }, 100_000), ["Last session"]);
+  assert.deepEqual(warn({ ...good, oiState: { source: "held", sessionDate: "2026-12-24" }, oiBasis: null }, 2000), ["OI held from Dec 24, 2026"]);
+  assert.deepEqual(warn({ ...good, oiState: { source: "none" }, chainStale: true }, 2000), ["Chain stale", "No open interest"]);
+  assert.deepEqual(warn({ ...good, oiBasis: null }, 2000), ["OI date unknown"]);
+  assert.deepEqual(warn({ ...good, oiBasis: { sessionDate: "2026-12-28", postingPending: true } }, 2000), ["OI posting pending"]);
+});
+
+test("no level's name is written on a chart's plot, and the chart says so for the CI scan", () => {
+  const c = src("client/src/components/LightweightCandlestick.tsx");
+  assert.deepEqual([...c.matchAll(/^\s+title: ("[^\n]*|[a-zA-Z][^\n;]*),$/gm)].map((m) => m[1]), ['""']);
+  assert.match(c, /"data-plot-titles", JSON\.stringify\(gammaLinesRef\.current\.map\(\(l\) => l\.options\(\)\.title\)\)/, "read back from the library's lines");
   assert.match(src("client/src/workspace/Workspace.tsx"), /bc-poster flex min-w-0 flex-1 select-none items-center self-stretch/);
 });

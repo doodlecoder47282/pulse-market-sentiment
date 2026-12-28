@@ -96,8 +96,8 @@
 [data-testid="ws-panel"] .bc-heat-box { max-height: min(70vh, 640px); }
 /* A phone's panel stops at 80% of the screen: the box takes what its controls and the card's own head leave of that. */
 @media (max-width: 767px) { [data-testid="ws-panel"] [data-heat-whole="narrow"] .bc-heat-box { max-height: max(240px, calc(80vh - 300px)); } }
-/* Stacked (a panel under 1,100 px), the header card stands over the map: a shorter box, so its middle is still in the panel. */
-@media (min-width: 768px) { [data-testid="ws-panel"] :is([data-heat-whole="stack"], [data-heat-whole="narrow"]) .bc-heat-box { max-height: min(70vh, 480px); } }
+/* A panel under 1,100 px has its controls over the map: a box that ends inside the panel with them. */
+@media (min-width: 768px) { [data-testid="ws-panel"] :is([data-heat-whole="stack"], [data-heat-whole="narrow"]) .bc-heat-box { max-height: min(70vh, 600px); } }
 .bc-heat-swap { display: none; }
 @container (max-width: 639px) {
   .bc-heat-swap { display: inline-block; }
