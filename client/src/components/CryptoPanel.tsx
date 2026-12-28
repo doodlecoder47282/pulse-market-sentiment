@@ -31,7 +31,7 @@ import type { LaunchEvidence } from "@shared/cryptoLaunch";
 import { apiJson } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -46,6 +46,8 @@ import type { CryptoReplay } from "@shared/cryptoReplay";
 import type { LinePosition, MemeClass, TradeCost } from "@shared/memeStructure";
 import { cryptoPlan, type PlanIn } from "@shared/cryptoPlan";
 import { tierOddsLine, type TierId } from "@shared/cryptoTiers";
+import { coinFace, cutTally, entryChecks, firstToSee, recordDetail, recordLine, STEP_LABELS, STEPS_NOTE, type StepDesk } from "@shared/cryptoSteps";
+import type { PlanSummary } from "@shared/exitPlan";
 
 // ─── types (mirror server) ──────────────────────────────────────────────
 
@@ -57,7 +59,9 @@ interface Candidate {
   pumpfunGraduate: boolean; discoveredVia: string;
   priceUsd: number | null; marketCap: number | null; fdv: number | null; liquidityUsd: number | null;
   vol5m: number | null; vol1h: number | null; vol24h: number | null;
-  buys5m: number | null; sells5m: number | null;
+  buys5m: number | null; sells5m: number | null; buys1h?: number | null; sells1h?: number | null;
+  /** When the desk last read this pair, and the flow readings its verdict saw. */
+  lastRefreshAt?: number | null; gatesAtScore?: { flowReadings: Array<number | null> } | null;
   chg5m: number | null; chg1h: number | null; chg24h: number | null;
   boosted: boolean; ageMinutes: number | null;
   mintAuthorityActive: boolean | null; freezeAuthorityActive: boolean | null;
@@ -158,6 +162,8 @@ interface SignalsResp {
   // Net return of a $100 position per first-ENTER coin under a stated exit
   // rule (shared/cryptoExpectancy.ts): bookkeeping on what happened, not a forecast.
   expectancy?: { graded: Expectancy; hold: Expectancy; peak: Expectancy; basis: string; versions?: Record<string, number>; currentVersion?: string };
+  /** The rule-book exit plan followed on the first Enter of each coin (server/exitPlanBook.ts); null when it could not be read. */
+  exitPlan?: PlanSummary | null;
   /** Persistent desk risk state from the majors read; off or unknown holds every candidate at WATCH. */
   desk?: { state: "on" | "off" | "unknown"; reason: string; asOf: number | null; btcVsVwap24hPct: number | null };
   /** The versioned rule book every verdict and grade on this tab comes from (shared/cryptoRules.ts). */
@@ -251,12 +257,17 @@ function AutopsyCard() {
   const ok = res?.dataState === "ok" ? res : null;
   return (
     <div className="rounded-lg border border-border/50 bg-card/40 p-3 space-y-2" data-testid="crypto-autopsy">
-      <div className="text-sm font-semibold text-foreground">Contract autopsy</div>
-      <p className="text-[11px] text-muted-foreground">Paste a Solana token's contract address. The desk reads it once, from the same sources it uses for its own list, and shows each rule with the value read and whether it was read at all. A single read: not a signal, not logged, not graded.</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void run(); }} placeholder="token contract address" className="min-h-[44px] flex-1 font-mono text-xs" spellCheck={false} autoCapitalize="off" autoCorrect="off" data-testid="crypto-autopsy-input" />
-        <Button size="sm" variant="outline" className="min-h-[44px] sm:min-w-[120px]" onClick={run} disabled={busy || !text.trim()} data-testid="crypto-autopsy-run">{busy ? "Reading…" : "Run autopsy"}</Button>
-      </div>
+      {/* No typing needed for the tab's reads (master list X14): the address box opens on a tap; a result stays on the card. */}
+      <details data-testid="crypto-autopsy-box">
+        <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-semibold text-foreground">Contract autopsy <span className="text-[11px] font-normal text-muted-foreground">check one token by its address</span></summary>
+        <div className="space-y-2">
+          <p className="text-[11px] text-muted-foreground">Paste a Solana token's contract address. The desk reads it once, from the same sources it uses for its own list, and shows each rule with the value read and whether it was read at all. A single read: not a signal, not logged, not graded.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void run(); }} placeholder="token contract address" className="min-h-[44px] flex-1 font-mono text-xs" spellCheck={false} autoCapitalize="off" autoCorrect="off" data-testid="crypto-autopsy-input" />
+            <Button size="sm" variant="outline" className="min-h-[44px] sm:min-w-[120px]" onClick={run} disabled={busy || !text.trim()} data-testid="crypto-autopsy-run">{busy ? "Reading…" : "Run autopsy"}</Button>
+          </div>
+        </div>
+      </details>
       {err && <div role="status" className="text-[11px] text-amber-300" data-testid="crypto-autopsy-error">{err}</div>}
       {res && !ok && (
         <div role="status" className="text-[11px] text-amber-300" data-testid="crypto-autopsy-state">
@@ -517,7 +528,7 @@ function DeskBrief({ feed, feedError, health, sig, enters, watches, onPick }: {
                 <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
                   cap {capText(c)} · liq {c.liquidityUsd != null ? fmtUsd(c.liquidityUsd) : "n/a"}
                 </div>
-                {c.verdictReasons[0] && <div className="mt-0.5 line-clamp-2 break-words text-[11px] text-muted-foreground">{c.verdictReasons[0]}</div>}
+                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">First: {firstToSee(c, sig?.desk ?? null, feed?.asOf ?? Date.now())}</div>
               </button>
               <CoinLinks chain={c.chain} mint={c.tokenAddress} symbol={c.symbol} />
             </li>
@@ -547,6 +558,8 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
   const enters = feed?.candidates.filter((c) => c.verdict === "ENTER") ?? [];
   const watches = feed?.candidates.filter((c) => c.verdict === "WATCH") ?? [];
   const passes = feed?.candidates.filter((c) => c.verdict === "PASS").slice(0, 20) ?? [];
+  // What every coin's lines need beside its own numbers: the desk risk, the graded record and the time of the read.
+  const read: CoinRead = { desk: sigQ.data?.desk ?? null, rec: sigQ.data?.exitPlan ?? null, recState: sigQ.data ? "ok" : sigQ.isError ? "error" : "loading", now: feed?.asOf ?? Date.now() };
   const jumpTo = (c: { chain: string; pairAddress: string }) => {
     setView("feed"); setExpanded(`${c.chain}:${c.pairAddress}`);
     setTimeout(() => document.getElementById(`crypto-card-${c.chain}-${c.pairAddress}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
@@ -673,23 +686,24 @@ export default function CryptoPanel({ imageButton }: { imageButton?: ReactNode }
           )}
           {feed && (
             <>
+              <p className="text-[11px] leading-snug text-muted-foreground" data-testid="crypto-steps-note">{STEPS_NOTE}</p>
               <Section
                 icon={<Zap className="h-4 w-4 text-lime-400" />}
                 title="Enter · flow confirmed, under $1M"
                 empty="nothing clears the bar right now. that's the system working, not broken."
-                items={enters} expanded={expanded} setExpanded={setExpanded} accent="enter"
+                items={enters} expanded={expanded} setExpanded={setExpanded} accent="enter" read={read}
               />
               <Section
                 icon={<Eye className="h-4 w-4 text-amber-400" />}
                 title="Watch · forming, waiting on flow"
                 empty="no setups forming."
-                items={watches} expanded={expanded} setExpanded={setExpanded} accent="watch"
+                items={watches} expanded={expanded} setExpanded={setExpanded} accent="watch" read={read}
               />
               <Section
-                icon={<XCircle className="h-4 w-4 text-muted-foreground" />}
+                icon={<XCircle className="h-4 w-4 text-muted-foreground" />} note={cutTally(feed.candidates)}
                 title="Pass · seen and rejected"
                 empty="scanner warming up…"
-                items={passes} expanded={expanded} setExpanded={setExpanded} accent="pass" collapsedByDefault
+                items={passes} expanded={expanded} setExpanded={setExpanded} accent="pass" collapsedByDefault read={read}
               />
             </>
           )}
@@ -746,7 +760,10 @@ function TrackingBanner({ sig, view }: { sig?: SignalsResp; view: string }) {
 
 // ─── candidate sections ─────────────────────────────────────────────────
 
-function Section({ icon, title, empty, items, expanded, setExpanded, accent, collapsedByDefault }: {
+interface CoinRead { desk: StepDesk | null; rec: PlanSummary | null; recState: "ok" | "loading" | "error"; now: number }
+
+function Section({ icon, title, empty, items, expanded, setExpanded, accent, collapsedByDefault, read, note }: {
+  read: CoinRead; note?: string;
   icon: React.ReactNode; title: string; empty: string; items: Candidate[];
   expanded: string | null; setExpanded: (k: string | null) => void;
   accent: "enter" | "watch" | "pass"; collapsedByDefault?: boolean;
@@ -760,11 +777,12 @@ function Section({ icon, title, empty, items, expanded, setExpanded, accent, col
         <span className="rounded-full bg-muted/60 px-1.5 text-[11px] text-muted-foreground">{items.length}</span>
         <span className="ml-auto text-[11px] text-muted-foreground">{open ? "hide" : "show"}</span>
       </button>
+      {note && <p className="mt-1 text-[11px] leading-snug text-muted-foreground" data-testid={`crypto-note-${accent}`}>{note}</p>}
       {open && (
         <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
           {items.length === 0 && <p className="text-[11px] text-muted-foreground">{empty}</p>}
           {items.map((c) => (
-            <TokenCard key={`${c.chain}:${c.pairAddress}`} c={c} accent={accent}
+            <TokenCard key={`${c.chain}:${c.pairAddress}`} c={c} accent={accent} read={read}
               isOpen={expanded === `${c.chain}:${c.pairAddress}`}
               toggle={() => setExpanded(expanded === `${c.chain}:${c.pairAddress}` ? null : `${c.chain}:${c.pairAddress}`)} />
           ))}
@@ -774,7 +792,7 @@ function Section({ icon, title, empty, items, expanded, setExpanded, accent, col
   );
 }
 
-function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string; isOpen: boolean; toggle: () => void }) {
+function TokenCard({ c, accent, isOpen, toggle, read }: { c: Candidate; accent: string; isOpen: boolean; toggle: () => void; read: CoinRead }) {
   const border =
     accent === "enter" ? "border-lime-400/35 hover:border-lime-400/60"
     : accent === "watch" ? "border-amber-400/30 hover:border-amber-400/55"
@@ -782,6 +800,7 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
   const cap = capOf(c);
   const mcapPct = cap.cap != null ? Math.min(100, (cap.cap / 1_000_000) * 100) : 0;
   const [more, setMore] = useState(false);
+  const face = coinFace(c, read.desk, recordLine(read.rec, read.recState), read.now);
   return (
     <div id={`crypto-card-${c.chain}-${c.pairAddress}`} className="scroll-mt-24">
     <button
@@ -789,12 +808,54 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
       className={`group w-full rounded-xl border ${border} bg-card/60 p-3 text-left transition-all`}
       data-testid={`crypto-card-${c.pairAddress.slice(0, 8)}`}
     >
+      {/* The face: at most 40 words in every state (shared/cryptoSteps.ts coinFace, tested there). Everything else is one tap away. */}
       <div className="flex items-center gap-2.5">
-        {/* score ring */}
         <ScoreRing score={c.score ?? 0} accent={accent} />
         <div className="min-w-0 flex-1">
+          <div className="truncate font-mono text-[15px] font-bold leading-tight">{face.symbol}</div>
+          <div className="mt-0.5 flex items-center gap-0.5 text-[12px] text-muted-foreground"><Clock className="h-3 w-3" />{face.age}</div>
+        </div>
+        <div className="shrink-0 text-right">
+          <div className="font-mono text-[15px] font-bold leading-tight tabular-nums" title={cap.basis === "fdv" ? "DexScreener reports no market cap for this pair; the desk scores and grades it on fully diluted value" : cap.basis === "marketCap" ? "DexScreener market cap" : "no market cap or FDV reported"}>{face.cap}</div>
+          <div className={`mt-0.5 font-mono text-[12px] tabular-nums ${pctCls(c.chg1h)}`}>{face.change}</div>
+        </div>
+      </div>
+      {face.steps ? (
+        <dl className="mt-2.5 grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 border-t border-border/40 pt-2.5 text-[13px] leading-snug" data-testid="crypto-coin-steps">
+          {STEP_LABELS.map(([k, label]) => (
+            <Fragment key={k}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={`min-w-0 break-words tabular-nums ${k === "first" ? "font-semibold text-foreground" : k === "record" ? "text-muted-foreground" : "text-foreground"}`} data-testid={`crypto-step-${k}`}>{face.steps![k]}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : face.cut ? (
+        <p className="mt-2 text-[13px] leading-snug" data-testid="crypto-coin-cut"><span className="text-muted-foreground">Cut </span>{face.cut}</p>
+      ) : null}
+
+      {/* expanded, in one fixed order: verdict, why, risk, exit plan (then the record in CoinDesk); the rest sits under "More detail" */}
+      {isOpen && (
+        <div className="mt-3 space-y-3 border-t border-border/40 pt-2.5" data-testid="crypto-card-order">
+          <CardBlock n={1} title="Verdict">
+            <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-verdict">
+              <span className="font-semibold">{c.verdict ?? "no verdict yet"}</span>
+              {c.verdictCode && <span className="text-muted-foreground" data-testid={`crypto-verdict-code-${c.verdictCode}`}> · code {c.verdictCode}: {VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ?? "—"}</span>}
+            </p>
+            {face.steps && (
+              <ul className="space-y-0.5 text-[11px] leading-snug" data-testid="crypto-entry-checks">
+                {entryChecks(c, read.desk, read.now).map((x) => (
+                  <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2">
+                    <span className="min-w-0 break-words text-muted-foreground">{x.rule}: <span className="text-foreground">{x.now}</span></span>
+                    <span className={x.state === "met" ? "text-emerald-300" : "text-amber-300"}>{x.state}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {face.steps && <p className="text-[11px] leading-snug text-muted-foreground" data-testid="crypto-record-detail">{recordDetail(read.rec, read.recState)}</p>}
+          </CardBlock>
+          <div data-testid="crypto-card-tags">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate font-mono text-sm font-bold">{c.symbol}</span>
+            <span className="min-w-0 break-words text-[12px] text-muted-foreground">{c.name}</span>
             {c.pumpfunGraduate && (
               <span className="rounded bg-emerald-500/15 px-1 py-px text-[11px] font-semibold text-emerald-300" title="graduated the pump.fun bonding curve">
                 pump.fun grad
@@ -813,19 +874,6 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
             <LineChip line={c.structure?.line} />
             <CategoryChip k={c.structure?.category} />
           </div>
-          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="truncate">{c.name}</span>
-            <span className="flex items-center gap-0.5 shrink-0"><Clock className="h-2.5 w-2.5" />{fmtAge(c.ageMinutes)}</span>
-          </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="font-mono text-sm font-bold tabular-nums" title={cap.basis === "fdv" ? "DexScreener reports no market cap for this pair; the desk scores and grades it on fully diluted value" : cap.basis === "marketCap" ? "DexScreener market cap" : "no market cap or FDV reported"}>{fmtUsd(cap.cap)}{cap.basis === "fdv" ? <span className="ml-1 text-[10px] font-normal text-muted-foreground">FDV</span> : null}</div>
-          <div className={`font-mono text-[11px] tabular-nums ${pctCls(c.chg1h)}`}>
-            {c.chg1h != null ? `${c.chg1h >= 0 ? "+" : ""}${c.chg1h.toFixed(0)}% 1h` : "—"}
-          </div>
-        </div>
-      </div>
-
       {/* mcap runway bar: 0 → 1M with lime fill */}
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted/50">
         <div
@@ -862,16 +910,7 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
         <Stat label="accel" value={c.volAccel != null ? `${c.volAccel.toFixed(1)}x` : "—"} hot={(c.volAccel ?? 0) >= 2} />
         <Stat label="buys 5m" value={c.netBuyRatio5m != null ? `${Math.round(c.netBuyRatio5m * 100)}%` : "—"} hot={(c.netBuyRatio5m ?? 0) >= 0.65} />
       </div>
-
-      {/* expanded, in one fixed order: verdict, why, risk, exit plan (then the record in CoinDesk); the rest sits under "More detail" */}
-      {isOpen && (
-        <div className="mt-3 space-y-3 border-t border-border/40 pt-2.5" data-testid="crypto-card-order">
-          <CardBlock n={1} title="Verdict">
-            <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-verdict">
-              <span className="font-semibold">{c.verdict ?? "no verdict yet"}</span>
-              {c.verdictCode && <span className="text-muted-foreground" data-testid={`crypto-verdict-code-${c.verdictCode}`}> · code {c.verdictCode}: {VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ?? "—"}</span>}
-            </p>
-          </CardBlock>
+          </div>
           {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} cleared={c.verdict === "ENTER"} heldWhy={c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${c.verdictCode && VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ? `: ${VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT]}` : ""}`} engineMaxUsd={c.risk?.maxPositionUsd ?? null} engineLiquidityUsd={c.risk?.sizedOnLiquidityUsd ?? null} />}
           <CardBlock n={2} title="Why">
             <div className="text-[11px] leading-snug text-foreground/90">
@@ -1043,7 +1082,7 @@ function CoinPlan({ c, cleared, heldWhy, engineMaxUsd, engineLiquidityUsd }: { c
   const odds = tierOddsLine(((rec.data as any)?.tiers?.tiers ?? null) as Array<{ id: TierId; line: string }> | null, c);
   return (
     <div data-testid="crypto-card-plan" className="rounded-md border border-border/50 bg-muted/20 p-2">
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cleared ? "The plan" : "If it were bought"} · nothing to type in</div>
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cleared ? "The plan" : "If it clears every rule"} · nothing to type in</div>
       <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-plan-summary">{p.summary}</p>
       {p.state === "ok" && (
         <div className="mt-1.5 space-y-1 text-[11px] leading-snug text-muted-foreground">

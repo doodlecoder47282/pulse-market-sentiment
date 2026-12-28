@@ -122,6 +122,10 @@ export default function MemeStructureSection() {
   const [picked, setPicked] = useState<string | null>(null);
   const entries = watchQ.data?.entries ?? [];
   const pickedEntry = entries.find((e) => e.tokenAddress === picked) ?? entries.find((e) => e.liquidityUsd != null) ?? null;
+  // With no settled token on the watch, the cost card reads the first listed coin's pool (the feed the tab already loads),
+  // so it never waits for a typed number.
+  const feedQ = useQuery<{ candidates: Array<{ symbol: string; verdict: string | null; liquidityUsd: number | null }> }>({ queryKey: ["/api/crypto/feed"] });
+  const listed = feedQ.data?.candidates.find((c) => (c.verdict === "ENTER" || c.verdict === "WATCH") && c.liquidityUsd != null) ?? null;
 
   return (
     <div data-testid="meme-structure">
@@ -138,7 +142,7 @@ export default function MemeStructureSection() {
           <CommunityWatchCard watch={watchQ.data} loading={watchQ.isLoading} error={watchQ.isError} picked={pickedEntry?.tokenAddress ?? null} onPick={setPicked} />
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {/* keyed by token so a typed depth or cost does not carry over to another pool */}
-            <CostCard key={`cost-${pickedEntry?.tokenAddress ?? "none"}`} entry={pickedEntry} />
+            <CostCard key={`cost-${pickedEntry?.tokenAddress ?? "none"}`} entry={pickedEntry} listed={pickedEntry ? null : listed} />
             <RotationCard key={`rot-${pickedEntry?.tokenAddress ?? "none"}`} entry={pickedEntry} />
           </div>
         </div>
@@ -192,7 +196,7 @@ function CommunityWatchCard({ watch, loading, error, picked, onPick }: {
       {error && <p className="mt-2 text-[11px] text-rose-300">watch unavailable (request failed)</p>}
       {watch && entries.length === 0 && (
         <p className="mt-2 text-[11px] text-muted-foreground">
-          {watch.writable ? "no tokens yet: add a Solana mint address below." : "the owner has not listed any tokens."}
+          {watch.writable ? "no tokens yet. One can be added by its address below." : "the owner has not listed any tokens."}
         </p>
       )}
       <div className="mt-2 space-y-2">
@@ -240,7 +244,9 @@ function CommunityWatchCard({ watch, loading, error, picked, onPick }: {
         })}
       </div>
       {watch?.writable && (
-        <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(ev) => { ev.preventDefault(); if (addr.trim()) add.mutate(); }}>
+        <details className="mt-2" data-testid="community-add-box">
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground underline underline-offset-2">Add a token by its address (optional)</summary>
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(ev) => { ev.preventDefault(); if (addr.trim()) add.mutate(); }}>
           <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Solana mint address" aria-label="token mint address"
             className="min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 py-1.5 font-mono text-xs" data-testid="community-add-address" />
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="label (optional)" aria-label="label"
@@ -250,6 +256,7 @@ function CommunityWatchCard({ watch, loading, error, picked, onPick }: {
           </button>
           {msg && <span className="w-full text-[11px] text-rose-300">{msg}</span>}
         </form>
+        </details>
       )}
       {msg && !watch?.writable && <p className="mt-2 text-[11px] text-rose-300">{msg}</p>}
       {watch && <p className="mt-2 text-[11px] text-muted-foreground">{watch.note} Source: {watch.source}.</p>}
@@ -265,7 +272,7 @@ const COST_PRESETS: Array<{ k: string; label: string; dex: number; app: number; 
   { k: "bot", label: "sniper bot (0.25% pool + 1% + priority)", dex: 0.25, app: 1, prio: 2 },
 ];
 
-function CostCard({ entry }: { entry: CommunityEntry | null }) {
+function CostCard({ entry, listed }: { entry: CommunityEntry | null; listed: { symbol: string; liquidityUsd: number | null } | null }) {
   // Raw strings for the typed fields so clearing a box does not snap to a clamp mid-keystroke.
   const [sizeRaw, setSizeRaw] = useState("1000");
   const [liqRaw, setLiqRaw] = useState<string | null>(null);
@@ -274,7 +281,8 @@ function CostCard({ entry }: { entry: CommunityEntry | null }) {
   const size = Number(sizeRaw) || 0;
   const manualLiq = liqRaw == null || liqRaw === "" ? null : Math.max(0, Number(liqRaw) || 0);
   const trades = Math.min(1000, Math.max(1, Math.floor(Number(tradesRaw) || 0)));
-  const liq = manualLiq ?? entry?.liquidityUsd ?? null;
+  const pool = entry ?? listed;
+  const liq = manualLiq ?? pool?.liquidityUsd ?? null;
   const p = COST_PRESETS.find((x) => x.k === preset) ?? COST_PRESETS[0];
   const cost = useMemo(() => tradeCost({ liquidityUsd: liq, sizeUsd: size, dexFeePct: p.dex, platformFeePct: p.app, priorityFeeUsd: p.prio }), [liq, size, p]);
   const rt = cost.roundTripPct;
@@ -284,22 +292,7 @@ function CostCard({ entry }: { entry: CommunityEntry | null }) {
     <div className="rounded-xl border border-border/50 bg-card/60 p-3" data-testid="cost-card">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold">Cost of a round trip</span>
-        <span className="text-[11px] text-muted-foreground">{entry ? `${entry.symbol ?? "token"} pool` : "enter a pool depth"} · constant-product impact + fees</span>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <label className="text-[11px] text-muted-foreground">size $
-          <input type="number" min={0} step="any" inputMode="decimal" value={sizeRaw} onChange={(e) => setSizeRaw(e.target.value)}
-            className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 font-mono text-xs text-foreground" data-testid="cost-size" />
-        </label>
-        <label className="text-[11px] text-muted-foreground">pool liquidity $
-          <input type="number" min={0} step="any" inputMode="decimal" value={liqRaw ?? (entry?.liquidityUsd != null ? String(entry.liquidityUsd) : "")} placeholder="not reported" onChange={(e) => setLiqRaw(e.target.value)}
-            className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 font-mono text-xs text-foreground" data-testid="cost-liq" />
-        </label>
-        <label className="col-span-2 text-[11px] text-muted-foreground">fees
-          <select value={preset} onChange={(e) => setPreset(e.target.value)} className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 text-xs text-foreground" data-testid="cost-preset">
-            {COST_PRESETS.map((x) => <option key={x.k} value={x.k}>{x.label}</option>)}
-          </select>
-        </label>
+        <span className="text-[11px] text-muted-foreground">{pool ? `${pool.symbol ?? "token"} pool` : "no pool read yet"} · constant-product impact + fees</span>
       </div>
       {cost.dataState !== "ok" ? (
         <p className="mt-2 text-[11px] text-amber-300" data-testid="cost-state">
@@ -326,10 +319,6 @@ function CostCard({ entry }: { entry: CommunityEntry | null }) {
           <div className="mt-2 rounded-md bg-muted/30 p-2">
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
               <span>zero edge (exit at the entry quote), ${size.toLocaleString()} start, {fmtPct(rt, 2)} per trip:</span>
-              <label className="ml-auto flex items-center gap-1">trades
-                <input type="number" min={1} max={1000} step="any" inputMode="numeric" value={tradesRaw} onChange={(e) => setTradesRaw(e.target.value)}
-                  className="w-16 rounded-md border border-border/60 bg-background px-1.5 py-1 font-mono text-xs text-foreground" data-testid="cost-trades" />
-              </label>
             </div>
             <div className="mt-1 grid grid-cols-2 gap-2 font-mono text-xs tabular-nums sm:grid-cols-4" data-testid="cost-zero-edge">
               {rows.map((n) => (
@@ -339,6 +328,28 @@ function CostCard({ entry }: { entry: CommunityEntry | null }) {
           </div>
         </>
       )}
+      <details className="mt-2" data-testid="cost-box">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground underline underline-offset-2">Change the size, pool, fees or number of trades (already filled in)</summary>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <label className="text-[11px] text-muted-foreground">size $
+          <input type="number" min={0} step="any" inputMode="decimal" value={sizeRaw} onChange={(e) => setSizeRaw(e.target.value)}
+            className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 font-mono text-xs text-foreground" data-testid="cost-size" />
+        </label>
+        <label className="text-[11px] text-muted-foreground">pool liquidity $
+          <input type="number" min={0} step="any" inputMode="decimal" value={liqRaw ?? (pool?.liquidityUsd != null ? String(pool.liquidityUsd) : "")} placeholder="not reported" onChange={(e) => setLiqRaw(e.target.value)}
+            className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 font-mono text-xs text-foreground" data-testid="cost-liq" />
+        </label>
+        <label className="col-span-2 text-[11px] text-muted-foreground">fees
+          <select value={preset} onChange={(e) => setPreset(e.target.value)} className="mt-0.5 w-full rounded-md border border-border/60 bg-background px-2 py-1.5 text-xs text-foreground" data-testid="cost-preset">
+            {COST_PRESETS.map((x) => <option key={x.k} value={x.k}>{x.label}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-[11px] text-muted-foreground">trades
+                <input type="number" min={1} max={1000} step="any" inputMode="numeric" value={tradesRaw} onChange={(e) => setTradesRaw(e.target.value)}
+                  className="w-16 rounded-md border border-border/60 bg-background px-1.5 py-1 font-mono text-xs text-foreground" data-testid="cost-trades" />
+              </label>
+      </div>
+      </details>
       <p className="mt-2 text-[11px] text-muted-foreground">{cost.assumptions.join(". ")}. Concentrated-liquidity pools differ.</p>
     </div>
   );
@@ -362,8 +373,16 @@ function RotationCard({ entry }: { entry: CommunityEntry | null }) {
     <div className="rounded-xl border border-border/50 bg-card/60 p-3" data-testid="rotation-card">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold">Hold vs rotate arithmetic</span>
-        <span className="text-[11px] text-muted-foreground">the published example, with timing on a slider</span>
+        <span className="text-[11px] text-muted-foreground">the published example, with {capture}% of each top and bottom caught</span>
       </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 rounded-md bg-muted/30 p-2 sm:grid-cols-4" data-testid="rotation-result">
+        <Stat label="holder" value={fmtUsd(r.holderUsd, 1)} title="rides every up-leg and sits through every dip of one coin" />
+        <Stat label="rotator" value={fmtUsd(r.rotatorUsd, 1)} title={`out at ${capture}% of each top, back in at ${capture}% of each bottom, ${r.rotations} swaps paid`} />
+        <Stat label="ratio" value={`${r.ratio}x`} title="rotator / holder" />
+        <Stat label="costs paid" value={fmtUsd(r.costsPaidUsd, 1)} />
+      </div>
+      <details className="mt-2" data-testid="rotation-box">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground underline underline-offset-2">Change the steps, timing or cost (already filled in)</summary>
       <div className="mt-2 space-y-1.5">
         {events.map((ev, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
@@ -398,12 +417,7 @@ function RotationCard({ entry }: { entry: CommunityEntry | null }) {
           <span className="block text-[11px] text-muted-foreground">{costRaw != null && costRaw !== "" ? "entered" : entry?.cost1k?.roundTripPct != null ? `default: $1k round trip in the ${entry.symbol ?? ""} pool` : "default 2% (deep pool)"}</span>
         </label>
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 rounded-md bg-muted/30 p-2 sm:grid-cols-4" data-testid="rotation-result">
-        <Stat label="holder" value={fmtUsd(r.holderUsd, 1)} title="rides every up-leg and sits through every dip of one coin" />
-        <Stat label="rotator" value={fmtUsd(r.rotatorUsd, 1)} title={`out at ${capture}% of each top, back in at ${capture}% of each bottom, ${r.rotations} swaps paid`} />
-        <Stat label="ratio" value={`${r.ratio}x`} title="rotator / holder" />
-        <Stat label="costs paid" value={fmtUsd(r.costsPaidUsd, 1)} />
-      </div>
+      </details>
       <p className="mt-2 text-[11px] text-muted-foreground">
         With perfect timing and no costs this example gives {fmtUsd(perfect.rotatorUsd, 0)} against {fmtUsd(perfect.holderUsd, 0)} ({perfect.ratio}x), the published figure. {r.assumptions.join(". ")}.
       </p>

@@ -303,3 +303,74 @@ refresh.
 No score, verdict, trim, stop or horizon reads them. A candle feature enters
 the rule book only when the graded record shows it separates winners from
 losers, as a versioned threshold with its own review.
+
+## 10. The card with nothing to type (Build K, 2026-12-28)
+
+`shared/cryptoSteps.ts` is the one place a coin's face is worded, at most 40 words in every state
+(tests/quant/crypto-steps.test.ts). It holds no threshold.
+
+- Listed coin (Enter or Watch), five lines: Entry; First (the rule the served verdict code is waiting on, with
+  the number read or why it was not read); Trim (the market cap at each trim); Exit; Record (the exit-plan
+  record of the current rule version with its n, "no record yet, n=0" when empty, no rate under the gate).
+- Caps count from the cap now, or from the entry ceiling when the coin is above it. They are not the caps an
+  earlier Enter row is graded on (that row keeps its own entry cap).
+- Cut coin, one line: the first rule it failed, with the number and the limit. The Pass section shows the
+  count by reason without a tap; it covers the coins the feed serves (at most 80), not every tracked pool.
+- Size comes from the pool. A saved bankroll can only make it smaller; no read waits for it.
+- Kept, each behind a tap, 13 boxes: contract address (1); bankroll (1); community token address and label
+  (2); cost of a round trip: size, pool, fees, trades (4); hold-or-rotate: step multiple, dip, other coin's
+  multiple, timing slider, cost (5 kinds; the step boxes repeat for each step).
+
+Exit arithmetic checked by hand on three sample coins (same test file), $100 in unless said:
+
+| Coin | Path | Net by hand and by code |
+|---|---|---|
+| $400K cap, $60K pool | half at 2x, a quarter at 4x, the rest at 0.95x | +115.77% |
+| $300K cap, $40K pool | straight to zero; or half at 2x and then zero | -100%; -3.80% |
+| $250K cap, $8.5K pool | first read past the exit is 0.6x with $6.6K left | -44.19%; -43.42% on the rule's own $42 |
+
+The -35% exit is a level, not a promise: a coin that gaps to zero returns nothing. The record is quoted on
+$100, which is more than the sizing rule allows in a pool under $20K, so fees and impact there are not the
+rule-sized position's.
+
+## 11. Intake: what the record says about tightening it (2026-12-28)
+
+No threshold changed; the version stays 2026.11.18-1. The live record could not be read (the site is down), so
+this rests on the readings already written in docs/BATCAVE_STATE.md and docs/MASTER_FIX_LIST.md:
+
+| Idea | Evidence on file | Answer |
+|---|---|---|
+| Only coins past 10 minutes and over $100K cap | newer half 7 of 55 won, mean net -69.9%, against 59 of 197 and -64.0% for structure only (2026-11-17) | no: it did worse |
+| Two-sided trading | 18 of 97, -67.7% | no |
+| One sign of attention | 8 of 44, -59.8% | under 50 coins: counts only |
+| A higher score floor | 17.8% against 13.1% won, called a weak separator (2026-12-06; n of each half not on file) | not enough |
+| A top-10 holder limit | not recorded on any coin with a known outcome (2026-12-06) | cannot be judged yet |
+
+Proposed to the owner, in order: (1) when the site is back, read replay section 6 (the second look, 30 to 90
+minutes in) once it has 50 priced coins, and set the intake there if its newer half holds up; (2) then the
+top-10 holder read. Either would be a new rule version, reviewed, judged on later coins only. Stated so that
+"n=0" is not misread: no Enter had been issued as of the last note on file. The score needs 70, and a coin with
+no flags and no name or headline match tops out at 60 (docs/PRO_REVIEW_2026-11-17.md, C1).
+
+## 12. Data sources: what each gives, its limits, and the recommendation (2026-12-28)
+
+Limits are the ones recorded in server/sources/registry.ts; Jupiter and GeckoTerminal were read again on
+2026-12-28. No source was added. None could be tested live (the site is down).
+
+| Source | Gives | Limits | Recommendation |
+|---|---|---|---|
+| DexScreener | price, cap, pool, volume, trade counts: the main input | third party; fields can be missing; cap can be FDV only | keep |
+| GeckoTerminal | new pools, 1-minute candles, fallback pool read | keyless page now says about 5 calls a minute, shared by address, not for scheduled polling; the desk plans about 10 (2 for pools, up to 8 for candles) | change first: fewer candle reads, or a free Demo key (owner) |
+| Jupiter price | the second price | keyless 0.5 requests a second; no price for some coins | keep |
+| Solana public RPC | mint and freeze locks, top-10 holders | rate limited, not meant for production; holder read often missing | change second: a keyed RPC such as Helius (owner) |
+| rugcheck | locked pool share, named risks | cached; terms not published | keep as a flag only |
+| Pump.fun launch listener | launches, names, makers | misses launches while reconnecting; keeps 3 days | keep |
+| pump.fun replies (unofficial) | reply counts | undocumented, can stop without notice | keep out of the score; drop first if it fails |
+| Bluesky search | mention counts | capped, easy to fake, thin on coins | keep out of the score |
+| CoinDesk, The Block, Decrypt | headline words | titles only | keep |
+| Coinbase, Kraken | Bitcoin, Ether, Solana direct from the exchange; the desk-risk read; Majors bars | samples, not a stream | keep |
+| Bybit, OKX | funding and open interest | can be blocked by region; no rule reads them | keep, context only |
+| CoinGecko | a reference price | read only with a free key; off otherwise | leave off |
+
+Are they the best available? For free, keyless data, close to it: every needed fact has a reader and the price
+has a second source. The two weak points are GeckoTerminal's budget and the holder read; each needs the owner.
