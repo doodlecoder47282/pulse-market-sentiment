@@ -522,6 +522,16 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
     assert.deepEqual(run(433), []);
     for (const [n, x] of [["taller than measured", run(460)], ["something else under it", run(433, { extra: 12 })], ["the base has it open too", run(433, { baseFolded: false })]] as const) assert.ok(x.length > 0, n);
   }
+  // The key of level names under the chart: the card may grow by the key's own height, only while the base has none.
+  {
+    const a = scan.indexOf("const W3_ANCHORS = ["), b = scan.indexOf("];", a) + 2, c = scan.indexOf("const W3_OUTLOOK ="), d = scan.indexOf("\n}\n", c) + 2;
+    const run = (grew: number, key: number | null, baseKey: number | null = null, who = "chart") => {
+      const mk = (g: number, ky: number | null) => { const m: Record<string, unknown> = { __key: ky == null ? null : { height: ky } }; let off = 0; for (const [k] of new Function(`${scan.slice(a, b)} return W3_ANCHORS;`)() as string[][]) { const height = 400 + (k === who ? g : 0); m[k] = { top: off, left: 0, width: 366, height }; off += height + 16; } return m; };
+      return new Function("console", "H", "B", `${scan.slice(c, d)}\n${scan.slice(a, b)}\nreturn w3Compare(H, B, 390);`)({ log() {} }, mk(grew, key), mk(0, baseKey)) as string[];
+    };
+    assert.deepEqual([run(80, 80), run(0, 80, 80), run(0, null)], [[], [], []]);
+    for (const [n, x] of [["taller than its key", run(100, 80)], ["the plot shrank under it", run(60, 80)], ["no key", run(80, null)], ["the base has the key too", run(80, 80, 80)], ["another card", run(80, 80, null, "copy")]] as const) assert.ok(x.length > 0, n);
+  }
   // Part W7 (Heatseeker): the same allowance for the header's chip alone, and it ends once both builds hold it.
   {
     const a = scan.indexOf("const W7_ANCHORS = ["), b = scan.indexOf("const w7Rows", a), c = scan.indexOf("const w7Notes ="), d = scan.indexOf("\nasync function w7Copy", c);

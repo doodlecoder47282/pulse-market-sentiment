@@ -5362,6 +5362,9 @@ function w3Measure(anchors) {
   const oc = document.querySelector('[data-testid="card-ticker-outlook"]'), of = document.querySelector('[data-testid="quick-details-chart-older-outlook"]'), ob = (of ?? oc)?.getBoundingClientRect();
   boxes.__outlook = ob ? { folded: !!of, top: Math.round(ob.top + scrollY), height: Math.round(ob.height) } : null;
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The key of level names under the plot (its rows and the room above them), when the build draws one.
+  const ky = document.querySelector('[data-testid="lightweight-SPY"] [data-testid="chart-level-key"]'), kyR = ky?.getBoundingClientRect(), kyUp = ky?.previousElementSibling?.getBoundingClientRect();
+  boxes.__key = kyR ? { height: Math.round(kyR.height + Math.max(0, kyUp ? kyR.top - kyUp.bottom : 0)) } : null;
   // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
   const gb = document.querySelector('[data-testid="gamma-context-banner"]');
   const chipRow = gb?.querySelector('[data-testid="gamma-banner-set"]');
@@ -5470,7 +5473,11 @@ function w3Compare(h, bs, width) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     if (Math.abs(x.left - y.left) > 2 || Math.abs(x.width - y.width) > 2) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
-    if (structural && Math.abs(x.height - y.height) > 6) diffs.push(`${k}: height ${y.height} before, ${x.height} now`);
+    // The level names moved off the plot into a key under it: while only head has the key, the chart card may be taller by
+    // the key's own height as measured on the page, and by nothing else. With a key in both builds nothing is allowed.
+    const keyRoom = k === "chart" && h.__key && !bs.__key ? h.__key.height : 0;
+    if (keyRoom) console.log(`  chart at ${width}px: ${x.height - y.height} px taller, the key under it is ${keyRoom} px`);
+    if (structural && Math.abs(x.height - y.height - keyRoom) > 6) diffs.push(`${k}: height ${y.height} before, ${x.height} now${keyRoom ? `, the key ${keyRoom}` : ""}`);
     if (k === "rail") continue;
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
