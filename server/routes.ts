@@ -1339,6 +1339,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             zeroGamma: g.zeroGamma,
             flip: g.zeroGamma,
             maxPain: g.maxPain,
+            maxPainScope: "nearest", maxPainExpiry: g.maxPainExpiry ?? null,
             totalGex: g.totalGex,
             // The snapshot's own regime (neutral inside +-$50M net GEX), the same value the Signals tile shows.
             regime: g.regime,
@@ -1364,6 +1365,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               zeroGamma: pos.gammaFlip ?? null,
               flip: pos.gammaFlip ?? null,
               maxPain: pos.maxPain ?? null,
+              maxPainScope: "pooled",
               totalGex: pos.totalGex ?? null,
               regime: pos.regime ?? "unknown",
               profile: pos.profile ?? [],
@@ -3903,7 +3905,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
                     const ivPct = c.volatility || 0;
                     const sigma = ivForClock({
                       vendorIv: ivPct > 0 && ivPct < 500 ? ivPct / 100 : 0,
-                      bid: Number(c.bid), ask: Number(c.ask), spot, strike: parseFloat(sk), T, type: side,
+                      bid: Number(c.bid), ask: Number(c.ask), spot, strike: parseFloat(sk), T, type: side, r: FLIP_RATE, q: FLIP_DIV_YIELD,
                     });
                     const rawGamma = Number(c.gamma);
                     const gamma = sigma > 0
@@ -4455,7 +4457,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // sigma valid for our T (re-solved from the mid inside 3 days)
               const sigma = ivForClock({
                 vendorIv: ivPct > 0 && ivPct < 500 ? ivPct / 100 : 0,
-                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side,
+                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: FLIP_DIV_YIELD,
               });
               // Gamma on the same basis as the flip (Black-Scholes, our T).
               // Without a usable sigma the contract is counted as unpriced and

@@ -304,7 +304,12 @@ function buildStructure(a: LegPrint, b: LegPrint, shape: Shape, gap: number, pos
   if (kind === "vertical") {
     width = Math.round((legs[1].strike - legs[0].strike) * 100) / 100;
     // A vertical's net lies between nothing and its width: outside it, the two prints were not one spread.
-    if (net != null && !(Math.abs(net) > 0 && Math.abs(net) < width)) return null;
+    // Its sign is fixed too: holding the lower-strike call (or the higher-strike put) costs money, the other way round
+    // brings it in. A pair priced the impossible way round is two prints, not one spread.
+    if (net != null) {
+      const debit = (legs[0].type === "C") === (signs[0] === 1);
+      if (!(Math.abs(net) > 0 && Math.abs(net) < width) || (net > 0) !== debit) return null;
+    }
   }
   const oneExpiry = legs[0].expiry === legs[1].expiry;
   const breakEven = net != null && oneExpiry && kind !== "roll" ? breakEvens(legs, signs) : [];
