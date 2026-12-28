@@ -18,7 +18,8 @@
 // Greek map's saved levels are not compared here. tests/quant/level-table.test.ts lays every tab's levels side by side.
 //
 //   node --experimental-transform-types --no-warnings --import ./tests/quant/loader/register.mjs tests/ux/level-agreement.mjs http://127.0.0.1:5072
-import { compareToBook, levelSetChip, levelsNearFaceText } from "../../shared/levelBook.ts";
+import { compareToBook, levelSetChip } from "../../shared/levelBook.ts";
+import { planBoard, planFaceText } from "../../shared/planBoard.ts";
 import { levelCalcName } from "../../shared/levelPlainName.ts";
 import { modelLevelTag, modelWallCalc } from "../../shared/modelLevelWords.ts";
 import { EXPIRY_NAMES, planWallNames, planLevelSource } from "../../shared/gamePlan.ts";
@@ -145,5 +146,10 @@ const sets = [...book.sets, ...spyBook.sets.filter((s) => s.set === "month45")].
 console.log(`INFO level book sets: ${sets.join(" | ")}`);
 const chipsOk = book.sets.filter((s) => s.state !== "not_read").every((s) => / · \d{1,2}:\d{2} [AP]M ET, [A-Z][a-z]{2} \d{1,2}, 20\d{2}$/.test(levelSetChip(s.set, s.takenAtMs, s.state)));
 console.log(`${chipsOk ? "PASS" : "FAIL"} level set chips: every set read names its time, Eastern with the full date`);
-const words = wordCount(levelsNearFaceText(book));
-console.log(`${words <= CARD_WORD_BUDGET ? "PASS" : "FAIL"} all levels near price: ${words} words on the face (budget ${CARD_WORD_BUDGET}), VIX ${book.vix?.state}`);
+// The Workspace's 0DTE plan board draws this same book: each rung's level is the book's own, by name, set and number.
+const board = planBoard(book), rungs = [...board.above, ...board.below];
+const astray = rungs.flatMap((r) => r.levels.filter((l) => !book.sets.find((s) => s.set === l.set)?.levels.some((x) => x.name === l.name && x.value === r.value)).map((l) => `${l.name} ${r.value} (${l.set})`));
+const boardOk = astray.length === 0 && (rungs.length > 0 || board.price == null);
+console.log(`${boardOk ? "PASS" : "FAIL"} 0DTE plan board against the book: ${rungs.length} lines, ${rungs.reduce((n, r) => n + r.levels.length, 0)} levels, price ${board.price ?? "not read"}, ${board.apart.length} set(s) apart in their own prices${astray.length ? `; not the book's: ${astray.join(", ")}` : ""}`);
+const words = wordCount(planFaceText(book));
+console.log(`${words <= CARD_WORD_BUDGET ? "PASS" : "FAIL"} 0DTE plan board words: ${words} words on the face (budget ${CARD_WORD_BUDGET}), VIX ${book.vix?.state}`);

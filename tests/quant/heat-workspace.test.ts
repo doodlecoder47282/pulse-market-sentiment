@@ -8,7 +8,7 @@ import { BAND_GAP_PCT, bandRangeText, groupBands } from "../../shared/bandGroups
 import { overviewBars, overviewPriceY, overviewScrollTo, overviewWindow } from "../../shared/heatOverview";
 import { oddsBucket, oddsDetails, oddsRows, oddsScoreChip, oddsVersusBase, type OddsScore } from "../../shared/levelOdds";
 import { planBoard, planFaceText, planHow, pointsText } from "../../shared/planBoard";
-import { bookLines, bookLinesDetails } from "../../shared/bookLines";
+import { bandsState, bookLines, bookLinesDetails } from "../../shared/bookLines";
 import { composeLevelBook, type LevelBookInputs } from "../../shared/levelBook";
 import { wienerScorecard } from "../../shared/odteWiener";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
@@ -156,6 +156,11 @@ test("R-W19: the nearest band each side, on any ticker, one switch; what is not 
   assert.equal(bookLines(spy, "SPY", { bands: true }).length, 2);
   assert.match(bookLinesDetails(b, "$SPX", { bands: true }, false).join(" "), /Session set · 11:03 AM ET, Dec 28, 2026/);
   assert.match(bookLinesDetails(null, "$SPX", { bands: false }, true).join(" "), /not read \(the level book did not answer\)\. No SPY level is drawn on the index and none is converted to it\. Level bands: switched off\./);
+  // The switch says its state in the other switches' words; "off" when it is off.
+  const noHeat = composeLevelBook(inputs({ heat: { data: null, reason: "no chain" } })), noBands = composeLevelBook(inputs({ heat: { data: { ...inputs().heat.data!, pivotBands: [] }, reason: null } }));
+  assert.deepEqual([bandsState(b, "$SPX", false), bandsState(noBands, "$SPX", false), bandsState(noHeat, "$SPX", false), bandsState(null, "$SPX", false), bandsState(null, "$SPX", true), bandsState(b, "SPY", false)].map((x) => [x.kind, x.chip]),
+    [["drawn", null], ["none", "none"], ["not_read", "not read"], ["reading", "reading"], ["not_read", "not read"], ["reading", "reading"]]);
+  assert.match(src("client/src/workspace/panels/PriceChartPanel.tsx"), /data-state=\{bands \? bandSt\.kind : "off"\}/);
   for (const on of [true, false]) assert.doesNotMatch(bookLinesDetails(b, "$SPX", { bands: on }, false).join(" "), BANNED);
 });
 
@@ -174,6 +179,8 @@ test("Part W7 holds the changed map: exact row heights, one new card, and everyt
   assert.deepEqual(run(lay({ ...H, grid: H.grid - 200, odds: 430 }), rows(12, 29), box(390, 390)), [], "few strikes: the card follows its box");
   assert.ok(run(lay({ ...H, odds: 430 }), rows(100, 31)).length > 0, "a row of another height fails");
   assert.ok(run(lay({ ...H, grid: H.grid + 90, odds: 430 }), rows(100, 29)).some((x) => /^grid: 90 px more/.test(x)), "the card may not grow past one row of controls");
+  const wide = (h: any) => { for (const k of w7.anchors) if (h[k]) h[k].width = 990; return h; };
+  assert.ok((w7.cmp(wide(lay({ ...H, grid: H.grid + 20, odds: 430 })), wide(lay(H)), rows(100, 29), rows(100, 37), box(590), box(590)).diffs as string[]).some((x) => /^grid: 20 px more/.test(x)), "on a wide card the controls add nothing");
   assert.ok(run(lay({ ...H, odds: 430 }, 12), rows(100, 29)).some((x) => /^bands: gap/.test(x)), "the section after the new card keeps its gap");
   assert.ok(run(lay({ ...H, odds: 430, bands: 60 }), rows(100, 29)).some((x) => /^bands: height/.test(x)), "every other section is held to 0.5 px");
   // On main both builds draw the same: the old strict rule again.
@@ -181,4 +188,11 @@ test("Part W7 holds the changed map: exact row heights, one new card, and everyt
   assert.deepEqual(strict(both, rows(100, 29)), []);
   assert.ok(strict(lay({ ...H, odds: 440 }), rows(100, 29)).some((x) => /^odds: height/.test(x)));
   assert.ok(strict(lay({ ...H, grid: H.grid + 10, odds: 430 }), rows(100, 29)).some((x) => /^grid/.test(x)));
+});
+
+test("the CI checks that read this build's cards still load: every shared name they import exists", async () => {
+  for (const f of ["tests/ux/level-agreement.mjs", "tests/ux/phone-layout-scan.mjs", "tests/ux/ux-audit.mjs"]) for (const m of src(f).matchAll(/^import \{([^}]+)\} from "(\.\.\/\.\.\/shared\/[^"]+)";/gm)) {
+    const mod = await import(m[2]);
+    for (const n of m[1].split(",").map((x) => x.trim().split(" as ")[0]).filter(Boolean)) assert.ok(n in mod, `${f} imports ${n} from ${m[2]}`);
+  }
 });

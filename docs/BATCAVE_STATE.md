@@ -4190,13 +4190,32 @@ to 12. Sample data only: the site was down. After the review: the exit's move to
 the face; the copied prompt counts from the same entry cap as the card; the 10% loss-limit example is kept, below the
 plan and named as not graded. GeckoTerminal is held to one allowance of 5 calls a minute (`shared/geckoBudget.ts`).
 
-## 2026-12-28: Heatseeker and Workspace, Build H (`feat/heat-workspace`, not pushed)
+## 2026-12-28: long-dated flow followed day to day, and flow lists read at a glance (feat/flow-longdated, Build G)
+
+Objective: R-S6, R-C20, R-C21, R-W23, S6, S8, S10, S11, C6; only what #384, #389 and #392 left.
+- Long-dated positions (`shared/longFlow.ts`, `server/longFlow.ts`, `server/longFlowStore.ts`, `/api/flow/long-dated`): a
+  contract 60 days or more out with $1M or more in a day ($5M on an index product), and inferred spreads of two or three
+  such legs, kept in SQLite until they expire: still open, smaller, closed or not known, from the open interest posted each
+  morning. Fed by the chain observer: 0 extra Schwab requests. Splits are settled on open interest before anything is
+  recorded. Thresholds are set by hand.
+- One "worth a look" list (`shared/worthALook.ts`) in place of fresh whales, repeat-volume clusters and tracking. This opens
+  a list that was folded shut on 2026-11-30 because of its record; the record table stays above it.
+- After the review of PR #408: each busy day is judged alone and never un-opens an earlier rise; busy days with no posting
+  between them share one rise; a price jump not settled in 3 sessions stops the old position and never blocks a new order;
+  a spread's net keeps its sign; a spread with an expired leg shows the leg that is left; the words describe the net rise.
+- Evidence: made-up multi-day chains (`tests/quant/long-dated.test.ts`, `tests/quant/long-dated-review.test.ts`), `tests/quant/flow-glance.test.ts`, pictures from a
+  local harness at 390, 768 and 1440 px.
+- Known risks: no live data has been read.
+- Next step: watch one live session's list against a chain by hand.
+
+## 2026-12-28: Heatseeker and Workspace, Build H (PR #411, `feat/heat-workspace`)
 
 Built: H2, H4, H5, H7; the rest of R-W12, R-W15, R-W18 and R-W19. Rules and words: `shared/bandGroups.ts`,
 `shared/heatOverview.ts`, `shared/levelOdds.ts`, `shared/planBoard.ts`, `shared/bookLines.ts`. No level, odds or score
 changed. Tests: `tests/quant/heat-workspace.test.ts`. W8_REWORDED is empty again (#391 is on main).
 
-Not verified: nothing was seen live, and the full app was not built or scanned here (packages cannot be installed in
-this container); CI has not run on it. The picture of the price chart's new lines was not seen.
+Evidence: the quant suite, and CI's phone checks of the tab and the boards (Parts C, H, W, W4, W7, W9) on `8ff5e355e`.
 
-Next step: push, let CI run Parts C, H, W, W4, W7 and W9, and look at the pictures at 390 and 1440 px.
+Not verified: nothing was seen live. The site is down, so every figure looked at is the sample edition's.
+
+Next step: the owner's five choices in PR #411, then the merge is his.

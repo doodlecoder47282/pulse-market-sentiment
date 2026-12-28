@@ -13,6 +13,7 @@ import { getFlowConfig } from "./flowConfig";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
 import { observeBigOrders, onScreen } from "./bigOrders";
+import { observeLongFlow } from "./longFlow";
 import { foldGaps, noteGaps, pruneVolInChunks, recordPolicy, restoreSeenInChunks } from "./volRecord";
 
 /** Reads are recorded until this long after the close. */
@@ -245,7 +246,7 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (write) lastReadMs.set(symbol, asOfMs);
   let steps;
   let spot: number | null = null;
-  let flatRows: Array<{ occ: string; expiry: string; openInterest: number | null; oiHeld: boolean }> = [];
+  let flatRows: ReturnType<typeof flattenSchwabChain> = [];
   try {
     try { spot = chainSpot(chain as any); } catch { spot = null; }
     const flat = flattenSchwabChain(chain as any);
@@ -263,6 +264,8 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   }
   // Big orders (server/bigOrders.ts): this read's flags on every expiry, from the same steps. Never affects the record.
   try { observeBigOrders(symbol, asOfMs, steps, flatRows, spot, oiPosted); } catch (e) { console.warn("[bigOrders] read failed:", (e as Error).message); }
+  // Long-dated positions (server/longFlow.ts): the followed contracts' open interest and price at this read. Same chain.
+  try { observeLongFlow(symbol, asOfMs, flatRows, spot, oiPosted); } catch (e) { console.warn("[longFlow] read failed:", (e as Error).message); }
   if (!write) { noteGaps(steps, gaps); if (gaps.size > 200_000) gaps.clear(); return 0; }
   foldGaps(steps, gaps);
   if (!steps.length) return 0;

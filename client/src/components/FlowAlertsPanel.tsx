@@ -45,9 +45,10 @@ interface OptionContract {
 
 // ─── Alert computation ────────────────────────────────────────────────────────
 // Pure helpers (deterministic ids, merge-on-poll) live in shared/flowAlerts.ts so they are unit-tested.
-import { alertKey, mergeAlerts, afterDismissal, heavyStrikes, abnormalHits, HEAVY_STRIKE_HIGH, ABNORMAL_RULE, type AbnormalHit, type ContractSteps } from "@shared/flowAlerts";
+import { alertKey, mergeAlerts, afterDismissal, heavyStrikes, abnormalHits, contractAlerts, strikeOnly, wallSeverity, HEAVY_STRIKE_HIGH, WALL_MIN, ABNORMAL_RULE, type AbnormalHit, type ContractSteps } from "@shared/flowAlerts";
 import { ContractChip, QuietTag, SizeBar } from "@/components/flow/FlowBits";
 import { strikeText } from "@shared/flowRead";
+import { REPEAT_LIMIT } from "@shared/worthALook";
 import { fullDate } from "@shared/fullDate";
 import { etTime } from "@shared/etTime";
 import ContractBuildList from "@/components/ContractBuildList";
@@ -126,7 +127,7 @@ function computeAlerts(
   // 4. WALL_BUILD — check for large gamma concentration at any single strike
   // (proxied via large OI at strikes not previously dominant)
   for (const [strikeStr, oi] of Object.entries(callStats.strikeOI)) {
-    if (oi >= 10000) {
+    if (oi >= WALL_MIN) {
       alerts.push({
         id: alertKey("WALL", symbol, parseFloat(strikeStr), "C"),
         ts: now,
@@ -135,12 +136,12 @@ function computeAlerts(
         strike: parseFloat(strikeStr),
         side: "C",
         message: `Call open interest of ${oi.toLocaleString("en-US")} contracts at ${strikeText(parseFloat(strikeStr))}, every expiry added (the prior close's figure; it does not change during the day)`,
-        severity: oi >= 50000 ? "high" : oi >= 25000 ? "med" : "low",
+        severity: wallSeverity(oi),
       });
     }
   }
   for (const [strikeStr, oi] of Object.entries(putStats.strikeOI)) {
-    if (oi >= 10000) {
+    if (oi >= WALL_MIN) {
       alerts.push({
         id: alertKey("WALL", symbol, parseFloat(strikeStr), "P"),
         ts: now,
@@ -149,22 +150,15 @@ function computeAlerts(
         strike: parseFloat(strikeStr),
         side: "P",
         message: `Put open interest of ${oi.toLocaleString("en-US")} contracts at ${strikeText(parseFloat(strikeStr))}, every expiry added (the prior close's figure; it does not change during the day)`,
-        severity: oi >= 50000 ? "high" : oi >= 25000 ? "med" : "low",
+        severity: wallSeverity(oi),
       });
     }
   }
 
-  // Deduplicate: keep only the highest-severity per (type+strike+side)
-  const seen = new Set<string>();
-  const deduped: FlowAlert[] = [];
-  for (const a of alerts) {
-    const key = `${a.type}-${a.strike ?? "x"}-${a.side ?? "x"}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      deduped.push(a);
-    }
-  }
-  return deduped.slice(0, 15); // cap at 15 per poll
+  // 5. One row a contract (S8): a strike alert that one of these rows already covers is not repeated.
+  const contracts = contractAlerts(callMap, putMap, symbol, now);
+  const rest = strikeOnly(alerts, contracts);
+  return [...rest.filter((a) => a.type === "PC_SHIFT"), ...contracts, ...rest.filter((a) => a.type !== "PC_SHIFT").slice(0, 15)];
 }
 
 // ─── Alert row component ──────────────────────────────────────────────────────
@@ -178,6 +172,7 @@ const SEVERITY_CLASSES: Record<AlertSeverity, { label: string; text: string; wor
 };
 
 const TYPE_LABELS: Record<FlowAlertType, string> = {
+  CONTRACT: "Heavy contract",
   UNUSUAL_VOL: "Unusual volume",
   BLOCK: "Heavy strike, all expiries",
   MAGNET: "Strike magnet",
@@ -219,19 +214,20 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
 
   return (
     <div
-      className="flex items-start gap-2 rounded-lg border border-border/40 bg-card/40 px-3 py-2"
+      className={`flex items-start gap-2 rounded-lg border border-border/40 bg-card/40 px-3 py-2 ${alert.contract ? "flex-wrap sm:flex-nowrap" : ""}`}
       data-testid={`flow-alert-${alert.id}`}
       data-severity={alert.severity}
     >
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className={`min-w-0 space-y-1 ${alert.contract ? "basis-full sm:flex-1 sm:basis-0" : "flex-1"}`}>
         {/* Header row */}
         <div className="flex items-center gap-2 flex-wrap">
           {alert.severity === "high" && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-foreground" aria-label="high severity" />}
           <span className={`text-[12px] ${s.label} ${s.text}`} data-testid="flow-alert-type">
-            {TYPE_LABELS[alert.type]}
+            {alert.contract ? alert.contract.heavy && alert.contract.wall ? "Heavy, and a wall" : alert.contract.wall ? "Open interest wall" : "Heavy today" : TYPE_LABELS[alert.type]}
           </span>
           <span className="font-mono text-[12px] text-muted-foreground">{alert.symbol}</span>
-          {alert.strike != null && (
+          {alert.contract && alert.side && alert.expiry && <ContractChip symbol={alert.symbol} type={alert.side} strike={alert.strike!} expiry={alert.expiry} shortOnPhone />}
+          {alert.strike != null && !alert.contract && (
             <span className={`font-mono text-[12px] tabular-nums font-semibold ${alert.type === "WALL" ? (alert.side === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]") : "text-foreground"}`} data-testid="flow-alert-strike">
               {strikeText(alert.strike)}{alert.type === "WALL" && alert.side ? alert.side : ""}
             </span>
@@ -241,10 +237,15 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
         </div>
         {alert.split ? <HeavySplitBar split={alert.split} /> : null}
         {/* Message */}
-        <div className="text-[12px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{alert.message}</div>
+        {alert.contract ? (
+          <div className="flex flex-wrap gap-x-4 text-[13px] tabular-nums text-foreground/85" title={alert.message} data-testid="flow-alert-contract">
+            <span>{alert.contract.volume.toLocaleString("en-US")} <span className="text-muted-foreground">today</span></span>
+            <span>{alert.contract.oi != null ? alert.contract.oi.toLocaleString("en-US") : "not read"} <span className="text-muted-foreground">open before today</span></span>
+          </div>
+        ) : <div className="text-[12px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{alert.message}</div>}
       </div>
       {/* Track + Dismiss */}
-      <div className="flex flex-shrink-0 items-center gap-1">
+      <div className="ml-auto flex flex-shrink-0 items-center gap-1">
         <TrackButton
           source="flow-alert"
           symbol={alert.symbol}
@@ -403,7 +404,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
     const kept = afterDismissal(newAlerts, dismissedRef.current);
     if (kept.length > 0) {
       // Same condition -> same row, updated in place; only a new condition is a new row.
-      setAlerts((prev) => mergeAlerts(prev, kept));
+      setAlerts((prev) => mergeAlerts(prev, kept, 60));
     }
     prevPcrRef.current = currentPcr;
     prevChainRef.current = chainData;
@@ -428,6 +429,8 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
   const abnormal = abnormalHits([buildQ.data?.alerts ?? [], buildQ.data?.todayMostActive ?? []], spot);
   const abnormalMax = Math.max(0, ...abnormal.map((h) => h.premium));
 
+  // One row a contract; strikes that only reach a threshold with every expiry added fold into one group (S8).
+  const byContract = alerts.filter((a) => a.type !== "BLOCK" && a.type !== "WALL"), wholeStrikes = alerts.filter((a) => a.type === "BLOCK" || a.type === "WALL");
   const highCount = alerts.filter((a) => a.severity === "high").length;
   const totalCount = alerts.length;
 
@@ -511,6 +514,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
               </div>
             )}
             {isConnected && view === "abnormal" && <p className="text-[11px] leading-snug text-muted-foreground" data-testid="flow-abnormal-rule">Listed: {ABNORMAL_RULE}.</p>}
+            {isConnected && view === "abnormal" && <p className="text-[12px] leading-snug text-muted-foreground" data-testid="flow-repeat-limit">{REPEAT_LIMIT}</p>}
             {!isConnected ? (
               /* Disconnected state */
               <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -559,27 +563,24 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
               /* Alert rows: two across when the panel is at least 1,100 px wide, three from 1,700 px (screens.css,
                  a container query on the panel's own width, so a narrow board panel keeps one column), so a row's
                  time and its message stay close (review of #380: at 2560 px each message sat in the left 40%). */
-              <div className="flow-alerts-rows flex max-h-60 flex-col gap-1.5 overflow-y-auto" data-testid="flow-alerts-rows">
-                {alerts.map((alert) => (
-                  <AlertRow key={alert.id} alert={alert} onDismiss={dismissAlert} trackedIds={trackedIds} />
-                ))}
-              </div>
+              <>
+                <div className="flow-alerts-rows flex max-h-80 flex-col gap-1.5 overflow-y-auto" data-testid="flow-alerts-rows">
+                  {byContract.map((alert) => <AlertRow key={alert.id} alert={alert} onDismiss={dismissAlert} trackedIds={trackedIds} />)}
+                  {byContract.length === 0 && <p className="py-1 text-[13px] text-muted-foreground">No single contract reached a threshold.</p>}
+                </div>
+                {wholeStrikes.length > 0 && (
+                  <details className="rounded-lg border border-border/40 px-3" data-testid="flow-alerts-strikes" data-count={wholeStrikes.length}>
+                    <summary className="flex min-h-[44px] cursor-pointer select-none items-center text-[13px] text-muted-foreground lg:min-h-[32px]">{wholeStrikes.length} strike alert{wholeStrikes.length === 1 ? "" : "s"} only with every expiry added</summary>
+                    <div className="flow-alerts-rows flex flex-col gap-1.5 pb-3">{wholeStrikes.map((alert) => <AlertRow key={alert.id} alert={alert} onDismiss={dismissAlert} trackedIds={trackedIds} />)}</div>
+                  </details>
+                )}
+              </>
             )}
 
-            {/* Alert type legend */}
-            {isConnected && view === "all" && (
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-border/20">
-                {(["BLOCK", "PC_SHIFT", "WALL"] as FlowAlertType[]).map((type) => (
-                  <span key={type} className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                    {TYPE_LABELS[type]}
-                  </span>
-                ))}
-              </div>
-            )}
             {isConnected && view === "all" && <ContractBuildList symbol={symbol} enabled={isOpen} />}
             {isConnected && view === "all" && (
-              <div className="text-[10px] leading-snug text-muted-foreground/80 3xl:max-w-[66ch]" data-testid="flow-alerts-thresholds">
-                fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike with every expiry added (5,000+ is high); put/call shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ open interest on one strike. Severity is shown by weight and a warning mark on high.
+              <div className="text-[12px] leading-snug text-muted-foreground/80 3xl:max-w-[66ch]" data-testid="flow-alerts-thresholds">
+                fixed thresholds (hand-set, not fit to outcomes): heavy = 2,000+ contracts today on one contract, or on one strike with every expiry added (5,000+ is high); wall = 10,000+ open interest, the same way; put/call shift = ratio moved more than 0.2 since the last poll. Severity is shown by weight and a warning mark on high.
               </div>
             )}
           </div>

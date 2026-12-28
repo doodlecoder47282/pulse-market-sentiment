@@ -9,6 +9,7 @@
 // A book for another ticker draws nothing.
 import { groupBands } from "./bandGroups";
 import { chartUnderlying, levelsMatchChart } from "./chartLevels";
+import type { SourceState } from "./chartOverlays";
 import { bookSet, levelSetChip, type LevelBook } from "./levelBook";
 import { levelCalcName, levelCalcWord, type LevelCalcId } from "./levelPlainName";
 
@@ -38,6 +39,16 @@ export function bookLines(book: LevelBook | null | undefined, symbol: string, on
     for (const g of [above, below]) if (g) add("expiryMap", g.nearest.name, g.nearest.value, BAND_COLOR);
   }
   return out.map((l) => ({ ...l, title: `${l.levels.map((x) => x.name).join(" · ")} ${num(l.price)}` }));
+}
+
+/** The bands switch's state, in the overlay switches' own words (shared/chartOverlays.ts SourceState); "off" is the switch's. */
+export function bandsState(book: LevelBook | null | undefined, symbol: string, failed: boolean): SourceState {
+  const s = levelsMatchChart(book?.symbol, symbol) ? bookSet(book, "expiryMap") : null;
+  const name = "Level bands";
+  if (!s) return failed ? { kind: "not_read", chip: "not read", text: `${name}: not read (the level book did not answer).` } : { kind: "reading", chip: "reading", text: `${name}: reading.` };
+  if (s.state === "not_read") return { kind: "not_read", chip: "not read", text: `${name}: not read (${s.reason ?? "no reason given"}).` };
+  const n = bookLines(book, symbol, { bands: true }).filter((l) => l.levels.some((x) => x.set === "expiryMap")).length;
+  return n === 0 ? { kind: "none", chip: "none", text: `${name}: none on this read.` } : { kind: "drawn", chip: null, text: `${name}: the nearest above the price and the nearest below it.` };
 }
 
 /** What is drawn and why, for the chart's Details; one sentence a set, with its read time or the reason it was not read. */

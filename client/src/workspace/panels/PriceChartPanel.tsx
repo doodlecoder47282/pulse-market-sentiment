@@ -5,7 +5,7 @@
 // through, so a chart here and on the Chart tab share one fetch. The Chart tab's own ticker is never changed.
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { useLevelBook } from "@/components/levels/useLevelBook";
-import { bookLines, bookLinesDetails, isIndexChart } from "@shared/bookLines";
+import { bandsState, bookLines, bookLinesDetails, isIndexChart } from "@shared/bookLines";
 import { CHART_LEVEL_WORDS } from "@shared/chartBannerWords";
 import { asOfToMs } from "@shared/asOfTime";
 import { bookSet, levelSetChip } from "@shared/levelBook";
@@ -90,6 +90,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   const bookQ = useLevelBook(index ? "$SPX" : symbol, index || bands);
   const book = index || bands ? bookQ.data ?? null : null;
   const ownLines = useMemo(() => bookLines(book, symbol, { bands }), [book, symbol, bands]);
+  const bandSt = bandsState(book, symbol, bookQ.isError);
   const bookSets = (["session", "expiryMap"] as const).map((id) => bookSet(book, id)).filter((s) => !!s && s.levels.length > 0 && (s.set === "session" ? index : ownLines.some((l) => l.levels.some((x) => x.set === "expiryMap"))));
   // The chart takes the panel's height less the price line above it, the overlay switches (measured: they wrap on a
   // narrow panel), the Details row below it (measured too: 44 px under 1024 px, less above; review of #392: at 1440 px
@@ -149,11 +150,11 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
       <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} extra={
-        <button type="button" aria-pressed={bands} onClick={pickBands} data-testid="overlay-toggle-bands" data-on={bands ? "1" : "0"} aria-label={`Level bands${bands ? "" : ", off"}`}
-          title={bands ? "The nearest level band above the price and the nearest below it" : "Level bands: switched off"}
+        <button type="button" aria-pressed={bands} onClick={pickBands} data-testid="overlay-toggle-bands" data-on={bands ? "1" : "0"} data-state={bands ? bandSt.kind : "off"} aria-label={`Level bands${!bands ? ", off" : bandSt.chip ? `, ${bandSt.chip}` : ""}`}
+          title={bands ? bandSt.text : "Level bands: switched off"}
           className={`inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-md border text-left text-[13px] transition lg:min-h-[32px] ${narrow && size!.cls === "phone" ? "px-2" : "px-2.5"} ${bands ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}>
           <span className={`inline-block w-4 border-t-2 border-dashed border-[#a78bfa] ${bands ? "" : "opacity-40 grayscale"}`} aria-hidden="true" />
-          <span className="min-w-0">{`${narrow ? "Bands" : "Level bands"}${bands ? "" : " · off"}`}</span>
+          <span className="min-w-0" data-testid="overlay-label-bands">{`${narrow ? "Bands" : "Level bands"}${!bands ? " · off" : bandSt.chip && (size?.cls !== "phone" || bandSt.kind === "not_read") ? ` · ${bandSt.chip}` : ""}`}</span>
         </button>} /></div>
       </div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}

@@ -4329,7 +4329,7 @@ if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsR
 // 800 ms wait with its collapsed set, and a board save that names its version, is refused with 409 once (said in
 // words) and lands on the second try. SCAN_OUT/33-customize-*.
 const W2_TABS = {
-  signals: { defaults: ["whale-flow", "tracked-signals", "pc-flow"], quick: "signals-flow" },
+  signals: { defaults: ["whale-flow", "flow-long-dated", "tracked-signals", "pc-flow"], quick: "signals-flow" },
   regime: { defaults: ["regime-panel", "canary", "thermal-heatmap", "order-flow"] },
   outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
 };
@@ -5102,11 +5102,21 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const pb = ovJudge(m, { wantMarkers: 6 });
     if (!drawn) pb.push("overlays not drawn");
     const tg = await ovToggles(p, pc);
-    if (tg.length !== 3 || !tg.every((x) => x.h >= floor && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // Four switches here: the Chart tab's three and the Workspace's level bands. Each says its state; one that is off says "off".
+    const stateOk = (x) => (x.pressed === "true" ? ["drawn", "none", "not_read", "too_few", "not_applicable", "reading", "not_scanned"].includes(x.state) : x.pressed === "false" && x.state === "off");
+    if (tg.map((x) => x.key).join(",") !== "flow,finra,schwab,bands" || !tg.every((x) => x.h >= floor && stateOk(x) && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    // The bands' switch works: on, it settles on drawn, or on none or not read with its reason; then off again.
+    const bandsSel = `${pc} [data-testid="overlay-toggle-bands"]`;
+    await p.locator(bandsSel).first().click().catch(() => pb.push("the bands switch could not be clicked"));
+    await p.waitForFunction((s) => /^(drawn|none|not_read)$/.test(document.querySelector(s)?.getAttribute("data-state") || ""), bandsSel, { timeout: 30000 }).catch(() => {});
+    const bandsOn = (await ovToggles(p, pc)).find((x) => x.key === "bands");
+    if (!bandsOn || bandsOn.pressed !== "true" || !/^(drawn|none|not_read)$/.test(bandsOn.state || "")) pb.push(`bands switched on ${JSON.stringify(bandsOn)}`);
+    await p.locator(bandsSel).first().click().catch(() => {});
+    await p.waitForTimeout(500);
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 
@@ -7011,8 +7021,9 @@ function w7Compare(h, bs, hRows = [], bRows = [], bBox = null, hBox = null) {
       // by nothing else. Once both builds have the short rows this branch is never entered and the strict one below holds.
       for (const r of hRows) if (!(Math.abs(r.h - W7_ROW) < 0.5 || (r.chip && r.h > W7_ROW && r.h <= W7_ROW_NAMED))) diffs.push(`grid row ${r.strike}: height ${f(r.h)}, meant to be ${W7_ROW}${r.chip ? ` to ${W7_ROW_NAMED} with its level name` : ""}`);
       const box = hBox && bBox ? hBox.shows - bBox.shows : 0, head = x.height - y.height - box;
+      const most = x.width < 640 ? W7_GRID_HEAD : 1; // CI, 2026-12-28: 53.25 px at 390, 0.5 at 1024, -0.25 at 1920
       if (!hBox || !bBox) diffs.push("grid: its scroll box was not measured");
-      if (head < -0.5 || head > W7_GRID_HEAD + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${W7_GRID_HEAD} meant)`);
+      if (head < -0.5 || head > most + 0.5) diffs.push(`grid: ${f(head)} px more above and below its box than before (0 to ${most} meant)`);
       gridDelta = x.height - y.height;
       w7Notes.push(`grid: rows ${W7_ROW} px (${bRows[0]?.h} before), ${hRows.length} strikes (${bRows.length} before); its box ${f(box)} px and its controls ${f(head)} px different`);
     } else if (k === "grid") {
@@ -8376,7 +8387,7 @@ if (PARTS.has("W9") || PARTS.has("W9W")) writeFileSync(`${OUT}/40-copy-image${PA
 // and Active Flow carries its Big orders card. Screenshots SCAN_OUT/42-flow-<card>-<width>.png (and -before from
 // the base build when it is served); SCAN_OUT/42-flow-read.json.
 const W11_BANNED = /\b(buy\w*|bought|sell\w*|sold|sale|sales|take|takes|taken|taking|took|will|target\w*|bias\w*)\b/i;
-const W11_ADD = ["flow-big-orders", "flow-structures", "ticker-flow", "whale-flow", "flow-tide", "odte-tracker"];
+const W11_ADD = ["flow-big-orders", "flow-long-dated", "flow-structures", "ticker-flow", "whale-flow", "flow-tide", "odte-tracker"];
 const W11_CARDS = ["options-flow", "flow-alerts", "net-premium", "contract-chart", ...W11_ADD];
 const w11Rows = [];
 /** In the page: chips and their colours, green or red calls and puts, banned words, structure rows, the TIME column. */
