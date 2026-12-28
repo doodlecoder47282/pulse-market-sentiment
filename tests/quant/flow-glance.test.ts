@@ -92,6 +92,7 @@ test("R-C21, R-W23 and the words: built from the live gate, short, and none of t
   assert.equal(gateShort({ premiumFloor: 2_500_000, minDte: 1, maxDte: 3 }, 15), "$2.5M+ a day, 1–3 days to expiry, 15 tickers");
   assert.ok(words(gateShort({ premiumFloor: 2_500_000, minDte: 1, maxDte: 3 }, 15)) <= 10);
   assert.ok(words(LONG_FACE_NOTE) + 8 <= 40, "with the title, the chips and Details");
+  for (const n of [LOOK_NOTE, LONG_FACE_NOTE]) assert.ok(n.length <= 112, `${n.length} characters: one line on the widest screen (Part W4)`);
   assert.ok(words(LOOK_NOTE) + words("Worth a look Details") <= 40);
   assert.ok(words(`Listed: ${ABNORMAL_RULE}.`) + words(REPEAT_LIMIT) <= 40);
   assert.match(REPEAT_LIMIT, /cannot be seen in chain totals/); assert.match(src("client/src/components/FlowAlertsPanel.tsx"), /data-testid="flow-repeat-limit">\{REPEAT_LIMIT\}/);

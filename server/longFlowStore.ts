@@ -58,7 +58,7 @@ export function loadLong(db: LongDb, today: string): LongBook {
   pruneLong(db, today);
   const back = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   book.dropped = Number(db.prepare(`SELECT COUNT(*) AS n FROM long_flow WHERE done = 'dropped'`).get()?.n ?? 0);
-  const rows = db.prepare(`SELECT id, done, body FROM long_flow WHERE done IS NULL OR (done <> 'dropped' AND last_day >= ?)`).all(back(MEMORY_DAYS)) as Array<{ id: string; done: LongItem["done"]; body: string }>;
+  const rows = db.prepare(`SELECT id, done, body FROM long_flow WHERE done IS NULL OR (done NOT IN ('dropped', 'merged') AND last_day >= ?)`).all(back(MEMORY_DAYS)) as Array<{ id: string; done: LongItem["done"]; body: string }>;
   const q = db.prepare(`SELECT leg, day, oi, mid, spot, vol AS volume, read_ms AS readMs FROM long_flow_days WHERE id = ? ORDER BY day`);
   for (const r of rows) {
     try {

@@ -59,6 +59,30 @@ test("3: a doubling, a halving or a reverse split stops the old position after t
   const e = book(); see(e, 1, [row(220, { oi: 15_000 })]); see(e, 1, [], { spot: 100, min: 951 }); see(e, 1, [row(220, { oi: 15_000 })], { min: 952 }); assert.equal(only(e, 1).state, "open");
 });
 
+test("3, second review: a contract started while an older row waited is folded back in: one contract, one row, one volume", () => {
+  // A halving: 20,000 traded before the open interest posts, 30,000 later; the posted share says a plain fall.
+  const a = book(); see(a, 1, [row(220, { oi: 15_000 })]);
+  see(a, 2, [row(220, { oi: 0, volume: 20_000 })], { spot: 100, posted: false, min: 575 }); assert.equal(reply(a, 2).rows.length, 2, "listed at once while the jump is open");
+  see(a, 2, [row(220, { oi: 14_000, volume: 30_000 })], { spot: 100 }); let v = only(a, 2); assert.equal(v.seenDay, D0); assert.equal(v.again, 1);
+  see(a, 3, [row(220, { oi: 44_000 })], { spot: 100 }); v = only(a, 3); assert.equal(v.opened, 40_000, "10,000 then 30,000, not 20,000 more"); assert.equal(v.left, 39_000); assert.equal(reply(a, 3).past.length, 0);
+  // A 2-for-1 split with the new 110C busy across the wait, over two days.
+  const b = book(); see(b, 1, [row(220, { oi: 15_000 })]);
+  see(b, 2, [row(110, { oi: 0, volume: 20_000 }), row(220, { oi: 0 })], { spot: 100, posted: false });
+  see(b, 3, [row(110, { oi: 30_000, volume: 200 }), row(220, { oi: 0 })], { spot: 100 }); v = only(b, 3);
+  assert.equal(v.seenDay, D0); assert.equal(v.legs[0].strike, 110); assert.deepEqual(v.splits.map((s) => s.n), [2]); assert.equal(v.again, 1, "the busy day in the wait is kept");
+  const e = Array.from(b.items.values()).find((i) => !i.done)!.legs[0].events[1]; assert.deepEqual([e.day, e.volume], [day(2), 10_000], "in the units it was first seen in");
+  see(b, 4, [row(110, { oi: 30_000 })], { spot: 100 }); assert.equal(only(b, 4).state, "open");
+  // Never settled: the new row stays, the old one ends.
+  const c = book({}, { posted: false }); see(c, 1, [row(220, { oi: 7000, volume: 20_000 }), row(110, { oi: 10 })], { spot: 100 });
+  for (let n = 2; n < 6; n++) see(c, n, [row(220, { oi: 27_000 }), row(110, { oi: 10 })], { spot: 100 });
+  const r = reply(c, 5); assert.deepEqual(r.rows.map((q) => [q.seenDay, q.state]), [[day(1), "open"]]); assert.equal(r.past[0].done, "untraced");
+});
+
+test("a small rise is called little, never none", () => {
+  const b = book(); see(b, 1, [row(220, { oi: 5300 })]); see(b, 2, [row(220, { oi: 5300 })]);
+  assert.equal(L.STATE_WORD[reply(b, 2).past[0].state], "Little net rise"); assert.doesNotMatch(readFileSync("shared/longFlow.ts", "utf8"), /\bno net rise/i);
+});
+
 test("4: a spread's price keeps its sign, says paid or received, and drops the percent when it means nothing", () => {
   const t = at(D0), b = L.newLongBook();
   see(b, 0, [row(240, { volume: 3000, last: 10, bid: 9.8, ask: 10 }), row(170, { type: "P", volume: 3000, last: 13, bid: 13, ask: 13.2, tradeMs: t })]);

@@ -61,7 +61,7 @@ export function whyText(r: Pick<LookRow, "why" | "when" | "cluster" | "whale" | 
 /** Rows the list shows before "show all". */
 export const LOOK_FACE_ROWS = 8;
 /** What the list is, on the card. */
-export const LOOK_NOTE = "One row a contract: large in the latest session, volume rising again and again, or flagged earlier. Not a signal.";
+export const LOOK_NOTE = "One row a contract: large that day, volume rising again and again, or flagged earlier. Not a signal.";
 /** The record of the day's-largest list, beside it (owner, Nov 30, 2026: a list without a good record says its record first). */
 export const LOOK_RECORD = "Of the 5 of these that had closed when last counted (Nov 24, 2026), 1 finished ahead after costs.";
 /** The limit of counting repeat volume from chain totals (R-W23). */

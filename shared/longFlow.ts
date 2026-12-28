@@ -50,7 +50,7 @@ const n0 = (n: number) => Math.round(n).toLocaleString("en-US");
 export const LONG_RULES: Array<{ name: string; text: string }> = [
   { name: "Listed", text: `a contract ${LONG_MIN_DTE} days or more from expiry with $${LONG_PREMIUM_SINGLE / 1e6}M or more traded in one day ($${LONG_PREMIUM_INDEX / 1e6}M on an index product) and at least ${LONG_MIN_CONTRACTS} contracts; dollars are the day's contracts x the last price x 100, an estimate` },
   { name: "Inferred spread", text: `two or three such legs whose last trades are at most ${TIME_TOL_MS / 1000} seconds apart in one chain read, with sizes within a tenth of each other (a butterfly: one, two, one), together worth at least that much; the chain never says they were one order` },
-  { name: "The rise", text: `the net rise in open interest from the morning of a busy day to the next posted morning, at most that day's volume; under ${Math.round(FOLLOW_SHARE * 100)}% of the volume it is called no net rise. Each busy day is judged alone; busy days with no posting between them share one rise` },
+  { name: "The rise", text: `the net rise in open interest from the morning of a busy day to the next posted morning, at most that day's volume; under ${Math.round(FOLLOW_SHARE * 100)}% of the volume it is called little net rise. Each busy day is judged alone; busy days with no posting between them share one rise` },
   { name: "Still open, smaller, closed", text: `how much of that rise is still in open interest: ${Math.round(OPEN_SHARE * 100)}% or more reads still open, ${Math.round(CLOSED_SHARE * 100)}% or less reads closed, between reads smaller` },
   { name: "Not known", text: `no posted open interest on the day it was seen or since, none for more than ${STALE_SESSIONS} sessions, or a price jump that may be a split; one not settled in ${STALE_SESSIONS} sessions ends the following` },
 ];
@@ -96,7 +96,7 @@ export interface LongLeg {
   missedDay: string | null;
 }
 export type LongKind = "single" | "vertical" | "calendar" | "diagonal" | "straddle" | "strangle" | "risk_reversal" | "butterfly";
-export type LongDone = "closed" | "not_opened" | "expired" | "dropped" | /** A price jump never settled: stopped, not guessed. */ "untraced";
+export type LongDone = "closed" | "not_opened" | "expired" | "dropped" | /** A price jump never settled: stopped, not guessed. */ "untraced" | /** Started while an older row on the same contract waited on a price jump, then folded into it. */ "merged";
 export interface LongItem {
   id: string; symbol: string; kind: LongKind;
   seenDay: string; seenMs: number; spotSeen: number | null;
@@ -153,6 +153,20 @@ const finishedAs = (it: LongItem, day: string, nowMs: number): "closed" | "not_o
   return live.length && live.every((s) => s.state === "closed") ? "closed" : live.length && live.every((s) => s.state === "not_opened") ? "not_opened" : null;
 };
 
+const sameLegs = (a: LongItem, b: LongItem) => a.kind === b.kind && a.legs.every((l, i) => l.type === b.legs[i].type && l.expiry === b.legs[i].expiry && Math.abs(l.strike - b.legs[i].strike) < 0.006);
+/** The readings and busy days of `b` added to `a`, in `a`'s units; a day `a` already has keeps its own reading. */
+function foldIn(a: LongItem, b: LongItem): void {
+  const f = factorOf(a) / factorOf(b), byDay = (x: { day: string }, y: { day: string }) => (x.day < y.day ? -1 : 1), up = (n: number | null) => (n == null ? null : n * f), down = (n: number | null) => (n == null ? null : n / f);
+  a.legs.forEach((l, i) => {
+    for (const d of b.legs[i].days) if (!l.days.some((q) => q.day === d.day)) l.days.push({ ...d, oi: down(d.oi), volume: down(d.volume), mid: up(d.mid), spot: up(d.spot) });
+    for (const e of b.legs[i].events) {
+      const same = l.events.find((q) => q.day === e.day), add = { day: e.day, volume: e.volume / f, price: e.price * f, premium: e.premium };
+      if (!same) l.events.push(add); else if (add.volume > same.volume) Object.assign(same, add);
+    }
+    l.days.sort(byDay); l.events.sort(byDay);
+  });
+}
+
 /**
  * Whether a possible split happened, from the contracts themselves: after an n-for-1 split a contract's open interest is
  * n times what it was, on a strike n times lower. Each followed leg votes; no clear answer is "unsettled". The old
@@ -206,7 +220,7 @@ export function observeLong(book: LongBook, x: LongRead): LongItem[] {
   }
 
   // 1. A price jump of a whole multiple: settle it before recording anything.
-  const held = new Set<LongItem>();
+  const held = new Set<LongItem>(), waited = active.filter((it) => it.splitCheck).map((it) => ({ it, from: it.splitCheck!.day }));
   for (const { g, items } of jumps.values()) {
     const v = settleSplit(items, g, byOcc, byStrike, x.oiPosted);
     if (v === "move") continue;
@@ -226,9 +240,13 @@ export function observeLong(book: LongBook, x: LongRead): LongItem[] {
       }
     }
   }
+  // A position whose jump is settled takes back what was started on its contract while it waited: one contract, one row.
+  for (const { it, from } of waited) if (!held.has(it) && !it.done) for (const q of active) if (q !== it && !q.done && !q.splitCheck && !held.has(q) && q.seenDay >= from && sameLegs(it, q)) {
+    foldIn(it, q); finish(q, "merged", x.day); changed.add(it); changed.add(q);
+  }
   // 2. Today's figures of the followed positions.
   for (const it of active) {
-    if (held.has(it)) continue;
+    if (held.has(it) || it.done) continue;
     const f = factorOf(it);
     it.splitCheck = null;
     if (x.spot != null) it.lastSpot = x.spot;
@@ -359,7 +377,7 @@ export function pairLong(rows: readonly Added[], day: string, floor: number): Pa
 // ── The state of a position ────────────────────────────────────────────────────────────────────────────────────
 
 export type LongState = "open" | "smaller" | "closed" | "unknown" | "not_opened" | "expired";
-export const STATE_WORD: Record<LongState, string> = { open: "Still open", smaller: "Smaller", closed: "Closed", unknown: "Not known", not_opened: "No net rise", expired: "Expired" };
+export const STATE_WORD: Record<LongState, string> = { open: "Still open", smaller: "Smaller", closed: "Closed", unknown: "Not known", not_opened: "Little net rise", expired: "Expired" };
 export interface LegState {
   state: LongState;
   /** Contracts opened (inferred from the next posted open interest) and how many of them are left; null: not known. */
@@ -426,7 +444,7 @@ export function legState(l: LongLeg, splitCheck: LongItem["splitCheck"], today: 
   }
   const last = posted[posted.length - 1];
   if (!opened) {
-    if (waiting && !expired) return no("a new busy day, not posted yet", `the first busy day showed no net rise; the latest one is not posted yet`, { asOf });
+    if (waiting && !expired) return no("a new busy day, not posted yet", `the first busy day showed little net rise; the latest one is not posted yet`, { asOf });
     return { state: "not_opened", opened: rose, left: null, asOf, settled: posted.filter((d) => d.day > seen).length >= 2 || last.day < today,
       why: `open interest rose ${n0(rose)} on ${n0(traded)} traded: the volume mostly turned over, or opening and closing offset` };
   }
@@ -482,7 +500,7 @@ export function viewLong(it: LongItem, today: string, nowMs: number): LongView {
   if (use.length === 1) { ({ state, why } = use[0].s); short = use[0].s.short ?? null; }
   else if (all("expired")) { state = "expired"; why = use[0].s.why; }
   else if (has("unknown")) { const u = use.find((x) => x.s.state === "unknown")!.s; state = "unknown"; why = u.why; short = u.short ?? null; }
-  else if (all("not_opened")) { state = "not_opened"; why = "open interest showed no net rise on any leg"; }
+  else if (all("not_opened")) { state = "not_opened"; why = "open interest showed little net rise on any leg"; }
   else if (has("not_opened")) { state = "unknown"; short = "open interest rose on one leg only"; why = "open interest rose on one leg only: it may have moved an older position rather than opened a spread"; }
   else if (all("open")) { state = "open"; why = "most of the rise remains in open interest on every leg"; }
   else if (all("closed")) { state = "closed"; why = "most of the rise is gone from open interest on every leg"; }
@@ -513,13 +531,13 @@ export function viewLong(it: LongItem, today: string, nowMs: number): LongView {
 /** Finished positions stay in memory this long (the card shows PAST_DAYS); the database keeps them longer. */
 export const MEMORY_DAYS = 45;
 /**
- * Finish what is over: every leg expired, closed on two mornings in a row, no net rise, or a price jump never settled.
+ * Finish what is over: every leg expired, closed on two mornings in a row, little net rise, or a price jump never settled.
  * Returns the changed, and forgets what finished long ago (and yesterday's dropped), so the book does not grow.
  */
 export function settleLong(book: LongBook, today: string, nowMs: number): LongItem[] {
   const out: LongItem[] = [], cutoff = addDays(today, -MEMORY_DAYS);
   for (const [id, it] of Array.from(book.items)) {
-    if (it.done) { const d = it.doneDay ?? it.lastReadDay; if (it.done === "dropped" ? d < today : d < cutoff) book.items.delete(id); continue; }
+    if (it.done) { const d = it.doneDay ?? it.lastReadDay; if (it.done === "dropped" || it.done === "merged" ? d < today : d < cutoff) book.items.delete(id); continue; }
     if (it.legs.every((l) => expiryPassed(l.expiry, nowMs))) finish(it, "expired", today);
     else if (jumpExpired(it, today)) finish(it, "untraced", today);
     else { const over = finishedAs(it, today, nowMs); if (over) finish(it, over, today); }
@@ -545,7 +563,7 @@ export const PAST_DAYS = 30;
 /** The reply from a book. A contract that is a leg of a spread seen the same day, for most of its volume, is not listed twice. */
 export function longResponse(book: LongBook, x: { symbol: string | null; day: string; nowMs: number; since?: string | null; sample?: boolean; limit?: number }): LongFlowResponse {
   const sym = x.symbol ? bare(x.symbol) : null;
-  const items = Array.from(book.items.values()).filter((it) => it.done !== "dropped" && (!sym || it.symbol === sym));
+  const items = Array.from(book.items.values()).filter((it) => it.done !== "dropped" && it.done !== "merged" && (!sym || it.symbol === sym));
   const inSpread = new Map<string, number>();
   for (const it of items) if (it.legs.length > 1) for (const l of it.legs) inSpread.set(`${it.seenDay}|${l.occ}`, (inSpread.get(`${it.seenDay}|${l.occ}`) ?? 0) + l.events[0].volume);
   const listed = items.filter((it) => it.legs.length > 1 || (inSpread.get(`${it.seenDay}|${it.legs[0].occ}`) ?? 0) < 0.5 * it.legs[0].events[0].volume);
