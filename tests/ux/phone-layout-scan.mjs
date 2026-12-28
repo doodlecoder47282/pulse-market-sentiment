@@ -9772,6 +9772,13 @@ async function w4Width([width, height, touch]) {
       try {
         await gotoTab(p, "models");
         await p.waitForTimeout(1500);
+        // The two share a row while closed; an open one takes the whole row (QuickDetails `ownRowOpen`), and the pass above
+        // left every section open.
+        for (const id of ["models-record", "models-longer"]) {
+          const t = p.locator(`[data-testid="quick-details-toggle-${id}"]`).first();
+          if ((await t.getAttribute("aria-expanded", { timeout: 8000 })) === "true") await t.click({ timeout: 8000 });
+        }
+        await p.waitForTimeout(500);
         const box = (sel) => p.evaluate((q) => { const el = document.querySelector(q); if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }; }, sel);
         const stack = await box('[data-testid="widgets-models"]');
         const before = { record: await box('[data-testid="quick-details-models-record"]'), longer: await box('[data-testid="quick-details-models-longer"]') };
