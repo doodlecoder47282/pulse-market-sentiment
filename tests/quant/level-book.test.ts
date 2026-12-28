@@ -618,7 +618,7 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   assert.equal(lock.line, "Models Today view: Ceiling (Session set, $SPX) is 6975 on the tab and 7000 in the book: two reads (the tab read 10:00 AM ET, Dec 21, 2026, the book 3:10 PM ET, Dec 21, 2026)");
   // One side names a level and the other does not, at one read time.
   const b2 = { ...b, sets: b.sets.map((s) => (s.set === "session" ? { ...s, levels: s.levels.filter((l) => l.calc !== "net-calming-below") } : s)) };
-  // The sample scan lets the turning point alone drift 0.05 between two replies of one chain; a strike never.
+  // What a stated allowance does, and that without one 0.011 is already a fault.
   assert.equal(compareToBook(b, t(7000.011, T), 0.05).fault, false);
   assert.equal(compareToBook(b, t(7000.06, T), 0.05).fault, true);
   assert.equal(compareToBook(b, t(7000.011, T)).fault, true);
@@ -631,7 +631,9 @@ test("a tab's level against the book: one read and two numbers is a fault; two r
   // The sample-edition check reads the tabs' own replies, not only the book's sources.
   const script = read("tests/ux/level-agreement.mjs");
   for (const route of ["/api/models?symbol=%5EGSPC", "/api/models/opening-read", "/api/models/game-plan?view=daily", "/api/gamma-levels?symbol=SPY", "/api/odte/map?symbol=", "/api/heatseeker?symbol="]) assert.ok(script.includes(route), route);
-  assert.match(script, /compareToBook\(t\.bk, t\)/);
+  // One allowance, on one number, and no other: the S&P 500's 12-expiry turning point, 0.05.
+  assert.ok(script.includes('compareToBook(t.bk, t, t.calc === "net-zero" && t.set === "exposureMap" && t.symbol === "$SPX" ? 0.05 : undefined)'));
+  assert.equal(script.match(/compareToBook\(/g)?.length, 1);
   assert.match(script, /What it cannot detect:/);
 });
 

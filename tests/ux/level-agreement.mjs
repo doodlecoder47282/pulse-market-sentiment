@@ -129,9 +129,10 @@ let same = 0;
 for (const t of tab) {
 if (base(t.name) !== base(levelCalcName(t.calc))) faults.push(`${t.where}: "${t.name}" for ${t.calc} (the table's name is "${levelCalcName(t.calc)}")`);
   if (t.nameOnly) continue;
-  // A strike is a listed number and must match exactly. The turning point is worked out between strikes from the time left,
-  // so two replies a few seconds apart on one chain differ in the hundredths (7463.71 and 7463.72, December 28, 2026).
-  const r = compareToBook(t.bk, t, t.calc === "net-zero" ? 0.05 : undefined);
+  // Exact, but for one number: the S&P 500's 12-expiry turning point. That map prices at the moment of each request, and the
+  // sample re-prices its options every minute behind one quote stamp, so two replies "at one read time" can hold two chains
+  // (7463.71 and 7463.72, December 28, 2026). Do not widen it: once both price at the chain's own time it goes back to exact.
+  const r = compareToBook(t.bk, t, t.calc === "net-zero" && t.set === "exposureMap" && t.symbol === "$SPX" ? 0.05 : undefined);
   if (r.fault) faults.push(r.line);
   else if (r.verdict === "other_read") named.push(r.line);
   else same++;
