@@ -243,9 +243,11 @@ export default function OdteForward() {
   const drawDealer = showOverlay && proj?.dealer ? proj.dealer.end : null;
 
   const H = 360;
+  // Seen at least once, in a box wide enough to draw in.
+  const drawReady = chartSeen && wrapW >= 80 && geo != null;
   useEffect(() => {
     const cv = canvasRef.current;
-    if (!cv || !data || !w || !ok || !geo || wrapW < 80 || !chartSeen) return;
+    if (!cv || !data || !w || !ok || !geo || !drawReady) return;
     const dpr = window.devicePixelRatio || 1;
     const W = wrapW;
     cv.width = W * dpr; cv.height = H * dpr;
@@ -399,7 +401,7 @@ export default function OdteForward() {
       const x = X(hoverMin);
       ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ih); ctx.stroke();
     }
-  }, [data, w, ok, geo, wrapW, hoverMin, showOverlay, proj, drawImplied, drawDealer, chartSeen]);
+  }, [data, w, ok, geo, wrapW, hoverMin, showOverlay, proj, drawImplied, drawDealer, drawReady]);
 
   const onMove = (clientX: number | undefined) => {
     if (clientX == null || !geo || !wrapRef.current) return;
@@ -537,8 +539,11 @@ export default function OdteForward() {
             data-word-budget="data"
             role="group"
             aria-label="Today's path so far, the Wiener model's percentile bands to the close, and the projected close lines"
+            style={{ height: H }}
           >
-            <canvas ref={canvasRef} role="img" aria-label="0DTE Wiener map chart" style={{ width: "100%", height: H }} />
+            {/* Only once it can be drawn: before that a canvas is the browser's blank 300 x 150, stretched over the card
+                (CI job 161676138741, 2,352 px wide). The box keeps the chart's height, so nothing moves when it comes. */}
+            {drawReady && <canvas ref={canvasRef} role="img" aria-label="0DTE Wiener map chart" style={{ width: "100%", height: H }} />}
             {readout && (
               <div className="pointer-events-none absolute left-1 top-1 z-10 rounded border border-border bg-background/95 px-2 py-1 text-[11px] font-mono" data-testid="odte-readout">
                 {readout.kind === "path" ? (
