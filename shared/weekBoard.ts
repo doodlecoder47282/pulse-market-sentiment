@@ -26,7 +26,7 @@
 import { GRID_NARROW_WHY, gridHoldsMiddle } from "./viewOdds";
 import { FED_TENTATIVE } from "./releaseDates";
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
-import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, rowSide, EXPIRY_NAMES, EXPIRY_WORDS, planSetGroups, planWallNames, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { DAY_SHORT, weekdayOf, type DayTable } from "./dowTiming";
@@ -186,7 +186,7 @@ export interface WeekBoardInputs {
 export interface TrendRow { tf: "Week" | "Day" | "60 min" | "15 min"; state: "above" | "below" | "at" | "up" | "down" | "mixed" | "not_read"; line: number | null; lineName: string; why: string | null }
 export interface LevelRow { name: string; price: number; kind: "ceiling" | "hold" | "floor" | "ladder"; side: "above" | "below"; odds: number | null }
 export interface RangeBand { coverage: number; lo: number; hi: number }
-export interface ExpiryRow { iso: string; status: "ahead" | "expired" | "closed"; callWall: number | null; putWall: number | null; maxPain: number | null; sign: 1 | -1 | null; wallsWhy: string | null; maxPainWhy: string | null; readAtMs: number | null }
+export interface ExpiryRow { iso: string; status: "ahead" | "expired" | "closed"; callWall: number | null; putWall: number | null; maxPain: number | null; sign: 1 | -1 | null; wallsWhy: string | null; maxPainWhy: string | null; readAtMs: number | null; /** Set when the side is the Signals map's, with that map's read time; readAtMs is Heatseeker's. */ signMap?: { atMs: number | null } }
 export interface DayCard {
   iso: string;
   status: "ahead" | "done" | "closed";
@@ -351,7 +351,7 @@ export function buildWeekBoard(given: WeekBoardInputs): WeekBoard {
     if (closedAt(iso)) return { iso, status: "expired", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "this expiry has settled", maxPainWhy: "this expiry has settled", readAtMs: null };
     if (!e) return { iso, status: "ahead", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "not read", maxPainWhy: "not read", readAtMs: null };
     const ok = e.heat.state === "ok";
-    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
+    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, ...rowSide(p, iso, ok ? e.heat.sign : null), maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
   });
 
   // Day by day.
@@ -600,8 +600,8 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
   ];
   const expiries = [
     head, ...dead,
-    `${EXPIRY_NAMES.above}, ${EXPIRY_WORDS.below} and the dealer gamma sign are Heatseeker's, for that one expiry; the ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. ${EXPIRY_NAMES.pain} is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ${planWallNames(b.plan).up.toLowerCase()} and ${planWallNames(b.plan).down.toLowerCase()} elsewhere are the view's levels, a third measure.`,
-    ...b.expiries.rows.map((r) => `${wdShort(r.iso)}, ${r.iso.slice(0, 4)}: ${r.status === "closed" ? r.wallsWhy : r.status === "expired" ? "settled; its chain is no longer listed" : `${EXPIRY_WORDS.below} ${r.putWall != null ? px(r.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${whenAt(r.readAtMs, b.nowMs)})`}; ${EXPIRY_WORDS.pain} ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}`}.`),
+    `${EXPIRY_NAMES.above}, ${EXPIRY_WORDS.below} and the dealer gamma sign are Heatseeker's, for that one expiry, except where a row says its sign is the Signals map's; the ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. ${EXPIRY_NAMES.pain} is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ${planWallNames(b.plan).up.toLowerCase()} and ${planWallNames(b.plan).down.toLowerCase()} elsewhere are the view's levels, a third measure.`,
+    ...b.expiries.rows.map((r) => `${wdShort(r.iso)}, ${r.iso.slice(0, 4)}: ${r.status === "closed" ? r.wallsWhy : r.status === "expired" ? "settled; its chain is no longer listed" : `${EXPIRY_WORDS.below} ${r.putWall != null ? px(r.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${whenAt(r.readAtMs, b.nowMs)})`}; ${EXPIRY_WORDS.pain} ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}${r.signMap ? ` (the Signals map of this expiry, ${whenAt(r.signMap.atMs, b.nowMs)})` : ""}`}.`),
     "Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.",
   ];
   const T = b.dayOdds.table;

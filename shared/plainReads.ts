@@ -237,9 +237,10 @@ export function readVixTerm(vix: number | null | undefined, ratio: number | null
 // ─── The rest of the Models tab ─────────────────────────────────────────────────────────────────
 
 /** The daily model box: which side of the gamma flip price is on, what that means under the model, and the two walls. */
-export function readModel(m: { spot: number | null | undefined; zeroGamma: number | null | undefined; callWall: number | null | undefined; putWall: number | null | undefined; gammaZone: "y+" | "y-" | "y?" | string | null | undefined; /** The net dollars, their share of the total and whose options (shared/modelPlainWords.ts hedgingSizeLine). */ net?: string | null }): PlainRead {
+export function readModel(m: { spot: number | null | undefined; zeroGamma: number | null | undefined; callWall: number | null | undefined; putWall: number | null | undefined; gammaZone: "y+" | "y-" | "y?" | string | null | undefined; /** The net dollars, their share of the total and whose options (shared/modelPlainWords.ts hedgingSizeLine). */ net?: string | null; /** Whose options the side was counted from (sideSetWords). */ set?: string | null }): PlainRead {
   const near = flipNear(m.spot, m.zeroGamma);
-  const zone = m.gammaZone === "y-" ? `Model read: dealer hedging adds to moves here; ${near}.` : m.gammaZone === "y+" ? `Model read: dealer hedging damps moves here; ${near}.` : "The model could not read whether dealer hedging adds to moves or damps them.";
+  const lead = m.set ? `Model read, ${m.set}` : "Model read";
+  const zone = m.gammaZone === "y-" ? `${lead}: dealer hedging adds to moves here; ${near}.` : m.gammaZone === "y+" ? `${lead}: dealer hedging damps moves here; ${near}.` : "The model could not read whether dealer hedging adds to moves or damps them.";
   const rel = (lvl: number, spot: number) => (lvl === spot ? "at the price" : `${pts(lvl - spot)} ${lvl > spot ? "above" : "below"} the price`);
   const parts: string[] = [];
   if (fin(m.spot)) {

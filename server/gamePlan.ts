@@ -121,6 +121,8 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
     levelsFrom: levelsFromWords(h.levelSource, openingLine),
     levelsAtMs: openingLine && fin(opening?.shown?.readAtMs) ? opening!.shown!.readAtMs : num(h.levelSource?.readAtMs),
     today: view === "daily" ? null : await todayLevels(mr.data?.horizons?.daily ?? null, opening),
+    side: h.sideSet?.from === "map" && typeof h.sideSet.expiry === "string"
+      ? { sign: a?.gammaZone === "y+" ? 1 : a?.gammaZone === "y-" ? -1 : null, expiry: h.sideSet.expiry, readAtMs: num(h.levelSource?.readAtMs) } : null,
   } : null;
   const window = planWindow(view, nowMs, h?.targetIso ?? null);
 

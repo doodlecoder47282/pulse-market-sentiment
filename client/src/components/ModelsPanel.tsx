@@ -78,7 +78,7 @@ import type { PanelProps } from "@/workspace/registry";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
-import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decayChangeLine, decaySlopeWords, dollarBasis, hedgingHere, hedgingSizeLine, matrixHere, matrixSummary, modelRulePath, ownCountBasis, positionSlopeWords, signedDollars, signedSize, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
+import { MATRIX_ACTION, MATRIX_ROW, WALK_MAP_LINE, WALK_MAP_NAME, WEEKS_LINES, betweenWords, decayChangeLine, decaySlopeWords, dollarBasis, hedgingHere, hedgingSizeLine, matrixHere, matrixSummary, modelRulePath, ownCountBasis, positionSlopeWords, sideSetWords, type SideSet, signedDollars, signedSize, sinceLastSessionWords, vixTermWords, wallSizesLine, weeksDetails, weeksMeans, weeksSource } from "@shared/modelPlainWords";
 import { fullDate } from "@shared/fullDate";
 import { flipNear } from "@shared/flipNear";
 
@@ -269,6 +269,7 @@ export interface LevelSourceView {
 
 export interface ModelHorizon {
   levelSource?: LevelSourceView | null;
+  sideSet?: SideSet | null;
   horizon: Horizon;
   label: string;
   symbol: string;
@@ -625,7 +626,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
     : (zg != null ? `${fmtK(zg)}` : "—");
   // Both bounds are needed to place spot against the zone; with no charm zero there is no zone, and the line
   // used to read as a knife edge whatever the distance to the flip. The gamma sign comes from the audit's zone.
-  const zoneSign = hedgingHere(a.gammaZone, spot, zg);
+  const zoneSign = hedgingHere(a.gammaZone, spot, zg, horizon.sideSet);
   const aboveDz = dzLow == null || dzHigh == null ? `NO TIME-DECAY FLIP FOUND, so there is no zone to be inside or outside · ${zoneSign}`
     : spot > dzHigh ? `the price is above it · ${zoneSign}`
     : spot < dzLow ? `the price is below it · ${zoneSign}`
@@ -772,7 +773,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>|</span>
         <span>Rule of thumb, hand-set: <span className="text-foreground">{modelRulePath(a.path)}</span></span>
         <span>|</span>
-        <span>{hedgingHere(a.gammaZone, spot, zg)} (model)</span>
+        <span>{hedgingHere(a.gammaZone, spot, zg, horizon.sideSet)} (model)</span>
       </div>
       {/* What the odds are, in plain words; the technical note is one tap away (owner, 2026-12-07). */}
       {(() => {
@@ -903,7 +904,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
           </div>
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
-          <span className="text-amber-400">Now:</span> {matrixHere(mm.currentRegime, zoneWords[mm.currentZone])}{(mm.currentRegime === "LONG_GAMMA" || mm.currentRegime === "SHORT_GAMMA") && `; ${flipNear(horizon.spot, horizon.levels.find((l) => l.kind === "zeroGamma")?.price)}`}
+          <span className="text-amber-400">Now:</span> {matrixHere(mm.currentRegime, zoneWords[mm.currentZone])}{(mm.currentRegime === "LONG_GAMMA" || mm.currentRegime === "SHORT_GAMMA") && `${horizon.sideSet ? ` (${sideSetWords(horizon.sideSet)})` : ""}; ${flipNear(horizon.spot, horizon.levels.find((l) => l.kind === "zeroGamma")?.price)}`}
         </div>
       </div>
 
@@ -1290,9 +1291,9 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
   const zgPrice       = byKind("zeroGamma")?.price;
   // From the audit's gamma zone, not the raw sign: "y?" (missing or immaterial gamma) used to read "POS Γ".
   const regimeLabel   = a.gammaZone === "y+"
-    ? { text: `Calmer side · model: ${hedgingHere("y+", horizon.spot, zgPrice)}`, color: "text-emerald-400", dot: "bg-emerald-400" }
+    ? { text: `Calmer side · model: ${hedgingHere("y+", horizon.spot, zgPrice, horizon.sideSet)}`, color: "text-emerald-400", dot: "bg-emerald-400" }
     : a.gammaZone === "y-"
-    ? { text: `Bigger-swing side · model: ${hedgingHere("y-", horizon.spot, zgPrice)}`, color: "text-rose-400", dot: "bg-rose-400" }
+    ? { text: `Bigger-swing side · model: ${hedgingHere("y-", horizon.spot, zgPrice, horizon.sideSet)}`, color: "text-rose-400", dot: "bg-rose-400" }
     : { text: "side of the turning point not read", color: "text-muted-foreground", dot: "bg-muted-foreground" };
 
   return (
@@ -1907,7 +1908,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       {/* the model box and the VIX strip, answer first (shared/plainReads.ts) */}
       <div className="space-y-1 border-b border-border/30 px-2 py-1.5">
         <PlainRead testId="models-model-plain" read={readModel({
-          spot: horizon.spot, gammaZone: a.gammaZone,
+          spot: horizon.spot, gammaZone: a.gammaZone, set: sideSetWords(horizon.sideSet),
           zeroGamma: horizon.levels.find((l) => l.kind === "zeroGamma")?.price,
           callWall: horizon.levels.find((l) => l.kind === "callWall")?.price,
           putWall: horizon.levels.find((l) => l.kind === "putWall")?.price,
