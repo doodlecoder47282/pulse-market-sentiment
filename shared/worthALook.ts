@@ -7,9 +7,9 @@
 import { fullDate } from "./fullDate";
 import { etDate, isTradingDay, prevTradingDay, sessionOpenMs } from "./exchangeCalendar";
 
-export interface LookWhale { symbol: string; occ: string; type: "C" | "P"; strike: number; expiration: string; premium: number; volume: number; openInterest: number; sentiment: string; spot?: number | null; isNewStrike: boolean; volOiRatio: number; detectedAt?: string }
+export interface LookWhale { symbol: string; occ: string; type: "C" | "P"; strike: number; expiration: string; premium: number; volume: number; openInterest: number; sentiment: string; spot?: number | null; isNewStrike: boolean; volOiRatio: number; detectedAt?: number | string | null }
 export interface LookCluster { key: string; symbol: string; type: "C" | "P"; strike: number; expiration: string; hitCount: number; totalPremium: number; sentiment: string; spot: number | null; fired: boolean }
-export interface LookFollow { occ: string; symbol: string; type: string; strike: number; expiration: string; side: string; entry: { mark: number; premium: number; detectedAt: string }; live: { mark: number; pctChange: number } }
+export interface LookFollow { occ: string; symbol: string; type: string; strike: number; expiration: string; side: string; entry: { mark: number; premium: number; detectedAt: number | string | null }; live: { mark: number; pctChange: number } }
 
 export type LookWhy = "large" | "repeat" | "followed";
 export interface LookRow<W extends LookWhale = LookWhale, C extends LookCluster = LookCluster, F extends LookFollow = LookFollow> {
@@ -23,6 +23,17 @@ export interface LookRow<W extends LookWhale = LookWhale, C extends LookCluster 
 }
 export const lookKey = (s: string, t: string, k: number, e: string) => `${s}-${t}-${k}-${e}`;
 
+/** When a contract was flagged, in epoch milliseconds. The server keeps it as a number; an ISO string also reads. Null when
+ *  there is no readable time: one bad row must never take the card down. */
+export function flagMs(at: number | string | null | undefined): number | null {
+  const ms = typeof at === "number" ? at : typeof at === "string" ? Date.parse(at) : NaN;
+  return Number.isFinite(ms) && ms > 0 && ms <= 8.64e15 ? ms : null;
+}
+/** The New York day of that time, or null. */
+export function flagDay(at: number | string | null | undefined): string | null {
+  const ms = flagMs(at);
+  return ms == null ? null : etDate(ms);
+}
 /** The session a scan's day totals belong to: today from the open, else the last one. */
 export function lookSession(nowMs: number): string {
   const d = etDate(nowMs);
@@ -44,18 +55,19 @@ export function worthALook<W extends LookWhale, C extends LookCluster, F extends
     if (r.follow) continue;
     r.follow = f;
     // Flagged today is the "large" row itself, not a second reason; from an earlier day it is one.
-    const earlier = etDate(Date.parse(f.entry.detectedAt)) < session;
+    const day = flagDay(f.entry.detectedAt), earlier = day != null && day < session;
     if (earlier || !r.why.length) r.why.push("followed");
     if (!(r.premium > 0)) { r.premium = f.entry.premium; r.premiumDay = "flagged"; }
   }
   return Array.from(m.values()).sort((a, b) => b.why.length - a.why.length || Number(a.premiumDay === "flagged") - Number(b.premiumDay === "flagged") || b.premium - a.premium || (a.key < b.key ? -1 : 1));
 }
 
+const flagText = (day: string | null) => day ? `flagged ${fullDate(day)}` : "flag date not read";
 /** Why a row is listed, in a few words each. */
 export function whyText(r: Pick<LookRow, "why" | "when" | "cluster" | "whale" | "follow">): string[] {
   return r.why.map((w) => w === "large" ? `large ${r.when}`
     : w === "repeat" ? `volume rose ${r.cluster!.hitCount} time${r.cluster!.hitCount === 1 ? "" : "s"}`
-    : Number.isFinite(Date.parse(r.follow!.entry.detectedAt)) ? `flagged ${fullDate(etDate(Date.parse(r.follow!.entry.detectedAt)))}` : "flagged earlier");
+    : flagText(flagDay(r.follow!.entry.detectedAt)));
 }
 
 /** Rows the list shows before "show all". */

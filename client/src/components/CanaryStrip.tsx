@@ -109,7 +109,7 @@ export default function CanaryStrip() {
     notRead.length ? `Not read this time (no data): ${notRead.join(", ")}.` : null,
     noZ.length ? `Price read, but its move or its usual daily move is missing: ${noZ.join(", ")}.` : null,
     ...CANARY_RULE_PLAIN,
-    ...data.canaries.map((c) => `${canaryName(c.id, c.label)} (${c.label}): ${c.note}.`),
+    ...data.canaries.map((c) => `${canaryName(c.id, c.label)} (${c.label}): ${unread(c) ? "not read" : `now ${c.value ?? "n/a"}`}. ${c.note}.`),
     data.compositeMethod ? `Method: ${data.compositeMethod}.` : null,
     t?.note ? `Lines: ${t.note}.` : null,
   ];
@@ -147,8 +147,8 @@ export default function CanaryStrip() {
                 <span className="shrink-0 text-amber-300" data-testid={`canary-not-read-${c.id}`}>not read</span>
               ) : (
                 <>
-                  {/* The price or ratio itself is left out on a phone, where the row has no room for it beside the tag. */}
-                  <span className="hidden w-12 shrink-0 tabular-nums text-muted-foreground sm:inline-block">{c.value ?? "—"}</span>
+                  {/* The price or ratio itself is left out on a phone, where the row has no room for it beside the tag; nor on a tablet's two columns when the tile also says "warns" (Details keep it). */}
+                  <span className={`hidden w-12 shrink-0 tabular-nums text-muted-foreground sm:inline-block ${c.diverging ? "md:hidden lg:inline-block" : ""}`}>{c.value ?? "—"}</span>
                   <span className={`w-12 shrink-0 tabular-nums ${c.d1Pct == null ? "text-muted-foreground" : c.d1Pct >= 0 ? "text-lime-400" : "text-red-400"}`}>
                     {c.d1Pct != null ? (c.d1Pct > 0 ? "+" : "") + c.d1Pct + "%" : "—"}
                   </span>

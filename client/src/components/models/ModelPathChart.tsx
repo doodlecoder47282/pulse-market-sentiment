@@ -338,7 +338,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const maxLevels = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
   // Levels that print the same price share one label; then as many labels as fit the gutter's height (wrapped
   // names are taller, so on a phone that can be fewer than five). What does not fit is in the list under the chart.
-  const pickFor = (capacity: number) => {
+  const pickFor = (capacity: number, bare = false) => {
     // The nearest level is always among the named ones, so exactly one label carries the tag. Then the levels the
     // routes and the middle range turn at, so a turn is named where the gutter has room; then the nearest others.
     const keyFirst = nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS;
@@ -349,7 +349,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     const groups = groupLevelsAtSamePrice(picked.shown, (x, y) => chartPrice(x) === chartPrice(y)).map((g) => {
       const near = nearest != null && g.levels.some((l) => l.kind === nearest);
       // One price, so one "past the move" line, under the price.
-      const past = pastOf(g.levels[0]);
+      const past = bare ? null : pastOf(g.levels[0]);
       const pastLines = past ? fit(past, 400) : [];
       const names = g.levels.map((l, i) => fit(`${modelLevelTag(l.kind, levelSource)}${i < g.levels.length - 1 ? " /" : ""}`, 600, 0.025));
       // Every name but the last is its own tap target (at least 24 px tall); the last one's target also holds the price.
@@ -362,6 +362,14 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   };
   let pick = pickFor(maxLevels);
   for (let cap = maxLevels - 1; cap >= 0 && pick.total > plotH + 8; cap--) pick = pickFor(cap);
+  // A key level (ceiling, floor, turning point) is named before any other. When a phone's gutter is too short for all of them, the
+  // "past the move" lines go first (at the open on December 28, 2026 a phone's chart left out a ceiling the card named).
+  const keysNamed = (x: typeof pick) => x.shown.filter((l) => KEY_LEVEL_KINDS.includes(l.kind)).length;
+  if (phone && pick.hidden.some((l) => KEY_LEVEL_KINDS.includes(l.kind))) {
+    let bare = pickFor(maxLevels, true);
+    for (let cap = maxLevels - 1; cap >= 0 && bare.total > plotH + 8; cap--) bare = pickFor(cap, true);
+    if (keysNamed(bare) > keysNamed(pick)) pick = bare;
+  }
   const { shown, hidden, groups } = pick;
   const hiddenCount = hidden.length + levels.filter((l) => LIST_ONLY.has(l.kind)).length;
 

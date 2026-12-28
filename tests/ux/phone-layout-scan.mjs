@@ -214,6 +214,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
+import { clockBrowser, clockWords } from "../../.github/ci/run-clock.mjs";
 import { chartPicture } from "./chart-picture.mjs";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
@@ -224,8 +225,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,W9,W9W,W10,W11,H,I,X,R1,R,R2,O,S").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W9W", "W10", "W11", "H", "I", "X", "R1", "R", "R2", "O", "S"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -256,7 +257,8 @@ const FLOW_SAMPLE = {
   ],
 };
 
-const b = await chromium.launch();
+const b = clockBrowser(await chromium.launch());
+console.log(`run clock: ${clockWords()}`);
 let failed = false;
 // Every page of every part: an exception the page did not catch, and a console error that carries one (the app's error
 // boundary logs what it caught, with the component stack), go to the log with their stacks, once each. And when a
@@ -2323,6 +2325,7 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
       const ok = r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && r.hasDetails >= 1 && r.overflowX <= 0 && stateOk && chartOk && !/\b(buy|sell|take|will)\b/i.test(r.text);
       readRows[`${width}-${state}`] = { ...r, chartText: undefined, fx: r.fx ? { state: r.fx.state, fixture: r.fx.fixture } : null };
       console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${r.words} words (headroom ${CARD_WORD_BUDGET - r.words}), ${r.tokens} tokens, card state ${r.state}${r.mark ? ` mark ${r.mark}` : ""}${want ? ` (want ${want})` : ""}, in charge ${r.inCharge}, chart ceiling ${fmt ?? "n/a"} ${ceiling == null ? "" : chartOk ? "drawn" : "NOT drawn"}, Details open ${r.detailsOpen}, overflowX ${r.overflowX}`);
+      if (!chartOk) console.log(`  the chart names: ${(r.chartText ?? "no chart").slice(0, 700)}`);
       console.log(`  ${r.text.slice(0, 400)}`);
       if (!ok) failed = true;
       if (r.copy) {
@@ -8178,6 +8181,9 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
     await p.locator('[data-testid="batcave-chart"]').first().waitFor({ timeout: 45000 }).catch(() => {});
     await p.waitForFunction(() => !/reading…/.test(document.querySelector('[data-testid="models-opening-read"]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
   }
+  // Edge Lab's briefing is one card while it is built and nine once it is drawn, so a list read before then names cards
+  // that are gone by the second press (in the session it takes longer to build).
+  if (tab === "edgelab") await p.waitForFunction(() => document.querySelector('[data-testid="edge-briefing-panel"]') && !document.querySelector('[data-testid="briefing-skeleton"]'), null, { timeout: 60000 }).catch(() => {});
   const tb = await p.locator(`[data-testid="widgets-image-${tab}"]`).first().boundingBox().catch(() => null);
   await open();
   const items = await p.evaluate((tab) => Array.from(document.querySelectorAll(`[data-testid="widgets-image-menu-${tab}"] [data-testid^="widgets-image-item-"]`)).map((el) => {
@@ -8410,7 +8416,7 @@ for (const width of [390, 1024]) {
 // for this shard only; where it is not installed the line says so (SKIP) and the step's own check fails.
 if (PARTS.has("W9")) {
   let wk = null;
-  try { const pw = await import("playwright"); wk = await pw.webkit.launch(); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
+  try { const pw = await import("playwright"); wk = clockBrowser(await pw.webkit.launch()); } catch (e) { console.log(`SKIP copy image on WebKit: WebKit did not start (${String(e?.message || e).split("\n")[0]})`); }
   if (wk) {
     const width = 390, rows = [];
     for (const [tab, ids] of [["signals", ["flow-tide"]], ["chart", ["chart-price"]], ["heatseeker", ["heat-grid"]], ["models", ["models-view"]]]) {
@@ -10340,5 +10346,124 @@ if (PARTS.has("R")) for (const width of [390, 1440]) {
   if (ctx) await ctx.close().catch(() => {});
 }
 if (PARTS.has("R")) writeFileSync(`${OUT}/40-range.json`, JSON.stringify(rangeRows, null, 1));
+
+// ── Part O: the open ───────────────────────────────────────────────────────
+// The main tabs at 390 px with the sample market and the page held at 9:31 AM Eastern on a trading day, a minute into
+// the session (.github/ci/run-clock.mjs), on every run. A card with little to read yet says that: it does not blame the
+// source, does not stay on "loading", draws no broken figure and does not fall over. Screenshots: SCAN_OUT/41-open-*.png.
+const OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "workspace"];
+const OPEN_BROKEN = /\bNaN\b|\bundefined\b|-?\bInfinity\b|Invalid Date|\[object Object\]/;
+const OPEN_BLAME = /could not be fetched|request failed|no answer in \d+ seconds|not connected/i;
+// The one line that says "not connected" and means it: FINRA's weekly file needs its own credentials, which the sample has none of.
+const OPEN_KNOWN = /^FINRA weekly: not connected$/;
+// What a card must say a minute into the session: where to look, and the words.
+const OPEN_SAYS = {
+  regime: [["order flow", '[data-card="order-flow"]', /warming up: [0-4] of 5 minute bars/]],
+  models: [["opening re-read", '[data-testid="models-opening-read"]', /Pre-market map[\s\S]*before 9:35 AM ET/i]],
+  chart: [["Net premium", `[data-testid="${PANEL_IDS.premium}"]`, /none added since their first read|classified \d+% of \$[\d.]+[KMB]? \(n=[\d,]+\)|Not read/]],
+};
+if (PARTS.has("O")) {
+  const { ctx, p } = await open({ width: 390, height: 844 });
+  for (const t of OPEN_TABS) {
+    const label = `at the open ${t} at 390px`;
+    try {
+      await gotoTab(p, t);
+      await p.waitForTimeout(3000);
+      const root = "main";
+      const busy = () => p.evaluate((q) => Array.from(document.querySelectorAll(`${q} [data-state="loading"]`)).filter((el) => el.getClientRects().length).map((el) => el.getAttribute("data-testid") || el.getAttribute("data-card") || el.tagName.toLowerCase()), root);
+      for (let i = 0; i < 40 && (await busy()).length; i++) await p.waitForTimeout(1000);
+      await p.waitForTimeout(2000);
+      const still = await busy();
+      const says = OPEN_SAYS[t] ?? [];
+      for (const [, sel] of says) await p.locator(sel).first().scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
+      await p.waitForTimeout(1000);
+      const m = await p.evaluate(([q, sels]) => {
+        const el = document.querySelector(q);
+        return { text: el ? String(el.innerText || "").replace(/[ \t]+/g, " ") : "", at: new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), says: sels.map((s) => document.querySelector(s)?.innerText?.replace(/\s+/g, " ").trim() ?? null) };
+      }, [root, says.map((x) => x[1])]);
+      const lines = m.text.split("\n").map((x) => x.trim()).filter(Boolean);
+      const bad = [];
+      for (const [re, what] of [[OPEN_BROKEN, "a broken figure"], [OPEN_BLAME, "a source blamed"]]) { const hit = lines.filter((x) => re.test(x) && !OPEN_KNOWN.test(x)); if (hit.length) bad.push(`${what}: ${JSON.stringify(hit.slice(0, 4))}`); }
+      if (still.length) bad.push(`still loading after 45 s: ${still.join(", ")}`);
+      const fell = await errorCards(p);
+      if (fell.length) bad.push(`error card: ${fell.join("; ")}`);
+      if (lines.length < 5) bad.push(`almost nothing on the tab (${lines.length} lines)`);
+      if (!/^9:3[1-9] AM$/.test(m.at)) bad.push(`the page's clock reads ${m.at}, not the open`);
+      says.forEach(([name, , re], i) => { if (!re.test(m.says[i] ?? "")) bad.push(`${name} says ${JSON.stringify((m.says[i] ?? "nothing: not on the tab").slice(0, 200))}, want ${re}`); });
+      if (bad.length) failed = true;
+      console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page clock ${m.at} ET, ${lines.length} lines${says.length ? `, ${says.map(([name], i) => `${name}: ${JSON.stringify((m.says[i] ?? "").slice(0, 120))}`).join("; ")}` : ""}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/41-open-${t}.png`, fullPage: true }).catch(() => {});
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+  await closeCtx(ctx);
+}
+
+// ── Part S: mid-session ────────────────────────────────────────────────────
+// Every tab at 390 and 1440 px at 12:10 PM Eastern on a trading day (.github/ci/run-clock.mjs), with every "More detail"
+// section open. The Whale Flow list holds a contract the sample server flagged today and the same kind of row from the
+// session before: that second row is a copy of the server's own, so it has the server's fields and types (its date is a
+// number; read as text it took the whole card down on December 28, 2026, and no run had a followed contract to show it).
+// An error card on any tab fails. Screenshots: SCAN_OUT/42-mid-*.png.
+const MID_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
+if (PARTS.has("S")) {
+  const etDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const FOLLOWS = "/api/flow/followups";
+  // The server's scan flags its first contracts within a minute or two of starting.
+  let own = null;
+  for (let i = 0; i < 60 && !own; i++) {
+    const j = await fetch(`${base}${FOLLOWS}?status=ACTIVE`).then((r) => r.json()).catch(() => null);
+    own = (j?.positions ?? []).find((x) => Number.isFinite(x?.entry?.detectedAt) && etDay(x.entry.detectedAt) === day) ?? null;
+    if (!own) await new Promise((r) => setTimeout(r, 3000));
+  }
+  let before = Date.now() - 86_400_000;
+  while (!isRegularSessionOpen(before)) before -= 86_400_000;
+  const older = own ? { ...own, id: `${own.id ?? own.occ}-earlier`, strike: own.strike + 5, occ: String(own.occ).replace(/\d{8}$/, (n) => String(Number(n) + 5000).padStart(8, "0")), entry: { ...own.entry, detectedAt: before } } : null;
+  if (!own) { failed = true; console.log("FAIL mid-session: the sample server followed no contract flagged today within 3 minutes"); }
+  for (const width of [390, 1440]) {
+    const ctx = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+    if (own) await guardRoute(ctx, (u) => u.pathname === FOLLOWS && u.searchParams.get("status") === "ACTIVE", async (route) => {
+      const r = await route.fetch(), j = await r.json();
+      const rest = (j.positions ?? []).filter((x) => x.occ !== own.occ && x.occ !== older.occ);
+      await route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify({ ...j, positions: [own, older, ...rest] }) });
+    });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    for (const t of MID_TABS) {
+      const label = `mid-session ${t} at ${width}px`;
+      try {
+        await gotoTab(p, t);
+        await p.waitForTimeout(2500);
+        let opened = 0;
+        for (let i = 0; i < 3; i++) {
+          const n = await p.evaluate(() => { const l = Array.from(document.querySelectorAll('main [data-testid^="quick-details-toggle-"][aria-expanded="false"]')).filter((el) => el.getClientRects().length); l.forEach((el) => el.click()); return l.length; });
+          opened += n;
+          if (!n) break;
+          await p.waitForTimeout(1500);
+        }
+        await p.waitForTimeout(2500);
+        const bad = [];
+        let list = "";
+        if (t === "signals" && own) {
+          const key = (x) => `${x.symbol}-${x.type}-${x.strike}-${x.expiration}`;
+          await p.locator('[data-testid="look-list"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+          await p.evaluate(() => { const more = Array.from(document.querySelectorAll('[data-testid="look-list"] ~ button, [data-testid="look-list"] + * button')).find((x) => /show all/i.test(x.textContent || "")); more?.click(); });
+          await p.waitForTimeout(500);
+          const rows = await p.evaluate((ks) => ks.map((k) => { const el = document.querySelector(`[data-testid="look-row"][data-key="${k}"]`); return el ? el.querySelector('[data-testid="look-why"]')?.textContent ?? "" : null; }), [key(own), key(older)]);
+          list = `, followed since today: ${JSON.stringify(rows[0])}, since ${etDay(before)}: ${JSON.stringify(rows[1])}`;
+          if (rows[0] == null) bad.push("the contract followed since today is not listed");
+          if (!/flagged [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(rows[1] ?? "")) bad.push("the contract from an earlier day is not listed with its date");
+        }
+        const fell = await errorCards(p);
+        if (fell.length) bad.push(`error card: ${fell.join("; ")}`);
+        if (bad.length) failed = true;
+        console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: ${opened} sections opened, error cards ${fell.length}${list}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+        if (t === "signals") await p.screenshot({ path: `${OUT}/42-mid-${t}-${width}.png`, fullPage: true }).catch(() => {});
+      } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+    await closeCtx(ctx);
+  }
+}
 await b.close();
 process.exit(failed ? 1 : 0);
