@@ -30,6 +30,9 @@ import type { GammaStructure, TermStructure, VolMetric } from "@shared/schema";
 import type { PivotBundle } from "./pivots";
 import { proximityAnalysis } from "./pivots";
 
+/** One rule that fired and the points it added to each side (hand-set). */
+export type SqueezeCondition = { text: string; up: number; down: number };
+
 export type SqueezeIndicator = {
   score: number;            // -100..+100
   probability: number;      // 0..100
@@ -37,6 +40,7 @@ export type SqueezeIndicator = {
   label: string;
   triggers: string[];       // bullet reasons
   riskFactors: string[];    // cautions
+  conditions: SqueezeCondition[]; // every rule that fired, with its points
   timeHorizon: string;      // e.g. "0-3 sessions"
 };
 
@@ -125,6 +129,9 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   const triggers: string[] = [];
   const risks: string[] = [];
   let upFuel = 0, downFuel = 0;
+  // Every rule that fired, with its points: the score is the sum of `up` less the sum of `down`, held to -100..+100.
+  const conditions: SqueezeCondition[] = [];
+  const fire = (up: number, down: number, text: string, list: string[] = triggers) => { upFuel += up; downFuel += down; list.push(text); conditions.push({ text, up, down }); };
 
   // 1. Distance to walls (nearness boosts fuel)
   const distToCallWall = gamma.callWall - spot;
@@ -132,37 +139,30 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   const callWallPct = spot ? (distToCallWall / spot) * 100 : 0;
   const putWallPct = spot ? (distToPutWall / spot) * 100 : 0;
   if (distToCallWall > 0 && callWallPct < 1.5) {
-    upFuel += 25;
-    triggers.push(`Spot within ${callWallPct.toFixed(2)}% of call wall ${gamma.callWall.toFixed(0)} — dealer hedging likely to cap or re-accelerate above`);
+    fire(25, 0, `Spot within ${callWallPct.toFixed(2)}% of call wall ${gamma.callWall.toFixed(0)} — dealer hedging likely to cap or re-accelerate above`);
   }
   if (distToPutWall > 0 && putWallPct < 1.5) {
-    downFuel += 25;
-    triggers.push(`Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)} — in the model, dealer hedging leans with a move down below it`);
+    fire(0, 25, `Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)} — in the model, dealer hedging leans with a move down below it`);
   }
 
   // 2. Gamma regime & zero-gamma proximity
   if (gamma.regime === "negative") {
-    downFuel += 20;
-    triggers.push(`Net negative gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans with moves (bigger swings)`);
+    fire(0, 20, `Net negative gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans with moves (bigger swings)`);
   } else if (gamma.regime === "positive") {
-    upFuel += 10;
-    triggers.push(`Net positive gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans against moves (smaller swings)`);
+    fire(10, 0, `Net positive gamma (${(gamma.totalGex / 1e9).toFixed(2)}B/1%) — in the model, dealer hedging leans against moves (smaller swings)`);
   }
   if (gamma.zeroGamma != null) {
     const distToFlip = spot - gamma.zeroGamma;
     const flipPct = spot ? (distToFlip / spot) * 100 : 0;
     if (Math.abs(flipPct) < 0.5) {
       // Near gamma flip — both directions become explosive
-      upFuel += 15; downFuel += 15;
-      triggers.push(`Spot within ${Math.abs(flipPct).toFixed(2)}% of zero-gamma flip (${gamma.zeroGamma.toFixed(1)}) — regime instability`);
+      fire(15, 15, `Spot within ${Math.abs(flipPct).toFixed(2)}% of zero-gamma flip (${gamma.zeroGamma.toFixed(1)}) — regime instability`);
       risks.push("Near gamma flip: a small move in either direction can flip dealer hedging behavior");
     } else if (distToFlip < 0) {
       // Below flip — negative gamma territory
-      downFuel += 10;
-      triggers.push(`Spot ${Math.abs(flipPct).toFixed(2)}% below zero-gamma (${gamma.zeroGamma.toFixed(1)}) — in negative-gamma zone`);
+      fire(0, 10, `Spot ${Math.abs(flipPct).toFixed(2)}% below zero-gamma (${gamma.zeroGamma.toFixed(1)}) — in negative-gamma zone`);
     } else {
-      upFuel += 5;
-      triggers.push(`Spot ${flipPct.toFixed(2)}% above zero-gamma (${gamma.zeroGamma.toFixed(1)}) — positive-gamma zone`);
+      fire(5, 0, `Spot ${flipPct.toFixed(2)}% above zero-gamma (${gamma.zeroGamma.toFixed(1)}) — positive-gamma zone`);
     }
   }
 
@@ -172,11 +172,9 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
     risks.push("VIX 9D/30D term ratio unavailable: the term-structure rule did not run");
   } else {
     if (termRatio > 1.05) {
-      downFuel += 15;
-      triggers.push(`VIX term backwardated (9D/30D=${termRatio.toFixed(3)}) — near-term stress priced in`);
+      fire(0, 15, `VIX term backwardated (9D/30D=${termRatio.toFixed(3)}) — near-term stress priced in`);
     } else if (termRatio < 0.90) {
-      upFuel += 10;
-      triggers.push(`Deep contango (9D/30D=${termRatio.toFixed(3)}) — vol crush fuel for vanna-driven drift higher`);
+      fire(10, 0, `Deep contango (9D/30D=${termRatio.toFixed(3)}) — vol crush fuel for vanna-driven drift higher`);
     }
   }
 
@@ -187,32 +185,26 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   if (v == null || vc == null) {
     risks.push("VIX level or change unavailable from Schwab: the VIX rules did not run");
   } else if (v > 25 && vc > 5) {
-    downFuel += 12;
-    triggers.push(`VIX ${v.toFixed(1)} and rising — hedging demand active, short-gamma dealers forced to press`);
+    fire(0, 12, `VIX ${v.toFixed(1)} and rising — hedging demand active, short-gamma dealers forced to press`);
   } else if (v < 16 && vc < -3) {
-    upFuel += 10;
-    triggers.push(`VIX ${v.toFixed(1)} and compressing — vanna/charm flows supportive, systematic vol-sellers re-leveraging`);
+    fire(10, 0, `VIX ${v.toFixed(1)} and compressing — vanna/charm flows supportive, systematic vol-sellers re-leveraging`);
   }
 
   // 5. PCR skew
   if (gamma.pcrOi < 0.85) {
-    upFuel += 8;
-    triggers.push(`PCR OI ${gamma.pcrOi.toFixed(2)} (more calls than puts open)`);
+    fire(8, 0, `PCR OI ${gamma.pcrOi.toFixed(2)} (more calls than puts open)`);
   } else if (gamma.pcrOi > 1.8) {
-    downFuel += 8;
-    triggers.push(`PCR OI ${gamma.pcrOi.toFixed(2)} (more puts than calls open)`);
+    fire(0, 8, `PCR OI ${gamma.pcrOi.toFixed(2)} (more puts than calls open)`);
   }
 
   // 6. SKEW (tail risk)
   if (skew.value != null && skew.value > 150) {
-    downFuel += 6;
-    risks.push(`SKEW at ${skew.value.toFixed(0)} — crash-protection demand is elevated; tail hedges active`);
+    fire(0, 6, `SKEW at ${skew.value.toFixed(0)} — crash-protection demand is elevated; tail hedges active`, risks);
   }
 
   // 7. VVIX (vol-of-vol) — explosive material
   if (vvix.value != null && vvix.value > 120) {
-    downFuel += 5;
-    risks.push(`VVIX ${vvix.value.toFixed(0)} — VIX options rich; market expects vol expansion`);
+    fire(0, 5, `VVIX ${vvix.value.toFixed(0)} — VIX options rich; market expects vol expansion`, risks);
   }
 
   // Score = signed net fuel, clamped
@@ -239,7 +231,7 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
     : intensity > 35 ? "1-3 sessions"
     : "3-5 sessions (slow build)";
 
-  return { score, probability: intensity, direction, label, triggers, riskFactors: risks, timeHorizon };
+  return { score, probability: intensity, direction, label, triggers, riskFactors: risks, conditions, timeHorizon };
 }
 
 // ---- Gamma Map (for the UI) -------------------------------------------------
@@ -289,7 +281,7 @@ export function buildGammaMap(gamma: GammaStructure, spot: number): GammaMap {
 
   const narrative =
     gamma.regime === "positive"
-      ? `Dealers are NET LONG gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes against the move (model). ${gamma.maxPain != null ? `Max pain ${gamma.maxPain.toFixed(0)}, ` : ""}largest positive exposure at ${gamma.callWall.toFixed(0)} (call wall); largest negative at ${gamma.putWall.toFixed(0)} (put wall).`
+      ? `Dealers are NET LONG gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes against the move (model). ${gamma.maxPain != null ? `Max pain of the nearest expiry ${gamma.maxPain.toFixed(0)}, ` : ""}largest positive exposure at ${gamma.callWall.toFixed(0)} (call wall); largest negative at ${gamma.putWall.toFixed(0)} (put wall).`
       : gamma.regime === "negative"
       ? `Dealers are NET SHORT gamma ($${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Hedging goes with the move (model). Largest positive exposure at ${gamma.callWall.toFixed(0)} (call wall); largest negative at ${gamma.putWall.toFixed(0)} (put wall).`
       : `Dealer gamma is near zero (${(gamma.totalGex / 1e9).toFixed(2)}B/1%). Unstable regime — a small spot move in either direction flips dealer hedging behavior. Key flip level: ${gamma.zeroGamma?.toFixed(1) ?? "n/a"}.`;

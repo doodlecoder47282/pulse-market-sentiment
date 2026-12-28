@@ -67,6 +67,8 @@ export type Squeeze = {
   label: string;
   triggers: string[];
   riskFactors: string[];
+  /** Every rule that fired with its points; absent on an older server. */
+  conditions?: Array<{ text: string; up: number; down: number }>;
   timeHorizon: string;
 };
 

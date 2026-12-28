@@ -5,6 +5,7 @@
 // asked for and by the warm pass for the usual tickers; a row is a few dozen bytes.
 import { sessionCoveredPct, type PremiumDay } from "../shared/premiumHistory";
 import { rollupFromAggs, type CoveragePart, type PremiumAgg } from "../shared/netPremium";
+import { SIDE_RULE_VERSION } from "../shared/printSide";
 import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 
 export interface HistoryDb {
@@ -25,20 +26,24 @@ export const PREMIUM_DAILY_SQL = `CREATE TABLE IF NOT EXISTS premium_daily (
   last_ms INTEGER,
   covered_pct REAL NOT NULL,
   saved_ms INTEGER NOT NULL,
+  side_rule INTEGER,
   PRIMARY KEY (symbol, day)
 )`;
 
 export function initPremiumDaily(db: HistoryDb): boolean {
-  try { db.exec(PREMIUM_DAILY_SQL); return true; } catch { return false; }
+  try { db.exec(PREMIUM_DAILY_SQL); } catch { return false; }
+  // A table made before Dec 27, 2026 has no side_rule: its rows read null, "saved with an earlier side rule".
+  try { db.exec("ALTER TABLE premium_daily ADD COLUMN side_rule INTEGER"); } catch { /* the column is there */ }
+  return true;
 }
 
 /** Save finished sessions (never today's while it runs: the caller passes only finished ones). A kept close is not lost. */
 export function savePremiumDays(db: HistoryDb, symbol: string, days: readonly PremiumDay[], nowMs: number): number {
-  const ins = db.prepare(`INSERT INTO premium_daily (symbol, day, net_call, net_put, total, classified_pct, steps, close, first_ms, last_ms, covered_pct, saved_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const ins = db.prepare(`INSERT INTO premium_daily (symbol, day, net_call, net_put, total, classified_pct, steps, close, first_ms, last_ms, covered_pct, saved_ms, side_rule) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(symbol, day) DO UPDATE SET net_call = excluded.net_call, net_put = excluded.net_put, total = excluded.total, classified_pct = excluded.classified_pct,
-      steps = excluded.steps, close = COALESCE(excluded.close, premium_daily.close), first_ms = excluded.first_ms, last_ms = excluded.last_ms, covered_pct = excluded.covered_pct, saved_ms = excluded.saved_ms`);
+      steps = excluded.steps, close = COALESCE(excluded.close, premium_daily.close), first_ms = excluded.first_ms, last_ms = excluded.last_ms, covered_pct = excluded.covered_pct, saved_ms = excluded.saved_ms, side_rule = excluded.side_rule`);
   let n = 0;
-  for (const d of days) { ins.run(symbol, d.day, d.netCall, d.netPut, d.total, d.classifiedPct, d.steps, d.close, d.firstMs, d.lastMs, d.coveredPct, nowMs); n++; }
+  for (const d of days) { ins.run(symbol, d.day, d.netCall, d.netPut, d.total, d.classifiedPct, d.steps, d.close, d.firstMs, d.lastMs, d.coveredPct, nowMs, SIDE_RULE_VERSION); n++; }
   return n;
 }
 
@@ -76,10 +81,11 @@ export interface DayReader { heldDays(symbol: string, nowMs: number): string[]; 
 /**
  * Save the finished sessions the five-minute record holds for `symbol` and the table does not. One session at a time
  * with a pause after each, so the server answers other requests in between (ten at once held it for over a second:
- * review of PR #389). Only finished sessions are ever saved, so a saved one is complete and is not read again.
+ * review of PR #389). A session saved with an earlier side rule is summed again while the five-minute record still holds
+ * it (about ten sessions); an older one stays as saved, never deleted. Only finished sessions are ever saved, so a saved one is complete and is not read again.
  */
 export async function keepFinishedDays(db: HistoryDb, reader: DayReader, symbol: string, nowMs: number, pauseMs = 50): Promise<number> {
-  const have = new Set((db.prepare(`SELECT day FROM premium_daily WHERE symbol = ?`).all(symbol) as Array<{ day: string }>).map((r) => r.day));
+  const have = new Set((db.prepare(`SELECT day FROM premium_daily WHERE symbol = ? AND side_rule = ?`).all(symbol, SIDE_RULE_VERSION) as Array<{ day: string }>).map((r) => r.day));
   let n = 0;
   for (const day of reader.heldDays(symbol, nowMs)) {
     if (have.has(day) || !dayFinished(day, nowMs)) continue;
