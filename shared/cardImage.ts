@@ -49,6 +49,8 @@ const MIXED: Record<string, string> = {
   "price-chart": "Schwab and FINRA data",
   // The Flow summary (R-W9) counts what Active flow reads: the Schwab-built records and FINRA's inferred levels.
   "flow-summary": "Schwab and FINRA data",
+  // The weekly record counts every tab's rows: the play card's triggers can be FINRA off-exchange prices, the rest are Schwab's.
+  "models-weekly-record": "Schwab and FINRA data",
   // The chart: overlays (FINRA), insider markers (SEC EDGAR), the earnings date (Nasdaq calendar), the news overlay.
   "chart-price": "Schwab, FINRA, SEC EDGAR, Nasdaq and news data",
   // One ticker: its read with the earnings date (/api/ticker-calendar, Nasdaq) and its off-exchange card (FINRA).

@@ -540,7 +540,7 @@ test("server module reads each source through its existing summary function", ()
     ["./gradeCalibration", /\{ getCalibrationReport, MIN_TOTAL \} = await import\("\.\/gradeCalibration"\)/],
     ["./odteGrader", /\{ getOptionLedgerSummary, configuredIndexFee \} = await import\("\.\/odteGrader"\)/],
     ["./edgeStats", /\{ computeEdgeStats \} = await import\("\.\/edgeStats"\)/],
-    ["./calibration", /\{ rollingBrier, CALIBRATION_MIN_DAYS \} = await import\("\.\/calibration"\)/],
+    ["./calibration", /\{ rollingBrier, CALIBRATION_MIN_DAYS, gradedDayCount \} = await import\("\.\/calibration"\)/],
     ["./odteMapLedger", /\{ ledgerSummary \} = await import\("\.\/odteMapLedger"\)/],
     ["./mmPredictions", /\{ empiricalStats, MM_PREDICTIONS_LOG_FILE \} = await import\("\.\/mmPredictions"\)/],
     ["./cryptoEngine", /\{ getCryptoSignals \} = await import\("\.\/cryptoEngine"\)/],

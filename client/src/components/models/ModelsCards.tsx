@@ -8,6 +8,7 @@
 //                        on the Week view, the day-of-week timing line (SPX, not on the years zoom)
 //   models-view          the model view itself (ModelsPanel.tsx ModelsViewCard: it draws the model's chart)
 //   models-scorecard     Plans vs outcome: past plans graded against the session (SPX, not on the years zoom)
+//   models-weekly-record what every tab's saved levels and ranges did, week by week (WeeklyRecordCard.tsx)
 //   models-engine        the physics engine, in testing (SPX)
 //   models-record        how the model has done: the backtest and the accuracy history (closed until asked for)
 //   models-longer        longer range: the monthly and quarterly levels (closed until asked for)

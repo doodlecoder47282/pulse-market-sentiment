@@ -528,7 +528,7 @@ export async function loadDeps(): Promise<SignalRecordDeps> {
   const { getCalibrationReport, MIN_TOTAL } = await import("./gradeCalibration");
   const { getOptionLedgerSummary, configuredIndexFee } = await import("./odteGrader");
   const { computeEdgeStats } = await import("./edgeStats");
-  const { rollingBrier, CALIBRATION_MIN_DAYS } = await import("./calibration");
+  const { rollingBrier, CALIBRATION_MIN_DAYS, gradedDayCount } = await import("./calibration");
   const { ledgerSummary } = await import("./odteMapLedger");
   const { empiricalStats, MM_PREDICTIONS_LOG_FILE } = await import("./mmPredictions");
   const { getCryptoSignals } = await import("./cryptoEngine");
@@ -561,8 +561,8 @@ export async function loadDeps(): Promise<SignalRecordDeps> {
     predictionOutcomeRows: () => num(one("SELECT COUNT(*) AS n FROM prediction_outcomes").n),
     edgeStats: (windowDays) => computeEdgeStats(windowDays),
     scenarioCounts: () => ({
-      predictionDays: num(one("SELECT COUNT(DISTINCT date) AS n FROM pulse_predictions").n),
-      settledDays: num(one("SELECT COUNT(*) AS n FROM pulse_outcomes").n),
+      predictionDays: num(one("SELECT COUNT(DISTINCT date) AS n FROM pulse_predictions WHERE source = 'daily'").n),
+      settledDays: gradedDayCount(),
     }),
     scenarioBrier: (days) => rollingBrier(days),
     mapDayCounts: (symbol) => {

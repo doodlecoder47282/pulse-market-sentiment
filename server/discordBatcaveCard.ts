@@ -836,9 +836,9 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
   // if we exceed (rare given our compact format).
   const final = content.length > 1990 ? content.slice(0, 1985) + "\n…```" : content;
 
-  // Record this prediction for calibration tracking. Read-only against the
-  // calc — we just observe what was already computed and shipped.
-  try {
+  // The prediction is saved for grading only once Discord has the card (posted below): a preview, a missing webhook or
+  // a refused post leaves no row. settleDay grades the day's first morning card, so a stray one could stand in for the real one.
+  const record = () => { try {
     const etDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/New_York",
       year: "numeric", month: "2-digit", day: "2-digit",
@@ -872,7 +872,7 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
     });
   } catch (e: any) {
     console.warn(`[discordBatcaveCard] recordPrediction failed: ${e?.message ?? e}`);
-  }
+  } };
 
   // Post (skipped in dry-run)
   let ok = false;
@@ -888,7 +888,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The sc
       body: JSON.stringify({ username: "Pulse Batcave", content: final }),
     });
     ok = res.ok;
-    if (!ok) {
+    if (ok) record();
+    else {
       const txt = await res.text().catch(() => "");
       console.warn(`[discord:model] batcave card webhook ${res.status}: ${txt.slice(0, 200)}`);
     }

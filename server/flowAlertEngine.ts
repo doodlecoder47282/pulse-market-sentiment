@@ -784,11 +784,8 @@ async function previewFlowScan(): Promise<{
       const now = Date.now();
       for (const c of flow.contracts) {
         totalScanned++;
-        // UOA piggyback in preview path too — keeps cluster state warm
-        try {
-          const out = ingestUoaContract(c, sym, flow.spot ?? null);
-          if (out.fired && out.cluster) { void fireUoaDiscord(out.cluster); }
-        } catch { /* */ }
+        // A preview reads only: the unusual-activity clusters and their Discord alerts belong to the live scan
+        // (scanTicker), which covers this same list through the session whether or not a screen is open.
         // Preview reads the ledger the live scan keeps (no new observation: a
         // preview must not shift the attribution the live gate uses).
         const led = ledgers.get(c.occ);

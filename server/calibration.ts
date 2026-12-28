@@ -69,6 +69,20 @@ sqlite.exec(`
 // two forecasters into one Brier without saying so.
 try { sqlite.exec(`ALTER TABLE pulse_predictions ADD COLUMN prob_source TEXT`); } catch { /* exists */ }
 
+// Which row was graded (always the morning card's) and where the close came from: "auto" (the server's own read after the
+// close) or "typed" (by hand). Null on days settled before these columns.
+for (const col of ["pred_id INTEGER", "close_from TEXT"]) { try { sqlite.exec(`ALTER TABLE pulse_outcomes ADD COLUMN ${col}`); } catch { /* exists */ } }
+// A close typed for a day the server had already graded: kept beside the grade, never in its place.
+sqlite.exec(`CREATE TABLE IF NOT EXISTS pulse_close_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, close REAL NOT NULL, noted_at INTEGER NOT NULL)`);
+
+/** The day's morning card: the first row the 9:30 slot saved. A half-hour card is never graded in its place. */
+const MORNING_ROW = `SELECT id FROM pulse_predictions WHERE date = o.date AND source = 'daily' ORDER BY captured_at ASC, id ASC LIMIT 1`;
+/**
+ * The settled days that were graded on the morning card. A day settled before December 28, 2026 was graded on its first
+ * row whatever it was; where that was not the morning card its stored score is another forecast's, so it is left out.
+ */
+export const GRADED_DAYS = `pulse_outcomes o WHERE COALESCE(o.pred_id, (SELECT id FROM pulse_predictions WHERE date = o.date ORDER BY captured_at ASC, id ASC LIMIT 1)) = (${MORNING_ROW})`;
+
 /** Settled days before the card states a Brier, a skill score or a hit rate as a reading. */
 export const CALIBRATION_MIN_DAYS = 20;
 /** Window the posted card scores over (the gate applies to the days found inside it). A 7-day Brier is a 7-sample estimate whatever the table holds. */
@@ -89,7 +103,7 @@ export type PredictionRow = {
   probSource?: string | null;
 };
 
-// Record a prediction. Called from postBatcaveDailyCard right before it sends.
+// Record a prediction. Called from postBatcaveDailyCard once the card is posted, never for a preview.
 export function recordPrediction(p: PredictionRow): void {
   try {
     sqlite
@@ -118,10 +132,10 @@ export function recordPrediction(p: PredictionRow): void {
   }
 }
 
-// Settle one trading day: pull the FIRST prediction of that date (morning
-// daily card) and score it against the close. Idempotent — uses INSERT OR
-// REPLACE on (date) so re-running after a late close-fix is safe.
-export function settleDay(date: string, close: number): {
+// Settle one trading day: score that date's morning card (source "daily") against the close. With no morning card (it was
+// refused, or the server was down at 9:30) the day is not graded: the 10:00 card is another forecast. Re-running with the
+// server's own close replaces the row; a typed close never replaces one of those, and is kept as a note.
+export function settleDay(date: string, close: number, from: "auto" | "typed" = "auto"): { kept: number } | {
   date: string;
   close: number;
   outcome: { bull: 0 | 1; base: 0 | 1; bear: 0 | 1 };
@@ -130,12 +144,13 @@ export function settleDay(date: string, close: number): {
   const pred = sqlite
     .prepare(
       `SELECT * FROM pulse_predictions
-       WHERE date = ?
-       ORDER BY captured_at ASC
+       WHERE date = ? AND source = 'daily'
+       ORDER BY captured_at ASC, id ASC
        LIMIT 1`,
     )
     .get(date) as
     | {
+        id: number;
         target_bull: number;
         target_base: number;
         target_bear: number;
@@ -145,8 +160,15 @@ export function settleDay(date: string, close: number): {
       }
     | undefined;
   if (!pred) {
-    console.warn(`[calibration] settleDay: no prediction for ${date}`);
+    console.warn(`[calibration] settleDay: no morning card for ${date}, not graded`);
     return null;
+  }
+  if (from === "typed") {
+    const have = sqlite.prepare("SELECT close, close_from FROM pulse_outcomes WHERE date = ?").get(date) as { close: number; close_from: string | null } | undefined;
+    if (have && have.close_from !== "typed") {
+      sqlite.prepare("INSERT INTO pulse_close_notes (date, close, noted_at) VALUES (?, ?, ?)").run(date, close, Math.floor(Date.now() / 1000));
+      return { kept: have.close };
+    }
   }
 
   // Outcome buckets: bull if close >= target_bull, bear if close <= target_bear,
@@ -164,8 +186,8 @@ export function settleDay(date: string, close: number): {
     .prepare(
       `INSERT OR REPLACE INTO pulse_outcomes
        (date, close, outcome_bull, outcome_base, outcome_bear,
-        brier_bull, brier_base, brier_bear, brier_total, settled_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        brier_bull, brier_base, brier_bear, brier_total, settled_at, pred_id, close_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       date,
@@ -178,6 +200,8 @@ export function settleDay(date: string, close: number): {
       brierBear,
       brierTotal,
       Math.floor(Date.now() / 1000),
+      pred.id,
+      from,
     );
 
   return {
@@ -187,6 +211,9 @@ export function settleDay(date: string, close: number): {
     brier: { bull: brierBull, base: brierBase, bear: brierBear, total: brierTotal },
   };
 }
+
+/** How many settled days the record counts. */
+export const gradedDayCount = (): number => Number((sqlite.prepare(`SELECT COUNT(*) AS n FROM ${GRADED_DAYS}`).get() as { n: number }).n);
 
 // Compute rolling Brier over the last N settled days.
 export function rollingBrier(days: number = 30): {
@@ -226,8 +253,8 @@ export function rollingBrier(days: number = 30): {
 } | null {
   const rows = sqlite
     .prepare(
-      `SELECT * FROM pulse_outcomes
-       ORDER BY date DESC
+      `SELECT o.* FROM ${GRADED_DAYS}
+       ORDER BY o.date DESC
        LIMIT ?`,
     )
     .all(days) as Array<{
@@ -267,15 +294,8 @@ export function rollingBrier(days: number = 30): {
       `SELECT
          o.outcome_bull, o.outcome_base, o.outcome_bear,
          p.prob_bull, p.prob_base, p.prob_bear, p.prob_source, p.source
-       FROM pulse_outcomes o
-       JOIN pulse_predictions p
-         ON p.date = o.date
-         AND p.id = (
-           SELECT id FROM pulse_predictions
-           WHERE date = o.date
-           ORDER BY captured_at ASC
-           LIMIT 1
-         )
+       FROM (SELECT o.* FROM ${GRADED_DAYS}) o
+       JOIN pulse_predictions p ON p.id = (${MORNING_ROW})
        WHERE o.date >= ?
        ORDER BY o.date DESC
        LIMIT ?`,
@@ -346,15 +366,8 @@ export function recentForecastProbs(days: number = 30): {
   const rows = sqlite
     .prepare(
       `SELECT p.prob_bull, p.prob_base, p.prob_bear
-       FROM pulse_outcomes o
-       JOIN pulse_predictions p
-         ON p.date = o.date
-         AND p.id = (
-           SELECT id FROM pulse_predictions
-           WHERE date = o.date
-           ORDER BY captured_at ASC
-           LIMIT 1
-         )
+       FROM (SELECT o.* FROM ${GRADED_DAYS}) o
+       JOIN pulse_predictions p ON p.id = (${MORNING_ROW})
        ORDER BY o.date DESC
        LIMIT ?`,
     )

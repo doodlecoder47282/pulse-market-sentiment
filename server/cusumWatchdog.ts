@@ -20,6 +20,7 @@
 // One row per settled day, 1-day outcome: windows do not overlap (horizon 1).
 
 import { mainDbPath } from "./dbPath";
+import { GRADED_DAYS } from "./calibration";
 import Database from "better-sqlite3";
 import { skillWatchdog } from "./stats";
 
@@ -48,9 +49,9 @@ export function watchdogStatus(days: number = 60): {
   try {
     const rows = sqlite
       .prepare(
-        `SELECT brier_total, outcome_bull, outcome_base, outcome_bear
-         FROM pulse_outcomes
-         ORDER BY date DESC
+        `SELECT o.brier_total, o.outcome_bull, o.outcome_base, o.outcome_bear
+         FROM ${GRADED_DAYS}
+         ORDER BY o.date DESC
          LIMIT ?`,
       )
       .all(days) as Array<{

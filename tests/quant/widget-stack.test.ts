@@ -119,7 +119,7 @@ test("layout check: the Chart tab's cards are stack keys on the Chart tab; the H
 });
 
 test("layout check: the Models tab's cards are stack keys on the Models tab, S&P 500 panels with no chain of their own", () => {
-  const MODELS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+  const MODELS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"];
   for (const k of MODELS) {
     assert.ok(STACK_KEYS.includes(k), k);
     assert.deepEqual(panelMeta(k)!.tabs, ["models"], k);
@@ -135,7 +135,7 @@ test("layout check: the Models tab's cards are stack keys on the Models tab, S&P
   assert.match((checkWidgetLayout("models", { order: ["models-nope"] }) as any).error, /unknown widget/);
   assert.match((checkWidgetLayout("models", { order: ["models-lead"], collapsed: ["models-gone"] }) as any).error, /unknown widget/);
   assert.match((checkWidgetLayout("models", { order: ["game-plan"] }) as any).error, /unknown widget/, "the Workspace's Today Game plan is not a stack key");
-  // A board holding every Models card twice (18 panels) reads no option chain for them: the 8-ticker budget is untouched.
+  // A board holding every Models card twice (20 panels) reads no option chain for them: the 8-ticker budget is untouched.
   const two = [...MODELS, ...MODELS].map((key, i) => ({ id: `m${i}`, key, pin: null, pos: {} }));
   const b = checkBoard({ name: "Models", ticker: "QQQ", preset: null, panels: two, version: 0 }, "models-board");
   assert.ok(b.ok, (b as any).error);
@@ -353,12 +353,12 @@ test("Chart: its cards are registered once, mounted in the tab's stack in the or
 
 test("Models: its cards are registered once, mounted in the tab's stack in the order the tab drew them, every read in one place", () => {
   const reg = readFileSync(new URL("../../client/src/workspace/registry.tsx", import.meta.url), "utf8");
-  for (const [k, mod, name] of [["models-lead", "models/ModelsCards", "ModelsLeadCard"], ["models-opening", "models/ModelsCards", "ModelsOpeningCard"], ["models-game-plan", "models/ModelsCards", "ModelsGamePlanCard"], ["models-view", "ModelsPanel", "ModelsViewCard"], ["models-scorecard", "models/ModelsCards", "ModelsScorecardCard"], ["models-engine", "models/ModelsCards", "ModelsEngineCard"], ["models-record", "models/ModelsCards", "ModelsRecordCard"], ["models-longer", "models/ModelsCards", "ModelsLongerCard"], ["models-chain-audit", "models/ModelsCards", "ModelsChainAuditCard"]] as const) {
+  for (const [k, mod, name] of [["models-lead", "models/ModelsCards", "ModelsLeadCard"], ["models-opening", "models/ModelsCards", "ModelsOpeningCard"], ["models-game-plan", "models/ModelsCards", "ModelsGamePlanCard"], ["models-view", "ModelsPanel", "ModelsViewCard"], ["models-scorecard", "models/ModelsCards", "ModelsScorecardCard"], ["models-weekly-record", "models/WeeklyRecordCard", "ModelsWeeklyRecordCard"], ["models-engine", "models/ModelsCards", "ModelsEngineCard"], ["models-record", "models/ModelsCards", "ModelsRecordCard"], ["models-longer", "models/ModelsCards", "ModelsLongerCard"], ["models-chain-audit", "models/ModelsCards", "ModelsChainAuditCard"]] as const) {
     const line = reg.split("\n").find((l) => l.includes(`"${k}": panel(`));
     assert.ok(line && line.includes(`import("@/components/${mod}")`) && line.includes(`"${name}")`), k);
   }
   const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
-  assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
+  assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
   const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   // The week board (shared/weekBoard.ts) adds its frame and the Copy image button on the toolbar; the nine cards keep their order.
   assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} imageLabel="One card" onEditingChange=\{onCustomizingChange\} \/>/);

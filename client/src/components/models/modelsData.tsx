@@ -28,7 +28,7 @@ import type { Horizon, ModelsResponse } from "@/components/ModelsPanel";
 export type { Horizon } from "@/components/ModelsPanel";
 
 /** The Models tab's cards (registry keys), in the order the tab always drew them. */
-export const MODELS_CARDS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"] as const;
+export const MODELS_CARDS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-weekly-record", "models-engine", "models-record", "models-longer", "models-chain-audit"] as const;
 export type ModelsCard = (typeof MODELS_CARDS)[number];
 
 // ─── Schwab intraday SPX tape ────────────────────────────────────────────────

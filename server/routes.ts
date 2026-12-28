@@ -21,7 +21,7 @@ import { registerWorkspaceRoutes } from "./workspaceBoards";
 import { checkWidgetLayout, isTabKey } from "../shared/workspacePanels";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
 import type { Express, Request as ExRequest, Response as ExResponse } from "express";
-import { internalRoute, callInternal, internalJson, internalFetch } from "./internalApi";
+import { internalRoute, callInternal, internalJson, internalFetch, isInProcessCall } from "./internalApi";
 import type { Server } from "node:http";
 import { storage } from "./storage";
 import {
@@ -971,8 +971,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ───── MM-matrix prediction logger ─────
   // POST /api/mm-snapshot — capture current cell probabilities for each horizon.
-  // Reuses the /api/models cache if fresh to avoid rebuilding.
+  // Reuses the /api/models cache if fresh to avoid rebuilding. Its rows are graded, so only the server's own schedule
+  // (server/mmScheduler.ts, in-process) adds them: a call by hand would add one more at a time of the caller's choosing.
   app.post("/api/mm-snapshot", internalRoute("/api/mm-snapshot", async (req, res) => {
+    if (!isInProcessCall(req)) return res.status(409).json({ ok: false, snapshots: [], message: "Nothing was saved: these rows are graded and are taken by the server's own schedule only." });
     try {
       const symbol = (String(req.body?.symbol ?? "^GSPC").toUpperCase() === "SPY" ? "SPY" : "^GSPC") as "SPY" | "^GSPC";
       const requested: string[] = Array.isArray(req.body?.horizons) ? req.body.horizons : ["daily", "weekly"];
@@ -1641,7 +1643,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/priced-paths", async (_req, res) => {
     try {
       const { buildPricedPaths } = await import("./pricedPaths");
-      res.json(await buildPricedPaths());
+      const paths = await buildPricedPaths();
+      res.json(paths);
+      // The morning's first current read is kept for the weekly record (server/weeklyRecord.ts); it asks for nothing more.
+      void import("./weeklyRecord").then((m) => m.recordPaths(paths)).catch(() => { /* never into the read */ });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to read the priced paths" });
@@ -4212,6 +4217,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "outlook_record_failed", message: e?.message ?? String(e) });
     }
   });
+  // WEEKLY RECORD (server/weeklyRecord.ts): what each tab's saved levels and ranges did, week by week, and whether a
+  // trained forecast may show. Reads the records above; counts first, a percentage only past one gate.
+  app.get("/api/weekly-record", async (_req, res) => {
+    try {
+      const { getWeeklyRecord } = await import("./weeklyRecord");
+      res.json(await getWeeklyRecord());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "weekly_record_failed", message: e?.message ?? String(e) });
+    }
+  });
   // SCOREBOARD (server/scoreboard.ts): every graded record the desk keeps, side by side, counts only.
   app.get("/api/scoreboard", async (_req, res) => {
     try {
@@ -4950,7 +4966,6 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   app.post("/api/odte/manual-tick", async (_req, res) => {
     try {
       const { diagnoseOdte } = await import("./odteAlertEngine");
-      const { persistOdteAuditOnReject } = await import("./odteAuditDb");
       // In-process route calls (internalApi.ts); Response-shaped so the
       // status checks below are unchanged.
       const [modelsResp, odteResp] = await Promise.all([
@@ -4999,9 +5014,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       // readOnly: a manual HTTP tick must not push into the engine's spotHistory /
       // detectionHistory (it skewed the chop regime and transition detectors).
       const diag = await diagnoseOdte(args, { readOnly: true });
-      for (const { alert, reason } of diag.rejected) {
-        persistOdteAuditOnReject(alert, reason);
-      }
+      // Nothing is saved: the scheduler keeps its own rejects each minute, and those rows are graded. A tick by hand
+      // added a second copy of each one.
       res.json({
         spot, expiry: odte.expiry, levelsCount: args.levels.length, contractsCount: args.contracts.length,
         fireableCount: diag.fireable.length,
@@ -6668,32 +6682,36 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (!date || typeof close !== "number") {
         return res.status(400).json({ ok: false, note: "need {date, close}" });
       }
-      const r = settleDay(String(date), Number(close));
-      res.json(r ?? { ok: false, note: "no prediction recorded for that date" });
+      // The result is a graded row: a session that has not closed has no close to grade on.
+      const closedAt = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? sessionCloseMs(String(date)) : null;
+      if (closedAt == null || Date.now() < closedAt || !(close > 0)) {
+        return res.status(400).json({ ok: false, note: "that session has not closed, or the date or close is not valid; nothing was saved" });
+      }
+      const r = settleDay(String(date), Number(close), "typed");
+      if (r && "kept" in r) return res.json({ ok: true, graded: false, note: `That day is already graded on the close ${r.kept}, read by the server. The typed close ${Number(close)} was kept beside it as a note.` });
+      res.json(r ?? { ok: false, note: "no morning card was recorded for that date, so it is not graded" });
     } catch (e: any) {
       res.status(500).json({ ok: false, note: e?.message ?? "failed" });
     }
   });
 
   // ─── ML quantile projection (ML Lab) ───────────────────────────────────
-  // Live inputs for the feature builder (feature schema v2, R2-F item 1),
-  // all from Schwab and all on $SPX: spot and VIX quotes (stale quotes are
+  // Live inputs for the feature builder (feature schema v3, R2-F item 1),
+  // all from Schwab and all on $SPX: the VIX quote (a stale quote is
   // missing, not used) and the $SPX option chain the dealer levels are
   // computed from (mlFeatureMath.dealerLevelsFromChain). The Signals snapshot
   // gamma is NOT used: it was the CBOE SPY chain in SPY points, measured
   // against SPX spot. Chain cached 60 s; the feature dict is cached 30 s.
   let mlChainCache: { at: number; chain: any; reason: string | null } | null = null;
   const resolveMlFeatureInputs = async () => {
-    let spxNow: number | null = null;
     let vix: number | null = null;
     let vixPrev: number | null = null;
+    let vixAtMs: number | null = null;
     try {
-      const qs = await schwabGetQuotes(["$SPX", "$VIX"]);
-      const spx = qs.find((q) => q.symbol === "$SPX");
+      const qs = await schwabGetQuotes(["$VIX"]);
       const vq = qs.find((q) => q.symbol === "$VIX");
       // Only quotes known to be fresh: stale null (no quote time, age unknown) is missing too.
-      if (spx && spx.stale === false && spx.last != null && spx.last > 0) spxNow = spx.last;
-      if (vq && vq.stale === false && vq.last != null && vq.last > 0) { vix = vq.last; vixPrev = vq.prevClose ?? null; }
+      if (vq && vq.stale === false && vq.last != null && vq.last > 0) { vix = vq.last; vixPrev = vq.prevClose ?? null; vixAtMs = Date.now(); }
     } catch { /* missing, not zero */ }
     if (!mlChainCache || Date.now() - mlChainCache.at > 60_000) {
       const at = Date.now();
@@ -6708,7 +6726,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       }
     }
     return {
-      spxNow, spotUnderlying: "$SPX", vix, vixPrev,
+      spotUnderlying: "$SPX", vix, vixPrev, vixAtMs,
       spxChain: mlChainCache.chain, chainFetchedAtMs: mlChainCache.at, chainReason: mlChainCache.reason,
     };
   };
