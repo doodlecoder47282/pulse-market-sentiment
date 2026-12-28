@@ -10,7 +10,7 @@
 import { etDate, etWallToEpochMs, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
 import { demoPriceHistory } from "./demoMarket";
 import { fullDate } from "../shared/fullDate";
-import { expectedFinraDay, isIndexSymbol, type ActiveFlowResponse, type OiRecord, type DarkWeekly } from "../shared/activeFlow";
+import { barDay, gateShort, expectedFinraDay, isIndexSymbol, type ActiveFlowResponse, type OiRecord, type DarkWeekly } from "../shared/activeFlow";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow, type RawRead, type RawStep } from "../shared/activeFlowAssemble";
 import { isRegularSessionOpen } from "../shared/exchangeCalendar";
 
@@ -39,7 +39,7 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
   let bars: Array<{ day: string; high: number; low: number; close: number; volume: number | null }> = [];
   try {
     const h = demoPriceHistory({ symbol: rawSymbol.startsWith("$") ? rawSymbol : symbol, periodType: "month", period: 2, frequencyType: "daily", frequency: 1 }, nowMs);
-    bars = (h?.candles ?? []).map((c: any) => ({ day: etDate(c.datetime + 12 * 3600_000), high: c.high, low: c.low, close: c.close, volume: c.volume ?? null }));
+    bars = (h?.candles ?? []).map((c: any) => ({ day: barDay(c.datetime), high: c.high, low: c.low, close: c.close, volume: c.volume ?? null }));
   } catch { bars = []; }
   const spot = bars.length ? bars[bars.length - 1].close : 100;
   // Strikes in whole steps of about half a percent from the money, so no two sample strikes coincide.
@@ -162,7 +162,7 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
 
   const input: AssembleInput = {
     symbol, nowMs, sessionOpen, sample: true,
-    whales: { state: "ok", reason: null, gate: SAMPLE_GATE, scanner: sessionOpen ? "reading" : "market closed, not reading", alerts, follows, oi: oiMap },
+    whales: { state: "ok", reason: null, gate: SAMPLE_GATE, gateShort: gateShort({ premiumFloor: 2_500_000, minDte: 1, maxDte: 3 }, 15), scanner: sessionOpen ? "reading" : "market closed, not reading", alerts, follows, oi: oiMap },
     structures: { state: "ok", reason: null, stepsRead: 312, readsRead: 1_046, steps: sSteps, reads: sReads, history, posted },
     dark: { applicable: !isIndexSymbol(rawSymbol), expected, offEx: { days: offDays, through, filesOk: offDays.length, lastError: state === "stale" ? `FINRA daily file for ${fullDate(expected)}: HTTP 503 (sample)` : null }, bars, weekly: NOT_CONNECTED },
   };

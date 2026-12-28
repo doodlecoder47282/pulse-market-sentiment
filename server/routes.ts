@@ -13,6 +13,7 @@ import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
 import { registerActiveFlowRoutes } from "./activeFlow";
 import { onScreenMiddleware, registerBigOrdersRoutes, startBigOrdersScan } from "./bigOrders";
+import { registerLongFlowRoutes } from "./longFlow";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { registerNetPremiumRoutes } from "./netPremium";
 import { registerLevelHorizonRoutes } from "./levelHorizons";
@@ -364,6 +365,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Active Flow on the Chart tab (owner, 2026-12-13): whales still open, inferred spreads, inferred dark pool levels.
   registerActiveFlowRoutes(app);
   registerBigOrdersRoutes(app);
+  registerLongFlowRoutes(app);
   // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
   // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
   registerLevelAlertRoutes(app);

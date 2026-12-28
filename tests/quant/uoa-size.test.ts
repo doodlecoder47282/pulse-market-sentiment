@@ -153,11 +153,11 @@ test("size read: one rule decides, and the note gives the size and its date", ()
   _resetUoaState();
 });
 
-test("the row, the ticker's header and the alert say it", () => {
+test("the row, its note and the alert say it", () => {
   const ui = read("client/src/components/WhaleFlowPanel.tsx");
-  assert.match(ui, /"company size not read"/);
-  assert.match(ui, /data-testid=\{`uoa-ticker-depends-\$\{ticker\}`\}/);
-  assert.match(ui, /c => !c\.fired && c\.flag === "depends_on_size"/);
+  assert.match(ui, /cluster\?\.flag === "depends_on_size" \? <QuietTag testId="look-size">flag depends on company size/);
+  assert.match(ui, /cluster\?\.flag === "flagged_size_not_read" \? <QuietTag testId="look-size">company size not read/);
+  assert.match(ui, /uoa-reason-\$\{cl\.key\}`\}>\{cl\.reason\}/, "the opened row gives the scanner's note, with the size and its date");
   assert.match(read("server/discordUoaCard.ts"), /: "company size not read"/);
   assert.match(read("server/flowAlertEngine.ts"), /askCompanySize\(symbol, flow\.spot \?\? null, now\)/);
 });

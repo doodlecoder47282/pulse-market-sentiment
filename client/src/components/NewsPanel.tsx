@@ -645,7 +645,7 @@ export default function NewsPanel() {
 
   return (
     // The event calendar is first and open (owner's list N3: the most useful part of News).
-    <Tabs defaultValue="calendar" className="bc-control-floor w-full" data-testid="news-panel">
+    <Tabs defaultValue="calendar" className="bc-min24 w-full" data-testid="news-panel">
       <TabsList className="mb-3">
         <TabsTrigger value="calendar" className="gap-1.5" data-testid="news-tab-calendar">
           <CalendarDays className="h-3.5 w-3.5" /> Calendar

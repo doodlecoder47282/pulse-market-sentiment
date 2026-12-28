@@ -14,7 +14,7 @@ import EdgeBriefing from "./edgelab/EdgeBriefing";
 export default function EdgeLabPanel({ imageButton }: { imageButton?: ReactNode } = {}) {
   const [sub, setSub] = useState("ivrv");
   return (
-    <div className="bc-control-floor space-y-3" data-testid="edge-lab-panel">
+    <div className="bc-min24 space-y-3" data-testid="edge-lab-panel">
       {/* Fused daily/weekly briefing — cross-asset + regime + news + models + trade desk + levels */}
       <EdgeBriefing defaultSymbol="SPY" imageButton={imageButton} />
 

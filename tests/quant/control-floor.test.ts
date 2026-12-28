@@ -31,14 +31,14 @@ test("the default has no weight and nothing in the floor is !important, so a 44 
   const rules = block.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => /min-height/.test(l));
   assert.equal(rules.length, 2);
   // One default of zero specificity; the second only reaches classes that ask for less than 24.
-  assert.ok(rules[0].trim().startsWith(":where(.bc-control-floor) :where(summary")); assert.ok(rules[1].trim().startsWith(".bc-control-floor :is(summary"));
+  assert.ok(rules[0].trim().startsWith(":where(.bc-min24) :where(summary")); assert.ok(rules[1].trim().startsWith(".bc-min24 :is(summary"));
   const lifted = [...rules[1].matchAll(/\[class~="([^"]+)"\]/g)].map((m) => m[1]);
   assert.ok(lifted.length >= 3);
   for (const c of lifted) assert.ok(px(c) < 24, `${c} asks for ${px(c)} px and must not be capped`);
 });
 
 test("only the News and Edge Lab tabs carry the floor, so no card on Models, Chart or Trade Desk moves", () => {
-  const marked = files(ROOT).filter((f) => /bc-control-floor/.test(readFileSync(f, "utf8"))).map((f) => f.slice(ROOT.length)).sort();
+  const marked = files(ROOT).filter((f) => /bc-min24/.test(readFileSync(f, "utf8"))).map((f) => f.slice(ROOT.length)).sort();
   assert.deepEqual(marked, ["components/EdgeLabPanel.tsx", "components/NewsPanel.tsx"]);
 });
 

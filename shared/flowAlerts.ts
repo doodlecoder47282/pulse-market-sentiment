@@ -9,7 +9,7 @@
  */
 import { HIT_MIN_STEP } from "./flowRead";
 
-export type FlowAlertType = "UNUSUAL_VOL" | "BLOCK" | "MAGNET" | "PC_SHIFT" | "WALL";
+export type FlowAlertType = "CONTRACT" | "UNUSUAL_VOL" | "BLOCK" | "MAGNET" | "PC_SHIFT" | "WALL";
 export type AlertSeverity = "low" | "med" | "high";
 
 export interface FlowAlert {
@@ -24,6 +24,8 @@ export interface FlowAlert {
   severity: AlertSeverity;
   /** Heavy strike: calls and puts on the strike across every expiry, and the two expiries with the most volume. */
   split?: HeavySplit;
+  /** One contract (type CONTRACT): its volume today and its open interest from the prior close. */
+  contract?: { volume: number; oi: number | null; heavy: boolean; wall: boolean };
 }
 
 export interface HeavySplit { call: number; put: number; expiries: Array<{ expiry: string; volume: number }> }
@@ -67,6 +69,43 @@ export function heavyStrikes(callMap: ExpMap, putMap: ExpMap, min: number = HEAV
   return out.sort((a, b) => b.total - a.total);
 }
 
+// ── Grouped per contract (master list S8) ───────────────────────────────────────────────────────────────────────
+// "All alerts" repeated a line per strike and per kind: a strike heavy today with a wall on it was two rows, its calls and
+// puts a third, and none named an expiry. A contract that is heavy, or holds a wall of open interest, is now one row with
+// both facts. Strikes that only reach a threshold with every expiry added together stay, in one folded group.
+
+/** Open interest of one contract, or of one strike with every expiry added, that counts as a wall. */
+export const WALL_MIN = 10_000;
+export const wallSeverity = (oi: number): AlertSeverity => (oi >= 50_000 ? "high" : oi >= 25_000 ? "med" : "low");
+export const CONTRACT_ROWS_MAX = 20;
+
+/** The contracts of one chain that are heavy today or hold a wall, one alert each, the busiest first. Pure. */
+export function contractAlerts(callMap: Record<string, any>, putMap: Record<string, any>, symbol: string, ts: number): FlowAlert[] {
+  const out: FlowAlert[] = [];
+  for (const [side, map] of [["C", callMap], ["P", putMap]] as const) for (const ek of Object.keys(map ?? {})) for (const sk of Object.keys(map[ek] ?? {})) {
+    const strike = parseFloat(sk), expiry = ek.split(":")[0];
+    if (!Number.isFinite(strike)) continue;
+    let volume = 0, oi: number | null = null;
+    for (const c of map[ek][sk] ?? []) { if (Number.isFinite(c?.totalVolume)) volume += Number(c.totalVolume); if (Number.isFinite(c?.openInterest)) oi = (oi ?? 0) + Number(c.openInterest); }
+    const heavy = volume >= HEAVY_STRIKE_MIN, wall = oi != null && oi >= WALL_MIN;
+    if (!heavy && !wall) continue;
+    const sev: AlertSeverity = volume >= HEAVY_STRIKE_HIGH ? "high" : heavy ? "med" : "low", ws = wall ? wallSeverity(oi!) : "low";
+    const rank = { low: 0, med: 1, high: 2 } as const, n = (v: number) => v.toLocaleString("en-US");
+    out.push({
+      id: `${alertKey("CONTRACT", symbol, strike, side)}:${expiry}`, ts, type: "CONTRACT", symbol, strike, side, expiry, severity: rank[sev] >= rank[ws] ? sev : ws,
+      contract: { volume, oi, heavy, wall },
+      message: `${n(volume)} contracts today, every trade added (not one print); ${oi != null ? `${n(oi)} open at the prior close` : "open interest not read"}`,
+    });
+  }
+  return out.sort((a, b) => b.contract!.volume - a.contract!.volume || (b.contract!.oi ?? 0) - (a.contract!.oi ?? 0)).slice(0, CONTRACT_ROWS_MAX);
+}
+
+/** The strike alerts no contract row already covers: heavy or walled only with every expiry added. */
+export function strikeOnly(strikes: readonly FlowAlert[], contracts: readonly FlowAlert[]): FlowAlert[] {
+  const heavy = new Set(contracts.filter((c) => c.contract!.heavy).map((c) => c.strike)), wall = new Set(contracts.filter((c) => c.contract!.wall).map((c) => `${c.strike}${c.side}`));
+  return strikes.filter((a) => (a.type === "BLOCK" ? !heavy.has(a.strike) : a.type === "WALL" ? !wall.has(`${a.strike}${a.side}`) : true));
+}
+
 export function alertKey(type: string, symbol: string, strike: number | undefined, side: string | undefined): string {
   return `${type}:${symbol}:${strike ?? "x"}:${side ?? "x"}`;
 }
@@ -81,7 +120,7 @@ export function mergeAlerts(prev: FlowAlert[], incoming: FlowAlert[], cap = 30):
   for (const a of incoming) {
     const old = byId.get(a.id);
     if (!old) { fresh.push(a); continue; }
-    byId.set(a.id, { ...old, message: a.message, severity: a.severity, split: a.split ?? old.split, ts: rank[a.severity] > rank[old.severity] ? a.ts : old.ts });
+    byId.set(a.id, { ...old, message: a.message, severity: a.severity, split: a.split ?? old.split, contract: a.contract ?? old.contract, ts: rank[a.severity] > rank[old.severity] ? a.ts : old.ts });
   }
   return [...fresh, ...prev.map((a) => byId.get(a.id) ?? a)].slice(0, cap);
 }

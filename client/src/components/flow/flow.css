@@ -74,3 +74,17 @@ html:not(.dark) { --bc-ask: 15 118 110; --bc-bid: 109 40 217; --bc-between: 100 
 }
 [data-compact="1"] .bc-ph-cell { display: none; }
 [data-compact="1"] .bc-ph-line { display: flex; }
+
+/* Where a long-dated position stands (LongDated.tsx): a small gauge of what is left and the word. Ink only: full, half,
+   empty, dashed. */
+.bc-lstate { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; color: hsl(var(--foreground)); }
+.bc-lstate > i { width: 11px; height: 11px; border-radius: 999px; border: 1.5px solid currentColor; flex: none; }
+.bc-lstate--open > i { background: currentColor; }
+.bc-lstate--smaller > i { background: linear-gradient(to top, currentColor 50%, transparent 50%); }
+.bc-lstate--closed, .bc-lstate--expired, .bc-lstate--not_opened { color: hsl(var(--muted-foreground)); }
+.bc-lstate--unknown { color: hsl(var(--muted-foreground)); }
+.bc-lstate--unknown > i { border-style: dashed; }
+
+/* Flow lists in as many columns as their own box has room for: one on a phone or a narrow board panel, two or three wide. */
+.bc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px 40px; align-items: start; }
+.bc-cols > .bc-big, .bc-cols > .bc-big + .bc-big { border-top: 1px solid hsl(var(--foreground) / 0.07); padding-top: 10px; }

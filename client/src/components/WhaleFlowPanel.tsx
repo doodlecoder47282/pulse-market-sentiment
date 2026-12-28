@@ -1,6 +1,7 @@
 import EdgeInfo from "@/components/EdgeInfo";
-// WhaleFlowPanel — surgical whale prints + UOA clusters, all collapsible.
-// Ticker rows roll up by default; click to expand for full contract context.
+// WhaleFlowPanel: the record of past alerts, then one "worth a look" list (master list S6): the day's largest contracts,
+// the ones whose volume rises again and again, and the ones flagged earlier, each contract once with why it is listed
+// (shared/worthALook.ts). A tap opens everything the three old lists said about it.
 // Backend gate is the source of truth — NO adjusters in this panel.
 
 import { etDayTimeLabel } from "@shared/etTime";
@@ -16,20 +17,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import DataStateChip from "@/components/DataStateChip";
-import { Activity, TrendingUp, TrendingDown, Target, ChevronDown, ChevronRight, Zap, BarChart3, Archive, HelpCircle } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, BarChart3, Archive, HelpCircle } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-// CONFLUX context: keys present in BOTH whale list AND UOA list at the same time.
-// Format: `${symbol}-${type}-${strike}-${expiration}`.
-// The convergence is the highest-conviction setup the system can produce.
 import { createContext, useContext } from "react";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import { fullDate } from "@shared/fullDate";
 import { whenText } from "@shared/activeFlow";
-import { ContractChip, QuietTag, SideTag, useWatched, useWhaleAlertsToday } from "@/components/flow/FlowBits";
+import { etDate } from "@shared/exchangeCalendar";
+import { ContractChip, QuietTag, SideTag, SizeBar, useWatched, useWhaleAlertsToday } from "@/components/flow/FlowBits";
 import { largestKeys } from "@shared/flowRead";
+import { premiumText } from "@shared/bigOrders";
 import { repeatTag, type SideWord } from "@shared/flowRead";
+import { gateFace, LOOK_FACE_ROWS, LOOK_NOTE, LOOK_RECORD, REPEAT_LIMIT, lookSession, whyText, worthALook, type LookRow } from "@shared/worthALook";
 
 /** Where the flagged trade sat, from the scanner's lean (calls at the ask and puts at the bid were filed one way, calls
  *  at the bid and puts at the ask the other): said as "call at ask", "put at bid", never as a lean word. */
@@ -47,10 +48,8 @@ function LeanTag({ type, lean, testId }: { type: string; lean: string; testId?: 
 /** Whale hits on one contract on one day, for the "×N today" tag; and the three largest by premium. */
 const WhaleSizeContext = createContext<{ reps: Map<string, number>; largest: Set<string>; watched: Set<string> }>({ reps: new Map(), largest: new Set(), watched: new Set() });
 const hitDayKey = (h: { occ: string }) => String(h.occ ?? "").replace(/\s+/g, "");
-const ConfluxContext = createContext<Set<string>>(new Set());
-// The row menus' "show only this contract" (HMDI-4) for the fresh whales list.
+// The row menus' "show only this contract" (HMDI-4) for the list.
 const IsoContext = createContext<{ occ: string | null; toggle: (occ: string) => void }>({ occ: null, toggle: () => {} });
-const confluxKey = (s: string, t: string, k: number, e: string) => `${s}-${t}-${k}-${e}`;
 
 interface WhaleHit {
   symbol: string;
@@ -194,9 +193,6 @@ interface ClosingPrint {
 // Tradable-price read from the server (whaleScoreboard.ts): bought at the
 // logged ask, sold at the bid, $0.65 per contract per side. netReturn is a
 // FRACTION. Terminal = final; active = what selling at the current bid nets.
-/** Rows a tracked group shows when opened, before "show all". */
-const TRACKED_ROWS_SHOWN = 8;
-
 interface FollowScore {
   basis: string;
   netReturn: number | null;
@@ -255,20 +251,6 @@ function statusBadgeClass(status: string): string {
 }
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function SectionHeader({ icon, label, count }: { icon: React.ReactNode; label: string; count?: number }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-border/40 pb-2 mb-3">
-      <span className="text-amber-500">{icon}</span>
-      <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</span>
-      {count !== undefined && (
-        <Badge variant="outline" className="ml-auto text-[11px] border-muted-foreground/40 text-muted-foreground" data-testid={`section-count-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-          {count}
-        </Badge>
-      )}
-    </div>
-  );
-}
-
 /** A whale for its row menu: one line for Copy for AI, in plain words. */
 function whaleFlowRow(hit: WhaleHit): FlowRow {
   return {
@@ -278,54 +260,9 @@ function whaleFlowRow(hit: WhaleHit): FlowRow {
   };
 }
 
-// Whale row — compact summary line + expandable detail
-function WhaleRow({ hit }: { hit: WhaleHit }) {
-  const [open, setOpen] = useState(false);
-  const iso = useContext(IsoContext);
-  const conflux = useContext(ConfluxContext);
-  const isConflux = conflux.has(confluxKey(hit.symbol, hit.type, hit.strike, hit.expiration));
-  const size = useContext(WhaleSizeContext);
+// What the largest-contracts scan knows about a row (drawn when the row is open).
+function WhaleDetail({ hit }: { hit: WhaleHit }) {
   return (
-    <div
-      className={`rounded-md border text-xs ${isConflux ? "border-fuchsia-500/60 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/30" : "border-border/30 bg-card/40"}`}
-      data-testid={`whale-row-${hit.occ}`}
-      data-conflux={isConflux ? "true" : "false"}
-    >
-      <div className="flex items-center gap-1 pr-1">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="min-w-0 flex-1 flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
-        data-testid={`whale-toggle-${hit.occ}`} data-ws-fold="" aria-expanded={open}
-      >
-        {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
-        <span className="font-bold text-foreground text-sm" data-testid={`whale-ticker-${hit.occ}`}>{hit.symbol}</span>
-        <span data-testid={`whale-contract-${hit.occ}`}>
-          <ContractChip symbol={hit.symbol} type={hit.type} strike={hit.strike} expiry={hit.expiration} spot={hit.spot ?? null} watched={size.watched} />
-        </span>
-        <LeanTag type={hit.type} lean={hit.sentiment} testId={`whale-sentiment-${hit.occ}`} />
-        {size.largest.has(hit.occ) && <QuietTag testId="whale-largest">largest</QuietTag>}
-        {repeatTag(size.reps.get(hitDayKey(hit))) && <QuietTag testId="whale-repeat">{repeatTag(size.reps.get(hitDayKey(hit)))}</QuietTag>}
-        {isConflux && (
-          <Badge variant="outline" className="border-fuchsia-500/60 bg-fuchsia-500/15 text-fuchsia-300 text-[11px] font-bold" data-testid={`whale-conflux-${hit.occ}`}>
-            CONFLUX
-          </Badge>
-        )}
-        {hit.isNewStrike ? (
-          <QuietTag testId={`whale-newstrike-${hit.occ}`}>new strike</QuietTag>
-        ) : (
-          <span className="font-mono text-muted-foreground" data-testid={`whale-voioi-${hit.occ}`}>
-            vol/OI {hit.volOiRatio.toFixed(1)}x
-          </span>
-        )}
-        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground" data-testid={`whale-premium-${hit.occ}`}>
-          {fmtPrem(hit.premium)}
-        </span>
-      </button>
-      <FlowRowMenu row={whaleFlowRow(hit)} isolated={iso.occ === hit.occ} onIsolate={() => iso.toggle(hit.occ)} aiTab="Signals" />
-      </div>
-
-      {open && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 border-t border-border/30 px-3 py-2 font-mono text-[11px] text-muted-foreground" data-testid={`whale-detail-${hit.occ}`}>
           <div><span className="text-muted-foreground">vol/OI</span> <span className="text-foreground">{hit.volume.toLocaleString()}/{hit.openInterest.toLocaleString()}</span></div>
           <div><span className="text-muted-foreground">bid/ask</span> <span className="text-foreground">{hit.bid?.toFixed(2) ?? "—"}/{hit.ask?.toFixed(2) ?? "—"}</span></div>
@@ -346,42 +283,6 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
           {hit.sideDetail && <div className="col-span-2 sm:col-span-3 text-muted-foreground/90" data-testid={`whale-side-${hit.occ}`}>side: {hit.sideDetail}</div>}
           <div className="col-span-2 sm:col-span-3 italic text-muted-foreground/80" data-testid={`whale-reason-${hit.occ}`}>{hit.reason}</div>
         </div>
-      )}
-    </div>
-  );
-}
-
-// Per-ticker collapsible dropdown — top-level shows ticker + count + total premium
-function TickerGroup({ ticker, whales, defaultOpen }: { ticker: string; whales: WhaleHit[]; defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const totalPrem = whales.reduce((s, w) => s + w.premium, 0);
-  const calls = whales.filter((w) => w.type === "C").length;
-  const puts = whales.length - calls;
-
-  return (
-    <div className="rounded-md border border-border/40 bg-card/30" data-testid={`ticker-group-${ticker}`}>
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex min-h-[44px] items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
-        data-testid={`ticker-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
-      >
-        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-        <span className="font-bold text-base text-foreground" data-testid={`ticker-name-${ticker}`}>{ticker}</span>
-        <Badge variant="outline" className="text-[11px] border-border/60 text-muted-foreground" data-testid={`ticker-count-${ticker}`}>
-          {whales.length} {whales.length === 1 ? "whale" : "whales"}
-        </Badge>
-        <span className="text-[11px] tabular-nums"><span className="text-[rgb(var(--bc-call))]">{calls} call{calls === 1 ? "" : "s"}</span> <span className="text-muted-foreground">·</span> <span className="text-[rgb(var(--bc-put))]">{puts} put{puts === 1 ? "" : "s"}</span></span>
-        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground text-sm" data-testid={`ticker-total-${ticker}`}>
-          {fmtPrem(totalPrem)}
-        </span>
-      </button>
-      {open && (
-        <div className="space-y-1.5 px-2 pb-2 pt-1" data-testid={`ticker-list-${ticker}`}>
-          {whales.map((hit) => <WhaleRow key={hit.occ} hit={hit} />)}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -460,73 +361,6 @@ function TrackingRow({ pos }: { pos: FollowPosition }) {
 
 function ClosedRowGrouped({ pos }: { pos: FollowPosition }) {
   return <ClosedRow pos={pos} />;
-}
-
-// Per-ticker group of tracked positions. Collapsible. Header shows roll-up:
-// position count, total combined %, hot count, fading count, calls and puts.
-function TrackedTickerGroup({
-  ticker,
-  positions,
-  defaultOpen,
-}: {
-  ticker: string;
-  positions: FollowPosition[];
-  defaultOpen: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  const [showAll, setShowAll] = useState(false);
-  const hotCount = positions.filter((p) => freshnessTier(p) === "HOT").length;
-  const fadingCount = positions.filter((p) => freshnessTier(p) === "FADING").length;
-  // Sold rows sort last, so a long group can hide all of them: the button says how many are below.
-  const hiddenFading = positions.slice(TRACKED_ROWS_SHOWN).filter((p) => freshnessTier(p) === "FADING").length;
-  const calls = positions.filter((p) => p.type === "C").length;
-  const puts = positions.length - calls;
-  const avgPct = positions.length
-    ? (positions.reduce((a, p) => a + (p.live.pctChange ?? 0), 0) / positions.length) * 100
-    : 0;
-  return (
-    <div className="rounded-md border border-border/40 bg-card/30" data-testid={`tracked-group-${ticker}`}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left rounded-t-md hover:bg-muted/20 transition-colors"
-        data-testid={`tracked-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
-      >
-        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-        <span className="font-bold text-base text-foreground">{ticker}</span>
-        <Badge variant="outline" className="text-[11px] border-amber-500/40 bg-amber-500/10 text-amber-400">
-          {positions.length} {positions.length === 1 ? "pos" : "posns"}
-        </Badge>
-        <span className="text-[11px] tabular-nums"><span className="text-[rgb(var(--bc-call))]">{calls}C</span> <span className="text-muted-foreground">·</span> <span className="text-[rgb(var(--bc-put))]">{puts}P</span></span>
-        {hotCount > 0 && (
-          <Badge variant="outline" className="text-[11px] border-foreground/30 text-foreground" data-testid={`tracked-hot-${ticker}`}>
-            {hotCount} hot
-          </Badge>
-        )}
-        {fadingCount > 0 && (
-          <Badge variant="outline" className="text-[11px] border-muted-foreground/40 text-muted-foreground" data-testid={`tracked-fading-${ticker}`}>
-            {fadingCount} fading
-          </Badge>
-        )}
-        <span className={`ml-auto whitespace-nowrap font-mono text-sm tabular-nums ${pctColor(avgPct)}`}>{fmtPct(avgPct)} avg mid</span>
-      </button>
-      {open && (
-        <div className="space-y-1.5 px-2 pb-2 pt-1">
-          {/* said once for the group, not on every row */}
-          {positions.some((p) => isIndexFeeReason(p.score?.reason)) && (
-            <div className="rounded border border-border/40 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground" data-testid={`tracked-fee-note-${ticker}`}>{INDEX_FEE_NOTE}</div>
-          )}
-          {/* A long group opens to its first rows; the rest are one tap away. Nothing is dropped, and the count is said. */}
-          {(showAll ? positions : positions.slice(0, TRACKED_ROWS_SHOWN)).map((p) => <TrackingRow key={p.occ} pos={p} />)}
-          {positions.length > TRACKED_ROWS_SHOWN && (
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-[44px] w-full rounded border border-border/40 px-2 text-xs text-muted-foreground hover:text-foreground lg:min-h-[32px]" data-testid={`tracked-show-all-${ticker}`}>
-              {showAll ? `show the first ${TRACKED_ROWS_SHOWN} only` : `showing ${TRACKED_ROWS_SHOWN} of ${positions.length}${hiddenFading > 0 ? ` (${hiddenFading} fading row${hiddenFading === 1 ? " is" : "s are"} below)` : ""}: show all`}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
 }
 
 // Per-ticker group for closed positions — simpler, no freshness (closed already).
@@ -653,50 +487,9 @@ function ClosedRow({ pos }: { pos: FollowPosition }) {
   );
 }
 
-// UOA cluster row (similar shape, hit-count instead of single-print)
-function UoaRow({ cl }: { cl: UoaCluster }) {
-  const [open, setOpen] = useState(false);
-  const conflux = useContext(ConfluxContext);
-  const isConflux = conflux.has(confluxKey(cl.symbol, cl.type, cl.strike, cl.expiration));
+// What the repeat-volume scan knows about a row.
+function UoaDetail({ cl }: { cl: UoaCluster }) {
   return (
-    <div
-      className={`rounded-md border text-xs ${isConflux ? "border-fuchsia-500/60 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/30" : "border-border/30 bg-card/40"}`}
-      data-testid={`uoa-row-${cl.key}`}
-      data-conflux={isConflux ? "true" : "false"}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
-        data-testid={`uoa-toggle-${cl.key}`} data-ws-fold="" aria-expanded={open}
-      >
-        {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
-        <span className="font-bold text-foreground text-sm" data-testid={`uoa-ticker-${cl.key}`}>{cl.symbol}</span>
-        <span data-testid={`uoa-contract-${cl.key}`}>
-          <ContractChip symbol={cl.symbol} type={cl.type} strike={cl.strike} expiry={cl.expiration} spot={cl.spot ?? null} />
-        </span>
-        <Badge variant="outline" className="border-muted-foreground/40 bg-muted/30 text-[11px] text-muted-foreground" title={cl.sizeNote} data-testid={`uoa-size-${cl.key}`}>
-          {cl.size.basis === "index" ? "index or fund" : cl.size.bucket ? `${cl.size.bucket.toLowerCase()} cap` : "company size not read"}
-        </Badge>
-        <LeanTag type={cl.type} lean={cl.sentiment} testId={`uoa-sentiment-${cl.key}`} />
-        <span className="font-mono text-muted-foreground/80" data-testid={`uoa-hits-${cl.key}`}>
-          {cl.hitCount} hits
-        </span>
-        {cl.fired && (
-          <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-400 text-[11px]" data-testid={`uoa-fired-${cl.key}`}>
-            FIRED
-          </Badge>
-        )}
-        {!cl.fired && cl.flag === "depends_on_size" && (
-          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-300 text-[11px]" title={cl.sizeNote} data-testid={`uoa-depends-${cl.key}`}>
-            flag depends on size
-          </Badge>
-        )}
-        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground" data-testid={`uoa-totalprem-${cl.key}`}>
-          {fmtPrem(cl.totalPremium)}
-        </span>
-      </button>
-      {open && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 border-t border-border/30 px-3 py-2 font-mono text-[11px] text-muted-foreground" data-testid={`uoa-detail-${cl.key}`}>
           <div><span className="text-muted-foreground">total vol</span> <span className="text-foreground">{cl.totalVolume.toLocaleString()}</span></div>
           <div><span className="text-muted-foreground">avg vol/OI</span> <span className="text-foreground">{cl.avgVolOiRatio.toFixed(1)}x</span></div>
@@ -709,47 +502,86 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
           <div><span className="text-muted-foreground">breakeven</span> <span className="text-foreground">{cl.breakeven.toFixed(2)}{cl.breakevenPct !== undefined ? ` (${fmtPct(cl.breakevenPct)})` : ""}</span></div>
           <div className="col-span-2 sm:col-span-3 italic text-muted-foreground/80" data-testid={`uoa-reason-${cl.key}`}>{cl.reason}</div>
         </div>
-      )}
-    </div>
   );
 }
 
-function UoaTickerGroup({ ticker, clusters }: { ticker: string; clusters: UoaCluster[] }) {
+const WHY_HEAD = { repeat: "Volume rising again and again", followed: "Since it was flagged" };
+type Look = LookRow<WhaleHit, UoaCluster, FollowPosition>;
+
+/** One contract: ticker, contract, dollars, why it is listed; a tap opens what each scan knows about it. */
+function LookRowView({ row, max }: { row: Look; max: number }) {
   const [open, setOpen] = useState(false);
-  const total = clusters.reduce((s, c) => s + c.totalPremium, 0);
-  const fired = clusters.filter(c => c.fired).length;
-  const depends = clusters.filter(c => !c.fired && c.flag === "depends_on_size").length;
+  const iso = useContext(IsoContext), size = useContext(WhaleSizeContext);
+  const { whale, cluster, follow } = row;
+  const rep = whale ? repeatTag(size.reps.get(hitDayKey(whale))) : null;
+  const id = whale?.occ ?? follow?.occ ?? row.key;
+  const menu: FlowRow = whale ? whaleFlowRow(whale) : {
+    symbol: row.symbol, occ: follow?.occ ?? null, type: row.type, strike: row.strike, expiry: row.expiry, source: "Worth a look",
+    read: `${row.symbol} ${row.strike} ${row.type === "C" ? "call" : "put"} expiring ${fullDate(row.expiry)}: ${fmtPrem(row.premium)}${row.premiumDay === "flagged" ? " when flagged" : row.when === "today" ? " today" : ` on ${row.when}`}; ${whyText(row).join(", ")}`,
+    details: cluster ? [`Scanner's note: ${cluster.reason}`] : [],
+  };
   return (
-    <div className="rounded-md border border-border/40 bg-card/30" data-testid={`uoa-ticker-group-${ticker}`}>
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex min-h-[44px] flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
-        data-testid={`uoa-ticker-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
-      >
-        {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-        <span className="font-bold text-base text-foreground" data-testid={`uoa-ticker-name-${ticker}`}>{ticker}</span>
-        <Badge variant="outline" className="text-[11px] border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300">
-          {clusters.length} {clusters.length === 1 ? "cluster" : "clusters"}
-        </Badge>
-        {fired > 0 && (
-          <Badge variant="outline" className="text-[11px] border-emerald-500/50 bg-emerald-500/10 text-emerald-400">
-            {fired} FIRED
-          </Badge>
-        )}
-        {depends > 0 && (
-          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[11px] text-amber-300" data-testid={`uoa-ticker-depends-${ticker}`}>
-            {depends} {depends === 1 ? "flag depends" : "flags depend"} on size
-          </Badge>
-        )}
-        <span className="ml-auto font-mono font-semibold text-amber-400 text-sm">{fmtPrem(total)}</span>
-      </button>
+    <li className="bc-big min-w-0" data-testid="look-row" data-key={row.key} data-why={row.why.join(",")}>
+      <div className="flex items-start gap-1">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 py-1 text-left" data-testid={`look-toggle-${id}`} data-ws-fold="" aria-expanded={open}>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="w-[3.25rem] flex-none truncate text-[14px] font-semibold text-foreground" data-testid="look-symbol">{row.symbol}</span>
+            <ContractChip symbol={row.symbol} type={row.type} strike={row.strike} expiry={row.expiry} spot={row.spot} watched={size.watched} shortOnPhone />
+            <span className="ml-auto flex-none text-[14px] font-semibold tabular-nums text-foreground" data-testid="look-premium">{premiumText(row.premium)}</span>
+          </span>
+          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-foreground/85">
+            <span data-testid="look-why">{whyText(row).join(" · ")}</span>
+            <LeanTag type={row.type} lean={row.lean} testId="look-side" />
+            {rep && <QuietTag testId="whale-repeat">{rep}</QuietTag>}
+            {cluster?.flag === "depends_on_size" ? <QuietTag testId="look-size">flag depends on company size</QuietTag> : cluster?.flag === "flagged_size_not_read" ? <QuietTag testId="look-size">company size not read</QuietTag> : null}
+            {whale?.isNewStrike && <QuietTag testId="look-newstrike">new strike</QuietTag>}
+            {follow && row.why.includes("followed") && <span className="tabular-nums text-muted-foreground" data-testid="look-since">{follow.entry.mark.toFixed(2)} → {follow.live.mark.toFixed(2)}</span>}
+          </span>
+          <SizeBar value={row.premium} max={max} type={row.type} className="mt-1.5" />
+        </button>
+        <FlowRowMenu row={menu} isolated={iso.occ === row.key} onIsolate={() => iso.toggle(row.key)} aiTab="Signals" />
+      </div>
       {open && (
-        <div className="space-y-1.5 px-2 pb-2 pt-1">
-          {clusters.map((cl) => <UoaRow key={cl.key} cl={cl} />)}
+        <div className="mt-1 space-y-2 rounded-md border border-border/40 bg-card/30 py-2" data-testid="look-detail">
+          {whale && <div><p className="px-3 pb-1 text-[12px] font-medium text-foreground/85">Large {row.when}</p><WhaleDetail hit={whale} /></div>}
+          {cluster && <div><p className="px-3 pb-1 text-[12px] font-medium text-foreground/85">{WHY_HEAD.repeat}</p><UoaDetail cl={cluster} /></div>}
+          {follow && <div className="px-3"><p className="pb-1 text-[12px] font-medium text-foreground/85">{WHY_HEAD.followed}</p><TrackingRow pos={follow} /></div>}
         </div>
       )}
-    </div>
+    </li>
+  );
+}
+
+/** The one list (master list S6). `notes`: a scan that could not be read, said above the rows, never folded into "none". */
+function WorthALook({ rows, notes, loading, unavailable, feeNote }: { rows: Look[]; notes: string[]; loading: boolean; unavailable: string | null; feeNote: boolean }) {
+  const [all, setAll] = useState(false);
+  const max = Math.max(0, ...rows.map((r) => r.premium)), shown = all ? rows : rows.slice(0, LOOK_FACE_ROWS);
+  return (
+    <section data-testid="section-worth-a-look" className="space-y-2.5" data-count={rows.length}>
+      <div className="flex items-baseline gap-2 border-b border-border/40 pb-2">
+        <h4 className="text-[15px] font-semibold text-foreground">Worth a look</h4>
+        <span className="ml-auto text-[13px] tabular-nums text-muted-foreground" data-testid="look-count" data-word-budget="data">{rows.length}</span>
+      </div>
+      <p className="text-[13px] leading-snug text-muted-foreground 3xl:max-w-[66ch]" data-testid="look-note">{LOOK_NOTE}</p>
+      {notes.map((n) => <p key={n} className="text-[13px] leading-snug text-amber-700 dark:text-amber-300" data-testid="look-source-note">{n}</p>)}
+      {loading ? (
+        <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+      ) : rows.length === 0 && unavailable ? (
+        <p className="py-2 text-[14px] leading-snug text-foreground/90" data-testid="look-unavailable">{unavailable}</p>
+      ) : rows.length === 0 ? (
+        <p className="py-2 text-[14px] leading-snug text-foreground/90" data-testid="look-empty">Nothing on the list now. The scan runs every 30 seconds in the session.</p>
+      ) : (
+        <>
+          <ul className="bc-cols" data-testid="look-list" data-word-budget="data">{shown.map((r) => <LookRowView key={r.key} row={r} max={max} />)}</ul>
+          {rows.length > LOOK_FACE_ROWS && (
+            <button type="button" onClick={() => setAll((v) => !v)} className="min-h-[44px] w-full rounded-md border border-border/40 px-2 text-[13px] text-muted-foreground hover:text-foreground lg:min-h-[32px]" data-testid="look-show-all" data-word-budget="data">
+              {all ? `Show the first ${LOOK_FACE_ROWS}` : `Show all ${rows.length}`}
+            </button>
+          )}
+        </>
+      )}
+      <CardDetails id="whale-look" className="3xl:max-w-[66ch]" lines={[LOOK_RECORD, REPEAT_LIMIT, "Order: contracts with more reasons to be listed first, then by dollars. Side is where the last trade sat against the quote, an estimate.", feeNote ? INDEX_FEE_NOTE : null]} />
+    </section>
   );
 }
 
@@ -1038,7 +870,7 @@ export default function WhaleFlowPanel() {
   const [isoOcc, setIsoOcc] = useState<string | null>(null);
   const iso = { occ: isoOcc, toggle: (o: string) => setIsoOcc((cur) => (cur === o ? null : o)) };
   // Build per-ticker whale groups, sorted by ticker total premium DESC
-  let whaleGroups: Array<{ ticker: string; whales: WhaleHit[]; total: number }> = [];
+  const whaleGroups: Array<{ ticker: string; whales: WhaleHit[]; total: number }> = [];
   if (previewQuery.data?.byTicker) {
     for (const [ticker, data] of Object.entries(previewQuery.data.byTicker)) {
       if (!data.whales || data.whales.length === 0) continue;
@@ -1048,11 +880,8 @@ export default function WhaleFlowPanel() {
     }
     whaleGroups.sort((a, b) => b.total - a.total);
   }
-  const isoHit = isoOcc ? whaleGroups.flatMap((g) => g.whales).find((w) => w.occ === isoOcc) ?? null : null;
-  if (isoHit) whaleGroups = whaleGroups.map((g) => ({ ...g, whales: g.whales.filter((w) => w.occ === isoOcc) })).filter((g) => g.whales.length > 0);
-  const totalWhales = whaleGroups.reduce((s, g) => s + g.whales.length, 0);
 
-  // UOA groups
+  // Repeat-volume clusters
   const uoaGroups: Array<{ ticker: string; clusters: UoaCluster[]; total: number }> = [];
   if (uoaQuery.data?.byTicker) {
     for (const [ticker, list] of Object.entries(uoaQuery.data.byTicker)) {
@@ -1070,32 +899,27 @@ export default function WhaleFlowPanel() {
   );
   const cfg = previewQuery.data?.config;
 
-  // Compute CONFLUX set: contracts present in BOTH active whale fires AND active UOA clusters.
-  // This is the highest-conviction signal the platform can surface.
-  const confluxSet = (() => {
-    const whaleKeys = new Set<string>();
-    for (const g of whaleGroups) {
-      for (const w of g.whales) whaleKeys.add(confluxKey(w.symbol, w.type, w.strike, w.expiration));
-    }
-    const intersection = new Set<string>();
-    for (const g of uoaGroups) {
-      for (const c of g.clusters) {
-        const k = confluxKey(c.symbol, c.type, c.strike, c.expiration);
-        if (whaleKeys.has(k)) intersection.add(k);
-      }
-    }
-    return intersection;
-  })();
+  // One row a contract, with why it is listed.
+  const allHits = whaleGroups.flatMap((g) => g.whales);
+  const look: Look[] = worthALook(allHits, uoaGroups.flatMap((g) => g.clusters), trackingPositions, etDate(), lookSession(Date.now()));
+  const isoRow = isoOcc ? look.find((r) => r.key === isoOcc) ?? null : null;
+  const lookRows = isoRow ? [isoRow] : look;
+  const whaleState = previewQuery.data?.dataState, whaleWhy = previewQuery.data?.dataStateReason;
+  const lookNotes = [
+    previewQuery.isError ? "Large contracts not read: the scan request failed."
+      : whaleState === "unavailable" ? `Large contracts not read: the whale scan is unavailable${whaleWhy ? ` (${whaleWhy})` : ""}.`
+      : whaleState === "partial" ? `Large contracts partly read${whaleWhy ? `: ${whaleWhy}` : ""}.` : null,
+    uoaQuery.isError ? "Repeat volume not read: the request failed." : null,
+    activeQuery.isError ? "Contracts flagged earlier not read: the request failed." : null,
+  ].filter((n): n is string => !!n);
 
   // Size: the three largest whales by premium, and how many whale alerts each contract fired today (whale_alerts).
   const whaleToday = useWhaleAlertsToday();
   const watchedSet = useWatched();
-  const allHits = whaleGroups.flatMap((g) => g.whales);
   const sizeCtx = { reps: whaleToday.byOcc, largest: largestKeys(allHits, (h) => h.occ, (h) => h.premium, 3), watched: watchedSet };
 
   return (
     <WhaleSizeContext.Provider value={sizeCtx}>
-    <ConfluxContext.Provider value={confluxSet}>
     <Card className="border-cyan-500/20 bg-gradient-to-br from-card to-cyan-950/5" data-testid="card-whale-flow">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -1120,14 +944,14 @@ export default function WhaleFlowPanel() {
             testId="whale-flow-state-chip"
           />
           <span className="text-muted-foreground text-xs" data-testid="whale-flow-tracking-count">
-            {trackingPositions.length} tracking
+            {trackingPositions.length} followed
           </span>
           <span className="text-muted-foreground text-xs" data-testid="whale-flow-closed-count" title="Closed positions kept in the follow-through store (up to 90 days), not only today's">
             {closedPositions.length} closed or expired (stored)
           </span>
           {cfg && (
-            <span className="text-muted-foreground text-[11px] font-mono ml-auto" data-testid="whale-flow-gate">
-              gate: ${(cfg.premiumFloor / 1_000_000).toFixed(1)}M • {cfg.volOiRatio}x • {cfg.minDte}-{cfg.maxDte}DTE • {cfg.requiredTag}
+            <span className="basis-full text-[13px] leading-snug text-muted-foreground" data-testid="whale-flow-gate" data-word-budget="data">
+              {gateFace(cfg)}
             </span>
           )}
         </div>
@@ -1148,97 +972,13 @@ export default function WhaleFlowPanel() {
         {/* ── PERFORMANCE: the record of past alerts comes before the new ones ── */}
         <PerformanceCard />
 
-        {/* ── FRESH WHALES ── */}
-        {/* Closed by default (owner, 2026-11-30): when last counted, 1 of 5 of these finished ahead after costs,
-            average -76%, all from one day. A list with that record is not put in front of the reader as a signal;
-            it stays one click away, with the record said first, until a rule earns a better one. */}
-        <details className="rounded border border-border/40 px-3 py-2" data-testid="fresh-whales-details">
-        <summary className="cursor-pointer text-xs text-muted-foreground 3xl:max-w-[66ch]">Largest single option trades today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
-        <section data-testid="section-fresh-whales" className="pt-2">
-          <SectionHeader icon={<TrendingUp className="h-3.5 w-3.5" />} label="Fresh Whales" count={totalWhales} />
-          {previewQuery.isLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
-          ) : previewQuery.isError ? (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 py-4 text-center text-xs text-amber-400" data-testid="fresh-whales-error">
-              whale feed didn't load — couldn't reach the flow scanner
-            </div>
-          ) : whaleGroups.length === 0 && previewQuery.data?.dataState === "unavailable" ? (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 py-4 text-center text-xs text-amber-400" data-testid="fresh-whales-unavailable">
-              whale scan unavailable{previewQuery.data.dataStateReason ? `: ${previewQuery.data.dataStateReason}` : ""}; an empty list here is not "no whales"
-            </div>
-          ) : whaleGroups.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border/30 py-4 text-center text-xs text-muted-foreground" data-testid="fresh-whales-empty">
-              {previewQuery.data?.dataState === "partial"
-                ? `none found in the tickers that could be read; the scan is partial${previewQuery.data.dataStateReason ? ` (${previewQuery.data.dataStateReason})` : ""}`
-                : "no whales pass the surgical gate right now — scan runs every 30s"}
-            </div>
-          ) : (
-            <IsoContext.Provider value={iso}>
-            <div className="space-y-2" data-testid="fresh-whales-list">
-              <IsolatedNote row={isoHit ? { symbol: isoHit.symbol, type: isoHit.type, strike: isoHit.strike, expiry: isoHit.expiration } : null} onClear={() => setIsoOcc(null)} testId="whale-flow-isolated" />
-              {whaleGroups.map(({ ticker, whales }, idx) => (
-                <TickerGroup key={ticker} ticker={ticker} whales={whales} defaultOpen={idx === 0 || !!isoHit} />
-              ))}
-            </div>
-            </IsoContext.Provider>
-          )}
-        </section>
-        </details>
-
-        {/* ── UOA CLUSTERS ── */}
-        <section data-testid="section-uoa">
-          <SectionHeader icon={<Zap className="h-3.5 w-3.5" />} label="UOA Clusters · any ticker" count={uoaQuery.data?.totalClusters ?? 0} />
-          {uoaQuery.isLoading ? (
-            <div className="space-y-2">
-              {[1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
-          ) : uoaQuery.isError ? (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 py-4 text-center text-xs text-amber-400" data-testid="uoa-error">
-              UOA feed didn't load — couldn't reach the cluster scanner
-            </div>
-          ) : uoaGroups.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border/30 py-4 text-center text-xs text-muted-foreground" data-testid="uoa-empty">
-              No unusual cluster is near a flag.
-            </div>
-          ) : (
-            <div className="space-y-2" data-testid="uoa-list">
-              {uoaGroups.map(({ ticker, clusters }) => (
-                <UoaTickerGroup key={ticker} ticker={ticker} clusters={clusters} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ── TRACKING ── */}
-        <section data-testid="section-tracking">
-          <SectionHeader icon={<Target className="h-3.5 w-3.5" />} label="Tracking" count={trackingPositions.length} />
-          {activeQuery.isLoading ? (
-            <div className="space-y-2">
-              {[1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
-            </div>
-          ) : activeQuery.isError ? (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 py-4 text-center text-xs text-amber-400" data-testid="tracking-error">
-              tracking feed didn't load — couldn't reach the followups service
-            </div>
-          ) : trackingPositions.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border/30 py-4 text-center text-xs text-muted-foreground" data-testid="tracking-empty">
-              no active positions tracked
-            </div>
-          ) : (
-            <div className="space-y-2" data-testid="tracking-list">
-              {groupPositionsByTicker(trackingPositions, "tracking").map((g, idx) => (
-                <TrackedTickerGroup
-                  key={g.ticker}
-                  ticker={g.ticker}
-                  positions={g.positions}
-                  defaultOpen={idx === 0}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        {/* ── WORTH A LOOK: one list in place of fresh whales, repeat-volume clusters and tracking (S6) ── */}
+        <IsoContext.Provider value={iso}>
+          <IsolatedNote row={isoRow ? { symbol: isoRow.symbol, type: isoRow.type, strike: isoRow.strike, expiry: isoRow.expiry } : null} onClear={() => setIsoOcc(null)} testId="whale-flow-isolated" />
+          <WorthALook rows={lookRows} notes={lookNotes} loading={previewQuery.isLoading && uoaQuery.isLoading && activeQuery.isLoading}
+            unavailable={previewQuery.isError || whaleState === "unavailable" ? `Not read: the whale scan is unavailable${whaleWhy ? ` (${whaleWhy})` : ""}. An empty list here is not "none".` : null}
+            feeNote={trackingPositions.some((p) => isIndexFeeReason(p.score?.reason))} />
+        </IsoContext.Provider>
 
         {/* ── CLOSED ARCHIVE ── collapsed by default, hidden when empty */}
         {closedPositions.length > 0 && (
@@ -1246,7 +986,6 @@ export default function WhaleFlowPanel() {
         )}
       </CardContent>
     </Card>
-    </ConfluxContext.Provider>
     </WhaleSizeContext.Provider>
   );
 }

@@ -34,16 +34,17 @@ test("the direction label is described as the gate makes it", () => {
 test("every label a new reader meets is explained, and the claims the first draft got wrong stay corrected", () => {
   const words = whaleWords();
   const by = (t: string) => words.find((w) => w.term.startsWith(t))!.meaning;
-  for (const t of ["whale", "call / put", "premium", "vol/OI", "NEW STRIKE", "CONFLUX", "UOA", "tracking", "entry / mark / mid", "peak", "volume since flagged", "up / down", "gave back", "no quote"]) assert.ok(by(t), t);
+  for (const t of ["whale", "call / put", "premium", "vol/OI", "NEW STRIKE", "why it is listed", "volume rose", "tracking", "entry / mark / mid", "peak", "volume since flagged", "up / down", "gave back", "no quote"]) assert.ok(by(t), t);
   assert.match(by("premium"), /an estimate of today's dollars traded/);
   assert.match(by("vol/OI"), /does not show whether trades opened or closed positions/);
-  assert.match(by("UOA"), /scans of quotes, not individual trades/);
-  assert.match(by("UOA"), /the first counting the day's volume so far, each later one the new volume since the previous scan/);
-  assert.match(by("UOA"), /The size is read from Schwab once a day\. While it is not read, a cluster that passes the mega-cap rule/);
+  assert.match(by("volume rose"), /scans of quotes, not individual trades, so the same size traded again and again cannot be seen/);
+  assert.match(by("volume rose"), /the first counting the day's volume so far, each later one the new volume since the previous scan/);
+  assert.match(by("volume rose"), /company size, read from Schwab once a day \(index products and funds use the largest floors\)\. While the size is not read, one that passes the mega-cap rule/);
   assert.match(by("entry / mark / mid"), /\(the day's average traded price when no quote was logged\)/);
   assert.match(by("entry / mark / mid"), /mid on a whale row is Schwab's mark, or the last trade when it sits inside the spread, otherwise the midpoint/);
   assert.match(by("up / down"), /index options while no index fee is set, are left out and counted/);
-  assert.match(by("CONFLUX"), /in both the whale list and the UOA cluster list/);
+  assert.match(by("why it is listed"), /more than one reason comes first; that says it was busy, and nothing more/);
+  assert.ok(!words.some((w) => /CONFLUX|UOA/.test(`${w.term} ${w.meaning}`)), "no code words (master list S6)");
   assert.match(by("tracking"), /no exit was seen/);
   assert.match(by("volume since flagged"), /added up across the sessions the scanner read\. Usually a floor/);
   assert.match(by("up / down"), /^on the Whale row: .* Other rows are mid to mid without fees and say so\.$/);
@@ -69,13 +70,13 @@ test("the fee note matches the server's reason and what the server says about th
   // In the glossary the page cannot know whether the fee is set, so it is said as a condition; the flat statement shows only beside rows that carry the server's reason.
   assert.match(INDEX_FEE_GLOSSARY, /^Index options: when the all-in fee .* is not set on this server, the result after costs is not computed for them/);
   const ui = src("client/src/components/WhaleFlowPanel.tsx");
-  assert.equal((ui.match(/\{INDEX_FEE_NOTE\}/g) ?? []).length, 1, "the flat statement only in the tracked group that has the reason");
+  assert.equal((ui.match(/feeNote \? INDEX_FEE_NOTE : null/g) ?? []).length, 1, "the flat statement once, only when a followed row has the reason");
   assert.match(ui, /\{INDEX_FEE_GLOSSARY\}/);
 });
 
-test("wiring: the fee note once per tracked group, the short form on open and closed rows, the glossary on the panel", () => {
+test("wiring: the fee note once, the short form on open and closed rows, the glossary on the panel", () => {
   const ui = src("client/src/components/WhaleFlowPanel.tsx");
-  assert.match(ui, /positions\.some\(\(p\) => isIndexFeeReason\(p\.score\?\.reason\)\)/);
+  assert.match(ui, /trackingPositions\.some\(\(p\) => isIndexFeeReason\(p\.score\?\.reason\)\)/);
   assert.equal((ui.match(/isIndexFeeReason\(pos\.score\?\.reason\) \? INDEX_FEE_SHORT/g) ?? []).length, 2, "tracking rows and closed rows");
   assert.equal(INDEX_FEE_SHORT, "after costs: not computed (index fee not set)");
   assert.match(ui, /data-testid="whale-words"/);
