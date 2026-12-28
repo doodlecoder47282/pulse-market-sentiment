@@ -4,7 +4,7 @@
 // December 20, 2026, confirmed December 27, 2026: PERSONAL edition only). A label names what a written rule says about a
 // level. It is not an instruction to a person, and the terminal places no orders.
 //
-// Every rule, number and word of the labels is here, hand-set and versioned: change one and bump the version, because
+// Every rule, number and word of the labels is here, hand-set and versioned: change one and bump its view's version, because
 // each saved label and each count carries it. The words stay out of every other string: the Game plan's own text
 // (shared/gamePlan.ts), Copy for AI, the Copy image picture and the Discord card never hold a label (tested in
 // tests/quant/level-actions.test.ts). The server attaches the labels in the personal edition only
@@ -25,9 +25,10 @@ import { TOUCH_AWAY_PTS } from "./gamePlanRules";
 import type { MapZone, OdteMap } from "./odteMap";
 import { etDate } from "./exchangeCalendar";
 
-export const LEVEL_ACTION_RULES_VERSION = "3 (2026-12-28)";
+/** Each view's own version: a change to one view's rules leaves the other view's count running. */
+export const LEVEL_ACTION_RULES_VERSION: Readonly<Record<"daily" | "weekly", string>> = Object.freeze({ daily: "2 (2026-12-27)", weekly: "3 (2026-12-28)" });
 /** What version 3 changed, said in each Week label's detail. Labels saved under version 2 are never counted with these. */
-export const WEEK_SIDE_RULE = "Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are counted apart, never together with these.";
+export const WEEK_SIDE_RULE = "Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count.";
 /** A zone's premise fails this share past its far edge (the 0DTE map's own fallback for its lower zone). Hand-set: 21 points at 7,000. */
 export const FAIL_SHARE = 0.003;
 /** The price is "at the turning point" within this many points of it (the level record's yardstick). */
@@ -146,7 +147,7 @@ export function buildLevelActions(i: ActionInputs): LevelActions | null {
   const view: ActionView = i.view;
   const p = i.plan;
   const base: LevelActions = {
-    version: LEVEL_ACTION_RULES_VERSION, view, windowKey: p?.window.key ?? "", state: "none", reason: null,
+    version: LEVEL_ACTION_RULES_VERSION[view], view, windowKey: p?.window.key ?? "", state: "none", reason: null,
     from: view === "daily" ? "0DTE map" : "Signals map", readAtMs: p?.readAtMs ?? null, nowMs: i.nowMs, spot: p?.spot ?? null, rows: [],
   };
   const none = (reason: string): LevelActions => ({ ...base, reason });

@@ -91,11 +91,11 @@ export function sqliteActionStore(db: any): ActionStore {
   };
 }
 
-/** Each rule's counts under the version in force; counts of an earlier version are never added in. */
-export function actionCounts(rows: readonly SavedLabel[], version = LEVEL_ACTION_RULES_VERSION): Map<string, ActionCounts> {
+/** Each rule's counts under its own view's version in force; counts of an earlier version are never added in. */
+export function actionCounts(rows: readonly SavedLabel[], version?: string): Map<string, ActionCounts> {
   const out = new Map<string, ActionCounts>();
   for (const r of rows) {
-    if (r.rulesVersion !== version) continue;
+    if (r.rulesVersion !== (version ?? LEVEL_ACTION_RULES_VERSION[r.view])) continue;
     const c = out.get(r.ruleId) ?? { saved: 0, settled: 0, reached: 0, held: 0, notCounted: 0, waiting: 0 };
     c.saved++;
     if (r.reached != null) { c.settled++; if (r.reached) c.reached++; if (r.held) c.held++; }

@@ -399,23 +399,27 @@ test("a label read with the price at its level is saved and never counted", asyn
 });
 
 test("rules version 3: a Week label's side is the Signals map's, says so, and is never counted with version 2's", async () => {
-  assert.equal(LEVEL_ACTION_RULES_VERSION, "3 (2026-12-28)");
+  assert.deepEqual(LEVEL_ACTION_RULES_VERSION, { daily: "2 (2026-12-27)", weekly: "3 (2026-12-28)" }, "Today's rules did not change, so its count goes on");
+  assert.deepEqual([today().version, week(weekPlan(1)).version], ["2 (2026-12-27)", "3 (2026-12-28)"]);
   // A side that is Heatseeker's own count gets no label at all, whichever way it points.
   for (const sign of [1, -1] as const) {
     const a = week(planOf("weekly", (i) => { i.heat.sign = sign; }));
     assert.deepEqual([a.rows.length, a.reason], [0, "dealer sign is not from the Signals map"]);
   }
   for (const r of week(weekPlan(1)).rows) assert.ok(actionDetail(r, "weekly").includes(WEEK_SIDE_RULE));
-  assert.match(WEEK_SIDE_RULE, /comes from the Signals map.*Rules version 3 \(December 28, 2026\).*Heatseeker's own count.*counted apart/);
+  assert.match(WEEK_SIDE_RULE, /comes from the Signals map.*Rules version 3 \(December 28, 2026\).*Heatseeker's own count.*left out of this count/);
   for (const r of today().rows) assert.ok(!actionDetail(r, "daily").includes(WEEK_SIDE_RULE), "Today's side was always the 0DTE map's");
   // The same label in two weeks, one saved under each version, both reached: each version counts its own week only.
   const store = await memory(), a = week(weekPlan(1));
   const save = (version: string, mon: string, fri: string) => store.save({ ...a, version, windowKey: `weekly:${mon}` }, { startIso: mon, endIso: fri }, at(mon, 8));
   assert.ok(save("2 (2026-12-27)", "2026-12-07", "2026-12-11"));
-  assert.ok(save(LEVEL_ACTION_RULES_VERSION, "2026-12-14", "2026-12-18"));
+  assert.ok(save(LEVEL_ACTION_RULES_VERSION.weekly, "2026-12-14", "2026-12-18"));
+  const day = today();
+  assert.ok(store.save(day, { startIso: MON, endIso: MON }, NOW), "a Today label saved under version 2");
   for (const x of store.rows()) store.grade(x, { reached: true, held: x.rulesVersion.startsWith("2") }, NOW);
   const one = (v?: string) => { const c = actionCounts(store.rows(), v).get("weekly:buy:floor")!; return [c.saved, c.reached, c.held]; };
   assert.deepEqual(one(), [1, 1, 0]);
+  assert.equal(actionCounts(store.rows()).get(day.rows[0].ruleId)!.saved, 1, "Today's version 2 labels still count");
   assert.deepEqual(one("2 (2026-12-27)"), [1, 1, 1]);
 });
 
@@ -433,7 +437,7 @@ test("the phone scan's examples (tests/ux/level-actions.json) are these rules' o
   const plans: Record<string, GamePlan> = { "today-long": day, "today-pocket": day, "today-short": dayShort, "week-long": weekPlan(1), "week-short": weekPlan(-1, 6883), "week-none": weekPlan(null) };
   const actions = (a: LevelActions): LevelActionsReply => ({ ...a, rows: a.rows.map((r) => ({ ...r, record: actionRecordText(null, a.view), related: null })) });
   const want = Object.fromEntries(CASES.map(([k, a]) => [k, { ...plans[k], actions: actions(a) }]));
-  assert.equal(want["today-long"].actions.version, LEVEL_ACTION_RULES_VERSION);
+  assert.equal(want["today-long"].actions.version, LEVEL_ACTION_RULES_VERSION.daily);
   const file = join(ROOT, "tests/ux/level-actions.json");
   if (process.env.WRITE_LEVEL_ACTIONS) writeFileSync(file, JSON.stringify(want, null, 1) + "\n");
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), JSON.parse(JSON.stringify(want)));
