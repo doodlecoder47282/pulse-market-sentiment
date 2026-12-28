@@ -54,7 +54,9 @@ export function pathsLine(p: Pick<PricedPath, "name" | "from">): string {
 export const READING_WHY = "being read now", WAIT_WHY = "waiting for the screens' own requests";
 export const pathPending = (reason: string | null): boolean => reason === READING_WHY || reason === WAIT_WHY;
 export const PATHS_DETAIL_LABEL = "how they are priced, the record";
-export const PATHS_COST = `Cost: one option-chain read per symbol, at most ${PATH_SYMBOLS.length} every ${PATH_HOLD_MS / 60_000} minutes in the session and every ${PATH_HOLD_CLOSED_MS / 60_000} minutes when closed. A symbol that failed is asked again by itself after ${PATH_HOLD_MS / 60_000} minutes. The reads run only while this card is open, are shared by every screen, and none is started, the first included, while more than ${PATH_YIELD_AT} of the 100 requests a minute are in use.`;
+/** The option-chain reads behind the drawn ticker's own projection (server/stockProjection.ts): its at-the-money volatility, its gamma map to 45 days in four parts, and SPY's volatility for the link. */
+export const PROJECTION_CHAIN_READS = 6, PROJECTION_ASK_MS = 5 * 60_000;
+export const PATHS_COST = `Cost: one option-chain read per symbol, at most ${PATH_SYMBOLS.length} every ${PATH_HOLD_MS / 60_000} minutes in the session and every ${PATH_HOLD_CLOSED_MS / 60_000} minutes when closed. A symbol that failed is asked again by itself after ${PATH_HOLD_MS / 60_000} minutes. The reads run only while this card is open, are shared by every screen, and none is started, the first included, while more than ${PATH_YIELD_AT} of the 100 requests a minute are in use. The ticker drawn also has its own projection read, for the levels and the link in these Details: at most ${PROJECTION_CHAIN_READS} option-chain reads every ${PROJECTION_ASK_MS / 60_000} minutes (${PROJECTION_CHAIN_READS - 1} for SPX or SPY, none for VIX), sooner after a failed one, and daily prices. It is not held back for the screens. The candles are one read a minute.`;
 export const NO_OPTIONS_WHY = "no usable option prices came back";
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;

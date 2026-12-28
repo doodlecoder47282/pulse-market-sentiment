@@ -12,7 +12,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { nextAskMs } from "@shared/retrySoon";
 import { livePoll } from "@/lib/pollInterval";
 import PricedPathsChart, { type TapeCandle } from "@/components/PricedPathsChart";
-import { MARK_NAME, PATHS_DETAIL_LABEL, PATHS_NAME, PATH_HOLD_MS, PATH_SYMBOLS, READING_WHY, figureMark, marksFromBands, notReadPath, pathPending, pathPx, pathsLine, pathsReadLine, pathsWhyLine, type PricedPath, type PricedPathsReply } from "@shared/pricedPaths";
+import { MARK_NAME, PATHS_DETAIL_LABEL, PATHS_NAME, PATH_HOLD_MS, PATH_SYMBOLS, PROJECTION_ASK_MS, READING_WHY, figureMark, marksFromBands, notReadPath, pathPending, pathPx, pathsLine, pathsReadLine, pathsWhyLine, type PricedPath, type PricedPathsReply } from "@shared/pricedPaths";
 import { projectionHeadlines } from "@shared/projectionHeadlines";
 import QuickDetails from "@/components/QuickDetails";
 
@@ -78,7 +78,7 @@ export default function StockProjectionCard() {
     refetchInterval: (query) => {
       const failed = query.state.status === "error";
       const data = query.state.data as Resp | undefined;
-      return nextAskMs({ read: !failed && data?.state === "ok", reason: failed ? String((query.state.error as any)?.message ?? "") : data?.reason ?? null, asks: query.state.dataUpdateCount + query.state.errorUpdateCount, normalMs: 5 * 60_000, spread: Math.random() });
+      return nextAskMs({ read: !failed && data?.state === "ok", reason: failed ? String((query.state.error as any)?.message ?? "") : data?.reason ?? null, asks: query.state.dataUpdateCount + query.state.errorUpdateCount, normalMs: PROJECTION_ASK_MS, spread: Math.random() });
     },
     staleTime: 60_000, retry: false,
   });

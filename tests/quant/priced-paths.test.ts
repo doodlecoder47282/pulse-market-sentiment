@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext.ts";
-import { MARK_NAME, PATHS_COST, PATHS_DETAIL_LABEL, PATHS_NAME, PATH_HOLD_CLOSED_MS, PATH_HOLD_MS, PATH_SYMBOLS, PATH_YIELD_AT, WAIT_WHY, expiryQuotes, figureMark, marksFromBands, marksFromExpiries, notReadPath, pathPct, pathPx, pathsLine, pathsReadLine, pathsWhyLine, type PricedPath } from "../../shared/pricedPaths.ts";
+import { MARK_NAME, PATHS_COST, PATHS_DETAIL_LABEL, PATHS_NAME, PATH_HOLD_CLOSED_MS, PATH_HOLD_MS, PATH_SYMBOLS, PATH_YIELD_AT, PROJECTION_CHAIN_READS, WAIT_WHY, expiryQuotes, figureMark, marksFromBands, marksFromExpiries, notReadPath, pathPct, pathPx, pathsLine, pathsReadLine, pathsWhyLine, type PricedPath } from "../../shared/pricedPaths.ts";
 import { createPathsReader } from "../../server/pricedPathsReader.ts";
 import { demoChain } from "../../server/demoMarket.ts";
-import { chainStrikePlan } from "../../server/schwabDataPolicy.ts";
+import { chainLadderSegments, chainStrikePlan } from "../../server/schwabDataPolicy.ts";
 import { coneBandsFromVariance } from "../../server/tickerConeMath.ts";
 
 const band = (day: number, w: number, mid = 100) => ({ day, date: `2026-12-${22 + day}`, q10: mid - 2 * w, q25: mid - w, q50: mid, q75: mid + w, q90: mid + 2 * w });
@@ -135,7 +135,13 @@ test("the words: priced, not forecast; 1 in 4 only from a symbol's own strikes; 
   assert.match(atm, /about 1 in 4 .*from at-the-money option volatility/);
   assert.match(PATHS_COST, new RegExp(`at most 6 every ${PATH_HOLD_MS / 60_000} minutes in the session and every ${PATH_HOLD_CLOSED_MS / 60_000} minutes when closed`));
   assert.match(PATHS_COST, /failed is asked again by itself/); assert.match(PATHS_COST, /the first included/);
+  // The drawn ticker's own projection is in the cost too: one volatility read, the ladder's parts, and SPY's volatility.
+  assert.equal(PROJECTION_CHAIN_READS, 1 + chainLadderSegments(45).length + 1);
+  assert.match(readFileSync(new URL("../../server/stockProjection.ts", import.meta.url), "utf8"), /getOptionChainLadder\(key, 45\)/);
+  assert.match(PATHS_COST, /its own projection read.*at most 6 option-chain reads every 5 minutes \(5 for SPX or SPY, none for VIX\)/);
   const src = readFileSync(new URL("../../server/pricedPaths.ts", import.meta.url), "utf8");
+  assert.equal(src.match(/scanOnly: true/g)?.length, 2, "neither read grows the five-minute contract table by itself");
+  assert.match(src, /minStrikes: VIX_STRIKES/);
   assert.match(src, /schwabRequestContext\.run\(\{ interactive: false/); assert.match(src, /used: requestsLastMinute/);
   assert.match(src, /stale: chain\.stale === true, lastSession: chain\.lastSession === true/);
   assert.equal(src.match(/await getOptionChain\(/g)?.length, 2, "one read per symbol: VIX's or the others'");
@@ -172,4 +178,21 @@ test("an old quote never looks current: its full date is printed, in 40 words or
   const card = readFileSync(new URL("../../client/src/components/StockProjectionCard.tsx", import.meta.url), "utf8");
   assert.match(card, /label=\{PATHS_DETAIL_LABEL\}/); assert.match(card, /pathsReadLine\(/); assert.match(card, /pathsWhyLine\(symbol, /);
   assert.match(card, /data-testid="stock-projection-why">\{symbol\}: not read, \{why\}/);
+});
+
+test("a low VIX under higher futures: 20 strikes stop short of the later expiries' middle half, 40 reach every one", () => {
+  const N = (x: number): number => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), p = 0.3989423 * Math.exp((-x * x) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+  const call = (f: number, k: number, s: number) => { const a = (Math.log(f / k) + (s * s) / 2) / s; return f * N(a) - k * N(a - s); };
+  const listed = [...Array.from({ length: 21 }, (_, i) => 10 + i * 0.5), ...Array.from({ length: 20 }, (_, i) => 21 + i)];
+  const spot = 12, plan = (minStrikes?: number) => chainStrikePlan({ symbol: "$VIX", spot, dteMax: 45, atmIv: 1, minStrikes }).strikeCount;
+  assert.equal(plan(), 20); assert.equal(plan(40), 40);
+  const placed = (count: number) => [9, 16, 23, 30, 44].filter((dte) => {
+    const strikes = [...listed.filter((k) => k <= spot).slice(-count / 2), ...listed.filter((k) => k > spot).slice(0, count / 2)];
+    const f = spot + (19.5 - spot) * (1 - Math.exp(-dte / 60)), s = 1.05 * Math.sqrt((45 / 365) * (1 - Math.exp(-dte / 45)));
+    const mid = (p: number) => { const b = Math.floor((p - 0.025) * 20) / 20; return b > 0 ? (b + Math.ceil((p + 0.025) * 20) / 20) / 2 : null; };
+    const quotes = strikes.map((k) => { const c = call(f, k, s * (1 + 0.35 * Math.log(k / f))); return { strike: k, callMid: mid(c), putMid: mid(c - f + k) }; });
+    return marksFromExpiries([{ expiry: "2027-01-20", quotes }], { today: "2026-12-28" }).marks.length === 1;
+  });
+  assert.ok(placed(plan()).length < 5, "the usual count leaves a later expiry out");
+  assert.deepEqual(placed(plan(40)), [9, 16, 23, 30, 44]);
 });

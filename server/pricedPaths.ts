@@ -11,6 +11,13 @@ import { NO_OPTIONS_WHY, PATH_HOLD_CLOSED_MS, PATH_HOLD_MS, PATH_SESSIONS, expir
 
 /** VIX expiries read: the weeklies and the monthly inside about two months. */
 const VIX_DTE = 45;
+/**
+ * Strikes asked for on VIX. The usual plan is centred on the VIX now and asks for 20 when it is under about 14, but its
+ * options are priced on the futures, which then sit well above it: 20 stopped short of the middle half on the later
+ * expiries, 40 reached it, and more than 40 added none (tests/quant/priced-paths.test.ts). Where a wide quote leaves the
+ * low strikes with no bid, no count helps: that expiry stays "not read".
+ */
+export const VIX_STRIKES = 40;
 
 /** Calendar days to the last session drawn. */
 function daysAhead(nowMs: number): number {
@@ -23,7 +30,9 @@ function daysAhead(nowMs: number): number {
 
 async function readPath(s: { key: string; name: PathName }, nowMs: number): Promise<PricedPath> {
   const vix = s.name === "VIX", today = etDate(nowMs);
-  const chain: any = vix ? await getOptionChain(s.key, VIX_DTE) : await getOptionChain(s.key, daysAhead(nowMs), { coverage: "wing25" });
+  // scanOnly: these wider reads add no rows to the five-minute contract table unless the ticker is on screen or on the flow
+  // scan (server/volRecord.ts recordPolicy), as the Big orders scanner's do.
+  const chain: any = vix ? await getOptionChain(s.key, VIX_DTE, { scanOnly: true, minStrikes: VIX_STRIKES }) : await getOptionChain(s.key, daysAhead(nowMs), { coverage: "wing25", scanOnly: true });
   if ("error" in chain) return notReadPath(s.name, chain.reason ?? NO_OPTIONS_WHY);
   const spot = Number(chain.underlying?.last);
   if (!(spot > 0)) return notReadPath(s.name, `no ${s.name} price came with its option chain`);

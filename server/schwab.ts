@@ -1243,7 +1243,7 @@ async function _spotHint(wireSymbol: string): Promise<{ spot: number | null; atm
 }
 
 /** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (oiHold.ts `posted`).
- *  `meta.scanOnly`: the read was made by the Big orders scanner alone (getOptionChain opts.scanOnly): the observer keeps
+ *  `meta.scanOnly`: the read was made by the Big orders scanner or the priced paths alone (getOptionChain opts.scanOnly): the observer keeps
  *  its flags but not the five-minute record or the per-read record, unless the ticker is on screen or on the flow scan. */
 export type ChainReadMeta = { scanOnly: boolean };
 type ChainObserver = (symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean, meta: ChainReadMeta) => void;
@@ -1266,7 +1266,7 @@ export function setChainObserver(fn: ChainObserver | null): void { _chainObserve
 export async function getOptionChain(
   symbol: string,
   dte?: number,
-  opts?: { fromDte?: number; coverage?: ChainCoverage; scanOnly?: boolean; bandDteMax?: number; /** Keep this read out of the volume record altogether, whoever has the ticker open. */ unrecorded?: boolean },
+  opts?: { fromDte?: number; coverage?: ChainCoverage; scanOnly?: boolean; bandDteMax?: number; /** The fewest strikes to ask for (chainStrikePlan). */ minStrikes?: number; /** Keep this read out of the volume record altogether, whoever has the ticker open. */ unrecorded?: boolean },
 ): Promise<OptionChainResponse> {
   // Normalize legacy .X suffix on cash indexes (silent fix for locked callers)
   const wireSymbol = _normalizeIndexSymbol(symbol);
@@ -1278,7 +1278,7 @@ export async function getOptionChain(
     const plan = chainStrikePlan({
       // bandDteMax: a segment of a longer read asks for the strike band of the whole read (getOptionChainLadder sameBand).
       symbol: wireSymbol, spot: hint.spot, dteMax: opts?.bandDteMax ?? dte ?? 60, atmIv: hint.atmIv, semantics: _strikeCountSemantics,
-      coverage: opts?.coverage, observedSpacing: _chainSpacing.get(wireSymbol) ?? null,
+      coverage: opts?.coverage, observedSpacing: _chainSpacing.get(wireSymbol) ?? null, minStrikes: opts?.minStrikes,
     });
     const params: Record<string, string | number> = {
       symbol: wireSymbol,
