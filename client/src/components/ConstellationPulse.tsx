@@ -1,10 +1,10 @@
 // client/src/components/ConstellationPulse.tsx
-// Regime pulse strip — derives at-a-glance regime context from sector-web data.
+// Sector strip: at-a-glance figures from sector-web data.
 // Sits above the Correlation Constellation in SectorWeb.
 //
 // Panels:
-//   1. Regime label (Risk-On / Risk-Off / Rotation / Defensive / Mixed)
-//      derived from breadth + cyclical-vs-defensive leadership.
+//   1. One week against SPY: the average of the cyclical and of the defensive sectors
+//      (shared/rotation.ts weekAgainstSpy). Two figures, no name: it is one untested week.
 //   2. The average correlation of all 55 pairs of the 11 sectors, with their spread
 //      (shared/rotation.ts averageCorrelation).
 //   3. Top 3 strongest correlation pairs (most coupled sectors this period).
@@ -16,7 +16,7 @@
 
 import { useMemo } from "react";
 import type { SectorWebResponse } from "@shared/schema";
-import { averageCorrelation, type CorrRead } from "@shared/rotation";
+import { averageCorrelation, weekAgainstSpy, type CorrRead } from "@shared/rotation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Activity, Link2, Unlink, Gauge as GaugeIcon } from "lucide-react";
 
@@ -34,68 +34,6 @@ const SEC_LABEL: Record<string, string> = {
   mat: "Materials",
   reit: "REITs",
 };
-
-// Risk-on sectors (cyclical / growth). Risk-off (defensive).
-const RISK_ON = new Set(["tech", "comm", "disc", "fin", "ind", "mat"]);
-const RISK_OFF = new Set(["stap", "hlth", "util", "reit"]);
-
-type RegimeTag = "risk-on" | "risk-off" | "rotation" | "defensive" | "mixed";
-
-function classifyRegime(data: SectorWebResponse): {
-  tag: RegimeTag;
-  label: string;
-  tone: string;
-  detail: string;
-} {
-  // Breadth pct (1W)
-  const breadthPct = data.breadth.total ? data.breadth.w1 / data.breadth.total : 0;
-
-  // Average RS of risk-on vs risk-off cohorts
-  let onSum = 0, onN = 0, offSum = 0, offN = 0;
-  for (const s of data.sectors) {
-    if (s.rs1w == null) continue; // not read: left out, never 0%
-    if (RISK_ON.has(s.id)) { onSum += s.rs1w; onN += 1; }
-    if (RISK_OFF.has(s.id)) { offSum += s.rs1w; offN += 1; }
-  }
-  if (!onN || !offN) return { tag: "mixed", label: "Not read", tone: "border-zinc-500/40 bg-zinc-500/10 text-zinc-300", detail: "Too few sectors were read against SPY." };
-  const onAvg = onN ? onSum / onN : 0;
-  const offAvg = offN ? offSum / offN : 0;
-  const spread = onAvg - offAvg; // positive → risk-on leading
-
-  let tag: RegimeTag;
-  let label: string;
-  let tone: string;
-  let detail: string;
-
-  if (breadthPct >= 0.6 && spread > 0.5) {
-    tag = "risk-on";
-    label = "Risk-On";
-    tone = "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
-    detail = `Cyclicals +${onAvg.toFixed(1)}% vs defensives ${offAvg.toFixed(1)}% · broad breadth`;
-  } else if (breadthPct <= 0.35 && spread < -0.5) {
-    tag = "risk-off";
-    label = "Risk-Off";
-    tone = "border-red-500/40 bg-red-500/10 text-red-300";
-    detail = `Defensives +${offAvg.toFixed(1)}% vs cyclicals ${onAvg.toFixed(1)}% · thin breadth`;
-  } else if (offAvg > 0.5 && onAvg < 0.5 && spread < 0) {
-    tag = "defensive";
-    label = "Defensive Tilt";
-    tone = "border-sky-500/40 bg-sky-500/10 text-sky-300";
-    detail = `Staples, health, utilities and REITs ahead, cyclicals behind`;
-  } else if (Math.abs(spread) < 0.4 && (breadthPct > 0.45 && breadthPct < 0.65)) {
-    tag = "rotation";
-    label = "Rotation";
-    tone = "border-amber-500/40 bg-amber-500/10 text-amber-300";
-    detail = `Leadership churning — risk-on/off spread near zero, breadth balanced`;
-  } else {
-    tag = "mixed";
-    label = "Mixed";
-    tone = "border-zinc-500/40 bg-zinc-500/10 text-zinc-300";
-    detail = `No single narrative dominant · spread ${spread.toFixed(2)}pp`;
-  }
-
-  return { tag, label, tone, detail };
-}
 
 const CORR_TONE: Record<CorrRead["level"], string> = { high: "text-amber-300", middle: "text-emerald-300", low: "text-sky-300", very_low: "text-red-300" };
 
@@ -130,7 +68,7 @@ export default function ConstellationPulse({
 }: {
   data: SectorWebResponse;
 }) {
-  const regime = useMemo(() => classifyRegime(data), [data]);
+  const week = useMemo(() => weekAgainstSpy(data.sectors), [data]);
   const corr = useMemo(() => averageCorrelation(data.pairs), [data.pairs]);
   const pairs = useMemo(() => topEdges(data, 3), [data]);
   const decouplers = useMemo(() => topDecouplers(data, 3), [data]);
@@ -139,24 +77,14 @@ export default function ConstellationPulse({
     <Card className="overflow-hidden" data-testid="constellation-pulse">
       <CardContent className="p-4 md:p-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          {/* Regime label */}
+          {/* One week, by kind of sector */}
           <div className="md:border-r md:border-border/60 md:pr-4">
             <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
               <Activity className="h-3 w-3" />
-              Regime
+              One week
             </div>
-            <div
-              className={`mt-1.5 inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${regime.tone}`}
-              data-testid="pulse-regime-tag"
-            >
-              {regime.label}
-            </div>
-            <div
-              className="mt-1.5 text-[11px] leading-snug text-muted-foreground"
-              data-testid="pulse-regime-detail"
-            >
-              {regime.detail}
-            </div>
+            <div className="mt-1.5 text-xs font-medium leading-snug text-foreground/90" data-testid="pulse-week">{week.read}</div>
+            <div className="mt-1 text-[11px] leading-snug text-muted-foreground" data-testid="pulse-week-basis">{week.basis}</div>
           </div>
 
           {/* Dispersion gauge */}

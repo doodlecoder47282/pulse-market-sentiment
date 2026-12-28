@@ -565,7 +565,7 @@ test("edge brief verdict: strict allow-list of descriptive labels", () => {
   const det = ["insufficient sample", "positive CLV", "negative CLV", "flat CLV", "insufficient data", "IV above RV", "IV below RV",
     "IV near RV", "above zero-gamma", "below zero-gamma", "above the turning point", "below the turning point", "puts bid", "calls bid", "balanced", "macro snapshot", "unusual tape",
     "baseline", "mild", "in-sample positive", "in-sample weak", "mixed", "broad bull agreement", "partial bear agreement",
-    "clean risk-on", "mixed regime", "suspicious rally", "risk-off", "stagflation-flavor", "data only"];
+    "Stocks and credit up together", "Stocks up without credit", "Stocks and credit down, bonds up", "Stocks and bonds both down", "No pattern fits", "data only"];
   for (const v of det) assert.equal(scrubVerdict(v), v, v);
   assert.match(src("client/src/components/edgelab/EdgeBrief.tsx") + src("client/src/components/edgelab/EdgeBriefing.tsx"), /AI summary of the data \(not advice\)/);
 });

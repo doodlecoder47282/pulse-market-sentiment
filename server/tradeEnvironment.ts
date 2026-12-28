@@ -293,7 +293,7 @@ export async function buildTradeEnvironment(): Promise<TradeEnvironment> {
   try {
     const c = await buildCanarySnapshot();
     canaryOk = c != null && typeof c.read === "string" && c.read !== "no_data";
-    if (c.read === "alarm") { canaryPts = 12; canaryNote = "cross-asset ALARM — credit/FX/commodities are all flashing risk-off while equities lag. the floor is being tested."; }
+    if (c.read === "alarm") { canaryPts = 12; canaryNote = "two or more of the six outside markets are under stress while SPY is flat or up."; }
     else if (c.read === "divergence") { canaryPts = 8; canaryNote = "canary divergence — cross-asset stress the equity tape isn't showing yet. early warning."; }
     else if (c.read === "canaries_chirping") { canaryPts = 4; canaryNote = "some cross-asset pressure building, not confirmed."; }
     else if (c.read === "no_data") { canaryNote = "cross-asset canaries unavailable (too few quotes/bars) — not scored, not a quiet read."; }

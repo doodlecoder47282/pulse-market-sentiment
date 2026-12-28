@@ -196,9 +196,9 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         topLine: `${whaleSummary}.`,
         subLine: "Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.",
         bullets: [
-          "Sector web shows leadership rotation — risk-on (tech/discretionary) vs risk-off (staples/utilities).",
+          "The sector map shows each sector's price return against SPY, and how closely the sectors move together.",
           "Canary panel compares cross-asset moves against their own 20-day volatility.",
-          "WEF themes map narratives to ticker baskets for thematic flow tracking.",
+          "WEF themes map narratives to ticker baskets and compare each one's month with SPY's.",
         ],
         asOf: Date.now(),
         whatThisIs: "Macro context — sector rotation, cross-asset canaries, narrative themes.",

@@ -1,5 +1,7 @@
 // Two or more daily close series on the sessions they all hold, so a missing bar on one side cannot set a 20-session
 // return beside a 21-session one. Pure.
+import { fullDate } from "./fullDate";
+
 export interface DayClose { date: string; close: number }
 
 /** The sessions every series holds (oldest first) with each series' closes on them. Empty when any series is empty. */
@@ -33,11 +35,29 @@ export function refreshedRows<T extends { date: string }>(rows: readonly T[]): T
 
 /** A fund's close does not move by 40% in one session: such a step is a split stored on two price scales. */
 const SPLIT_STEP = 1.4;
-/** The rows after the last such step (all of them when there is none), for a record that uses every stored session. */
-export function afterSplitStep<T extends DayClose>(rows: readonly T[]): T[] {
-  for (let i = rows.length - 1; i > 0; i--) {
-    const x = rows[i].close / rows[i - 1].close;
-    if (x > SPLIT_STEP || x < 1 / SPLIT_STEP) return rows.slice(i);
+/** The usual splits, new shares for old, and how near the step has to be (that session's own move is in it). */
+const SPLITS: ReadonlyArray<readonly [number, string]> = [[2, "2-for-1"], [3, "3-for-1"], [4, "4-for-1"], [1.5, "3-for-2"], [1 / 2, "1-for-2"], [1 / 3, "1-for-3"], [1 / 4, "1-for-4"], [2 / 3, "2-for-3"]];
+const NEAR = 0.02;
+
+/**
+ * Every stored close on the newest rows' price scale. Each step too large to be one session's move is matched to a usual
+ * split and the rows before it rescaled by that ratio; a step that matches none drops them. `notes` say which, dated.
+ */
+export function oneSplitScale<T extends DayClose>(rows: readonly T[]): { rows: T[]; notes: string[] } {
+  const out: T[] = [], notes: string[] = [];
+  let by = 1; // what the row being read is divided by
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const next = rows[i + 1];
+    if (next) {
+      const step = rows[i].close / next.close; // 2 before a 2-for-1 split
+      if (!(step <= SPLIT_STEP && step >= 1 / SPLIT_STEP)) {
+        const hit = SPLITS.find(([x]) => Math.abs(step / x - 1) <= NEAR), day = fullDate(next.date);
+        if (!hit) { notes.push(`closes before ${day} are left out: the step there matches no usual split.`); break; }
+        by *= hit[0];
+        notes.push(`closes before ${day} were stored before a ${hit[1]} split and are rescaled for it.`);
+      }
+    }
+    out.push(by === 1 ? rows[i] : { ...rows[i], close: rows[i].close / by });
   }
-  return [...rows];
+  return { rows: out.reverse(), notes };
 }

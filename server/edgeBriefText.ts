@@ -98,6 +98,8 @@ const VERDICT_WORDS = new Set([
   "cold", "noise", "no", "signal", "reading", "unavailable", "stale", "dampened", "amplifying", "dampening",
   "rich", "cheap", "premium", "discount", "spread", "wide", "tight", "divergence", "decoupled", "coupled",
   "and", "vs", "of", "the", "at", "to", "in", "on", "watch", "context", "sentiment", "fear", "greed", "extreme",
+  // One day's cross-asset pattern (shared/rotation.ts DAY_PATTERN_WORDS).
+  "stocks", "credit", "bonds", "up", "down", "together", "without", "both", "pattern", "fits",
   "drift", "realized", "implied", "term", "structure", "curve", "breadth", "flow", "flows",
 ]);
 const VERDICT_PHRASES = /^(calls bid|puts bid|short gamma|long gamma|data only)$/i;

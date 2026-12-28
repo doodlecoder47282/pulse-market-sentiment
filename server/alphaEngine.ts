@@ -287,8 +287,8 @@ function topTapeSummary(scored: ScoredItem[]): string {
     OTHER: "macro",
   };
   const dirWord =
-    top.direction === "Bullish" ? "risk-on"
-    : top.direction === "Bearish" ? "risk-off"
+    top.direction === "Bullish" ? "bullish"
+    : top.direction === "Bearish" ? "bearish"
     : top.direction === "Mixed" ? "two-way"
     : "two-sided";
   const highImpact = scored.filter((s) => s.impact >= 8).length;

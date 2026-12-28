@@ -95,3 +95,27 @@ export function averageCorrelation(pairs: readonly PairCorr[] | null | undefined
 
 /** Signed percent, or "not read": a missing figure is never 0%. */
 export const pctOrNotRead = (x: number | null | undefined, digits = 2): string => (x == null || !Number.isFinite(x) ? "not read" : `${x >= 0 ? "+" : ""}${x.toFixed(digits)}%`);
+
+// ── One week against SPY, by kind of sector (the sector map's first tile) ──
+
+export const CYCLICAL_SECTORS = ["tech", "comm", "disc", "fin", "ind", "mat"], DEFENSIVE_SECTORS = ["stap", "hlth", "util", "reit"];
+/**
+ * The two averages and nothing more. The tile used to name Risk-On, Risk-Off, Rotation or Defensive Tilt from hand-set
+ * lines on this one week: on made-up markets with nothing in them it named one about half the time.
+ */
+export function weekAgainstSpy(sectors: ReadonlyArray<{ id: string; rs1w: number | null }>): { read: string; basis: string } {
+  const of = (ids: string[]) => sectors.flatMap((s) => (ids.includes(s.id) && s.rs1w != null && Number.isFinite(s.rs1w) ? [s.rs1w] : []));
+  const mean = (xs: number[]) => (xs.length ? pctOrNotRead(xs.reduce((a, b) => a + b, 0) / xs.length, 1) : "not read");
+  const c = of(CYCLICAL_SECTORS), d = of(DEFENSIVE_SECTORS);
+  return {
+    read: `This week against SPY: cyclical sectors ${mean(c)}, defensive ${mean(d)}`,
+    basis: `Averages over 5 sessions of ${c.length} of ${CYCLICAL_SECTORS.length} cyclical and ${d.length} of ${DEFENSIVE_SECTORS.length} defensive sector funds.`,
+  };
+}
+
+// ── One day's cross-asset pattern (server/crossAsset.ts) in plain words: what the closes did, never a regime ──
+
+export const DAY_PATTERN_WORDS: Record<string, string> = {
+  "clean risk-on": "Stocks and credit up together", "suspicious rally": "Stocks up without credit", "risk-off": "Stocks and credit down, bonds up",
+  "stagflation-flavor": "Stocks and bonds both down", "mixed regime": "No pattern fits",
+};
