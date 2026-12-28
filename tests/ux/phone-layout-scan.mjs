@@ -6035,6 +6035,9 @@ async function w5Open(vp, url, setup = null) {
 // in run 50758243767; the 0DTE path card 1,231 / 435 / 381 and 1,231 / 473 / 400 px).
 const W5_VIEW_MAX = { 390: 1660, 1024: 560, 1920: 1100 };
 const W5_PATH_MAX = { 390: 1360, 1024: 525, 1920: 440 };
+// The weekly record card (R-X4), new on this branch: its height with the gap above it, as CI measured it (run job
+// 161604786184), half a pixel either way. A base that has the card too takes nothing out.
+const W5_WEEKLY = { 390: 221.5, 1024: 183.85, 1920: 207.85 };
 function w5Compare(h, bs, width = 1024) {
   const diffs = [];
   let max = 0;
@@ -6089,6 +6092,8 @@ function w5Compare(h, bs, width = 1024) {
   else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
   if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0 && dPath <= (W5_PATH_MAX[width] ?? 1300)]);
+  const dWeekly = h.weekly && h.score && !bs.weekly ? h.weekly.top + h.weekly.height - (h.score.top + h.score.height) : 0;
+  if (dWeekly !== 0) parts.push(["weekly record card", dWeekly, Math.abs(dWeekly - W5_WEEKLY[width]) <= 0.5]);
   const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
   const planLines = (h.plan?.holdPlace ? 1 : 0) + (h.plan?.setWord ? 1 : 0);
   if (dPlan !== 0 && planLines) parts.push([`Game plan ${[h.plan.holdPlace ? "hold line note" : "", h.plan.setWord ? "level set on its read line" : ""].filter(Boolean).join(" and ")}`, dPlan, dPlan > 0 && dPlan <= 24 * planLines]);

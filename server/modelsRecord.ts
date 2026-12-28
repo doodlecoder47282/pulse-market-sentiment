@@ -45,6 +45,9 @@ const DDL = `
 interface PathDb { day: string; symbol: string; for_day: string; saved_ms: number; quoted_ms: number; spot: number; lower: number; base: number; upper: number; close: number | null; outcome: string | null; why: string | null }
 interface LevelDb { view: ModelsView; end_day: string; kind: string; price: number; own: number; side: "above" | "below" | "at"; day: string; saved_ms: number; spot: number; outcome: string | null; reached_day: string | null; maybe: number; why: string | null }
 
+/** Points a saved SPX price may sit outside the bars around its quote. */
+export const PRICE_SLACK = 1;
+
 export function createModelsRecord(db: RecordDb) {
   db.exec(DDL);
   const all = <T>(sql: string, ...p: any[]) => db.prepare(sql).all(...p) as T[];
@@ -128,11 +131,27 @@ export function createModelsRecord(db: RecordDb) {
   }
 
   const asTrial = (r: PathDb): Omit<TrialSession, "close"> => ({ day: r.day, savedMs: r.saved_ms, quotedMs: r.quoted_ms, spot: r.spot, option: { lower: r.lower, base: r.base, upper: r.upper } });
+  /**
+   * Whether a saved SPX price was the index's at the time it says: inside the range of the stored minute bars around the
+   * quote (the minute before to the minute after), a point either way. Null where no bar is stored: not checked. A price
+   * stamped earlier than it was read would hold part of the day's move, which no test of a model can see.
+   */
+  function priceChecks(r: PathDb): boolean | null {
+    const from = Math.floor(r.quoted_ms / 60_000) * 60_000 - 60_000;
+    let b: Array<{ h: number; l: number }> = [];
+    try { b = all("SELECT h, l FROM index_minute_bars WHERE symbol = '$SPX' AND t >= ? AND t <= ?", from, from + 120_000); } catch { /* no table yet */ }
+    return b.length ? r.spot >= Math.min(...b.map((x) => x.l)) - PRICE_SLACK && r.spot <= Math.max(...b.map((x) => x.h)) + PRICE_SLACK : null;
+  }
+
   /** The SPX mornings with their own session's settled close: what a forecast is judged on (server/forecastTrial.ts). */
-  function trial(nowMs: number): { record: TrialSession[]; today: Omit<TrialSession, "close"> | null } {
-    const own = paths().filter((r) => r.symbol === "SPX" && r.for_day === r.day);
-    const now = own.find((r) => r.day === etDate(nowMs));
-    return { record: own.filter((r) => r.close != null && (r.outcome === "inside" || r.outcome === "outside")).map((r) => ({ ...asTrial(r), close: r.close as number })), today: now ? asTrial(now) : null };
+  function trial(nowMs: number): { record: TrialSession[]; today: Omit<TrialSession, "close"> | null; unchecked: number; mismatched: number } {
+    const own = all<PathDb>("SELECT * FROM models_path_record WHERE symbol = 'SPX' AND for_day = day ORDER BY day");
+    const now = own.find((r) => r.day === etDate(nowMs) && priceChecks(r) !== false);
+    const graded = own.filter((r) => r.close != null && (r.outcome === "inside" || r.outcome === "outside")).map((r) => ({ r, fits: priceChecks(r) }));
+    return {
+      record: graded.filter((x) => x.fits !== false).map(({ r }) => ({ ...asTrial(r), close: r.close as number })), today: now ? asTrial(now) : null,
+      unchecked: graded.filter((x) => x.fits == null).length, mismatched: graded.filter((x) => x.fits === false).length,
+    };
   }
 
   return { savePaths, saveLevels, due, grade, rows, trial };

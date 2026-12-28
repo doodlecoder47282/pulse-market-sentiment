@@ -22,7 +22,8 @@
 //      and divided by the version number. Asking again every day, or with version after version, passes a useless model
 //      sooner or later.
 // What it cannot catch: a leak in the saved record itself (a price stamped earlier than it was read) that is too small
-// for check 3. The record's own times are checked where they are saved, and usableSessions drops a row they contradict.
+// for check 3. The record's times are checked in usableSessions, and its price against the minute bars around its quote
+// time in server/modelsRecord.ts trial().
 import { sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { studentTCdf } from "./edgeStatsMath";
 import { dieboldMariano } from "./stats";
@@ -92,33 +93,53 @@ const copy = (rows: readonly TrialSession[]): TrialSession[] => rows.map((s) => 
 const fitRows = (m: ForecastModel, rec: readonly TrialSession[], upTo: number): FitRow[] =>
   rec.slice(0, upTo).map((s, i) => ({ day: s.day, inputs: { ...m.inputs(rec, i) }, spot: s.spot, option: { ...s.option }, close: s.close }));
 
-/** The record as it could be on the morning of session `i`: its close and everything later replaced by other plausible prices. */
-export function withOtherFuture(rows: readonly TrialSession[], i: number): TrialSession[] {
+/**
+ * The record as it could be on the morning of session `i`: its close and everything later replaced by other plausible
+ * prices. Each later session's price, middle and width move by amounts of their own, so no ratio between them survives:
+ * scaling a session by one figure left "the next morning's middle over its price" as it was. `kind`: two different futures.
+ */
+export function withOtherFuture(rows: readonly TrialSession[], i: number, kind: 0 | 1 = 0): TrialSession[] {
   return copy(rows).map((s, k) => {
     if (k < i) return s;
-    const f = 1 + (k % 2 ? -1 : 1) * (0.011 + 0.003 * (k % 5));
-    const g = k > i ? 1 + (k % 3 ? 0.017 : -0.013) : 1;
-    return { ...s, spot: s.spot * g, option: { lower: s.option.lower * g, base: s.option.base * g, upper: s.option.upper * g }, close: s.close * f * g };
+    const j = k + 7 * kind, close = 1 + (j % 2 ? -1 : 1) * (0.011 + 0.003 * (j % 5));
+    if (k === i) return { ...s, close: s.close * close };
+    const price = 1 + (j % 3 ? 0.017 : -0.013), mid = 1 + (j % 2 ? 0.0011 : -0.0013) * (1 + (j % 3)), width = 1 + (j % 4 < 2 ? 0.35 : -0.25) * (1 - 0.1 * (j % 3));
+    const base = s.option.base * price * mid;
+    return {
+      ...s, spot: s.spot * price, close: s.close * price * close, savedMs: s.savedMs + (kind ? 60_000 : -60_000) * (1 + (j % 3)), quotedMs: s.quotedMs + (kind ? 60_000 : -60_000) * (1 + (j % 3)),
+      option: { lower: base - (s.option.base - s.option.lower) * price * width, base, upper: base + (s.option.upper - s.option.base) * price * width * (j % 2 ? 1.1 : 0.9) },
+    };
   });
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 export interface ProbeResult { passed: boolean; why: string | null; day: string | null }
-/** Check 2. Every session from the first is asked: a leak in a fitting session teaches the model what it cannot have. */
+/**
+ * Check 2. Every session from the first is asked: a leak in a fitting session teaches the model what it cannot have. The
+ * inputs and the lines are both compared, the lines after the model was handed the changed record: one that keeps the
+ * record aside and reads the close from it when it predicts has honest-looking inputs.
+ */
 export function futureProbe(m: ForecastModel, rows: readonly TrialSession[], trainN: number = TRAIN_SESSIONS): ProbeResult {
+  const bad = (why: string, day: string): ProbeResult => ({ passed: false, why, day });
   const p = m.fit(fitRows(m, copy(rows), trainN)), again = m.fit(fitRows(m, copy(rows), trainN));
   for (let i = 0; i < rows.length; i++) {
-    const s = rows[i];
-    const as = { spot: s.spot, option: { ...s.option } };
-    const inputs = m.inputs(copy(rows), i);
-    if (!same(inputs, m.inputs(copy(rows), i)) || !same(p({ inputs, ...as }), again({ inputs, ...as }))) return { passed: false, why: "the same morning gave two different answers", day: s.day };
-    if (!same(inputs, m.inputs(withOtherFuture(rows, i), i))) return { passed: false, why: "its inputs changed when only later prices were changed, so it sees the future", day: s.day };
+    const s = rows[i], as = () => ({ spot: s.spot, option: { ...s.option } });
+    const first = m.inputs(copy(rows), i), line = p({ inputs: first, ...as() });
+    const second = m.inputs(copy(rows), i);
+    if (!same(first, second) || !same(line, again({ inputs: second, ...as() }))) return bad("the same morning gave two different answers", s.day);
+    for (const kind of [0, 1] as const) {
+      const other = m.inputs(withOtherFuture(rows, i, kind), i);
+      if (!same(first, other)) return bad("its inputs changed when only later prices were changed, so it sees the future", s.day);
+      if (!same(line, p({ inputs: other, ...as() }))) return bad("its lines changed when only later prices were changed, so it sees the future", s.day);
+    }
   }
   // The fitting must not reach past its rows either: another future, the same fit.
-  const q = m.fit(fitRows(m, withOtherFuture(rows, trainN), trainN));
-  for (let i = trainN; i < rows.length; i++) {
-    const s = rows[i], x = { inputs: m.inputs(copy(rows), i), spot: s.spot, option: { ...s.option } };
-    if (!same(p(x), q(x))) return { passed: false, why: "what it learned changed when only later prices were changed, so it sees the future", day: s.day };
+  for (const kind of [0, 1] as const) {
+    const q = m.fit(fitRows(m, withOtherFuture(rows, trainN, kind), trainN));
+    for (let i = trainN; i < rows.length; i++) {
+      const s = rows[i], x = { inputs: m.inputs(copy(rows), i), spot: s.spot, option: { ...s.option } };
+      if (!same(p(x), q(x))) return bad("what it learned changed when only later prices were changed, so it sees the future", s.day);
+    }
   }
   return { passed: true, why: null, day: null };
 }

@@ -75,6 +75,25 @@ test("a cheating model that reads a later session, or learns from the whole reco
   assert.match(judge(scaled, made(120, 9, 0.55)).why[0], /sees the future/);
 });
 
+test("a cheating model that keeps the record aside and reads the close when it predicts is caught", () => {
+  for (const share of [0.4, 0.1]) {
+    let kept: readonly TrialSession[] = [];
+    const stash: ForecastModel = { name: "stash", version: 1, inputWords: [], inputs: (rec, i) => { kept = rec; return { i }; }, fit: () => ({ spot, inputs }) => around(spot + (kept[inputs.i].close - spot) * share, 0.004) };
+    const v = judge(stash, made(200, 21));
+    assert.equal(v.state, "refused");
+    assert.match(v.why[0], /its lines changed when only later prices were changed/);
+  }
+});
+
+test("a cheating model that reads a ratio inside the next morning is caught: the changed future keeps no ratio", () => {
+  const next = (f: (s: TrialSession) => number) => slopeModel("next", (rec, i) => ({ x: rec[i + 1] ? Math.round(f(rec[i + 1]) * 1e6) / 1e6 : 0 }));
+  for (const f of [(s: TrialSession) => s.option.base / s.spot - 1, (s: TrialSession) => (s.option.upper - s.option.lower) / s.spot, (s: TrialSession) => (s.option.upper - s.option.base) / (s.option.base - s.option.lower), (s: TrialSession) => s.close / s.spot - 1]) {
+    for (let k = 0; k < 5; k++) assert.match(judge(next(f), made(200, 30 + k)).why[0], /sees the future/);
+  }
+  const rec = made(12, 40);
+  for (const kind of [0, 1] as const) for (const s of withOtherFuture(rec, 3, kind)) assert.ok(s.option.lower < s.option.base && s.option.base < s.option.upper, "still a plausible morning");
+});
+
 test("a cheating model that carries the answers with it is caught as too good to be true", () => {
   const rec = made(120, 10), answers = new Map(rec.map((s) => [s.spot, s.close]));
   const oracle: ForecastModel = { name: "oracle", version: 1, inputWords: [], inputs: () => ({}), fit: () => ({ spot }) => around(answers.get(spot) ?? spot, 0.001) };

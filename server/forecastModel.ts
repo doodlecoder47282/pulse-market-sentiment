@@ -1,7 +1,7 @@
 // server/forecastModel.ts
 //
 // The slot a trained forecast would fill, and what the Models card says about it (R-M1). It is empty: no model is
-// trained, none is running, and nothing here starts one. A model is added by setting MODEL, in a pull request that
+// set here, and nothing here starts one (the ML lab, ml_service, is another service and is not described here). A model is added by setting MODEL, in a pull request that
 // states its running cost (AGENTS.md, "Forward model on the Models tab"); server/forecastTrial.ts then decides on the
 // recorded sessions whether its lines may be drawn. Until it passes, no line is drawn and the card says why.
 import { fullDate } from "../shared/fullDate";
@@ -10,9 +10,9 @@ import { SESSIONS_NEEDED, judge, linesToday, usableSessions, type ForecastModel,
 
 export const MODEL: ForecastModel | null = null;
 
-export function forecastView(record: readonly TrialSession[], today: Omit<TrialSession, "close"> | null, model: ForecastModel | null = MODEL): ForecastView {
+export function forecastView(record: readonly TrialSession[], today: Omit<TrialSession, "close"> | null, model: ForecastModel | null = MODEL, checked: { unchecked: number; mismatched: number } = { unchecked: 0, mismatched: 0 }): ForecastView {
   const recorded = usableSessions(record).length;
-  const base = { recorded, needed: SESSIONS_NEEDED, name: model ? `${model.name}, version ${model.version}` : null, inputs: model ? [...model.inputWords] : [], today: null, why: [] as string[], score: null as string | null };
+  const base = { recorded, needed: SESSIONS_NEEDED, ...checked, name: model ? `${model.name}, version ${model.version}` : null, inputs: model ? [...model.inputWords] : [], today: null, why: [] as string[], score: null as string | null };
   if (!model) return { ...base, state: "none" };
   const v = judge(model, record);
   if (v.state === "too few sessions") return { ...base, state: "waiting", why: v.why };

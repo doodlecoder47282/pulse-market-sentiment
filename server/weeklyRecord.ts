@@ -48,13 +48,14 @@ function gradeDue(nowMs: number): void {
   if (!symbols.length) return;
   lastGrade = nowMs;
   grading = (async () => {
-    const { getPriceHistory } = await import("./schwab");
+    const { getPriceHistory, schwabRequestContext } = await import("./schwab");
     const { settledEndDateMs } = await import("./dailyBarsSettled");
-    for (const s of symbols) {
+    // Behind the screens: grading waits for a slot, never ahead of what a page asked for.
+    await schwabRequestContext.run({ interactive: false, route: "weekly-record" }, async () => { for (const s of symbols) {
       const ph = await getPriceHistory(s, "month", 6, "daily", 1, false, { endDateMs: settledEndDateMs(nowMs) });
       if (!ph.candles?.length || ph.stale) continue;
       store().grade(s, ph.candles.map((c) => ({ date: dailyBarEtDate(c.datetime, etDate), high: c.high, low: c.low, close: c.close })), ph.asOfMs ?? nowMs);
-    }
+    } });
   })().catch((e: any) => console.warn(`[weeklyRecord] not graded: ${e?.message ?? e}`)).finally(() => { grading = null; });
 }
 
@@ -62,12 +63,12 @@ export async function getWeeklyRecord(nowMs: number = Date.now()): Promise<Weekl
   if (isDemo()) return { ...weeklyView([], { asOfMs: nowMs, off: OFF_IN_SAMPLE }), forecast: forecastView([], null) };
   await saveLevels(nowMs);
   try { gradeDue(nowMs); } catch { /* graded at a later read */ }
-  const { rows, unread } = readRecordRows(sqlite as any, nowMs);
+  const { rows, unread } = await readRecordRows(sqlite as any, nowMs);
   let forecast: ForecastView | null = null;
   try {
-    rows.push(...store().rows());
+    for (const r of store().rows()) rows.push(r);
     const t = store().trial(nowMs);
-    forecast = forecastView(t.record, t.today);
+    forecast = forecastView(t.record, t.today, undefined, { unchecked: t.unchecked, mismatched: t.mismatched });
   } catch (e: any) { unread.push({ source: "Models paths and levels", why: String(e?.message ?? e).slice(0, 80) }); }
   return { ...weeklyView(rows, { asOfMs: nowMs, unread }), forecast };
 }

@@ -8,7 +8,7 @@
 // Each source is its own try: one that cannot be read is named with the reason and leaves the others. The database is
 // passed in, so the tests run it on an in-memory one.
 import { fullDate } from "../shared/fullDate";
-import { etDate, sessionCloseMinutes, REGULAR_OPEN_MIN } from "../shared/exchangeCalendar";
+import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { AREA_RECORD_RULES } from "../shared/areaRecord";
 import { ENGINE_RULES_VERSION } from "../shared/engineTypes";
 import { CLOSE_MAGNET_NAME, INTO_CLOSE_NEAR_FRACTION, INTO_CLOSE_RULES, intoCloseRecord } from "../shared/intoClose";
@@ -26,7 +26,7 @@ const num = (x: unknown): number | null => (typeof x === "number" && Number.isFi
 const json = (s: unknown): any => { try { return typeof s === "string" ? JSON.parse(s) : null; } catch { return null; } };
 const bare = (s: string) => s.replace(/^\$/, "");
 
-interface Source { source: string; read: (db: RecordDb, nowMs: number) => RecordRow[] }
+interface Source { source: string; read: (db: RecordDb, nowMs: number) => RecordRow[] | Promise<RecordRow[]> }
 
 const outlook: Source = {
   source: "Outlook windows and nearest levels",
@@ -73,23 +73,31 @@ const morningRange: Source = {
 };
 
 // The morning option levels: their record stores no grade, it grades from the stored minute bars at each read. A finished
-// session's bars do not change once they are all there, so its answer is kept, by the bars and map it came from.
-const optionMemo = new Map<string, OptionSessionTouches>();
+// session's answer is kept once it cannot change (every minute is stored, or it is past the time bars are still added), so
+// a read loads only the sessions with no kept answer, one at a time, and lets other requests in between.
+const optionMemo = new WeakMap<RecordDb, Map<string, { g: OptionSessionTouches; full: boolean }>>();
+const BARS_SETTLED_MS = 20 * 86_400_000;
+const pause = () => new Promise<void>((r) => { setImmediate(r); });
 const optionLevels: Source = {
   source: "Morning ceiling, floor and turning point",
-  read: (db, nowMs) => {
+  read: async (db, nowMs) => {
+    const memo = optionMemo.get(db) ?? optionMemo.set(db, new Map()).get(db)!;
     const days = (db.prepare("SELECT date_et, first_at, first_json FROM odte_map_days WHERE symbol = '$SPX' AND first_json IS NOT NULL ORDER BY date_et").all() as any[])
       // Only the measure the card uses now: its record never adds the earlier one's days in.
       .map(planOfRow).filter((p): p is NonNullable<ReturnType<typeof planOfRow>> => !!p && p.kind === "oi");
-    if (!days.length) return [];
-    const bars = sessionsOf((db.prepare("SELECT t, o, h, l, c FROM index_minute_bars WHERE symbol = '$SPX' AND t >= ? ORDER BY t").all(days[0].plan.takenAtMs - 86_400_000) as any[]).map((r) => ({ t: r.t, open: r.o, high: r.h, low: r.l, close: r.c })));
+    const load = db.prepare("SELECT t, o, h, l, c FROM index_minute_bars WHERE symbol = '$SPX' AND t >= ? AND t < ? ORDER BY t");
     const out: LevelRow[] = [];
     for (const d of days) {
-      const b = bars.get(d.dateEt) ?? [];
-      const key = `${d.dateEt}|${b.length}|${b[b.length - 1]?.t ?? 0}|${JSON.stringify(d.plan)}`;
-      let g = optionMemo.get(key);
-      if (!g) { g = optionSessionTouches(d.dateEt, b, d.plan, nowMs); if (g.skipped !== "session still in progress") optionMemo.set(key, g); }
-      const full = b.length >= (sessionCloseMinutes(d.dateEt) ?? 0) - REGULAR_OPEN_MIN;
+      const key = `${d.dateEt}|${JSON.stringify(d.plan)}`;
+      let kept = memo.get(key);
+      if (!kept) {
+        const open = sessionOpenMs(d.dateEt) ?? 0, close = sessionCloseMs(d.dateEt) ?? 0;
+        const b = sessionsOf((load.all(open, close) as any[]).map((r) => ({ t: r.t, open: r.o, high: r.h, low: r.l, close: r.c }))).get(d.dateEt) ?? [];
+        kept = { g: optionSessionTouches(d.dateEt, b, d.plan, nowMs), full: b.length >= (close - open) / 60_000 };
+        if (nowMs >= close && (kept.full || nowMs - close > BARS_SETTLED_MS)) memo.set(key, kept);
+        await pause();
+      }
+      const { g, full } = kept;
       for (const k of OPTION_LEVEL_KINDS) {
         const value = k.of(d.plan);
         if (value == null) continue;
@@ -181,10 +189,10 @@ const picker: Source = {
 
 export const SOURCES: readonly Source[] = [optionLevels, morningRange, intoClose, outlook, plays, areas, gamePlans, projections, engine, picker];
 
-export function readRecordRows(db: RecordDb, nowMs: number): { rows: RecordRow[]; unread: Array<{ source: string; why: string }> } {
+export async function readRecordRows(db: RecordDb, nowMs: number): Promise<{ rows: RecordRow[]; unread: Array<{ source: string; why: string }> }> {
   const rows: RecordRow[] = [], unread: Array<{ source: string; why: string }> = [];
   for (const s of SOURCES) {
-    try { rows.push(...s.read(db, nowMs)); }
+    try { for (const r of await s.read(db, nowMs)) rows.push(r); }
     catch (e: any) {
       const m = String(e?.message ?? e);
       unread.push({ source: s.source, why: /no such table/i.test(m) ? "its table has not been made yet" : m.slice(0, 80) });

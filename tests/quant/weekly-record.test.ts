@@ -142,9 +142,9 @@ function recordDb(): DatabaseSync {
 }
 const put = (db: DatabaseSync, table: string, row: Record<string, unknown>) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.keys(row).map(() => "?").join(", ")})`).run(...Object.values(row) as any[]);
 
-test("the reader maps every record's own grade, and calls nothing that writes", () => {
+test("the reader maps every record's own grade, and calls nothing that writes", async () => {
   const db = recordDb(), now = at("2026-12-28", 10), ms = at(D, 10);
-  assert.deepEqual(readRecordRows(db, now), { rows: [], unread: [] }, "empty tables: no rows, and none made up");
+  assert.deepEqual(await readRecordRows(db, now), { rows: [], unread: [] }, "empty tables: no rows, and none made up");
   put(db, "outlook_weeks", { week: D, day: D, saved_ms: ms, spot: 7000 });
   put(db, "outlook_week_windows", { week: D, from_day: D, to_day: "2026-12-18", expiry: "2026-12-18", lo: 6900, hi: 7100, graded_close: 7101 });
   put(db, "outlook_week_levels", { week: D, name: "ceiling", level_set: "x", value: 7050, side: "above", outcome: "not graded", why: "save-day-touch" });
@@ -170,7 +170,7 @@ test("the reader maps every record's own grade, and calls nothing that writes", 
   put(db, "stock_projection_log", { day: D, symbol: "SPY", horizon: 1, rules: 1, target_date: D, spot: 700, q10: 690, q25: 695, q75: 705, q90: 710, saved_ms: ms, graded_ms: 1, close: 70, in50: null });
   put(db, "engine_forecast_log", { anchor_date: D, symbol: "SPX", horizon: 1, rules: "2026.12.07-2", target_date: "2026-12-15", anchor_close: 7000, q10: 1, q25: 2, q75: 3, q90: 4, b10: 1, b90: 4, saved_ms: ms, graded_ms: 1, in80: 1 });
   put(db, "moc_plays", { day: D, saved_ms: ms, rules: 2, type: "x", direction: "long", entry: 7010, outcome: "not triggered" });
-  const { rows, unread } = readRecordRows(db, now);
+  const { rows, unread } = await readRecordRows(db, now);
   assert.deepEqual(unread, []);
   const of = (set: string) => rows.filter((r) => r.set === set).map((r) => r.outcome);
   assert.deepEqual(of("windows ahead"), ["outside"]);
@@ -187,18 +187,18 @@ test("the reader maps every record's own grade, and calls nothing that writes", 
   assert.deepEqual([of("ticker bands, middle half"), of("physics engine, middle 80%"), of("picker triggers")], [["not graded"], ["inside"], ["not reached"]]);
   // One source that cannot be read is named and leaves the rest.
   db.exec("DROP TABLE play_plans");
-  const cut = readRecordRows(db, now);
+  const cut = await readRecordRows(db, now);
   assert.deepEqual(cut.unread, [{ source: "Play cards", why: "its table has not been made yet" }]);
   assert.equal(cut.rows.length, rows.length - 2);
   assert.doesNotMatch(read("server/weeklyRecordRows.ts"), /\b(INSERT|UPDATE|DELETE|CREATE)\b/);
   assert.equal(SOURCES.length, 10);
 });
 
-test("a level missing from a session with minutes missing may have been reached: it widens the count, it is not a miss", () => {
+test("a level missing from a session with minutes missing may have been reached: it widens the count, it is not a miss", async () => {
   const db = recordDb(), map = JSON.stringify({ spot: 7000, weighting: { kind: "oi" }, landmarks: { wallAbove: 7100, magnetBelow: null, flip: null, pin: null } });
   put(db, "odte_map_days", { date_et: D, symbol: "$SPX", first_at: at(D, 10), first_json: map });
   for (let i = 0; i < 390; i++) if (i !== 200) put(db, "index_minute_bars", { symbol: "$SPX", t: at(D, 9, 30) + i * 60_000, o: 7000, h: 7001, l: 6999, c: 7000 });
-  const l = countRows(readRecordRows(db, at("2026-12-28", 10)).rows).levels;
+  const l = countRows((await readRecordRows(db, at("2026-12-28", 10))).rows).levels;
   assert.deepEqual([l.low, l.high, l.n], [0, 1, 1]);
 });
 
@@ -206,14 +206,53 @@ test("the forecast slot is empty: no model, no line, and the reason", () => {
   assert.equal(MODEL, null);
   const v = forecastView([], null);
   assert.deepEqual([v.state, v.today, v.recorded, v.needed], ["none", null, 0, 60]);
-  assert.equal(forecastFace(v), "Forecast: no model is running. 0 of 60 sessions recorded.");
-  assert.match(forecastDetails(v)[0], /no model is running and none has been trained. It needs about 60 recorded sessions/);
+  assert.equal(forecastFace(v), "Forecast: no model is running here. 0 of 60 sessions recorded.");
+  assert.match(forecastDetails(v)[0], /no model is set up for this card's forecast .* The ML lab is a separate service, and nothing here describes it\. A model needs about 60 recorded sessions/);
+});
+
+test("the face adds no results across sources: one ceiling saved four ways is four saved, not four reached", () => {
+  const four = ["morning levels", "Today levels", "Week levels", "Week game plan"].map((set) => level("2026-12-14", "reached", { set, reachedDay: "2026-12-14" }));
+  const v = weeklyView([...four, level("2026-12-14", null), level("2026-12-14", "not graded")], { asOfMs: 0 }), f = weeklyFace(v);
+  assert.deepEqual(f.tiles, [{ label: "Levels saved", value: "6", sub: "4 graded, 1 waiting, 1 left out" }, { label: "Ranges saved", value: "0", sub: "0 graded, 0 waiting" }]);
+  assert.doesNotMatch(weeklyFaceText(f), /reached|inside|\bof \d/);
+  assert.equal(v.sets.filter((s) => /1 of 1 reached/.test(s.line)).length, 4, "each result is under its own source");
+});
+
+test("a saved price that the minute bars around its quote do not hold is left out; with no bar it is said to be unchecked", () => {
+  const db = recordDb(), s = createModelsRecord(db), days = ["2026-12-14", "2026-12-15", "2026-12-16"];
+  for (const d of days) {
+    const now = at(d, 10);
+    s.savePaths({ paths: [path({ priceAsOfMs: now - 30_000, marks: [{ day: 1, date: d, lower: 6980, base: 7000, upper: 7020 }] }, now)] }, now);
+    if (d !== days[2]) for (let k = -3; k < 3; k++) put(db, "index_minute_bars", { symbol: "$SPX", t: now + k * 60_000, o: 7000, h: d === days[1] ? 6998 : 7000.5, l: 6995, c: 6997 });
+    s.grade("$SPX", days.map((x) => bar(x, 6950, 7050, 7001)), sessionCloseMs(d)! + 21 * 60_000);
+  }
+  const t = s.trial(at("2026-12-17", 10));
+  assert.deepEqual([t.record.map((x) => x.day), t.unchecked, t.mismatched], [[days[0], days[2]], 1, 1]);
+  assert.match(forecastDetails(forecastView(t.record, null, null, t))[0], /not checked on 1: no minute bar.* 1 left out: the saved price was outside/);
+});
+
+test("the morning levels: a finished session is loaded once, and a read never holds the server for long", async () => {
+  const db = recordDb(), map = JSON.stringify({ spot: 7000, weighting: { kind: "oi" }, landmarks: { wallAbove: 7100, magnetBelow: null, flip: null, pin: null } });
+  db.exec("BEGIN");
+  for (const d of ["2026-12-14", "2026-12-15"]) {
+    put(db, "odte_map_days", { date_et: d, symbol: "$SPX", first_at: at(d, 10), first_json: map });
+    for (let i = 0; i < (d === D ? 390 : 200); i++) put(db, "index_minute_bars", { symbol: "$SPX", t: at(d, 9, 30) + i * 60_000, o: 7000, h: 7001, l: 6999, c: 7000 });
+  }
+  db.exec("COMMIT");
+  let loads = 0;
+  const seen = { exec: (q: string) => db.exec(q), prepare: (q: string) => { const st = db.prepare(q); return q.includes("FROM index_minute_bars") ? { all: (...p: any[]) => { loads++; return st.all(...p); }, get: st.get.bind(st), run: st.run.bind(st) } : st; } } as any;
+  const a = await readRecordRows(seen, at("2026-12-17", 10));
+  assert.equal(loads, 2);
+  const b = await readRecordRows(seen, at("2026-12-17", 10));
+  assert.equal(loads, 3, "only the session that is still missing minutes is read again");
+  assert.deepEqual(a.rows, b.rows);
+  assert.match(read("server/weeklyRecord.ts"), /schwabRequestContext\.run\(\{ interactive: false, route: "weekly-record" \}/);
 });
 
 test("the card: at most 40 words in every state, no banned word, full dates, no line drawn unless a model passed", () => {
   const big = Array.from({ length: 1900 }, (_, i): RecordRow => (i % 2 ? level("2026-12-14", i % 3 ? "reached" : i % 5 ? "not graded" : null, { maybe: i % 7 === 0 }) : range("2026-12-14", i % 4 ? "inside" : null)));
   const views = [null, weeklyView([], { asOfMs: 0 }), weeklyView([], { asOfMs: 0, unread: [{ source: "a", why: "b" }, { source: "c", why: "d" }] }), weeklyView([], { asOfMs: 0, off: "the sample edition saves nothing" }), weeklyView(big, { asOfMs: 0 }), weeklyView([level("2026-12-14", null)], { asOfMs: 0 })];
-  const f = (state: ForecastView["state"], today = false): ForecastView => ({ state, recorded: 61, needed: 60, name: "x, version 1", inputs: ["the gap"], today: today ? { lower: 6900, base: 7000, upper: 7100, spot: 7001, day: D, savedMs: at(D, 10) } : null, why: ["Refused: it did not beat no change by more than luck."], score: null });
+  const f = (state: ForecastView["state"], today = false): ForecastView => ({ state, recorded: 61, needed: 60, unchecked: 3, mismatched: 1, name: "x, version 1", inputs: ["the gap"], today: today ? { lower: 6900, base: 7000, upper: 7100, spot: 7001, day: D, savedMs: at(D, 10) } : null, why: ["Refused: it did not beat no change by more than luck."], score: null });
   const forecasts = [null, f("none"), f("waiting"), f("refused"), f("passed"), f("passed", true)];
   for (const v of views) for (const failed of [false, true]) for (const x of forecasts) {
     const face = `Weekly record. ${weeklyFaceText(weeklyFace(v, failed))} ${forecastFace(x)} ${x?.today ? "Upper Base Lower" : ""} Details`;
@@ -224,6 +263,19 @@ test("the card: at most 40 words in every state, no banned word, full dates, no 
   const card = read("client/src/components/models/WeeklyRecordCard.tsx");
   assert.match(card, /f\?\.state === "passed" && f\.today && <ForecastLines/);
   assert.equal(card.split("<ForecastLines").length, 2, "drawn in one place");
+});
+
+test("the layout scan allows this card's own height and nothing wider", () => {
+  const scan = read("tests/ux/phone-layout-scan.mjs"), a = scan.indexOf("const W5_VIEW_MAX"), b = scan.indexOf("\nasync function w5Copy", a);
+  const compare = new Function("W5_ANCHORS", `${scan.slice(a, b)}\nreturn w5Compare;`)([["copy"], ["score"], ["weekly", "", false, "head-only"], ["after"]]);
+  const box = (top: number, height: number) => ({ top, left: 0, width: 300, height });
+  const base = { copy: box(0, 40), score: box(52, 100), after: box(164, 500) };
+  for (const [width, h] of [[390, 221.5], [1024, 183.85], [1920, 207.85]]) {
+    const head = (d: number) => ({ ...base, weekly: box(164, h - 12 + d), after: box(164 + h + d, 500) });
+    assert.deepEqual(compare(head(0), base, width).diffs, []);
+    for (const d of [-2, 2]) assert.ok(compare(head(d), base, width).diffs.length > 0, `${width} ${d}`);
+    assert.deepEqual(compare(head(5), head(5), width).diffs, [], "once the base has the card nothing is taken out");
+  }
 });
 
 test("what is not recorded is said, each with why; no timer, no copied grading, off in the sample edition", () => {

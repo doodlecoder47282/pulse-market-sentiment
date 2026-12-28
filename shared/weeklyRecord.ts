@@ -199,22 +199,20 @@ export function weeklyView(rows: readonly RecordRow[], o: { asOfMs: number; off?
 export const CARD_TITLE = "Weekly record";
 export interface FaceTile { label: string; value: string; sub: string }
 export interface WeeklyFace { week: string | null; tiles: FaceTile[]; note: string | null }
-/** The record's part of the card's face. Counts with their n only, whatever the gate says: percentages are in the Details, by source. */
+/**
+ * The record's part of the card's face: how many rows the newest week saved, how many are graded and how many wait. No
+ * result: the sources do not measure one thing (one ceiling is saved by four of them, and ranges are priced to hold
+ * different shares), so results are in the Details, each under its own source.
+ */
 export function weeklyFace(v: WeeklyView | null, failed = false): WeeklyFace {
   const say = (note: string): WeeklyFace => ({ week: null, tiles: [], note });
   if (!v) return say(failed ? "Not read: the request failed. It is asked again by itself." : "Reading the record…");
   if (v.state === "off") return say(`Nothing is recorded: ${v.reason}.`);
   if (!v.latest) return say(v.unread.length ? `No week is recorded yet; ${plural(v.unread.length, "source")} not read.` : "No week is recorded yet.");
   const { levels, ranges } = v.latest.counts;
-  const tile = (label: string, saved: number, n: number, value: string, waiting: number): FaceTile =>
-    ({ label, value: n ? value : saved ? "none graded" : "none saved", sub: `n=${n}${waiting ? `, ${waiting} waiting` : ""}` });
-  return {
-    week: `Week of ${fullDate(v.latest.week)}`, note: null,
-    tiles: [
-      tile("Levels reached", levels.saved, levels.n, `${between(levels.low, levels.high)} of ${levels.n}`, levels.waiting),
-      tile("Closes inside ranges", ranges.saved, ranges.n, `${ranges.inside} of ${ranges.n}`, ranges.waiting),
-    ],
-  };
+  const tile = (label: string, c: { saved: number; n: number; waiting: number; leftOut: number }): FaceTile =>
+    ({ label, value: c.saved.toLocaleString("en-US"), sub: `${c.n} graded, ${c.waiting} waiting${c.leftOut ? `, ${c.leftOut} left out` : ""}` });
+  return { week: `Week of ${fullDate(v.latest.week)}`, note: null, tiles: [tile("Levels saved", levels), tile("Ranges saved", ranges)] };
 }
 /** Every word of that part, for the word budget and Copy for AI. */
 export const weeklyFaceText = (f: WeeklyFace): string => [f.week, f.note, ...f.tiles.map((t) => `${t.label}: ${t.value} (${t.sub})`)].filter(Boolean).join(". ");
