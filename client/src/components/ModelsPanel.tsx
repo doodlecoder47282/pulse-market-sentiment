@@ -318,6 +318,8 @@ interface TrajectoryAnchor {
 }
 interface WeeklyTrajectory {
   spot: number;
+  /** When the SPY chain behind the walls, the turning point and max pain was read (epoch ms). */
+  levelsReadAtMs?: number | null;
   asOf: number;
   weeks: TrajectoryWeek[];
   endpoint: { bull: number; base: number; bear: number };
@@ -1821,9 +1823,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
       {visibleAnchors.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]" data-testid="weekly-trajectory-levels">
           {visibleAnchors.map((x) => (
-            <span key={x.kind} className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t border-dashed" style={{ borderColor: anchorColor(x.kind) }} aria-hidden="true" />{x.label} <span className="tabular-nums text-foreground">{fmtPrice(x.level)}</span></span>
+            <span key={x.kind} className="inline-flex items-center gap-1.5"><span aria-hidden="true" style={{ color: anchorColor(x.kind) }}>- -</span><span style={{ color: anchorColor(x.kind) }}>{x.label}</span> <span className="tabular-nums text-foreground">{fmtPrice(x.level)}</span></span>
           ))}
-          <LevelSetChip set="month45" from="SPY" takenAtMs={null} replyAtMs={traj.asOf < 1e12 ? traj.asOf * 1000 : traj.asOf} note={EXPIRY_PAIN_NOTE} className="font-sans" testId="weekly-trajectory-set-chip" />
+          <LevelSetChip set="month45" from="SPY" takenAtMs={traj.levelsReadAtMs ?? null} replyAtMs={traj.asOf < 1e12 ? traj.asOf * 1000 : traj.asOf} note={EXPIRY_PAIN_NOTE} className="font-sans" testId="weekly-trajectory-set-chip" />
         </div>
       )}
 

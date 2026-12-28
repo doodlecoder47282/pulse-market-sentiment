@@ -901,6 +901,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             (traj as any).compositeTiltNote = "unavailable: no market-data composite (implied-vol / positioning); composite drift tilt skipped";
             if ((traj as any).inputs) (traj as any).inputs.composite = null;
           }
+          // When the SPY chain behind the four levels was read: the chip under the chart says this, not the build's time.
+          (traj as any).levelsReadAtMs = snap.gammaAsOf != null ? snap.gammaAsOf * 1000 : null;
           q.weeklyTrajectory = traj;
         }
       } catch (err: any) {

@@ -13,6 +13,7 @@ import {
 import { LEVEL_FACES } from "../../shared/levelFaces";
 import { heldWords, retiredPhrases, splitCode, writtenLevelNames } from "./helpers-level-names";
 import { HELD } from "./level-words-held";
+import { plainLevelName } from "../../shared/plainLevelName";
 import { briefingSetGroups, deskBoxSets, modelSetGroups } from "../../shared/modelLevelWords";
 import { faceText, gamePlanFace } from "../../shared/gamePlan";
 import { GAME_PLAN_FIXTURE_STATES, gamePlanFixture } from "../../shared/gamePlanFixture";
@@ -489,6 +490,9 @@ test("review of #391: the set and the time go with each level, on every card tha
     if (f.tiles.length && p.ceiling && p.floor && p.hold?.kind === "turning point") assert.deepEqual(f.sets!.map((g) => g.set).sort(), ["viewOwn", view === "weekly" ? "week" : "session"].sort(), `${view} ${state}`);
     assert.ok(wordCount(faceText(f)) <= CARD_WORD_BUDGET, `${view} ${state}: ${wordCount(faceText(f))} words: ${faceText(f)}`);
   }
+  // The level board's plain sentence is made of stored map labels ("pin", "wall above"): it is drawn in the table's names.
+  assert.match(read("client/src/components/DeskBoard.tsx"), /answer: plainLevelName\(boardAnswer\(/);
+  assert.equal(plainLevelName("SPX 7,456 is at 7,460 (pin 7,460 + wall above 7,460)."), "SPX 7,456 is at 7,460 (close magnet 7,460 + ceiling above 7,460).");
   // A read with no time of its own says the time shown is the desk's reply.
   assert.match(levelSetSheet("days30", T, "ok", null, null, null, { replied: true }).when, /this is the desk's reply time\.$/);
   assert.match(levelSetSheet("month45", T, "ok", null, null, "SPY", { note: "One more." }).counts, / One more\.$/);

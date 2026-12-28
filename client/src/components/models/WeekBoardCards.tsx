@@ -69,7 +69,7 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
       {face.notRead && <p className="text-[13px] text-amber-300" data-testid="week-face-not-read">{face.notRead}</p>}
       {face.spark && face.spark.length > 1 && <Spark values={face.spark} />}
       {(face.rows.length > 0 || face.head) && (
-        <div className={`grid items-baseline gap-x-2 gap-y-1 ${small || n > 3 ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
+        <div className={`grid items-baseline ${n > 3 ? "gap-x-1" : "gap-x-2"} gap-y-1 ${small || n > 3 ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
           {face.head?.map((h, i) => <span key={`h${i}`} className={`min-w-0 text-[11px] ${n > 3 ? "" : "uppercase tracking-wide"} text-muted-foreground ${i === 0 ? "" : "text-right"}`}>{h}</span>)}
           {face.rows.map((r, ri) => r.map((c, ci) => cell(c, ci, r.length, `${ri}:${ci}`)))}
         </div>
