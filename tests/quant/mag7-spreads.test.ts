@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sampleActiveFlow } from "../../server/activeFlowSample";
+import { wordCount } from "../../shared/aiContext";
 import { FLOW_BANNED } from "../../shared/flowRead";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { kindText, spreadSet, spreadsDetailLines, spreadsStateLine, structureLine, type StructuresView } from "../../shared/structures";
@@ -33,10 +34,10 @@ test("always labelled inferred, on the title, on every row and in the Details", 
 test("not read, none and failed are three different lines, and a name not read is never a name with none", () => {
   const none = view("AAPL", "none"), gone = view("NVDA", "not_read");
   assert.deepEqual([none.state, gone.state], ["none", "not_read"]);
-  assert.match(spreadsStateLine(spreadSet([none, gone], NOW))!, /^Inferred spreads: none in \d+ days; 1 name not read\.$/);
-  assert.match(spreadsStateLine(spreadSet([gone], NOW))!, /not read: no name's chain record was read/);
-  assert.match(spreadsStateLine(null, true)!, /the request failed/);
-  assert.match(spreadsStateLine(null)!, /^Reading/);
+  const lines = [spreadSet([none, gone], NOW), spreadSet([gone], NOW), spreadSet([none], NOW)].map((x) => spreadsStateLine(x)!);
+  assert.deepEqual([...lines, spreadsStateLine(null, true), spreadsStateLine(null)], ["Inferred spreads: partly read.", "Inferred spreads: not read.", "Inferred spreads: none.", "Inferred spreads: not read.", "Inferred spreads: being read."]);
+  for (const l of lines) assert.ok(wordCount(l) <= 4);
+  assert.match(spreadsDetailLines(null, true)[0], /because the request failed/);
   assert.match(spreadsDetailLines(spreadSet([none, gone], NOW)).join("\n"), /Not read: NVDA \(database read failed\)/);
 });
 

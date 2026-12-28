@@ -71,7 +71,7 @@ test("a count shows only from the minimum, with n; under it: not enough cases, w
   assert.equal(followedText(12, 20), "higher in 12 of 20");
   assert.equal(followedText(12, 19), "not enough cases (n=19)");
   const f = stretchFace(readStretch(input()));
-  assert.equal(f[0].followed, "not enough cases (n=3)");
+  assert.equal(f[0].followed, "after washouts: not enough cases (n=3)", "the count is of washouts, not of days like today");
   assert.match(f[1].followed, /^higher in \d+ of \d+$/);
   assert.equal(f[1].word, CURVE_WORDS.normal);
   assert.match(f[2].followed, /^higher in \d+ of \d+$|^not enough cases \(n=\d+\)$/);

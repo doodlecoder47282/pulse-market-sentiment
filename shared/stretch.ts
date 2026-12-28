@@ -122,7 +122,7 @@ const tileOf = (id: "curve" | "expiry", label: string, p: StretchPart, hot: bool
 export function stretchFace(r: StretchRead): StretchTile[] {
   const w = r.washout, wr = w?.record;
   return [
-    { id: "washout", label: "Washout", word: w ? WASHOUT_WORDS[w.state] : "Not read", followed: wr ? followedText(wr.up20, wr.n) : "reason in Details", hot: w?.state === "washed_out" || w?.state === "partly", read: !!w && w.state !== "not_read" },
+    { id: "washout", label: "Washout", word: w ? WASHOUT_WORDS[w.state] : "Not read", followed: wr ? `after washouts: ${followedText(wr.up20, wr.n)}` : "reason in Details", hot: w?.state === "washed_out" || w?.state === "partly", read: !!w && w.state !== "not_read" },
     tileOf("curve", "VIX curve", r.curve, r.curve.word === CURVE_WORDS.inverted),
     tileOf("expiry", "Expiry week", r.expiry, false),
   ];

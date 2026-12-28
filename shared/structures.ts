@@ -555,7 +555,7 @@ export function structureDetailLines(v: StructuresView): string[] {
 
 export const SPREADS_TITLE = "Inferred spreads";
 export const SPREADS_FACE_ROWS = 3;
-export const SPREADS_LISTED = 24;
+export const SPREADS_LISTED = 12;
 export interface SpreadSet {
   state: "ok" | "none" | "not_read";
   /** Every name's structures that qualify for a face, largest dollars first; one with no net price last. */
@@ -569,16 +569,16 @@ export function spreadSet(views: readonly StructuresView[], nowMs: number): Spre
   const names = views.map((v) => ({ symbol: v.symbol, state: v.state, reason: v.reason, found: v.rows.filter((r) => r.face).length }));
   return { state: rows.length ? "ok" : names.every((n) => n.state === "not_read") ? "not_read" : "none", rows, names, windowDays: views[0]?.windowDays ?? 0, readAtMs: nowMs, ...(views.some((v) => v.sample) ? { sample: true } : {}) };
 }
-/** The line in place of rows, or null when there are some. */
+/** The line in place of rows, or null when there are some. Four words at most: the card is near its budget, and the reasons are in Details. */
 export function spreadsStateLine(s: SpreadSet | null, failed = false): string | null {
-  if (!s) return failed ? `${SPREADS_TITLE} not read: the request failed.` : `Reading the ${SPREADS_TITLE.toLowerCase()}.`;
+  if (!s) return `${SPREADS_TITLE}: ${failed ? "not read" : "being read"}.`;
   if (s.state === "ok") return null;
-  const out = s.names.filter((n) => n.state === "not_read").length;
-  return s.state === "not_read" ? `${SPREADS_TITLE} not read: no name's chain record was read.` : `${SPREADS_TITLE}: none in ${s.windowDays} days${out ? `; ${out} ${out === 1 ? "name" : "names"} not read` : ""}.`;
+  // None found while a name was not read is not "none".
+  return `${SPREADS_TITLE}: ${s.state === "not_read" ? "not read" : s.names.some((n) => n.state === "not_read") ? "partly read" : "none"}.`;
 }
 /** The Details lines: what was read by name, every spread listed, and what the data cannot say. */
 export function spreadsDetailLines(s: SpreadSet | null, failed = false): string[] {
-  if (!s) return [spreadsStateLine(null, failed)!];
+  if (!s) return [failed ? `${SPREADS_TITLE}: not read, because the request failed.` : spreadsStateLine(null)!];
   const miss = s.names.filter((n) => n.state === "not_read");
   return [
     `${SPREADS_TITLE}, last ${s.windowDays} days, from the chain reads already stored: ${s.names.filter((n) => n.state !== "not_read").map((n) => `${n.symbol} ${n.found}`).join(", ") || "no name read"}.`,

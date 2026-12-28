@@ -32,9 +32,12 @@ export function StretchCard() {
             </li>
           ))}
         </ul>
-      ) : <p className="text-[13px] text-muted-foreground" data-testid="outlook-stretch-wait">{wait}</p>}
-      {tiles.length > 0 && <p className="mt-2 text-[12px] text-muted-foreground">{STRETCH_NOTE}</p>}
-      <CardDetails id="outlook-stretch" lines={r ? stretchDetails(r) : []} className="mt-2" ai={{
+      ) : q.isError ? <p className="text-[13px] text-muted-foreground" data-testid="outlook-stretch-wait">{wait}</p> : (
+        // The tiles' own room while the read is on its way, so nothing below moves when it arrives.
+        <div className="grid gap-2 sm:grid-cols-3" aria-hidden="true" data-testid="outlook-stretch-wait">{[0, 1, 2].map((n) => <div key={n} className="h-[85px] animate-pulse rounded-xl bg-muted/20" />)}</div>
+      )}
+      <p className="mt-2 text-[12px] text-muted-foreground">{r ? STRETCH_NOTE : q.isError ? "" : wait}</p>
+      <CardDetails id="outlook-stretch" lines={r ? stretchDetails(r) : [`${wait} It reads the sector funds, SPY, the VIX and the three-month VIX.`]} className="mt-2" ai={{
         title: STRETCH_TITLE, order: 25, read: r ? stretchFaceText(tiles) : wait,
         readAt: r ? readAtText(r.asOfMs) : null, states: [q.isError ? "unavailable" : null, "a count of past cases, not a forecast"].filter((x): x is string => !!x),
       }} />

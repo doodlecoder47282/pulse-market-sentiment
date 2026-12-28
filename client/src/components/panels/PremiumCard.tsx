@@ -264,7 +264,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab, set = "market
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="text-[13px] text-muted-foreground" data-testid={`${id}-few-steps`}>Too few steps to draw yet.</p>
+            <p className="text-[13px] text-muted-foreground" data-testid={`${id}-few-steps`}>Too few steps yet.</p>
           )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground" aria-hidden="true">
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: CALL }} />net call</span>
