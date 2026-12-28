@@ -105,7 +105,7 @@ test("a list without a record is not put in front of the reader as a signal", ()
   assert.match(w, /lines=\{\[LOOK_EARLIER_COUNT, REPEAT_LIMIT,/);
   assert.ok(w.indexOf("<PerformanceCard />") < w.indexOf("<WorthALook rows={lookRows}"), "the record of past alerts comes first");
   assert.match(read("shared/worthALook.ts"), /Not a signal\./);
-  assert.equal(LOOK_RECORD, "This list has no counted record yet. The results above are for its large contracts only.");
+  assert.equal(LOOK_RECORD, "This list has no counted record yet. The Whale results above cover its large contracts only.");
   assert.doesNotMatch(LOOK_RECORD, /\d/, "no count of another list on this one");
   assert.match(LOOK_EARLIER_COUNT, /Nov 24, 2026, was of the day's largest contracts alone.*\(n=5\) and 1 finished ahead after costs/);
   const n = read("client/src/components/NewsPanel.tsx");

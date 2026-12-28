@@ -9,6 +9,7 @@ import * as moc from "../../shared/mocBrief";
 import { moveReadAt, timeLeftGate, triggerGate } from "../../shared/mocPlay";
 import { strikeSpacingFor } from "../../server/schwabDataPolicy";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../server/eodEnhancer";
+import { cardLevelName, chainAbove, chainBelow, playbookCopy } from "../../server/levelPlaybook";
 import { cryptoRecordLines, cryptoTrackingChip } from "../../shared/cryptoRecordWords";
 import { GREEK_PLAIN, HEDGING_MAP_WORDS, MAP_VIEWS, mapTapWords } from "../../shared/greekPlain";
 import { buildAlphaMarket, shortStep, WEEK_RECORD } from "../../shared/alphaMarket";
@@ -51,6 +52,24 @@ test("X5: the end-of-day brief names its levels as the boxes do", () => {
   assert.match(read("client/src/components/TradeDesk.tsx"), /names: \{ up: boxSets\.up, down: boxSets\.down \}/);
 });
 
+test("X5: the Discord card, built whole, prints the site's names and no code words", async () => {
+  const src = read("server/discordBatcaveCard.ts"), a = src.indexOf("function fmt0("), end = src.indexOf("\n}\n", src.indexOf("export async function postBatcaveDailyCard")) + 3;
+  const js = stripTypeScriptTypes(src.slice(a, end), { mode: "transform" }).replace(/^export /gm, "");
+  const lv = (kind: string, price: number) => ({ kind, price, side: price > 7200 ? "resistance" : "support", status: "held", name: kind });
+  const levels = [lv("callWall", 7230), lv("putWall", 7160), lv("zeroGamma", 7185), lv("upsidePivot", 7240), lv("downsidePivot", 7150), lv("dominantMag", 7210), lv("strongMag", 7205), lv("upperVomma", 7260), lv("lowerVomma", 7130), lv("negGammaEntry", 7220), lv("zommaBridge", 7190), lv("t1Up", 7245), lv("t1Down", 7155), lv("mopexMaxPain", 7195), lv("charmTarget", 7215), lv("extremeVac", 7170)];
+  const audit = { charmZeros: [7208, 7188], scenarioTargets: { bull: 7240, base: 7200, bear: 7160, oneDayEM: 40 } };
+  const post = async (use: typeof levels, levelSource: unknown) => {
+    const daily = { spot: 7200, audit, levels: use, levelSource, rangeBox: { low: 7160, high: 7230, status: "contained", anchorHigh: { kind: "callWall" }, anchorLow: { kind: "putWall" } } };
+    const scope: Record<string, unknown> = { cardLevelName, chainAbove, chainBelow, playbookCopy, etTimeLabel: () => "10:00 AM ET", dexSlopeSignFromAudit: () => "positive", viewOdds: () => ({ probs: null, why: "not in this test" }), computeRealtimeTargets: async () => { throw new Error("none"); }, getTodayEventContext: () => ({}), isInternalRoute: () => true, internalJson: async (p: string) => (p.includes("models") ? { horizons: { daily } } : {}), recordPrediction() {}, BASE: "" };
+    const r = await (new Function(...Object.keys(scope), `${js}\nreturn postBatcaveDailyCard;`)(...Object.values(scope)))({ dryRun: true });
+    return String(r.preview);
+  };
+  let all = "";
+  for (let i = 0; i < levels.length; i++) all += await post([...levels.slice(i), ...levels.slice(0, i)].filter((_, j) => j % 3 === 0 || j < 5), i % 2 ? { own: [], shared: ["ceiling", "floor"] } : { own: ["ceiling", "floor"] });
+  assert.match(all, /CEILING 7230/); assert.match(all, /CALL WALL 7230/); assert.match(all, /TURNING POINT 7185/); assert.match(all, /SECOND LEVEL ABOVE/);
+  assert.doesNotMatch(all, /\u03b3|vomma|zomma|charm|gamma flip|MAG\b|PIVOT  |undefined|\u2014, |is \u2014/i);
+});
+
 test("R-X3: the crypto record and tracking lines and the level record's method are behind Details", () => {
   const r = { graded: 12, minGradedForSample: 50, sampleReady: false, hit5m: 1, doubled: 2, rugged: 6, dead: 3 };
   assert.equal(cryptoTrackingChip(r), "Tracking only: 12 of 50 coins graded");
@@ -70,6 +89,8 @@ test("R5: the exposure map's buttons are plain, and each tap says what it is and
   assert.equal(new Set([...GREEK_PLAIN, ...MAP_VIEWS].map((x) => x.label)).size, 8);
   for (const x of [...GREEK_PLAIN.map((g) => mapTapWords("greek", g.key)!), ...MAP_VIEWS.map((v) => mapTapWords("view", v.key)!)]) { assert.ok(wordCount(`${x.title} ${x.text}`) <= 32, x.title); assert.doesNotMatch(x.text, HOUSE); }
   assert.equal(mapTapWords("greek", "nope"), null);
+  // The card's face at its fullest, as CI's worst state prints it, with these buttons: 40 words or fewer.
+  assert.ok(wordCount(`Thermal · dealer exposure map ${[...MAP_VIEWS, ...GREEK_PLAIN].map((x) => x.label).join(" ")} stale read 2:49 PM ET 12 nearest expiries model OI held from Dec 27, 2026 partial: 12 unpriced 12-expiry set · 2:49 PM ET, Dec 28, 2026 calming above 7550 swing below 7300 turning point 7464 Details`) <= 40);
   assert.doesNotMatch(HEDGING_MAP_WORDS.join(" "), HOUSE);
   const t = read("client/src/components/ThermalHeatmap.tsx");
   assert.match(t, /tapWords\("view", m\)/); assert.match(t, /tapWords\("greek", g\.key\)/); assert.match(t, /data-testid="thermal-tap-words"/);

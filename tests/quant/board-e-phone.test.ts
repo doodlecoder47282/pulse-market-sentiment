@@ -16,7 +16,7 @@ test("the folded line: at every width, the strips mounted and shown in place on 
   assert.doesNotMatch(f, /md:hidden|md:contents/);
   // The price from 768 to 1023 px, where the header has none: the tape's own SPY row, and nothing when it is not ok or stale.
   assert.match(f, /q\.symbol === "SPY" && \(!q\.dataState \|\| q\.dataState === "ok"\) && q\.stale !== true && q\.price != null/);
-  assert.match(f, /className="whitespace-nowrap font-mono tabular-nums sm:hidden md:inline lg:hidden" data-testid="shell-fold-price"/);
+  assert.match(f, /className="whitespace-nowrap tabular-nums max-sm:-order-2 max-sm:font-medium sm:hidden md:inline md:font-mono lg:hidden" data-testid="shell-fold-price"/);
   assert.match(f, /<div id="shell-strips" className=\{open \|\| failed \? "contents" : "hidden"\} data-testid="shell-strips">\s*\{children\}/, "mounted while folded; shown if the line fails");
   // The line has its own guard: a fault in it drops the line and shows the strips, never takes them down.
   assert.match(f, /<FoldGuard onFail=\{\(\) => setFailed\(true\)\}>\s*<FoldLine /);

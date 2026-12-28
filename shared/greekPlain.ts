@@ -8,8 +8,8 @@ export type GreekKey = "gex" | "vanna" | "charm" | "vomma" | "zomma";
 export interface GreekWords { key: GreekKey; /** On the button. */ label: string; /** The trade's word, one tap away. */ code: string; plain: string }
 export const GREEK_PLAIN: readonly GreekWords[] = [
   { key: "gex", label: "Price move", code: "GEX", plain: "dollars dealers would trade to stay hedged if the price moves 1%. Green leans against moves, red adds to them" },
-  { key: "vanna", label: "Volatility", code: "Vanna", plain: "how that hedge changes if implied volatility, the market's expected swing, rises one point" },
-  { key: "charm", label: "Time", code: "Charm", plain: "how that hedge changes as one day passes, with the price unchanged" },
+  { key: "vanna", label: "Volatility", code: "Vanna", plain: "how the dealers' hedge changes if implied volatility, the market's expected swing, rises one point" },
+  { key: "charm", label: "Time", code: "Charm", plain: "how the dealers' hedge changes as one day passes, with the price unchanged" },
   { key: "vomma", label: "Volatility pace", code: "Vomma", plain: "how much the options' own sensitivity to volatility changes if volatility rises one point" },
   { key: "zomma", label: "Price + volatility", code: "Zomma", plain: "how much the Price move reading changes if volatility rises one point" },
 ];

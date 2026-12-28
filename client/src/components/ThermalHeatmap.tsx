@@ -448,7 +448,8 @@ export default function ThermalHeatmap() {
           <Flame className="w-4 h-4 text-amber-400" />
           <h3 className="bc-rg-head text-foreground font-semibold text-sm tracking-wide">Thermal · dealer exposure map</h3>
         </div>
-        <div className="flex flex-wrap items-center gap-1" data-testid="thermal-greek-selector">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" data-testid="thermal-greek-selector">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="How the map is drawn">
           {MAP_VIEWS.map(({ key: m, label }) => (
             <button
               key={m}
@@ -463,7 +464,8 @@ export default function ThermalHeatmap() {
               {label}
             </button>
           ))}
-          <span className="mx-1 h-3 w-px bg-slate-700" />
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="What the map measures">
           {GREEK_PLAIN.map(g => (
             <button
               key={g.key}
@@ -476,6 +478,7 @@ export default function ThermalHeatmap() {
               {g.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
       {/* What the button just tapped means, with the trade's word for it; a second tap on the same button closes it (R5). */}
