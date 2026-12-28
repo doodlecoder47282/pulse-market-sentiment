@@ -16,13 +16,13 @@
 // Windows: 4W tactical / 13W quarterly / 52W yearly (all toggleable).
 // Stage: early (<=2w consistent) / mid (3-6w) / mature (8w+)
 
+import { SECTOR_FUNDS, readWashout, rsiSeries, type WashoutRead } from "../shared/washout";
+import { weekMoveOf, type WeekMove } from "../shared/marketState";
+import { prevTradingDay } from "../shared/exchangeCalendar";
 import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
 import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
-import { SECTOR_FUNDS, readWashout, rsiSeries, type WashoutRead } from "../shared/washout";
-import { weekMoveOf, type WeekMove } from "../shared/marketState";
-import { prevTradingDay } from "../shared/exchangeCalendar";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
 const REGIME_ALPHA = 0.05;

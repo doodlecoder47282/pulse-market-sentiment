@@ -154,6 +154,7 @@ export function washoutFace(r: WashoutRead): { word: string; measured: string; f
   const details = [
     `Rule: washed out needs ${WASHOUT.SECTORS_MIN} or more of the ${N} S&P sector funds at a ${WASHOUT.RSI_DAYS}-day RSI of ${WASHOUT.RSI_LOW} or lower and SPY ${Math.abs(WASHOUT.UNDER_50D)}% or more under its 50-day average. One of the two is "partly". The lines are hand-set.`,
     "RSI compares recent gains with recent losses on a scale of 0 to 100: 30 or lower means the falls have dominated, 70 or higher the gains.",
+    `The row of marks is the ${N} sectors: amber at RSI ${WASHOUT.RSI_LOW} or lower, blue at ${WASHOUT.RSI_HIGH} or higher, grey between, dashed when not read.`,
     r.through ? `Daily closes to ${fullDate(r.through)}${r.behind ? ", one session behind" : ""}. Today's price is not in it.` : null,
     r.low.length ? `At ${WASHOUT.RSI_LOW} or lower: ${names(r.low)}.` : null,
     r.high.length ? `At ${WASHOUT.RSI_HIGH} or higher: ${names(r.high)}.` : null,
