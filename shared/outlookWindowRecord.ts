@@ -170,6 +170,31 @@ export function gradeLevel(l: Pick<LevelSave, "value" | "side" | "set"> & { expi
   return { outcome: "not reached", reachedDay: null };
 }
 
+export interface LevelCount { low: number; high: number; n: number; leftOut: number }
+/**
+ * How many settled levels were reached, as two counts the truth must lie between: `low` is what the bars prove; `high`
+ * adds the levels only the save day's high or low got to, which may have been reached after the save. `n` is every
+ * level those bars could answer for. A level they cannot (at the price when saved, its set or expiry not known, expired
+ * before the save) is left out of `n` and counted apart; one still waiting for its bars is in neither.
+ */
+export function levelCount(levels: ReadonlyArray<{ grade: LevelGrade | null }>): LevelCount {
+  const c: LevelCount = { low: 0, high: 0, n: 0, leftOut: 0 };
+  const touches = [touchedOnSaveDay("above"), touchedOnSaveDay("below")];
+  for (const { grade } of levels) {
+    if (!grade) continue;
+    if (grade.outcome === "reached") { c.low++; c.high++; c.n++; }
+    else if (grade.outcome === "not reached") c.n++;
+    else if (grade.why && touches.includes(grade.why)) { c.high++; c.n++; }
+    else c.leftOut++;
+  }
+  return c;
+}
+/** "between 1 and 3 of 4 reached (n=4)"; one number when both counts agree. */
+export function levelCountText(c: LevelCount): string {
+  const main = !c.n ? "none settled yet (n=0)" : `${c.low === c.high ? c.low : `between ${c.low} and ${c.high}`} of ${c.n} reached (n=${c.n})`;
+  return `${main}${c.leftOut ? `; ${c.leftOut} left out (at the price when saved, or its set or expiry not known)` : ""}`;
+}
+
 /** How close the close came: inside the range and how far from the nearer edge, or outside and how far past it. */
 export function closeness(w: Pick<WindowSave, "lo" | "hi">, close: number): { inside: boolean; points: number } {
   const inside = close >= w.lo && close <= w.hi;
@@ -200,7 +225,7 @@ export const dayName = (iso: string) => `${DOW[dayOfWeek(iso)]}, ${fullDate(iso)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const RECORD_RULE =
-  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. Levels not graded are listed with the reason, and leaving them out can tilt the share, usually low, because many of those touches came after the save. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
+  "Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, or whose set or expiry is not known, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.";
 
 /** A saved level's name with its expiry as a full date: "max pain, Dec 14, 2026 expiry". */
 export const recordLevelName = (l: Pick<LevelSave, "name" | "expiry">): string => (l.expiry ? l.name.replace(/, [A-Z][a-z]{2} \d{1,2} expiry$/, `, ${fullDate(l.expiry)} expiry`) : l.name);
@@ -232,12 +257,10 @@ export function outlookRecordView(weeks: readonly WeekRecord[], off: string | nu
   if (!weeks.length) return { state: off ? "off" : "ok", reason: off, weeks: 0, header: off ? `${NO_WEEKS} (${off})` : NO_WEEKS, lines: [], rule: RECORD_RULE };
   const sorted = [...weeks].sort((a, b) => (a.save.week < b.save.week ? 1 : -1));
   const gradedW = sorted.flatMap((w) => w.windows.filter((r) => r.grade).map((r) => closeness(r, r.grade!.close)));
-  const gradedL = sorted.flatMap((w) => w.levels.filter((l) => l.grade && l.grade.outcome !== "not graded"));
-  const leftOut = sorted.reduce((n, w) => n + w.levels.filter((l) => l.grade?.outcome === "not graded").length, 0);
   const header = [
     `${plural(sorted.length, "week", "weeks")} saved (n=${sorted.length}).`,
     gradedW.length ? `Ranges: the close landed inside ${gradedW.filter((c) => c.inside).length} of ${gradedW.length} graded (n=${gradedW.length}).` : "Ranges: none graded yet (n=0).",
-    `${gradedL.length ? `Levels: ${gradedL.filter((l) => l.grade!.outcome === "reached").length} of ${gradedL.length} graded were reached (n=${gradedL.length})` : "Levels: none graded yet (n=0)"}${leftOut ? `; ${leftOut} not graded${gradedL.length ? ", and leaving those out can tilt the share" : ""}` : ""}.`,
+    `Levels: ${levelCountText(levelCount(sorted.flatMap((w) => w.levels)))}.`,
   ].join(" ");
   return { state: "ok", reason: null, weeks: sorted.length, header, lines: sorted.slice(0, WEEKS_LISTED).map(weekLine), rule: RECORD_RULE };
 }

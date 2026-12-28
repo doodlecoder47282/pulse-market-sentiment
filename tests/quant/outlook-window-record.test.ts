@@ -4,12 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ASIDE_UNTIL_MIN, LOOK_AFTER_BUSY_MS, LOOK_EVERY_MS, MAP_WAIT_UNTIL_MIN, NO_WEEKS, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, nextLookMs, saveDue, settledBars, standsAside, weekLine, weekOf, weekRowsFrom,
+  ASIDE_UNTIL_MIN, LOOK_AFTER_BUSY_MS, LOOK_EVERY_MS, MAP_WAIT_UNTIL_MIN, NO_WEEKS, levelCount, levelCountText, RECORD_RULE, boardReadyToSave, SAVE_FROM_MIN, WEEKS_LISTED, closeness, dayName, gradeLevel, gradeWindow, levelSessions, outlookRecordView, nextLookMs, saveDue, settledBars, standsAside, weekLine, weekOf, weekRowsFrom,
   type DayBar, type WeekRecord,
 } from "../../shared/outlookWindowRecord";
 const HIGH_TOUCH = "the save day's high got to it, and that may have been before the save";
 const LOW_TOUCH = "the save day's low got to it, and that may have been before the save";
 import { collarLevels, expirySummary } from "../../shared/outlook";
+import { wordCount } from "../../shared/aiContext";
 import { sessionCloseMs } from "../../shared/exchangeCalendar";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -126,13 +127,13 @@ test("the record shown: counts with their n, full dates with the weekday, never 
   assert.equal(line, "Week of Dec 14, 2026 (saved Mon, Dec 14, 2026, SPX 7,330): range to Dec 18, 2026 7,215 to 7,445: close 7,301, inside, 86 points from the nearer edge; high 7,392 on Tue, Dec 15, 2026, low 7,240 on Wed, Dec 16, 2026. range to Jan 15, 2027 7,000 to 7,660: not graded yet. Reached: prior-day high 7,352 on Wed, Dec 16, 2026. Not reached: ceiling above 7,500. Not graded: pin level 7,330 (at the price when saved).");
   const open: WeekRecord = { ...WEEK, save: { ...WEEK.save, week: "2026-12-21", day: "2026-12-21" }, windows: [{ ...WEEK.windows[0], grade: { close: 7460, high: 7470, highDay: "2026-12-23", low: 7300, lowDay: "2026-12-22" } }], levels: [{ ...WEEK.levels[0], grade: null }] };
   const v = outlookRecordView([WEEK, open]);
-  assert.equal(v.header, "2 weeks saved (n=2). Ranges: the close landed inside 1 of 2 graded (n=2). Levels: 1 of 2 graded were reached (n=2); 1 not graded, and leaving those out can tilt the share.");
+  assert.equal(v.header, "2 weeks saved (n=2). Ranges: the close landed inside 1 of 2 graded (n=2). Levels: 1 of 2 reached (n=2); 1 left out (at the price when saved, or its set or expiry not known).");
   assert.match(v.lines[0], /^Week of Dec 21, 2026/, "newest first");
   assert.match(v.lines[0], /outside by 15 points/);
   assert.match(v.lines[0], /1 level not graded yet\./);
   assert.doesNotMatch([v.header, ...v.lines, v.rule, RECORD_RULE].join(" "), /%/, "counts, never a rate");
   assert.doesNotMatch([v.header, ...v.lines, v.rule, off.header].join(" "), BANNED);
-  assert.match(outlookRecordView([{ ...WEEK, windows: [{ ...WEEK.windows[1] }], levels: [] }]).header, /Ranges: none graded yet \(n=0\)\. Levels: none graded yet \(n=0\)\./);
+  assert.match(outlookRecordView([{ ...WEEK, windows: [{ ...WEEK.windows[1] }], levels: [] }]).header, /Ranges: none graded yet \(n=0\)\. Levels: none settled yet \(n=0\)\./);
   const many = Array.from({ length: 9 }, (_, k) => ({ ...WEEK, save: { ...WEEK.save, week: `2026-10-${String(5 + k * 7).padStart(2, "0")}` } }));
   assert.equal(outlookRecordView(many).lines.length, WEEKS_LISTED);
 });
@@ -289,18 +290,18 @@ test("the option map's expiry comes from the map, through the board, to the save
   assert.match(desk, /optionsExpiry: opt\.expiry \?\? null/);
 });
 
-test("the rule is said in RECORD_RULE and in the Details before any week is saved, and ungraded levels stay out of the count", () => {
+test("the rule is said in RECORD_RULE and in the Details before any week is saved, and ungraded touches widen the count to a range", () => {
   assert.match(RECORD_RULE, /no further than the last expiry it was worked out from/);
   assert.match(RECORD_RULE, /no later session is asked/);
-  assert.match(RECORD_RULE, /leaving them out can tilt the share, usually low/);
+  assert.match(RECORD_RULE, /between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch/);
   assert.equal(outlookRecordView([]).rule, RECORD_RULE);
   const o = read("client/src/components/outlook/OutlookCards.tsx");
   assert.doesNotMatch(o, /weekRecordView\.weeks > 0/, "the rule does not wait for a first week");
   const lv = (outcome: "reached" | "not reached" | "not graded") => ({ week: "2026-12-14", name: "ceiling above", set: "option map", value: 7400, side: "above" as const, expiry: "2026-12-14", grade: { outcome, reachedDay: outcome === "reached" ? "2026-12-14" : null, ...(outcome === "not graded" ? { why: HIGH_TOUCH } : {}) } });
   const v = outlookRecordView([{ ...WEEK, windows: [], levels: [lv("reached"), lv("not graded"), lv("not graded"), lv("not reached")] }]);
-  assert.match(v.header, /Levels: 1 of 2 graded were reached \(n=2\); 2 not graded, and leaving those out can tilt the share\.$/);
+  assert.match(v.header, /Levels: between 1 and 3 of 4 reached \(n=4\)\.$/);
   const none = outlookRecordView([{ ...WEEK, windows: [], levels: [lv("not graded")] }]);
-  assert.match(none.header, /Levels: none graded yet \(n=0\); 1 not graded\.$/);
+  assert.match(none.header, /Levels: between 0 and 1 of 1 reached \(n=1\)\.$/);
 });
 
 test("random walks: a stored grade is never wrong, and same-day levels can come out either way", () => {
@@ -319,17 +320,46 @@ test("random walks: a stored grade is never wrong, and same-day levels can come 
       paths.push(path);
     }
     const bars = paths.map((x, d) => bar(days[d], Math.min(...x), Math.max(...x), x[390]));
+    // The six levels of this week as the record counts them: the true count is always inside the range.
+    const saved: Record<string, any[]> = { same: [], week: [] }, hits: Record<string, number> = { same: 0, week: 0 };
     for (let k = 0; k < 6; k++) {
       const side = k % 2 ? "above" as const : "below" as const, value = saveAt + (side === "above" ? 1 : -1) * (8 + rnd() * 90);
       for (const [life, expiry, set] of [["same", days[0], "option map"], ["week", null, "past bars"]] as const) {
         const after = life === "same" ? paths[0].slice(5) : [...paths[0].slice(5), ...paths.slice(1).flat()];
         const truth = after.some((x) => (side === "above" ? x >= value : x <= value));
         const g = gradeLevel({ value, side, set, expiry }, days[0], bars)!;
+        saved[life].push({ grade: g }); if (truth) hits[life]++;
         const t = tally[life]; t.n++; t[g.outcome]++; if (truth) t.truth++;
         if (g.outcome === "not reached") assert.equal(truth, false, `${life} run ${run}: hit after the save but stored "not reached"`);
         if (g.outcome === "reached") assert.equal(truth, true, `${life} run ${run}: never hit after the save but stored "reached"`);
       }
     }
+    for (const life of ["same", "week"]) {
+      const c = levelCount(saved[life]);
+      assert.deepEqual([c.n, c.leftOut], [6, 0]);
+      assert.ok(c.low <= hits[life] && hits[life] <= c.high, `${life} run ${run}: ${hits[life]} truly reached, shown between ${c.low} and ${c.high}`);
+    }
   }
-  for (const life of ["same", "week"]) { const t = tally[life]; assert.ok(t.reached > 200 && t["not reached"] > 200, `${life}: both outcomes happen ${JSON.stringify(t)}`); assert.ok(t.reached / (t.reached + t["not reached"]) < t.truth / t.n && t.truth <= t.reached + t["not graded"], `${life}: the graded share reads low, as the rule says, and the truth is within the ungraded ones`); console.log(`RECORD WALK ${life}: n=${t.n}, truly reached ${(t.truth / t.n * 100).toFixed(1)}%, graded share ${(t.reached / (t.reached + t["not reached"]) * 100).toFixed(1)}%, not graded ${(t["not graded"] / t.n * 100).toFixed(1)}%`); }
+  for (const life of ["same", "week"]) {
+    const t = tally[life], low = t.reached, high = t.reached + t["not graded"];
+    assert.ok(t.reached > 200 && t["not reached"] > 200, `${life}: both outcomes happen ${JSON.stringify(t)}`);
+    assert.ok(low <= t.truth && t.truth <= high, `${life}: the true count over every walk is inside the range`);
+    console.log(`RECORD WALK ${life}: n=${t.n}, truly reached ${t.truth}, shown between ${low} and ${high}`);
+  }
+});
+
+test("the count of levels: a range when touches are ungraded, one number when none is, and what cannot be asked is left out and counted", () => {
+  const g = (outcome: string, why?: string) => ({ grade: { outcome, reachedDay: null, ...(why ? { why } : {}) } }) as any;
+  const hit = { grade: { outcome: "reached", reachedDay: "2026-12-16" } } as any, miss = g("not reached"), high = g("not graded", HIGH_TOUCH), low = g("not graded", LOW_TOUCH), open = { grade: null } as any;
+  assert.deepEqual(levelCount([hit, miss, high, low, open]), { low: 1, high: 3, n: 4, leftOut: 0 }, "a level still waiting for its bars is not in n");
+  assert.equal(levelCountText(levelCount([hit, miss, high, low, open])), "between 1 and 3 of 4 reached (n=4)");
+  assert.equal(levelCountText(levelCount([hit, miss, miss])), "1 of 3 reached (n=3)");
+  assert.equal(levelCountText(levelCount([open])), "none settled yet (n=0)");
+  for (const why of ["its set is not known", "its expiry was not saved", "it had expired before the save", "at the price when saved"]) assert.deepEqual(levelCount([hit, g("not graded", why)]), { low: 1, high: 1, n: 1, leftOut: 1 }, why);
+  assert.equal(levelCountText(levelCount([hit, g("not graded", "its set is not known")])), "1 of 1 reached (n=1); 1 left out (at the price when saved, or its set or expiry not known)");
+  // The whole short record, in its longest form, is within a card's 40 words.
+  const big = Array.from({ length: 12 }, (_, k) => ({ ...WEEK, save: { ...WEEK.save, week: `w${k}` }, levels: [hit, miss, high, g("not graded", "its set is not known")].map((x) => ({ ...WEEK.levels[0], ...x })) }));
+  const text = outlookRecordView(big as any).header;
+  assert.match(text, /Levels: between 12 and 24 of 36 reached \(n=36\); 12 left out/);
+  assert.ok(wordCount(text) <= 40, `${wordCount(text)} words: ${text}`);
 });
