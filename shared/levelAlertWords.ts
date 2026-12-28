@@ -17,6 +17,7 @@ import { holdWords, clockOfMinutes, LEVEL_ALERT_HOLD_MS } from "./levelAlerts";
 import { etTimeLabel } from "./etTime";
 import { etDate } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
+import { levelCalcName } from "./levelPlainName";
 
 // ── The levels and the events the owner can pick ────────────────────────────
 
@@ -25,16 +26,16 @@ export type AlertEventKey = "touch" | "closeThrough" | "closeBack";
 
 /**
  * The levels the Signals card names, from the same 0DTE option map (shared/odteMap.ts landmarks), plus the
- * forward's call wall and put wall (server/odteForward.ts: the strikes with the largest positive and negative gamma
+ * forward's strongest calming and strongest swing strikes (server/odteForward.ts: the strikes with the largest positive and negative gamma
  * exposure on the nearest expiry, on either side of the price).
  */
 export const ALERT_LEVELS: ReadonlyArray<{ key: AlertLevelKey; name: string; from: string }> = [
-  { key: "ceiling", name: "Ceiling", from: "the Signals card's ceiling (the 0DTE option map's wall above)" },
-  { key: "floor", name: "Floor", from: "the Signals card's floor (the 0DTE option map's level below)" },
-  { key: "turningPoint", name: "Turning point", from: "the Signals card's turning point (the 0DTE option map's gamma flip)" },
-  { key: "magnet", name: "Magnet", from: "the Into-the-close magnet (the 0DTE option map's pin level)" },
-  { key: "callWall", name: "Call wall", from: "the strike with the largest positive gamma exposure on the nearest expiry, on either side of the price" },
-  { key: "putWall", name: "Put wall", from: "the strike with the largest negative gamma exposure on the nearest expiry, on either side of the price" },
+  { key: "ceiling", name: levelCalcName("net-calming-above"), from: "the Signals card's ceiling (the 0DTE option map's wall above)" },
+  { key: "floor", name: levelCalcName("net-calming-below"), from: "the Signals card's floor (the 0DTE option map's level below)" },
+  { key: "turningPoint", name: levelCalcName("net-zero"), from: "the Signals card's turning point (the 0DTE option map's gamma flip)" },
+  { key: "magnet", name: levelCalcName("pin-near-price"), from: "the Into-the-close card's level (the 0DTE option map's pin level)" },
+  { key: "callWall", name: levelCalcName("strongest-calming"), from: "the strike with the largest positive gamma exposure on the nearest expiry, on either side of the price" },
+  { key: "putWall", name: levelCalcName("strongest-swing"), from: "the strike with the largest negative gamma exposure on the nearest expiry, on either side of the price" },
 ];
 export const ALERT_LEVEL_KEYS: readonly AlertLevelKey[] = ALERT_LEVELS.map((l) => l.key);
 export const levelNameOf = (key: string): string => ALERT_LEVELS.find((l) => l.key === key)?.name ?? key;

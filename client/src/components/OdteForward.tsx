@@ -14,6 +14,8 @@
  * path (pin pull, charm tilt; a heuristic, can be switched off). Each is the
  * centre of a distribution, not a forecast or a direction call.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSeenOnce } from "@/hooks/useOnScreen";
 import { useQuery } from "@tanstack/react-query";
@@ -68,6 +70,9 @@ interface LedgerResp {
   wienerScorecard?: { days: number; minDays: number; tested: boolean; touch: { n: number; buckets: Calib[]; brier: number | null; brierBaseRate?: number | null }; close: { n: number; buckets: Calib[]; brier: number | null; brierBaseRate?: number | null } };
 }
 
+/** The four option levels by the one naming table; any other level keeps the server's label. */
+const KIND_NAME: Record<string, string> = { call_wall: levelCalcName("strongest-calming"), put_wall: levelCalcName("strongest-swing"), gamma_flip: levelCalcName("net-zero"), pin: levelCalcName("pin-near-price") };
+const odteLevelName = (l: { kind: string; label: string }) => KIND_NAME[l.kind] ?? l.label;
 const KIND_COLOR: Record<string, string> = {
   call_wall: "#7cf04b", put_wall: "#ff4d52", gamma_flip: "#a78bfa", pin: "#fbbf24",
   gex_peak: "#7c8ea8", prior_close: "#94a3b8", session_high: "#94a3b8", session_low: "#94a3b8",
@@ -108,7 +113,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
     "The bands start from now: they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.",
     "Touch by close: the share of random walks that trade at that level at least once before the close. Close above: the share that finish above it. A level 1σ away is touched about one time in three.",
     `One typical move to the close: one standard deviation of the remaining move, ${w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.`,
-    "Pin, walls, flip: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.",
+    "Pin level, strongest calming and swing strikes, turning point: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.",
     `Morning odds scorecard: each morning's stated odds are compared after the close with what happened. Until ${sc?.minDays ?? 50} days are scored the odds are untested and say so.`,
     "What it leaves out: trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.",
   ];
@@ -126,7 +131,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
     `Clock: ${vp?.source === "empirical" ? `own profile · ${vp.sessions}d; busiest 5 min ${vp.peakRatio}x flat; bands only` : /unreadable/.test(vp?.note ?? "") ? "flat: stored bars unreadable" : vp ? `flat: ${vp.sessions} of 10 sessions stored` : "flat: even spread"}.`,
     `One typical move to the close ±${w.sigmaToClose}: ${w.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w.sigmaFromStraddle != null ? `; straddle implies ±${w.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"}.`,
     w.expected && `Expected high left ${w.expected.high} (mean of the remaining high); expected low left ${w.expected.low} (mean of the remaining low); expected range left ${w.expected.range} pts (mean high minus low).`,
-    `Pin · walls · flip: ${levels.pin ?? "n/a"} · ${levels.putWall ?? "n/a"}–${levels.callWall ?? "n/a"} · ${levels.gammaFlip ?? "n/a"}; ${data.netGex != null ? `0DTE net GEX ${fmtUsd(data.netGex)}` : "gamma not priced"}.`,
+    `${levelCalcName("pin-near-price")} ${levels.pin ?? "n/a"} · ${levelCalcWord("strongest-swing")} ${levels.putWall ?? "n/a"} · ${levelCalcWord("strongest-calming")} ${levels.callWall ?? "n/a"} · ${levelCalcWord("net-zero")} ${levels.gammaFlip ?? "n/a"}; ${data.netGex != null ? `0DTE net GEX ${fmtUsd(data.netGex)}` : "gamma not priced"}.`,
     proj && `Centre of the close · three reads. Random walk ${Math.round(proj.walk)} (no drift, so the centre is the current price by construction; the shaded bands are the spread around it).`,
     proj && (proj.implied
       ? `Options chain ${Math.round(proj.implied.end)} (${sgn(proj.implied.gap)}${proj.implied.forwardGap != null ? `, of which ${proj.implied.forwardGap >= 0 ? "+" : "−"}${Math.abs(proj.implied.forwardGap).toFixed(1)} pts is the chain's forward sitting away from the last index print` : ""}${proj.implied.withinGrid ? "; under half a strike, so no lean is readable" : ""}; median of the settle distribution priced in ${day} options; only the end point is read, the dashed line to it is drawn straight${proj.implied.draw ? "" : "; no line outside the live session, where the index print is not live"}).`
@@ -153,7 +158,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
     states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null,
       proj?.implied?.withinGrid ? "options centre: no lean readable (under half a strike from the price)" : null, `dealer centre: heuristic${showOverlay ? "" : ", line switched off"}`]),
     figures: [
-      ...w.levels.map((L) => ({ label: `${L.label} ${Math.round(L.price)}`, value: L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} pts (${L.distanceSigma}σ); touch by close ${pct(L.pTouch)}; close above ${pct(L.pCloseAbove)}${L.touchedToday ? "; traded earlier today" : ""}`,
+      ...w.levels.map((L) => ({ label: `${odteLevelName(L)} ${Math.round(L.price)}`, value: L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} pts (${L.distanceSigma}σ); touch by close ${pct(L.pTouch)}; close above ${pct(L.pCloseAbove)}${L.touchedToday ? "; traded earlier today" : ""}`,
         // The odds' n is the days the morning odds have been scored (0 while untested); unknown when the ledger did not answer.
         n: sc ? sc.days : null, tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
       ...(sc && sc.days > 0 ? [{ label: "Morning odds scorecard, touch Brier", value: `${sc.touch.brier ?? "n/a"} vs base rate ${sc.touch.brierBaseRate ?? "n/a"}`, n: sc.days, tag: sc.tested ? "graded" : "untested" }] : []),
@@ -576,6 +581,7 @@ export default function OdteForward() {
             </span>
           </div>
 
+          {showLevels && <div className="mt-2" data-testid="odte-level-set"><LevelSetChip set="session" takenAtMs={data.chainAsOfMs ?? null} state={data.chainStale ? "stale" : "ok"} expiry={data.expiry} testId="odte-level-set-chip" /></div>}
           {showLevels && (
             <div className="mt-2 overflow-x-auto" data-testid="odte-level-map" data-word-budget="data">
               <table className="w-full text-[11px] font-mono lg:w-auto lg:[&_td]:pr-6 lg:[&_th]:pr-6">
@@ -591,7 +597,7 @@ export default function OdteForward() {
                 <tbody>
                   {w!.levels.map((L) => (
                     <tr key={`${L.kind}-${L.price}`} className="border-t border-border/40" data-testid={`level-${L.kind}-${L.price}`}>
-                      <td className="py-1 pr-2"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full" style={{ background: KIND_COLOR[L.kind] ?? "#94a3b8" }} />{L.label}</td>
+                      <td className="py-1 pr-2"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full" style={{ background: KIND_COLOR[L.kind] ?? "#94a3b8" }} />{odteLevelName(L)}</td>
                       <td className="py-1 pr-2 tabular-nums">{Math.round(L.price)}</td>
                       <td className="py-1 pr-2 tabular-nums">{L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} (${L.distanceSigma}σ)`}</td>
                       <td className="py-1 pr-2 tabular-nums">{L.side === "at" ? "at price" : pct(L.pTouch)}{L.touchedToday ? <span className="block whitespace-nowrap text-muted-foreground">traded today</span> : ""}</td>

@@ -21,7 +21,7 @@
 // Every word on a face, in Details, in Copy for AI and on the image comes from here (tests/quant/horizon-board.test.ts).
 
 import { BANNED_WORDS_RE } from "./gamePlanRules";
-import { centralBand, dealerFace, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, EXPIRY_NAMES, EXPIRY_WORDS, planLevelSet, planWallNames, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
 import { eventLine, eventShort, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
@@ -75,7 +75,7 @@ export const CARD_TITLE: Record<BoardHorizon, Record<BoardKind, string>> = {
 };
 /** The registry's titles (at most 24 characters each, shared/workspacePanels.ts). */
 export const REGISTRY_TITLE: Record<BoardHorizon, Record<BoardKind, string>> = {
-  daily: { trend: "0DTE intraday trend", levels: "0DTE levels and odds", range: "0DTE priced range", expiries: "0DTE expiry walls", events: "0DTE events", strip: "0DTE VIX and VIX1D", periods: "0DTE path to the close" },
+  daily: { trend: "0DTE intraday trend", levels: "0DTE levels and odds", range: "0DTE priced range", expiries: "0DTE expiry levels", events: "0DTE events", strip: "0DTE VIX and VIX1D", periods: "0DTE path to the close" },
   monthly: { trend: "Month trend", levels: "Month levels and odds", range: "Month range", expiries: "Month expiries", events: "Month events", strip: "Month VIX strip", periods: "Month week by week" },
   quarterly: { trend: "3-month trend", levels: "3-month levels and odds", range: "3-month range", expiries: "3-month expiries", events: "3-month events", strip: "Years context strip", periods: "3-month month by month" },
 };
@@ -264,9 +264,9 @@ export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
     if (!fin(price) || spot == null || (kind !== "ceiling" && kind !== "hold" && kind !== "floor" && rows.some((r) => Math.abs(r.price - price) < 0.5))) return;
     rows.push({ name, price, kind, ...levelOdds(pts, price, spot) });
   };
-  add("Ceiling", p.ceiling?.price, "ceiling");
+  add(planWallNames(p).up, p.ceiling?.price, "ceiling");
   add("Hold line", p.hold?.price, "hold");
-  add("Floor", p.floor?.price, "floor");
+  add(planWallNames(p).down, p.floor?.price, "floor");
   if (h === "daily") {
     const up = p.ladders.up.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
     const dn = p.ladders.down.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
@@ -341,7 +341,7 @@ export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
     const piv = periodPivotLevels("day", bars, endIso);
     const ex0 = exRows.find((r) => r.iso === endIso);
     const lv: ReadLevel[] = [...planReadLevels(p),
-      { name: "Call wall", price: ex0?.callWall }, { name: "Put wall", price: ex0?.putWall }, { name: "Max pain", price: ex0?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
+      { name: EXPIRY_NAMES.above, price: ex0?.callWall }, { name: EXPIRY_NAMES.below, price: ex0?.putWall }, { name: EXPIRY_NAMES.pain, price: ex0?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
     // Each hour's card lists the session's events from the hour before it (the first card, everything before it; an
     // event with no time, on the last card).
     const openMs = sessionOpenMs(endIso) ?? 0;
@@ -362,7 +362,7 @@ export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
         // The step's own pivots (the week's on Month, the month's on 3 Months), the plan's levels and its expiry's walls.
         const piv = periodPivotLevels(h === "monthly" ? "week" : "month", bars, from);
         const lv: ReadLevel[] = [...planReadLevels(p),
-          { name: "Call wall", price: ex?.callWall }, { name: "Put wall", price: ex?.putWall }, { name: "Max pain", price: ex?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
+          { name: EXPIRY_NAMES.above, price: ex?.callWall }, { name: EXPIRY_NAMES.below, price: ex?.putWall }, { name: EXPIRY_NAMES.pain, price: ex?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
         const read = periodRead({ spot, levels: lv, range: m, rangeWhy: m ? null : termWhy, cdf: i.cdf, expiryIso: iso, levelsFrom: piv.from, latestAsOf: piv.latestAsOf });
         return { iso, atMs: null, label: h === "monthly" ? `Week to ${tagDay(iso)}` : `To ${tagDay(iso)}`, priced: m, pricedWhy: m ? null : termWhy, path: null, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, events: evRows.filter((e) => e.iso >= from && e.iso <= iso), read };
       }),
@@ -387,8 +387,8 @@ export function buildHorizonBoard(given: HorizonBoardInputs): HorizonBoard {
     if (same) { if (card) same.card = true; return; }
     lv.push({ name, price, tone, style, ...(card ? { card } : {}) });
   };
-    put("Ceiling", p.ceiling?.price, "plain", "solid"); put("Hold line", p.hold?.price, "hold", "solid"); put("Floor", p.floor?.price, "plain", "solid");
-    if (main) { put(`Call wall ${fullDate(main.iso)}`, main.callWall, "call", "dashed"); put(`Put wall ${fullDate(main.iso)}`, main.putWall, "put", "dashed"); put(`Max pain ${fullDate(main.iso)}`, main.maxPain, "pain", "dashed"); }
+    put(planWallNames(p).up, p.ceiling?.price, "plain", "solid"); put("Hold line", p.hold?.price, "hold", "solid"); put(planWallNames(p).down, p.floor?.price, "plain", "solid");
+    if (main) { put(`${EXPIRY_NAMES.above} ${fullDate(main.iso)}`, main.callWall, "call", "dashed"); put(`${EXPIRY_NAMES.below} ${fullDate(main.iso)}`, main.putWall, "put", "dashed"); put(`${EXPIRY_NAMES.pain} ${fullDate(main.iso)}`, main.maxPain, "pain", "dashed"); }
     const pivotPer = h === "daily" ? "day" : "month";
     const pv = bars.length ? periodPivots(pivotPer, bars, session).pivots : null;
     if (pv) { const w = h === "daily" ? "Day" : "Month"; put(`${w} pivot`, pv.p, "pivot", "dotted"); put(`${w} R1`, pv.r1, "pivot", "dotted"); put(`${w} S1`, pv.s1, "pivot", "dotted"); }
@@ -458,7 +458,8 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     chips,
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.slice(0, h === "daily" ? 5 : 6).map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
-    notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace}, as read`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
+    notes: [...(L.rows.length ? [] : ["No level read"]), ...(openNote ? [openNote] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace === "below floor" ? `below ${planWallNames(b.plan).down.toLowerCase()}` : `above ${planWallNames(b.plan).up.toLowerCase()}`}, as read`] : L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : [])],
+    set: L.rows.length ? { set: planLevelSet(b.plan), takenAtMs: b.readAtMs } : null,
     odds: L.oddsWhy || !L.rows.some((r) => r.odds != null) ? null : { basis: "option-priced", expiry: L.expiry },
   });
 
@@ -487,22 +488,23 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     expiries = !r || !anyEx ? face(id("expiries"), T.expiries, { chips, sub: r ? tagDay(r.iso) : null, notRead: `Not read: ${shortWhy(r?.wallsWhy ?? "no expiry today")}` }) : face(id("expiries"), T.expiries, {
       chips, sub: tagDay(r.iso),
       rows: [
-        [{ t: "Call wall" }, { t: r.callWall != null ? px(r.callWall) : dash, tone: "call" }],
-        [{ t: "Put wall" }, { t: r.putWall != null ? px(r.putWall) : dash, tone: "put" }],
-        [{ t: "Max pain" }, { t: r.maxPain != null ? px(r.maxPain) : dash }],
+        [{ t: EXPIRY_NAMES.above }, { t: r.callWall != null ? px(r.callWall) : dash, tone: "call" }],
+        [{ t: EXPIRY_NAMES.below }, { t: r.putWall != null ? px(r.putWall) : dash, tone: "put" }],
+        [{ t: EXPIRY_NAMES.pain }, { t: r.maxPain != null ? px(r.maxPain) : dash }],
         [{ t: "Dealer gamma" }, { t: gammaWord(r), tone: r.sign === -1 ? "warn" : "muted" }],
       ],
-      notes: [dealerFace(r.sign)],
+      notes: [dealerFace(r.sign)], set: { set: "expiryMap", takenAtMs: r.readAtMs },
     });
   } else {
     expiries = face(id("expiries"), T.expiries, {
       chips, sub: `To ${endFull}${ex.some((r) => r.tag === "monthly" || r.tag === "quarterly") ? "; M marks a monthly" : ""}`,
-      head: anyEx ? ["Expiry", "Put wall", "Call wall", "Max pain", "Gamma"] : null,
+      head: anyEx ? ["Expiry", EXPIRY_NAMES.below, EXPIRY_NAMES.above, EXPIRY_NAMES.pain, "Gamma"] : null,
       rows: anyEx ? ex.slice(0, 6).map((r) => [
         { t: `${wdShort(r.iso)}${r.tag === "monthly" || r.tag === "quarterly" ? " M" : ""}`, tone: r.status === "ahead" ? undefined : "muted" as Tone },
         { t: r.putWall != null ? px(r.putWall) : dash, tone: "put" as Tone }, { t: r.callWall != null ? px(r.callWall) : dash, tone: "call" as Tone },
         { t: r.maxPain != null ? px(r.maxPain) : dash }, { t: gammaWord(r), tone: r.sign === -1 ? "warn" as Tone : "muted" as Tone },
       ]) : [],
+      set: anyEx ? { set: "expiryMap", takenAtMs: ex.find((r) => r.readAtMs != null)?.readAtMs ?? null } : null,
       notRead: anyEx ? null : `Not read: ${shortWhy(ex.find((r) => r.status === "ahead")?.wallsWhy ?? "no expiry left in the window")}`,
     });
   }
@@ -587,10 +589,10 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
     head, ...dead,
     L.oddsWhy ? `Odds not read: ${L.oddsWhy}.` : `Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close${L.expiry ? ` on ${fullDate(L.expiry)}` : ""} at or beyond each level, on its far side from the price, read off the same ${L.gridPoints}-point grid the ${VIEW_NAME[h]} view's odds come from. They carry an expiry, not an n.`,
     ...L.rows.map((r) => `${r.name} ${px(r.price)}: ${r.odds != null ? `${pc(r.odds)} of the distribution closes at or ${r.side} it` : "outside what the grid covers, so no odds"}.`),
-    `Ceiling, floor and hold line come from ${L.from ?? "the model"}.${h === "daily" ? " The other rows are the nearest ladder level each way." : " Month R1 and S1 (and R2 and S2 on 3 Months) are the month's floor pivots from the prior month's high, low and close."}`,
+    `${planWallNames(b.plan).up}, ${planWallNames(b.plan).down.toLowerCase()} and hold line come from ${L.from ?? "the model"}.${h === "daily" ? " The other rows are the nearest ladder level each way." : " Month R1 and S1 (and R2 and S2 on 3 Months) are the month's floor pivots from the prior month's high, low and close."}`,
     ...(h === "daily" && L.opening ? [`Opening re-read: ${L.opening.inCharge ? `in charge of today's ceiling, floor and turning point${L.opening.lockedAtMs ? `, locked ${etTimeLabel(L.opening.lockedAtMs)}` : ""}` : `not in charge (${L.opening.reason ?? L.opening.state.replace(/_/g, " ")}); the levels are the pre-market map's until 9:35 AM ET`}.`] : []),
     L.holdSide ? `The hold line sits ${L.holdSide} the price.` : "",
-    L.holdPlace ? `The hold line sits ${L.holdPlace === "below floor" ? "below the floor" : "above the ceiling"}: it is the view's turning point (where dealer gamma changes sign) and the ${L.holdPlace === "below floor" ? "floor is the put wall" : "ceiling is the call wall"}, two different reads of the same chain, shown as read.` : "",
+    L.holdPlace ? `The hold line sits ${L.holdPlace === "below floor" ? `below the ${planWallNames(b.plan).down.toLowerCase()}` : `above the ${planWallNames(b.plan).up.toLowerCase()}`}: it is the view's turning point (where dealer gamma changes sign) and the ${(L.holdPlace === "below floor" ? planWallNames(b.plan).down : planWallNames(b.plan).up).toLowerCase()} is one strike, two different reads of the same chain, shown as read.` : "",
     gap("Odds that a level is touched"),
   ];
   const R = b.range;
@@ -604,8 +606,8 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
   ];
   const expiries = [
     head, ...dead,
-    "Call wall, put wall and the dealer gamma sign are Heatseeker's, for that one expiry. Max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The Ceiling and Floor are the model's levels over the view's expiries, a third measure.",
-    ...b.expiries.rows.map((r) => `${tagDay(r.iso)}${r.tag === "monthly" ? " (monthly expiry)" : r.tag === "quarterly" ? " (quarterly expiry)" : ""}: ${r.status === "expired" ? "settled" : `put wall ${r.putWall != null ? px(r.putWall) : "n/a"}, call wall ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${readWhenYear(r.readAtMs, b.nowMs)})`}; max pain ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}`}.`),
+    `${EXPIRY_NAMES.above}, ${EXPIRY_WORDS.below} and the dealer gamma sign are Heatseeker's, for that one expiry; the ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. ${EXPIRY_NAMES.pain} is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ${planWallNames(b.plan).up.toLowerCase()} and ${planWallNames(b.plan).down.toLowerCase()} are the view's levels, a third measure.`,
+    ...b.expiries.rows.map((r) => `${tagDay(r.iso)}${r.tag === "monthly" ? " (monthly expiry)" : r.tag === "quarterly" ? " (quarterly expiry)" : ""}: ${r.status === "expired" ? "settled" : `${EXPIRY_WORDS.below} ${r.putWall != null ? px(r.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${r.callWall != null ? px(r.callWall) : "n/a"}${r.wallsWhy ? ` (not read: ${r.wallsWhy})` : ` (${readWhenYear(r.readAtMs, b.nowMs)})`}; ${EXPIRY_WORDS.pain} ${r.maxPain != null ? px(r.maxPain) : `n/a (${r.maxPainWhy})`}; ${dealerFace(r.sign).toLowerCase()}`}.`),
     h === "monthly" ? "Listed: the last expiry of each week to the month's end; M marks the monthly (third Friday) expiry." : h === "quarterly" ? "Listed: each monthly (third Friday) expiry to the end of the 3 months." : "",
     "Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.",
   ];
@@ -630,7 +632,7 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
       ...P.cards.map((c) => `${c.label}: middle line ${px((c.path as PathPoint).median)}, one standard deviation ${px((c.path as PathPoint).dn1)} to ${px((c.path as PathPoint).up1)}.`), gap("Hold and fail levels")]
     : [head, ...dead, ...(b.roll ? [`${b.roll}: the Month view runs to the next monthly expiry so it always spans at least a week of sessions.`] : []),
       `Each card is one ${h === "monthly" ? "week, to its last expiry" : "month, to its monthly expiry"}: "By its close" is the price now plus and minus one standard deviation of that expiry's close from its own at-the-money straddle; "Middle half" is 0.6745 of it. A range for the close, not the high or the low; nothing is scaled from another expiry.`,
-      ...P.cards.map((c) => `${c.label}: ${c.priced ? `${px(c.priced.lo)} to ${px(c.priced.hi)} (one standard deviation, ${Math.round(c.priced.sigma)} points)` : `priced range not read (${c.pricedWhy})`}; put wall ${c.putWall != null ? px(c.putWall) : "n/a"}, call wall ${c.callWall != null ? px(c.callWall) : "n/a"}, max pain ${c.maxPain != null ? px(c.maxPain) : "n/a"}; ${c.events.length ? `events ${c.events.map((e) => `${wdShort(e.iso)} ${e.title}${e.time ? ` ${e.time}` : ""}`).join("; ")}` : "no event listed"}.`),
+      ...P.cards.map((c) => `${c.label}: ${c.priced ? `${px(c.priced.lo)} to ${px(c.priced.hi)} (one standard deviation, ${Math.round(c.priced.sigma)} points)` : `priced range not read (${c.pricedWhy})`}; ${EXPIRY_WORDS.below} ${c.putWall != null ? px(c.putWall) : "n/a"}, ${EXPIRY_WORDS.above} ${c.callWall != null ? px(c.callWall) : "n/a"}, ${EXPIRY_WORDS.pain} ${c.maxPain != null ? px(c.maxPain) : "n/a"}; ${c.events.length ? `events ${c.events.map((e) => `${wdShort(e.iso)} ${e.title}${e.time ? ` ${e.time}` : ""}`).join("; ")}` : "no event listed"}.`),
       gap(h === "monthly" ? "Week-of-month" : "Earnings in the window")];
   const clean = (xs: string[]) => xs.filter(Boolean).map((x) => x);
   const out: Record<string, string[]> = {};
@@ -660,9 +662,9 @@ export function horizonAi(b: HorizonBoard): Record<string, HorizonAi> {
   out[cardId(h, "levels")] = mk("levels", 7, f.levels, b.levels.rows.map((r) => ({ label: `${r.name} ${px(r.price)}, close at or ${r.side}`, value: r.odds != null ? pc(r.odds) : "n/a", tag: r.odds != null ? `option-priced${b.levels.expiry ? `, expiry ${fullDate(b.levels.expiry)}` : ""}` : "not read" })));
   out[cardId(h, "range")] = mk("range", 8, f.range, b.range.bands.map((x) => ({ label: `Central ${Math.round(x.coverage * 100)}% of the close`, value: `${px(x.lo)} to ${px(x.hi)}`, tag: "option-priced" })));
   out[cardId(h, "expiries")] = mk("expiries", 9, f.expiries, b.expiries.rows.filter((r) => r.status === "ahead").flatMap((r) => [
-    ...(r.callWall != null ? [{ label: `Call wall ${fullDate(r.iso)}`, value: px(r.callWall), tag: "Heatseeker" }] : []),
-    ...(r.putWall != null ? [{ label: `Put wall ${fullDate(r.iso)}`, value: px(r.putWall), tag: "Heatseeker" }] : []),
-    ...(r.maxPain != null ? [{ label: `Max pain ${fullDate(r.iso)}`, value: px(r.maxPain), tag: "Outlook" }] : []),
+    ...(r.callWall != null ? [{ label: `${EXPIRY_NAMES.above} ${fullDate(r.iso)}`, value: px(r.callWall), tag: "Heatseeker" }] : []),
+    ...(r.putWall != null ? [{ label: `${EXPIRY_NAMES.below} ${fullDate(r.iso)}`, value: px(r.putWall), tag: "Heatseeker" }] : []),
+    ...(r.maxPain != null ? [{ label: `${EXPIRY_NAMES.pain} ${fullDate(r.iso)}`, value: px(r.maxPain), tag: "Outlook" }] : []),
   ]));
   out[cardId(h, "events")] = mk("events", 10, f.events);
   out[cardId(h, "strip")] = mk("strip", 5, f.strip);
@@ -681,7 +683,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const h = b.horizon, p = b.plan;
   const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
   const L = b.levels;
-  const key = ["Ceiling", "Hold line", "Floor"];
+  const wn = planWallNames(b.plan), key = [wn.up, "Hold line", wn.down];
   const levelRows = [...L.rows.filter((r) => key.includes(r.name)), ...L.rows.filter((r) => !key.includes(r.name))].slice(0, 3).sort((x, y) => y.price - x.price);
   const R = b.range;
   const ex = b.expiries.rows.filter((r) => r.status === "ahead");
@@ -695,8 +697,8 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
         : R.byClose ? [{ name: "By the close", value: span(R.byClose.lo, R.byClose.hi) }, { name: "Middle half", value: span(R.byClose.midLo, R.byClose.midHi) }]
           : R.pricedMove ? [{ name: "One standard deviation", value: span(R.pricedMove.lo, R.pricedMove.hi) }] : [] },
     trend: { label: "Trend", sub: "against pivots and 13-bar averages", compact: true, notRead: dead, rows: b.trend.rows.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "above" || r.state === "up" ? "up" as const : r.state === "below" || r.state === "down" ? "down" as const : "muted" as const })) },
-    walls: { label: "Walls", sub: wk ? `${tagDay(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left in the window")}`),
-      rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
+    walls: { label: "Expiry levels", sub: wk ? `${tagDay(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left in the window")}`),
+      rows: wk ? [{ name: EXPIRY_NAMES.above, value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: EXPIRY_NAMES.below, value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: EXPIRY_NAMES.pain, value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
   } satisfies Record<string, RailBlock>;
   // Four blocks on both formats (review of #382: the owner's reference had the trend): the trend compact, two to a line.
   const rail: RailBlock[] = [blocks.trend, blocks.levels, blocks.range, blocks.walls];

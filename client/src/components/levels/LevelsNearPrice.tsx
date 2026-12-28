@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import CardDetails from "@/components/CardDetails";
 import LevelSetChip from "./LevelSetChip";
 import { useLevelBook } from "./useLevelBook";
-import { levelsNearPrice, levelSetChip, vixFace, NEAR_PRICE_PCT, NEAR_TITLE, type NearGroup } from "@shared/levelBook";
+import { levelsNearPrice, levelSetChip, vixFace, NEAR_LEFT_OUT, NEAR_PRICE_PCT, NEAR_SETS, NEAR_TITLE, type NearGroup } from "@shared/levelBook";
 import { fullDate } from "@shared/fullDate";
 import { LEVEL_SETS } from "@shared/levelPlainName";
 
@@ -45,8 +45,9 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
     if (!book) return [];
     return [
       `Read-only: each group is one set of levels as its own tab reads it, within ${NEAR_PRICE_PCT}% of that set's own price. Nothing is merged, averaged or converted between sets.`,
-      ...book.sets.filter((s) => s.applies).map((s) => `${levelSetChip(s.set, s.takenAtMs, s.state)} (${s.symbol}): ${LEVEL_SETS[s.set].rule}${s.expiry ? `, expiry ${fullDate(s.expiry)}` : ""}. ${s.recalc}${s.reason ? ` ${s.reason}` : ""} Source: ${s.source}.`),
-      ...book.sets.filter((s) => s.applies).flatMap((s) => s.levels.map((l) => `${s.label} · ${l.name} ${px(l.value)}: ${l.basis}.`)),
+      ...book.sets.filter((s) => s.applies && NEAR_SETS.includes(s.set)).map((s) => `${levelSetChip(s.set, s.takenAtMs, s.state)} (${s.symbol}): ${LEVEL_SETS[s.set].rule}${s.expiry ? `, expiry ${fullDate(s.expiry)}` : ""}. ${s.recalc}${s.reason ? ` ${s.reason}` : ""} Source: ${s.source}.`),
+      ...book.sets.filter((s) => s.applies && NEAR_SETS.includes(s.set)).flatMap((s) => s.levels.map((l) => `${s.label} · ${l.name} ${px(l.value)}: ${l.basis}.`)),
+      NEAR_LEFT_OUT,
       book.vix.sentence,
       "A level is where the model's hedging changes, not a forecast, and the desk places no orders.",
     ];

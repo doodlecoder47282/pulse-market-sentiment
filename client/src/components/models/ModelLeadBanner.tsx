@@ -7,10 +7,11 @@
 // on a plate). Each level name is a tap target for its definition. It states where the price is; it never
 // tells the reader what to do. The price is the freshest one already on the page: the intraday tape's when
 // that is shown and newer than the model's read, else the model's own. It always says when each was read.
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { chartPrice } from "@shared/modelChartWords";
 import { leadPoints, leadStatus, leadWords, type LeadStatusIn, type ModelLead } from "@shared/modelLead";
-import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTagFor, type LevelSourceLike } from "@shared/modelLevelWords";
+import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTagFor, modelViewSet, type LevelSourceLike } from "@shared/modelLevelWords";
 import { defineLevel } from "@shared/levelGlossary";
 
 export interface ModelLeadBannerProps {
@@ -18,6 +19,8 @@ export interface ModelLeadBannerProps {
   symbolLabel: string;
   /** "day", "week", "month" or "3 months": which view's levels these are. */
   viewLabel: string;
+  /** The view's key ("daily"), for the set chip. */
+  viewKey?: string;
   lead: ModelLead;
   status: Omit<LeadStatusIn, "hasLevels">;
   /**
@@ -29,8 +32,8 @@ export interface ModelLeadBannerProps {
 
 const pctText = (pct: number): string => `${pct < 0.1 ? pct.toFixed(2) : pct.toFixed(1)}% away`;
 
-export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status, levelSource }: ModelLeadBannerProps) {
-  const w = leadWords(lead);
+export default function ModelLeadBanner({ symbolLabel, viewLabel, viewKey, lead, status, levelSource }: ModelLeadBannerProps) {
+  const w = leadWords(lead, levelSource);
   const st = leadStatus({ ...status, hasLevels: lead.state === "ok" });
   const n = lead.nearest;
   const otherLevels = lead.onIt ? [lead.above, lead.below] : [lead.other];
@@ -48,6 +51,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status, 
             <span className={`bc-plate bc-plate--text${st.state === "live" ? "" : " bc-lead-warn"}`} data-testid="models-lead-state">{st.pill}</span>
           </div>
           <span className="bc-plate bc-plate--text">nearest level · {viewLabel} view</span>
+          {n && viewKey && <LevelSetChip set={modelViewSet(viewKey, levelSource)} takenAtMs={status.levelsAtMs ?? null} nameOnly testId="models-lead-set-chip" />}
         </div>
         {n && w.nearest ? (
           <>

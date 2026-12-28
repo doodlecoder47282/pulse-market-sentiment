@@ -5,6 +5,7 @@
 // the thermal endpoint's (server/thermalHeatmap.ts: open interest only, dollars of dealer delta change per 1%
 // move, calls counted as dealer-long and puts as dealer-short: a model convention, said on the card).
 // shared/tickerHeatmap.ts only chooses which rows and columns fit.
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import DefineLevel from "@/components/DefineLevel";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
-import { keyLevel, tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
+import { keyLevel, tickerHeatView, heatMoney, heatMarkShort, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn, EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { gammaMapShareCard } from "@shared/shareCard";
 import { fullDate } from "@shared/fullDate";
 import ShareImageButtons from "@/components/ShareImageButtons";
@@ -27,9 +28,9 @@ interface Resp extends HeatIn {
 }
 
 /** Expirations asked for, in calendar days. Stated on the shared picture. */
-const MAP_DTE = 45;
+const MAP_DTE = EXPOSURE_MAP_DTE;
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
-const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
+const MARK_CLS: Record<string, string> = { [MAP_LEVEL_WORDS.up]: "border-emerald-400/70 text-emerald-300", [MAP_LEVEL_WORDS.down]: "border-rose-400/70 text-rose-300", [MAP_LEVEL_WORDS.turn]: "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 /** "2026-12-04" -> "Dec 4, 2026": the full date, year included (shared/fullDate.ts). Anything else passes through. */
 export const expiryLabel = (label: string) => fullDate(label);
@@ -132,6 +133,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-3 rounded-sm bg-[rgb(217_119_6/0.6)]" aria-hidden="true" />puts outweigh</span>
               <span>darker is larger · dashed line: price</span>
             </p>
+            <div data-testid="ticker-heatmap-set"><LevelSetChip set="exposureMap" takenAtMs={d.chain?.asOfMs ?? null} state={d.chain?.lastSession ? "last_session" : d.chain?.stale ? "stale" : "ok"} testId="ticker-heatmap-set-chip" /></div>
             {key && (
               <p className="flex" data-testid="ticker-heatmap-key">
                 <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/10 px-3 py-1 text-[13px] font-semibold text-amber-200 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">

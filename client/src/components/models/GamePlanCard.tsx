@@ -8,6 +8,7 @@
  * part (data-word-budget="ladders"). Everything else, every input with its read time and every rule, is in the one
  * Details and in Copy for AI. Words come only from shared/gamePlan.ts.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
@@ -89,6 +90,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <p className="text-[13px] text-amber-300" data-testid="game-plan-not-read">{face.notRead}</p>
         ) : (
           <>
+            {face.sets?.tiles && <div data-testid="game-plan-set"><LevelSetChip set={face.sets.tiles.set} takenAtMs={face.sets.tiles.takenAtMs} nameOnly testId="game-plan-set-chip" /></div>}
             <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
               {face.tiles.map((t) => (
                 <div key={t.name} className={`min-w-0 rounded-lg border border-l-2 border-border/50 px-2.5 py-2 ${t.tone ? TONE_EDGE[t.tone] : ""}`} data-level={t.name} data-tone={t.tone}>
@@ -106,6 +108,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
                   {face.expiryParts ? face.expiryParts.map((x, k) => <span key={k} className={x.tone ? `font-semibold ${TONE_TEXT[x.tone]}` : undefined}>{x.t}</span>) : face.expiry}
                 </p>
               )}
+              {face.sets?.expiry && <div data-testid="game-plan-expiry-set"><LevelSetChip set={face.sets.expiry.set} takenAtMs={face.sets.expiry.takenAtMs} expiry={plan.expiry.iso} nameOnly testId="game-plan-expiry-set-chip" /></div>}
               <p className={plan.dealer.sign === -1 ? "text-amber-200" : "text-muted-foreground"} data-testid="game-plan-dealer">{face.dealer}</p>
             </div>
           </>

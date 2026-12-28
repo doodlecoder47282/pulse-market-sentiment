@@ -77,7 +77,7 @@ import StackNoticeLine from "@/components/StackNoticeLine";
 import { useStackReveal } from "@/lib/useStackReveal";
 import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
-import { plainLevelNames, type PlainSide } from "@shared/levelPlainName";
+import { plainLevelNames, type PlainSide, levelCalcName } from "@shared/levelPlainName";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
 import {
@@ -664,8 +664,8 @@ function HeaderBody({ m }: { m: HeatMap }) {
     // Checked against server/heatseeker.ts (buildHeatseeker, "Totals, walls, zero gamma"): each wall is read from
     // the strike's net GEX (call minus put gamma exposure on open interest, $ per 1% move), only among the strikes
     // kept in the display window, and only on its side of zero; none when no strike qualifies.
-    totals.callWall !== null && `Largest calming level above ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
-    totals.putWall !== null && `Largest bigger-swing level below ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
+    totals.callWall !== null && `${levelCalcName("map-calming-above")} ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
+    totals.putWall !== null && `${levelCalcName("map-swing-below")} ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
     turning?.line,
     savedNote && `${savedNote} The pencil on this card adds your own; none is filled in for you.`,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
@@ -693,15 +693,15 @@ function HeaderBody({ m }: { m: HeatMap }) {
     states: cleanLines([`badge: ${liveness.label}`, `chain chip: ${chainChip} at ${etTimeLabel(Date.now())}${chainAsOfMs != null ? ` (chain read ${chainReadAt})` : ""}`, (data as any).chainStale ? "chain stale" : null, (data as any).chainLastSession ? "last session's chain" : null, oiFlag, signFragile ? "sign depends on the dealer assumption" : null, dexTag ? `net DEX ${dexTag}` : null, gexFlat ? "net GEX flat at the price" : null]),
     figures: [
       { label: "Price", value: Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—" },
-      { label: "Largest calming level above", value: totals.callWall != null ? totals.callWall.toFixed(0) : "n/a" },
-      { label: "Turning point", value: turning ? turning.value.toFixed(0) : "n/a", tag: turning?.tag ?? null },
-      { label: "Largest bigger-swing level below", value: totals.putWall != null ? totals.putWall.toFixed(0) : "n/a" },
+      { label: levelCalcName("map-calming-above"), value: totals.callWall != null ? totals.callWall.toFixed(0) : "n/a" },
+      { label: levelCalcName("net-zero"), value: turning ? turning.value.toFixed(0) : "n/a", tag: turning?.tag ?? null },
+      { label: levelCalcName("map-swing-below"), value: totals.putWall != null ? totals.putWall.toFixed(0) : "n/a" },
       { label: gexLabel, value: gexValue },
       { label: dexStatLabel(totals.dexState, totals.dexCoverage), value: dexValue },
       { label: "Net Vanna ($ per vol pt, ±window)", value: vannaValue },
       { label: "Net Charm ($ per day, ±window)", value: charmValue },
     ],
-    details: [...headerDetails, ...basisLines, ...edgeInfoLines("heatseeker-map"), ...definitionLines(["largest calming level above", "turning point", "largest bigger-swing level below"])],
+    details: [...headerDetails, ...basisLines, ...edgeInfoLines("heatseeker-map"), ...definitionLines([levelCalcName("map-calming-above"), levelCalcName("net-zero"), levelCalcName("map-swing-below")])],
   });
 
   return (
@@ -725,15 +725,16 @@ function HeaderBody({ m }: { m: HeatMap }) {
             <span className="font-mono text-[12px] text-muted-foreground" data-testid="heatseeker-read-time" title="when this map was read">{tickTime}</span>
           </div>
           {/* The three levels: the read. Each name opens its definition. */}
+          <LevelSetChip set="expiryMap" takenAtMs={(data as any).chainAsOfMs ?? null} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} expiry={expiry} nameOnly testId="heatseeker-set-chip" />
           <div className="grid grid-cols-3 gap-2" data-testid="heatseeker-levels">
             <LevelTile tone="emerald" testId="heatseeker-calming-above" value={totals.callWall != null ? totals.callWall.toFixed(0) : "n/a"}>
-              <DefineLevel label="largest calming level above" value={totals.callWall?.toFixed(0)}>Calming above</DefineLevel>
+              <DefineLevel label={levelCalcName("map-calming-above")} value={totals.callWall?.toFixed(0)} />
             </LevelTile>
             <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? `${turning.approx ? "≈" : ""}${turning.value.toFixed(0)}` : "n/a"} tag={turning?.chip}>
-              <DefineLevel label="turning point" value={turning?.value.toFixed(0)}>Turning point</DefineLevel>
+              <DefineLevel label={levelCalcName("net-zero")} value={turning?.value.toFixed(0)} />
             </LevelTile>
             <LevelTile tone="rose" testId="heatseeker-swing-below" value={totals.putWall != null ? totals.putWall.toFixed(0) : "n/a"}>
-              <DefineLevel label="largest bigger-swing level below" value={totals.putWall?.toFixed(0)}>Swing below</DefineLevel>
+              <DefineLevel label={levelCalcName("map-swing-below")} value={totals.putWall?.toFixed(0)} />
             </LevelTile>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="heatseeker-totals">

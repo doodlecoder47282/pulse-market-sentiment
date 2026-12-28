@@ -21,7 +21,9 @@
 
 import DefineLevel from "@/components/DefineLevel";
 import { etClock, etDate } from "@shared/exchangeCalendar";
-import { MODEL_LEVEL_WORDS, MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTag, modelLevelTagFor, modelOwnWindowWords } from "@shared/modelLevelWords";
+import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelMeans, modelLevelTag, modelLevelTagFor, modelOwnWindowWords, modelViewSet, modelWallWord } from "@shared/modelLevelWords";
+import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
@@ -542,23 +544,24 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
   return (
     <div className="w-full border-t border-border/40 bg-black/30 px-3 py-2 font-mono text-[11px] sm:columns-2 sm:gap-6 xl:w-56 xl:flex-shrink-0 xl:columns-1 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:px-2.5" data-testid="models-levels-rail">
       <div className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Levels</div>
+      <LevelSetChip set={modelViewSet(horizon.horizon, horizon.levelSource)} takenAtMs={viewLevelsAtMs(horizon)} nameOnly className="mb-1" testId="models-rail-set-chip" />
 
       {/* Upside */}
       <RailDivider label="resistance" />
       <RailRow label={modelLevelTagFor("callWall", horizon.levelSource)} value={pFmt(callWall?.price)} sub={distPct(callWall?.price)} color={COLORS.bear} backtestKind="callWall" backtestHorizon={horizon.horizon as BacktestHorizon} />
-      {upVomma && <RailRow label="FAR LEVEL ABOVE" value={pFmt(upVomma?.price)} sub={distPct(upVomma?.price)} color={COLORS.bear} />}
-      {/* The ceiling row above is this level; a second "CALL WALL" row at the same price was a duplicate. */}
-      {upPivot  && <RailRow label="ABOVE CEILING" value={pFmt(upPivot.price)} sub={distPct(upPivot.price)} color={COLORS.bull} backtestKind="upsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {negGamma && <RailRow label="FASTER ABOVE" value={pFmt(negGamma.price)} sub={distPct(negGamma.price)} color={COLORS.bear} />}
-      {vannaFlip && <RailRow label="VOLATILITY FLIP" value={pFmt(vannaFlip.price)} sub={distPct(vannaFlip.price)} color={COLORS.vanna} />}
+      {upVomma && <RailRow label={modelLevelTag("upperVomma")} value={pFmt(upVomma?.price)} sub={distPct(upVomma?.price)} color={COLORS.bear} />}
+      {/* The first row is this level; a second row at the same price was a duplicate. */}
+      {upPivot  && <RailRow label={modelLevelTag("upsidePivot")} value={pFmt(upPivot.price)} sub={distPct(upPivot.price)} color={COLORS.bull} backtestKind="upsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {negGamma && <RailRow label={modelLevelTag("negGammaEntry")} value={pFmt(negGamma.price)} sub={distPct(negGamma.price)} color={COLORS.bear} />}
+      {vannaFlip && <RailRow label={modelLevelTag("vannaFlip")} value={pFmt(vannaFlip.price)} sub={distPct(vannaFlip.price)} color={COLORS.vanna} />}
 
       {/* Double Zero Zone */}
       <RailDivider label="where hedging flips" />
-      {a.charmZero && <RailRow label="TIME-DECAY FLIP" value={fmtK(a.charmZero)} sub={distPct(a.charmZero)} color={COLORS.charm} />}
+      {a.charmZero && <RailRow label={levelCalcTag("model-time-decay-flip")} value={fmtK(a.charmZero)} sub={distPct(a.charmZero)} color={COLORS.charm} />}
       <RailRow label={zoneLabel(dzLow, dzHigh)} value={dzStr} color={COLORS.dz} highlight />
-      {zeroGamma && <RailRow label="TURNING POINT" value={pFmt(zeroGamma.price)} sub={distPct(zeroGamma.price)} color={COLORS.zeroGamma} backtestKind="zeroGamma" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {charmPocketLow && <RailRow label="DECAY PULL ZONE" value={charmPocketStr} color={COLORS.charm} />}
-      {domMag && <RailRow label="STRONGEST PIN" value={pFmt(domMag.price)} sub={domMag.gex != null ? `${(domMag.gex/1e6).toFixed(1)}M` : undefined} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {zeroGamma && <RailRow label={modelLevelTag("zeroGamma")} value={pFmt(zeroGamma.price)} sub={distPct(zeroGamma.price)} color={COLORS.zeroGamma} backtestKind="zeroGamma" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {charmPocketLow && <RailRow label={levelCalcTag("model-decay-pull")} value={charmPocketStr} color={COLORS.charm} />}
+      {domMag && <RailRow label={modelLevelTag("dominantMag")} value={pFmt(domMag.price)} sub={domMag.gex != null ? `${(domMag.gex/1e6).toFixed(1)}M` : undefined} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {a.mainPivot && <RailRow label="MAIN PIVOT" value={fmtK(a.mainPivot)} sub={distPct(a.mainPivot)} color={COLORS.amber} />}
 
       {/* Scenario projections */}
@@ -571,12 +574,12 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Downside */}
       <RailDivider label="support" />
-      {dnPivot  && <RailRow label="BELOW FLOOR" value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {dnPivot  && <RailRow label={modelLevelTag("downsidePivot")} value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {putWall  && <RailRow label={modelLevelTagFor("putWall", horizon.levelSource)} value={pFmt(putWall.price)} sub={putWall.gex != null ? `${(Math.abs(putWall.gex)/1e6).toFixed(1)}M GEX` : undefined} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {loVomma  && <RailRow label="FAR LEVEL BELOW" value={pFmt(loVomma.price)} sub={distPct(loVomma.price)} color={COLORS.negGamma} />}
-      {extVac   && <RailRow label="FAST-MOVE ZONE" value={pFmt(extVac.price)} sub={distPct(extVac.price)} color={COLORS.bear} backtestKind="extremeVac" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {zomma    && <RailRow label="SHELF BELOW" value={pFmt(zomma.price)} sub={distPct(zomma.price)} color={COLORS.dz} />}
-      {byKind("mopexMaxPain") && <RailRow label="MAX PAIN" value={pFmt(byKind("mopexMaxPain")?.price)} color={COLORS.amber} backtestKind="mopexMaxPain" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {loVomma  && <RailRow label={modelLevelTag("lowerVomma")} value={pFmt(loVomma.price)} sub={distPct(loVomma.price)} color={COLORS.negGamma} />}
+      {extVac   && <RailRow label={modelLevelTag("extremeVac")} value={pFmt(extVac.price)} sub={distPct(extVac.price)} color={COLORS.bear} backtestKind="extremeVac" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {zomma    && <RailRow label={modelLevelTag("zommaBridge")} value={pFmt(zomma.price)} sub={distPct(zomma.price)} color={COLORS.dz} />}
+      {byKind("mopexMaxPain") && <RailRow label={modelLevelTag("mopexMaxPain")} value={pFmt(byKind("mopexMaxPain")?.price)} color={COLORS.amber} backtestKind="mopexMaxPain" backtestHorizon={horizon.horizon as BacktestHorizon} />}
 
       <div className="mt-2 text-[11px] text-muted-foreground leading-tight [column-span:all]">
         Red = resistance · Green = support<br />
@@ -824,7 +827,7 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
   const pastOf = (kind: "bull" | "bear", end: number) => horizon.levels
     .filter((l) => !LEAD_SKIP_KINDS.includes(l.kind) && (kind === "bull" ? l.price > end + 0.5 : l.price < end - 0.5))
     .sort((x, y) => Math.abs(x.price - end) - Math.abs(y.price - end))
-    .map((l) => ({ name: modelLevelTag(l.kind), price: l.price }));
+    .map((l) => ({ name: modelLevelTag(l.kind, horizon.levelSource), price: l.price }));
   const line = (kind: "bull" | "base" | "bear") => {
     const p = horizon.paths.find((x) => x.kind === kind);
     if (!p) return null;
@@ -867,12 +870,10 @@ const REGIME_LABEL: Record<MMRegime, string> = {
   VANNA_DRIVEN: "volatility-led · VIX moved a point or more since the last session, and the model's volatility sensitivity is over $100M",
   CHARM_DRIVEN: "time-decay-led · Thursday or Friday, with time-decay tightening near the price",
 };
-const ZONE_LABEL: Record<MMZone, string> = {
-  ABOVE_CALL: "above ceiling",
-  CW_TO_0G:   "ceiling to turning point",
-  AT_0G:      "at turning point",
-  "0G_TO_PW": "turning point to floor",
-  BELOW_PW:   "below floor",
+/** The five price zones, in the view's own level names (a call wall is not called a ceiling: shared/levelPlainName.ts). */
+const zoneLabels = (source: ModelHorizon["levelSource"]): Record<MMZone, string> => {
+  const up = modelWallWord("callWall", source), down = modelWallWord("putWall", source), turn = levelCalcWord("net-zero");
+  return { ABOVE_CALL: `above ${up}`, CW_TO_0G: `${up} to ${turn}`, AT_0G: `at ${turn}`, "0G_TO_PW": `${turn} to ${down}`, BELOW_PW: `below ${down}` };
 };
 const ACTION_COLOR: Record<DealerAction, string> = {
   defend:     "#22c55e",
@@ -903,6 +904,7 @@ function cellBg(c: MMCell): string {
 function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
   const mm = horizon.mmMatrix;
   if (!mm) return null;
+  const zoneWords = zoneLabels(horizon.levelSource);
 
   const byKey = new Map<string, MMCell>();
   for (const c of mm.cells) byKey.set(`${c.regime}:${c.zone}`, c);
@@ -918,7 +920,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
           </div>
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
-          <span className="text-amber-400">YOU ARE HERE:</span> {REGIME_LABEL[mm.currentRegime]} · {ZONE_LABEL[mm.currentZone]}
+          <span className="text-amber-400">YOU ARE HERE:</span> {REGIME_LABEL[mm.currentRegime]} · {zoneWords[mm.currentZone]}
         </div>
       </div>
 
@@ -933,7 +935,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
               <th className="p-1 text-left text-muted-foreground font-normal w-20"></th>
               {mm.zones.map((z) => (
                 <th key={z} className="p-1 text-center text-muted-foreground font-semibold uppercase tracking-wider">
-                  {ZONE_LABEL[z]}
+                  {zoneWords[z]}
                 </th>
               ))}
             </tr>
@@ -970,7 +972,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
                           </div>
                         </TooltipTrigger>
                         <TooltipContent side="top" className="font-mono text-[11px] max-w-xs">
-                          <div className="font-semibold mb-1">{REGIME_LABEL[r]} · {ZONE_LABEL[z]}</div>
+                          <div className="font-semibold mb-1">{REGIME_LABEL[r]} · {zoneWords[z]}</div>
                           <div>Action: <span style={{ color: ACTION_COLOR[c.action] }}>{ACTION_LABEL[c.action]}</span></div>
                           <div>P(up): {c.pUp}% · P(pin): {c.pPin}% · P(down): {c.pDown}%</div>
                           <div>Expected move (model): {c.magnitude != null ? `±${c.magnitude}pt` : "not computed (VIX missing)"}</div>
@@ -1100,6 +1102,7 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
         livePriceAtMs={lead?.atMs ?? null}
         modelAtMs={a.asOf * 1000}
         levelColor={levelColor}
+        levelSource={horizon.levelSource ?? null}
       />
     </div>
   );
@@ -1332,7 +1335,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
           {rows.slice().sort((a, b) => b.price - a.price).map((r) => (
             <div key={`${r.kind}-${r.price}`} className="flex gap-1.5 leading-snug">
               <span className="mt-1 inline-block h-1.5 w-1.5 flex-none rounded-full" style={{ background: r.color }} />
-              <span><dt className="inline font-semibold text-foreground">{r.name} {fmtK(r.price)}.</dt>{" "}<dd className="inline text-muted-foreground">{MODEL_LEVEL_WORDS[r.kind]?.means ?? fractalMeans(r.kind) ?? ""}</dd></span>
+              <span><dt className="inline font-semibold text-foreground">{r.name} {fmtK(r.price)}.</dt>{" "}<dd className="inline text-muted-foreground">{modelLevelMeans(r.kind, horizon.levelSource) ?? fractalMeans(r.kind) ?? ""}</dd></span>
             </div>
           ))}
         </dl>
@@ -1543,22 +1546,22 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
             )}
             {cw != null && (
               <ReferenceLine y={cw} stroke={COLORS.callWall} strokeDasharray="4 3" strokeOpacity={0.55} strokeWidth={1}>
-                <Label value={`CEILING ${fmtK(cw)}${cwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.cw * 11} fill={COLORS.callWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`${modelLevelTag("callWall", horizon.levelSource)} ${fmtK(cw)}${cwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.cw * 11} fill={COLORS.callWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             {zg != null && (
               <ReferenceLine y={zg} stroke={COLORS.zeroGamma} strokeDasharray="4 3" strokeOpacity={0.55} strokeWidth={1}>
-                <Label value={`TURNING POINT ${fmtK(zg)}`} position="right" offset={4} dy={tapeNudge.zg * 11} fill={COLORS.zeroGamma} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`${modelLevelTag("zeroGamma")} ${fmtK(zg)}`} position="right" offset={4} dy={tapeNudge.zg * 11} fill={COLORS.zeroGamma} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             {dm != null && dm !== cw && dm !== pw && (
               <ReferenceLine y={dm} stroke="#14b8a6" strokeDasharray="4 3" strokeOpacity={0.45} strokeWidth={1}>
-                <Label value={`STRONGEST PIN ${fmtK(dm)}`} position="right" offset={4} dy={tapeNudge.dm * 11} fill="#14b8a6" fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`${modelLevelTag("dominantMag")} ${fmtK(dm)}`} position="right" offset={4} dy={tapeNudge.dm * 11} fill="#14b8a6" fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             {pw != null && (
               <ReferenceLine y={pw} stroke={COLORS.putWall} strokeDasharray="4 3" strokeOpacity={0.55} strokeWidth={1}>
-                <Label value={`FLOOR ${fmtK(pw)}${pwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.pw * 11} fill={COLORS.putWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`${modelLevelTag("putWall", horizon.levelSource)} ${fmtK(pw)}${pwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.pw * 11} fill={COLORS.putWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             <Line
@@ -1938,6 +1941,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
 
 const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
+/** When the view's levels were read: the shared map's or the re-read's own time, else the view's chain. */
+export const viewLevelsAtMs = (h: ModelHorizon): number | null => h.levelSource?.readAtMs ?? ((h as any).chainAsOfMs as number | null | undefined) ?? (h.audit.asOf != null ? h.audit.asOf * 1000 : null);
+
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
 /** The level source in a few words with its read time ("Levels: the Signals map of today's expiry, read 3:10 PM ET"). */
 export function levelSourceSummary(ls: LevelSourceView): string {
@@ -1957,7 +1963,8 @@ export function levelSourceLine(ls: LevelSourceView): string {
   const read = ls.readAtMs != null ? ` Read ${etDayTimeLabel(ls.readAtMs)}; the Signals card re-reads every minute while the market is open and this tab every half hour, so the two can differ by the latest move.` : "";
   // Only a ceiling or a floor carries the tag on its row (shared/modelLevelWords.ts); the turning point does not.
   const tags = ls.own.filter((x) => x === "ceiling" || x === "floor");
-  const tagged = tags.length ? ` The ${listWords(tags)} ${tags.length > 1 ? "are" : "is"} tagged "${MODEL_OWN_TAG}" where ${tags.length > 1 ? "they are" : "it is"} listed.` : "";
+  // In its place the row carries the count's own name, "call wall" or "put wall" (shared/modelLevelWords.ts).
+  const tagged = tags.length ? ` The ${listWords(tags.map((x) => modelWallWord(x === "ceiling" ? "callWall" : "putWall", ls)))} ${tags.length > 1 ? "are" : "is"} tagged "${MODEL_OWN_TAG}" where ${tags.length > 1 ? "they are" : "it is"} listed.` : "";
   if (!ls.shared.length) return `The Signals card reads no ceiling, floor or turning point for ${ls.view === "today" ? (forToday ? "today" : "the next session") : "this week"}${exp} right now, so the ones here are this model's own, from ${modelOwnWindowWords(ls.view)}.${tagged}`;
   const own = ls.own.length ? ` The Signals card reads no ${listWords(ls.own).replace(" and ", " or ")} right now; ${ls.own.length > 1 ? "those" : "the one"} shown here ${ls.own.length > 1 ? "are" : "is"} this model's own, from ${modelOwnWindowWords(ls.view)}.${tagged}` : "";
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
@@ -2052,6 +2059,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           </details>
         )}
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
+        {/* Which set the levels above and below the price belong to, and when it was read (R-X1). */}
+        <div className="px-1" data-testid="models-view-set"><LevelSetChip set={modelViewSet(horizon.horizon, horizon.levelSource)} takenAtMs={viewLevelsAtMs(horizon)} state={(horizon as any).chainLastSession ? "last_session" : (horizon as any).chainStale ? "stale" : "ok"} expiry={horizon.levelSource?.expiry ?? null} testId="models-view-set-chip" /></div>
         {horizon.levelSource
           ? (
             // Owner review, Sunday, December 20, 2026 (R-X3, R-S2): the method note behind one tap, its set and read time

@@ -1,3 +1,5 @@
+import { EXPOSURE_MAP_DTE } from "../shared/tickerHeatmap";
+import { levelCalcName } from "../shared/levelPlainName";
 import { eventsOnEtDate, releaseCalendarNote } from "../shared/playbookEvents";
 import { levelsSourceFor, INDEX_NOT_WIRED_REASON } from "../shared/chartLevels";
 import { EMPTY_RETRY_CAP_MS, EMPTY_RETRY_SESSION_CAP_MS, emptyRetryDelayMs, modelsCacheGate, modelsPeekReason } from "./modelsBackoff";
@@ -1875,6 +1877,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       let gammaWalls: any = null;
       // Why the chart carries no 45-day option levels, when it does not (a missing state is stated, not silent).
       let gammaWallsReason: string | null = null;
+      /** When the SPY chain behind those levels was read, for the set chip. */
+      let gammaWallsAtMs: number | null = null;
       const isIndex = symbol === "$SPX";
       if (symbol !== "SPY" && !isIndex) gammaWallsReason = `45-day option levels are read for SPY and SPX only, not ${rawSymbol}`;
       if (symbol === "SPY" || isIndex) {
@@ -1886,7 +1890,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           }
           if (r.ok && scale != null) {
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
-            const g = (await r.json())?.enhanced;
+            const reply = await r.json(), g = reply?.enhanced;
+            gammaWallsAtMs = typeof reply?.chainAsOf === "number" && reply.chainAsOf > 0 ? (reply.chainAsOf < 1e12 ? reply.chainAsOf * 1000 : reply.chainAsOf) : null;
             const cw = g?.callWall?.value;
             const pw = g?.putWall?.value;
             const gf = g?.gammaFlip?.value;
@@ -1899,7 +1904,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               // sources only, so it was not inflated).
               zeroGamma: null,
             };
-            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no ceiling, floor or turning point right now"; }
+            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no call wall, put wall or turning point right now"; }
           } else {
             gammaWallsReason = !r.ok ? "the SPY option levels could not be read"
               : "no SPX-to-SPY price ratio could be read, so the SPY levels are not converted to SPX points";
@@ -1916,7 +1921,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         l: b.low,
         c: b.close,
       }));
-      res.json({ ...projection, chartBars, gammaWallsReason });
+      res.json({ ...projection, chartBars, gammaWallsReason, gammaWallsAtMs: gammaWalls ? gammaWallsAtMs : null });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });
@@ -2333,9 +2338,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const levelRows: string[] = [
       levelRow("Call Wall", callWall, callWall.toFixed(0), "dealer call-side wall"),
       levelRow("Put Wall", putWall, putWall.toFixed(0), "dealer put-side wall"),
-      levelRow("Zero Gamma", zeroGamma, zeroGamma.toFixed(1), "dealer gamma flip"),
+      levelRow(levelCalcName("net-zero"), zeroGamma, zeroGamma.toFixed(1), "dealer gamma flip"),
       levelRow("HVL", hvl, hvl.toFixed(0), "highest gamma-vol strike"),
-      levelRow("Gamma Flip", gammaFlip, gammaFlip.toFixed(1), "sign-change threshold"),
+      levelRow(`${levelCalcName("net-zero")} (breakout)`, gammaFlip, gammaFlip.toFixed(1), "sign-change threshold"),
       ...weeklyTargets.map((t) => levelRow(t.name, t.strike, t.strike.toFixed(0), t.role)),
     ];
 
@@ -4026,15 +4031,15 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   //   stale (after-hours OCC lag). sign: call = +, put = − for gamma/gex;
   //   higher-order greeks use institutional formulas matching chainAudit.ts.
   // Returns: per-greek profile + callWall/putWall/gammaFlip + 0..1 stability.
-  app.get("/api/heatmap/thermal", async (req, res) => {
+  app.get("/api/heatmap/thermal", internalRoute("/api/heatmap/thermal", async (req: ExRequest, res: ExResponse) => {
     try {
       const symbol = String(req.query.symbol || "$SPX").trim().toUpperCase() || "$SPX";
-      const dte = req.query.dte ? Math.max(1, parseInt(String(req.query.dte), 10) || 60) : 60;
+      const dte = req.query.dte ? Math.max(1, parseInt(String(req.query.dte), 10) || EXPOSURE_MAP_DTE) : EXPOSURE_MAP_DTE;
       const greekRaw = String(req.query.greek || "gex").toLowerCase();
       const greek = (THERMAL_GREEKS as readonly string[]).includes(greekRaw) ? (greekRaw as ThermalGreek) : "gex";
 
       const { getOptionChain, getOptionChainLadder } = await import("./schwab");
-      // One 60-DTE $SPX request is too large (Schwab 502); the ladder splits it.
+      // One 45-DTE $SPX request is too large (Schwab 502); the ladder splits it.
       const chain = dte > 14 ? await getOptionChainLadder(symbol, dte) : await getOptionChain(symbol, dte);
       if ("error" in chain) {
         return res.status(503).json({ error: chain.error, dataState: chain.dataState ?? "unavailable", message: `Option chain unavailable: ${chain.reason ?? chain.error}` });
@@ -4055,7 +4060,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "server_error", message: e?.message || String(e) });
     }
-  });
+  }));
 
 
   // ── 0DTE Forward — same-day sigma cone + 0DTE-only GEX levels + charm drift ──

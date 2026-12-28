@@ -12,7 +12,7 @@ import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import { pricingInputsLine } from "@shared/pricingInputs";
-import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
+import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainName, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
   /** null when the chain had no positive (negative) strike: the pill is not shown. */
@@ -211,7 +211,7 @@ export default function GammaContextBanner({
         />
         <LevelPill
           id="max-pain"
-          label={CHART_LEVEL_WORDS.maxPain.label}
+          label={maxPainName(levels.maxPainScope)}
           value={levels.maxPain}
           color="bg-violet-500"
           spot={spot}
@@ -223,7 +223,7 @@ export default function GammaContextBanner({
         <ul className="mt-1 space-y-0.5">
           {(["callWall", "zeroGamma", "putWall", "maxPain"] as const).map((k) => (
             <li key={k}>
-              <span className="font-semibold text-foreground/80">{CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.{k === "maxPain" && maxPainCounts(levels.maxPainScope, levels.maxPainExpiry) ? ` ${maxPainCounts(levels.maxPainScope, levels.maxPainExpiry)}.` : ""}
+              <span className="font-semibold text-foreground/80">{k === "maxPain" ? maxPainName(levels.maxPainScope) : CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.{k === "maxPain" && maxPainCounts(levels.maxPainScope, levels.maxPainExpiry) ? ` ${maxPainCounts(levels.maxPainScope, levels.maxPainExpiry)}.` : ""}
             </li>
           ))}
           <li>{CHART_LEVELS_CONVENTION}</li>

@@ -13,6 +13,8 @@
  * phone, 4 across from 640 px); the flags as state chips (contested in amber, the flow level quiet); the VIX and
  * 10-year as one quiet row with its context flags as quiet chips. Words are the face's own, never added to.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcName } from "@shared/levelPlainName";
 import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
@@ -100,7 +102,7 @@ function Progress({ v }: { v: OpeningView }) {
 }
 
 // The share card's colours, as on the Game plan's tiles (owner review, Sunday, December 20, 2026, R-M11).
-const LEVEL_INK: Record<string, string> = { Ceiling: "text-[rgb(var(--bc-call))]", Floor: "text-[rgb(var(--bc-put))]" };
+const LEVEL_INK: Record<string, string> = { [levelCalcName("net-calming-above")]: "text-[rgb(var(--bc-call))]", [levelCalcName("net-calming-below")]: "text-[rgb(var(--bc-put))]" };
 
 /** While it reads: the card in the state it will most likely draw, unseen, so nothing below it jumps. */
 function OpeningLoading() {
@@ -180,6 +182,7 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
           )}
         </div>
 
+        {face.levels.length > 0 && <div data-testid="opening-read-set"><LevelSetChip set="session" takenAtMs={readMs} state={view.state === "stale" ? "stale" : "ok"} nameOnly testId="opening-read-set-chip" /></div>}
         {face.levels.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="opening-read-levels">
             {face.levels.map((l) => (

@@ -18,7 +18,7 @@ const TONE: Record<LevelSetState, string> = {
 };
 const DOT: Record<LevelSetState, string> = { ok: "bg-sky-300", last_session: "bg-slate-400", stale: "bg-amber-300", not_read: "bg-amber-300" };
 
-export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, expiry, nameOnly = false, className = "", testId = "level-set-chip" }: {
+export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, expiry, from, nameOnly = false, className = "", testId = "level-set-chip" }: {
   set: LevelSetId;
   /** When the data behind the levels was read: epoch ms or seconds. Null: the chip says "not read". */
   takenAtMs: number | null | undefined;
@@ -26,6 +26,8 @@ export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, exp
   /** Why the set was not read, for the sheet. */
   reason?: string | null;
   expiry?: string | null;
+  /** Whose options these are, when they are not the ticker on screen's own ("SPY" on an S&P 500 card). */
+  from?: string | null;
   /** For a face that already shows the read's age in a state chip beside this one and has no words to spare: the set's
    *  name alone on the face; the time and full date are in the sheet the chip opens. */
   nameOnly?: boolean;
@@ -33,9 +35,9 @@ export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, exp
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const text = levelSetChip(set, takenAtMs, state);
+  const text = levelSetChip(set, takenAtMs, state, from);
   const shown: LevelSetState = /not read$/.test(text) ? "not_read" : setStateAt(state, takenAtMs, Date.now());
-  const sheet = levelSetSheet(set, takenAtMs, shown, reason, expiry);
+  const sheet = levelSetSheet(set, takenAtMs, shown, reason, expiry, from);
   return (
     <>
       <button
@@ -45,7 +47,7 @@ export default function LevelSetChip({ set, takenAtMs, state = "ok", reason, exp
         data-testid={testId} data-level-set={set} data-state={shown} data-taken-at={text}
       >
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[shown]}`} aria-hidden="true" />
-        <span className="min-w-0">{nameOnly ? levelSetLabel(set) : text}</span>
+        <span className="min-w-0">{nameOnly ? `${from ? `${from} ` : ""}${levelSetLabel(set)}` : text}</span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="bc-define mx-auto max-w-xl rounded-t-2xl border-x border-primary/30 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="level-set-sheet" data-level-set={set}>

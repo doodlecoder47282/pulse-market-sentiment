@@ -4,6 +4,7 @@
 // component so it can be rendered in a headless harness against a sample
 // payload (tests/ux/surface-harness) and screenshotted at several widths.
 
+import { MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { makeProjector, surfaceQuads, thinLabels, rowOfLevel, heightFraction, COMPRESS_POWER, type SurfaceNode, type SurfaceView } from "@shared/surfaceProjection";
 
 export type SurfaceCell = { expIdx: number; strikeIdx: number; expiry: string; dte: number; strike: number; exposure: number; callOI: number; putOI: number };
@@ -188,8 +189,8 @@ export function drawSurface(ctx: CanvasRenderingContext2D, data: SurfaceData, vi
       const y = Math.max(48, Math.min(view.height - 12, top.y - 12));
       ctx.fillText(label, x, y);
     };
-    markWall(data.levels.callWall, "rgba(110,231,183,0.95)", `call wall ${data.levels.callWall ?? ""}`);
-    markWall(data.levels.putWall, "rgba(253,164,175,0.95)", `put wall ${data.levels.putWall ?? ""}`);
+    markWall(data.levels.callWall, "rgba(110,231,183,0.95)", `${MAP_LEVEL_WORDS.up} ${data.levels.callWall ?? ""}`);
+    markWall(data.levels.putWall, "rgba(253,164,175,0.95)", `${MAP_LEVEL_WORDS.down} ${data.levels.putWall ?? ""}`);
     // Axis labels: strikes along the front edge, expiries along the right edge; thinned so they never overlap.
     ctx.fillStyle = "rgba(203,213,225,0.85)";
     ctx.font = "10px ui-monospace, monospace";

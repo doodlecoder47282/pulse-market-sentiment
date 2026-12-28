@@ -14,6 +14,7 @@
 //   face          the card's words (at most 40 with Details closed) and its Details lines
 //   chart         the Models Today levels with the re-read's ceiling, floor and turning point laid over them
 
+import { levelCalcName, levelCalcWord } from "./levelPlainName";
 import { etClock, etDate, etWallToEpochMs, isTradingDay, nextTradingDay, sessionCloseMinutes } from "./exchangeCalendar";
 import { etTime, etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
@@ -435,10 +436,10 @@ const clockAt = (ms: number) => etTimeLabel(ms);
 function levelsList(l: LevelsLike | null): OpeningFace["levels"] {
   if (!l) return [];
   return [
-    { name: "Ceiling", value: lv(l.ceiling) },
-    { name: "Floor", value: lv(l.floor) },
-    { name: "Turning point", value: lv(l.turningPoint) },
-    { name: "Magnet", value: lv(l.magnet) },
+    { name: levelCalcName("net-calming-above"), value: lv(l.ceiling) },
+    { name: levelCalcName("net-calming-below"), value: lv(l.floor) },
+    { name: levelCalcName("net-zero"), value: lv(l.turningPoint) },
+    { name: levelCalcName("pin-near-price"), value: lv(l.magnet) },
   ];
 }
 
@@ -611,9 +612,9 @@ export function openingDetails(v: OpeningView): string[] {
   }
   for (const f of s?.flags ?? []) out.push(`Flag "${f.text}": ${ruleText(f.id)}`);
   if (v.mapNow) out.push(v.mapNow.levels
-    ? `The 0DTE map as read at ${etTimeLabel(v.mapNow.readAtMs)} (expiry ${v.mapNow.levels.expiry ? fullDate(v.mapNow.levels.expiry) : "not read"}): ceiling ${lv(v.mapNow.levels.ceiling)}, floor ${lv(v.mapNow.levels.floor)}, turning point ${lv(v.mapNow.levels.turningPoint)}, magnet ${lv(v.mapNow.levels.magnet)}; the same map the Signals card and Heatseeker show.`
+    ? `The 0DTE map as read at ${etTimeLabel(v.mapNow.readAtMs)} (expiry ${v.mapNow.levels.expiry ? fullDate(v.mapNow.levels.expiry) : "not read"}): ceiling ${lv(v.mapNow.levels.ceiling)}, floor ${lv(v.mapNow.levels.floor)}, turning point ${lv(v.mapNow.levels.turningPoint)}, ${levelCalcWord("pin-near-price")} ${lv(v.mapNow.levels.magnet)}; the same map the Signals card and Heatseeker show.`
     : `The 0DTE map was not read at ${etTimeLabel(v.mapNow.readAtMs)}: ${v.mapNow.reason ?? "reason not given"}.`);
-  if (v.premarket?.levels) out.push(`Pre-market map kept at ${etTimeLabel(v.premarket.readAtMs)}: ceiling ${lv(v.premarket.levels.ceiling)}, floor ${lv(v.premarket.levels.floor)}, turning point ${lv(v.premarket.levels.turningPoint)}, magnet ${lv(v.premarket.levels.magnet)}.`);
+  if (v.premarket?.levels) out.push(`Pre-market map kept at ${etTimeLabel(v.premarket.readAtMs)}: ceiling ${lv(v.premarket.levels.ceiling)}, floor ${lv(v.premarket.levels.floor)}, turning point ${lv(v.premarket.levels.turningPoint)}, ${levelCalcWord("pin-near-price")} ${lv(v.premarket.levels.magnet)}.`);
   else if (v.state !== "closed") out.push("No pre-market map was kept today (9:00 to 9:29 AM ET); the comparison, if shown, is against the map the Models tab reads now.");
   const tries = v.attempts.filter((a) => a.kind === "mark");
   if (tries.length) out.push(`Marks today: ${tries.map((a) => `${clockOf(a.markMin)} ${a.state === "ok" ? (a.stale ? "read, stale" : "read") : `not read (${a.reason ?? "no reason"})`}`).join("; ")}.`);

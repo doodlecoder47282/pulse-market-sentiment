@@ -22,6 +22,9 @@
 // Locked rules: no localStorage, no emojis, peer-to-peer voice, no "scrape".
 // TanStack v5 object form + array query keys + apiRequest.
 
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { asOfToMs } from "@shared/asOfTime";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import DefineLevel from "@/components/DefineLevel";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -618,9 +621,9 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                     }
                   />
                   <KV label="net gex" value={`$${fmtGex(q.data.alpha.positioning.totalGex)}`} />
-                  <KV label="call wall" value={fmtMoney(q.data.alpha.positioning.callWall)} />
-                  <KV label="put wall" value={fmtMoney(q.data.alpha.positioning.putWall)} />
-                  <KV label="gamma flip" value={fmtMoney(q.data.alpha.positioning.gammaFlip)} />
+                  <KV label={levelCalcWord("call-side-above")} value={fmtMoney(q.data.alpha.positioning.callWall)} />
+                  <KV label={levelCalcWord("put-side-below")} value={fmtMoney(q.data.alpha.positioning.putWall)} />
+                  <KV label={levelCalcWord("net-zero")} value={fmtMoney(q.data.alpha.positioning.gammaFlip)} />
                   <KV
                     label="put minus call IV, 8% out"
                     title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. Not a 25-delta skew, and the two legs can be different expiries. Shown as a fact; not part of the lean."
@@ -757,7 +760,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 </div>
               </div>
 
-              {/* Option levels by horizon (R-C6), over the pivot magnets whose "45-day" levels are the 1 month set. */}
+              {/* Option levels by horizon (R-C6), over the pivots, whose option levels are the 1 month set. */}
               <LevelHorizons ticker={ticker} />
 
               {/* Pivot magnet ladder, and the triggers beside it from 1920 px (review of #380: across the whole card a
@@ -766,8 +769,10 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
               {sortedPivots.length > 0 && (
                 <div className="rounded border border-border/40 bg-muted/10 p-2">
                   <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    pivot magnets · top {sortedPivots.length}
+                    pivots and stacked levels · top {sortedPivots.length}
                   </div>
+                  {/* The option levels in this list are the 45-day set, the Chart banner's own (R-X1, R-C6). */}
+                  {sortedPivots.some((l) => /Wall$|Flip$|zeroGamma/.test(l.label)) && <div className="mb-1.5" data-testid="pivot-set"><LevelSetChip set="month45" takenAtMs={asOfToMs((q.data as any)?.alpha?.positioning?.chainAsOfMs ?? (q.data as any)?.alpha?.asOf ?? null)} testId="pivot-set-chip" /></div>}
                   <div className="space-y-1 3xl:max-w-[640px]">
                     {sortedPivots.map((l, i) => (
                       <div
@@ -792,7 +797,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           </span>
                           {l.confluence > 1 && (
                             <span className="font-mono text-[11px] text-amber-300">
-                              <DefineLevel label={l.tier === "magnet" ? "magnet" : "key level"}>x{l.confluence}</DefineLevel>
+                              <DefineLevel label={levelCalcName(l.tier === "magnet" ? "stacked-readings" : "paired-readings")}>x{l.confluence}</DefineLevel>
                             </span>
                           )}
                         </div>

@@ -1,3 +1,6 @@
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { asOfToMs } from "@shared/asOfTime";
+import { levelCalcName } from "@shared/levelPlainName";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useSwipeTabs } from "@/hooks/useSwipeTabs";
 import { stockSessionAt } from "@shared/stockSession";
@@ -1040,6 +1043,7 @@ export default function Dashboard() {
                   <UnavailablePanel title="Dealer gamma" state="unavailable" reason={sectionReason("gamma")} testId="unavailable-gamma" />
                 ) : (
                 <>
+                  <div className="mb-2" data-testid="dealer-gamma-set"><LevelSetChip set="month45" from="SPY" takenAtMs={asOfToMs(data?.gammaAsOf ?? null)} state={data?.gammaStale ? "stale" : "ok"} testId="dealer-gamma-set-chip" /></div>
                   <div className="mb-3 flex flex-wrap gap-2 text-xs sm:gap-3">
                     {/* TODO(threshold-context): no baseline for Net GEX in the API. To satisfy
                         North Star rule 5 ("$1.2B (vs 30D avg $0.8B, p25 ...)"), GammaStructure
@@ -1058,10 +1062,10 @@ export default function Dashboard() {
                       tone={gamma.regime === "positive" ? "bull" : gamma.regime === "negative" ? "bear" : "warn"}
                       sub={gamma.regime === "positive" ? "mean-reversion" : gamma.regime === "negative" ? "trend/breakout" : "net GEX within ±$50M"}
                     />
-                    <KeyStat label="Call Wall" value={fmt.num(gamma.callWall, 0)} sub="resistance" tone="neutral" />
-                    <KeyStat label="Put Wall" value={fmt.num(gamma.putWall, 0)} sub="support" tone="neutral" />
-                    <KeyStat label="Zero-Γ Flip" value={gamma.zeroGamma ? fmt.num(gamma.zeroGamma, 1) : "—"} sub="regime boundary" tone="warn" />
-                    <KeyStat label="Max Pain" value={fmt.num(gamma.maxPain, 0)} sub={`exp +${gamma.nearestDte}d`} tone="neutral" />
+                    <KeyStat label={levelCalcName("call-side-above")} value={fmt.num(gamma.callWall, 0)} sub="resistance" tone="neutral" />
+                    <KeyStat label={levelCalcName("put-side-below")} value={fmt.num(gamma.putWall, 0)} sub="support" tone="neutral" />
+                    <KeyStat label={levelCalcName("net-zero")} value={gamma.zeroGamma ? fmt.num(gamma.zeroGamma, 1) : "—"} sub="regime boundary" tone="warn" />
+                    <KeyStat label={levelCalcName("max-pain-expiry")} value={fmt.num(gamma.maxPain, 0)} sub={`exp +${gamma.nearestDte}d`} tone="neutral" />
                     {(() => {
                       const buckets = gamma.pcrByBucket && gamma.pcrByBucket.length
                         ? gamma.pcrByBucket
@@ -1346,10 +1350,10 @@ const READING_TABS: ReadonlySet<string> = new Set(["cosmos", "news", "takefive",
 const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move, under the usual convention that customers sell calls and buy puts (dealers long calls, short puts). Positive = dealers long gamma (stabilizing); negative = short gamma (amplifying moves). Uses the prior session's open interest.",
   "Regime": "Gamma regime based on net dealer positioning. Positive gamma → mean-reversion / range-bound. Negative gamma → trend-following / breakout potential.",
-  "Call Wall": "Strike with the largest positive gamma exposure (call concentration). Acts as a ceiling: dealer hedging tends to push against rallies above this level.",
-  "Put Wall": "Strike with the largest negative gamma exposure (put concentration). Acts as a floor: dealer hedging tends to support dips below this level.",
-  "Zero-Γ Flip": "Zero Gamma level: the price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
-  "Max Pain": "Options max pain: the strike price where the total value of outstanding options contracts is minimized. Price tends to gravitate here near expiry.",
+  [levelCalcName("call-side-above")]: "Strike at or above the price with the most call positioning; puts are not counted against it. In the model rallies tend to stall there.",
+  [levelCalcName("put-side-below")]: "Strike below the price with the most put positioning; calls are not counted against it. In the model drops tend to slow there.",
+  [levelCalcName("net-zero")]: "Zero gamma level: the price where net dealer gamma flips sign. Below = negative gamma (amplified moves); above = positive gamma (dampened).",
+  [levelCalcName("max-pain-expiry")]: "Max pain of the nearest expiry alone: the strike price where the total value of outstanding options contracts is minimized. Price tends to gravitate here near expiry.",
   "PCR (OI)": "Put/Call ratio by open interest. >1.5 = heavy put positioning (fear/hedging); <0.7 = call-heavy (complacency/bullish). DTE bucket selectable below.",
   "Q-Score": "Quantitative composite sentiment score (0–100). <30 = pinned/fear, 30–60 = mixed, >60 = fragile/greed. Weights VIX, gamma, PCR, term structure, social, F&G.",
 };

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { etDayTimeLabel } from "@shared/etTime";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { horizonBasis, HORIZON_KEYS, HORIZON_LABEL, HORIZON_NOTES, type HorizonKey, type LevelHorizonsResponse } from "@shared/levelHorizons";
 
 const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: 2 });
@@ -26,9 +28,9 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
   const spot = d?.spot ?? null;
   const away = (v: number | null) => (v != null && spot ? `${v >= spot ? "+" : ""}${(((v - spot) / spot) * 100).toFixed(1)}%` : null);
   const tiles: Array<{ name: string; v: number | null; ink: string; ring: string }> = [
-    { name: "Ceiling", v: h?.ceiling ?? null, ink: "text-[rgb(var(--bc-call))]", ring: "border-[rgb(var(--bc-call)/0.35)]" },
-    { name: "Turning point", v: h?.turningPoint ?? null, ink: "text-foreground", ring: "border-border/50" },
-    { name: "Floor", v: h?.floor ?? null, ink: "text-[rgb(var(--bc-put))]", ring: "border-[rgb(var(--bc-put)/0.35)]" },
+    { name: levelCalcName("call-side-above"), v: h?.ceiling ?? null, ink: "text-[rgb(var(--bc-call))]", ring: "border-[rgb(var(--bc-call)/0.35)]" },
+    { name: levelCalcName("net-zero"), v: h?.turningPoint ?? null, ink: "text-foreground", ring: "border-border/50" },
+    { name: levelCalcName("put-side-below"), v: h?.floor ?? null, ink: "text-[rgb(var(--bc-put))]", ring: "border-[rgb(var(--bc-put)/0.35)]" },
   ];
   return (
     <div className="rounded-xl border border-border/40 bg-gradient-to-b from-background/60 to-background/20 p-3" data-testid="level-horizons" data-horizon={key} data-state={h?.state ?? (q.isError ? "not_read" : "loading")}>
@@ -60,6 +62,8 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
               </div>
             ))}
           </div>
+          {/* The 1 month set is the Chart banner's 45-day set; the other horizons are sets of their own. */}
+          <div className="mt-2" data-testid="level-horizons-set"><LevelSetChip set={key === "month" ? "month45" : "horizon"} takenAtMs={d.readAtMs} testId="level-horizons-set-chip" /></div>
           <p className="mt-2 text-[12px] leading-snug text-muted-foreground" data-testid="level-horizons-basis">{horizonBasis(h)}</p>
         </>
       )}
@@ -67,7 +71,7 @@ export default function LevelHorizons({ ticker }: { ticker: string }) {
         <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Details</summary>
         <div className="mt-1 space-y-1">
           {d?.readAtMs ? <p>Option chain read {etDayTimeLabel(d.readAtMs)}{spot ? `, with the price at ${px(spot)}` : ""}. Percentages are from that price.</p> : null}
-          {d?.horizons.map((x) => <p key={x.key}>{HORIZON_LABEL[x.key]}: {x.state === "ok" ? `ceiling ${x.ceiling != null ? px(x.ceiling) : "none found"}, turning point ${x.turningPoint != null ? px(x.turningPoint) : "none found"}, floor ${x.floor != null ? px(x.floor) : "none found"}. ` : ""}{horizonBasis(x)}</p>)}
+          {d?.horizons.map((x) => <p key={x.key}>{HORIZON_LABEL[x.key]}: {x.state === "ok" ? `${levelCalcWord("call-side-above")} ${x.ceiling != null ? px(x.ceiling) : "none found"}, ${levelCalcWord("net-zero")} ${x.turningPoint != null ? px(x.turningPoint) : "none found"}, ${levelCalcWord("put-side-below")} ${x.floor != null ? px(x.floor) : "none found"}. ` : ""}{horizonBasis(x)}</p>)}
           {!year && <p>1 year: not read until picked.</p>}
           {HORIZON_NOTES.map((n) => <p key={n}>{n}</p>)}
         </div>

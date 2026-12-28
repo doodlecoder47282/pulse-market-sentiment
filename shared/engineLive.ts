@@ -10,7 +10,7 @@ import { regimeTrack, type RegimeTrack } from "./processControl";
 import { normalRange, reflectionTouch, finishBeyond } from "./pathDensity";
 import { etDate, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { modelLevelTag } from "./modelLevelWords";
+import { modelLevelTag, type LevelSourceLike } from "./modelLevelWords";
 import { HORIZON_LABEL, endedLine, horizonsWords, levelOddsWords, pct, rangeLine, recordLine, regimeAlarmLine, replayLine, replayShort, terrainLine, touchLine, count } from "./engineWords";
 import { ENGINE_RECORD_MIN } from "./engineRecord";
 import {
@@ -28,7 +28,7 @@ export const ENGINE_LIMITS: string[] = [
 ];
 
 /** Levels the Models tab draws for each horizon (kind and price), keyed by engine horizon. */
-export type LevelsByHorizon = Partial<Record<number, ReadonlyArray<{ kind: string; price: number }>>>;
+export type LevelsByHorizon = Partial<Record<number, ReadonlyArray<{ kind: string; price: number; source?: LevelSourceLike | null }>>>;
 /** Graded live rows per horizon: graded count and how many the 80% range held. */
 export type RecordByHorizon = Partial<Record<number, { graded: number; in80: number }>>;
 
@@ -91,13 +91,13 @@ function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplayS
   return { state, changeDate, direction: ev ? ev.direction : null, baselineStart: dateOf(start), baselineDays, sigmaDaily: sigma, sigmaRobust: robust, lastOutlierDate: lastOutlier != null ? dateOf(lastOutlier) : null, line, alarmLine: alarm };
 }
 
-function pickLevels(price: number, levels: ReadonlyArray<{ kind: string; price: number }> | undefined): Array<{ kind: string; price: number }> {
-  const out: Array<{ kind: string; price: number }> = [];
+function pickLevels(price: number, levels: ReadonlyArray<{ kind: string; price: number; source?: LevelSourceLike | null }> | undefined): Array<{ kind: string; price: number; source?: LevelSourceLike | null }> {
+  const out: Array<{ kind: string; price: number; source?: LevelSourceLike | null }> = [];
   for (const l of levels ?? []) {
     if (!l || SKIP_KINDS.has(l.kind) || !(Number.isFinite(l.price) && l.price > 0)) continue;
     if (Math.abs(l.price / price - 1) < 1e-4) continue;
     if (out.some((o) => Math.abs(o.price / l.price - 1) < 1e-4)) continue;
-    out.push({ kind: l.kind, price: l.price });
+    out.push({ kind: l.kind, price: l.price, source: l.source });
   }
   return out.sort((a, b) => Math.abs(a.price - price) - Math.abs(b.price - price)).slice(0, MAX_LEVELS);
 }
@@ -178,7 +178,7 @@ export function buildEngineView(input: {
       if (!note && method === "history") ({ touch, finish } = historyTouch(distE0, d, sigE0[last]));
       else if (!note && method === "reflection") { touch = reflectionTouch(d, sigE0[last], h); finish = finishBeyond(Math.abs(d), sigE0[last], h); }
       if (!rp.touch.finishShown) finish = null;
-      const name = modelLevelTag(l.kind).toLowerCase().replace(/^./, (c) => c.toUpperCase());
+      const name = modelLevelTag(l.kind, l.source).toLowerCase().replace(/^./, (c) => c.toUpperCase());
       return {
         kind: l.kind, name, price: l.price, side, distancePct, touch, finish, method: note ? null : method, reachedToday,
         n: method === "history" ? distE0.n : 0, separate: method === "history" ? distE0.separate : 0, tries,

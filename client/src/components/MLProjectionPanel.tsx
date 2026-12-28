@@ -33,6 +33,7 @@
 //
 // No localStorage / sessionStorage / cookies. No emojis.
 
+import { levelCalcTag, levelCalcWord } from "@shared/levelPlainName";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { friendlyError } from "@/lib/friendlyError";
@@ -574,11 +575,11 @@ export default function MLProjectionPanel() {
       specs.push({ key, label, value: v, color, dash, weight, emphasis });
     };
     push("upVomma", "UP VOMMA", levels.vommaUpper?.value, "#22c55e", "6 4", 1);
-    push("callWall", "CALL WALL", levels.callWall?.value, "#22c55e", undefined, 2, true);
+    push("callWall", levelCalcTag("call-side-above"), levels.callWall?.value, "#22c55e", undefined, 2, true);
     push("zomma", "ZOMMA", levels.zomma?.value, "#22d3ee", "6 4", 1);
-    push("flip", "0-Γ FLIP", levels.gammaFlip?.value, "#ef4444", "6 4", 2, true);
-    push("maxPain", "MAX PAIN (nearest expiry)", levels.mopex?.value, "#facc15", "4 4", 1);
-    push("putWall", "PUT WALL", levels.putWall?.value, "#ef4444", undefined, 2, true);
+    push("flip", levelCalcTag("net-zero"), levels.gammaFlip?.value, "#ef4444", "6 4", 2, true);
+    push("maxPain", levelCalcTag("max-pain-expiry"), levels.mopex?.value, "#facc15", "4 4", 1);
+    push("putWall", levelCalcTag("put-side-below"), levels.putWall?.value, "#ef4444", undefined, 2, true);
     push("dnVomma", "DN VOMMA", levels.vommaLower?.value, "#fb923c", "6 4", 1);
     for (let i = 0; i < (levels.topGexStrikes ?? []).slice(0, 3).length; i++) {
       const s = levels.topGexStrikes[i];
@@ -895,11 +896,11 @@ export default function MLProjectionPanel() {
   }
   if (callDistPct != null && Math.abs(callDistPct) < 0.005 && levels?.callWall?.value) {
     interpretations.push(
-      `near call wall ($${fmtPrice(levels.callWall.value)}) — pin risk.`,
+      `near ${levelCalcWord("call-side-above")} ($${fmtPrice(levels.callWall.value)}) — pin risk.`,
     );
   } else if (flipDistPct != null && flipDistPct > 0 && levels?.gammaFlip?.value) {
     interpretations.push(
-      `below flip ($${fmtPrice(levels.gammaFlip.value)}) — momentum down has tailwind.`,
+      `below ${levelCalcWord("net-zero")} ($${fmtPrice(levels.gammaFlip.value)}) — momentum down has tailwind.`,
     );
   } else if (flipDistPct != null && flipDistPct < 0 && levels?.gammaFlip?.value) {
     interpretations.push(

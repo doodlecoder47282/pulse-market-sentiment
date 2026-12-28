@@ -1,3 +1,4 @@
+import { levelCalcName } from "../shared/levelPlainName";
 import { vixToAtmPct } from "@shared/vol";
 import { etClock, sessionCloseMinutes } from "./exchangeCalendar";
 import { UpstreamUnavailableError } from "@shared/unavailable";
@@ -335,10 +336,10 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
 
   // ─── Level magnets (for chart overlays) ─────────────────────────────────────
   const magnets: LevelMagnet[] = ([
-    { level: callWall,  label: "Call Wall",  kind: "callWall",  strength: "primary"   },
-    { level: putWall,   label: "Put Wall",   kind: "putWall",   strength: "primary"   },
-    { level: gammaFlip, label: "Gamma Flip", kind: "gammaFlip", strength: "primary"   },
-    ...(maxPain != null ? [{ level: maxPain,   label: "Max pain, nearest expiry", kind: "maxPain",   strength: "secondary" }] : []),
+    { level: callWall,  label: levelCalcName("call-side-above"),  kind: "callWall",  strength: "primary"   },
+    { level: putWall,   label: levelCalcName("put-side-below"),   kind: "putWall",   strength: "primary"   },
+    { level: gammaFlip, label: levelCalcName("net-zero"), kind: "gammaFlip", strength: "primary"   },
+    ...(maxPain != null ? [{ level: maxPain,   label: levelCalcName("max-pain-expiry"), kind: "maxPain",   strength: "secondary" }] : []),
     { level: spot,      label: "Spot",       kind: "spot",      strength: "secondary" },
   ] as LevelMagnet[]).sort((a, b) => a.level - b.level);
 
@@ -359,10 +360,10 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     { key: "vix",       label: "VIX",             value: vix,                 source: "Schwab",       asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: `1σ daily ±$${sigma.toFixed(2)}` },
     { key: "vix9d",     label: "VIX9D",           value: term?.vix9d ?? "unavailable", source: "Schwab",       asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt },
     { key: "vix3m",     label: "VIX3M",           value: term?.vix3m ?? "unavailable", source: "Schwab",       asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: termLabel },
-    { key: "callWall",  label: "Call Wall",       value: callWall,            source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top call OI strike` },
-    { key: "putWall",   label: "Put Wall",        value: putWall,             source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top put OI strike` },
-    { key: "gammaFlip", label: "Gamma Flip",      value: gammaFlip,           source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Zero-gamma level (Perfiliev)` },
-    { key: "maxPain",   label: "Max pain, nearest expiry", value: maxPain ?? "unavailable", source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf },
+    { key: "callWall",  label: levelCalcName("call-side-above"),       value: callWall,            source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top call OI strike` },
+    { key: "putWall",   label: levelCalcName("put-side-below"),        value: putWall,             source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top put OI strike` },
+    { key: "gammaFlip", label: levelCalcName("net-zero"),      value: gammaFlip,           source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Zero-gamma level (Perfiliev)` },
+    { key: "maxPain",   label: levelCalcName("max-pain-expiry"), value: maxPain ?? "unavailable", source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf },
     { key: "totalGex",  label: "Total GEX",       value: `${(totalGex / 1e9).toFixed(2)}B`, source: "Computed", asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: isPositiveGamma ? "Positive (pin)" : "Negative (momentum)" },
     { key: "composite", label: "Composite (market blocks)", value: compScore ?? "unavailable", source: "Computed", asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: compScore != null ? (composite?.label ?? "") : "unavailable: no implied-vol / positioning gauge; scenario tilt skipped" },
   ];

@@ -11,6 +11,7 @@
 //   - each card's read for "Copy for AI", from the reply the card already has (no number is worked out again).
 
 /** The Trade Desk tab's cards, in the order the tab always drew them. Order flow keeps the key it has on Regime. */
+import { levelCalcTag } from "@shared/levelPlainName";
 export const DESK_CARDS = [
   "desk-close", "desk-board",
   "desk-playbook", "desk-intraday", "order-flow", "desk-vix", "desk-gamma",
@@ -152,8 +153,8 @@ export function deskAiCard(id: DeskCard, state: "loading" | "unavailable" | "ok"
 
 /** A hedge zone's label as the gamma map's ladder shows it (the card's own short codes; its footnote spells them out). */
 export const DESK_ZONE_LABEL: Record<string, string> = {
-  "call-wall": "CALL WALL",
-  "put-wall": "PUT WALL",
+  "call-wall": levelCalcTag("call-side-above"),
+  "put-wall": levelCalcTag("put-side-below"),
   "secondary-resistance": "RES",
   "secondary-support": "SUP",
   "local-extreme": "EXT",

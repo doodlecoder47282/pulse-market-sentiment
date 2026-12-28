@@ -83,8 +83,8 @@ export interface LevelBook {
  * "Session set · 9:35 AM ET, Dec 21, 2026". A set that was not read says so and carries no time.
  * At most 8 words in every state (tested), so a card's face can afford it.
  */
-export function levelSetChip(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok"): string {
-  const label = LEVEL_SETS[set].label;
+export function levelSetChip(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", from?: string | null): string {
+  const label = `${from ? `${from} ` : ""}${LEVEL_SETS[set].label}`;
   const ms = typeof takenAtMs === "number" && Number.isFinite(takenAtMs) && takenAtMs > 0 ? (takenAtMs < 1e12 ? takenAtMs * 1000 : takenAtMs) : null;
   const t = ms != null ? etTimeLabel(ms) : "";
   if (state === "not_read" || ms == null || !t) return `${label} · not read`;
@@ -101,16 +101,19 @@ export function setStateAt(state: LevelSetState, takenAtMs: number | null | unde
   return etDate(at) !== day || close == null || nowMs >= close ? "last_session" : "ok";
 }
 
+/** A chip in a pure face: which set and when it was read. The face draws the set's name; the tap has the time. */
+export interface SetRef { set: LevelSetId; takenAtMs: number | null }
+
 /** What the chip opens (the definition sheet): the set, when it was read, what it counts and how often it is redone. */
 export interface LevelSetSheet { title: string; when: string; counts: string; state: string | null; recalc: string }
-export function levelSetSheet(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null): LevelSetSheet {
+export function levelSetSheet(set: LevelSetId, takenAtMs: number | null | undefined, state: LevelSetState = "ok", reason?: string | null, expiry?: string | null, from?: string | null): LevelSetSheet {
   const w = LEVEL_SETS[set];
   const chip = levelSetChip(set, takenAtMs, state);
   const when = chip.slice(w.label.length + 3);
   return {
     title: w.label,
     when: when === "not read" ? "Not read" : `Read ${when}`,
-    counts: `These levels count ${w.rule}${expiry ? ` (expiry ${fullDate(expiry)})` : ""}. A level with the same name under another set counts other expiries, so its number can differ.`,
+    counts: `These levels count ${w.rule}${expiry ? ` (expiry ${fullDate(expiry)})` : ""}${from ? `, read from ${from} options` : ""}. A level with the same name under another set counts other expiries, so its number can differ.`,
     state: state === "last_session" ? "This is the last session's read." : state === "stale" ? "This read is not current: the last refresh failed." : state === "not_read" || when === "not read" ? `Not read${reason ? `: ${reason}` : ""}.` : null,
     recalc: w.recalc,
   };
@@ -149,7 +152,7 @@ export interface ChartLevelsLike {
   symbol: string;
   supported: boolean;
   spot: number | null;
-  levels: { callWall: number | null; putWall: number | null; zeroGamma: number | null; maxPain?: number | null } | null;
+  levels: { callWall: number | null; putWall: number | null; zeroGamma: number | null; maxPain?: number | null; maxPainScope?: "nearest" | "pooled" } | null;
   reason?: string | null;
   /** Epoch seconds (older replies: ms or an ISO string). */
   asOf?: number | string | null;
@@ -183,6 +186,25 @@ export interface OffExchangeLike {
   sample: { lastMs: number | null; offExchangePrints: number };
 }
 
+/** GET /api/heatmap/thermal as served: the map the GEX heatmap, the Chart gamma map and Regime all draw. */
+export interface ExposureLike {
+  spot?: number | null;
+  levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } | null;
+  dataState?: string;
+  reason?: string | null;
+  asOf?: number | null;
+  chain?: { asOfMs: number | null; stale?: boolean; lastSession?: boolean } | null;
+}
+
+/** One view of GET /api/models as served: the Month and 3 Months levels, the model's own count. */
+export interface ViewLike {
+  spot?: number | null;
+  levels?: Array<{ kind: string; price: number }>;
+  chainAsOfMs?: number | null;
+  chainStale?: boolean;
+  chainLastSession?: boolean;
+}
+
 export interface VixLike { vix: number | null; vvix: number | null; stale?: boolean; sessionOpen?: boolean; readAtMs: number | null }
 
 export interface LevelBookInputs {
@@ -194,6 +216,10 @@ export interface LevelBookInputs {
   chart: Read<ChartLevelsLike>;
   heat: Read<HeatLike>;
   offExchange: Read<OffExchangeLike>;
+  /** The 12-expiry map; the Models Month and 3 Months views (index only). Left out by an older caller: "not read". */
+  exposure?: Read<ExposureLike>;
+  viewMonth?: Read<ViewLike>;
+  viewQuarter?: Read<ViewLike>;
   vix: Read<VixLike>;
 }
 
@@ -251,7 +277,8 @@ function chartSet(symbol: string, r: Read<ChartLevelsLike>, nowMs: number): Leve
     levels: [
       ...level("call-side-above", c.levels.callWall, spot),
       ...level("net-zero", c.levels.zeroGamma, spot),
-      ...level("max-pain", c.levels.maxPain, spot),
+      // SPY's max pain counts its nearest expiry alone; every other ticker's pools 0 to 45 days (shared/chartBannerWords.ts).
+      ...level(c.levels.maxPainScope === "nearest" ? "max-pain-expiry" : "max-pain", c.levels.maxPain, spot),
       ...level("put-side-below", c.levels.putWall, spot),
     ],
   };
@@ -288,6 +315,33 @@ function heatSet(symbol: string, r: Read<HeatLike>, nowMs: number): LevelBookSet
   };
 }
 
+function exposureSet(symbol: string, r: Read<ExposureLike> | undefined, nowMs: number): LevelBookSet {
+  const source = "server/thermalHeatmap.ts (GET /api/heatmap/thermal)";
+  const h = r?.data;
+  if (!h || !h.levels || !fin(h.spot)) return emptySet("exposureMap", symbol, source, h?.reason ?? r?.reason ?? "the 12-expiry map was not read");
+  const w = LEVEL_SETS.exposureMap, at = ms(h.chain?.asOfMs ?? h.asOf ?? null), spot = h.spot;
+  const levels = [...level("map-calming-above", h.levels.callWall, spot), ...level("net-zero", h.levels.gammaFlip, spot), ...level("map-swing-below", h.levels.putWall, spot)];
+  return {
+    set: "exposureMap", label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at,
+    state: setStateAt(h.chain?.lastSession ? "last_session" : h.chain?.stale ? "stale" : "ok", at, nowMs), reason: levels.length ? null : h.reason ?? "the map names no level right now", applies: true, recalc: w.recalc, source, levels,
+  };
+}
+
+/** A Models view's own levels, under the names the view prints (shared/modelLevelWords.ts): never "ceiling" or "floor". */
+const VIEW_KINDS: ReadonlyArray<[string, LevelCalcId]> = [["callWall", "call-side-above"], ["zeroGamma", "net-zero"], ["dominantMag", "model-strongest-pin"], ["mopexMaxPain", "max-pain"], ["putWall", "put-side-below"]];
+function viewSet(set: "viewMonth" | "viewQuarter", symbol: string, r: Read<ViewLike> | undefined, nowMs: number): LevelBookSet {
+  const source = "server/models.ts (GET /api/models)";
+  if (!isIndex(symbol)) return emptySet(set, symbol, source, "the Models views in the book are the S&P 500's", false);
+  const v = r?.data;
+  if (!v || !Array.isArray(v.levels)) return emptySet(set, symbol, source, r?.reason ?? "the view was not built");
+  const w = LEVEL_SETS[set], at = ms(v.chainAsOfMs ?? null), spot = fin(v.spot) ? v.spot : null;
+  const levels = VIEW_KINDS.flatMap(([kind, calc]) => level(calc, v.levels!.find((l) => l.kind === kind)?.price, spot));
+  return {
+    set, label: w.label, symbol, rule: w.rule, expiry: null, spot, takenAtMs: at, state: setStateAt(v.chainLastSession ? "last_session" : v.chainStale ? "stale" : "ok", at, nowMs),
+    reason: levels.length ? null : "the view names no level right now", applies: true, recalc: w.recalc, source, levels,
+  };
+}
+
 function offExchangeSet(symbol: string, r: Read<OffExchangeLike>): LevelBookSet {
   const source = "server/offExchangeStore.ts (GET /api/offexchange/levels)";
   const o = r.data;
@@ -313,7 +367,8 @@ function bookVix(r: Read<VixLike>): BookVix {
 export function composeLevelBook(i: LevelBookInputs): LevelBook {
   return {
     symbol: i.symbol, nowMs: i.nowMs,
-    sets: [sharedSet("session", i.symbol, i.session, i.nowMs), sharedSet("week", i.symbol, i.week, i.nowMs), chartSet(i.symbol, i.chart, i.nowMs), heatSet(i.symbol, i.heat, i.nowMs), offExchangeSet(i.symbol, i.offExchange)],
+    sets: [sharedSet("session", i.symbol, i.session, i.nowMs), sharedSet("week", i.symbol, i.week, i.nowMs), chartSet(i.symbol, i.chart, i.nowMs), heatSet(i.symbol, i.heat, i.nowMs), offExchangeSet(i.symbol, i.offExchange),
+      exposureSet(i.symbol, i.exposure, i.nowMs), viewSet("viewMonth", i.symbol, i.viewMonth, i.nowMs), viewSet("viewQuarter", i.symbol, i.viewQuarter, i.nowMs)],
     vix: bookVix(i.vix),
   };
 }
@@ -327,6 +382,9 @@ export interface NearGroup { set: LevelSetId; chip: string; chipTitle: string; t
 
 /** Levels further than this from their set's price are left to their own tab. */
 export const NEAR_PRICE_PCT = 3;
+/** The sets the near-price list shows. The 12-expiry map and the two longer Models views are on their own cards: with them the list ran past its panel and its 40 words. */
+export const NEAR_SETS: readonly LevelSetId[] = ["session", "week", "month45", "expiryMap", "offExchange"];
+const inNear = (s: LevelBookSet) => s.applies && NEAR_SETS.includes(s.set);
 
 /**
  * Every set's levels within NEAR_PRICE_PCT of that set's own price, highest first, each group under its set chip.
@@ -334,11 +392,14 @@ export const NEAR_PRICE_PCT = 3;
  * averaged or converted between sets or tickers.
  */
 export function levelsNearPrice(b: LevelBook, maxPct: number = NEAR_PRICE_PCT): NearGroup[] {
-  return b.sets.filter((s) => s.applies).map((s) => ({
+  return b.sets.filter(inNear).map((s) => ({
     set: s.set, chip: levelSetChip(s.set, s.takenAtMs, s.state), chipTitle: levelSetChipTitle(s.set, s.state, s.reason, s.expiry), takenAtMs: s.takenAtMs, expiry: s.expiry, symbol: s.symbol, state: s.state, reason: s.reason,
     rows: s.levels.filter((l) => l.awayPct == null || Math.abs(l.awayPct) <= maxPct).sort((x, y) => y.value - x.value).map((l) => ({ set: s.set, name: l.name, value: l.value, awayPct: l.awayPct, basis: l.basis })),
   }));
 }
+
+/** The sets the near-price list leaves to their own cards, in one line for its Details. */
+export const NEAR_LEFT_OUT = `Not in this list: the ${LEVEL_SETS.exposureMap.label} (the GEX heatmap, the Chart gamma map and Regime), and the ${LEVEL_SETS.viewMonth.label} and ${LEVEL_SETS.viewQuarter.label} (Models). Each is on its own card under its own chip.`;
 
 /** The VIX condition in one short line for a card's face, in the Signals VIX line's own words (shared/signalsCompact.ts). */
 export function vixFace(v: BookVix): string {
@@ -350,7 +411,7 @@ export const NEAR_TITLE = "All levels near price";
 /** Every word on the list's face outside its number rows, for the 40-word budget (tested over every state). */
 export function levelsNearFaceText(b: LevelBook): string {
   const index = b.symbol === "$SPX";
-  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.filter((s) => s.applies).map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
+  return [NEAR_TITLE, `${index ? "S&P 500" : b.symbol} · read-only`, ...b.sets.filter(inNear).map((s) => levelSetChip(s.set, s.takenAtMs, s.state)), vixFace(b.vix)].join(" ");
 }
 
 // ── Agreement: one name, one number ───────────────────────────────────────────────────────────────────────────────

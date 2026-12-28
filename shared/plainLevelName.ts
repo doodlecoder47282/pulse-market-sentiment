@@ -14,8 +14,7 @@ const NAMES: Array<[RegExp, string]> = [
   [/\bstraddle range top\b/gi, "top of the priced move"],
   [/\bstraddle range bottom\b/gi, "bottom of the priced move"],
   [/([+-])1 sigma to the close\b/gi, "$1one typical move to the close"],
-  [/\bcall wall\b/gi, "ceiling"],
-  [/\bput wall\b/gi, "floor"],
+  // "call wall" and "put wall" pass through: they are the call-side and put-side counts, not a ceiling or a floor.
   [/\bpocket above\b/gi, "thin spot above"],
   [/\bpocket below\b/gi, "thin spot below"],
   [/\bpivot R1\b/g, "resistance from yesterday's pivot (R1)"],

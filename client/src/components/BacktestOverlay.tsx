@@ -9,6 +9,7 @@
  *   - <BacktestPanel defaultHorizon="daily" />           → full collapsible panel
  */
 
+import { levelCalcName } from "@shared/levelPlainName";
 import PlainRead from "@/components/PlainRead";
 import { READ_VOL_BAND_BACKTEST } from "@shared/plainReads";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -84,14 +85,14 @@ const KIND_MAP: Record<string, BacktestLevelKind | null> = {
 };
 
 const LABELS: Record<BacktestLevelKind, string> = {
-  callWall: "Ceiling (call wall)",
-  putWall: "Floor (put wall)",
-  zeroGamma: "Turning point",
-  dominantMag: "Strongest pin",
-  upsidePivot: "Above ceiling",
-  downsidePivot: "Below floor",
-  mopexMaxPain: "Max Pain",
-  extremeVac: "Fast-move zone",
+  callWall: levelCalcName("call-side-above"),
+  putWall: levelCalcName("put-side-below"),
+  zeroGamma: levelCalcName("net-zero"),
+  dominantMag: levelCalcName("model-strongest-pin"),
+  upsidePivot: levelCalcName("model-above-ceiling"),
+  downsidePivot: levelCalcName("model-below-floor"),
+  mopexMaxPain: levelCalcName("max-pain"),
+  extremeVac: levelCalcName("model-fast-move"),
   vommaPocket: "Far level",
 };
 

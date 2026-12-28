@@ -13,6 +13,8 @@
  * Data source: /api/killbox/forward returns latest snapshot per strike per greek
  * plus key levels + stability metric, computed server-side from chain-audit DB.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { etTimeLabel } from "@shared/etTime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -138,9 +140,9 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   const oiBasis = (data as any)?.oiBasis ?? null;
   const oiFlag = data && (!oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null);
   const kbDetails = cleanLines([
-    data?.flipInputs?.label && `γ flip inputs: ${data.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.`,
+    data?.flipInputs?.label && `Turning point inputs: ${data.flipInputs.label}. Heatseeker's turning point uses one expiry, so the two can differ.`,
     "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.",
-    "Stability runs from short-γ near spot (left) to long-γ near spot (right); the wall-to-wall range is put wall to call wall.",
+    `Stability runs from short-γ near spot (left) to long-γ near spot (right); the range under it runs from the ${levelCalcWord("map-swing-below")} to the ${levelCalcWord("map-calming-above")}. The ${levelCalcWord("map-swing-below")} is the opposite kind of level to the Signals floor.`,
     `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,
     "The chart shows strikes within ±2.5% of spot (at most 40, nearest first); the ranked list is the 10 largest by size in the chosen lens.",
     data && pricingInputsLine(symbol, Date.now(), data.spot),
@@ -148,7 +150,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
   ]);
   useAiCard(data ? {
     id: "killbox", order: 30, title: `Killbox · ${symbol} · dealer positioning (model)`,
-    read: `Call wall ${levels?.callWall ?? "n/a"}, put wall ${levels?.putWall ?? "n/a"}, γ flip ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near spot" : data.stability < 0.35 ? "short-γ near spot" : "mixed"}).`,
+    read: `${levelCalcName("map-calming-above")} ${levels?.callWall ?? "n/a"}, ${levelCalcWord("map-swing-below")} ${levels?.putWall ?? "n/a"}, ${levelCalcWord("net-zero")} ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near spot" : data.stability < 0.35 ? "short-γ near spot" : "mixed"}).`,
     readAt: data.asOf ? etTimeLabel((data as any).chainAsOfMs ?? data.asOf) : null,
     states: cleanLines([data.weightMode && data.weightMode !== "oi" ? (data.weightMode === "volume" ? "vol-weighted (OI stale)" : "hybrid") : null, data.dataState === "no_iv" ? "dealer book cannot be priced" : null, oiFlag, "dealer side assumed"]),
     figures: ranked.map((p) => ({ label: `${GREEK_LENSES.find((l) => l.key === greek)?.label ?? greek} ${p.strike}`, value: String(Math.round(p.exposure)) })),
@@ -183,6 +185,8 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
 
       {oiFlag && <span className="inline-block rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">{oiFlag}</span>}
 
+      {data && <div data-testid="killbox-set"><LevelSetChip set="expiryMap" takenAtMs={(data as any).chainAsOfMs ?? data.asOf} state={(data as any).chainLastSession ? "last_session" : (data as any).chainStale ? "stale" : "ok"} testId="killbox-set-chip" /></div>}
+
       {/* Key levels strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded border border-border bg-card/40 p-2">
         <KeyLevel
@@ -191,19 +195,19 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
           color={SPOT_LINE}
         />
         <KeyLevel
-          label="call wall"
+          label={levelCalcWord("map-calming-above")}
           value={levels?.callWall != null ? String(levels.callWall) : "—"}
           subValue={levels?.callWallValue ? fmtMoney(levels.callWallValue) : undefined}
           color={CALL_WALL}
         />
         <KeyLevel
-          label="put wall"
+          label={levelCalcWord("map-swing-below")}
           value={levels?.putWall != null ? String(levels.putWall) : "—"}
           subValue={levels?.putWallValue ? fmtMoney(levels.putWallValue) : undefined}
           color={PUT_WALL}
         />
         <KeyLevel
-          label="γ flip"
+          label={levelCalcWord("net-zero")}
           value={levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "—"}
           subValue={
             spot != null && levels?.gammaFlip != null

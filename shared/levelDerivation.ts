@@ -8,6 +8,7 @@
 // change there changes the words here. The read time and the record (where one is kept) are added by the
 // panel from the live replies. Pure.
 
+import { levelCalcTag } from "./levelPlainName";
 import {
   CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, MODEL_DTE_MAX, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP,
   STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
@@ -42,7 +43,7 @@ const SIGMA = `"Sigma" here is the VIX turned into an at-the-money volatility an
 
 export const DERIVATIONS: Derivation[] = [
   {
-    id: "ceiling-floor", names: ["CEILING", "FLOOR"], group: "option levels",
+    id: "ceiling-floor", names: (["net-calming-above", "net-calming-below", "call-side-above", "put-side-below"] as const).map(levelCalcTag), group: "option levels",
     inputs: `Today and Week on SPX: the Signals card's option map for one expiry (the nearest, or the week's last). Month and 3 months, and any view where the Signals card names none: ${CHAIN}`,
     rule: `Signals map: the strike above the price where calls set against puts lean hardest against moves (ceiling), and the same below (floor), within 2% of the price. The model's own count (tagged "model's own count"): among strikes within ${pct(WALL_BAND_PCT)} of the price, the strike at or above the price with the largest call hedging figure, and at or below it with the largest put figure.`,
     handSet: `The ${pct(WALL_BAND_PCT)} strike window is hand-set.`,
@@ -67,10 +68,10 @@ export const DERIVATIONS: Derivation[] = [
     handSet: `The ${SEARCH_SIGMAS}-sigma window and the VIX handling are hand-set.`, readFrom: "chain", record: null,
   },
   {
-    id: "past-walls", names: ["ABOVE CEILING", "BELOW FLOOR"], group: "option levels",
-    inputs: "The ceiling and floor above, and the model's volatility flip and time-decay flip from the same chain.",
-    rule: `Above ceiling: the volatility flip when it sits above the ceiling, else the ceiling times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, the ceiling times ${UPSIDE_TARGET_X.noFlip}. Below floor: the time-decay flip when it sits below the floor, else the floor times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
-    handSet: `The multipliers ${UPSIDE_TARGET_X.pastFlip}, ${UPSIDE_TARGET_X.noFlip}, ${DOWNSIDE_TARGET_X.pastFlip} and ${DOWNSIDE_TARGET_X.noFlip} are hand-set: these two levels are arithmetic on the ceiling and floor more than a reading of positioning.`,
+    id: "past-walls", names: [levelCalcTag("model-above-ceiling"), levelCalcTag("model-below-floor")], group: "option levels",
+    inputs: "The level above and the level below (ceiling and floor, or call wall and put wall), and the model's volatility flip and time-decay flip from the same chain.",
+    rule: `Second level above: the volatility flip when it sits above the ceiling or call wall, else that level times ${UPSIDE_TARGET_X.pastFlip}; with no volatility flip, that level times ${UPSIDE_TARGET_X.noFlip}. Second level below: the time-decay flip when it sits below the floor or put wall, else that level times ${DOWNSIDE_TARGET_X.pastFlip}; with no flip, the floor times ${DOWNSIDE_TARGET_X.noFlip}; never lower than ${SEARCH_SIGMAS} sigma under the price.`,
+    handSet: `The multipliers ${UPSIDE_TARGET_X.pastFlip}, ${UPSIDE_TARGET_X.noFlip}, ${DOWNSIDE_TARGET_X.pastFlip} and ${DOWNSIDE_TARGET_X.noFlip} are hand-set: these two levels are arithmetic on the first level each way more than a reading of positioning.`,
     readFrom: "chain", record: null,
   },
   {
@@ -87,8 +88,8 @@ export const DERIVATIONS: Derivation[] = [
   },
   {
     id: "stretch", names: ["STRETCH 1 UP", "STRETCH 2 UP", "STRETCH 1 DOWN", "STRETCH 2 DOWN"], group: "option levels",
-    inputs: "The ceiling and the floor.",
-    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance from floor to ceiling; none is listed when either is missing. Listed under the chart, not drawn as lines.`,
+    inputs: "The level above and the level below.",
+    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance between the level below and the level above; none is listed when either is missing. Listed under the chart, not drawn as lines.`,
     handSet: `${STRETCH_X.t1} and ${STRETCH_X.t2} are hand-set.`, readFrom: "chain", record: null,
   },
   {

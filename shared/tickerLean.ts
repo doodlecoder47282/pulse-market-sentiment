@@ -15,6 +15,7 @@
 // and the card shows the record beside the call. Charm and vanna do not vote yet: their sign conventions
 // are to be checked first. Pure, no I/O.
 
+import { levelCalcWord } from "./levelPlainName";
 import { etDate, isRegularSessionOpen, isTradingDay, sessionOpenMs } from "./exchangeCalendar";
 import { etDayTimeLabel, etFullLabel } from "./etTime";
 
@@ -138,8 +139,8 @@ export function tickerLean(i: LeanInput): Lean {
   if (i.volumePace != null && i.todayPct != null) { const heavy = clamp((i.volumePace - 1) / 1); add("volume", "Volume", Math.max(0, heavy) * Math.sign(i.todayPct) * Math.min(1, Math.abs(i.todayPct) / 2), `volume ${i.volumePace.toFixed(1)}x its 20-session pace on a ${pc(i.todayPct)} day`); }
   else add("volume", "Volume", null, i.volumeWhy ?? "volume pace not read");
   // Gamma room: more room to the ceiling than to the floor votes up.
-  if (i.ceiling != null && i.floor != null && i.ceiling > i.spot && i.floor < i.spot) { const upRoom = i.ceiling - i.spot, dnRoom = i.spot - i.floor; add("gammaRoom", "Gamma map: room", (upRoom - dnRoom) / (upRoom + dnRoom), `${((upRoom / i.spot) * 100).toFixed(1)}% to the ceiling, ${((dnRoom / i.spot) * 100).toFixed(1)}% to the floor`); }
-  else add("gammaRoom", "Gamma map: room", null, "no ceiling above and floor below the price");
+  if (i.ceiling != null && i.floor != null && i.ceiling > i.spot && i.floor < i.spot) { const upRoom = i.ceiling - i.spot, dnRoom = i.spot - i.floor; add("gammaRoom", "Gamma map: room", (upRoom - dnRoom) / (upRoom + dnRoom), `${((upRoom / i.spot) * 100).toFixed(1)}% to the ${levelCalcWord("map-calming-above")}, ${((dnRoom / i.spot) * 100).toFixed(1)}% to the ${levelCalcWord("map-swing-below")}`); }
+  else add("gammaRoom", "Gamma map: room", null, `no ${levelCalcWord("map-calming-above")} and ${levelCalcWord("map-swing-below")} around the price`);
   // Gamma weight does not vote: dollars mapped below the price are mostly puts, which in the model's own
   // convention is hedging that adds to moves, not support, so "heavier below" has no agreed direction yet.
   // The gamma regime has no direction of its own, so it does not vote. In the model, dealers who are net

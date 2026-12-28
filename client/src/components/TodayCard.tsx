@@ -222,7 +222,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const levelRow = (l: SniprLevel, testId: string, inSnipr: boolean) => (
     <div className="bc-row" key={l.kind} data-testid={testId}>
       <div className="bc-row-text">
-        <DefineLevel wrap calc="net" label={l.name} value={num(l.price)}>
+        <DefineLevel wrap label={l.name} value={num(l.price)}>
           <span className={`bc-poster bc-row-name${inSnipr ? ` bc-role-${dashed(l.kind)}` : ""}`}>{l.name}</span>
           <span className="bc-row-note font-mono tabular-nums" title={l.note}>{signedPoints(l.price, spot)}</span>
         </DefineLevel>
@@ -419,7 +419,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 {missing.map((k) => (
                   <div className="bc-row" key={k} data-testid={`snipr-rest-${dashed(k)}`}>
                     <div className="bc-row-text">
-                      <DefineLevel wrap calc="net" label={plan.labels[slot(k)]} value={num(null)}>
+                      <DefineLevel wrap label={plan.labels[slot(k)]} value={num(null)}>
                         <span className="bc-poster bc-row-name">{plan.labels[slot(k)]}</span>
                         <span className="bc-row-note" title={missingNote(k)}>{missingChip(k)}</span>
                       </DefineLevel>

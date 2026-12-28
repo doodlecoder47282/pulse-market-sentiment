@@ -56,6 +56,7 @@ function LeadBody() {
           <ModelLeadBanner
             symbolLabel={symbol === "^GSPC" ? "SPX" : "SPY"}
             viewLabel={viewLabelOf(horizon)}
+            viewKey={horizon}
             lead={lead}
             levelSource={active.levelSource ?? null}
             status={{

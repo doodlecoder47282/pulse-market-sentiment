@@ -1,3 +1,5 @@
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
@@ -103,6 +105,9 @@ function fmtNum(n: number): string {
   return `${sign}$${abs.toFixed(1)}`;
 }
 
+/** The map's three levels, by the one naming table: the Chart gamma map's and the GEX heatmap's own words. */
+const { up: MAP_UP, down: MAP_DOWN, turn: MAP_TURN } = MAP_LEVEL_WORDS;
+
 export default function ThermalHeatmap() {
   const [greek, setGreek] = useState<Greek>("gex");
   const [symbol, setSymbol] = useState("$SPX");
@@ -124,10 +129,10 @@ export default function ThermalHeatmap() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const { data: raw, isLoading, error } = useQuery<ThermalResp>({
-    queryKey: ["/api/heatmap/thermal", symbol, greek],
+    queryKey: ["/api/heatmap/thermal", symbol, greek, EXPOSURE_MAP_DTE],
     queryFn: async () => {
       // apiRequest, NOT raw fetch — raw fetch bypasses the deploy proxy and 404s on the hosted app
-      const r = await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=${greek}`);
+      const r = await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=${greek}&dte=${EXPOSURE_MAP_DTE}`);
       return r.json();
     },
     refetchInterval: 60_000,
@@ -422,15 +427,15 @@ export default function ThermalHeatmap() {
   ];
   const legendText = data ? [`positive ${greek.toUpperCase()} exposure (model)`, `negative ${greek.toUpperCase()} exposure (model)`, `colour scale: ${scaleMode === "per-date" ? "each date to its own max" : "one scale across the grid"}`].join(" · ") : null;
   const levelFigures = showLevels && data ? [
-    { label: "call wall", value: data.levels.callWall != null ? String(data.levels.callWall) : "n/a", tag: THERMAL_BASIS_CHIP },
-    { label: "put wall", value: data.levels.putWall != null ? String(data.levels.putWall) : "n/a", tag: THERMAL_BASIS_CHIP },
-    { label: "flip", value: data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a", tag: THERMAL_BASIS_CHIP },
+    { label: MAP_UP, value: data.levels.callWall != null ? String(data.levels.callWall) : "n/a", tag: THERMAL_BASIS_CHIP },
+    { label: MAP_DOWN, value: data.levels.putWall != null ? String(data.levels.putWall) : "n/a", tag: THERMAL_BASIS_CHIP },
+    { label: MAP_TURN, value: data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a", tag: THERMAL_BASIS_CHIP },
   ] : [];
   const aiRead = error ? "Heatmap unavailable (the request failed)"
     : !data ? null
     : allZero ? `Every ${symbol} cell is $0: no open interest from Schwab`
     : !canPlot ? `Nothing drawn: ${data.reason ?? data.dataState ?? "no exposure"}`
-    : `${symbol} ${greek.toUpperCase()} map${showLevels ? `: call wall ${data.levels.callWall ?? "n/a"} · put wall ${data.levels.putWall ?? "n/a"} · flip ${data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a"}` : ""}`;
+    : `${symbol} ${greek.toUpperCase()} map${showLevels ? `: ${MAP_UP} ${data.levels.callWall ?? "n/a"} · ${MAP_DOWN} ${data.levels.putWall ?? "n/a"} · ${MAP_TURN} ${data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a"}` : ""}`;
   const CHIP = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight";
 
   return (
@@ -492,10 +497,13 @@ export default function ThermalHeatmap() {
         </div>
       )}
       {showLevels && data && (
+        <div className="mb-1.5" data-testid="thermal-set"><LevelSetChip set="exposureMap" takenAtMs={data.chain?.asOfMs ?? data.asOf} state={data.chain?.lastSession ? "last_session" : data.chain?.stale ? "stale" : "ok"} reason={data.chain?.staleReason ?? null} testId="thermal-set-chip" /></div>
+      )}
+      {showLevels && data && (
         <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums text-[12px]" data-testid="thermal-levels">
-          {data.levels.callWall != null && <span className="text-emerald-400">call wall <span className="bc-rg-num text-base">{data.levels.callWall}</span></span>}
-          {data.levels.putWall != null && <span className="text-rose-400">put wall <span className="bc-rg-num text-base">{data.levels.putWall}</span></span>}
-          {data.levels.gammaFlip != null && <span className="text-violet-300">flip <span className="bc-rg-num text-base">{data.levels.gammaFlip.toFixed(0)}</span></span>}
+          {data.levels.callWall != null && <span className="text-emerald-400">{MAP_UP} <span className="bc-rg-num text-base">{data.levels.callWall}</span></span>}
+          {data.levels.putWall != null && <span className="text-rose-400">{MAP_DOWN} <span className="bc-rg-num text-base">{data.levels.putWall}</span></span>}
+          {data.levels.gammaFlip != null && <span className="text-violet-300">{MAP_TURN} <span className="bc-rg-num text-base">{data.levels.gammaFlip.toFixed(0)}</span></span>}
         </div>
       )}
 

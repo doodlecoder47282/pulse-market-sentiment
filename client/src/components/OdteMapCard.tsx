@@ -6,6 +6,7 @@
 // running counts. The text block is the same plan as a paste-able note.
 // Composition is shared/odteMap.ts, served by /api/odte/map.
 
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { plainLevelName } from "@shared/plainLevelName";
 import { etTimeLabel } from "@shared/etTime";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -137,6 +138,7 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
         {m && (
           <>
             <GammaBasisStamp oiBasis={m.oiBasis ?? null} weighting={m.weighting ?? null} testId="odte-map-gamma-basis" />
+            <div data-testid="odte-map-set"><LevelSetChip set="session" takenAtMs={m.chainAsOfMs ?? (Date.parse(m.asOf) || null)} state={m.dataState === "stale" || stale ? "stale" : m.dataState === "stale_session" ? "last_session" : "ok"} expiry={m.expiry} testId="odte-map-set-chip" /></div>
             <LevelScopeNote panel="odteMap" />
             {m.dataState !== "ok" && (
               <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] text-amber-300" data-testid="odte-map-state">

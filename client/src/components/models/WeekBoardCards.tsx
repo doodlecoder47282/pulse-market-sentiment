@@ -13,6 +13,7 @@
 // Every word comes from shared/weekBoard.ts (weekFaces, weekDetails, weekAi), the same faces the share image draws
 // (client/src/lib/shareCardImage.ts). On the Models tab the cards draw on the Week view of SPX only, so the Today view
 // is as it was; a hidden or collapsed card is not mounted and reads nothing. One read for all of them (weekBoardData.ts).
+import LevelSetChip from "@/components/levels/LevelSetChip";
 import { useMemo, type ReactNode } from "react";
 import CardDetails from "@/components/CardDetails";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -54,10 +55,11 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
     <>
       <div className="space-y-1">
         <h3 className={`bc-poster leading-tight text-foreground ${small ? "text-[14px]" : "text-[16px]"}`} data-testid="week-face-title">{face.title}</h3>
-        {(face.sub || face.chips.length > 0) && (
+        {(face.sub || face.chips.length > 0 || face.set) && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {face.sub && <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="week-face-sub">{face.sub}</span>}
             {face.chips.map((c) => <span key={c} className={CHIP} data-testid="week-face-chip">{c}</span>)}
+            {face.set && <LevelSetChip set={face.set.set} takenAtMs={face.set.takenAtMs} nameOnly testId="week-face-set-chip" />}
           </div>
         )}
       </div>

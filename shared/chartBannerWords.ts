@@ -2,9 +2,10 @@
 // The reader knows how to buy and sell a call but not the Greeks, so each label
 // is a plain name, and the note beside it says what the number is.
 // These levels come from /api/gamma-levels (the chart's own chain read). Other
-// cards measure a ceiling and floor their own way and carry their own labels.
+// cards count other expiries or another way; each level's name says its calculation (shared/levelPlainName.ts).
 
 import { fullDate } from "./fullDate";
+import { levelCalcName, levelCalcTag, type LevelCalcId } from "./levelPlainName";
 export type ChartGammaRegime = "positive" | "negative" | "neutral" | "unknown";
 
 /** Short name for the strip's badge (a badge cannot wrap, so it stays short). */
@@ -36,10 +37,10 @@ export function chartRegimeNote(regime: ChartGammaRegime): string {
 }
 
 export const CHART_LEVEL_WORDS = {
-  callWall: { label: "Ceiling", line: "CEILING", note: "the strike at or above the price with the most call gamma" },
-  putWall: { label: "Floor", line: "FLOOR", note: "the strike below the price with the most put gamma" },
-  zeroGamma: { label: "Turning point", line: "TURNING PT", note: "the price where the model's net gamma changes sign" },
-  maxPain: { label: "Max pain", line: "MAX PAIN", note: "the strike where the options counted would pay out least at expiry" },
+  callWall: { label: levelCalcName("call-side-above"), line: levelCalcTag("call-side-above"), note: "the strike at or above the price with the most call gamma" },
+  putWall: { label: levelCalcName("put-side-below"), line: levelCalcTag("put-side-below"), note: "the strike below the price with the most put gamma" },
+  zeroGamma: { label: levelCalcName("net-zero"), line: "TURNING PT", note: "the price where the model's net gamma changes sign" },
+  maxPain: { label: levelCalcName("max-pain"), line: levelCalcTag("max-pain"), note: "the strike where the options counted would pay out least at expiry" },
 } as const;
 
 /**
@@ -47,6 +48,9 @@ export const CHART_LEVEL_WORDS = {
  * 0 to 45 days (server/tickerAlpha.ts). They are different measures, so each says which it is.
  */
 export type MaxPainScope = "nearest" | "pooled";
+/** The calculation behind a max pain, by the expiries it counts, and its name: one expiry's is not the pooled one. */
+export const maxPainCalc = (scope: MaxPainScope | null | undefined): LevelCalcId => (scope === "nearest" ? "max-pain-expiry" : "max-pain");
+export const maxPainName = (scope: MaxPainScope | null | undefined): string => levelCalcName(maxPainCalc(scope));
 /** Short, for a line on the chart: "nearest expiry" or "0-45 days"; empty when an older server does not say. */
 export const maxPainShort = (scope: MaxPainScope | null | undefined): string => (scope === "nearest" ? "nearest expiry" : scope === "pooled" ? "0-45 days" : "");
 /** In full, for the banner's list. */

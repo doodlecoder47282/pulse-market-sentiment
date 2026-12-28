@@ -18,7 +18,7 @@
 // Pure, no I/O.
 
 import type { GamePlan } from "./gamePlan";
-import { px, readWhen } from "./gamePlan";
+import { planLevelSource, px, readWhen } from "./gamePlan";
 import { TOUCH_AWAY_PTS } from "./gamePlanRules";
 import type { MapZone, OdteMap } from "./odteMap";
 import { etDate } from "./exchangeCalendar";
@@ -92,10 +92,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** The levels the model counted itself (not the Signals map's), from the plan's own source line; an unknown source is all of them. */
 export function ownCountLevels(levelsFrom: string | null | undefined): ReadonlySet<string> {
-  const s = String(levelsFrom ?? "");
-  if (!/Signals map|opening re-read/.test(s)) return new Set(["floor", "ceiling", "turning point"]);
-  const m = /;\s*([^;]+): the model's own count/.exec(s);
-  return new Set(m ? m[1].split(" and ").map((x) => x.trim()) : []);
+  return new Set(planLevelSource(levelsFrom).own);
 }
 
 /** How the label is counted, from where the price was when it was read. */

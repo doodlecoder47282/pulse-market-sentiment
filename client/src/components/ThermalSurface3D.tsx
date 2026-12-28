@@ -11,6 +11,7 @@
 // Loaded lazily: three.js is fetched only when the 3D view is opened. When
 // WebGL is unavailable the parent falls back to the projected canvas view.
 
+import { MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -41,9 +42,9 @@ export function webglAvailable(): boolean {
 
 const LEVEL_STYLE = {
   spot: { color: 0xfacc15, css: "#facc15", name: "spot" },
-  flip: { color: 0xa78bfa, css: "#a78bfa", name: "flip" },
-  callWall: { color: 0x34d399, css: "#34d399", name: "call wall" },
-  putWall: { color: 0xfb7185, css: "#fb7185", name: "put wall" },
+  flip: { color: 0xa78bfa, css: "#a78bfa", name: MAP_LEVEL_WORDS.turn },
+  callWall: { color: 0x34d399, css: "#34d399", name: MAP_LEVEL_WORDS.up },
+  putWall: { color: 0xfb7185, css: "#fb7185", name: MAP_LEVEL_WORDS.down },
 } as const;
 
 // ~35° elevation, slightly off-axis so ridges and troughs separate instead of foreshortening into one band.

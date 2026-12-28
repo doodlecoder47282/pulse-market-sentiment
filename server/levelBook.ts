@@ -11,9 +11,12 @@
 //   - One-expiry map and its bands: the /api/heatseeker handler (the Workspace level bands' read).
 //   - Off-exchange sample: getOffExchangeView (the off-exchange card's read). An index has no off-exchange trades of
 //     its own, so the S&P 500's book carries SPY's, in SPY prices, and says so; nothing is converted.
+//   - 12-expiry map: the /api/heatmap/thermal handler, asked as the GEX heatmap, the Chart gamma map and Regime ask it.
+//   - Models Month and 3 Months: /api/models, the build already made (peek), as the tab draws it.
 //   - VIX: the desk snapshot's VIX and VVIX (the Signals VIX line's read).
 // A set that cannot be read is in the book as "not read" with the reason; the others still answer.
-import { composeLevelBook, type LevelBook, type LevelBookInputs, type Read, type SharedLevelsLike, type ChartLevelsLike, type HeatLike, type OffExchangeLike, type VixLike } from "../shared/levelBook";
+import { composeLevelBook, type LevelBook, type LevelBookInputs, type Read, type SharedLevelsLike, type ChartLevelsLike, type HeatLike, type OffExchangeLike, type ExposureLike, type ViewLike, type VixLike } from "../shared/levelBook";
+import { EXPOSURE_MAP_DTE } from "../shared/tickerHeatmap";
 import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 
 export interface LevelBookDeps {
@@ -21,6 +24,10 @@ export interface LevelBookDeps {
   chart: (symbol: string) => Promise<Read<ChartLevelsLike>>;
   heat: (symbol: string) => Promise<Read<HeatLike>>;
   offExchange: (symbol: string) => Promise<Read<OffExchangeLike>>;
+  /** The 12-expiry map, as every exposure map asks for it. */
+  exposure: (symbol: string) => Promise<Read<ExposureLike>>;
+  /** The Models build already made (never starts one), both longer views from one reply. */
+  views: () => Promise<{ month: Read<ViewLike>; quarter: Read<ViewLike> }>;
   vix: () => Promise<Read<Omit<VixLike, "sessionOpen">>>;
 }
 
@@ -44,6 +51,12 @@ export async function defaultLevelBookDeps(): Promise<LevelBookDeps> {
     offExchange: async (symbol) => {
       const v = (await import("./offExchangeStore")).getOffExchangeView(symbol, 30) as unknown as OffExchangeLike;
       return { data: v, reason: v.state === "ok" ? null : v.reason };
+    },
+    exposure: (symbol) => call<ExposureLike>(`/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=${EXPOSURE_MAP_DTE}`, 20_000),
+    views: async () => {
+      const r = await call<{ horizons?: Record<string, ViewLike | null> }>("/api/models?symbol=%5EGSPC&peek=1", 5_000);
+      const of = (k: string): Read<ViewLike> => ({ data: r.data?.horizons?.[k] ?? null, reason: r.data?.horizons?.[k] ? null : r.reason ?? "the Models tab's build is not ready yet" });
+      return { month: of("monthly"), quarter: of("quarterly") };
     },
     vix: async () => ({ data: null, reason: "the desk snapshot was not given to the level book" }),
   };
@@ -88,16 +101,19 @@ export async function buildLevelBook(symbolIn: string, nowMs: number = Date.now(
     ? safe(async () => { const s = await deps.shared(view); return { data: s, reason: s ? null : "the option map was not read, or it names no dealer-gamma level" }; }, "the option map")
     : Promise.resolve({ data: null, reason: "the nearest-expiry map is built for the S&P 500 index only" });
   const day = etDate(nowMs), o = sessionOpenMs(day), c = sessionCloseMs(day);
-  const [session, week, chart, heat, offExchange, vixRead] = await Promise.all([
+  const noViews = (reason: string) => ({ month: { data: null, reason }, quarter: { data: null, reason } });
+  const [session, week, chart, heat, offExchange, vixRead, exposure, views] = await Promise.all([
     sharedRead("today"), sharedRead("week"),
     // The 45-day read is not built for the index, so it is not asked for it (shared/levelBook.ts chartSet).
     index ? Promise.resolve({ data: null, reason: null } as Read<ChartLevelsLike>) : safe(() => deps.chart(symbol), "the 45-day read"),
     safe(() => deps.heat(index ? "$SPX" : symbol), "the one-expiry map"),
     safe(() => deps.offExchange(index ? "SPY" : symbol), "the off-exchange sample"),
     safe(() => deps.vix(), "the desk snapshot"),
+    safe(() => deps.exposure(index ? "$SPX" : symbol), "the 12-expiry map"),
+    index ? within(deps.views(), 25_000, "the Models build").catch((e) => noViews(why(e))) : Promise.resolve(noViews("the Models views in the book are the S&P 500's")),
   ]);
   const vix: Read<VixLike> = vixRead.data ? { data: { ...vixRead.data, sessionOpen: o != null && c != null && nowMs >= o && nowMs < c }, reason: null } : { data: null, reason: vixRead.reason };
-  const inputs: LevelBookInputs = { symbol: index ? "$SPX" : symbol, nowMs, session, week, chart, heat, offExchange, vix };
+  const inputs: LevelBookInputs = { symbol: index ? "$SPX" : symbol, nowMs, session, week, chart, heat, offExchange, exposure, viewMonth: views.month, viewQuarter: views.quarter, vix };
   const book = composeLevelBook(inputs);
   if (cacheable) {
     for (const [k, v] of cache) if (nowMs - v.at >= CACHE_MS) cache.delete(k);

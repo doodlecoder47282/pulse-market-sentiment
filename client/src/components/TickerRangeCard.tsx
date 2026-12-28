@@ -5,6 +5,8 @@
 // ticker to finish at the week's last expiry, the priced chance of finishing past each gamma-map level, and
 // how that pricing has done. It is the market's pricing with its record beside it, not a forecast of ours
 // and not a direction. Wording and rules: shared/impliedRange.ts.
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { EXPOSURE_MAP_DTE, MAP_LEVEL_WORDS } from "@shared/tickerHeatmap";
 import { nextAskMs } from "@shared/retrySoon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -79,8 +81,8 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
   });
   // The gamma map's own request (same key, so no second request): its levels are priced below.
   const heat = useQuery<Heat>({
-    queryKey: ["/api/heatmap/thermal", symbol, "gex", 45],
-    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=45`)).json(),
+    queryKey: ["/api/heatmap/thermal", symbol, "gex", EXPOSURE_MAP_DTE],
+    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=${EXPOSURE_MAP_DTE}`)).json(),
     refetchInterval: 5 * 60_000,
     staleTime: 2 * 60_000,
     retry: false,
@@ -90,7 +92,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
     if (!d || d.state !== "ok" || d.spot == null || !d.expiryLabel) return null;
     const lv = heat.data?.levels;
     const levels = [
-      { name: "ceiling", price: lv?.callWall ?? NaN }, { name: "turning point", price: lv?.gammaFlip ?? NaN }, { name: "floor", price: lv?.putWall ?? NaN },
+      { name: MAP_LEVEL_WORDS.up, price: lv?.callWall ?? NaN }, { name: MAP_LEVEL_WORDS.turn, price: lv?.gammaFlip ?? NaN }, { name: MAP_LEVEL_WORDS.down, price: lv?.putWall ?? NaN },
     ].filter((l) => Number.isFinite(l.price) && l.price > 0).sort((a, b) => b.price - a.price);
     return rangeRead({ symbol: d.symbol.replace(/^\$/, ""), spot: d.spot, expiryLabel: d.expiryLabel, sessionsLeft: d.sessionsLeft ?? 1, state: d.implied.state, reason: d.implied.reason, buckets: d.implied.buckets, straddle: d.straddle, levels });
   }, [d, heat.data]);
@@ -138,6 +140,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             )}
             {d.implied.state === "ok" && roughLine(d.implied.rough) && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-rough">{roughLine(d.implied.rough)}</p>}
             {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
+            {heat.data?.levels && <div data-testid="ticker-range-set"><LevelSetChip set="exposureMap" takenAtMs={heat.data?.chain?.asOfMs ?? null} state={heat.data?.chain?.lastSession ? "last_session" : heat.data?.chain?.stale ? "stale" : "ok"} testId="ticker-range-set-chip" /></div>}
             <span className="inline-block rounded-full border border-border/50 px-2 py-0.5 text-[11px] text-muted-foreground" data-testid="ticker-range-saved-chip">{d.saved ? `saved ${etDayTimeLabel(d.saved.readMs)}` : "record: not saved yet"}</span>
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
               <summary className="bc-sum flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Details</summary>

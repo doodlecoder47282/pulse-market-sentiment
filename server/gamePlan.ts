@@ -76,17 +76,18 @@ function viewExpiry(view: PlanView, h: any, endIso: string): string | null {
  * The 0DTE view's own ceiling, floor and turning point (owner review, Sunday, December 20, 2026, R-M11), as the 0DTE
  * Game plan reads them (the opening re-read in charge, else the served levels), with their read time.
  */
-async function todayLevels(d: any, opening: any): Promise<{ ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null> {
+async function todayLevels(d: any, opening: any): Promise<{ ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; from: string } | null> {
   if (!d || !Array.isArray(d.levels) || !fin(d.spot)) return null;
   let levels: Array<{ kind: string; price: number }> = d.levels.filter((l: any) => fin(l?.price) && typeof l?.kind === "string").map((l: any) => ({ kind: l.kind, price: l.price }));
-  let asOfMs: number | null = fin(d.chainAsOfMs) ? d.chainAsOfMs : null;
+  let asOfMs: number | null = fin(d.chainAsOfMs) ? d.chainAsOfMs : null, line: string | null = null;
   if (opening?.inCharge) {
-    const { applyOpeningRead } = await import("../shared/openingRead");
+    const { applyOpeningRead, openingSourceLine } = await import("../shared/openingRead");
     levels = applyOpeningRead(levels.map((l) => ({ ...l, label: l.kind })), opening, d.spot).map((l: any) => ({ kind: l.kind, price: l.price }));
+    line = openingSourceLine(opening);
     asOfMs = fin(opening?.shown?.readAtMs) ? opening.shown.readAtMs : asOfMs;
   }
   const at = (k: string) => levels.find((l) => l.kind === k)?.price ?? null;
-  const out = { ceiling: at("callWall"), floor: at("putWall"), hold: at("zeroGamma"), asOfMs };
+  const out = { ceiling: at("callWall"), floor: at("putWall"), hold: at("zeroGamma"), asOfMs, from: levelsFromWords(d.levelSource, line) };
   return out.ceiling == null && out.floor == null && out.hold == null ? null : out;
 }
 

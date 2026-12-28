@@ -9,12 +9,14 @@
 //     /api/models publishes for the view (audit.impliedCdfGrid), the same grid its odds come from
 //   - ceiling and floor, and the next level past each, from the levels the view's chart draws
 //   - ladders: those levels above and below the price, nearest first, up to seven each way
-//   - expiry line: Heatseeker's call wall and put wall of the view's expiry, and Outlook's max pain for it
+//   - expiry line: Heatseeker's calming above and swing below of the view's expiry, and Outlook's expiry max pain
 //   - dealer line: the sign of Heatseeker's net dealer gamma at the price for that expiry
 // Every rule is in shared/gamePlanRules.ts. The card's words come only from here (gamePlanFace, gamePlanDetails).
 
 import { routeLevels } from "./modelFractal";
-import { modelLevelTag } from "./modelLevelWords";
+import { modelLevelTag, modelViewSet, modelWallCalc, type LevelSourceLike } from "./modelLevelWords";
+import { levelCalcName, levelCalcWord, levelSetLabel } from "./levelPlainName";
+import { levelSetChip, type SetRef } from "./levelBook";
 import { fullDate } from "./fullDate";
 import { etTimeLabel } from "./etTime";
 import { addDays, dayOfWeek, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, weekLastTradingDay } from "./exchangeCalendar";
@@ -131,7 +133,7 @@ export interface GamePlanInputs {
     levelsFrom: string | null;
     /** Week, Month and 3M (owner review, Sunday, December 20, 2026, R-M11): the 0DTE view's own ceiling, floor and
      *  turning point with their read time, so the view's levels sit beside today's. Null on the 0DTE view or unread. */
-    today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
+    today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; /** Where they come from, in the words of levelsFrom. */ from?: string | null } | null;
   };
   modelReason: string | null;
   /** The last completed session's close before the window, from Schwab's daily bars. */
@@ -178,7 +180,7 @@ export interface GamePlan {
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
   /** The 0DTE view's levels beside this view's (Week, Month and 3M only), as read; null when not read. */
-  today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null } | null;
+  today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; /** Where they come from, in the words of levelsFrom. */ from?: string | null } | null;
   notReadWhy: string | null;
   /**
    * Week only: the ended week's last date while the Week view still prices it under next week's title (staleWeekOf).
@@ -219,12 +221,37 @@ export function oddsBands(cdf: { expiry: string | null; points: CdfPoint[] } | n
   return { bands: { inner, outer, expiry: cdf.expiry, gridPoints: cdf.points.length }, why: null };
 }
 
+/**
+ * Where a plan's levels come from, read off its own source line (server/gamePlan.ts levelsFromWords): the names taken from
+ * the Signals map or the opening re-read, and the names that are the model's own count. An unknown source is all its own.
+ */
+export function planLevelSource(levelsFrom: string | null | undefined): LevelSourceLike & { shared: string[]; own: string[] } {
+  const s = String(levelsFrom ?? ""), all = ["ceiling", "floor", "turning point"];
+  if (!/Signals map|opening re-read/.test(s)) return { shared: [], own: all };
+  const m = /;\s*([^;]+): the model's own count/.exec(s) ?? /The ([^.;]+?) (?:is|are) this model's own/.exec(s);
+  const own = m ? all.filter((x) => m[1].split(/,\s*| and /).map((y) => y.trim()).includes(x)) : [];
+  return { shared: all.filter((x) => !own.includes(x)), own };
+}
+/**
+ * The names of a plan's level above and level below: "Ceiling" and "Floor" where the view reads them from the Signals map
+ * (or the opening re-read), "Call wall" and "Put wall" where they are the model's own count (shared/levelPlainName.ts).
+ */
+export function planWallNames(p: { levelsFrom?: string | null }): { up: string; down: string } {
+  const src = planLevelSource(p.levelsFrom);
+  return { up: levelCalcName(modelWallCalc("callWall", src)!), down: levelCalcName(modelWallCalc("putWall", src)!) };
+}
+/** One expiry's levels, as Heatseeker's map and Outlook's read name them (shared/levelPlainName.ts). */
+export const EXPIRY_NAMES = { above: levelCalcName("map-calming-above"), below: levelCalcName("map-swing-below"), pain: levelCalcName("max-pain-expiry") } as const;
+export const EXPIRY_WORDS = { above: levelCalcWord("map-calming-above"), below: levelCalcWord("map-swing-below"), pain: levelCalcWord("max-pain-expiry") } as const;
+/** True for one expiry's level: it belongs to that expiry, so its tag carries the date. */
+export const isExpiryName = (name: string): boolean => name === EXPIRY_NAMES.above || name === EXPIRY_NAMES.below || name === EXPIRY_NAMES.pain;
+/** The plan's own set, for the chip: which levels, read when. */
+export const planLevelSet = (p: Pick<GamePlan, "view" | "levelsFrom">) => modelViewSet(p.view, planLevelSource(p.levelsFrom));
+
 /** A level's name on the ladder: the chart's own tag in sentence case ("WEEK R1" stays, "CEILING" reads "Ceiling"). */
-export function rungName(kind: string): string {
-  if (kind === "callWall") return "Ceiling";
-  if (kind === "putWall") return "Floor";
-  if (kind === "zeroGamma") return "Turning point";
-  if (kind === "dominantMag") return "Magnet";
+export function rungName(kind: string, source?: LevelSourceLike | null): string {
+  const calc = modelWallCalc(kind, source);
+  if (calc) return levelCalcName(calc);
   const t = modelLevelTag(kind);
   if (!/^[A-Z0-9 -]+$/.test(t)) return t;
   const low = t.toLowerCase().replace(/\b([rs])(\d)\b/g, (_m, a: string, d: string) => `${a.toUpperCase()}${d}`);
@@ -238,7 +265,7 @@ export function rungName(kind: string): string {
  */
 /** A level this close to the price (index points) is not a ladder rung. */
 export const LADDER_AT_PRICE_PTS = 1;
-export function planLadders(levels: ReadonlyArray<PlanLevelIn>, spot: number): { up: PlanRung[]; down: PlanRung[]; allUp: PlanRung[]; allDown: PlanRung[] } {
+export function planLadders(levels: ReadonlyArray<PlanLevelIn>, spot: number, source?: LevelSourceLike | null): { up: PlanRung[]; down: PlanRung[]; allUp: PlanRung[]; allDown: PlanRung[] } {
   // A level within a point of the price is where the price is, not a rung up or down (review of #382: "Ladder down
   // 7,552" under a price of 7,552.55).
   const set = routeLevels(levels.filter((l) => !LADDER_LEFT_OUT_KINDS.includes(l.kind) && fin(l.price) && l.price > 0 && Math.abs(l.price - spot) > LADDER_AT_PRICE_PTS), spot);
@@ -247,7 +274,7 @@ export function planLadders(levels: ReadonlyArray<PlanLevelIn>, spot: number): {
     const xs = set.filter((l) => (l.price - spot) * dir > 0).sort((a, b) => (a.price - b.price) * dir);
     const out: PlanRung[] = [];
     for (const l of xs) {
-      const name = rungName(l.kind) + (l.edge ? ` (${l.edge} edge)` : "");
+      const name = rungName(l.kind, source) + (l.edge ? ` (${l.edge} edge)` : "");
       const hit = out.find((o) => Math.abs(o.price - l.price) <= same);
       if (hit) { if (!hit.also.includes(name) && hit.name !== name) hit.also.push(name); continue; }
       out.push({ price: l.price, kind: l.kind, name, also: [] });
@@ -286,7 +313,8 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
   if (!m || !fin(m.spot) || !(m.spot > 0)) return { ...base, notReadWhy: i.modelReason ?? "the view was not built" };
   const spot = m.spot;
   const all: PlanLevelIn[] = [...m.levels, ...i.fractal.levels];
-  const lad = planLadders(all, spot);
+  const lad = planLadders(all, spot, planLevelSource(m.levelsFrom));
+  const W = planWallNames(m);
   const same = LADDER_SAME_SHARE * spot;
   const missing: GamePlan["missing"] = [];
 
@@ -316,14 +344,14 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
   const cw = levelOf(m.levels, "callWall"), pw = levelOf(m.levels, "putWall");
   const ceiling = cw != null ? { price: cw, next: nextPast(lad.allUp, cw, 1, same) } : null;
   const floor = pw != null ? { price: pw, next: nextPast(lad.allDown, pw, -1, same) } : null;
-  if (!ceiling) missing.push({ part: "ceiling", why: "the view names no ceiling" });
-  if (!floor) missing.push({ part: "floor", why: "the view names no floor" });
+  if (!ceiling) missing.push({ part: W.up.toLowerCase(), why: `the view names no ${W.up.toLowerCase()}` });
+  if (!floor) missing.push({ part: W.down.toLowerCase(), why: `the view names no ${W.down.toLowerCase()}` });
   if (i.fractal.reason) missing.push({ part: "pivots and recent highs and lows", why: i.fractal.reason });
 
   // Expiry line and dealer line.
   const h = i.heat;
-  if (h.state !== "ok") missing.push({ part: "call wall and put wall", why: h.reason ?? "Heatseeker's map was not read" });
-  if (i.maxPain.state !== "ok") missing.push({ part: "max pain", why: i.maxPain.reason ?? "Outlook's read was not available" });
+  if (h.state !== "ok") missing.push({ part: `${EXPIRY_WORDS.above} and ${EXPIRY_WORDS.below}`, why: h.reason ?? "Heatseeker's map was not read" });
+  if (i.maxPain.state !== "ok") missing.push({ part: EXPIRY_WORDS.pain, why: i.maxPain.reason ?? "Outlook's read was not available" });
   const expiry = {
     iso: h.expiry ?? i.maxPain.expiry ?? pm?.expiry ?? null,
     putWall: h.state === "ok" ? h.putWall : null, callWall: h.state === "ok" ? h.callWall : null,
@@ -376,6 +404,8 @@ export interface GamePlanFace {
   expiry: string | null;
   dealer: string;
   notRead: string | null;
+  /** The sets on this face: the tiles', and the expiry line's own (shared/levelBook.ts). */
+  sets?: { tiles: SetRef | null; expiry: SetRef | null };
 }
 export interface LadderPart { up: string | null; down: string | null; timing: string | null }
 
@@ -383,7 +413,8 @@ export interface LadderPart { up: string | null; down: string | null; timing: st
 export function levelSetWord(from: string | null | undefined): string | null {
   const f = String(from ?? "");
   if (/opening re-read/.test(f)) return "re-read";
-  if (/Signals map/.test(f)) return "live map";
+  // The Signals map is the Session or Week set: the chip beside the tiles says so.
+  if (/Signals map/.test(f)) return null;
   if (/model's own count/.test(f)) return "model";
   return null;
 }
@@ -410,8 +441,8 @@ export function dealerFace(sign: 1 | -1 | null): string {
  * or "above ceiling" where it applies, else its side of the price. Beside a 0DTE value the kind gives way. Details say
  * the kind, the side, the place and the 0DTE value in full.
  */
-export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null): string {
-  const where = place ?? (side ? `${side} price` : null);
+export function holdNote(kind: string, side: "above" | "below" | null, place: "below floor" | "above ceiling" | null, tie: string | null, names: { up: string; down: string } = { up: "Ceiling", down: "Floor" }): string {
+  const where = (place === "below floor" ? `below ${names.down.toLowerCase()}` : place ? `above ${names.up.toLowerCase()}` : null) ?? (side ? `${side} price` : null);
   return (tie ? [where ?? kind, tie] : [kind, where]).filter(Boolean).join(" · ");
 }
 /**
@@ -465,17 +496,20 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const t0 = p.view !== "daily" ? p.today ?? null : null;
   // With no 0DTE read at all the hold tile says "0DTE not read" once for the three (the face's 40-word budget); one
   // value missing from a read says "0DTE not read" on its own tile.
-  const tie = (v: number | null | undefined, lead = false) => (p.view === "daily" ? null : t0 && v != null && fin(v) ? `0DTE ${px(v)}` : t0 || lead ? "0DTE not read" : null);
+  const n0 = planWallNames({ levelsFrom: t0?.from ?? null }), nHere = planWallNames(p);
+  // The 0DTE level is named where its calculation is another one: a "Call wall" tile says "0DTE ceiling 7,350".
+  const tie = (v: number | null | undefined, lead = false, side: "up" | "down" | null = null) => (p.view === "daily" ? null : t0 && v != null && fin(v) ? `0DTE ${side && t0.from && n0[side] !== nHere[side] ? `${n0[side].toLowerCase()} ` : ""}${px(v)}` : t0 || lead ? "0DTE not read" : null);
   if (p.hold) {
     const side = holdSide(p);
     const place = holdPlace(p);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: holdNote(p.hold.kind, side, place, tie(t0?.hold, true)), tone: "hold" });
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: holdNote(p.hold.kind, side, place, tie(t0?.hold, true), planWallNames(p)), tone: "hold" });
     // Its record ("held 7 of 12") is behind Details (owner review R-X3: record lines go behind Details).
   } else tiles.push({ name: "Hold", value: "none", note: tie(t0?.hold, true), tone: "hold" });
-  // "not in plan", never a bare "none": the model chart beside it still labels the chain's walls CEILING and FLOOR
+  // "not in plan", never a bare "none": the model chart beside it still labels the chain's two walls
   // (owner, 2026-12-13: "Floor none" read against "FLOOR 7,321"). The plan names one only when its rule picks one.
-  tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "not in plan", note: tie(t0?.ceiling), tone: "call" });
-  tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "not in plan", note: tie(t0?.floor), tone: "put" });
+  const W = planWallNames(p);
+  tiles.push({ name: W.up, value: p.ceiling ? px(p.ceiling.price) : "not in plan", note: tie(t0?.ceiling, false, "up"), tone: "call" });
+  tiles.push({ name: W.down, value: p.floor ? px(p.floor.price) : "not in plan", note: tie(t0?.floor, false, "down"), tone: "put" });
   // The move runs to the window's end, which the title already dates (Details give the date again).
   const move = p.pricedMove ? `Priced move: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
   const odds = p.bands
@@ -484,13 +518,14 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const e = p.expiry;
   const walls = e.putWall != null || e.callWall != null;
   const expiry = walls
-    ? [`Walls ${e.putWall != null ? px(e.putWall) : "none"}–${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`max pain ${px(e.maxPain)}`] : [])].join(" · ")
-    : e.maxPain != null ? `Walls not read · max pain ${px(e.maxPain)}` : "Expiry walls not read";
+    ? [`${EXPIRY_NAMES.below} ${e.putWall != null ? px(e.putWall) : "none"}`, `${EXPIRY_WORDS.above} ${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`${EXPIRY_WORDS.pain} ${px(e.maxPain)}`] : [])].join(" · ")
+    : e.maxPain != null ? `${EXPIRY_NAMES.pain} ${px(e.maxPain)} · map not read` : "Expiry map not read";
   const expiryParts: GamePlanFace["expiryParts"] = walls
-    ? [{ t: "Walls " }, { t: e.putWall != null ? px(e.putWall) : "none", tone: "put" }, { t: "–" }, { t: e.callWall != null ? px(e.callWall) : "none", tone: "call" },
-      ...(e.maxPain != null ? [{ t: " · max pain " }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
+    ? [{ t: `${EXPIRY_NAMES.below} ` }, { t: e.putWall != null ? px(e.putWall) : "none", tone: "put" }, { t: ` · ${EXPIRY_WORDS.above} ` }, { t: e.callWall != null ? px(e.callWall) : "none", tone: "call" },
+      ...(e.maxPain != null ? [{ t: ` · ${EXPIRY_WORDS.pain} ` }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
     : null;
-  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null };
+  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null,
+    sets: { tiles: p.hold || p.ceiling || p.floor ? { set: planLevelSet(p), takenAtMs: p.readAtMs } : null, expiry: walls || e.maxPain != null ? { set: "expiryMap", takenAtMs: walls ? e.wallsAtMs : e.maxPainAtMs } : null } };
 }
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
@@ -509,7 +544,7 @@ function shortWhy(w: string | null): string {
 
 /** Every face string, in reading order (the word budget and the banned-word check read this). */
 export function faceText(f: GamePlanFace): string {
-  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", f.expiry ?? "", f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
+  return [f.title, f.sub, ...f.chips, ...f.tiles.flatMap((t) => [t.name, t.value, t.note ?? ""]), f.notRead ?? "", f.move ?? "", f.odds ?? "", f.expiry ?? "", f.sets?.tiles ? levelSetLabel(f.sets.tiles.set) : "", f.sets?.expiry ? levelSetLabel(f.sets.expiry.set) : "", f.notRead ? "" : f.dealer].filter(Boolean).join(" ");
 }
 export function ladderText(l: LadderPart): string {
   return [l.up, l.down, l.timing].filter(Boolean).join(" ");
@@ -525,7 +560,7 @@ export function gamePlanDetails(p: GamePlan): string[] {
   out.push(`SPX ${p.view === "daily" ? `session of ${p.window.label}` : p.window.label}${p.priorClose ? ` · prior close ${px(p.priorClose.price)} (${fullDate(p.priorClose.date)})` : ""}${p.vix != null ? ` · VIX ${p.vix.toFixed(2)}` : ""} · ${when(p.readAtMs, p.nowMs)}. Laid out like an outside weekly plan from the Models tab's own ${view} numbers; nothing here is new math.`);
   if (p.state === "not_read") { out.push(`Not read: ${p.notReadWhy ?? "the view was not built"}.`); return out; }
   if (p.staleWeek) {
-    out.push(`Not read: ${staleWeekWhy(p.staleWeek)}. The plan is titled for the week ahead, and the Week view moves to it at midnight Eastern after the week's last session; until then its hold line, ceiling, floor, ladders, priced move, odds, expiry walls and dealer line belong to the week that ended, so none is shown here.`);
+    out.push(`Not read: ${staleWeekWhy(p.staleWeek)}. The plan is titled for the week ahead, and the Week view moves to it at midnight Eastern after the week's last session; until then its levels, ladders, priced move, odds and dealer line belong to the week that ended, so none is shown here.`);
     out.push(`Rules version ${p.version} (shared/gamePlanRules.ts).`);
     return out;
   }
@@ -535,7 +570,7 @@ export function gamePlanDetails(p: GamePlan): string[] {
   // another read of the same chain.
   out.push(`Levels from ${p.levelsFrom ?? "a source not stated"}, ${when(p.readAtMs, p.nowMs)}. Another tab's level of the same name may be another read time; compare the times.`);
   if (p.view !== "daily") out.push(p.today
-    ? `The 0DTE view's own levels beside these (its nearest expiry, ${when(p.today.asOfMs, p.nowMs)}): ceiling ${p.today.ceiling != null ? px(p.today.ceiling) : "not read"}, floor ${p.today.floor != null ? px(p.today.floor) : "not read"}, turning point ${p.today.hold != null ? px(p.today.hold) : "not read"}. The ${view} levels come from the ${view} view's expiries; the two sets differ by design.`
+    ? `The 0DTE view's own levels beside these (its nearest expiry, ${when(p.today.asOfMs, p.nowMs)}): ${planWallNames({ levelsFrom: p.today.from ?? null }).up.toLowerCase()} ${p.today.ceiling != null ? px(p.today.ceiling) : "not read"}, ${planWallNames({ levelsFrom: p.today.from ?? null }).down.toLowerCase()} ${p.today.floor != null ? px(p.today.floor) : "not read"}, turning point ${p.today.hold != null ? px(p.today.hold) : "not read"}. The ${view} levels come from the ${view} view's expiries; the two sets differ by design.`
     : "The 0DTE view's own levels were not read for this card.");
   if (p.hold) {
     out.push(`Hold line: ${p.hold.kind} ${px(p.hold.price)}, from ${p.hold.from}. ${p.hold.record
@@ -550,8 +585,11 @@ export function gamePlanDetails(p: GamePlan): string[] {
         ? `The hold line sits below the price (${px(p.spot as number)}): "held" means no daily close below it by more than 0.2% of the level in the window; a close below it loses it.`
         : `The hold line sits at the price (within ${TOUCH_AWAY_PTS} points), so "held" is not graded for this plan.`);
     const place = holdPlace(p);
-    if (place === "below floor") out.push(`The hold line (${px(p.hold.price)}) sits below the floor (${px(p.floor!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the floor is its put wall, two different reads of the same chain. Shown as read, not moved.`);
-    else if (place === "above ceiling") out.push(`The hold line (${px(p.hold.price)}) sits above the ceiling (${px(p.ceiling!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the ceiling is its call wall, two different reads of the same chain. Shown as read, not moved.`);
+    const W = planWallNames(p);
+    if (place) {
+      const low = place === "below floor", at = low ? p.floor!.price : p.ceiling!.price, word = (low ? W.down : W.up).toLowerCase();
+      out.push(`The hold line (${px(p.hold.price)}) sits ${low ? "below" : "above"} the ${word} (${px(at)}): the hold line is the view's turning point, where dealer gamma changes sign, and the ${word} is one strike, two different reads of the same chain. Shown as read, not moved.`);
+    }
   }
   if (p.pricedMove) out.push(`Priced move ${p.view === "daily" ? "to the close" : `by ${fullDate(p.pricedMove.byIso)}`}: ${px(p.pricedMove.lo)} to ${px(p.pricedMove.hi)}, the price now plus and minus one standard deviation of this view's close (${SOURCE_WORDS[p.pricedMove.source ?? ""] ?? "source not stated"}). Not a forecast of the high or the low.`);
   if (p.bands) out.push(`Odds bands, option-priced (risk-neutral, not a forecast): ${Math.round(p.bands.inner.coverage * 100)}% of the distribution of the close between ${px(p.bands.inner.lo)} and ${px(p.bands.inner.hi)}, ${Math.round(p.bands.outer.coverage * 100)}% between ${px(p.bands.outer.lo)} and ${px(p.bands.outer.hi)}; both read off the same option-implied grid (${p.bands.gridPoints} points${p.bands.expiry ? `, expiry ${fullDate(p.bands.expiry)}` : ""}) the view's odds come from.`);
@@ -559,12 +597,13 @@ export function gamePlanDetails(p: GamePlan): string[] {
   const nextWords = (x: { price: number; next: PlanRung | null } | null, word: string, dir: string) => x
     ? `${word} ${px(x.price)}; next level ${dir} ${x.next ? `${px(x.next.price)} (${x.next.name})` : "none read"}.`
     : `${word}: none named for this view.`;
-  out.push(`${nextWords(p.ceiling, "Ceiling", "up")} ${nextWords(p.floor, "Floor", "down")} No line says how often a close past either has gone on to the next level: the level record counts only held and broke within 30 minutes of the first touch.`);
+  const names = planWallNames(p);
+  out.push(`${nextWords(p.ceiling, names.up, "up")} ${nextWords(p.floor, names.down, "down")} No line says how often a close past either has gone on to the next level: the level record counts only held and broke within 30 minutes of the first touch.`);
   out.push(p.ladders.up.length ? `Ladder up, nearest first: ${p.ladders.up.map(rungLine).join("; ")}.` : "Ladder up: no level above the price read.");
   out.push(p.ladders.down.length ? `Ladder down, nearest first: ${p.ladders.down.map(rungLine).join("; ")}.` : "Ladder down: no level below the price read.");
   const e = p.expiry;
-  out.push("Walls on the expiry line are Heatseeker's dealer walls for that one expiry; the Ceiling and Floor tiles are the model's levels over the view's expiries. Two measures, so they can differ; neither is adjusted to match the other.");
-  out.push(`Expiry ${e.iso ? fullDate(e.iso) : "not read"}: put wall ${e.putWall != null ? px(e.putWall) : "n/a"} and call wall ${e.callWall != null ? px(e.callWall) : "n/a"} on Heatseeker's map of that expiry (${e.wallsWhy ? `not read: ${e.wallsWhy}` : when(e.wallsAtMs, p.nowMs)}); max pain ${e.maxPain != null ? px(e.maxPain) : "n/a"} from Outlook's open interest read (${e.maxPainWhy ? `not read: ${e.maxPainWhy}` : when(e.maxPainAtMs, p.nowMs)}).`);
+  out.push(`Three sets on this card. The tiles: ${levelSetChip(planLevelSet(p), p.readAtMs)}. The ${EXPIRY_WORDS.below} and ${EXPIRY_WORDS.above}: ${levelSetChip("expiryMap", e.wallsAtMs)}, Heatseeker's map. The ${EXPIRY_WORDS.pain}: ${levelSetChip("expiryMap", e.maxPainAtMs)}, Outlook's read. The ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. Different measures, so they can differ; none is adjusted to match another.`);
+  out.push(`Expiry ${e.iso ? fullDate(e.iso) : "not read"}: ${EXPIRY_WORDS.below} ${e.putWall != null ? px(e.putWall) : "n/a"} and ${EXPIRY_WORDS.above} ${e.callWall != null ? px(e.callWall) : "n/a"} on Heatseeker's map of that expiry (${e.wallsWhy ? `not read: ${e.wallsWhy}` : when(e.wallsAtMs, p.nowMs)}); ${EXPIRY_WORDS.pain} ${e.maxPain != null ? px(e.maxPain) : "n/a"} from Outlook's open interest read (${e.maxPainWhy ? `not read: ${e.maxPainWhy}` : when(e.maxPainAtMs, p.nowMs)}).`);
   out.push(p.dealer.sign === -1
     ? `Dealers short gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
     : p.dealer.sign === 1
@@ -602,8 +641,8 @@ export function gamePlanAi(p: GamePlan) {
         { label: "Central 50% of the close", value: `${px(p.bands.inner.lo)} to ${px(p.bands.inner.hi)}`, tag: "option-priced" },
         { label: "Central 80% of the close", value: `${px(p.bands.outer.lo)} to ${px(p.bands.outer.hi)}`, tag: "option-priced" },
       ] : []),
-      ...(p.ceiling ? [{ label: "Ceiling", value: px(p.ceiling.price) }] : []),
-      ...(p.floor ? [{ label: "Floor", value: px(p.floor.price) }] : []),
+      ...(p.ceiling ? [{ label: planWallNames(p).up, value: px(p.ceiling.price) }] : []),
+      ...(p.floor ? [{ label: planWallNames(p).down, value: px(p.floor.price) }] : []),
     ],
     rules: GAME_PLAN_RULES.map((r) => r.text),
   };

@@ -11,6 +11,8 @@
  * /api/odte/into-close. The card never says where the close is: it shows the magnet and the priced band.
  * Used on the Signals tab and on the Trade Desk.
  */
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { levelCalcName, levelCalcWord } from "@shared/levelPlainName";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -20,7 +22,7 @@ import type { OdteMap } from "@shared/odteMap";
 import { etDate } from "@shared/exchangeCalendar";
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { lastGoodText } from "@shared/snipr";
-import { closeClock, intoClose, CLOSE_MAGNET_NAME, MAGNET_IS, magnetSourceLine, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
+import { closeClock, intoClose, CLOSE_MAGNET_NAME, MAGNET_IS, magnetSourceLine, pinReadAt, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
 import { intoCloseLineChip, intoCloseStateChip } from "@shared/signalsCompact";
 import { etTimeLabel } from "@shared/etTime";
 import CardDetails from "@/components/CardDetails";
@@ -92,8 +94,9 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
   // While the first read is on its way (the map before the close, the saved row after it) the card holds about
   // the height it is going to have (so the Signals card under it moves little when the read lands) and says so; it names no level. A saved row that could not be read is said as that, never as "no row".
   const waiting = r.state === "closed" ? v.isLoading : q.isLoading;
-  const read = r.state === "closed" && v.isError ? "The session has closed. Today's saved row could not be read, so the close is not set against the magnet here." : r.read;
+  const read = r.state === "closed" && v.isError ? `The session has closed. Today's saved row could not be read, so the close is not set against the ${levelCalcWord("pin-near-price")} here.` : r.read;
   const stateChip = intoCloseStateChip(r, r.state === "closed" && v.isError);
+  const pinAt = pinReadAt(r, fetchedAt, v.data?.today);
   const record = v.isLoading ? "Record: being read." : v.isError ? "Record: could not be read." : v.data && !v.data.kept ? "Record: none is kept in this edition." : r.record;
   return (
     <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-card={`${testId}-card`} data-state={waiting ? "loading" : r.state} aria-label="Into the close">
@@ -141,9 +144,10 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
               the whole definition: where the number comes from and what it is not. */}
           {r.what && (
             <p className="m-0 text-[13px] font-medium leading-[1.4] text-[#D8CFC0]" data-testid={`${testId}-what`}>
-              <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>Magnet</DefineLevel>{r.what.replace(/^Magnet/, "")}
+              <DefineLevel label={CLOSE_MAGNET_NAME} value={r.numberIsMagnet ? r.number : undefined}>{levelCalcName("pin-near-price")}</DefineLevel>{r.what.slice(levelCalcName("pin-near-price").length)}
             </p>
           )}
+          {pinAt != null && <div className="mt-1.5" data-testid={`${testId}-set`}><LevelSetChip set="session" takenAtMs={pinAt} nameOnly testId={`${testId}-set-chip`} /></div>}
           {stateChip && <p className="mt-1"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid={`${testId}-state-chip`}>{stateChip}</span></p>}
         </>
       )}

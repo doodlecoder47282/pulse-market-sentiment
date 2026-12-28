@@ -1,3 +1,7 @@
+import LevelSetChip from "@/components/levels/LevelSetChip";
+import { asOfToMs } from "@shared/asOfTime";
+import { levelCalcName } from "@shared/levelPlainName";
+import { modelViewSet, modelWallCalc } from "@shared/modelLevelWords";
 import { SlowNote } from "@/components/ui/panel-skeleton";
 import { etTimeLabel, etTime } from "@shared/etTime";
 import { isMonthlyExpirationDay } from "@shared/opexDay";
@@ -440,7 +444,7 @@ const GammaBody = memo(function GammaBody({ data }: FeedProps) {
         <div className="flex justify-end">
           <DataAgeChip asOfMs={(data as any).gammaAsOf ?? null} stale={(data as any).gammaStale ?? null} maxAgeMs={(data as any).gammaMaxAgeMs ?? null} label="gamma map · Schwab SPY chain" />
         </div>
-        {data.gammaMap ? <GammaMapCard gammaMap={data.gammaMap} spot={data.quotes.spy?.price ?? null} /> : (
+        {data.gammaMap ? <GammaMapCard gammaMap={data.gammaMap} spot={data.quotes.spy?.price ?? null} readAt={asOfToMs((data as any).gammaAsOf ?? null)} /> : (
           <UnavailablePanel title="Gamma map" state="unavailable" reason={secReason("gammaMap")} testId="unavailable-gamma-map" />
         )}
       </section>
@@ -1255,13 +1259,13 @@ function GammaProfileCurve({
       <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] font-mono text-muted-foreground">
         <span><span className="inline-block h-1.5 w-3 bg-emerald-500/60 align-middle" /> Positive γ (dealers dampen)</span>
         <span><span className="inline-block h-1.5 w-3 bg-red-500/60 align-middle" /> Negative γ (dealers amplify)</span>
-        <span><span className="inline-block h-0.5 w-3 bg-amber-500 align-middle" /> Zero-γ flip</span>
+        <span><span className="inline-block h-0.5 w-3 bg-amber-500 align-middle" /> {levelCalcName("net-zero")}</span>
       </div>
     </div>
   );
 }
 
-function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | null }) {
+function GammaMapCard({ gammaMap, spot, readAt }: { gammaMap: GammaMap; spot: number | null; /** When the SPY chain behind the zones was read. */ readAt?: number | null }) {
   // We show hedge zones as horizontal strikes with bars.
   const zones = gammaMap.hedgeZones.slice().sort((a, b) => b.strike - a.strike);
   const maxAbs = Math.max(1, ...zones.map((z) => Math.abs(z.gex))); // for bar scale
@@ -1290,6 +1294,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <div className="mb-3" data-testid="gamma-map-set"><LevelSetChip set="month45" from="SPY" takenAtMs={readAt ?? null} testId="gamma-map-set-chip" /></div>
         {/* Status row */}
         <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
           <GammaTile label="Regime" valueClass={`border ${regimeColor} rounded-sm`} value={
@@ -1302,12 +1307,12 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
               {fmt.bn(gammaMap.netGex)}
             </span>
           }/>
-          <GammaTile label="Zero-γ Flip" unit="SPY $" value={
+          <GammaTile label={levelCalcName("net-zero")} unit="SPY $" value={
             <span className="font-mono text-sm text-amber-500">
               {gammaMap.zeroGamma != null ? gammaMap.zeroGamma.toFixed(2) : "—"}
             </span>
           }/>
-          <GammaTile label="Spot Δ to Flip" unit="% of spot" value={
+          <GammaTile label="Price to turning point" unit="% of spot" value={
             <span className={`font-mono text-sm ${
               gammaMap.distanceToFlip == null ? "text-muted-foreground"
               : gammaMap.distanceToFlip >= 0 ? "text-emerald-500" : "text-red-500"
@@ -1325,7 +1330,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
 
         {gammaMap.flipInputs?.label && (
           <p className="mb-2 font-mono text-[11px] text-muted-foreground" data-testid="text-gamma-flip-inputs">
-            Flip inputs: {gammaMap.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.
+            Turning point inputs: {gammaMap.flipInputs.label}. Heatseeker's turning point uses one expiry, so the two can differ.
           </p>
         )}
 
@@ -1705,15 +1710,20 @@ function ModelOutputPanel({
   );
 }
 
+/** The second turning-point box: one level, used twice by the brief (server/routes.ts /api/eod-setup). */
+const FLIP_FIELD = `${levelCalcName("net-zero")} (breakout)`;
+
 // ─── Tooltip definitions for EOD Play Maker fields ───────────────────────────
 const FIELD_TOOLTIPS: Record<string, string> = {
   "Q-Score": "Quantitative composite sentiment score (0–100). <30 = Pinned/fear, 30–60 = Mixed, >60 = Fragile/greed. Weights VIX, gamma, PCR, term structure, social, and Fear & Greed.",
   "Total GEX ($B)": "Total Gamma Exposure in billions. Dealer gamma in dollars per 1% move. Positive = dealers long gamma (stabilizing, mean-reversion). Negative = short gamma (amplifying, breakout).",
-  "Call Wall": "Strike with the largest positive gamma concentration (call OI). In the model, dealer hedging leans against rallies into it, so it is drawn as a resistance zone.",
-  "Put Wall": "Strike with the largest put gamma concentration (put OI) below spot. The model tags it FLOOR and draws it as a support zone; the tag is a position in the chain, not a measured hedging direction.",
-  "Zero Gamma": "The price level where net dealer gamma flips from positive to negative. Above = positive gamma (dampened moves); below = negative gamma (amplified moves).",
-  "HVL": "High Volatility Level: the strike where volatility positioning peaks. Price near HVL = choppy, high-vol conditions. Good reference for intraday range expectations.",
-  "Gamma Flip": "Price at which cumulative per-strike GEX flips sign — similar to Zero Gamma but uses the crossover centroid method. Regime boundary for positioning.",
+  [levelCalcName("net-calming-above")]: "The Signals map's ceiling for the week's last expiry: the strike above the price where hedging calms moves most.",
+  [levelCalcName("net-calming-below")]: "The Signals map's floor for the week's last expiry: the strike below the price where hedging calms moves most.",
+  [levelCalcName("call-side-above")]: "Strike at or above the price with the most call positioning; puts are not counted against it. In the model rallies tend to stall there.",
+  [levelCalcName("put-side-below")]: "Strike below the price with the most put positioning; calls are not counted against it. A position in the chain, not a measured hedging direction.",
+  [levelCalcName("net-zero")]: "The price level where net dealer gamma flips from positive to negative. Above = positive gamma (dampened moves); below = negative gamma (amplified moves).",
+  [levelCalcName("model-strongest-pin")]: "The Models tab's strongest pin: the strike with the largest calming total in the week view's expiries. The brief below calls it HVL.",
+  [FLIP_FIELD]: "The same turning point as above, kept as a second box because the breakout play in the brief reads it.",
   "MOPEX": "Max-pain strike over all expiries in the model's window (the strike minimising total intrinsic value across open interest), kept under its old MOPEX name. A level the model describes, not a pull the desk measures.",
   "Vanna": "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol adds dealer delta demand above the Vanna strike; falling vol removes it. Amplifies vol-driven moves.",
   "Zomma": "Zomma level: rate of change of gamma with respect to vol (dΓ/dσ). High zomma = gamma changes significantly when vol moves. Used to anticipate dealer re-hedging flows.",
@@ -1723,7 +1733,6 @@ const FIELD_TOOLTIPS: Record<string, string> = {
 
 // ─── EOD Play Maker form field helper ─────────────────────────────────────
 const FIELD_LABEL_EXPANSION: Record<string, string> = {
-  "HVL": "high-vol level",
 };
 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -1877,6 +1886,16 @@ function EodPlayMaker() {
       pcRatio: g?.pcrOi != null ? g.pcrOi.toFixed(2) : null,
     } as Record<string, string | null>;
   }, [snap.data, models.data, spxOhlc.data]);
+  // The two walls are the Models week view's when it was read (its ceiling and floor on the Signals map, or its own
+  // count), else SPY's 45-day call wall and put wall: the name and the set follow whichever filled the boxes.
+  const wallNames = useMemo(() => {
+    const w = models.data?.horizons?.weekly || models.data?.horizons?.daily;
+    const has = (k: string) => (w?.levels ?? []).some((l: any) => l?.kind === k && l.price != null);
+    const name = (k: "callWall" | "putWall") => levelCalcName(has(k) ? modelWallCalc(k, w?.levelSource ?? null)! : k === "callWall" ? "call-side-above" : "put-side-below");
+    const model = has("callWall") || has("putWall");
+    return { up: name("callWall"), down: name("putWall"), set: model ? modelViewSet(String(w?.horizon ?? "weekly"), w?.levelSource ?? null) : ("month45" as const),
+      atMs: model ? w?.levelSource?.readAtMs ?? w?.chainAsOfMs ?? null : (snap.data as any)?.gammaAsOf ?? null, from: model ? null : "SPY" };
+  }, [models.data, snap.data]);
 
   // —— override state: user-typed values shadow live values until cleared
   type OverrideMap = Record<string, string | undefined>;
@@ -2006,22 +2025,23 @@ function EodPlayMaker() {
             {/* Dealer positioning */}
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Dealer Positioning</div>
+              <LevelSetChip set={wallNames.set} takenAtMs={wallNames.atMs} from={wallNames.from} testId="eod-levels-set-chip" />
               <FieldRow label="Total GEX ($B)">
                 <LiveField value={resolve("gex")} onChange={(v) => setOverride("gex", v)} onClear={() => clearOverride("gex")} status={isOverridden("gex") ? "edit" : isLive("gex") ? "live" : isLocked("gex") ? "lock" : "cold"} testId="input-gex" placeholder="+2.1" />
               </FieldRow>
-              <FieldRow label="Call Wall">
+              <FieldRow label={wallNames.up}>
                 <LiveField value={resolve("callWall")} onChange={(v) => setOverride("callWall", v)} onClear={() => clearOverride("callWall")} status={isOverridden("callWall") ? "edit" : isLive("callWall") ? "live" : isLocked("callWall") ? "lock" : "cold"} testId="input-call-wall" />
               </FieldRow>
-              <FieldRow label="Put Wall">
+              <FieldRow label={wallNames.down}>
                 <LiveField value={resolve("putWall")} onChange={(v) => setOverride("putWall", v)} onClear={() => clearOverride("putWall")} status={isOverridden("putWall") ? "edit" : isLive("putWall") ? "live" : isLocked("putWall") ? "lock" : "cold"} testId="input-put-wall" />
               </FieldRow>
-              <FieldRow label="Zero Gamma">
+              <FieldRow label={levelCalcName("net-zero")}>
                 <LiveField value={resolve("zeroGamma")} onChange={(v) => setOverride("zeroGamma", v)} onClear={() => clearOverride("zeroGamma")} status={isOverridden("zeroGamma") ? "edit" : isLive("zeroGamma") ? "live" : isLocked("zeroGamma") ? "lock" : "cold"} testId="input-zero-gamma" />
               </FieldRow>
-              <FieldRow label="HVL">
+              <FieldRow label={levelCalcName("model-strongest-pin")}>
                 <LiveField value={resolve("hvl")} onChange={(v) => setOverride("hvl", v)} onClear={() => clearOverride("hvl")} status={isOverridden("hvl") ? "edit" : isLive("hvl") ? "live" : isLocked("hvl") ? "lock" : "cold"} testId="input-hvl" />
               </FieldRow>
-              <FieldRow label="Gamma Flip">
+              <FieldRow label={FLIP_FIELD}>
                 <LiveField value={resolve("gammaFlip")} onChange={(v) => setOverride("gammaFlip", v)} onClear={() => clearOverride("gammaFlip")} status={isOverridden("gammaFlip") ? "edit" : isLive("gammaFlip") ? "live" : isLocked("gammaFlip") ? "lock" : "cold"} testId="input-gamma-flip" />
               </FieldRow>
             </div>
