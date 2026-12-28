@@ -4,7 +4,8 @@
 import { levelCalcWord } from "./levelPlainName";
 import type { DexSlopeSign } from "./gammaRegime";
 
-const dollars = (n: number, unit: "M" | "B", digits: number) => `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(digits)}${unit === "M" ? " million" : " billion"}`;
+// A figure that rounds to nothing has no sign: "$0 million", never "-$0 million".
+const dollars = (n: number, unit: "M" | "B", digits: number) => `${Number(Math.abs(n).toFixed(digits)) === 0 ? "" : n > 0 ? "+" : "-"}$${Math.abs(n).toFixed(digits)}${unit === "M" ? " million" : " billion"}`;
 /** A signed dollar figure in words: "+$320 million", "-$1.25 billion". */
 export const signedDollars = (n: number | null | undefined, unit: "M" | "B"): string => (n == null || !Number.isFinite(n) ? "not read" : dollars(n, unit, unit === "M" ? 0 : 2));
 
@@ -31,7 +32,7 @@ export function decaySlopeWords(label: string, rate: number): string {
 /** How much modelled hedging sits on each named wall, for a level that carries its size; null when none does. Dollars per 1% move. */
 export function wallSizesLine(ls: ReadonlyArray<{ name: string; gex: number | null | undefined }>): string | null {
   const got = ls.filter((l) => l.gex != null && Number.isFinite(l.gex));
-  return got.length ? `Modelled hedging on each, for a 1% move: ${got.map((l) => `${l.name} ${dollars(Math.abs(l.gex!) / 1e6, "M", 1).slice(1)}`).join(", ")}.` : null;
+  return got.length ? `Modelled hedging on each, for a 1% move: ${got.map((l) => `${l.name} ${dollars(Math.abs(l.gex!) / 1e6, "M", 1).replace("+", "")}`).join(", ")}.` : null;
 }
 /** What moved since the last session ("Vol Bid Up", "Charm Pressing"); null when nothing did. */
 export function sinceLastSessionWords(label: string | null | undefined): string | null {

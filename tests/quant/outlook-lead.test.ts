@@ -13,6 +13,8 @@ import { tradingDaysBetween, floorPivots } from "../../shared/floorPivots";
 import { sessionCloseMs } from "../../shared/exchangeCalendar";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+/** The most words the header shows beside the lead: the last session's chain on another day, and a board with no quote. */
+const USED_MAX = 25;
 const BANNED = /\b(buy|sell|take|will|target|bias)\w*\b/i;
 const L = (side: "above" | "below" | "at", price: number, short: string, spot = 7486) => ({ side, price, distPts: price - spot, short });
 const FULL = [L("above", 7541, "prior-week high"), L("above", 7500, "wall above"), L("below", 7460, "magnet below"), L("below", 7431, "prior-day low")];
@@ -24,7 +26,7 @@ test("O2: the read names the two levels the price sits between; the path names t
   assert.doesNotMatch(leadText(l), BANNED); assert.doesNotMatch(leadText(l), /likely|expect|should|heads? (to|for)/i, "no forecast");
   // One side only, one level only, a level at the price, none, and a read that failed.
   assert.match(outlookLead(FULL.slice(0, 2)).read, /^Under ceiling 7,500, with no mapped level below\.$/);
-  assert.match(outlookLead([FULL[1], FULL[2]]).paths[0].then, /no level is mapped past it/);
+  assert.match(outlookLead([FULL[1], FULL[2]]).paths[0].then, /^none mapped past it$/);
   assert.match(outlookLead([L("at", 7486, "gamma flip")]).read, /^On turning point 7,486/);
   assert.equal(outlookLead([]).read, "No mapped level near the price.");
   assert.deepEqual(outlookLead(FULL, 0, "No read: no SPX price.").paths, []);
@@ -52,10 +54,20 @@ test("O2: the next level is the nearest of all the lists together, and a list th
     assert.equal(m.paths[0].then, then); assert.match(m.read, read); assert.doesNotMatch(leadText(m), /no level|no mapped|no other/i);
     assert.match(outlookLead(FULL, 0, null, [], missing).paths[0].then, / is next of those read$/);
     for (const ls of [[], [L("at", 7486, "gamma flip")]]) assert.doesNotMatch(outlookLead(ls, 0, null, [], missing).read, /\bno\b/i);
-    for (const used of [14, 20, 24]) { const w = outlookLead(FULL, used, null, [], missing); assert.ok(used + w.words <= CARD_WORD_BUDGET, `${used} + ${w.words}`); }
+    for (const used of [14, 20, USED_MAX]) for (const ls of [FULL, one, FULL.slice(1, 3), []]) { const w = outlookLead(ls, used, null, [], missing); assert.ok(used + w.words <= CARD_WORD_BUDGET, `${used} + ${w.words}: ${leadText(w)}`); if (ls === FULL) assert.match(leadText(w), /of those read/); }
   }
   const d = read("client/src/components/outlook/outlookData.tsx");
   assert.match(d, /levelsFailed = board\.isError \|\| collar\.isError \|\| bars\.isError/); assert.match(d, /\], levelsMissing\);/);
+});
+
+test("O2: a weekend, a quote that was not read and one level a side still fit: 40 words at the most", () => {
+  assert.equal(wordCount("Outlook · SPX last session · option chain 2d 3h not a forecast read 4:00 PM ET on Dec 24, 2026 SPX board quote not read Details Copy for AI"), USED_MAX);
+  for (const ls of [FULL, FULL.slice(1, 3), FULL.slice(0, 2), FULL.slice(2), [FULL[1]], [FULL[2]], []]) { const l = outlookLead(ls, USED_MAX); assert.ok(USED_MAX + l.words <= CARD_WORD_BUDGET, `${USED_MAX} + ${l.words}: ${leadText(l)}`); }
+});
+
+test("a row of the list: a mouse's click keeps it lit, and only a finger lets go by tapping again", () => {
+  const c = read("client/src/components/outlook/OutlookCards.tsx");
+  assert.match(c, /onPointerDown=\{\(e\) => \{ touched\.current = e\.pointerType !== "mouse"; \}\}/); assert.match(c, /touched\.current && v === at \? null : at/);
 });
 
 test("O2: the header stays inside 40 words whatever its chips hold and whatever the levels are called", () => {
