@@ -14,7 +14,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { dataStateChipView } from "@/components/DataStateChip";
 import { plainLevelName } from "@shared/plainLevelName";
 import {
-  rankLevels, outlookWindows, windowLines, windowHasContent, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, outlookLevelInputs, sharePct, shortDate,
+  rankLevels, shortLevelName, outlookWindows, windowLines, windowHasContent, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, outlookLevelInputs, sharePct, shortDate,
   type ExpiryRow, type OutlookEvent, type BoardLine, type CollarIn,
 } from "@shared/outlook";
 import { OUTLOOK_LEVEL_SETS, levelRecordLine, levelSetOf, nearestFace, outlookRangeInput, setLines, basedLevels, PRICED_RANGE_WORDS, type RecordSource } from "@shared/outlookFace";
@@ -196,7 +196,10 @@ function useOutlookCompute(active: boolean) {
   // ── what the tab leads with (O2) and what each expiry removes (O5): shared/outlookLead.ts ──
   const headerWords = wordCount(["Outlook · SPX", chainChipText, "not a forecast", chainReadChip, spot != null ? "SPX" : "SPX price not read", quoteChip, "Details Copy for AI"].filter(Boolean).join(" "));
   const leadNotRead = chart ? null : audit.isError ? "No read: the option chain request failed." : !audit.data ? "Reading the option chain." : spot == null ? "No read: no SPX price." : "No read: no expiry ahead in the chain.";
-  const lead = outlookLead(chart?.levels ?? [], headerWords, leadNotRead);
+  const lead = outlookLead(chart?.levels ?? [], headerWords, leadNotRead, spot == null ? [] : [
+    ...levels.map((l) => ({ side: l.side, price: l.price, distPts: l.distPts, short: shortLevelName(l.label) })),
+    ...(longLevels ?? []).flatMap((g) => g.levels).map((l) => ({ side: l.price > spot ? "above" as const : "below" as const, price: l.price, distPts: l.price - spot, short: l.name.charAt(0).toLowerCase() + l.name.slice(1) })),
+  ]);
   const removals = expiryRemovals(expiries, today, now);
 
   // ── the moved text, word for word (each card's Details and its AI context) ──

@@ -30,6 +30,15 @@ test("O2: the read names the two levels the price sits between; the path names t
   assert.deepEqual(outlookLead(FULL, 0, "No read: no SPX price.").paths, []);
 });
 
+test("O2: where the nearest lines hold one level on a side, the next comes from the tab's other levels before the path says there is none", () => {
+  const near = [L("above", 7500, "wall above"), L("below", 7460, "magnet below"), L("below", 7431, "prior-day low")];
+  const far = [L("above", 7502, "prior-day high"), L("above", 7700, "prior-year high"), L("above", 7620, "prior-quarter high"), L("below", 7100, "prior-quarter low")];
+  const l = outlookLead(near, 0, null, far);
+  assert.equal(l.paths[0].then, "prior-quarter high 7,620 is next", "past the nearest line, not on it");
+  assert.match(l.paths[1].then, /7,431 is next$/, "a nearest line always comes first");
+  assert.match(outlookLead([], 0, null, far).read, /7,502, with no mapped level|and prior-day high 7,502\./);
+});
+
 test("O2: the header stays inside 40 words whatever its chips hold and whatever the levels are called", () => {
   const long = ["resistance from yesterday's pivot (R1)", "straddle high", "straddle low", "max pain, Dec 24 expiry", "prior-month close", "collar short call"];
   for (const a of long) for (const b of long) for (const used of [8, 14, 20, 26]) {

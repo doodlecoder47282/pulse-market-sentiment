@@ -7,8 +7,9 @@
 import { CARD_WORD_BUDGET, wordCount } from "./aiContext";
 import { sessionCloseMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { sharePct, type ExpiryRow, type OutlookLevel } from "./outlook";
+import { OUTLOOK_GROUP_PCT, sharePct, type ExpiryRow, type OutlookLevel } from "./outlook";
 import { visibleLevelName } from "./outlookCompact";
+import { shortTagName } from "./outlookFace";
 
 const px = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -19,16 +20,26 @@ export interface OutlookLead { read: string; paths: LeadPath[]; words: number }
 
 const nearest = (ls: readonly Lv[], side: "above" | "below") => ls.filter((l) => l.side === side).sort((a, b) => Math.abs(a.distPts) - Math.abs(b.distPts));
 // The sentence says which side of the price each level is on, so a name that ends in its side ("ceiling above") drops it.
-const named = (l: Lv, withName: boolean) => (withName ? `${visibleLevelName(l.short).replace(/ (above|below)$/, "")} ${px(l.price)}` : px(l.price));
+/** A level in the sentence: its full name, the short name its tag on the picture has, or its price alone. */
+type Named = "full" | "tag" | "none";
+const named = (l: Lv, how: Named) => (how !== "none" ? `${(how === "tag" ? shortTagName(l.short) : visibleLevelName(l.short)).replace(/ (above|below)$/, "")} ${px(l.price)}` : px(l.price));
 
 /**
  * The read: which two mapped levels the price sits between. The path: past each of them, the next one. `usedWords` is what
- * the card already shows (its chips and controls); over the budget the names leave the path first, then the read.
+ * the card already shows (its chips and controls); over the budget the names shorten, then leave the path, then the read.
+ * `further` is every other level the tab maps (the full list, the prior quarter and year): it fills in the next level only
+ * where the nearest lines hold none, so "no level is mapped past it" is true of the whole tab.
  */
-export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null): OutlookLead {
+export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: string | null = null, further: readonly Lv[] = []): OutlookLead {
   if (notRead) return { read: notRead, paths: [], words: wordCount(notRead) };
-  const up = nearest(levels, "above"), dn = nearest(levels, "below"), on = levels.filter((l) => l.side === "at")[0] ?? null;
-  const build = (readNames: boolean, pathNames: boolean, long: boolean): OutlookLead => {
+  const withNext = (side: "above" | "below") => {
+    const near = nearest(levels, side), last = near[near.length - 1];
+    if (near.length > 1) return near;
+    // A level on the same line as the nearest one (within a few points) is not the next one.
+    return [...near, ...nearest(further, side).filter((f) => !last || Math.abs(f.distPts) > Math.abs(last.distPts) + last.price * OUTLOOK_GROUP_PCT)].slice(0, 2);
+  };
+  const up = withNext("above"), dn = withNext("below"), on = levels.filter((l) => l.side === "at")[0] ?? null;
+  const build = (readNames: Named, pathNames: Named, long: boolean): OutlookLead => {
     const u = up[0], d = dn[0];
     const read = u && d ? `Between ${named(d, readNames)} and ${named(u, readNames)}.`
       : u ? `Under ${named(u, readNames)}, with no mapped level below.`
@@ -41,7 +52,7 @@ export function outlookLead(levels: readonly Lv[], usedWords = 0, notRead: strin
     const paths = [path("up", up), path("down", dn)].filter((x): x is LeadPath => !!x);
     return { read, paths, words: wordCount([read, ...paths.flatMap((x) => [x.when, x.then])].join(" ")) };
   };
-  const forms = [build(true, true, true), build(true, true, false), build(true, false, false), build(false, false, false)];
+  const forms = [build("full", "full", true), build("full", "full", false), build("tag", "tag", true), build("tag", "tag", false), build("tag", "none", false), build("none", "none", false)];
   return forms.find((f) => usedWords + f.words <= CARD_WORD_BUDGET) ?? forms[forms.length - 1];
 }
 /** The lead as one string, for the copied text. */
