@@ -38,6 +38,7 @@ test("folds keep their cards mounted, open while customizing, and are nothing at
   assert.match(fold, /open=\{open \|\| forceOpen\}/);
   assert.match(fold, /<div className=\{bodyClassName\}>\{children\}<\/div>/, "always mounted: Copy for AI and the reads go on");
   assert.match(src("hooks/use-phone.ts"), /\(max-width: 639px\)/);
+  assert.match(src("hooks/use-phone.ts"), /if \(window\.innerWidth >= NARROWEST_PX\) setPhone\(mql\.matches\)/, "a picture's 1 px window is no phone: the cards are not drawn again");
   assert.match(panel, /<PhoneFold id="records" forceOpen=\{editing\}/);
   assert.equal(panel.split('<PhoneFold id="board" warn={boardFault} forceOpen={customizing}').length - 1, 2, "the side cards' controls too, on the week board and the others");
   assert.match(panel, /<PhoneFold id="events" className="mt-2" forceOpen=\{customizing\}/);
