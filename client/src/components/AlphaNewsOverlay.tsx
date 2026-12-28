@@ -32,31 +32,25 @@ interface AlphaEvent {
   summary: string;
   initialBias: AlphaDirection;
   alphaScore: number;
-  clusterZ?: number;
   clusterIds?: string[];
 }
 
-interface AlphaScenario { thesis: string; prob: number; targetMovePct: number; }
-type Basis = "ai_write_up" | "category_default";
-/** The no-model fallback, including an older payload that carries no basis field. */
-const isDefaultRead = (v: { basis?: Basis; provider?: string }): boolean => v.basis === "category_default" || v.provider === "deterministic";
-
-interface AlphaVerdict {
-  eventId: string; ticker: string;
+interface AlphaScenario { thesis: string; prob: number | null; targetMovePct: number | null; }
+/** The AI write-up: every figure is its own estimate, and one it left out is null. */
+interface AlphaWriteUp {
+  read: "ai_write_up";
   direction: AlphaDirection;
-  confidence: number;
-  expectedMovePct: number;
-  rrRatio: number;
-  invalidation: string;
+  confidence: number | null;
+  expectedMovePct: number | null;
+  rrRatio: number | null;
+  invalidation: string | null;
   edgeType: "informational" | "analytical" | "behavioral" | "timing" | "environmental" | "none";
   summary: string;
   bull: AlphaScenario; base: AlphaScenario; bear: AlphaScenario;
-  counterargument: string;
-  /** older cached payloads carry no basis; treat as the AI write-up */
-  basis?: Basis;
-  provider: "anthropic" | "openai" | "deterministic";
-  asOf: number;
+  counterargument: string | null;
+  provider: "anthropic" | "openai";
 }
+type AlphaVerdict = AlphaWriteUp | { read: "not_read"; reason: string };
 
 interface AlphaNewsResponse {
   ticker: string;
@@ -133,7 +127,8 @@ function DirIcon({ dir, size = 14 }: { dir: AlphaDirection; size?: number }) {
   return <Minus size={size} className={cls} />;
 }
 
-function fmtMove(pct: number): string {
+function fmtMove(pct: number | null): string {
+  if (pct == null) return "not given";
   const sign = pct > 0 ? "+" : "";
   return `${sign}${pct.toFixed(1)}%`;
 }
@@ -164,6 +159,92 @@ function ProbBar({ bull, base, bear }: { bull: number; base: number; bear: numbe
         <span><span className="text-rose-400">Hurts</span> {bear}%</span>
       </div>
     </div>
+  );
+}
+
+/** No write-up: say so and why. No move size, odds or reward to risk stands in for it. */
+function NotRead({ reason }: { reason: string }) {
+  return (
+    <div className="rounded-md border border-border/40 bg-black/30 p-2.5" data-testid="alpha-not-read">
+      <div className="text-sm font-semibold text-zinc-200">Not read</div>
+      <p className="mt-1 text-[12px] leading-snug text-zinc-300" data-testid="text-alpha-summary">{reason}</p>
+      <p className="mt-1 text-[11px] leading-snug text-zinc-400">No move size, odds or reward to risk is known for this headline.</p>
+    </div>
+  );
+}
+
+function ScenarioRow({ name, s, dot, tone }: { name: string; s: AlphaScenario; dot: string; tone: string }) {
+  return (
+    <div className="flex gap-2">
+      <span className={`mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full ${dot}`} />
+      <div className="flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className={`text-[11px] font-semibold uppercase tracking-wider ${tone}`}>{name}{s.prob != null ? ` · ${s.prob}% wt` : ""}</span>
+          <span className={`font-mono text-[11px] ${tone}`}>{fmtMove(s.targetMovePct)}</span>
+        </div>
+        <p className="text-zinc-300">{s.thesis}</p>
+      </div>
+    </div>
+  );
+}
+
+function WriteUp({ v }: { v: AlphaWriteUp }) {
+  const weighted = v.bull.prob != null && v.base.prob != null && v.bear.prob != null;
+  return (
+    <>
+      <div className={`rounded-md border p-2.5 ${dirBg(v.direction)}`}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <DirIcon dir={v.direction} size={16} />
+            {/* One headline's own tone, never a second direction call for the ticker (owner review, Dec 20, 2026, R-C18). */}
+            <span className={`text-sm font-bold ${dirColor(v.direction)}`} data-testid="text-alpha-direction">This headline {v.direction === "NEUTRAL" ? "has " : ""}{headlineTone(v.direction)}</span>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] tabular-nums">
+            <span><span className="text-zinc-500" title="The AI write-up's own 0 to 100 score, not a calibrated probability.">Score (AI)</span> <span className="font-semibold text-zinc-200">{v.confidence == null ? "not given" : `${v.confidence}/100`}</span></span>
+            <span><span className="text-zinc-500" title="The AI write-up's own estimate for this event, not a measured figure.">R:R (AI est.)</span> <span className="font-semibold text-zinc-200">{v.rrRatio == null ? "not given" : v.rrRatio.toFixed(1)}</span></span>
+          </div>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500" title="The AI write-up's estimate, not a measured or historical figure.">Move (AI est.)</div>
+            <div className={`font-semibold tabular-nums ${dirColor(v.direction)}`}>{fmtMove(v.expectedMovePct)}</div>
+          </div>
+          <div className="flex-1">
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500">Information type</div>
+            <div className="text-zinc-200">{v.edgeType}</div>
+          </div>
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500">Engine</div>
+            <div className="text-[11px] text-zinc-400">{v.provider}</div>
+          </div>
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-zinc-200" data-testid="text-alpha-summary">{v.summary}</p>
+      </div>
+
+      <div className="mt-3 space-y-2 rounded-md border border-border/40 bg-black/30 p-2.5">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Scenarios{weighted ? " · AI weighting, not measured probabilities" : " · the write-up gave no weights"}</div>
+        {weighted && <ProbBar bull={v.bull.prob!} base={v.base.prob!} bear={v.bear.prob!} />}
+        <div className="mt-2 space-y-1.5 text-[11px] leading-snug">
+          <ScenarioRow name="If it helps" s={v.bull} dot="bg-emerald-500" tone="text-emerald-400" />
+          <ScenarioRow name="Little change" s={v.base} dot="bg-amber-500" tone="text-amber-400" />
+          <ScenarioRow name="If it hurts" s={v.bear} dot="bg-rose-500" tone="text-rose-400" />
+        </div>
+      </div>
+
+      <div className="mt-3 space-y-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-2.5 text-[11px]">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">What would undo this read</span>
+          <p className="mt-0.5 leading-snug text-zinc-200" data-testid="text-alpha-invalidation">{v.invalidation ?? "Not given."}</p>
+        </div>
+        <div className="border-t border-border/30 pt-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Counterargument</span>
+          <p className="mt-0.5 leading-snug text-zinc-300">{v.counterargument ?? "Not given."}</p>
+        </div>
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-zinc-500" data-testid="text-alpha-basis">
+        One headline, not the ticker's direction call. Descriptive only. The AI write-up's weights, move and reward to risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice.
+      </p>
+    </>
   );
 }
 
@@ -236,115 +317,21 @@ export function AlphaNewsPanel({
       <div className="mt-3">
         {loadingVerdict ? (
           <div className="flex items-center gap-2 rounded-md border border-border/40 bg-black/30 p-3 text-[11px] text-zinc-400">
-            <Loader2 size={12} className="animate-spin" /> Reading this headline…
+            <Loader2 size={12} className="animate-spin" /> Asking for the write-up…
           </div>
         ) : verdict ? (
           <>
-            <div className={`rounded-md border p-2.5 ${dirBg(verdict.direction)}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <DirIcon dir={verdict.direction} size={16} />
-                  {/* One headline's own tone, never a second direction call for the ticker (owner review, Dec 20, 2026, R-C18). */}
-                  <span className={`text-sm font-bold ${dirColor(verdict.direction)}`} data-testid="text-alpha-direction">
-                    This headline {verdict.direction === "NEUTRAL" ? "has " : ""}{headlineTone(verdict.direction)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] tabular-nums">
-                  {isDefaultRead(verdict)
-                    ? <span><span className="text-zinc-500" title="No AI write-up was available. The fallback has only a fixed tier default, so no score is shown.">Score</span> <span className="font-semibold text-zinc-400">n/a</span></span>
-                    : <span><span className="text-zinc-500" title="Heuristic score 0-100 from the AI write-up, not a calibrated probability.">Score (AI)</span> <span className="font-semibold text-zinc-200">{verdict.confidence}/100</span></span>}
-                  <span>{isDefaultRead(verdict)
-                    ? <span><span className="text-zinc-500" title="No AI write-up was available, so no reward-to-risk figure is shown.">R:R</span> <span className="font-semibold text-zinc-400">n/a</span></span>
-                    : <span><span className="text-zinc-500" title="The AI write-up's own estimate for this event, not a measured figure.">R:R (AI est.)</span> <span className="font-semibold text-zinc-200">{verdict.rrRatio.toFixed(1)}</span></span>}</span>
-                </div>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-zinc-500" title={isDefaultRead(verdict) ? "A fixed default size for this kind of catalyst. Not measured from this event." : "The AI write-up's estimate, not a measured or historical figure."}>{isDefaultRead(verdict) ? "Default move" : "Move (AI est.)"}</div>
-                  <div className={`font-semibold tabular-nums ${dirColor(verdict.direction)}`}>{fmtMove(verdict.expectedMovePct)}</div>
-                </div>
-                <div className="flex-1">
-                  <div className="text-[11px] uppercase tracking-wider text-zinc-500">Information type</div>
-                  <div className={isDefaultRead(verdict) ? "text-zinc-500" : "text-zinc-200"}>{isDefaultRead(verdict) ? "n/a" : verdict.edgeType}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-zinc-500">Engine</div>
-                  <div className="text-[11px] text-zinc-400">
-                    {verdict.provider === "deterministic" ? "no AI (defaults)" : verdict.provider}
-                  </div>
-                </div>
-              </div>
-              <p className="mt-2 text-[11px] leading-snug text-zinc-200" data-testid="text-alpha-summary">{verdict.summary}</p>
-            </div>
-
-            {/* 3-path scenarios */}
-            <div className="mt-3 space-y-2 rounded-md border border-border/40 bg-black/30 p-2.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Scenarios{isDefaultRead(verdict) ? "" : " · AI weighting, not measured probabilities"}</div>
-              {isDefaultRead(verdict)
-                ? <p className="text-[11px] leading-snug text-zinc-500">No AI write-up was available, so no scenario weights are shown. The readings below are generic for the catalyst type.</p>
-                : <ProbBar bull={verdict.bull.prob} base={verdict.base.prob} bear={verdict.bear.prob} />}
-              <div className="mt-2 space-y-1.5 text-[11px] leading-snug">
-                <div className="flex gap-2">
-                  <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                  <div className="flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">If it helps{isDefaultRead(verdict) ? "" : ` · ${verdict.bull.prob}% wt`}</span>
-                      <span className="font-mono text-[11px] text-emerald-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.bull.targetMovePct)}</span>
-                    </div>
-                    <p className="text-zinc-300">{verdict.bull.thesis}</p>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-                  <div className="flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Little change{isDefaultRead(verdict) ? "" : ` · ${verdict.base.prob}% wt`}</span>
-                      <span className="font-mono text-[11px] text-amber-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.base.targetMovePct)}</span>
-                    </div>
-                    <p className="text-zinc-300">{verdict.base.thesis}</p>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-rose-500" />
-                  <div className="flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">If it hurts{isDefaultRead(verdict) ? "" : ` · ${verdict.bear.prob}% wt`}</span>
-                      <span className="font-mono text-[11px] text-rose-400">{isDefaultRead(verdict) ? "default" : fmtMove(verdict.bear.targetMovePct)}</span>
-                    </div>
-                    <p className="text-zinc-300">{verdict.bear.thesis}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Risk params */}
-            <div className="mt-3 space-y-2 rounded-md border border-rose-500/20 bg-rose-500/5 p-2.5 text-[11px]">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">Invalidation</span>
-                <p className="mt-0.5 leading-snug text-zinc-200" data-testid="text-alpha-invalidation">{verdict.invalidation}</p>
-              </div>
-              <div className="border-t border-border/30 pt-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Counterargument</span>
-                <p className="mt-0.5 leading-snug text-zinc-300">{verdict.counterargument}</p>
-              </div>
-            </div>
-            <p className="mt-2 text-[11px] leading-snug text-zinc-500" data-testid="text-alpha-basis">
-              {isDefaultRead(verdict)
-                ? "One headline, not the ticker's direction call. With no AI write-up available, the tone comes from the headline wording and the move size is a fixed default for the catalyst type."
-                  : "One headline, not the ticker's direction call. The AI write-up's weights, move and reward-to-risk are its own estimates for this event: not measured probabilities, not historical statistics, not advice."}
-            </p>
-
+            {verdict.read === "ai_write_up" ? <WriteUp v={verdict} /> : <NotRead reason={verdict.reason} />}
             {event.clusterIds && event.clusterIds.length > 1 && (
               <div className="mt-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] leading-snug text-amber-200">
                 <Newspaper size={10} className="mr-1 inline" />
-                {event.clusterIds.length} correlated headlines on this story
-                {event.clusterZ != null && <> · z={event.clusterZ.toFixed(2)}σ</>}
+                {event.clusterIds.length} similar headlines on this story
               </div>
             )}
           </>
         ) : verdictMutation.isError ? (
           <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-300">
-            Failed to generate verdict. {verdictMutation.error?.message}
+            Not read: the request failed. {verdictMutation.error?.message}
           </div>
         ) : null}
       </div>

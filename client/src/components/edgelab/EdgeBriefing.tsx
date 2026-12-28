@@ -147,7 +147,7 @@ function PathCard({ kind, p }: { kind: "bull" | "base" | "bear"; p: { label: str
             <span className="text-muted-foreground">trigger:</span> <span className="font-mono">{p.trigger}</span>
           </div>
           <div className="text-[11px]">
-            <span className="text-muted-foreground">target:</span> <span className="font-mono">{p.targetLow.toFixed(2)} – {p.targetHigh.toFixed(2)}</span>
+            <span className="text-muted-foreground">range:</span> <span className="font-mono">{p.targetLow.toFixed(2)} – {p.targetHigh.toFixed(2)}</span>
           </div>
         </>
       )}
@@ -420,7 +420,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
                         ? `${d.models.daily.priceLow.toFixed(2)} – ${d.models.daily.priceHigh.toFixed(2)}`
                         : "—"}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">target {d.models.daily.targetDate}</div>
+                    <div className="text-[11px] text-muted-foreground">for {d.models.daily.targetDate}</div>
                   </div>
                 )}
                 {d.models.weekly && (
@@ -431,7 +431,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY", imageButton }: Pro
                         ? `${d.models.weekly.priceLow.toFixed(2)} – ${d.models.weekly.priceHigh.toFixed(2)}`
                         : "—"}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">target {d.models.weekly.targetDate}</div>
+                    <div className="text-[11px] text-muted-foreground">for {d.models.weekly.targetDate}</div>
                   </div>
                 )}
               </div>
