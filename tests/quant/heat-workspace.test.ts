@@ -91,6 +91,10 @@ test("H4: each level has its distance, its odds and the record of odds like it, 
     assert.doesNotMatch(said, /happened|were reached [<>\d]|100% of/);
   }
   assert.equal(oddsRows(LEVELS, few(30))[0].recordText, "100% n=30");
+  // The count itself goes to Copy for AI as the card prints it: under the gate too, none at the price, none unread.
+  for (const n of [12, 29, 30]) assert.deepEqual(oddsRows(LEVELS, few(n)).map((r) => r.n), [n, null, 0]);
+  assert.deepEqual(oddsRows(LEVELS, null).map((r) => r.n), [null, null, null]);
+  assert.match(src("client/src/components/heatseeker/LevelOddsCard.tsx"), /: ""\}`, n: r\.n, tag:/);
   const oc = src("client/src/components/heatseeker/LevelOddsCard.tsx");
   assert.match(oc, /filter\(\(b\) => b\.n >= ODDS_MIN_N && b\.stated/, "the chart of ranges keeps the gate");
   assert.match(src("client/src/components/OdteForward.tsx"), /buckets\.filter\(\(b\) => b\.n >= ODDS_MIN_N\)/, "and the path's own Details");

@@ -50,7 +50,7 @@ export default function LevelOddsCard() {
     id: "heat-odds", order: 30, title: `${TITLE} · S&P 500${data ? ` · exp ${fullDate(data.expiry)}` : ""}`,
     read: rows.length ? `${rows.length} levels; ${oddsScoreChip(sc, ledger.isLoading)}.` : `Not read: ${why ?? "no reason given"}.`,
     readAt, states: data?.chainStale ? ["chain stale"] : [],
-    figures: rows.map((r) => ({ label: `${r.name} ${Math.round(r.price)}`, value: `${r.away}${r.touchText ? `; touch by close ${r.touchText}` : ""}${r.record ? `; odds like it happened ${oddsPct(r.record.observed)}` : ""}`, n: r.record?.n ?? (sc ? 0 : null), tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
+    figures: rows.map((r) => ({ label: `${r.name} ${Math.round(r.price)}`, value: `${r.away}${r.touchText ? `; touch by close ${r.touchText}` : ""}${r.record ? `; odds like it happened ${oddsPct(r.record.observed)}` : ""}`, n: r.n, tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
     details,
   });
   const better = oddsVersusBase(sc) === "better" && !!sc?.tested;

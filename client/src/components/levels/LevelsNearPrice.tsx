@@ -77,6 +77,8 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {/* The panel's own header carries the title; on the face, whose levels these are and the sets on the ladder. */}
           <span className="text-[13px] text-muted-foreground" data-testid="levels-near-sub" aria-label={NEAR_TITLE}>{symbol === "$SPX" ? "S&P 500" : symbol} · read-only{p && <span className="sm:hidden" data-testid="plan-read-time">{` · ${planReadTime(p)}`}</span>}</span>
+          {/* On a phone the VIX stands up here, above the ladder: a full day's board is taller than the phone's panel. */}
+          {book && <span className="w-full text-[13px] tabular-nums text-foreground/90 sm:hidden" data-testid="plan-vix-phone" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</span>}
           {p?.lanes.map((s) => <SetChip key={s.set} s={s} />)}
         </div>
         {!book || !p ? (
@@ -129,7 +131,7 @@ export default function LevelsNearPrice({ symbol = "$SPX" }: { symbol?: string }
                     )}
                   </section>
                 ))}
-                <p className={`${GLASS} px-3 py-2 text-[13px] sm:py-2.5 leading-snug tabular-nums text-foreground/90`} data-testid="levels-near-vix" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</p>
+                <p className={`${GLASS} px-3 py-2.5 text-[13px] max-sm:hidden leading-snug tabular-nums text-foreground/90`} data-testid="levels-near-vix" data-state={book.vix.state} title={book.vix.sentence}>{vixFace(book.vix)}</p>
               </div>
             </div>
             <CardDetails id="levels-near-price" lines={details} ai={{ title: NEAR_TITLE, order: 2, read }} />

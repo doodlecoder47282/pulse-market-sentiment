@@ -9542,7 +9542,10 @@ async function w4Width([width, height, touch]) {
         // The Workspace asks the server for its boards first: until they come the page is still and empty, and "settled" was
         // measured there (768 and 834 px, December 28, 2026: 0 texts, the window's own height). A board that never comes
         // still fails below, as no width used.
-        if (view === "workspace") await p.locator('[data-testid="ws-panel"]').first().waitFor({ timeout: 25000 }).catch(() => {});
+        if (view === "workspace") {
+          const t0 = Date.now(), came = await p.locator('[data-testid="ws-panel"]').first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false);
+          log.push(`INFO wide fit workspace at ${width}px: ${came ? `its first panel was drawn ${Date.now() - t0} ms after the tab opened` : "no panel was drawn in 25 s"}`);
+        }
         await p.waitForTimeout(1500);
         await w4Settle(p);
         // Panels built when they come near the screen are brought into view once, then the page is measured from the top.

@@ -39,6 +39,8 @@ export interface OddsRow {
   touchedToday: boolean;
   /** How often levels given odds like this were reached, with n; null under ODDS_MIN_N, where only the count is given. */
   record: { observed: number; n: number; lo: number; hi: number } | null;
+  /** How many levels given odds like this were scored, under the gate too; null at the price, or with no scorecard. */
+  n: number | null;
   /** "58% n=45"; "n=12" under ODDS_MIN_N; empty at the price and while the record is being read. */
   recordText: string;
 }
@@ -51,7 +53,7 @@ export function oddsRows(levels: readonly WienerLevel[], sc: OddsScore | null | 
     return {
       key: `${l.kind}-${l.price}`, name: oddsLevelName(l), kind: l.kind, price: l.price, side: l.side,
       away: at ? "at price" : `${l.distance > 0 ? "+" : ""}${Math.round(l.distance)} (${l.distanceSigma}σ)`,
-      touch: at ? null : l.pTouch, touchText: at ? "" : oddsPct(l.pTouch), touchedToday: l.touchedToday, record,
+      touch: at ? null : l.pTouch, touchText: at ? "" : oddsPct(l.pTouch), touchedToday: l.touchedToday, record, n: at || !sc ? null : b?.n ?? 0,
       recordText: at ? "" : record ? `${Math.round(record.observed * 100)}% n=${record.n}` : sc ? `n=${b?.n ?? 0}` : reading ? "" : "not read",
     };
   });

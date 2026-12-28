@@ -1619,7 +1619,7 @@ function MapLevelChip({ plain, value, side }: { plain: string; value: number; si
 // Under 640 px of the card's own width screens.css sets the columns instead ("bc-heat-row").
 const HEAT_COLS = "grid-cols-[92px_repeat(4,1fr)_96px] lg:grid-cols-[150px_repeat(4,1fr)_96px]";
 const HEAT_COLS_WIDE = "grid-cols-[150px_repeat(4,1fr)_96px]";
-const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px]";
+const HEAT_COLS_TWO = "grid-cols-[240px_repeat(4,1fr)_96px] lg:grid-cols-[272px_repeat(4,1fr)_96px]";
 const HEAT_COLS_BY_NAMES = [HEAT_COLS, HEAT_COLS_WIDE, HEAT_COLS_TWO] as const;
 /** A level named on its strike row: the header's three (a tap opens what the level is), or a saved level (`technical`: its
  *  saved name, on a tap). Two on one strike are both named. */
