@@ -72,7 +72,7 @@ export function LongRow({ v, max, showSymbol }: { v: LongView; max: number; show
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-[12px] tabular-nums text-muted-foreground">
             <span className="whitespace-nowrap" data-testid="long-seen">seen {fullDate(v.seenDay)}</span>
             <span className="whitespace-nowrap" data-testid="long-price">{v.priceNow === v.priceSeen || !ch ? `price ${seenPrice(v)}` : <>{seenPrice(v)} → <span className="text-foreground">{nowPrice(v)}</span> ({ch})</>}</span>
-            {rangeText(v) && <span className="whitespace-nowrap" data-testid="long-range" title={rangeLine(v) ?? undefined}>{rangeText(v)}</span>}
+            {rangeText(v) && <span data-testid="long-range" title={rangeLine(v) ?? undefined}>{rangeText(v)}</span>}
           </div>
         </div>
         <OiLine v={v} />

@@ -10,7 +10,9 @@ import type { IntraBar } from "../../shared/levelBoard";
 import {
   MORNING_CARDS, MORNING_DISTANCE, firstMorning, gradeMorning, morningCardView, morningDetailLines, morningSaveOf, morningWindow, nextMorningLookMs, type MorningCardId,
 } from "../../shared/morningReads";
-import { weeklyView, type LevelRow } from "../../shared/weeklyRecord";
+import { LEVEL_RECORD_RULES } from "../../shared/levelRecord";
+import { buildPivotProjection } from "../../server/pivotProjection";
+import { WEEKLY_RULE, weeklyView, type LevelRow } from "../../shared/weeklyRecord";
 import { createMorningReads, takeMorning } from "../../server/morningReads";
 import { readRecordRows } from "../../server/weeklyRecordRows";
 
@@ -18,7 +20,7 @@ const D = "2027-01-04", NEXT = "2027-01-05"; // a Monday and a Tuesday
 const at = (day: string, h: number, m = 0, s = 0) => etWallToEpochMs(day, h * 60 + m) + s * 1000;
 const NOW = at(D, 9, 45, 20);
 const chainMs = at(D, 9, 45);
-const spx = { map12: { spot: 7000, chain: { asOfMs: chainMs }, levels: { callWall: 7100, putWall: 6900, gammaFlip: 6950 } }, heat: { spot: 7000, chainAsOfMs: chainMs, totals: { callWall: 7050, putWall: 6975, zeroGamma: 6990 }, sharedTurningPoint: { value: 6980 } }, pivot: { spot: 6995, gammaWallsAtMs: chainMs, levels: [{ label: "M-R1", price: 7060 }, { label: "callWall", price: 7090 }, { label: "SMA50", price: null }] } };
+const spx = { map12: { spot: 7000, chain: { asOfMs: chainMs }, levels: { callWall: 7100, putWall: 6900, gammaFlip: 6950 } }, heat: { spot: 7000, chainAsOfMs: chainMs, totals: { callWall: 7050, putWall: 6975, zeroGamma: 6990 }, sharedTurningPoint: { value: 6980, readAtMs: chainMs } }, pivot: { spot: 6995, chartBars: [{ t: at("2026-12-30", 0) / 1000 }, { t: at("2026-12-31", 0) / 1000 }], monthlyPriorOhlc: { o: 6900, h: 7050, l: 6850, c: 6990 }, quarterlyPriorOhlc: { o: 6700, h: 7050, l: 6600, c: 6990 }, gammaWallsAtMs: chainMs, levels: [{ label: "M-R1", price: 7060 }, { label: "callWall", price: 7090 }, { label: "SMA50", price: null }] } };
 const replies: Record<MorningCardId, unknown> = { banner: { spot: 700, asOf: chainMs / 1000, levels: { callWall: 710, putWall: 690, zeroGamma: 695, maxPain: 700, maxPainScope: "nearest" } }, ...spx };
 const saved = (id: MorningCardId, r: unknown = replies[id], now = NOW) => morningSaveOf(id, r, now);
 
@@ -60,6 +62,42 @@ test("no look-ahead: nothing stamped after the save, from before the open or old
   // The clock is read with the reply in hand: a reply that arrives at 10:00 is not a 9:59 save.
   const { s } = store(); let now = at(D, 9, 59, 50);
   return takeMorning(s, async (p) => { now = at(D, 10, 0, 5); return replies[MORNING_CARDS.find((c) => c.path === p)!.id]; }, () => now).then((n) => { assert.equal(n, 0); assert.equal(s.reply(now).cards.heat!.mornings, 0); });
+});
+
+test("Heatseeker's turning point has its own read time: an old one is left out, never replaced", () => {
+  const keys = (sharedTurningPoint: unknown) => { const t = saved("heat", { ...spx.heat, sharedTurningPoint }); assert.ok(t.ok); return t.save.levels.map((l) => l.key); };
+  const two = ["map-calming-above", "map-swing-below"];
+  for (const readAtMs of [at("2026-12-31", 15), at(D, 9, 29), NOW + 1, null]) assert.deepEqual(keys({ value: 6980, readAtMs }), two, String(readAtMs));
+  assert.equal(keys({ value: 6980, readAtMs: at(D, 9, 31) }).length, 3);
+  assert.equal(keys(null).length, 3, "none shared: the map's own is what the card shows");
+});
+
+test("the pivot card: bars to the session before, fresh, with a real month; stale flags refuse a save", () => {
+  const why = (id: MorningCardId, x: object) => { const t = saved(id, { ...(replies[id] as object), ...x }); return t.ok ? "saved" : t.why; };
+  const day = (d: string) => ({ t: at(d, 0) / 1000 });
+  assert.equal(why("pivot", {}), "saved");
+  assert.equal(why("pivot", { chartBars: [day("2026-12-31"), day(D)] }), "saved", "today's running bar after it");
+  assert.equal(why("pivot", { chartBars: [day("2026-12-30")] }), "its daily bars end on Dec 30, 2026, not Dec 31, 2026");
+  assert.match(why("pivot", { chartBars: [day("2026-12-30"), day(D)] }), /end on Dec 30, 2026/, "today's bar does not hide a gap");
+  assert.match(why("pivot", { chartBars: [] }), /no dates/);
+  assert.match(why("pivot", { barsStale: true }), /held copy/);
+  for (const id of ["pivot", "banner"] as const) assert.match(why(id, { chainStale: true }), /stale copy/);
+  const flat = (k: number) => ({ o: 6995, h: 6995 * (1 + k), l: 6995 * (1 - k), c: 6995 });
+  assert.match(why("pivot", { monthlyPriorOhlc: flat(0.05) }), /prior month is a stand-in/);
+  assert.match(why("pivot", { quarterlyPriorOhlc: flat(0.1) }), /prior quarter is a stand-in/);
+  // The stand-in as the pivot code makes it today, or its absence once that is removed: never saved as prices.
+  const made = buildPivotProjection({ symbol: "^GSPC", spot: 7000, bars: Array.from({ length: 40 }, (_, i) => ({ t: 1_500_000_000 + i * 86_400, close: 7000 + i })) }) as any;
+  if (made.monthlyPriorOhlc) assert.match(why("pivot", { ...made, chartBars: [day("2026-12-31")] }), /stand-in/);
+  else assert.ok(!made.levels.some((l: any) => /^[MQ]-/.test(l.label)));
+  const routes = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(routes, /chainStale: gammaWalls \? chainStale : false, barsStale \}\)/);
+  assert.equal(routes.split("bars = cached.bars; barsStale = true;").length - 1, 2, "both held copies say so");
+});
+
+test("the weekly rule states each held-or-broke distance", () => {
+  assert.match(WEEKLY_RULE, new RegExp(`Signals' morning levels a 1-minute close ${LEVEL_RECORD_RULES.awayPts} index points back`));
+  assert.match(WEEKLY_RULE, new RegExp(`those four cards ${(MORNING_DISTANCE * 100).toFixed(2).replace(".", "\\.")}% of the level`));
+  assert.match(WEEKLY_RULE, /unusual-volume areas, a close beyond the far edge/);
 });
 
 test("the store: once a day for each card, never written again, a late card asked for again", async () => {
@@ -122,6 +160,7 @@ test("grades are stored once, reach the weekly record under each tab, and a grad
   assert.match(weeklyView(rows, { asOfMs: close }).weeks[0].lines.join("\n"), /Models, pivot card: 2 levels saved, 1 of 2 reached \(n=2\), 1 held and 0 broke\./);
   const r = s.reply(at(NEXT, 9, 0));
   assert.match(r.cards.pivot!.line, /^Record of these levels on the S&P 500, 1 morning since Jan 4, 2027: 2 levels saved, 1 of 2 reached \(n=2\)/);
+  assert.match(r.cards.pivot!.line, /Latest save: Jan 4, 2027, 9:45 AM ET, from option data of 9:45 AM ET\.$/);
   assert.match(r.cards.banner!.line, /4 levels saved, none graded yet \(n=0\); 4 waiting/);
 });
 

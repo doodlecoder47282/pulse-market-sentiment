@@ -63,12 +63,16 @@ const kept = (readMs = NOW): RangeBook => { const t = longRange(EXP, quotes(100,
 test("each position carries the range to its own expiry, by horizon in the Details; old or missing is said", () => {
   const r = longResponse(book(), { symbol: null, day: D, nowMs: NOW, ranges: kept() }), v = r.rows[0];
   assert.match(rangeText(v)!, /^priced range 7\d\.\d\d to 13\d$/);
-  assert.match(longLine(v), /options priced about two closes in three between 7\d\.\d\d and 13\d by Dec 17, 2027, from a price of 100 and an at-the-money volatility of 30 a year, read Dec 28, 2026, 11:00 AM ET/);
+  assert.match(longLine(v), /options priced about two closes in three between 7\d\.\d\d and 13\d by Dec 17, 2027, from a price of 100 and an at-the-money volatility of 30% a year, read Dec 28, 2026, 11:00 AM ET/);
   assert.match(horizonRanges(r.rows).join(), /^91–365 days, the range options price for each expiry followed: NVDA by Dec 17, 2027 7\d\.\d\d to 13\d\.$/);
   assert.ok(longDetailLines(r).some((l) => l.startsWith("Priced range: one standard deviation")));
   const none = longResponse(book(), { symbol: null, day: D, nowMs: NOW }).rows[0];
   assert.deepEqual([rangeText(none), none.range], ["priced range not read", null]);
   assert.match(longLine(none), /not read \(no chain holding this expiry has been read since it was followed\)/);
+  // Read on an earlier day: the row itself carries the date.
+  const next = longResponse(book(), { symbol: null, day: "2026-12-29", nowMs: etWallToEpochMs("2026-12-29", 600), ranges: kept() });
+  assert.match(rangeText(next.rows[0])!, /^priced range 7\d\.\d\d to 13\d, read Dec 28, 2026$/);
+  assert.match(horizonRanges(next.rows)[0], /, read Dec 28, 2026\.$/);
   const later = etWallToEpochMs("2027-01-05", 11 * 60), old = longResponse(book(), { symbol: null, day: "2027-01-05", nowMs: later, ranges: kept() }).rows[0];
   assert.equal(old.range, null); assert.match(old.rangeWhy!, /last read Dec 28, 2026/);
   for (const l of [...longDetailLines(r), longLine(v), LONG_FACE_NOTE]) assert.doesNotMatch(l, FLOW_BANNED, l);

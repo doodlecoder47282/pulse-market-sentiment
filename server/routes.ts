@@ -1361,6 +1361,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           },
           // The chain's data time, like the per-ticker branch below; the snapshot's capture time is not the chain's.
           asOf: snap.gammaAsOf ?? null,
+          chainStale: !!(snap.gammaStale || snap.stale),
         });
       }
       // Per-ticker path — builds gamma from Schwab callExpDateMap/putExpDateMap
@@ -1389,6 +1390,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         // Epoch seconds, like the SPY branch above: the chain's own data time, never the response time
         // (the positioning snapshot is cached up to 5 min). No chain read: null, and the banner shows no time.
         asOf: pos.chainAsOfMs != null ? Math.floor(pos.chainAsOfMs / 1000) : null,
+        chainStale: pos.chainStale === true,
       });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
@@ -1828,7 +1830,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // In-memory cache for pivot bars — prevents Models tab refresh from hitting
   // Schwab pricehistory N times in parallel (one per panel). 5min TTL is more
   // than enough for daily-bar pivots; intraday spot is fetched separately.
-  const _pivotBarsCache = new Map<string, { ts: number; bars: any[] }>();
+  const _pivotBarsCache = new Map<string, { ts: number; bars: any[]; stale: boolean }>();
   const PIVOT_BARS_TTL_MS = 5 * 60 * 1000;
 
   // Pivot Point Projection — monthly classic + quarterly fib pivots, layered
@@ -1848,12 +1850,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       // Use cached bars if fresh; else fetch from Schwab; on failure, fall back
       // to stale cache so a transient throttle doesn't blank the panel.
       let bars: any[];
+      /** The daily bars are a copy kept after a failed read. */
+      let barsStale = false;
       const cached = _pivotBarsCache.get(symbol);
       if (cached && Date.now() - cached.ts < PIVOT_BARS_TTL_MS) {
-        bars = cached.bars;
+        bars = cached.bars; barsStale = cached.stale;
       } else {
         try {
           const resp = await getPriceHistory(symbol, "month", 6, "daily", 1);
+          barsStale = resp.stale === true;
           bars = (resp.candles || [])
             .filter((c: any) => c.close != null && isFinite(c.close))
             .map((c: any) => ({
@@ -1865,12 +1870,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               volume: c.volume,
             }));
           if (bars.length >= 30) {
-            _pivotBarsCache.set(symbol, { ts: Date.now(), bars });
+            _pivotBarsCache.set(symbol, { ts: Date.now(), bars, stale: barsStale });
           }
         } catch (fetchErr: any) {
           if (cached) {
             console.log(`[pivot] Schwab fetch failed for ${symbol}, using stale cache (${cached.bars.length} bars)`);
-            bars = cached.bars;
+            bars = cached.bars; barsStale = true;
           } else {
             return res.status(503).json({ dataState: "unavailable", reason: `Schwab fetch failed for ${symbol}: ${fetchErr?.message ?? fetchErr}`, message: `Schwab fetch failed for ${symbol}: ${fetchErr?.message ?? fetchErr}` });
           }
@@ -1880,7 +1885,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (bars.length < 30) {
         // Last-resort fallback to any stale cache before giving up
         if (cached && cached.bars.length >= 30) {
-          bars = cached.bars;
+          bars = cached.bars; barsStale = true;
         } else {
           return res.status(503).json({ dataState: "unavailable", reason: `Insufficient bars for ${symbol} (${bars.length})`, message: `Insufficient bars for ${symbol} (${bars.length})` });
         }
@@ -1894,7 +1899,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       // Why the chart carries no 45-day option levels, when it does not (a missing state is stated, not silent).
       let gammaWallsReason: string | null = null;
       /** When the SPY chain behind those levels was read, for the set chip. */
-      let gammaWallsAtMs: number | null = null;
+      let gammaWallsAtMs: number | null = null, chainStale = false;
       const isIndex = symbol === "$SPX";
       if (symbol !== "SPY" && !isIndex) gammaWallsReason = `45-day option levels are read for SPY and SPX only, not ${rawSymbol}`;
       if (symbol === "SPY" || isIndex) {
@@ -1908,6 +1913,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
             const reply = await r.json(), g = reply?.enhanced;
             gammaWallsAtMs = typeof reply?.chainAsOf === "number" && reply.chainAsOf > 0 ? (reply.chainAsOf < 1e12 ? reply.chainAsOf * 1000 : reply.chainAsOf) : null;
+            chainStale = reply?.chainStale === true;
             const cw = g?.callWall?.value;
             const pw = g?.putWall?.value;
             const gf = g?.gammaFlip?.value;
@@ -1937,7 +1943,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         l: b.low,
         c: b.close,
       }));
-      res.json({ ...projection, chartBars, gammaWallsReason, gammaWallsAtMs: gammaWalls ? gammaWallsAtMs : null });
+      res.json({ ...projection, chartBars, gammaWallsReason, gammaWallsAtMs: gammaWalls ? gammaWallsAtMs : null, chainStale: gammaWalls ? chainStale : false, barsStale });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });

@@ -469,7 +469,7 @@ export const rangeKey = (symbol: string, expiry: string) => `${bare(symbol)}|${e
 
 export interface LongView {
   /** The options-priced range to the position's last expiry; null when it was not read, with why. */
-  range: LongRange | null; rangeWhy: string | null;
+  range: LongRange | null; rangeWhy: string | null; /** The day it was read, when that is not the reply's day. */ rangeDay?: string | null;
   id: string; symbol: string; kind: LongKind; bucket: DteBucket; dte: number;
   legs: Array<{ occ: string; type: "C" | "P"; strike: number; strikeSeen: number; expiry: string; side: PrintSide; ratio: 1 | 2; volume: number; state: LongState; opened: number | null; left: number | null; oi: number | null }>;
   seenDay: string; seenMs: number; premium: number;
@@ -498,12 +498,12 @@ function netOf(legs: readonly LongLeg[], at: (l: LongLeg) => number | null): num
 }
 
 /** A position's range from the kept ones: only one read within the last STALE_SESSIONS sessions, else why not. */
-function rangeFor(ranges: RangeBook | undefined, symbol: string, expiry: string, today: string): { range: LongRange | null; rangeWhy: string | null } {
+function rangeFor(ranges: RangeBook | undefined, symbol: string, expiry: string, today: string): Pick<LongView, "range" | "rangeWhy" | "rangeDay"> {
   const k = ranges?.get(rangeKey(symbol, expiry));
   if (!k) return { range: null, rangeWhy: "no chain holding this expiry has been read since it was followed" };
   if (!k.range) return { range: null, rangeWhy: k.why ?? "no reason kept" };
   const day = etDate(k.range.readMs);
-  return sessionsAfter(day, today) > STALE_SESSIONS ? { range: null, rangeWhy: `last read ${fullDate(day)}` } : { range: k.range, rangeWhy: null };
+  return sessionsAfter(day, today) > STALE_SESSIONS ? { range: null, rangeWhy: `last read ${fullDate(day)}` } : { range: k.range, rangeWhy: null, rangeDay: day === today ? null : day };
 }
 
 export function viewLong(it: LongItem, today: string, nowMs: number, ranges?: RangeBook): LongView {
@@ -619,21 +619,22 @@ export function leftText(v: LongView): string {
 /** The card's one sentence, and the rows on its face. */
 export const LONG_FACE_NOTE = `Big orders ${LONG_MIN_DTE}+ days out, by daily open interest; who traded is not known. Priced range: about 2 closes in 3.`;
 const rpx = (n: number) => (n >= 1000 ? n0(n) : n >= 100 ? n.toFixed(0) : n.toFixed(2));
-/** "priced range 118 to 231", or that it was not read; null for a finished position. */
-export function rangeText(v: Pick<LongView, "range" | "rangeWhy">): string | null {
-  return v.range ? `priced range ${rpx(v.range.lo)} to ${rpx(v.range.hi)}` : v.rangeWhy ? "priced range not read" : null;
+const readOn = (v: Pick<LongView, "rangeDay">) => (v.rangeDay ? `, read ${fullDate(v.rangeDay)}` : "");
+/** "priced range 118 to 231", with its date when it was not read today, or that it was not read; null for a finished position. */
+export function rangeText(v: Pick<LongView, "range" | "rangeWhy" | "rangeDay">): string | null {
+  return v.range ? `priced range ${rpx(v.range.lo)} to ${rpx(v.range.hi)}${readOn(v)}` : v.rangeWhy ? "priced range not read" : null;
 }
 /** The same in one sentence, with the date it is for, when it was read and why it was not. */
 export function rangeLine(v: Pick<LongView, "range" | "rangeWhy">): string | null {
   const r = v.range;
   if (!r) return v.rangeWhy ? `the options-priced range to its expiry is not read (${v.rangeWhy})` : null;
-  return `options priced about two closes in three between ${rpx(r.lo)} and ${rpx(r.hi)} by ${fullDate(r.expiry)}, from a price of ${rpx(r.spot)} and an at-the-money volatility of ${Math.round(r.vol * 100)} a year, read ${fullDate(etDate(r.readMs))}, ${etTime(r.readMs)} ET`;
+  return `options priced about two closes in three between ${rpx(r.lo)} and ${rpx(r.hi)} by ${fullDate(r.expiry)}, from a price of ${rpx(r.spot)} and an at-the-money volatility of ${Math.round(r.vol * 100)}% a year, read ${fullDate(etDate(r.readMs))}, ${etTime(r.readMs)} ET`;
 }
 /** The horizons present, each with its positions' priced ranges: the longest-dated last. */
 export function horizonRanges(rows: readonly LongView[]): string[] {
   return DTE_BUCKETS.flatMap((b) => {
     const seen = new Map<string, string>();
-    for (const v of rows) if (v.bucket === b && !v.done) { const e = v.legs.reduce((m, l) => (l.expiry > m ? l.expiry : m), ""); seen.set(rangeKey(v.symbol, e), `${v.symbol} by ${fullDate(e)} ${v.range ? `${rpx(v.range.lo)} to ${rpx(v.range.hi)}` : "not read"}`); }
+    for (const v of rows) if (v.bucket === b && !v.done) { const e = v.legs.reduce((m, l) => (l.expiry > m ? l.expiry : m), ""); seen.set(rangeKey(v.symbol, e), `${v.symbol} by ${fullDate(e)} ${v.range ? `${rpx(v.range.lo)} to ${rpx(v.range.hi)}${readOn(v)}` : "not read"}`); }
     return seen.size ? [`${BUCKET_LABEL[b]}, the range options price for each expiry followed: ${[...seen.values()].join("; ")}.`] : [];
   });
 }

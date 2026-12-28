@@ -96,10 +96,11 @@ export function createMorningReads(db: RecordDb) {
     return n;
   }
 
+  const latest = (id: MorningCardId) => (db.prepare("SELECT saved_ms AS savedMs, data_ms AS dataMs FROM morning_reads WHERE card = ? ORDER BY day DESC LIMIT 1").get(id) as { savedMs: number; dataMs: number } | undefined) ?? null;
   /** What the four cards' Details say. */
   function reply(nowMs: number): MorningReply {
     const from = since();
-    return { state: "ok", reason: null, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, readMorningRows(db, c.id), { since: from, nowMs })])) };
+    return { state: "ok", reason: null, rule: MORNING_RULE, cards: Object.fromEntries(MORNING_CARDS.map((c) => [c.id, morningCardView(c.id, readMorningRows(db, c.id), { since: from, nowMs, latest: latest(c.id) })])) };
   }
   return { begin, since, due, save, gradeDue, grade, reply };
 }

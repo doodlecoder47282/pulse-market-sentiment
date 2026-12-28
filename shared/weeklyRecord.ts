@@ -15,6 +15,7 @@
 // The gate: counts with their n always; a percentage only from RATE_MIN_SESSIONS different save days, for one source.
 // Save days, not rows: twenty levels saved on one morning are one morning.
 import { fullDate } from "./fullDate";
+import { LEVEL_RECORD_RULES, MORNING_DISTANCE } from "./levelRecord";
 import { dayName, weekOf } from "./outlookWindowRecord";
 
 /** Different save days a source needs before a percentage shows. Owner decision R-D18 (20 or 30): 30, the stricter, until he says. */
@@ -143,7 +144,7 @@ export interface WeeklyView {
 }
 
 export const WEEKLY_RULE =
-  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. Levels saved together, and windows that overlap, are not independent.`;
+  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save. Held and broke are not one distance: for Signals' morning levels a 1-minute close ${LEVEL_RECORD_RULES.awayPts} index points back from the level or ${LEVEL_RECORD_RULES.throughPts} through it, for those four cards ${(MORNING_DISTANCE * 100).toFixed(2)}% of the level either way, both inside ${LEVEL_RECORD_RULES.horizonMin} minutes of the first touch; for unusual-volume areas, a close beyond the far edge, or back out of the near edge by half the area's width. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. Levels saved together, and windows that overlap, are not independent.`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const px = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));

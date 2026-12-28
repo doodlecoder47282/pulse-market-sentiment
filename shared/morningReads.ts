@@ -11,10 +11,12 @@
 // Graded: one rule for all four cards, from 1-minute bars that start after the save (gradeFirstTouch in
 // shared/levelRecord.ts, the rule the calendar levels and the morning option levels use), with the distance as a share
 // of the level so SPY and the index are measured alike.
-import { addDays, etClock, etDate, etWallToEpochMs, isCovered, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
+import { addDays, etClock, etDate, etWallToEpochMs, isCovered, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
+import { etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
+import { dailyBarEtDate } from "./macroCalendar";
 import type { IntraBar } from "./levelBoard";
-import { LEVEL_RECORD_RULES, type LevelRecordRules } from "./levelRecord";
+import { LEVEL_RECORD_RULES, MORNING_DISTANCE, type LevelRecordRules } from "./levelRecord";
 import { levelCalcName, type LevelCalcId } from "./levelPlainName";
 import { namedSessionTouches } from "./optionLevelRecord";
 import { pivotName } from "./pivotNames";
@@ -23,8 +25,8 @@ import { setLine, type LevelOutcome, type LevelRow, type RecordTab } from "./wee
 /** The save's fixed time, and the last minute a read not ready at that time is still asked for (minutes after midnight ET). */
 export const MORNING_SAVE_MIN = 9 * 60 + 45;
 export const MORNING_LAST_MIN = 10 * 60;
-/** A level is held or broken by a 1-minute close this share of the level away from it. */
-export const MORNING_DISTANCE = 0.0015;
+/** A level is held or broken by a 1-minute close this share of the level away from it (shared/levelRecord.ts). */
+export { MORNING_DISTANCE };
 /** A session whose bars are not whole is graded with what is stored once this old: the bars request reaches ten sessions back. */
 export const MORNING_FINAL_MS = 10 * 86_400_000;
 
@@ -54,23 +56,44 @@ export function morningWindow(nowMs: number): MorningWindow {
   return m < MORNING_SAVE_MIN ? "early" : m < MORNING_LAST_MIN ? "open" : "late";
 }
 
+const STALE_CHAIN = "its option chain is a stale copy";
+/** A prior month or quarter that is not a range of prices: the price itself with a fixed share either way (a stand-in for bars that were missing). */
+const madeUp = (p: any, spot: unknown): boolean => pos(spot) && !!p && p.o === spot && p.c === spot && pos(p.h) && pos(p.l) && Math.abs(p.h + p.l - 2 * spot) < spot * 1e-9;
+/**
+ * Why the pivot card's daily bars cannot be saved at `nowMs`, or null. The newest finished session in them must be the one
+ * before today's (today's own running bar may stand after it), read fresh, and its months must be real ones.
+ */
+function oldPivots(r: any, nowMs: number): string | null {
+  if (r?.barsStale) return "its daily bars are a held copy";
+  const today = etDate(nowMs), want = prevTradingDay(today);
+  const last = (Array.isArray(r?.chartBars) ? r.chartBars : []).map((b: any) => (pos(b?.t) ? dailyBarEtDate(b.t * 1000, etDate) : "")).filter((d: string) => d && d !== today).sort().pop();
+  if (!last) return "its daily bars carry no dates";
+  if (last !== want) return `its daily bars end on ${fullDate(last)}, not ${fullDate(want)}`;
+  if (madeUp(r?.monthlyPriorOhlc, r?.spot)) return "its prior month is a stand-in, not prices";
+  if (madeUp(r?.quarterlyPriorOhlc, r?.spot)) return "its prior quarter is a stand-in, not prices";
+  return null;
+}
+
 /** The levels each card's reply draws, with its price, its data time and whether the reply calls itself old. */
-function partsOf(id: MorningCardId, r: any): { spot: unknown; dataMs: number | null; old: string | null; levels: Array<{ key: string; price: unknown }> } {
+function partsOf(id: MorningCardId, r: any, nowMs: number): { spot: unknown; dataMs: number | null; old: string | null; levels: Array<{ key: string; price: unknown }> } {
   const calc = (x: Array<[LevelCalcId, unknown]>) => x.map(([key, price]) => ({ key, price }));
   if (id === "banner") {
     const l = r?.levels ?? {};
-    return { spot: r?.spot, dataMs: ms(r?.asOf), old: null, levels: calc([["call-side-above", l.callWall], ["net-zero", l.zeroGamma], ["put-side-below", l.putWall], [l.maxPainScope === "nearest" ? "max-pain-expiry" : "max-pain", l.maxPain]]) };
+    return { spot: r?.spot, dataMs: ms(r?.asOf), old: r?.chainStale ? STALE_CHAIN : null, levels: calc([["call-side-above", l.callWall], ["net-zero", l.zeroGamma], ["put-side-below", l.putWall], [l.maxPainScope === "nearest" ? "max-pain-expiry" : "max-pain", l.maxPain]]) };
   }
   if (id === "map12") {
     const l = r?.levels ?? {}, c = r?.chain ?? {};
-    return { spot: r?.spot, dataMs: ms(c.asOfMs), old: c.stale ? "its option chain is a stale copy" : c.lastSession ? "its option chain is the last session's" : null, levels: calc([["map-calming-above", l.callWall], ["net-zero", l.gammaFlip], ["map-swing-below", l.putWall]]) };
+    return { spot: r?.spot, dataMs: ms(c.asOfMs), old: c.stale ? STALE_CHAIN : c.lastSession ? "its option chain is the last session's" : null, levels: calc([["map-calming-above", l.callWall], ["net-zero", l.gammaFlip], ["map-swing-below", l.putWall]]) };
   }
   if (id === "heat") {
-    const t = r?.totals ?? {};
-    return { spot: r?.spot, dataMs: ms(r?.chainAsOfMs), old: r?.chainStale ? "its option chain is a stale copy" : r?.chainLastSession ? "its option chain is the last session's" : null, levels: calc([["map-calming-above", t.callWall], ["net-zero", r?.sharedTurningPoint?.value ?? t.zeroGamma], ["map-swing-below", t.putWall]]) };
+    const t = r?.totals ?? {}, shared = r?.sharedTurningPoint, open = sessionOpenMs(etDate(nowMs));
+    // The header shows the Signals card's turning point, which has a read time of its own. An old one is left out: the
+    // map's own figure is not what the card showed.
+    const at = ms(shared?.readAtMs), turning = !shared ? t.zeroGamma : at != null && open != null && at >= open && at <= nowMs ? shared.value : null;
+    return { spot: r?.spot, dataMs: ms(r?.chainAsOfMs), old: r?.chainStale ? STALE_CHAIN : r?.chainLastSession ? "its option chain is the last session's" : null, levels: calc([["map-calming-above", t.callWall], ["net-zero", turning], ["map-swing-below", t.putWall]]) };
   }
   // The pivots and averages come from finished months, quarters and closes; the walls carry the option data's time.
-  return { spot: r?.spot, dataMs: ms(r?.gammaWallsAtMs), old: null, levels: (Array.isArray(r?.levels) ? r.levels : []).map((l: any) => ({ key: `pivot:${l?.label}`, price: l?.price })) };
+  return { spot: r?.spot, dataMs: ms(r?.gammaWallsAtMs), old: r?.chainStale ? STALE_CHAIN : oldPivots(r, nowMs), levels: (Array.isArray(r?.levels) ? r.levels : []).map((l: any) => ({ key: `pivot:${l?.label}`, price: l?.price })) };
 }
 
 /**
@@ -81,7 +104,7 @@ export function morningSaveOf(id: MorningCardId, reply: unknown, nowMs: number):
   const no = (why: string): MorningTry => ({ ok: false, why });
   if (morningWindow(nowMs) !== "open") return no("outside the save time");
   if (!reply || typeof reply !== "object") return no("the card's read did not answer");
-  const p = partsOf(id, reply), open = sessionOpenMs(etDate(nowMs));
+  const p = partsOf(id, reply, nowMs), open = sessionOpenMs(etDate(nowMs));
   if (p.old) return no(p.old);
   if (p.dataMs == null) return no("its option data carries no time");
   if (p.dataMs > nowMs) return no("its option data is stamped after the save");
@@ -144,14 +167,14 @@ export const firstMorning = (nowMs: number): string => { const d = etDate(nowMs)
 
 export interface MorningCardView { line: string; mornings: number }
 /** The count behind one card's Details: none yet and since when, or the counts with their n. `rows` are that card's own. */
-export function morningCardView(id: MorningCardId, rows: readonly LevelRow[], o: { since: string | null; nowMs: number; off?: string | null }): MorningCardView {
+export function morningCardView(id: MorningCardId, rows: readonly LevelRow[], o: { since: string | null; nowMs: number; off?: string | null; /** The newest save, with the time of the option data in it. */ latest?: { savedMs: number; dataMs: number } | null }): MorningCardView {
   const c = morningCard(id), lead = `Record of these levels on ${c.name}`;
   if (o.off) return { mornings: 0, line: `${lead}: not kept, because ${o.off}.` };
   if (!o.since) return { mornings: 0, line: `${lead}: not read, because its start date is not stored.` };
   const days = new Set(rows.map((r) => r.savedDay)), mornings = days.size, missed = morningsMissed(o.since, days, o.nowMs);
   const miss = missed ? ` ${missed} ${missed === 1 ? "morning was" : "mornings were"} missed and ${missed === 1 ? "is" : "are"} in no count.` : "";
   if (!mornings) return { mornings, line: `${lead}: none yet. Mornings are saved from ${fullDate(o.since)}.${miss}` };
-  return { mornings, line: `${lead}, ${mornings} ${mornings === 1 ? "morning" : "mornings"} since ${fullDate(o.since)}: ${setLine(rows)}${miss}` };
+  return { mornings, line: `${lead}, ${mornings} ${mornings === 1 ? "morning" : "mornings"} since ${fullDate(o.since)}: ${setLine(rows)}${miss}${o.latest ? ` Latest save: ${fullDate(etDate(o.latest.savedMs))}, ${etTimeLabel(o.latest.savedMs)}, from option data of ${etTimeLabel(o.latest.dataMs)}.` : ""}` };
 }
 export interface MorningReply { state: "ok" | "off" | "not_read"; rule: string; cards: Partial<Record<MorningCardId, MorningCardView>>; reason: string | null }
 /** The lines a card's Details shows, in every state of the read. `shown`: the ticker on the card, when it can be another one. */
