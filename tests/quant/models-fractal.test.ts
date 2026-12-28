@@ -483,6 +483,33 @@ test("arrowheads stay apart for any levels on a small phone, not only that date'
   assert.ok(worst >= 12, `closest two heads ${worst.toFixed(1)} px apart`);
 });
 
+test("arrowheads stay apart on every trading day of a year of the sample, in all four views, on a small phone", async () => {
+  // Each day's sample price and its own pivots and recent highs and lows, with an option level close by on each side and
+  // one further out (the sample's option chain is not read here: those four are placed by share of the move).
+  const { demoQuote, demoPriceHistory } = await import("../../server/demoMarket");
+  const { etDate, isTradingDay } = await import("../../shared/exchangeCalendar");
+  const DAYS = { daily: 1, weekly: 5, monthly: 21, quarterly: 58 } as const;
+  let charts = 0, worst = Infinity, at = "";
+  for (let ms = Date.parse("2026-12-28T12:00:00Z"); ms <= Date.parse("2027-12-31T12:00:00Z"); ms += 86_400_000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    if (!isTradingDay(day)) continue;
+    const now = etWallToEpochMs(day, 13 * 60), q = demoQuote("$SPX", now), spot = q.quote?.lastPrice ?? q.lastPrice;
+    assert.ok(spot > 0, `no sample price on ${day}`);
+    const daily = demoPriceHistory({ symbol: "$SPX", periodType: "year", period: 1, frequencyType: "daily", frequency: 1 }, now).candles.map((c: any) => ({ date: etDate(c.datetime), high: c.high, low: c.low, close: c.close }));
+    for (const view of ["daily", "weekly", "monthly", "quarterly"] as const) {
+      const move = spot * 0.17 * Math.sqrt(DAYS[view] / 252);
+      const near = [0.06, -0.08, 0.4, -0.5].map((f) => ({ kind: `option${f}`, price: Math.round((spot + f * move) / 5) * 5 }));
+      const routes = pivotRoutes(spot, routeLevels([...fractalLevels(view, { daily, nowMs: now }).levels, ...near], spot), { bull: spot + move, base: spot, bear: spot - move });
+      const raw = drawn(routes.map((r) => r.stops.map((s) => s.price)), 104, (p) => 320 - ((p - spot) / move) * 76);
+      const d = closestHeads(separateTurns(raw, 16, 16, 88));
+      charts++;
+      if (d < worst) { worst = d; at = `${day} ${view}`; }
+    }
+  }
+  assert.ok(charts > 1000, `${charts} charts`);
+  assert.ok(worst >= 12, `closest two heads ${worst.toFixed(1)} px apart (${at})`);
+});
+
 test("envelopes are engine-ready: uneven edges, end at their own date, coverage stated, secondary sets not fitted", () => {
   // An engine-like range: 10th to 90th percentile at a date, anchored on the settled close, uneven.
   const r = { seg: "week" as const, endIso: "2026-12-11", anchor: 7300, lo: 7180, hi: 7360, sizeFrom: "physics engine" };
