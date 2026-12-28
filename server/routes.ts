@@ -6061,7 +6061,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       catch (e: any) { res.status(500).json({ error: "flow_preview_failed", message: e?.message ?? String(e) }); }
     });
     // UOA scanner — separate from whale engine. Returns clustered prints across
-    // any-ticker/any-DTE with thresholds for every company size (sizes are not read). State is fed from
+    // any-ticker/any-DTE with thresholds by company size (server/companySize.ts). State is fed from
     // whale eval cycles (no extra Schwab calls).
     app.get("/api/uoa/preview", async (_req, res) => {
       try {

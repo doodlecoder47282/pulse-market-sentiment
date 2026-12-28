@@ -11,7 +11,7 @@ import CardDetails from "@/components/CardDetails";
 import { eventNote } from "@shared/eventNotes";
 import { fullDate } from "@shared/fullDate";
 import { groupHeadlines } from "@shared/newsGroups";
-import { nextEvents, WEEKS_OPEN } from "@shared/newsCalendar";
+import { nextEvents, untilLabel, WEEKS_OPEN } from "@shared/newsCalendar";
 import { alphaDetailLines, alphaMarketText, type AlphaMarket } from "@shared/alphaMarket";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { useMemo, useState } from "react";
@@ -362,7 +362,7 @@ export function AlphaMarketBlock({ m }: { m: AlphaMarket }) {
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           {m.sets.map((s) => (
             <div key={s.title} className="min-w-0 rounded-md border border-border/40 p-2.5" data-testid={`alpha-levels-${s.title === "Today" ? "today" : "week"}`} data-state={s.state}>
-              <div className="text-[13px] font-semibold">{s.title}{s.expiry && <span className="ml-1.5 font-normal text-muted-foreground">{s.expiry}</span>}</div>
+              <div className="text-[13px] font-semibold">SPX {s.title.toLowerCase()}{s.expiry && <span className="ml-1.5 font-normal text-muted-foreground">{s.expiry}</span>}</div>
               {s.state === "ok" ? (
                 <>
                   <dl className="mt-1.5 grid grid-cols-3 gap-2">
@@ -538,14 +538,6 @@ function timeAgo(epoch: number): string {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   return `${Math.floor(s / 86400)}d ago`;
-}
-
-function timeUntil(epoch: number): string {
-  const s = Math.floor(epoch - Date.now() / 1000);
-  if (s < 0) return `(past)`;
-  if (s < 3600) return `in ${Math.floor(s / 60)}m`;
-  if (s < 86400) return `in ${Math.floor(s / 3600)}h`;
-  return `in ${Math.floor(s / 86400)}d`;
 }
 
 /** One headline row: title, source, age, topics and tickers. */
@@ -1447,7 +1439,7 @@ function CalendarCard({ e }: { e: CalendarEvent }) {
               {e.sample && <span className="rounded border border-amber-300/40 px-1 py-0.5 text-amber-200" data-testid={`cal-sample-${e.id}`}>sample</span>}
             </div>
             <div className="mt-1 text-[13px] font-semibold leading-snug group-hover:text-primary">{e.title}</div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">{e.whenLabel} · {timeUntil(e.when)}</div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground">{e.whenLabel} · {untilLabel(e, Date.now() / 1000)}</div>
           </div>
           <Badge variant="outline" className={`text-[11px] ${IMPORTANCE_COLOR[e.importance]}`}>{e.importance}</Badge>
         </div>
@@ -1462,7 +1454,6 @@ function CalendarCard({ e }: { e: CalendarEvent }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
           <TierBadge label={e.tierLabel} />
           <span>{e.source}</span>
-          {e.timeExact === false && <span>· time not exact</span>}
           <ExternalLink className="ml-auto h-3 w-3" aria-hidden />
         </div>
       </a>

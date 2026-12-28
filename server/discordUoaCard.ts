@@ -5,7 +5,7 @@
 
 import { postToDiscord } from "./discord";
 import { safeErrorSummary } from "./webhookConfig";
-import type { UoaCluster } from "./uoaScanner";
+import { SIZE_WORD, type UoaCluster } from "./uoaScanner";
 
 const COLOR_BULL = 0x16a34a;
 const COLOR_BEAR = 0xdc2626;
@@ -48,7 +48,7 @@ export async function postUoaClusterAlert(c: UoaCluster): Promise<boolean> {
         description: c.reason,
         color,
         fields,
-        footer: { text: `Pulse Batcave · UOA scanner · ${c.sizeBasis === "index" ? "index product" : "company size not read; flagged at every size"}` },
+        footer: { text: `Pulse Batcave · UOA scanner · ${c.size.basis === "index" ? "index product or fund" : c.size.bucket ? `${SIZE_WORD[c.size.bucket]} cap` : "company size not read"}` },
         timestamp: new Date(c.firedAt ?? Date.now()).toISOString(),
       }],
     };

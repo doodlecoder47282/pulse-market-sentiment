@@ -8,14 +8,12 @@
 //                    before firing. Catches sustained accumulation that the
 //                    single-print whale gate would miss.
 //
-// Company size: the thresholds step with company size, and no source the desk is allowed to use for equities gives it
-// (Schwab's quotes and chains carry no market value). The sizes used to be typed in by hand here, and a company that was
-// not on the list was treated as mid-size. Neither is a reading, so size is now "not read" for every company, and a
-// cluster is tested against the rule for EACH size:
-//   - it passes at every size: the flag does not depend on the size, so the cluster fires;
-//   - it passes at some sizes only: it is listed with the sizes it would be flagged at, and it does not fire;
-//   - it passes at none: no flag.
-// Index options (SPX, SPY and the like) are not companies: they have one rule, the largest thresholds.
+// Company size: the thresholds step with company size, read from Schwab once a day a name (server/companySize.ts) and
+// never typed in or assumed.
+//   - Size read: the one rule for that size. Index products and funds are not companies: they use the largest thresholds.
+//   - Size not read: a cluster that passes the mega-cap rule, whose dollar floors are the largest, still fires, labelled
+//     "company size not read". One that passes only smaller sizes' rules is listed as "flag depends on size" and does
+//     not fire.
 //
 // Rules (hand-set 2026-05-08, not fitted): one print's premium / volume over open interest / prints / total premium.
 //   MEGA  ($500B and up)     $500K / 12x / 2 / $5M
@@ -28,6 +26,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { SchwabFlowContract } from "./schwabFlow";
+import type { SizeResult } from "./companySize";
+import { etDate } from "../shared/exchangeCalendar";
+import { fullDate } from "../shared/fullDate";
 
 export type McapBucket = "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO";
 export const SIZE_ORDER: readonly McapBucket[] = ["MEGA", "LARGE", "MID", "SMALL", "MICRO"];
@@ -35,10 +36,25 @@ export const SIZE_WORD: Readonly<Record<McapBucket, string>> = { MEGA: "mega", L
 
 /** Index options and index funds: not companies, so no company size is asked for. */
 const INDEX_PRODUCTS = new Set(["SPX", "SPY", "QQQ", "IWM", "NDX", "RUT", "DIA", "VIX"]);
-export type SizeBasis = "index" | "not_read";
-export const sizeBasisOf = (symbol: string): SizeBasis => (INDEX_PRODUCTS.has(symbol.toUpperCase().replace(/^\$/, "")) ? "index" : "not_read");
-/** The size rules a symbol is tested against: one for an index product, every one for a company whose size is not read. */
-export const rulesFor = (basis: SizeBasis): readonly McapBucket[] => (basis === "index" ? ["MEGA"] : SIZE_ORDER);
+export type SizeBasis = "index" | "read" | "not_read";
+export interface SizeNow { basis: SizeBasis; bucket: McapBucket | null; cap: number | null; readAtMs: number | null; why: string | null }
+let lookup: (symbol: string) => SizeResult = () => ({ ok: false, why: "not asked for yet" });
+/** The live desk plugs in Schwab's sizes (server/companySizeLive.ts); without it every company's size is not read. */
+export function setSizeLookup(f: (symbol: string) => SizeResult): void { lookup = f; }
+
+export const bucketOf = (cap: number): McapBucket => (cap >= 500e9 ? "MEGA" : cap >= 50e9 ? "LARGE" : cap >= 5e9 ? "MID" : cap >= 500e6 ? "SMALL" : "MICRO");
+export function sizeNow(symbol: string): SizeNow {
+  const s = symbol.toUpperCase().replace(/^\$/, "");
+  const index = (readAtMs: number | null): SizeNow => ({ basis: "index", bucket: "MEGA", cap: null, readAtMs, why: null });
+  if (INDEX_PRODUCTS.has(s)) return index(null);
+  const r = lookup(s);
+  if (!r.ok) return { basis: "not_read", bucket: null, cap: null, readAtMs: null, why: r.why };
+  if (r.read.kind === "fund") return index(r.read.readAtMs);
+  if (r.read.cap == null) return { basis: "not_read", bucket: null, cap: null, readAtMs: null, why: "no market value" };
+  return { basis: "read", bucket: bucketOf(r.read.cap), cap: r.read.cap, readAtMs: r.read.readAtMs, why: null };
+}
+/** The size rules to test against: one when the size is known (or needs none), every one while it is not read. */
+export const rulesFor = (z: SizeNow): readonly McapBucket[] => (z.bucket ? [z.bucket] : SIZE_ORDER);
 
 // ─── Tier thresholds ─────────────────────────────────────────────────────────
 export interface UoaTier {
@@ -72,7 +88,6 @@ export interface ClusterEntry {
   strike: number;
   expiration: string;
   dte: number;
-  sizeBasis: SizeBasis;
   hits: Array<{
     occ: string;
     notional: number;
@@ -128,33 +143,38 @@ const printPasses = (h: PrintSize, b: McapBucket): boolean =>
 
 export interface SizeCheck { bucket: McapBucket; hits: number; premium: number; flagged: boolean; progress: number }
 /** The cluster against each size's rule, counting only the prints that pass that size's own per-print test. */
-export function sizeChecks(cl: Pick<ClusterEntry, "sizeBasis" | "hits">): SizeCheck[] {
-  return rulesFor(cl.sizeBasis).map((bucket) => {
+export function sizeChecks(cl: Pick<ClusterEntry, "hits">, z: SizeNow): SizeCheck[] {
+  return rulesFor(z).map((bucket) => {
     const t = UOA_TIERS[bucket], mine = cl.hits.filter((h) => printPasses(h, bucket));
     const premium = mine.reduce((s, h) => s + h.notional, 0);
     return { bucket, hits: mine.length, premium, flagged: mine.length >= t.minHits && premium >= t.totalPremiumFloor, progress: Math.min(mine.length / t.minHits, premium / t.totalPremiumFloor) };
   });
 }
-export type FlagState = "flagged" | "depends_on_size" | "not_flagged";
-/** Flagged only when no size would change the answer. */
-export function flagState(checks: readonly SizeCheck[]): FlagState {
-  const n = checks.filter((c) => c.flagged).length;
-  return n === 0 ? "not_flagged" : n === checks.length ? "flagged" : "depends_on_size";
+export type FlagState = "flagged" | "flagged_size_not_read" | "depends_on_size" | "not_flagged";
+/** One rule: its answer. Size not read: the mega-cap rule's answer flags, since its dollar floors are the largest. */
+export function flagState(z: SizeNow, checks: readonly SizeCheck[]): FlagState {
+  if (!checks.some((c) => c.flagged)) return "not_flagged";
+  if (z.bucket) return "flagged";
+  return checks.find((c) => c.bucket === "MEGA")?.flagged ? "flagged_size_not_read" : "depends_on_size";
 }
+export const fires = (f: FlagState): boolean => f === "flagged" || f === "flagged_size_not_read";
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
-/** What the unread size does to this cluster's flag, in one sentence. */
-export function sizeNote(basis: SizeBasis, checks: readonly SizeCheck[]): string {
-  if (basis === "index") return "Index product: it has one rule, so no company size is needed.";
-  const yes = checks.filter((c) => c.flagged).map((c) => SIZE_WORD[c.bucket]), no = checks.filter((c) => !c.flagged).map((c) => SIZE_WORD[c.bucket]);
-  if (!no.length) return "Company size not read. The flag stands at every size.";
-  if (!yes.length) return "Company size not read. No size's rule is met yet.";
-  return `Company size not read. This would be flagged for a ${listed(yes)} size company, and not for a ${listed(no)} size one.`;
+const money = (n: number) => (n >= 1e12 ? `$${(n / 1e12).toFixed(2)} trillion` : n >= 1e9 ? `$${(n / 1e9).toFixed(1)} billion` : `$${(n / 1e6).toFixed(0)} million`);
+/** Where the size comes from and what it does to this cluster's flag, in a sentence or two. */
+export function sizeNote(z: SizeNow, checks: readonly SizeCheck[]): string {
+  if (z.basis === "index") return "Index product or fund: it uses the largest thresholds, so no company size is needed.";
+  if (z.bucket) return `${SIZE_WORD[z.bucket][0].toUpperCase()}${SIZE_WORD[z.bucket].slice(1)} cap, ${money(z.cap!)} (Schwab, read ${fullDate(etDate(z.readAtMs!))}).`;
+  const lead = `Company size not read${z.why ? `: ${z.why}` : ""}.`;
+  const f = flagState(z, checks), yes = checks.filter((c) => c.flagged).map((c) => SIZE_WORD[c.bucket]), no = checks.filter((c) => !c.flagged).map((c) => SIZE_WORD[c.bucket]);
+  if (f === "not_flagged") return `${lead} No size's rule is met yet.`;
+  if (f === "flagged_size_not_read") return `${lead} It passes the mega-cap rule, which has the largest dollar floors.`;
+  return `${lead} This would be flagged for a ${listed(yes)} size company, and not for a ${listed(no)} size one.`;
 }
 
 // ─── Single-contract qualifier: the common gates, then at least one size's per-print test ────────────────
-export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: boolean; reason: string; basis: SizeBasis; sizes: McapBucket[] } {
-  const basis = sizeBasisOf(symbol);
-  const no = (reason: string) => ({ ok: false, reason, basis, sizes: [] as McapBucket[] });
+export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: boolean; reason: string; size: SizeNow; sizes: McapBucket[] } {
+  const size = sizeNow(symbol);
+  const no = (reason: string) => ({ ok: false, reason, size, sizes: [] as McapBucket[] });
   // Tag — ABOVE_ASK / AT_ASK only (UOA is broader than whale's strict ABOVE_ASK)
   if (!UOA_ALLOWED_TAGS.has(c.tag)) return no(`tag=${c.tag}`);
   if (c.dte < UOA_MIN_DTE) return no(`dte=${c.dte}<${UOA_MIN_DTE}`);
@@ -162,8 +182,8 @@ export function qualifiesForUoa(c: SchwabFlowContract, symbol: string): { ok: bo
   const ad = Math.abs(c.delta ?? 0);
   if (ad > 0 && (ad < UOA_DELTA_MIN || ad > UOA_DELTA_MAX)) return no(`|Δ|=${ad.toFixed(2)} outside [${UOA_DELTA_MIN},${UOA_DELTA_MAX}]`);
   const print: PrintSize = { notional: c.notional, volOiRatio: c.volOiRatio, noOpenInterest: c.isNewStrike && c.openInterest === 0 };
-  const sizes = rulesFor(basis).filter((b) => printPasses(print, b));
-  return sizes.length ? { ok: true, reason: "qualifies", basis, sizes }
+  const sizes = rulesFor(size).filter((b) => printPasses(print, b));
+  return sizes.length ? { ok: true, reason: "qualifies", size, sizes }
     : no(`prem $${(c.notional / 1000).toFixed(0)}K, vol/OI ${c.volOiRatio.toFixed(1)}x: under every size's rule`);
 }
 
@@ -195,7 +215,7 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
       }
       // Follow-on print must itself be a qualifying-size print to count as a hit
       const follow: PrintSize = { notional: hitNotional, volOiRatio: c.volOiRatio, noOpenInterest: c.isNewStrike && c.openInterest === 0 };
-      if (deltaVol <= 0 || !rulesFor(q.basis).some((b) => printPasses(follow, b))) return { fired: false, cluster: null };
+      if (deltaVol <= 0 || !rulesFor(q.size).some((b) => printPasses(follow, b))) return { fired: false, cluster: null };
     }
 
     const key = clusterKey(c, symbol);
@@ -207,7 +227,6 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
         strike: c.strike,
         expiration: c.expiration,
         dte: c.dte,
-        sizeBasis: q.basis,
         hits: [],
         firstSeenAt: now,
         lastSeenAt: now,
@@ -236,9 +255,8 @@ export function ingestContract(c: SchwabFlowContract, symbol: string, spot: numb
     });
     cl.lastSeenAt = now;
 
-    // It fires when the flag does not depend on the size that was not read.
     let fired = false;
-    if (!cl.fired && flagState(sizeChecks(cl)) === "flagged") {
+    if (!cl.fired && fires(flagState(q.size, sizeChecks(cl, q.size)))) {
       cl.fired = true;
       cl.firedAt = now;
       fired = true;
@@ -257,8 +275,8 @@ export interface UoaCluster {
   strike: number;
   expiration: string;
   dte: number;
-  sizeBasis: SizeBasis;
-  /** "flagged": at every size its rules could be read at. "depends_on_size": at some sizes only, so it did not fire. */
+  size: SizeNow;
+  /** See flagState. "depends_on_size" does not fire. */
   flag: FlagState;
   sizes: SizeCheck[];
   sizeNote: string;
@@ -305,7 +323,7 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
   const bear = cl.hits.filter(h => h.sentiment === "BEARISH").length;
   const sentiment = bull > bear ? "BULLISH" : bear > bull ? "BEARISH" : "NEUTRAL";
 
-  const sizes = sizeChecks(cl), flag = flagState(sizes), note = sizeNote(cl.sizeBasis, sizes);
+  const size = sizeNow(cl.symbol), sizes = sizeChecks(cl, size), flag = flagState(size, sizes), note = sizeNote(size, sizes);
   const reason = `${cl.hits.length} hits • $${(totalPremium / 1_000_000).toFixed(2)}M total • avg vol/OI ${avgVolOi.toFixed(1)}x. ${note}`;
 
   return {
@@ -315,7 +333,7 @@ export function clusterToPublic(cl: ClusterEntry, spotByTicker?: Map<string, num
     strike: cl.strike,
     expiration: cl.expiration,
     dte: cl.dte,
-    sizeBasis: cl.sizeBasis,
+    size,
     flag,
     sizes,
     sizeNote: note,
@@ -366,7 +384,7 @@ export function getUoaSnapshot(spotByTicker?: Map<string, number | null>): UoaSn
   let total = 0, fired = 0;
   for (const cl of clusters.values()) {
     // Shown once fired, or at half or more of the nearest size's rule.
-    const progress = Math.max(...sizeChecks(cl).map((c) => c.progress));
+    const progress = Math.max(...sizeChecks(cl, sizeNow(cl.symbol)).map((c) => c.progress));
     if (!cl.fired && progress < 0.5) continue;
 
     const pub = clusterToPublic(cl, map);
@@ -403,4 +421,5 @@ export function getUoaSnapshot(spotByTicker?: Map<string, number | null>): UoaSn
 export function _resetUoaState(): void {
   clusters.clear();
   lastObs.clear();
+  lookup = () => ({ ok: false, why: "not asked for yet" });
 }

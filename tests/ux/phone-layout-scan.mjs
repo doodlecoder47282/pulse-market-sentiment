@@ -5218,6 +5218,34 @@ const W3_ANCHORS = [
 const EVEN_DIGITS = [["400", "100 500"], ["600", "501 1000"]].map(([f, w]) => `@font-face{font-family:"Scan Even Digits";src:url(data:font/woff;base64,${readFileSync(new URL(`../../client/src/assets/fonts/batcave-even-digits-${f}.woff`, import.meta.url)).toString("base64")}) format("woff");font-weight:${w};unicode-range:U+30-39}`).join("")
   + `:root{--font-sans:"Scan Even Digits","DM Sans","Inter",ui-sans-serif,system-ui,sans-serif !important}body{font-variant-numeric:tabular-nums}.bc-even-digits{font-family:var(--font-sans) !important}`;
 let evenSaid = false;
+// The control floor (client/src/index.css). A base build from before it held every button to 24 px from 1024 px, whatever
+// height the button asked for; this build lets a 44 px row be 44 px, on purpose and on every tab. So that W3, W5, W7 and
+// W8 still compare everything else to under their bounds, the base page is given this build's floor in place of its own
+// before it is measured: the same rule on both pages, no tolerance added and no part left out. It does nothing once the
+// base build has the new floor (its old rule is then not found).
+const FLOOR_CSS = /@media \(min-width: 1024px\) \{\n  :where\([\s\S]*?\n\}\n(?=\/\* end control floor \*\/)/.exec(readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8"))?.[0] ?? "";
+if (!FLOOR_CSS) { failed = true; console.log("FAIL base against head: the control floor was not found in client/src/index.css"); }
+async function sameFloor(p, url) {
+  if (!process.env.BASE_DEMO || url !== process.env.BASE_DEMO) return;
+  const did = await p.evaluate((css) => {
+    let n = 0;
+    for (const sh of document.styleSheets) {
+      let rules; try { rules = sh.cssRules; } catch { continue; }
+      for (let i = 0; i < rules.length; i++) {
+        const r = rules[i];
+        if (!(r instanceof CSSMediaRule) || r.conditionText !== "(min-width: 1024px)") continue;
+        const old = [...r.cssRules].findIndex((x) => x instanceof CSSStyleRule && x.style.getPropertyPriority("min-height") === "important" && x.style.minHeight === "24px" && x.selectorText.startsWith("button:not("));
+        if (old < 0) continue;
+        r.deleteRule(old);
+        sh.insertRule(css, i + 1);
+        n++; i++;
+      }
+    }
+    return n;
+  }, FLOOR_CSS).catch(() => -1);
+  if (did) console.log(did > 0 ? "NOTE base against head: the base page measured with this build's control floor (the old one cut 44 px rows to 24)" : "NOTE base against head: the base page's control floor could not be read");
+  if (did > 0) await p.waitForTimeout(500);
+}
 async function evenDigits(p, measure) {
   const on = await p.evaluate(async (css) => {
     const natural = document.documentElement.scrollWidth - innerWidth;
@@ -5255,6 +5283,7 @@ async function w3Open(vp, url, setup = null) {
   // The panels under the desk past "loading", then the sections' sizes still for two reads in a row (the base build's
   // Net premium and Contract chart were measured mid-load once: 232 and 287 px against 501 and 920 px a run before).
   await p.waitForFunction(() => ['[data-testid="panel-desk-premium-net-premium"]', '[data-testid="panel-desk-contract-contract-chart"]'].every((s) => { const el = document.querySelector(s); return !!el && el.getAttribute("data-state") !== "loading"; }), null, { timeout: 30000 }).catch(() => {});
+  await sameFloor(p, url);
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // Web fonts loaded before anything is measured, on the base build and on head alike (a fallback font wraps differently).
@@ -6013,6 +6042,7 @@ async function w5Open(vp, url, setup = null) {
     return !!document.querySelector('[data-testid="batcave-model-view"]') && !!document.querySelector('[data-testid="models-lead"]') && !!document.querySelector('[data-testid="models-engine"]')
       && past('[data-testid="models-opening-read"]') && past('[data-testid="models-game-plan"]') && past('[data-testid="models-plan-scorecard"]') && !!document.querySelector('[data-testid="stock-projection"]');
   }, null, { timeout: 60000 }).catch(() => {});
+  await sameFloor(p, url);
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The sections' sizes still for two reads in a row.
@@ -6928,6 +6958,7 @@ async function w7Open(vp, url, setup = null) {
   await p.locator('[data-testid="heatseeker-header"]').first().waitFor({ timeout: 60000 });
   // Settled: the strike grid's second pass done (every row mounted).
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0 && !document.querySelector('[data-testid="heatseeker-rows-pending"]'), null, { timeout: 30000 }).catch(() => {});
+  await sameFloor(p, url);
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The sections' sizes still for two reads in a row.
@@ -7404,6 +7435,7 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
     for (const [, sel] of anchors) await p.locator(sel).first().waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
     await p.waitForFunction(() => !document.querySelector('[data-testid="trade-desk-skeleton"], [data-testid="card-regime-predict-loading"], [data-testid="card-edge-stats-loading"]'), null, { timeout: 30000 }).catch(() => {});
   }
+  await sameFloor(p, url);
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // The parts' sizes still for two reads in a row.

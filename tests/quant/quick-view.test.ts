@@ -119,7 +119,7 @@ test("small controls are at least 24 px on wide touch screens (the UX budget cou
 
 test("wide screens: no button, tab or select can be styled under 24 px", () => {
   const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(min-width: 1024px\) \{\s*button:not\(\[role="checkbox"\]\):not\(\[role="radio"\]\):not\(\[role="switch"\]\),\s*\[role="button"\],\s*\[role="tab"\],\s*select \{\s*min-height: 24px !important;\s*min-width: 24px !important;/);
+  assert.match(css, /@media \(min-width: 1024px\) \{\s*:where\(button:not\(\[role="checkbox"\]\):not\(\[role="radio"\]\):not\(\[role="switch"\]\), \[role="button"\], \[role="tab"\], select\) \{ min-height: 24px; min-width: 24px; \}/);
 });
 
 test("Crypto: the desk read and the lists are the main view; the brief's sections, the market context and the structure notes start closed", () => {

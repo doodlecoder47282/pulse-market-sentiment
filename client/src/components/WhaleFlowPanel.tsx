@@ -125,9 +125,8 @@ interface UoaCluster {
   strike: number;
   expiration: string;
   dte: number;
-  sizeBasis: "index" | "not_read";
-  /** Flagged at every company size, at some sizes only, or at none. */
-  flag: "flagged" | "depends_on_size" | "not_flagged";
+  size: { basis: "index" | "read" | "not_read"; bucket: "MEGA" | "LARGE" | "MID" | "SMALL" | "MICRO" | null };
+  flag: "flagged" | "flagged_size_not_read" | "depends_on_size" | "not_flagged";
   sizeNote: string;
   hitCount: number;
   totalPremium: number;
@@ -677,7 +676,7 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
           <ContractChip symbol={cl.symbol} type={cl.type} strike={cl.strike} expiry={cl.expiration} spot={cl.spot ?? null} />
         </span>
         <Badge variant="outline" className="border-muted-foreground/40 bg-muted/30 text-[11px] text-muted-foreground" title={cl.sizeNote} data-testid={`uoa-size-${cl.key}`}>
-          {cl.sizeBasis === "index" ? "index" : "size not read"}
+          {cl.size.basis === "index" ? "index or fund" : cl.size.bucket ? `${cl.size.bucket.toLowerCase()} cap` : "company size not read"}
         </Badge>
         <LeanTag type={cl.type} lean={cl.sentiment} testId={`uoa-sentiment-${cl.key}`} />
         <span className="font-mono text-muted-foreground/80" data-testid={`uoa-hits-${cl.key}`}>
@@ -719,12 +718,13 @@ function UoaTickerGroup({ ticker, clusters }: { ticker: string; clusters: UoaClu
   const [open, setOpen] = useState(false);
   const total = clusters.reduce((s, c) => s + c.totalPremium, 0);
   const fired = clusters.filter(c => c.fired).length;
+  const depends = clusters.filter(c => !c.fired && c.flag === "depends_on_size").length;
   return (
     <div className="rounded-md border border-border/40 bg-card/30" data-testid={`uoa-ticker-group-${ticker}`}>
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="w-full flex min-h-[44px] items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
+        className="w-full flex min-h-[44px] flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/20 transition-colors rounded-t-md"
         data-testid={`uoa-ticker-toggle-${ticker}`} data-ws-fold="" aria-expanded={open}
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
@@ -735,6 +735,11 @@ function UoaTickerGroup({ ticker, clusters }: { ticker: string; clusters: UoaClu
         {fired > 0 && (
           <Badge variant="outline" className="text-[11px] border-emerald-500/50 bg-emerald-500/10 text-emerald-400">
             {fired} FIRED
+          </Badge>
+        )}
+        {depends > 0 && (
+          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[11px] text-amber-300" data-testid={`uoa-ticker-depends-${ticker}`}>
+            {depends} {depends === 1 ? "flag depends" : "flags depend"} on size
           </Badge>
         )}
         <span className="ml-auto font-mono font-semibold text-amber-400 text-sm">{fmtPrem(total)}</span>
@@ -1195,7 +1200,7 @@ export default function WhaleFlowPanel() {
             </div>
           ) : uoaGroups.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/30 py-4 text-center text-xs text-muted-foreground" data-testid="uoa-empty">
-              No unusual cluster is near a flag. Company sizes are not read, so a cluster fires only when it passes the rule for every size.
+              No unusual cluster is near a flag.
             </div>
           ) : (
             <div className="space-y-2" data-testid="uoa-list">

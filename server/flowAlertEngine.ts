@@ -51,6 +51,7 @@ import { scanCoverageState } from "@shared/dataState";
 async function fireUoaDiscord(cluster: ClusterEntry): Promise<void> {
   try {
     const target = clusterToPublic(cluster);
+    if (target.size.bucket === "MICRO") return; // the smallest companies are listed, never posted
     const { postUoaClusterAlert } = await import("./discordUoaCard");
     await postUoaClusterAlert(target);
   } catch (e: any) {
@@ -398,6 +399,8 @@ async function scanTicker(symbol: string): Promise<{ hits: WhaleHit[]; error: st
     const hits: WhaleHit[] = [];
     const now = Date.now();
     const cfg = getFlowConfig();
+    // Company size for the unusual-activity rules: at most one Schwab read a name a day, behind the scan.
+    try { const { askCompanySize } = await import("./companySizeLive"); askCompanySize(symbol, flow.spot ?? null, now); } catch { /* size stays not read */ }
     for (const c of flow.contracts) {
       // UOA observer — piggybacks on this Schwab pull. Independent of whale gate.
       try {

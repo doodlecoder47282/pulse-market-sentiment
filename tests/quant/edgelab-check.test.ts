@@ -107,5 +107,11 @@ test("the panels make no unmeasured claim and keep small text readable", () => {
   assert.doesNotMatch(cos, /fontSize: (9|1[0-2])\b|font-size: (9|1[0-2])(\.\d)?px|fontSize="(9|1[0-2])/);
   assert.match(cos, /@media \(min-width: 1024px\) \{ \.cosmos-panel \{ --cm-small: 13px; \} \}/);
   assert.doesNotMatch(read("client/src/components/TakeFive.tsx"), /text-\[12\.5px\]/);
-  assert.match(read("client/src/index.css"), /summary,\s*input:not\(\[type="checkbox"\]\)[^{]*\[role="switch"\] \{ min-height: 24px !important; \}/);
+});
+
+test("edge read: skew is shown and never counted, and no hand-set line calls it an extreme", () => {
+  const b = read("server/edgeLabBrief.ts");
+  assert.match(b, /key: "skew", label: "skew RR", bias: "not-counted"/);
+  assert.match(b, /total: signals\.filter\(\(s\) => s\.bias !== "not-counted"\)\.length/);
+  assert.doesNotMatch(b, /fear-priced|greed-priced|rr < -1\.5|skew25 > 5/);
 });

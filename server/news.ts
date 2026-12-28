@@ -21,6 +21,7 @@
 // fetched time; the response carries a per-source state (ok / empty / stale
 // / failed / not_configured) so an outage never reads as a quiet tape.
 
+import { stillAhead } from "../shared/newsCalendar";
 import { etEpochMs } from "./etTime";
 import { addDays, etDate } from "../shared/exchangeCalendar";
 import { monthlyExpirationDay, vixExpirationDay } from "../shared/opexDay";
@@ -517,9 +518,9 @@ export function formatEtLabel(whenSec: number): string {
   return `${fmt.format(new Date(whenSec * 1000)).replace(/\s/g, " ").replace(" at ", ", ")} ET`;
 }
 
-export function formatEtDateLabel(whenSec: number): string {
+export function formatEtDateLabel(whenSec: number, part: string | null = null): string {
   const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  return `${fmt.format(new Date(whenSec * 1000))} (time not given)`;
+  return `${fmt.format(new Date(whenSec * 1000))}${part ? `, ${part}` : ""} (time not given)`;
 }
 
 // ---- Aggregator ----
@@ -623,15 +624,16 @@ async function fetchEarningsCalendar(warnings: string[] = []): Promise<CalendarE
         if (!r.isMag7 && r.importance !== "HIGH") continue;
         // Time-of-day from BMO/AMC/DMH timing
         const hourEt = r.timing === "BMO" ? 7 : r.timing === "AMC" ? 16 : r.timing === "DMH" ? 12 : 16;
-        const minEt = r.timing === "BMO" ? 30 : 30;
+        const minEt = 30;
         const dayDate = new Date(`${r.date}T00:00:00Z`);
+        // A place in the day's order only. Nasdaq gives the side of the session at most, never a clock time.
         const when = makeUtcEvent(dayDate, hourEt, minEt);
         out.push({
           id: `earn:${r.date}:${r.ticker}`,
           kind: "EARNINGS",
           title: `${r.ticker} ${r.fiscalQuarter} Earnings${r.isMag7 ? " (MAG7)" : ""}`,
           when,
-          whenLabel: formatEtLabel(when),
+          whenLabel: formatEtDateLabel(when, r.timing === "BMO" ? "before the open" : r.timing === "AMC" ? "after the close" : r.timing === "DMH" ? "during market hours" : null),
           importance: r.isMag7 ? "HIGH" : r.importance,
           source: "Nasdaq (unofficial API)",
           sourceId: "nasdaq_earnings",
@@ -764,7 +766,7 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
     .filter((e) => {
       if (seenIds.has(e.id)) return false;
       seenIds.add(e.id);
-      if (e.when < cutoff || e.when > forwardLimit) return false;
+      if (e.when > forwardLimit || (e.when < cutoff && !stillAhead(e, now))) return false;
       if (e.kind !== "EARNINGS" && e.kind !== "TREASURY" && e.kind !== "ECON") {
         const k = `${e.kind}:${isoDay(e.when)}`;
         if (seenKindDay.has(k)) return false;

@@ -35,6 +35,9 @@ import { buildCrossAssetMatrix } from "./crossAsset";
 import { computeSkew } from "./skewEngine";
 import { getFredSnapshot } from "./fredClient";
 import { getCotSnapshot } from "./cotClient";
+import { riskReversalNote } from "../shared/vol";
+
+const SKEW_NO_HISTORY = "No past readings are saved, so it is not compared or counted.";
 import { scoreAnomalyToday, computeDrift } from "./anomalyDetector";
 import { getClvSummary } from "./clvTracker";
 import { scrubBrief } from "./edgeBriefText";
@@ -335,16 +338,17 @@ function deterministicFallback(panel: PanelName, ctx: any): EdgeBrief {
         base.summary = `${sym} 25-delta skew unavailable${ctx?.error ? `: ${ctx.error}` : ""}.`;
         base.actionable = "watch: the chain during regular hours.";
       } else {
-        const isFear = skew25 > 5;
-        const isGreed = skew25 < -2;
-        base.verdict = isFear ? "puts bid" : isGreed ? "calls bid" : "balanced";
-        base.verdictColor = isFear ? "rose" : isGreed ? "emerald" : "neutral";
-        base.edgeType = "behavioral";
-        base.summary = `${sym} 25d skew ${skew25.toFixed(2)}. ${isFear ? "downside protection is priced above upside calls: demand for puts is high." : isGreed ? "upside calls are richer than puts: speculative call demand." : "skew is balanced: no extreme in either wing."}`;
-        cases(isFear ? "skew compresses as protection demand fades" : isGreed ? "skew normalizes as call demand cools" : "skew stays in its current band", "skew moves back toward its usual level", "skew was right: a tail move prints");
-        base.actionable = "watch: skew relative to its own recent range and any catalyst that explains it.";
-        base.invalidation = "skew expands further past the current extreme.";
-        base.counterargument = "skew often persists for valid macro reasons; a level alone is not a signal.";
+        // The sign says which side carries more. How much is a lot for this name needs its own past readings, and the desk
+        // saves none, so no line is drawn (a hand-set one called an index's ordinary put skew an extreme).
+        const pts = Math.abs(skew25).toFixed(1), side = skew25 > 0 ? "puts" : "calls", other = skew25 > 0 ? "calls" : "puts";
+        base.verdict = Math.abs(skew25) < 0.05 ? "balanced" : skew25 > 0 ? "puts bid" : "calls bid";
+        base.verdictColor = "neutral";
+        base.edgeType = "none";
+        base.summary = `${sym} 25-delta ${side} carry ${pts} points more implied volatility than the ${other}. ${SKEW_NO_HISTORY}`;
+        cases("skew stays where it is", "the gap narrows", "the gap widens");
+        base.actionable = "watch: the same figure on later days.";
+        base.invalidation = "the sign of the gap changes.";
+        base.counterargument = "index puts usually carry more than calls; the sign alone says little.";
         base.bullets = [`25d skew: ${skew25.toFixed(2)}`, verdict ? `model: ${verdict}` : ""].filter(Boolean) as string[];
       }
     } else if (panel === "macro-flow") {
@@ -599,9 +603,8 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
       // In vol points: the engine's figure is a decimal (-0.03 is 3 points), so against 1.5 it never left "balanced".
       const rr = skew?.riskReversalNow == null ? NaN : Number(skew.riskReversalNow) * 100;
       if (!Number.isFinite(rr)) throw new Error("not read");
-      // negative RR = puts richer = fear. positive RR = calls richer = greed
-      const bias = rr < -1.5 ? "fear-priced" : rr > 1.5 ? "greed-priced" : "balanced";
-      signals.push({ key: "skew", label: "skew RR", bias, value: rr.toFixed(2), note: bias === "fear-priced" ? "puts priced above calls: protection demand" : bias === "greed-priced" ? "calls richer than puts: speculative call demand" : "skew balanced, no extreme" });
+      // Shown, never counted: with no past readings saved there is nothing to call it high or low against.
+      signals.push({ key: "skew", label: "skew RR", bias: "not-counted", value: `${rr.toFixed(2)} points`, note: `${riskReversalNote(rr / 100, Number(skew?.points?.[0]?.tenorDays ?? 30)).split(" at the ")[0]}. ${SKEW_NO_HISTORY}` });
     } else {
       signals.push({ key: "skew", label: "skew RR", bias: "insufficient", value: "n/a", note: skew?.error });
     }
@@ -636,9 +639,9 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
     signals.push({ key: "anomaly", label: "anomaly", bias, value: pct.toFixed(0) + "th pctile", note: isAnom ? "market vector statistically unusual vs history" : pct > 80 ? "mildly elevated" : "indicators near baseline" });
   } catch {}
 
-  // Confluence scoring
-  const bullishSignals = signals.filter(s => /iv-below-rv|mean-revert|risk-on|greed-priced/.test(s.bias)).length;
-  const bearishSignals = signals.filter(s => /iv-above-rv|trending|risk-off|fear-priced|anomalous/.test(s.bias)).length;
+  // Confluence scoring. A signal marked "not-counted" is in none of the three counts nor the total.
+  const bullishSignals = signals.filter(s => /iv-below-rv|mean-revert|risk-on/.test(s.bias)).length;
+  const bearishSignals = signals.filter(s => /iv-above-rv|trending|risk-off|anomalous/.test(s.bias)).length;
   const neutralSignals = signals.filter(s => /neutral|mixed|balanced|baseline|elevated|insufficient/.test(s.bias)).length;
 
   return {
@@ -650,7 +653,7 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
       bullish: bullishSignals,
       bearish: bearishSignals,
       neutral: neutralSignals,
-      total: signals.length,
+      total: signals.filter((s) => s.bias !== "not-counted").length,
     },
   };
 }

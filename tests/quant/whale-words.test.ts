@@ -39,7 +39,7 @@ test("every label a new reader meets is explained, and the claims the first draf
   assert.match(by("vol/OI"), /does not show whether trades opened or closed positions/);
   assert.match(by("UOA"), /scans of quotes, not individual trades/);
   assert.match(by("UOA"), /the first counting the day's volume so far, each later one the new volume since the previous scan/);
-  assert.match(by("UOA"), /Company sizes are not read, so a cluster fires only when it passes the rule for every size/);
+  assert.match(by("UOA"), /The size is read from Schwab once a day\. While it is not read, a cluster that passes the mega-cap rule/);
   assert.match(by("entry / mark / mid"), /\(the day's average traded price when no quote was logged\)/);
   assert.match(by("entry / mark / mid"), /mid on a whale row is Schwab's mark, or the last trade when it sits inside the spread, otherwise the midpoint/);
   assert.match(by("up / down"), /index options while no index fee is set, are left out and counted/);

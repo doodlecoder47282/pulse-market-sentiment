@@ -209,12 +209,16 @@ export async function readAlphaMarket(timeoutMs = 12_000): Promise<AlphaMarket> 
     try { const { getOptionLevelRecord } = await import("./optionLevelRecord"); return { ok: true, body: (await getOptionLevelRecord()) as unknown as RecordReply }; }
     catch (e: any) { return { ok: false, why: e?.message ?? "the record could not be read" }; }
   };
+  // The record is read from the desk's own store and has no limit of its own; it gets the same one as the three replies.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Read<RecordReply>>((res) => { timer = setTimeout(() => res({ ok: false, why: `it was not ready within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs); });
   const [state, today, week, rec] = await Promise.all([
     ask<MarketStateReply>("/api/regime/headline"),
     ask<MapReply>("/api/odte/map?symbol=%24SPX"),
     ask<MapReply>("/api/odte/map?symbol=%24SPX&expiry=week"),
-    record(),
+    Promise.race([record(), late]),
   ]);
+  clearTimeout(timer);
   return buildAlphaMarket({ state, today, week, record: rec });
 }
 

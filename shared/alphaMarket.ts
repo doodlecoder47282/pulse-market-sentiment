@@ -104,7 +104,7 @@ export function buildAlphaMarket(i: AlphaMarketInput): AlphaMarket {
 export function alphaFaceText(m: AlphaMarket): string[] {
   return [
     `Market state: ${m.label}`,
-    ...m.sets.map((s) => `${s.title}${s.expiry ? ` ${s.expiry}` : ""}: ${s.state === "ok" ? s.levels.map((l) => `${l.name} ${l.value}`).join(", ") : s.state === "same" ? "same as today" : "not read"}${s.state === "ok" ? `, ${s.recordShort}` : ""}`),
+    ...m.sets.map((s) => `SPX ${s.title.toLowerCase()}${s.expiry ? ` ${s.expiry}` : ""}: ${s.state === "ok" ? s.levels.map((l) => `${l.name} ${l.value}`).join(", ") : s.state === "same" ? "same as today" : "not read"}${s.state === "ok" ? `, ${s.recordShort}` : ""}`),
   ];
 }
 

@@ -1365,23 +1365,17 @@
    44 px tall (the "min-h-[44px] ... lg:min-h-0" pattern); from 1024 px that pattern let them shrink to their
    text, and a touch tablet in landscape is that wide. Measured on the live site 2026-12-01 at 1366 px: 15 px
    "remove" buttons on Chart, 20 px "show more" on News, 20 to 23 px section bars on Crypto, and CI's count
-   sat on its ceiling of 29. !important because the utilities that shrink them win otherwise. Checkbox, radio
-   and switch controls keep their own drawn size. */
+   sat on its ceiling of 29. Checkboxes and radio buttons keep their own drawn size. */
+/* control floor: a default, not a lid. :where() has no weight, so a control that sets its own larger height (a 44 px row,
+   a 140 px text box) keeps it; the !important this replaced cut those down to 24. The second rule lifts back only the
+   classes that ask for less than 24 (tests/quant/control-floor.test.ts reads the source for any other). */
 @media (min-width: 1024px) {
-  button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
-  [role="button"],
-  [role="tab"],
-  select {
-    min-height: 24px !important;
-    min-width: 24px !important;
-  }
-  /* The same floor for the other things a finger opens: a "Details" line (20 px on News), a text box, a slider and an
-     on/off switch (22.5 px at the laptop scale). A tick box keeps its drawn size; its label is part of the target. */
-  summary,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-  textarea,
-  [role="switch"] { min-height: 24px !important; }
+  :where(button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), [role="button"], [role="tab"], select) { min-height: 24px; min-width: 24px; }
+  :where(summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]) { min-height: 24px; }
+  :is(button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), [role="button"], [role="tab"], select, summary, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, [role="switch"]):is([class~="min-h-0"], [class~="sm:min-h-0"], [class~="lg:min-h-0"], [class~="min-h-6"], [class~="min-h-[16px]"], [class~="min-h-[20px]"], [class~="min-h-[22px]"], [class~="min-h-[1.25rem]"]) { min-height: 24px; }
+  :is(button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), [role="button"], [role="tab"], select):is([class~="min-w-0"], [class~="lg:min-w-0"]) { min-width: 24px; }
 }
+/* end control floor */
 
 
 /* A tab reached by a swipe slides in from the side the finger came from (client/src/hooks/useSwipeTabs.ts).

@@ -200,8 +200,8 @@ test("the flow preview only reads: the unusual-activity alerts are sent by the l
 test("a cluster alerts once, however often the same volume is read again", async () => {
   const { _resetUoaState, ingestContract } = await import("../../server/uoaScanner");
   _resetUoaState();
-  const c = (volume: number) => ({ occ: "SPY   270108C00700000", type: "C", strike: 700, expiration: "2027-01-08", dte: 11, volume, openInterest: 100, volOiRatio: volume / 100, isNewStrike: false, notional: volume * 500, tag: "ABOVE_ASK", sentiment: "BULLISH", delta: 0.4, iv: 50, bid: 4.9, ask: 5.1 }) as any;
-  const fired = [6_000, 6_000, 12_000, 12_000, 20_000].map((v) => ingestContract(c(v), "SPY", 690).fired);
+  const c = (volume: number) => ({ occ: "NVDA  270108C00200000", type: "C", strike: 200, expiration: "2027-01-08", dte: 11, volume, openInterest: 100, volOiRatio: volume / 100, isNewStrike: false, notional: volume * 500, tag: "ABOVE_ASK", sentiment: "BULLISH", delta: 0.4, iv: 50, bid: 4.9, ask: 5.1 }) as any;
+  const fired = [6_000, 6_000, 12_000, 12_000, 20_000].map((v) => ingestContract(c(v), "NVDA", 190).fired);
   assert.deepEqual(fired, [false, false, true, false, false]);
   _resetUoaState();
 });

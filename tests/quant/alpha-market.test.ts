@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { alphaDetailLines, alphaFaceText, alphaMarketText, buildAlphaMarket, type AlphaMarketInput } from "../../shared/alphaMarket";
-import { nextEvents } from "../../shared/newsCalendar";
+import { nextEvents, stillAhead, untilLabel } from "../../shared/newsCalendar";
+import { formatEtDateLabel } from "../../server/news";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import { marketStateFace, STRIP_LABELS } from "../../shared/stripRead";
 import { composeAlphaEmail } from "../../server/alphaEmailComposer";
@@ -65,6 +66,28 @@ test("the email leads with that read and carries no second set of levels, no pat
   assert.match(f, /\/api\/odte\/map\?symbol=%24SPX&expiry=week/);
   assert.match(read("server/routes.ts"), /internalRoute\("\/api\/regime\/headline"/);
   assert.match(read("server/routes.ts"), /market: fusionCtx\?\.market \?\? null/);
+});
+
+test("the face says the levels are SPX's, and an email whose market read is missing says so", () => {
+  assert.match(alphaFaceText(buildAlphaMarket(input()))[1], /^SPX today Dec 28, 2026: Ceiling 6,900/);
+  assert.match(composeAlphaEmail({ structured: null, provider: "none", fusion: null } as any).body, /MARKET READ[^\n]*\nNot read: the market state/);
+  assert.match(read("server/alphaFusion.ts"), /Promise\.race\(\[record\(\), late\]\)/, "the record has a time limit too");
+});
+
+test("an event with no clock time says so and stays until its New York day is over", () => {
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  // Earnings on January 7, 2027 with no time given, placed at 4:30 PM; it is 11:30 PM in New York that day.
+  const e = { id: "e", title: "STZ Q3 Earnings", when: at("2027-01-07T21:30:00Z"), whenLabel: formatEtDateLabel(at("2027-01-07T21:30:00Z")), importance: "HIGH" as const, timeExact: false };
+  assert.equal(e.whenLabel, "Thu, Jan 7, 2027 (time not given)");
+  assert.equal(formatEtDateLabel(e.when, "after the close"), "Thu, Jan 7, 2027, after the close (time not given)");
+  const late = at("2027-01-08T04:30:00Z"), next = at("2027-01-08T05:01:00Z");
+  assert.equal(stillAhead(e, late), true); assert.equal(stillAhead(e, next), false);
+  assert.deepEqual(nextEvents([e], late).map((r) => r.id), ["e"]);
+  assert.equal(untilLabel(e, late), "today"); assert.equal(untilLabel(e, at("2027-01-06T15:00:00Z")), "tomorrow"); assert.equal(untilLabel(e, next), "(past)");
+  assert.equal(stillAhead({ when: e.when, timeExact: true }, late), false, "a clock time that has passed is past");
+  const n = read("server/news.ts");
+  assert.match(n, /whenLabel: formatEtDateLabel\(when, r\.timing === "BMO"/);
+  assert.match(n, /e\.when < cutoff && !stillAhead\(e, now\)/);
 });
 
 test("the calendar is the first and open part of News, and what is next leads it within 40 words", () => {

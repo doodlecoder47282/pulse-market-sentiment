@@ -100,7 +100,7 @@ test("R-S4: the ticker box is the Chart stack's first card (not on Signals), fol
   // Every control 44 px at every width; the title beside the box (no justify-between).
   const head = box.slice(box.indexOf("<CardHeader"), box.indexOf("</CardHeader>"));
   assert.doesNotMatch(head, /justify-between|sm:min-h-\[36px\]/);
-  // A set height on every button: from 1024 px the site's own `button { min-height: 24px !important }` beats min-h-[44px].
+  // A set height on every button (it was needed while the site's 24 px floor was !important, and is kept).
   // In px, not h-11: the root font is 15 px on a desktop, where 2.75rem drew 41.3 px (run 50991070261).
   const buttons = box.match(/<button[^\n]*/g) ?? [];
   assert.equal(buttons.length, 5);

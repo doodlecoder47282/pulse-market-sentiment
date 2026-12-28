@@ -1,0 +1,42 @@
+// The 24 px floor for controls from 1024 px is a default, never a lid: it must not shrink a control that asks for more.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = new URL("../../client/src/", import.meta.url).pathname;
+const css = readFileSync(join(ROOT, "index.css"), "utf8");
+const block = /\/\* control floor[\s\S]*?\/\* end control floor \*\//.exec(css)![0];
+const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : /\.tsx$/.test(f.name) ? [join(d, f.name)] : []));
+
+test("the default has no weight and nothing in the floor is !important, so a 44 px row and a 140 px box keep their size", () => {
+  assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ""), /!important/);
+  const rules = block.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => /min-height/.test(l));
+  assert.equal(rules.length, 3);
+  // Two defaults of zero specificity; the third only reaches classes that ask for less than 24.
+  assert.ok(rules[0].trim().startsWith(":where(button") && rules[1].trim().startsWith(":where(summary"));
+  const lifted = [...rules[2].matchAll(/\[class~="([^"]+)"\]/g)].map((m) => m[1]);
+  assert.ok(lifted.length >= 5);
+  for (const c of lifted) assert.ok(px(c) < 24, `${c} asks for ${px(c)} px and must not be capped`);
+  for (const [f, cls] of [["components/models/PlanScorecardCard.tsx", "min-h-[140px]"], ["components/CryptoPanel.tsx", "min-h-[44px]"], ["components/ModelsPanel.tsx", "min-h-[44px]"]]) {
+    assert.ok(readFileSync(join(ROOT, f), "utf8").includes(cls), `${f} still asks for ${cls}`);
+    assert.ok(!lifted.includes(cls));
+  }
+});
+
+/** The height a min-h class asks for at the laptop's 15 px root. */
+function px(cls: string): number {
+  const v = cls.replace(/^(\w+:)*min-h-/, "");
+  const m = /^\[([\d.]+)(px|rem)\]$/.exec(v);
+  return m ? Number(m[1]) * (m[2] === "rem" ? 15 : 1) : v === "px" ? 1 : Number(v) * 0.25 * 15;
+}
+
+test("every class in the source that asks a control for less than 24 px is lifted back to 24", () => {
+  const missing = new Set<string>();
+  for (const f of files(ROOT)) for (const m of readFileSync(f, "utf8").matchAll(/<(?:button|Button|select|summary|input|Input|textarea|Textarea|TabsTrigger|SelectTrigger)\b[\s\S]{0,900}?(?=>\s|>$|\/>)/g)) {
+    for (const [cls] of m[0].matchAll(/(?<![\w-])(?:(?:sm|md|lg|xl):)*min-h-(?:\d+(?:\.\d+)?|px|\[[\d.]+(?:px|rem)\])/g)) {
+      if (px(cls) < 24 && !block.includes(`[class~="${cls}"]`)) missing.add(cls);
+    }
+  }
+  assert.deepEqual([...missing], []);
+});

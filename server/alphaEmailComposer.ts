@@ -65,6 +65,10 @@ export function composeAlphaEmail(payload: AlphaBriefPayload): { subject: string
     lines.push(bar("market read"));
     lines.push(alphaMarketText(f.market));
     lines.push("");
+  } else {
+    lines.push(bar("market read"));
+    lines.push("Not read: the market state and today's and the week's SPX levels did not come back with this run.");
+    lines.push("");
   }
 
   if (baselineVerdict) {

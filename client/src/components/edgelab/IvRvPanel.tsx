@@ -150,9 +150,9 @@ export default function IvRvPanel() {
           <div className="rounded border border-border p-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Implied against realized</div>
             <div className="grid grid-cols-3 gap-2">
-              <Tile label="30-day over 20 sessions" value={ratio(data.ratio.iv30_rv20)} />
-              <Tile label="30-day over 30 sessions" value={ratio(data.ratio.iv30_rv30)} />
-              <Tile label="60-day over 60 sessions" value={ratio(data.ratio.iv60_rv60)} />
+              <Tile label="30d / 20d" value={ratio(data.ratio.iv30_rv20)} />
+              <Tile label="30d / 30d" value={ratio(data.ratio.iv30_rv30)} />
+              <Tile label="60d / 60d" value={ratio(data.ratio.iv60_rv60)} />
             </div>
             <div className="grid grid-cols-3 gap-2 mt-2">
               <Tile label="forecast, 21 sessions" value={pct(data.forecast?.harVol21d)} />
@@ -163,6 +163,7 @@ export default function IvRvPanel() {
 
           {data.notes && <p className="text-[11px] text-muted-foreground" data-testid="ivrv-note">{data.notes}</p>}
           <CardDetails id="edge-ivrv" lines={[
+            "30d / 20d is the 30-day implied volatility over what was realized in the last 20 sessions; the other two are read the same way.",
             "Implied volatility usually sits above realized, so a ratio over 1.00 says nothing by itself. The badge compares today's gap (30-day implied volatility less a forecast of realized volatility over the next 21 sessions) with the same gap on earlier saved days.",
             `Above or below its usual means ${data.spread?.zCut ?? 1} standard deviation or more from its own average: a hand-set line, not a tested edge. It needs ${data.spread?.minHistory ?? 60} saved days; there are ${data.spread?.historyN ?? 0}.`,
             `The forecast is a regression on the stock's own daily, weekly and monthly volatility (HAR, Corsi 2009), from ${data.forecast?.returnsUsed ?? 0} daily returns.${data.forecast?.r2 != null ? ` On the same data it was fitted to it explains ${(data.forecast.r2 * 100).toFixed(0)}% of the variation; on new data it would explain less.` : ""}`,
