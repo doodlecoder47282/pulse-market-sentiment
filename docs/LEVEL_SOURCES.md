@@ -244,7 +244,7 @@ The first version of this page, below, was a quick read and has errors. Where th
    (`server/models.ts:1194-1195`). The model's own count is a fallback and is tagged as such. A shared source
    already exists.
 2. **Wrong: "Chart, pivot magnets: the SPY chain."** They use the ticker's own chain, expiries within 45 days. The
-   SPY chain is used only by the pivot chart on Models.
+   SPY chain is used only by the pivot chart on Models. (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
 3. **The magnet.** "30 points away" on Signals is the after-close state: the close against the pin saved at
    3:30 PM. Models, when closed, shows the map as read when the page was opened, possibly for the next session's
    expiry. It is not a kept morning read. One definition, two read times; to confirm with an after-close payload.
@@ -289,7 +289,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 | Models, Month view | Within 45 days | same | same |
 | Models, 3M view | Within 100 days | same | same |
 | Models, Game plan card | The view's own levels, plus Heatseeker's call wall and put wall for the view's expiry, plus Outlook's max pain | `shared/gamePlan.ts` | hold line, floor, ceiling, call wall, put wall, expected |
-| Models, Pivot projection; Chart, pivot magnets | The SPY chain, expiries within 45 days | the desk's main gamma snapshot (`shared/levelScope.ts`, "pivotProjection") | 45-day floor, 45-day ceiling, 45-day turning point |
+| Models, Pivot projection; Chart, pivot magnets | S&P 500 options on SPX, SPY's on SPY, expiries within 45 days | `server/pivotLevels.ts`, `shared/pivotFace.ts` | 45-day floor, 45-day ceiling, 45-day turning point |
 | Heatseeker, strike table | One chosen expiry | Heatseeker | calming above, turning point, swing below |
 | Regime, exposure map | The 12 nearest expiries, strikes within 15% of the price | `server/thermalHeatmap.ts` | call wall, put wall, flip (ceiling, floor, turning point in pull request #366) |
 | Edge Lab, key levels | SPY, every expiry out to 45 days | Edge Lab brief (as its own note on the page says) | ceiling above, floor below, turning point |
@@ -302,7 +302,7 @@ carries different numbers with nothing on screen to say why. That is the owner's
 
 - **Magnet 7,000 on Signals, 6,975 on Models (R-S2).** Signals shows the live pin. Models' block looks like the
   morning's kept read. One definition, two read times, no time shown beside either. To confirm with a payload.
-- **"Why a 45-day floor and ceiling?" (R-C6).** The pivot magnets take their walls from the 45-day SPY snapshot,
+- **"Why a 45-day floor and ceiling?" (R-C6).** The pivot magnets take their walls from the 45-day SPY snapshot, (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
   and the label says 45-day without saying why.
 - **Game plan levels against the bands and the Models levels (R-W15, R-M8, R-M11).** The Game plan card mixes
   three sources on one card: the view's own ceiling and floor, Heatseeker's walls for one expiry, and Outlook's
@@ -325,7 +325,7 @@ keeping the horizon sets and making them one named sheet that every tab reads.
    says "Morning read · 9:20 AM ET" and never sits beside a live one without that chip.
 4. **Every tab leads with the Today set.** Other sets appear only under their own name.
 5. **Panels on their own basis move to the sheet or say so on their face:** the exposure map (12 expiries), Edge
-   Lab (SPY to 45 days), the pivot projection (SPY to 45 days).
+   Lab (SPY to 45 days), the pivot projection (SPY to 45 days). (Since December 28, 2026: S&P 500 options on SPX and SPY's on SPY, `server/pivotLevels.ts`.)
 6. **Chart levels from past bars** (pivots, prior-day high and low) keep their own names and are never called
    floor or ceiling.
 
