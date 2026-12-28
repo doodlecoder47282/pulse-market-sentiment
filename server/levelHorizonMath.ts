@@ -2,6 +2,7 @@
 // network module, so the tests run it on the sample chain.
 import { gexByStrikeFromChain } from "./gammaProfile";
 import { contractYears } from "./chainClock";
+import { chainPricingClock } from "./pricingClock";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels } from "../shared/levelHorizons";
 
 type Maps = Record<string, Record<string, any[]>>;
@@ -15,6 +16,7 @@ export function notRead(key: HorizonKey, reason: string): HorizonLevels {
 /**
  * One horizon from a chain: only its expiries are counted. An expiry with no time left (the close of its last day has
  * passed) is dropped before the sets are chosen, so after 4 PM ET (1 PM on a half day) "same day" is the next expiry.
+ * Which expiries are live goes by `nowMs`; the options are priced on the chain's pricing clock (pricingClock.ts).
  * `contracts` and `expiries` count what the levels were worked out from. Pure of the network.
  */
 export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): HorizonLevels {
@@ -29,7 +31,7 @@ export function horizonFromChain(chain: any, key: HorizonKey, nowMs: number): Ho
   const keep = key === "day" ? live.filter((k) => dteOf(k) === dteOf(live[0])) : live.filter((k) => dteOf(k) <= max);
   if (!keep.length) return notRead(key, `no expiry with time left within ${max} days`);
   const pick = (m: Maps): Maps => Object.fromEntries(Object.entries(m).filter(([k]) => keep.includes(k)));
-  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, nowMs, Math.max(max, dteOf(live[0]), 1));
+  const gex = gexByStrikeFromChain({ ...chain, callExpDateMap: pick(calls), putExpDateMap: pick(puts) }, chainPricingClock(chain?.receivedAtMs, nowMs), Math.max(max, dteOf(live[0]), 1));
   if (gex.dataState !== "ok") return notRead(key, "the chain carries no price for the underlying");
   if (!gex.profile.length) {
     const oi = keep.some((k) => [...all(calls, k), ...all(puts, k)].some((c) => (Number(c?.openInterest) || 0) > 0));

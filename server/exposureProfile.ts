@@ -119,13 +119,14 @@ function exposuresAt(
  *
  * @param rows    All option rows (IV + OI per contract, 0-45 DTE recommended)
  * @param spot    Current underlying spot price
- * @param opts    Overrides — r, q, nLevels, lowPct, highPct
+ * @param opts    Overrides — r, q, nLevels, lowPct, highPct; nowMs = the instant the rows were priced at
+ *                (chainPricingClock; the caller holds the chain, this function does not)
  */
 export function buildExposureProfile(
   symbol: string,
   rows: ExposureRow[],
   spot: number,
-  opts: { r?: number; q?: number; nLevels?: number; lowPct?: number; highPct?: number } = {},
+  opts: { r?: number; q?: number; nLevels?: number; lowPct?: number; highPct?: number; nowMs?: number } = {},
 ): ExposureProfile {
   const r = opts.r ?? PRICING_RATE;
   const q = opts.q ?? SP500_YIELD;
@@ -137,7 +138,7 @@ export function buildExposureProfile(
   const hi = highPct * spot;
   const step = (hi - lo) / (nLevels - 1);
 
-  const nowMs = Date.now();
+  const nowMs = opts.nowMs ?? Date.now();
   const precomputed = rows
     .filter((row) => row.iv > 0 && row.oi > 0 && row.dte >= 0)
     .map((row) => ({
@@ -286,11 +287,11 @@ export interface StrikeBucket {
 }
 
 /** Each strike's call-side, put-side and net exposure at the price, over the rows given. */
-export function bucketByStrike(rows: ExposureRow[], spot: number, r: number, q: number): StrikeBucket[] {
+export function bucketByStrike(rows: ExposureRow[], spot: number, r: number, q: number, nowMs: number = Date.now()): StrikeBucket[] {
   const byStrike = new Map<number, StrikeBucket>();
 
   for (const row of rows) {
-    const T = rowYears(row); // ONE clock (timeToExpiry), 0 once settled
+    const T = rowYears(row, nowMs); // ONE clock (timeToExpiry), 0 once settled
     if (!(T > 0)) continue;
     const g = computeGreeks(spot, row.strike, row.iv, T, r, q, row.type);
     const oiMult = row.oi * 100;

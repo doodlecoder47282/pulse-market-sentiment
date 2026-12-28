@@ -21,6 +21,7 @@ import { expirySummary, type ExpiryRow } from "../shared/outlook";
 import type { OptionChainResponse } from "./schwab";
 import { etEpochMs } from "./etTime";
 import { timeToExpiry, settlementStyleOf, type SettlementStyle } from "./timeToExpiry";
+import { chainPricingClock } from "./pricingClock";
 import { gamma as bsGamma, vega as bsVega, impliedVol, normCdf } from "./greeks";
 import { dividendYieldFor, dollarGexPerPct, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromRows } from "./gammaProfile";
 import { cdfAt, fitImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
@@ -332,13 +333,15 @@ function extractContracts(
   callExpDateMap: Record<string, Record<string, any[]>>,
   putExpDateMap: Record<string, Record<string, any[]>>,
   nowMs: number = Date.now(),
+  /** The instant the day counts (bucket labels only) are measured from. */
+  dayMs: number = nowMs,
 ): Contract[] {
   const contracts: Contract[] = [];
 
   function processMap(map: Record<string, Record<string, any[]>>, side: "call" | "put") {
     for (const expKey of Object.keys(map)) {
       const expiry = parseExpiryKey(expKey);
-      const dte = parseDTE(expiry, nowMs);
+      const dte = parseDTE(expiry, dayMs);
       const strikesObj = map[expKey];
       for (const strikeStr of Object.keys(strikesObj)) {
         const strike = parseFloat(strikeStr);
@@ -1106,16 +1109,18 @@ function computeVRP(contracts: Contract[], spot: number): VRPEntry[] {
  * Build the full chain audit from a Schwab OptionChainResponse.
  * @param chain - raw Schwab chain (must be non-error variant)
  * @param spot  - current underlying price
- * @param nowMs - valuation instant (epoch ms); defaults to now. Contracts already
+ * @param nowMs - valuation instant (epoch ms); defaults to the chain's pricing
+ *                clock (server/pricingClock.ts); the days-to-expiry labels
+ *                still count from today. Contracts already
  *                settled at nowMs (0DTE after the close, AM-settled SPX monthlies
  *                after the 09:30 ET open) are excluded from every metric.
  */
 export function buildChainAudit(
   chain: Exclude<OptionChainResponse, { error: string }>,
   spot: number,
-  nowMs: number = Date.now(),
+  nowMs?: number,
 ): ChainAuditResult {
-  const contracts = extractContracts(chain.callExpDateMap, chain.putExpDateMap, nowMs);
+  const contracts = extractContracts(chain.callExpDateMap, chain.putExpDateMap, nowMs ?? chainPricingClock(chain.receivedAtMs), nowMs ?? Date.now());
   // sigma valid for each contract's T, solved once (Newton on the mid inside 3 days)
   for (const c of contracts) c.sigma = effectiveIV(c, spot);
   // The underlying's own dividend yield; a chain that does not name it is the S&P 500's, as in gammaProfile.
