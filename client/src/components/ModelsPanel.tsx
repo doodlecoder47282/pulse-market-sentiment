@@ -838,7 +838,7 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
 
   return (
     <div className="space-y-0.5 border-t border-border/40 pt-2 font-mono text-[11px]">
-      <div className="text-[11px] uppercase tracking-widest text-muted-foreground" title={a.scenarioProbNote}>
+      <div className="text-[11px] uppercase tracking-widest text-muted-foreground" title={(probs && a.scenarioProbNote) || undefined}>
         Scenario projections · {probs ? scenarioSourceLabel(a.scenarioProbSource) : "odds not read"}
       </div>
       {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
