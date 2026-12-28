@@ -33,6 +33,8 @@ export interface StockProjection {
   asOfMs: number;
   /** When the price the projection starts from was read; `priceIsLastClose` when it is a daily bar's close, not a live quote. */
   priceAsOfMs: number | null; priceIsLastClose: boolean;
+  /** That price came with a copy served because a fresh read failed; or with a finished session's chain. */
+  priceStale: boolean; priceLastSession: boolean;
   /** Where the width comes from: the stock's own option prices, or its last 30 sessions when it has no usable chain. */
   widthFrom: "its own option prices" | "its last 30 sessions of trading" | null;
   bands: TickerProjectionResp["bands"];
@@ -109,7 +111,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, gamma: null, earnings: null, record: null });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, priceStale: false, priceLastSession: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, gamma: null, earnings: null, record: null });
 
   // Its options are priced on VIX futures: a spread around the VIX now is not what they price (shared/pricedPaths.ts reads it).
   if (key === "$VIX") return off("VIX options are priced on VIX futures, not on the VIX now; its paths come from each expiry's own prices");
@@ -175,7 +177,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const fromOptions = mine.sigmaSource === "atm_iv_term";
   const priceAsOfMs = Number.isFinite(mine.asOfTs) ? (mine.asOfTs < 1e12 ? mine.asOfTs * 1000 : mine.asOfTs) : null;
   const value: StockProjection = {
-    state: "ok", reason: null, symbol: name, market: MARKET, spot: mine.spot, asOfMs: nowMs, priceAsOfMs, priceIsLastClose: !fromOptions,
+    state: "ok", reason: null, symbol: name, market: MARKET, spot: mine.spot, asOfMs: nowMs, priceAsOfMs, priceIsLastClose: !fromOptions, priceStale: mine.stale, priceLastSession: mine.lastSession,
     widthFrom: fromOptions ? "its own option prices" : "its last 30 sessions of trading",
     bands: mine.bands, beta, betaWhy, paths, levels,
     figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,

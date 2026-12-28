@@ -1665,9 +1665,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
     return (
       <div className="rounded border border-amber-500/40 bg-black/95 px-3 py-2 font-mono text-[11px] shadow-lg">
         <div className="font-bold text-amber-400 mb-1">{label} · <span className="text-muted-foreground">{row.date}</span></div>
-        <div className="text-yellow-400">UPPER {fmtPrice(row.bull)}</div>
-        <div className="text-foreground">BASE {fmtPrice(row.base)}</div>
-        <div className="text-red-400">LOWER {fmtPrice(row.bear)}</div>
+        <div className="text-yellow-400">84% MARK {fmtPrice(row.bull)}</div>
+        <div className="text-foreground">MIDDLE {fmtPrice(row.base)}</div>
+        <div className="text-red-400">16% MARK {fmtPrice(row.bear)}</div>
         {row.sigma > 0 && (
           <div className="mt-1 text-[11px] text-muted-foreground">
             ±1σ ±{fmtPrice(row.sigma)} · cum drift {(row.drift * 100).toFixed(2)}%
@@ -1693,12 +1693,12 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
       <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest">
         <span className="text-amber-400 font-bold">13-WEEK TRAJECTORY</span>
         <span className="text-border">|</span>
-        <span className="text-muted-foreground">UPPER / BASE / LOWER · WEEK BY WEEK</span>
+        <span className="text-muted-foreground">84% MARK / MIDDLE / 16% MARK · WEEK BY WEEK</span>
         <span className="text-border">|</span>
         <span className={driftDirColor + " font-bold"}>{driftDirLabel}</span>
         <span className="text-border">|</span>
         <span className="text-cyan-400/80">
-          BASE = SPOT (ZERO DRIFT) · SCENARIO TILT {(traj.drivers.annualizedDrift * 100).toFixed(1)}%/yr (HEURISTIC)
+          MIDDLE = SPOT (ZERO DRIFT) · SCENARIO TILT {(traj.drivers.annualizedDrift * 100).toFixed(1)}%/yr (HEURISTIC)
         </span>
         <span className="text-border">|</span>
         <span className="text-muted-foreground">{traj.drivers.magnetCount} ANCHORS PULLING</span>
@@ -1770,7 +1770,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bull"
-              name="UPPER"
+              name="84% MARK"
               stroke="#facc15"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#facc15" }}
@@ -1780,7 +1780,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="base"
-              name="BASE"
+              name="MIDDLE"
               stroke="#f1f5f9"
               strokeWidth={2.5}
               dot={{ r: 3, fill: "#f1f5f9" }}
@@ -1800,7 +1800,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bear"
-              name="LOWER"
+              name="16% MARK"
               stroke="#ef4444"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#ef4444" }}
@@ -1822,18 +1822,18 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
         <div className="rounded border border-amber-500/20 bg-black/50 p-2 font-mono text-[11px]">
           <div className="mb-1 text-[11px] uppercase tracking-widest text-amber-400/80">3-MONTH ENDPOINT (WK13 · {traj.weeks[12]?.weekEndDate})</div>
           <div className="flex items-center gap-3">
-            <span className="text-yellow-400">UPPER <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
-            <span className="text-foreground">BASE <span className="font-bold">{fmtPrice(traj.endpoint.base)}</span></span>
-            <span className="text-red-400">LOWER <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
+            <span className="text-yellow-400">84% MARK <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
+            <span className="text-foreground">MIDDLE <span className="font-bold">{fmtPrice(traj.endpoint.base)}</span></span>
+            <span className="text-red-400">16% MARK <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
           </div>
           <div className="mt-1 text-[11px] text-muted-foreground">
-            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · UPPER/LOWER = t(4) 84%/16% quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
+            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · the 84% and 16% marks are t(4) quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
           </div>
         </div>
 
         {/* Drivers — v2 with 4 components */}
         <div className="rounded border border-cyan-500/20 bg-black/50 p-2 font-mono text-[11px]">
-          <div className="mb-1 text-[11px] uppercase tracking-widest text-cyan-400/80">SCENARIO TILT DRIVERS (PER WEEK, HEURISTIC, NOT IN BASE)</div>
+          <div className="mb-1 text-[11px] uppercase tracking-widest text-cyan-400/80">SCENARIO TILT DRIVERS (PER WEEK, HEURISTIC, NOT IN MIDDLE)</div>
           <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
             <div>
               <div className="text-[11px] text-muted-foreground">COMPOSITE</div>
@@ -2209,13 +2209,17 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
             <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side">{slots.aside}</div>
           </div>
           ) : (
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-board-top" data-board={slots.board}>
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]" data-testid="models-board-top" data-board={slots.board}>
+            {/* The strip (VIX1D, the VIX or the years context) sits under the chart in its own column from 1024 px, and the side
+                cards run past both: with the chart's notes folded the chart alone ended 200 to 430 px above them. On a phone it
+                follows the side cards. */}
             <div className="min-w-0 p-3" data-board-col="main">{chartTop}</div>
-            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-board-col="side">{slots.aside}</div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0" data-board-col="side">{slots.aside}</div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:col-start-1 lg:row-start-2" data-testid="models-board-below">{slots.below}</div>
           </div>
           )}
-          {/* The strip under the chart (VIX, VIX1D or the years context), full width. */}
-          <div className="space-y-3 border-t border-border/30 p-3" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-below" : "models-board-below"}>{slots.below}</div>
+          {/* The week's strip under the chart (the VIX), full width. */}
+          {(slots.board ?? "weekly") === "weekly" && <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>}
           {/* The model's lower sections, full width again. */}
           <div className="border-t border-border/30" data-testid={(slots.board ?? "weekly") === "weekly" ? "models-week-rest" : "models-board-rest"}>{working}</div>
         </>

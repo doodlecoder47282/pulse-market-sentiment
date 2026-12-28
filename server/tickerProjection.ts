@@ -41,6 +41,10 @@ export type TickerProjectionResp = {
   symbol: string;
   spot: number;
   asOfTs: number;
+  /** The option chain was a copy served because a fresh read failed. */
+  stale: boolean;
+  /** The market is closed and the chain is the finished session's. */
+  lastSession: boolean;
   sessionsForward: number;
   /** Equivalent per-session sd at the horizon end: sqrt(w(T_N) / N). */
   sigmaDaily: number;
@@ -118,6 +122,7 @@ export async function buildTickerProjection(
   let term: AtmIvPoint[] = [];
   let spot: number | null = null;
   let asOfTs: number | null = null;
+  let stale = false, lastSession = false;
   try {
     const chain = await getOptionChain(wireSym, horizonDays + 35, { coverage: "atm" });
     if (!("error" in chain)) {
@@ -125,6 +130,7 @@ export async function buildTickerProjection(
       if (last != null && last > 0) {
         spot = last;
         asOfTs = chain.asOfMs;
+        stale = chain.stale === true; lastSession = chain.lastSession === true;
         term = atmIvTermFromChain(chain, last, (k, c) => contractYears(k, c, nowMs));
       }
     }
@@ -171,6 +177,8 @@ export async function buildTickerProjection(
     symbol,
     spot: S,
     asOfTs: asOfTs ?? nowMs,
+    stale,
+    lastSession,
     sessionsForward: nSess,
     sigmaDaily,
     sigmaAnnualizedPct,

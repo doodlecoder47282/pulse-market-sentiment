@@ -2407,7 +2407,7 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
       for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue; words.push(n.textContent); }
       const chart = c.querySelector('[data-testid="stock-projection-chart"]');
       const texts = chart ? Array.from(chart.querySelectorAll("text")).map((t) => ({ t: t.textContent, r: t.getBoundingClientRect(), px: parseFloat(getComputedStyle(t).fontSize) })) : [];
-      const ends = texts.filter((x) => /^(Upper|Base|Lower)$/.test(x.t));
+      const ends = texts.filter((x) => /^(Top 25%|Middle|Bottom 25%)$/.test(x.t));
       return { state: c.getAttribute("data-state"), text: words.join(" ").replace(/\s+/g, " ").trim(), candles: Number(chart?.getAttribute("data-candles") ?? 0), ends: ends.map((x) => x.t).join("/"),
         endsApart: ends.every((x, i) => i === 0 || x.r.top - ends[i - 1].r.top >= 24), out: texts.filter((x) => x.r.right > cr.right + 0.5 || x.r.left < cr.left - 0.5).map((x) => x.t), small: texts.filter((x) => x.px < 11).length,
         tiles: Array.from(c.querySelectorAll('[data-testid^="stock-projection-preset-"]')).map((t) => ({ n: t.getAttribute("data-testid").slice(24), s: t.getAttribute("data-state"), h: t.getBoundingClientRect().height })),
@@ -2426,7 +2426,7 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
     if (a.tiles.map((t) => t.n).join() !== "SPX,SPY,QQQ,IWM,NDX,VIX") bad.push(`tiles ${a.tiles.map((t) => t.n).join()}`);
     if (a.tiles.some((t) => t.n !== "VIX" && t.s !== "ok")) bad.push(`not read: ${a.tiles.filter((t) => t.s !== "ok").map((t) => t.n).join()}`);
     if (a.tiles.some((t) => t.h < 44)) bad.push("a tile under 44 px");
-    if (a.state !== "ok" || a.ends !== "Upper/Base/Lower" || !a.endsApart || a.candles < 1) bad.push(`chart ${a.state}, ends ${a.ends}, apart ${a.endsApart}, candles ${a.candles}`);
+    if (a.state !== "ok" || a.ends !== "Top 25%/Middle/Bottom 25%" || !a.endsApart || a.candles < 1) bad.push(`chart ${a.state}, ends ${a.ends}, apart ${a.endsApart}, candles ${a.candles}`);
     if (a.out.length || a.small) bad.push(`words outside the card ${a.out.join()}, under 11 px ${a.small}`);
     for (const [n, m] of [["SPX", a], ["VIX", v]]) { if (wordCount(m.text) > CARD_WORD_BUDGET) bad.push(`${n} face ${wordCount(m.text)} words`); if (/\b(buy|sell|take|will|target|bias)\b/i.test(m.text)) bad.push(`${n} banned word`); if (m.overflowX > 0) bad.push(`${n} sideways scroll ${m.overflowX}`); if (!/Priced paths, not forecasts/.test(m.text)) bad.push(`${n} does not say what the paths are`); }
     if (!vixWhy) bad.push("VIX neither read nor said why");
@@ -2448,7 +2448,22 @@ if (PARTS.has("D")) for (const width of [390, 820, 1440]) {
     const foldOk = !!fold && !fold.open && fold.h <= 60 && fold.rail;
     console.log(`${oddsOk && foldOk ? "PASS" : "FAIL"} models one odds rule and the fold at ${width}px, 3 Months: headline "${od.head.trim()}"; chips "${od.chips}"; repeats folded ${JSON.stringify(fold)}${oddsOk ? "" : ` ${JSON.stringify(od)}`}`);
     if (!oddsOk || !foldOk) failed = true;
-    await shoot(p, p.locator('[data-testid="batcave-model-view"]').first(), `${OUT}/42-models-view-${width}.png`).catch(() => {});
+    // Both charts of the 3 Months view drawn at the page's own size. (One picture of the whole view needs a window over 4,000
+    // px tall, and at 390 px the charts came out black in it while the page drew them: run 51000604778. So a phone's are taken
+    // one by one, and a blank one fails.)
+    const charts = [];
+    for (const [name, id] of [["model", "batcave-chart"], ["13-week", "weekly-trajectory-chart"]]) {
+      const el = p.locator(`[data-testid="${id}"]`).first();
+      await el.scrollIntoViewIfNeeded({ timeout: 8000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      const box = await el.boundingBox().catch(() => null);
+      const png = box ? await el.screenshot({ path: `${OUT}/42-models-3m-${name}-chart-${width}.png`, animations: "disabled" }).catch(() => null) : null;
+      charts.push({ name, h: Math.round(box?.height ?? 0), lit: png ? Number(litShare(png, 0, Math.floor(box.height)).toFixed(4)) : 0 });
+    }
+    const drawnOk = charts.every((x) => x.h > 100 && x.lit >= 0.01);
+    console.log(`${drawnOk ? "PASS" : "FAIL"} models 3 Months charts drawn at ${width}px: ${charts.map((x) => `${x.name} ${x.h} px tall, ${(x.lit * 100).toFixed(1)}% lit`).join("; ")} (at least 1%)`);
+    if (!drawnOk) failed = true;
+    if (width >= 820) await shoot(p, p.locator('[data-testid="batcave-model-view"]').first(), `${OUT}/42-models-view-${width}.png`).catch(() => {});
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
   finally { await ctx.close(); }
 }
@@ -5866,11 +5881,16 @@ function w5Measure(anchors) {
     if (k === "plan") boxes[k].setWord = /(live map|re-read) (\w{3} \d{1,2}, )?\d{1,2}:\d{2} (AM|PM) ET/.test(el.querySelector('[data-testid="game-plan-sub"]')?.textContent || "");
     // The model view's top (its chart block, side cards and strip) and whether its repeats are folded (R-M2, R-M7): what a
     // fold may take off the view is what the base build drew under that top, measured on the base build itself.
-    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => el.querySelector(`[data-testid="${t}"]`)?.getBoundingClientRect().height ?? 0); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
+    if (k === "view") { const hs = ["models-week-top", "models-board-top", "models-week-below", "models-board-below"].map((t) => { const x = el.querySelector(`[data-testid="${t}"]`); return x && !x.parentElement.closest('[data-testid="models-board-top"]') ? x.getBoundingClientRect().height : 0; }); boxes[k].topPart = c(hs.reduce((a, v) => a + v, 0)); boxes[k].folded = !!el.querySelector('[data-testid="models-working"]:not([open])');
       // The chart's notes, folded under "How to read this chart" in that top: the legend's height, its path lines, and the
       // notes it holds (in the page whether or not the fold is open).
       const lg = el.querySelector('[data-testid="batcave-chart-legend"]');
       boxes[k].legend = c(lg?.getBoundingClientRect().height ?? 0);
+      // The parts of that top, each by itself: the chart, what the side column holds, and the strip.
+      const span = (x) => (x?.children.length ? c(x.lastElementChild.getBoundingClientRect().bottom - x.firstElementChild.getBoundingClientRect().top) : 0);
+      boxes[k].chartH = c(el.querySelector('[data-testid="batcave-chart"]')?.getBoundingClientRect().height ?? 0);
+      boxes[k].sideH = span(el.querySelector('[data-week-col="side"], [data-board-col="side"]'));
+      boxes[k].stripH = span(el.querySelector('[data-testid="models-week-below"], [data-testid="models-board-below"]'));
       boxes[k].legendPaths = lg ? Array.from(lg.children).filter((x) => x.matches("div.flex")).length : 0;
       boxes[k].notesFolded = !!lg?.querySelector('[data-testid="batcave-chart-how"]:not([open])');
       boxes[k].notes = Array.from(lg?.querySelectorAll('p[data-testid$="-note"]:not([data-testid="batcave-chart-price-note"])') ?? []).map((x) => x.getAttribute("data-testid")).sort(); }
@@ -5955,14 +5975,17 @@ function w5Compare(h, bs, width = 1024) {
   const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
   // The model view grew (the taller chart, its title, the board) and lost the tape and a method note behind a tap.
   // Two folds new on head, each measured by itself: the repeats outside the view's top (it only shrinks, and the fold's own
-  // row is still drawn), and the chart's notes inside the top. The top may shrink by no more than its legend did, and only
-  // with every path line still on the face and every note the base drew still in the fold; anything else lost fails.
+  // row is still drawn), and the chart's notes inside the top. The strip also moved up into the
+  // room the notes left under the chart, so the top may shrink by at most what its legend lost and the strip's own room; and
+  // only with every path line still on the face, every note the base drew still in the fold, the chart as tall as before and
+  // the side cards and the strip each holding what they held (one line of live words allowed); anything else lost fails.
   const foldNew = !!h.view?.folded && !bs.view?.folded;
   if (dView !== 0 && foldNew) {
     const dTop = h.view.topPart - bs.view.topPart, dRest = dView - dTop, dLegend = h.view.legend - bs.view.legend;
     const notesKept = h.view.notesFolded && !bs.view.notesFolded && h.view.legendPaths > 0 && h.view.legendPaths === bs.view.legendPaths && bs.view.notes.every((n) => h.view.notes.includes(n));
+    const partsKept = bs.view.chartH > 0 && Math.abs(h.view.chartH - bs.view.chartH) < 0.5 && bs.view.sideH > 0 && h.view.sideH >= bs.view.sideH - 24 && bs.view.stripH > 0 && h.view.stripH >= bs.view.stripH - 24;
     if (dRest !== 0) parts.push([`model view, its repeats folded (the base drew ${f(bs.view.height - bs.view.topPart)} px of them)`, dRest, dRest < 0 && h.view.height - h.view.topPart >= 40]);
-    if (dTop !== 0) parts.push([`model view's chart notes folded (its legend ${f(dLegend)} px)`, dTop, notesKept && dTop < 0 && dTop >= dLegend - 0.5]);
+    if (dTop !== 0) parts.push([`model view's chart notes folded and its strip moved up beside the side cards (legend ${f(dLegend)} px; chart ${bs.view.chartH} to ${h.view.chartH}, side cards ${bs.view.sideH} to ${h.view.sideH}, strip ${bs.view.stripH} to ${h.view.stripH})`, dTop, notesKept && partsKept && dTop < 0 && dTop >= dLegend - (h.view.stripH + 40)]);
   }
   else if (dView !== 0) parts.push(["model view", dView, dView >= 0 && dView <= (W5_VIEW_MAX[width] ?? 1600)]);
   const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
@@ -6630,7 +6653,9 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
             if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push("the side column does not start level with the chart block");
             if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
           } else if (!(m.side.top >= m.main.bottom - 1)) place.push("the side cards are not under the chart block");
-          if (!(m.below.top >= m.top.bottom - 1 && m.rest.top >= m.below.bottom - 1)) place.push("the strip does not sit under the two columns");
+          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone after the side cards.
+          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.bottom - 1)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "under the side cards"}`);
+          if (!(m.rest.top >= Math.max(m.top.bottom, m.below.bottom) - 1)) place.push("the lower sections do not follow the strip");
           if (!(m.periods.top >= m.view.bottom)) place.push("the periods card is not beneath the model");
         }
         if (m.weekCards) place.push(`${m.weekCards} week card(s) drawn on the ${view} view`);

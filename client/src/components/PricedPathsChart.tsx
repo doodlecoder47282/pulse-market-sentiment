@@ -1,10 +1,10 @@
 // client/src/components/PricedPathsChart.tsx
 //
-// Today's five-minute candles to the left of now, and the Upper, Base and Lower priced paths to the right of it
+// Today's five-minute candles to the left of now, and the top, middle and bottom priced paths to the right of it
 // (shared/pricedPaths.ts). Drawn at the card's own width, so its words keep their size on a phone.
 import { useEffect, useRef, useState } from "react";
 import { fullDate } from "@shared/fullDate";
-import { pathPx, type PathMark } from "@shared/pricedPaths";
+import { MARK_NAME, pathPx, type PathMark } from "@shared/pricedPaths";
 
 export interface TapeCandle { t: number; o: number; h: number; l: number; c: number }
 export interface ChartLevel { name: string; price: number }
@@ -36,8 +36,10 @@ export default function PricedPathsChart({ name, spot, marks, candles, levels, e
   const x = (day: number) => now + ((w - R - now) * day) / last.day;
   const slot = bars.length ? (now - L - 6) / bars.length : 0;
   const path = (get: (m: PathMark) => number) => `M ${now} ${y(spot)} ${marks.map((m) => `L ${x(m.day)} ${y(get(m))}`).join(" ")}`;
-  const fan = (up: (m: PathMark) => number, dn: (m: PathMark) => number) => `${path(up)} ${marks.slice().reverse().map((m) => `L ${x(m.day)} ${y(dn(m))}`).join(" ")} Z`;
-  const ends = [{ t: "Upper", v: last.upper, c: "fill-emerald-300" }, { t: "Base", v: last.base, c: "fill-foreground" }, { t: "Lower", v: last.lower, c: "fill-rose-300" }].map((e) => ({ ...e, at: y(e.v) }));
+  // The middle 80%, as far out as both of its ends are placed: past the strikes read it is not drawn, never narrowed.
+  const cut = marks.findIndex((m) => m.low80 == null || m.high80 == null), wide = cut < 0 ? marks : marks.slice(0, cut);
+  const fan = (up: (m: PathMark) => number, dn: (m: PathMark) => number, ms: PathMark[] = marks) => `M ${now} ${y(spot)} ${ms.map((m) => `L ${x(m.day)} ${y(up(m))}`).join(" ")} ${ms.slice().reverse().map((m) => `L ${x(m.day)} ${y(dn(m))}`).join(" ")} Z`;
+  const ends = [{ t: MARK_NAME.upper, v: last.upper, c: "fill-emerald-300" }, { t: MARK_NAME.base, v: last.base, c: "fill-foreground" }, { t: MARK_NAME.lower, v: last.lower, c: "fill-rose-300" }].map((e) => ({ ...e, at: y(e.v) }));
   for (let k = 1; k < ends.length; k++) if (ends[k].at - ends[k - 1].at < 30) ends[k].at = ends[k - 1].at + 30;
   const over = ends[2].at - (H - B - 6);
   if (over > 0) for (const e of ends) e.at -= over;
@@ -45,8 +47,8 @@ export default function PricedPathsChart({ name, spot, marks, candles, levels, e
     <div ref={box} className="bc-chart w-full" style={{ height: H }}>
       {w > 0 && (
         <svg width={w} height={H} role="img" data-testid="stock-projection-chart" data-candles={bars.length}
-          aria-label={`${name}: Upper ${pathPx(last.upper, spot)}, Base ${pathPx(last.base, spot)} and Lower ${pathPx(last.lower, spot)} for ${fullDate(last.date)}, priced by options, from ${pathPx(spot, spot)} now`}>
-          <path d={fan((m) => m.high80 ?? m.upper, (m) => m.low80 ?? m.lower)} className="fill-sky-400/10" />
+          aria-label={`${name}: ${MARK_NAME.upper} ${pathPx(last.upper, spot)}, ${MARK_NAME.base} ${pathPx(last.base, spot)} and ${MARK_NAME.lower} ${pathPx(last.lower, spot)} for ${fullDate(last.date)}, priced by options, from ${pathPx(spot, spot)} now`}>
+          {wide.length > 0 && <path d={fan((m) => m.high80 as number, (m) => m.low80 as number, wide)} className="fill-sky-400/10" />}
           <path d={fan((m) => m.upper, (m) => m.lower)} className="fill-sky-400/15" />
           {lines.map((l, k) => <g key={`${l.name}-${k}`}><line x1={L} x2={w - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/40" strokeDasharray="5 5" /><text x={L} y={y(l.price) - 4} className="fill-amber-200/80 text-[11px]">{l.name} {pathPx(l.price, spot)}</text></g>)}
           {bars.map((c, k) => {
