@@ -3,6 +3,7 @@
 // says so. No Schwab request.
 import { etDate, etWallToEpochMs, isTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
 import { longResponse, newLongBook, observeLong, rangeKey, settleLong, type LongBook, type LongFlowResponse, type LongRow, type RangeBook } from "../shared/longFlow";
+import { PRICING_RATE } from "../shared/pricingInputs";
 import { bsPrice } from "./greeks";
 import { longRange } from "./longRange";
 import { timeToExpiry } from "./timeToExpiry";
@@ -73,7 +74,7 @@ function sampleRanges(today: string): RangeBook {
   for (const m of MADE) {
     const expiry = friday(addDays(today, m.dte)), T = timeToExpiry(expiry, { nowMs: readMs }).years, k = Math.round(m.spot / 5) * 5;
     if (!(T > 0)) continue;
-    const quotes = [0, 1, 2, 3, 4, 5].flatMap((n) => (["C", "P"] as const).map((side) => { const strike = k + n * 5, p = bsPrice(m.spot, strike, VOL[m.symbol] ?? 0.3, T, 0.04, 0, side); return { side, strike, expiry, bid: p * 0.99, ask: p * 1.01 }; }));
+    const quotes = [0, 1, 2, 3, 4, 5].flatMap((n) => (["C", "P"] as const).map((side) => { const strike = k + n * 5, p = bsPrice(m.spot, strike, VOL[m.symbol] ?? 0.3, T, PRICING_RATE, 0, side); return { side, strike, expiry, bid: p * 0.99, ask: p * 1.01 }; }));
     const t = longRange(expiry, quotes, m.spot, readMs, readMs);
     out.set(rangeKey(m.symbol, expiry), t.ok ? { range: t.range, why: null } : { range: null, why: t.why });
   }

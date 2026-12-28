@@ -617,7 +617,7 @@ export function leftText(v: LongView): string {
   return riseText(v.left, v.opened);
 }
 /** The card's one sentence, and the rows on its face. */
-export const LONG_FACE_NOTE = `Big orders ${LONG_MIN_DTE} days or more out, followed by the open interest posted each morning. It cannot say who traded. Priced range: about two closes in three.`;
+export const LONG_FACE_NOTE = `Big orders ${LONG_MIN_DTE}+ days out, by daily open interest; who traded is not known. Priced range: about 2 closes in 3.`;
 const rpx = (n: number) => (n >= 1000 ? n0(n) : n >= 100 ? n.toFixed(0) : n.toFixed(2));
 /** "priced range 118 to 231", or that it was not read; null for a finished position. */
 export function rangeText(v: Pick<LongView, "range" | "rangeWhy">): string | null {
