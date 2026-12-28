@@ -14,6 +14,7 @@
 // Schwab is the only source. Each part fails on its own and says why; nothing is filled in. Read-only toward the
 // market: no order, no message.
 
+import { heldBuild } from "./heldBuild";
 import { etDate, etClock, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs, REGULAR_OPEN_MIN } from "../shared/exchangeCalendar";
 import { editionFromEnv } from "../shared/edition";
 import { buildGamePlan, planWindow, type GamePlan, type GamePlanInputs, type PlanLevelIn } from "../shared/gamePlan";
@@ -165,16 +166,19 @@ export async function gatherInputs(view: PlanView, nowMs: number, deps: GamePlan
   return { view, nowMs, model, modelReason, priorClose, fractal, record, heat, maxPain, timing: view === "weekly" ? timing : null };
 }
 
-const planCache = new Map<PlanView, { at: number; plan: GamePlan }>();
 const PLAN_CACHE_MS = 60_000;
+// Twice the slowest normal build (25 to 55 seconds): only a build that hangs is given up.
+const PLAN_DEADLINE_MS = 120_000;
+/** The held builds, with the plan's own rules: a plan that says "not read" is never held, so the next request asks again. */
+export const heldPlans = (o: { clock?: () => number; deadlineMs?: number } = {}) =>
+  heldBuild<PlanView, GamePlan>({ holdMs: PLAN_CACHE_MS, deadlineMs: PLAN_DEADLINE_MS, keep: (p) => p.state !== "not_read", ...o });
+const planNow = heldPlans();
 
-/** The view's Game plan now (held a minute). */
+/** The view's Game plan now (held a minute from when its build finished, unless it was not read; one build at a time per view). */
 export async function getGamePlan(view: PlanView, nowMs: number = Date.now(), depsIn?: GamePlanDeps): Promise<GamePlan> {
-  const hit = planCache.get(view);
-  if (!depsIn && hit && nowMs - hit.at < PLAN_CACHE_MS) return { ...hit.plan, nowMs };
-  const plan = buildGamePlan(await gatherInputs(view, nowMs, depsIn ?? (await defaultDeps())));
-  if (!depsIn) planCache.set(view, { at: nowMs, plan });
-  return plan;
+  if (depsIn) return buildGamePlan(await gatherInputs(view, nowMs, depsIn));
+  const plan = await planNow(view, async () => buildGamePlan(await gatherInputs(view, nowMs, await defaultDeps())));
+  return { ...plan, nowMs };
 }
 
 /** The demo edition's fixed examples (shared/gamePlanFixture.ts), so the card can be seen in every state at any hour. */

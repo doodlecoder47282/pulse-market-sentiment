@@ -340,7 +340,7 @@ test("third review: session notes are true outside the session window, and the b
   // The "under 0.25" pivot note floors, so it cannot print "0.25 ... (under 0.25)".
   assert.match(p, /\(Math\.floor\(gammaFlipProxFrac \* 100\) \/ 100\)\.toFixed\(2\)\} expected moves from the main pivot \(under 0\.25\)/);
   const ui = readFileSync(new URL("../../client/src/components/RegimePredictPanel.tsx", import.meta.url), "utf8");
-  assert.match(ui, /read strength \{conf\}\/100/);
+  assert.match(ui, /Read strength \{conf\} of 100: the top score times the sample share/); // off the face, with its inputs (X8)
   assert.doesNotMatch(readFileSync(new URL("../../server/headline.ts", import.meta.url), "utf8"), /pin pressure/);
 });
 

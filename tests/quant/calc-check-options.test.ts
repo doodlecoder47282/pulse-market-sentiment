@@ -1,6 +1,7 @@
 // Independent calculation check, options side (docs/CALC_CHECK_2026-12-22.md, item R-X2).
 // Every expected figure here is worked out by code in this file, never by the function under test: the normal
 // distribution is integrated from its density, and each greek is a finite difference of this file's own price.
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as G from "../../server/greeks";
@@ -79,7 +80,7 @@ test("time to expiry: calendar minutes over 525,600; settled is zero; half day; 
 
 // A small S&P 500 chain priced by this file.
 interface Row { t: Side; K: number; oi: number; T: number; v: number }
-const S0 = 6900, R = 0.05, Q = 0.013;
+const S0 = 6900, R = PRICING_RATE, Q = SP500_YIELD;
 const EXP = [{ key: "2026-12-22:0", T: yearsTo(2026, 12, 22, 21) }, { key: "2026-12-31:9", T: yearsTo(2026, 12, 31, 21) }];
 const chainRows: Row[] = [];
 const chain: any = { symbol: "$SPX", underlying: { last: S0, symbol: "$SPX" }, callExpDateMap: {}, putExpDateMap: {} };

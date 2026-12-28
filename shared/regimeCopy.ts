@@ -56,6 +56,26 @@ export interface ConstituentNoteIn {
   catchupCandidate?: boolean;
 }
 
+/** The catch-up rule's four measured inputs with the points each adds (hand-set steps, never checked against outcomes). */
+export interface CatchupInput { name: string; value: string; points: number; max: number }
+export const CATCHUP_CANDIDATE_MIN = 55;
+export function catchupInputs(r: { rsi: number | null; pctFrom20DMA: number | null; pctFrom52WHigh: number | null; gapToLeader: number }): CatchupInput[] {
+  const step = (x: number | null, steps: ReadonlyArray<readonly [number, number]>): number => { if (x == null || !Number.isFinite(x)) return 0; for (const [at, p] of steps) if (x <= at) return p; return 0; };
+  const gap = Math.max(0, r.gapToLeader);
+  const pct = (x: number | null) => (x == null || !Number.isFinite(x) ? "not read" : `${signed(x)}`);
+  return [
+    { name: "RSI, 14 days", value: r.rsi == null || !Number.isFinite(r.rsi) ? "not read" : r.rsi.toFixed(0), points: step(r.rsi, [[30, 30], [35, 25], [40, 18], [45, 10]]), max: 30 },
+    { name: "against its 20-day average", value: pct(r.pctFrom20DMA), points: step(r.pctFrom20DMA, [[-5, 20], [-2, 15], [-0.5, 8]]), max: 20 },
+    { name: "against its 52-week high", value: pct(r.pctFrom52WHigh), points: step(r.pctFrom52WHigh, [[-20, 25], [-10, 20], [-5, 12], [-2, 5]]), max: 25 },
+    { name: "behind the group's leader", value: `${gap.toFixed(1)} points`, points: gap >= 15 ? 25 : gap >= 10 ? 20 : gap >= 6 ? 15 : gap >= 3 ? 8 : 0, max: 25 },
+  ];
+}
+export const catchupTotal = (inputs: readonly CatchupInput[]): number => Math.round(inputs.reduce((a, x) => a + x.points, 0));
+
+/** The total in words, for a fund over or under the line. */
+export const catchupTotalLine = (score: number): string =>
+  `Total ${score} of 100: ${score >= CATCHUP_CANDIDATE_MIN ? `a catch-up candidate, from ${CATCHUP_CANDIDATE_MIN}` : `under the ${CATCHUP_CANDIDATE_MIN} a catch-up candidate needs`}. The points are hand-set and not checked against what followed.`;
+
 /** The line under a fund's name. */
 export function constituentNote(r: ConstituentNoteIn, w: RegimeWindowKey): string {
   const win = regimeWindowShort(w);
@@ -67,6 +87,6 @@ export function constituentNote(r: ConstituentNoteIn, w: RegimeWindowKey): strin
   if (r.pctFrom20DMA != null && Number.isFinite(r.pctFrom20DMA)) bits.push(`${Math.abs(r.pctFrom20DMA).toFixed(1)}% ${r.pctFrom20DMA >= 0 ? "over" : "under"} its 20-day average`);
   if (r.pctFrom52WHigh != null && Number.isFinite(r.pctFrom52WHigh)) bits.push(Math.abs(r.pctFrom52WHigh) < 0.05 ? "at its 52-week high" : `${Math.abs(r.pctFrom52WHigh).toFixed(1)}% under its 52-week high`);
   bits.push(`${(r.gapToLeader ?? 0).toFixed(1)} points behind the leader over ${win}`);
-  const score = r.catchupScore ?? 0;
-  return `${r.catchupCandidate ? "Catch-up candidate" : "Laggard"}, score ${score} of 100. ${bits.join(" · ")}.`;
+  // The measured inputs, not the hand-set total (master list X8): the total and its points are behind the row's tap.
+  return `${r.catchupCandidate ? "Catch-up candidate" : "Laggard"}. ${bits.join(" · ")}.`;
 }

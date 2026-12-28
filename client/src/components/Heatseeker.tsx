@@ -11,6 +11,7 @@ import EdgeInfo, { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { AiContextButton, definitionLines, useAiCard } from "@/components/AiContext";
 import { cleanLines } from "@shared/aiContext";
+import { pricingInputsLine } from "@shared/pricingInputs";
 import { oiStampText, WEIGHTING_DIFFERS_TEXT } from "@shared/gammaBasis";
 /**
  * Heatseeker.tsx — 0DTE live Greeks heatseeker view.
@@ -664,6 +665,7 @@ function HeaderBody({ m }: { m: HeatMap }) {
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
     totals.zeroGammaCumulative != null && `cum-strike ${totals.zeroGammaCumulative.toFixed(0)}: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the gamma flip.`,
     data.flipInputs && `Flip and Net GEX inputs: ${data.flipInputs.label}. Net GEX covers every strike of this expiry${totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}. The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days, so theirs is a different level.`,
+    pricingInputsLine(data.symbol, Date.now(), data.spot),
     data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 &&
       `Dealer-positioning assumption (Schwab has no open/close or customer-type data): ${data.dealerSensitivity.conventions.map((c) => `${c.label}: net GEX ${c.gexAtSpot != null ? `${fmtM(c.gexAtSpot)}${c.gexSign == null ? " (no material γ)" : ""}` : "n/a"}, flip ${c.zeroGamma != null ? c.zeroGamma.toFixed(0) : "none in range"}`).join(" | ")}. ${data.dealerSensitivity.note}`,
   ]);

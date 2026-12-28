@@ -19,6 +19,7 @@
 // Sessions follow the real exchange calendar (server/exchangeCalendar.ts):
 // live-moving during regular hours, frozen at the close otherwise.
 
+import { dividendYieldFor, PRICING_RATE } from "../shared/pricingInputs";
 import {
   addDays,
   dayOfWeek,
@@ -607,7 +608,7 @@ export function demoPriceHistory(params: Record<string, string | number> | undef
 const OPTION_ROOT: Record<string, string> = { $SPX: "SPXW", $NDX: "NDXP", $RUT: "RUTW", $XSP: "XSP" };
 const DAILY_EXPIRY = new Set(["$SPX", "$XSP", "$NDX", "$RUT", "SPY", "QQQ", "IWM"]);
 const OI_SCALE: Record<string, number> = { $SPX: 4000, $XSP: 300, $NDX: 400, $RUT: 600, SPY: 9000, QQQ: 7000, IWM: 6000 };
-const RATE = 0.042;
+const RATE = PRICING_RATE; // the terminal's own input, so the sample prices and the panels agree
 
 function normCdf(x: number): number {
   // erfc approximation (Numerical Recipes erfcc), |error| < 1.2e-7
@@ -763,7 +764,7 @@ export function demoChain(params: Record<string, string | number> | undefined, t
   const S = level(sym, spec, idx, st.phase === "pre" ? null : m);
   const Sprev = st.phase === "pre" ? S : level(sym, spec, idx - 1, null);
   const Sopen = st.phase === "pre" ? S : level(sym, spec, idx, 0);
-  const q = spec.kind === "index" ? 0.012 : 0.005;
+  const q = dividendYieldFor(sym, S) || (spec.kind === "index" ? 0.012 : 0.005); // a made-up sample yield where none is read
   const spacing = strikeSpacingFor(sym, S);
   const nStrikes = clamp(Math.round(Number(params?.strikeCount ?? 40) || 40), 2, 300);
   const atmK = Math.round(S / spacing) * spacing;

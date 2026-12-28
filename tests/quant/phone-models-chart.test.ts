@@ -6,7 +6,9 @@ import { PHONE_PLOT_SHARE, chartGutterPx, groupLevelsAtSamePrice, wrapWords } fr
 import { chartPrice, daysBetweenIso, expiryGapNote, expiryGapShort, oddsPlainNote } from "../../shared/modelChartWords";
 import { buildHorizonDates } from "../../server/horizonDates";
 import { horizonTargetIso, pickExpiryKey } from "../../server/impliedScenario";
-import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { etDate, etWallToEpochMs, isTradingDay } from "../../shared/exchangeCalendar";
+import { MODEL_LEVEL_WORDS, modelLevelTag } from "../../shared/modelLevelWords";
+import { fractalLevels } from "../../shared/fractalLevels";
 
 test("on a phone the plot keeps at least 55% of the chart's width; wide screens keep the 204 px gutter", () => {
   const axisW = 42;
@@ -45,6 +47,53 @@ test("a name too long for the gutter wraps by words; one that fits stays on one 
   assert.deepEqual(wrapWords("CEILING", 20, m), ["CEILING"], "one long word keeps its line");
   assert.deepEqual(wrapWords("  ", 97, m), []);
   assert.deepEqual(wrapWords("TURNING POINT", 0, m), ["TURNING POINT"]);
+});
+
+// Width of each character in the chart's own font (DM Sans, weight 600), in ems, measured in Chromium.
+const EM: Record<string, number> = { A: 0.696, B: 0.628, C: 0.732, D: 0.701, E: 0.578, F: 0.55, G: 0.772, H: 0.704, I: 0.261, J: 0.529, K: 0.633, L: 0.549, M: 0.873, N: 0.718, O: 0.781, P: 0.604, Q: 0.781, R: 0.62, S: 0.597, T: 0.587, U: 0.676, V: 0.695, W: 1.003, X: 0.65, Y: 0.618, Z: 0.567, "0": 0.698, "1": 0.348, "2": 0.577, "-": 0.565, "/": 0.417, " ": 0.244 };
+const drawnPx = (s: string, slack = 1) => [...s].reduce((w, ch) => { assert.ok(ch in EM, `no width for "${ch}" in "${s}"`); return w + EM[ch] * 11; }, 0) * slack + s.length * 11 * 0.025;
+/** A name's lines as ModelPathChart breaks them (42 px price scale, 12 px gap, 4% spare), and the room to the chart's edge. */
+const gutterLines = (name: string, boxW: number) => {
+  const room = chartGutterPx(boxW, true, 42) - 12;
+  return { room, lines: wrapWords(name, Math.max(40, room - 2) - 4, (t) => drawnPx(t, 1.04)) };
+};
+const assertFits = (kind: string, boxW: number, at = "") => {
+  for (const name of [modelLevelTag(kind), `${modelLevelTag(kind)} /`]) {
+    const { room, lines } = gutterLines(name, boxW);
+    assert.equal(lines.join("").replace(/ /g, ""), name.replace(/ /g, ""), "no letter lost");
+    for (const l of lines) assert.ok(drawnPx(l) <= room, `"${l}" is ${drawnPx(l).toFixed(1)} px in ${room} px (${name}, chart ${boxW} px wide${at})`);
+  }
+};
+// The chart's own width on a 320, 360 and 390 px phone.
+const PHONE_CHARTS = [270, 310, 340];
+
+test("a hyphenated word too wide for the gutter breaks after its hyphen", () => {
+  assert.deepEqual(gutterLines("PRIOR-MONTH HIGH", 270).lines, ["PRIOR-", "MONTH", "HIGH"]);
+  assert.deepEqual(gutterLines("PRIOR-MONTH HIGH", 340).lines, ["PRIOR-MONTH", "HIGH"], "whole where it fits");
+  assert.deepEqual(gutterLines("UNUSUAL-VOLUME AREA", 340).lines, ["UNUSUAL-", "VOLUME AREA"]);
+  assert.deepEqual(wrapWords("-5 +3", 1, (t) => t.length), ["-5", "+3"], "a minus sign is not a hyphen");
+});
+
+test("every level name fits the gutter at 320, 360 and 390 px", () => {
+  const kinds = [...Object.keys(MODEL_LEVEL_WORDS), ...["day", "week", "month"].flatMap((p) => ["p", "r1", "s1", "r2", "s2"].map((k) => `pivot:${p}:${k}`)), ...["pdh", "pdl", "pwh", "pwl", "pmh", "pml", "h20", "l20"].map((k) => `recent:${k}`), "area:0"];
+  for (const w of PHONE_CHARTS) for (const k of kinds) assertFits(k, w);
+});
+
+test("every pivot and recent high or low the four views draw over a year of the sample fits the gutter", async () => {
+  const { demoPriceHistory } = await import("../../server/demoMarket");
+  const seen = new Set<string>();
+  let charts = 0;
+  for (let ms = Date.parse("2026-12-28T12:00:00Z"); ms <= Date.parse("2027-12-31T12:00:00Z"); ms += 86_400_000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    if (!isTradingDay(day)) continue;
+    const now = etWallToEpochMs(day, 13 * 60);
+    const daily = demoPriceHistory({ symbol: "$SPX", periodType: "year", period: 1, frequencyType: "daily", frequency: 1 }, now).candles.map((c: any) => ({ date: etDate(c.datetime), high: c.high, low: c.low, close: c.close }));
+    for (const view of ["daily", "weekly", "monthly", "quarterly"] as const) {
+      charts++;
+      for (const l of fractalLevels(view, { daily, nowMs: now }).levels) { seen.add(l.kind); for (const w of PHONE_CHARTS) assertFits(l.kind, w, `, ${day}, ${view}`); }
+    }
+  }
+  assert.ok(charts > 1000 && seen.has("recent:pmh"), `${charts} charts, ${seen.size} kinds of level`);
 });
 
 test("the chart merges same-price levels, wraps names on a phone and sizes the gutter from the shared rule", () => {

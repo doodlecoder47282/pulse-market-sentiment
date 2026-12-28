@@ -9,6 +9,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import MarketStateLabel, { useMarketState } from "@/components/MarketStateLabel";
 import { useAiCard } from "@/components/AiContext";
 import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent } from "@/components/ui/card";
@@ -124,9 +125,10 @@ const REGIME_META: Record<
   },
 };
 
+const scoreOf = (c: RegimeCandidate): number => Math.round(c.score ?? c.probability * 100);
+
 function CandidateRow({ c, max }: { c: RegimeCandidate; max: number }) {
   const meta = REGIME_META[c.regime];
-  const pct = Math.round(c.score ?? c.probability * 100);
   const w = max > 0 ? (c.probability / max) * 100 : 0;
   const Icon = meta.icon;
   return (
@@ -135,7 +137,6 @@ function CandidateRow({ c, max }: { c: RegimeCandidate; max: number }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className={`text-sm font-semibold ${meta.tone}`}>{meta.plain}</span>
-          <span className="font-mono text-sm font-semibold tabular-nums text-foreground" title="Heuristic score out of 100 (hand-set weights), not a calibrated probability">{pct}<span className="text-[11px] font-normal text-muted-foreground">/100</span></span>
         </div>
         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted/30">
           <div
@@ -153,6 +154,7 @@ function CandidateRow({ c, max }: { c: RegimeCandidate; max: number }) {
 
 export default function RegimePredictPanel() {
   const [showWhy, setShowWhy] = useState(false);
+  const { face: market } = useMarketState();
 
   const { data, isLoading, isError, error } = useQuery<RegimePredictPayload>({
     queryKey: ["/api/regime/predict", "^GSPC", 20],
@@ -165,13 +167,13 @@ export default function RegimePredictPanel() {
   });
 
   // Copy for AI: the regime named as the card names it, its headline and what drives it, as shown.
-  useAiCard(useMemo(() => deskAiCard("desk-regime-ahead", isLoading ? "loading" : isError || !data ? "unavailable" : "ok", data ? `Regime now: ${(REGIME_META[data.currentRegime] ?? REGIME_META.GAMMA_UNKNOWN).plain}. ${data.headline}` : null, {
+  useAiCard(useMemo(() => deskAiCard("desk-regime-ahead", isLoading ? "loading" : isError || !data ? "unavailable" : "ok", data ? `Market state: ${market.label}. Dealer hedging, a separate measure: ${(REGIME_META[data.currentRegime] ?? REGIME_META.GAMMA_UNKNOWN).play}` : null, {
     states: [data && data.status !== "ready" ? data.status : null, "S&P 500 index, a current read, not a forecast"],
-    details: data ? [...data.candidates.slice(0, 3).map((c) => `${(REGIME_META[c.regime] ?? REGIME_META.GAMMA_UNKNOWN).plain}: score ${Math.round(c.score ?? c.probability * 100)} of 100, a hand-set weight, not a measured rate${c.isCurrent ? " (the current read)" : ""}`), ...data.driverNotes] : [],
+    details: data ? [data.headline, ...data.candidates.slice(0, 3).map((c) => `${(REGIME_META[c.regime] ?? REGIME_META.GAMMA_UNKNOWN).plain}: score ${Math.round(c.score ?? c.probability * 100)} of 100, a hand-set weight, not a measured rate${c.isCurrent ? " (the current read)" : ""}`), ...data.driverNotes] : [],
   }),
     // Built once per reply, not on every draw.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, isLoading, isError]));
+    [data, isLoading, isError, market.label]));
   if (isLoading) {
     return (
       <Card className="border-border" data-testid="card-regime-predict-loading">
@@ -211,8 +213,10 @@ export default function RegimePredictPanel() {
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-2">
             <Minus className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-semibold text-foreground">Regime now — {(REGIME_META[data.currentRegime] ?? REGIME_META.GAMMA_UNKNOWN).plain}</span>
+            <span className="text-sm font-semibold text-foreground">Regime now</span>
           </div>
+          <p className="mb-1 text-sm"><MarketStateLabel place="desk" /></p>
+          <p className="text-sm text-muted-foreground">Dealer hedging score: {(REGIME_META[data.currentRegime] ?? REGIME_META.GAMMA_UNKNOWN).plain.toLowerCase()}.</p>
           <p className="text-sm text-muted-foreground leading-relaxed">{data.headline}</p>
         </CardContent>
       </Card>
@@ -231,7 +235,8 @@ export default function RegimePredictPanel() {
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-2">
             <Activity className="h-4 w-4 text-amber-400" />
-            <span className="text-sm font-semibold text-amber-200">Regime now — warming up</span>
+            {/* One line, as tall as before: the market state itself is in the strip above the tab, and in Copy for AI. */}
+            <span className="text-sm font-semibold text-amber-200">Dealer hedging score: warming up</span>
           </div>
           <p className="text-sm text-amber-100/90 leading-relaxed">
             {data.headline}
@@ -260,37 +265,15 @@ export default function RegimePredictPanel() {
             <span className="text-sm font-semibold text-foreground">Regime now</span>
             <span className="text-xs text-muted-foreground">· current read, not a forecast</span>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium font-mono ${
-              conf >= 70
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                : conf >= 40
-                ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                : "border-slate-600 bg-slate-700/40 text-slate-300"
-            }`}
-            data-testid="badge-regime-confidence"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            read strength {conf}/100
-          </span>
         </div>
 
-        {/* The read and the scores: one under the other, and from 1920 px side by side (the read at the left, how the
-            drivers score each regime at the right), so neither runs across the whole card. */}
-        <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-8" data-testid="regime-now-read-row">
-        <div>
-        {/* Plain-English headline */}
-        <div
-          className="mb-3 rounded-md border border-slate-600 bg-slate-800/30 p-3"
-        >
-          <p
-            className="text-base leading-relaxed text-foreground"
-            data-testid="text-regime-headline"
-          >
-            {data.headline}
+        {/* The one market-state label (the strip's own), then what the nearest expiry's hedging does in the model. */}
+        <div className="mb-3 rounded-md border border-slate-600 bg-slate-800/30 p-3">
+          <p className="text-base leading-relaxed text-foreground" data-testid="text-regime-headline">
+            <MarketStateLabel place="desk" />
           </p>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {topMeta.play}
+          <p className="mt-1.5 text-sm text-muted-foreground 3xl:!max-w-[66ch]">
+            Dealer hedging, a separate measure: {topMeta.play}
           </p>
         </div>
 
@@ -298,18 +281,6 @@ export default function RegimePredictPanel() {
         <p className="mb-3 text-xs leading-relaxed text-muted-foreground" data-testid="text-regime-no-projection">
           No flip-distance projection is made; this is the current regime carried forward. The scores are hand-set heuristic weights, not probabilities.
         </p>
-        </div>
-
-        <div>
-        {/* How the drivers score each regime for the current read (not alternatives that may come next) */}
-        <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">How the drivers score each regime for the current read</div>
-        <div className="space-y-1 mb-3">
-          {top3.map((c) => (
-            <CandidateRow key={c.regime} c={c} max={max} />
-          ))}
-        </div>
-        </div>
-        </div>
 
         {/* Expandable "Why" */}
         <button
@@ -318,12 +289,23 @@ export default function RegimePredictPanel() {
           className="flex w-full items-center justify-between rounded-md border border-border bg-muted/20 px-3 py-2.5 min-h-[44px] text-sm font-medium text-foreground hover:bg-muted/30 active:bg-muted/40 transition-colors"
           data-testid="button-regime-why-toggle"
         >
-          <span>Why · {data.driverNotes.length} signals</span>
+          <span>Why · hand-set scores and {data.driverNotes.length} inputs</span>
           {showWhy ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {showWhy && (
           <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/10 p-3" data-testid="region-regime-why">
+            {/* The hand-set scores and what drives them: one under the other, and side by side from 1920 px. */}
+            <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-8" data-testid="regime-now-read-row">
+            <div>
+            <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">How the drivers score each regime for the current read</div>
+            <div className="space-y-1 mb-3">
+              {top3.map((c) => (
+                <CandidateRow key={c.regime} c={c} max={max} />
+              ))}
+            </div>
+            </div>
+            <div>
             {data.driverNotes.length === 0 ? (
               <p className="text-sm text-muted-foreground">no driver notes for this read.</p>
             ) : (
@@ -336,6 +318,13 @@ export default function RegimePredictPanel() {
                 ))}
               </ul>
             )}
+            </div>
+            </div>
+
+            {/* The hand-set numbers, with what they are built from (master list X8): off the face, one tap away. */}
+            <p className="text-xs leading-relaxed text-muted-foreground" data-testid="regime-scores">
+              Scores for all {data.candidates.length} regimes, hand-set weights that share out 100 before rounding: {data.candidates.map((c) => `${(REGIME_META[c.regime] ?? REGIME_META.GAMMA_UNKNOWN).plain} ${scoreOf(c)}`).join(", ")}. Read strength {conf} of 100: the top score times the sample share ({data.drivers.historySamples} of 8 reads). Neither is a probability and neither is graded.
+            </p>
 
             {/* Raw driver chips, mobile-friendly grid */}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">

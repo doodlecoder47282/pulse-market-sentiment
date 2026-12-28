@@ -10,6 +10,7 @@
 // fields become null; a contract without open interest is skipped where OI is
 // the weight, but a reported 0 stays 0.
 
+import { PRICING_RATE } from "../shared/pricingInputs";
 import type { ExposureRow } from "./exposureProfile";
 import { settlementStyleOf, timeToExpiry, type SettlementStyle } from "./timeToExpiry";
 import { ivForClock } from "./chainClock";
@@ -131,7 +132,7 @@ export function exposureRowsFromSchwabChain(
   chain: SchwabChainLike,
   opts: { maxDte?: number; spot: number; r?: number; q?: number; nowMs?: number },
 ): { rows: ExposureRow[]; solvedIvCount: number; droppedNoIv: number } {
-  const r = opts.r ?? 0.05, q = opts.q ?? 0;
+  const r = opts.r ?? PRICING_RATE, q = opts.q ?? 0;
   const nowMs = opts.nowMs ?? Date.now();
   const rows: ExposureRow[] = [];
   let solvedIvCount = 0, droppedNoIv = 0;

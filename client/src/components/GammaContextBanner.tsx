@@ -11,6 +11,7 @@ import { etTimeLabel } from "@shared/etTime";
 import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { pricingInputsLine } from "@shared/pricingInputs";
 import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, maxPainCounts, maxPainShort, type MaxPainScope, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
@@ -224,6 +225,7 @@ export default function GammaContextBanner({
             </li>
           ))}
           <li>{CHART_LEVELS_CONVENTION}</li>
+          <li data-testid="gamma-banner-inputs">{pricingInputsLine(symbol, Date.now(), spot)}</li>
         </ul>
       </details>
     </div>

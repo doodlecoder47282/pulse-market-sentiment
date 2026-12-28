@@ -100,9 +100,11 @@ function SectionOpenNote({ id, title, order }: { id: string; title: string; orde
 // Regime (straight alpha): cards that can be off the screen (a widget hidden in Customize, a read not back yet) and the
 // closed sections, whose panels are not mounted: the copied text says so instead of leaving them out silently.
 const REGIME_AI_EXPECTED = [
+  { id: "regime-washout", title: "Market state and washout check", why: "not drawn on this screen (not loaded yet, or the panel is hidden in Customize)" },
   { id: "regime-read", title: "This week's read", why: "not drawn on this screen (the rotation read has not loaded, or the panel is hidden in Customize)" },
   { id: "regime-canary", title: "Canary (cross-asset)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-thermal", title: "Thermal dealer exposure map", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "regime-map-words", title: "What the hedging map's codes mean", why: "not drawn on this screen (not loaded yet, or the map is hidden in Customize)" },
   { id: "order-flow", title: "Signed tick volume (order flow)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
   { id: "regime-sections", title: "Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes", why: "closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)" },
 ];

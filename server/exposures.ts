@@ -10,6 +10,7 @@
 // Supported symbols mirror the Flow panel: SPY, QQQ, IWM + Mag 7 tickers, and
 // cash indexes (SPX -> $SPX, NDX, RUT).
 
+import { dividendYieldFor, PRICING_RATE } from "../shared/pricingInputs";
 import { buildExposureProfile, type ExposureProfile } from "./exposureProfile";
 import { exposureRowsFromSchwabChain, chainSpot } from "./schwabChainRows";
 import { CASH_INDEX_TO_SCHWAB } from "./schwabSymbols";
@@ -51,10 +52,9 @@ export async function buildExposuresSnapshot(symbol: string): Promise<ExposuresR
   const spot = chainSpot(chain);
   if (!spot) throw new Error(`No spot price for ${sym} in the Schwab chain`);
 
-  // Different dividend assumption per symbol. SPY ~1.3%, QQQ ~0.6%, IWM ~1.2%,
-  // single names default to 0 (no clean divs signal). Rate: 5% flat.
-  const q = DIV_YIELD[sym] ?? 0;
-  const r = 0.05;
+  // Dated rate and dividend yield (shared/pricingInputs.ts); a ticker with no yield read uses 0, and the panel says so.
+  const q = dividendYieldFor(sym, spot);
+  const r = PRICING_RATE;
 
   const { rows, solvedIvCount, droppedNoIv } = exposureRowsFromSchwabChain(chain, { maxDte: 45, spot, r, q });
   if (!rows.length) throw new Error(`No valid option rows for ${sym}`);
@@ -88,19 +88,3 @@ export async function buildExposuresSnapshot(symbol: string): Promise<ExposuresR
     },
   };
 }
-
-const DIV_YIELD: Record<string, number> = {
-  SPX: 0.013,
-  NDX: 0.006,
-  RUT: 0.012,
-  SPY: 0.013,
-  QQQ: 0.006,
-  IWM: 0.012,
-  AAPL: 0.005,
-  MSFT: 0.007,
-  NVDA: 0.0003,
-  GOOGL: 0,
-  META: 0.004,
-  AMZN: 0,
-  TSLA: 0,
-};
