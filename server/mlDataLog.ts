@@ -10,7 +10,11 @@
 //    (mlGreekFeatures, dealer levels from the Schwab $SPX chain), logged every
 //    LOG_EVERY_MS during RTH, with schema_version, the features that were
 //    missing (stored as JSON null) and why. The trainer uses only rows of the
-//    current schema (v1 rows measured CBOE SPY-point levels against SPX spot).
+//    current schema (v1 rows measured CBOE SPY-point levels against SPX spot;
+//    v2 rows held part of their own outcome). The quotes and the chain are
+//    read first, then the minute they were read in is left to finish: the
+//    prices, the starting price of the label and ts are all that minute's end,
+//    so nothing in a row was read after its outcome began.
 // 3. ml_forecast_log: the band the panel actually draws (mlServing: promoted
 //    model, else the baseline cone, plus any gated morning blend) per horizon
 //    at the same moments, under model/version keys naming every component,
@@ -32,7 +36,8 @@ import { isTradingDay as calIsTradingDay, sessionCloseMinutes as calCloseMin } f
 import { getPriceHistory } from "./schwab";
 import { getActiveStreamStore, type StreamBar } from "./streamStore";
 import { estimateRealizedVol } from "./realizedVol";
-import { buildMlFeatures, getLastMlFeatureProvenance, ML_FEATURE_SCHEMA_VERSION, type MlFeatureInputs } from "./mlGreekFeatures";
+import { buildMlFeaturesFromInputs, type MlFeatureInputs } from "./mlGreekFeatures";
+import { minuteEndAfter } from "./mlFeatureMath";
 import { buildServedProjection } from "./mlServing";
 import { liveCoverageDemotion, promotedComponentsOf } from "./mlServedBand";
 import { mlDemote } from "./mlBridge";
@@ -208,14 +213,22 @@ function loadBars(from: number, to: number): MinuteBar[] {
 
 // ─── 2/3. Feature + forecast logging ─────────────────────────────────────────
 
-export async function logMlSnapshot(resolveInputs: () => Promise<MlFeatureInputs>, now = Date.now()): Promise<{ features: boolean; forecasts: number }> {
+/** After a minute ends, how long until its bar is asked for. */
+const BAR_READY_MS = 5_000;
+
+export async function logMlSnapshot(resolveInputs: () => Promise<MlFeatureInputs>, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); })): Promise<{ features: boolean; forecasts: number }> {
   if (editionFromEnv() === "demo") return { features: false, forecasts: 0 };
-  const features = await buildMlFeatures(resolveInputs);
-  const prov = getLastMlFeatureProvenance();
+  const inputs = await resolveInputs();
+  const start = minuteEndAfter(Date.now());
+  await wait(start + BAR_READY_MS - Date.now());
+  const { features, spot, provenance: prov } = await buildMlFeaturesFromInputs(inputs, { byMs: start, forRecord: true });
+  // No minute has finished in the last three: there is no starting price, so there is nothing to log.
+  const now = prov.minuteEndMs;
+  if (now == null) return { features: false, forecasts: 0 };
   // JSON.stringify writes NaN (missing) as null; the trainer reads null as NaN.
   sqlite.prepare(`INSERT OR IGNORE INTO ml_feature_log (ts, spot, features_json, missing_json, live_chain, schema_version, reasons_json) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(now, features.spx_spot > 0 ? features.spx_spot : null, JSON.stringify(features), JSON.stringify(prov?.missing ?? []),
-      prov?.liveChainAudit ? 1 : 0, prov?.schemaVersion ?? ML_FEATURE_SCHEMA_VERSION, JSON.stringify(prov?.reasons ?? {}));
+    .run(now, spot, JSON.stringify(features), JSON.stringify(prov.missing),
+      prov.liveChainAudit ? 1 : 0, prov.schemaVersion, JSON.stringify(prov.reasons));
   // The band the panel draws (same function as /api/ml/projection-spy).
   const { served } = await buildServedProjection(features);
   if (!served.bands) return { features: true, forecasts: 0 };
@@ -418,7 +431,7 @@ export function startMlDataLogger(resolveInputs: () => Promise<MlFeatureInputs>)
       if (weekday && mod >= 9 * 60 + 35 && mod <= closeMin - 5 && now - _lastLog >= LOG_EVERY_MS - 5_000) {
         _lastLog = now;
         try { logTickRealizedVol(now); } catch (e: any) { console.warn(`[ml:datalog] tick RV log failed: ${e?.message ?? e}`); }
-        await logMlSnapshot(resolveInputs, now);
+        await logMlSnapshot(resolveInputs);
       }
       const closeMs = etWallToUtcMs(day, Math.floor((closeMin + 5) / 60), (closeMin + 5) % 60);
       const barsDue = weekday && now >= closeMs && _lastBarsPersist < closeMs;

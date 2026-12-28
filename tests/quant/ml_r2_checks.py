@@ -4,7 +4,7 @@ R2-F known-answer checks for the ML sidecar (no lightgbm, no fastapi needed):
   - Diebold-Mariano: closed form on a small series, and seeded Monte Carlo size/power;
   - promotion gate end to end on seeded data (a NaN-native sklearn quantile learner
     stands in for LightGBM): noise features -> NOT_PROMOTED; a real scale signal -> promoted;
-  - only schema-v2 feature rows are trained on; a log without the column trains nothing;
+  - only schema-v3 feature rows are trained on; a log without the column trains nothing;
   - the predictor serves only promoted real-data versions and passes missing as NaN.
 Invoked by tests/quant/ml-r2.test.ts; also runnable alone: python3 -I tests/quant/ml_r2_checks.py
 Fixtures are TEST INPUTS with known answers, not training data.
@@ -181,7 +181,7 @@ class DieboldMariano(unittest.TestCase):
         self.assertGreater(rej1, 0.80, rej1)
 
 
-def _make_db(path, n_days, rows_per_day, sig_of_day, feature_of_day, schema_version=2, with_column=True, rv_const=0.0007, noise=True, seed=11):
+def _make_db(path, n_days, rows_per_day, sig_of_day, feature_of_day, schema_version=tq.FEATURE_SCHEMA_VERSION, with_column=True, rv_const=0.0007, noise=True, seed=11):
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE spx_minute_bars (t INTEGER PRIMARY KEY, open REAL, high REAL, low REAL, close REAL, volume REAL, source TEXT)")
     cols = "ts INTEGER PRIMARY KEY, spot REAL, features_json TEXT, missing_json TEXT, live_chain INTEGER"
@@ -256,7 +256,7 @@ class PromotionGate(unittest.TestCase):
         self.assertTrue(r["promoted"], json.dumps({h: v for h, v in r["promotion"]["per_horizon"].items() if not v["pass"]}, default=str)[:3000])
         for h, v in r["promotion"]["per_horizon"].items():
             self.assertGreaterEqual(v["rel_improvement"], fe.MARGIN)
-            self.assertLess(v["dm"]["p_less"], fe.DM_ALPHA)
+            self.assertLess(v["dm"]["p_less"], fe.DM_ALPHA / 2)
         reg = self._registry(out)
         meta = reg.promoted_meta("quantile_overlay")
         self.assertEqual(meta["version"], r["version"])
@@ -296,6 +296,10 @@ class PromotionGate(unittest.TestCase):
         r_same = tq.train_quantile_overlay(db1, make_regressor=_hgb, models_dir=out)
         self.assertFalse(r_same["promoted"])
         self.assertIn("kept_incumbent", r_same["promotion"])
+        # It was also between looks: judged once at 61 sessions, and not again before 120.
+        meta_same = json.loads((out / f"quantile_overlay_v{r_same['version']}_meta.json").read_text())
+        self.assertEqual(meta_same["look"], {"judged": False, "p_needed": fe.DM_ALPHA / 4})
+        self.assertIn("between_looks", r_same["promotion"])
         self.assertEqual(self._registry(out).promoted_meta("quantile_overlay")["version"], r1["version"])
         inv = lambda d: sig(d) if d < 61 else sig(d + 1)
         db2 = self.tmp / "b.db"
@@ -356,9 +360,9 @@ class PredictorServing(unittest.TestCase):
                             (5, {"training_data": "real", "promoted": True, "status": "TRAINED"}),
                             (6, {"training_data": "real", "promoted": False, "status": "NOT_PROMOTED"}),
                             (7, {"training_data": "synthetic_gbm", "promoted": True}),
-                            # promoted on real data but trained on feature schema 1: never fed a schema-2 dict
+                            # promoted on real data but trained on feature schema 1: never fed a current dict
                             (8, {"training_data": "real", "promoted": True, "status": "TRAINED", "feature_schema_version": 1})]:
-                (tmp / f"quantile_overlay_v{v}_meta.json").write_text(json.dumps({"feature_schema_version": 2, **meta, "version": v, "feature_names": ["a"]}))
+                (tmp / f"quantile_overlay_v{v}_meta.json").write_text(json.dumps({"feature_schema_version": tq.FEATURE_SCHEMA_VERSION, **meta, "version": v, "feature_names": ["a"]}))
                 joblib.dump({}, tmp / f"quantile_overlay_v{v}.lgb")
             pr.MODELS_DIR = tmp
             reg = pr.ModelRegistry()

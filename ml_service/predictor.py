@@ -34,7 +34,7 @@ from typing import Any, Dict, List, Optional
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 # Feature schema the live server sends (server/mlFeatureMath.ts ML_FEATURE_SCHEMA_VERSION);
 # kept equal to train_quantile_impl.FEATURE_SCHEMA_VERSION (tested).
-CURRENT_FEATURE_SCHEMA = 2
+CURRENT_FEATURE_SCHEMA = 3
 
 
 class _CachedModel:
