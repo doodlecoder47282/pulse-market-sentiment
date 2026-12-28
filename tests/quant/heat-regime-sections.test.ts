@@ -48,7 +48,7 @@ test("Regime: the read and the four axes are the main view; the rest is closed, 
   const first = body.indexOf("<QuickDetails ");
   assert.ok(body.indexOf('data-testid="card-masthead"') < body.indexOf("The four axes") && body.indexOf("The four axes") < first);
   assert.deepEqual([...body.matchAll(/<QuickDetails id="([a-z-]+)" startClosed /g)].map((m) => m[1]), ["regime-themes", "regime-web", "regime-seasonality-research"]);
-  for (const panel of ['title="Fresh this week"', 'title="Durable trends"', "<CatchupStrip ", "<SectorWeb />", "<UnderperformerWatcher />", "<SeasonalityResearch />"]) {
+  for (const panel of ['title="Fresh this week"', 'title="Lasting trends"', "<CatchupStrip ", "<SectorWeb />", "<UnderperformerWatcher />", "<SeasonalityResearch />"]) {
     assert.ok(body.indexOf(panel) > first, `${panel} is inside a section`);
   }
   // The tab's "Copy for AI" sits at the left of the stack's toolbar (straight alpha): the default order is unchanged.

@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Network, Grid3x3, AlertTriangle, Waves, Maximize2, MousePointerClick } from "lucide-react";
 import * as d3 from "d3-force";
+import { pctOrNotRead } from "@shared/rotation";
 import type { SectorWebResponse, SectorNode, LeaderNode, SectorEdge, SectorGridRow } from "@shared/schema";
 import { useTickers } from "./TickerContext";
 import ConstellationPulse from "./ConstellationPulse";
@@ -141,7 +142,10 @@ const LEADER_DESC: Record<string, string> = {
 // ----- Color math -----
 // RS heat: yellow → green for outperformers, yellow → red for underperformers.
 // Used at 1W / 1M horizons where relative strength vs SPY is the meaningful signal.
-function heatColor(rs: number, opacity = 1): string {
+/** No figure is a neutral grey, never the colour of 0%. */
+const NOT_READ_COLOR = (opacity: number) => `hsla(220, 9%, 46%, ${opacity})`;
+function heatColor(rs: number | null, opacity = 1): string {
+  if (rs == null) return NOT_READ_COLOR(opacity);
   const clamp = Math.max(-4, Math.min(4, rs));
   if (clamp >= 0) {
     const t = clamp / 4;
@@ -160,7 +164,8 @@ function heatColor(rs: number, opacity = 1): string {
 
 // Pure day-change color: red if down today, green if up today, intensity scaled by magnitude.
 // Used at the 1D window so a glance at the board immediately tells you red/green tape.
-function dayChangeColor(r1d: number, opacity = 1): string {
+function dayChangeColor(r1d: number | null, opacity = 1): string {
+  if (r1d == null) return NOT_READ_COLOR(opacity);
   const clamp = Math.max(-5, Math.min(5, r1d));
   if (clamp >= 0) {
     // Green: 142° (mint) at 0 → 142° (deep emerald) at +5%
@@ -212,7 +217,7 @@ export default function SectorWeb() {
         <div>
           <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Reactive Sector Web</div>
           <div className="mt-1 text-sm text-muted-foreground">
-            11 GICS sectors · {data.leaders.length} leaders · {data.edges.length} correlation links
+            {data.sectors.length} sectors · {data.leaders.length} leaders · {data.edges.length} links of 0.30 or more · price returns, no dividends
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -272,8 +277,8 @@ export default function SectorWeb() {
 
 // ----- Breadth pill -----
 
-function BreadthPill({ breadth }: { breadth: { w1: number; m1: number; total: number } }) {
-  const pct1w = Math.round((breadth.w1 / breadth.total) * 100);
+function BreadthPill({ breadth }: { breadth: SectorWebResponse["breadth"] }) {
+  const pct1w = breadth.total ? Math.round((breadth.w1 / breadth.total) * 100) : 50;
   const tone = pct1w >= 70 ? "bull" : pct1w <= 30 ? "bear" : "neutral";
   const cls = tone === "bull"
     ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
@@ -283,9 +288,9 @@ function BreadthPill({ breadth }: { breadth: { w1: number; m1: number; total: nu
   return (
     <div className={`flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ${cls}`}>
       <Waves className="h-3 w-3" />
-      <span className="font-mono">{breadth.w1}/{breadth.total} sectors &gt; SPY · 1W</span>
+      <span className="font-mono">{breadth.w1}/{breadth.total} sectors &gt; SPY · 1W{breadth.total < breadth.of ? ` (${breadth.of - breadth.total} not read)` : ""}</span>
       <span className="opacity-60">·</span>
-      <span className="font-mono opacity-80">1M: {breadth.m1}/{breadth.total}</span>
+      <span className="font-mono opacity-80">1M: {breadth.m1}/{breadth.totalM1}</span>
     </div>
   );
 }
@@ -299,8 +304,8 @@ interface SimNode extends d3.SimulationNodeDatum {
   name: string;
   sectorId?: string;
   hue: number;
-  rs: number;
-  r: number;
+  rs: number | null;
+  r: number | null;
   size: number;
   heat: string;
 }
@@ -357,9 +362,9 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
     const useDayColor = winKey === "r1d";
 
     const sectorSim: SimNode[] = data.sectors.map((s: SectorNode) => {
-      const rs = (s as any)[winRsKey] as number;
+      const rs = s[winRsKey];
       const r = s[winKey];
-      const size = 14 + Math.min(14, Math.abs(rs) * 3.5);
+      const size = 14 + Math.min(14, Math.abs(rs ?? 0) * 3.5);
       return {
         id: s.id,
         kind: "sector",
@@ -374,9 +379,9 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
     });
 
     const leaderSim: SimNode[] = data.leaders.map((l: LeaderNode) => {
-      const rs = (l as any)[winRsKey] as number;
+      const rs = l[winRsKey];
       const r = l[winKey];
-      const size = 5 + Math.min(9, Math.abs(rs) * 1.6);
+      const size = 5 + Math.min(9, Math.abs(rs ?? 0) * 1.6);
       return {
         id: l.id,
         kind: "leader",
@@ -746,11 +751,11 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
           <g>
             {nodes.map((n) => {
               if (n.x == null || n.y == null) return null;
-              const hot = Math.abs(n.rs) > 1.5;
+              const hot = Math.abs(n.rs ?? 0) > 1.5;
               const dimmed = isDim(n);
               const isFocus = focusedId === n.id;
               const pulseR = hot ? n.size * (1.8 + pulse * 0.8) : 0;
-              const haloId = n.rs >= 0 ? "haloGreen" : "haloRed";
+              const haloId = (n.rs ?? 0) >= 0 ? "haloGreen" : "haloRed";
               return (
                 <g
                   key={n.id}
@@ -783,7 +788,7 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
                     strokeWidth={n.kind === "leader" ? 0.75 : 1.5}
                     style={{
                       filter: n.kind === "sector"
-                        ? `drop-shadow(0 0 ${4 + Math.abs(n.rs) * 2}px ${n.heat})`
+                        ? `drop-shadow(0 0 ${4 + Math.abs(n.rs ?? 0) * 2}px ${n.heat})`
                         : undefined,
                       transition: "fill 380ms ease, filter 380ms ease",
                     }}
@@ -932,8 +937,8 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
               <PerfCell label="vs SPY" value={hover.rs} />
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Hot?</div>
-                <div className={`font-mono text-[12px] font-semibold ${Math.abs(hover.rs) > 1.5 ? "text-cyan-300" : "text-muted-foreground"}`}>
-                  {Math.abs(hover.rs) > 1.5 ? "● rotation" : "—"}
+                <div className={`font-mono text-[12px] font-semibold ${Math.abs(hover.rs ?? 0) > 1.5 ? "text-cyan-300" : "text-muted-foreground"}`}>
+                  {Math.abs(hover.rs ?? 0) > 1.5 ? "● over 1.5%" : "—"}
                 </div>
               </div>
             </div>
@@ -950,13 +955,13 @@ function ForceGraph({ data, winKey }: { data: SectorWebResponse; winKey: WindowK
   );
 }
 
-function PerfCell({ label, value }: { label: string; value: number }) {
-  const pos = value >= 0;
+function PerfCell({ label, value }: { label: string; value: number | null }) {
+  const pos = (value ?? 0) >= 0;
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`font-mono text-[12px] font-semibold ${pos ? "text-emerald-400" : "text-red-400"}`}>
-        {pos ? "+" : ""}{value.toFixed(2)}%
+      <div className={`font-mono text-[12px] font-semibold ${value == null ? "text-muted-foreground" : pos ? "text-emerald-400" : "text-red-400"}`}>
+        {pctOrNotRead(value)}
       </div>
     </div>
   );
@@ -967,7 +972,7 @@ function PerfCell({ label, value }: { label: string; value: number }) {
 function SectorHeatmap({ grid, winKey, spy }: { grid: SectorGridRow[]; winKey: WindowKey; spy: SectorNode }) {
   const { focusChart } = useTickers();
   const winRsKey = winKey === "r1d" ? "rs1d" : winKey === "r1w" ? "rs1w" : "rs1m";
-  const sorted = [...grid].sort((a, b) => (b as any)[winRsKey] - (a as any)[winRsKey]);
+  const sorted = [...grid].sort((a, b) => (b[winRsKey] ?? -Infinity) - (a[winRsKey] ?? -Infinity));
 
   if (grid.length === 0) {
     return (
@@ -977,7 +982,7 @@ function SectorHeatmap({ grid, winKey, spy }: { grid: SectorGridRow[]; winKey: W
     );
   }
 
-  const spyR = spy && Number.isFinite(spy[winKey]) ? spy[winKey] : null;
+  const spyR = spy?.[winKey] ?? null;
 
   return (
     <div className="space-y-2">
@@ -988,8 +993,8 @@ function SectorHeatmap({ grid, winKey, spy }: { grid: SectorGridRow[]; winKey: W
         <span className="text-muted-foreground">Click any ticker → chart tab</span>
       </div>
       {sorted.map((row) => {
-        const rowRs = (row as any)[winRsKey] as number;
-        const rowR = (row as any)[winKey] as number;
+        const rowRs = row[winRsKey];
+        const rowR = row[winKey];
         return (
           <div
             key={row.sectorId}
@@ -1010,18 +1015,18 @@ function SectorHeatmap({ grid, winKey, spy }: { grid: SectorGridRow[]; winKey: W
                 <div className="font-mono text-[11px] text-muted-foreground">{row.etf}</div>
               </div>
               <div className="text-right">
-                <div className={`font-mono text-sm font-semibold ${rowR >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                  {rowR >= 0 ? "+" : ""}{rowR.toFixed(2)}%
+                <div className={`font-mono text-sm font-semibold ${rowR == null ? "text-muted-foreground" : rowR >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                  {pctOrNotRead(rowR)}
                 </div>
-                <div className={`font-mono text-[11px] ${rowRs >= 0 ? "text-emerald-500/80" : "text-red-500/80"}`}>
+                {rowRs != null && <div className={`font-mono text-[11px] ${rowRs >= 0 ? "text-emerald-500/80" : "text-red-500/80"}`}>
                   RS {rowRs >= 0 ? "+" : ""}{rowRs.toFixed(2)}
-                </div>
+                </div>}
               </div>
             </button>
             <div className="grid flex-1 grid-cols-4 gap-1.5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
               {row.leaders.map((l) => {
-                const lRs = (l as any)[winRsKey] as number;
-                const lR = (l as any)[winKey] as number;
+                const lRs = l[winRsKey];
+                const lR = l[winKey];
                 return (
                   <button
                     key={l.id}
@@ -1030,13 +1035,13 @@ function SectorHeatmap({ grid, winKey, spy }: { grid: SectorGridRow[]; winKey: W
                       background: heatColor(lRs, 0.22),
                       borderBottom: `2px solid ${heatColor(lRs, 0.9)}`,
                     }}
-                    title={`Chart ${l.symbol} · ${WINDOW_LABEL[winKey]}: ${lR.toFixed(2)}% · RS ${lRs.toFixed(2)}%`}
+                    title={`Chart ${l.symbol} · ${WINDOW_LABEL[winKey]}: ${pctOrNotRead(lR)} · RS ${pctOrNotRead(lRs)}`}
                     data-testid={`heatmap-cell-${l.symbol}`}
                     onClick={() => focusChart(l.symbol)}
                   >
                     <span className="font-mono text-[11px] font-semibold leading-tight">{l.symbol}</span>
-                    <span className={`font-mono text-[11px] leading-tight ${lR >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                      {lR >= 0 ? "+" : ""}{lR.toFixed(1)}%
+                    <span className={`font-mono text-[11px] leading-tight ${lR == null ? "text-muted-foreground" : lR >= 0 ? "text-emerald-300" : "text-red-300"}`}>
+                      {pctOrNotRead(lR, 1)}
                     </span>
                   </button>
                 );

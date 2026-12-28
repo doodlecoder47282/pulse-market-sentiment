@@ -1942,10 +1942,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const web = await buildSectorWeb();
       // Feed WEF mapper a ticker→r1m map built from the sector web's nodes.
       const r1m = new Map<string, number>();
-      for (const n of web.sectors) r1m.set(n.symbol, n.r1m);
-      for (const l of web.leaders) r1m.set(l.symbol, l.r1m);
-      r1m.set("SPY", web.spy.r1m);
-      const data = await buildWefThemes({ r1m, spy1m: web.spy.r1m });
+      const spy1m = web.spy.r1m;
+      if (spy1m == null) return res.status(503).json({ dataState: "unavailable", message: "SPY's daily closes were not read, so nothing can be measured against it." });
+      // Only months that were read; the heatmap's rows hold the sectors' names and the high-beta names beside them.
+      for (const n of [...web.sectors, ...web.grid.flatMap((g) => g.leaders), web.spy]) if (n.r1m != null) r1m.set(n.symbol, n.r1m);
+      const data = await buildWefThemes({ r1m, spy1m });
       res.json(data);
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "Failed to build WEF themes" });

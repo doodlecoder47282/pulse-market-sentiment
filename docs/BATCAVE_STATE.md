@@ -4301,3 +4301,12 @@ once a morning, in the background budget, when the dark pool levels lack them.
   date's settled close. Counts give the separate end dates; a percentage needs 30 save days and 30 end dates.
 
 Not proven: nothing has met live data. How often 1 year is held at 9:45 AM ET is not known; the missed count says it. Next step: read /api/weekly-record/mornings after 10:00 AM ET on the first live day.
+
+## 2026-12-28: Regime rotation statistics (feat/rotation-stats, off feat/batch-4)
+
+- One rule names a rotation (`shared/rotation.ts`): a pair passes the test corrected for every reading looked at. The
+  headline, axis cards, chip and Edge Lab's tally all read it. `compositeZ` is gone; an axis carries `lead`, its pair.
+- The chance test uses 1,999 draws in one pass (`regimeReplicate`), about 0.7 s for 21 readings on a busy machine, then cached.
+- The sector map sends `pairs` (all 55) for averages; `edges` is only what the map draws. A missing return is null.
+- Edge Lab's tally is printed, never stored or graded, so no record had to be versioned.
+- Results, limits and what is not proven: `docs/CALC_CHECK_2026-12-22.md`.

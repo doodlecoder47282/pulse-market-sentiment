@@ -23,7 +23,7 @@
 // Data source: reuses the daily bars already cached by sector-web's
 // fetchAllDaily() — so this endpoint is essentially free (computation only).
 
-import { SECTORS } from "./sector-web";
+import { SECTOR_ROWS } from "./sector-web";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
 import { STRETCHED_Z, type BounceCounts } from "../shared/bounceList";
 
@@ -146,7 +146,7 @@ export function buildUnderperformers(
 
   // Build sector-lookup map
   const sectorOf = new Map<string, { id: string; name: string }>();
-  for (const s of SECTORS) {
+  for (const s of SECTOR_ROWS) {
     for (const t of s.leaders) sectorOf.set(t, { id: s.id, name: s.name });
   }
 
