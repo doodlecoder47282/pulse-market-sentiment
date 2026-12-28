@@ -1,5 +1,6 @@
 // The defects the calculation check found (docs/CALC_CHECK_2026-12-22.md, PR #393), each as a case that failed before
 // the fix. F1 trade side, F2 impossible spread, F3 carry in the volatility, F4 band words, M1 to M4 labels.
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { printSide, SIDE_RULE_VERSION } from "../../shared/printSide";
 import { PRINT_SIDE_SQL, premiumRollup } from "../../shared/netPremium";
 import { sampleRows } from "../../server/netPremiumSample";
 import { createPremiumReader } from "../../server/premiumRecord";
-import { initPremiumDaily, keepFinishedDays, readPremiumDays } from "../../server/premiumHistory";
+import { earlierRuleDays, initPremiumDaily, keepFinishedDays, readPremiumDays } from "../../server/premiumHistory";
 import { readStructures, type LegPrint } from "../../shared/structures";
 import { bsPrice, gamma } from "../../server/greeks";
 import { buildHeatseeker } from "../../server/heatseeker";
@@ -57,7 +58,8 @@ test("F1: the longer net premium views save with the new rule and sum old-rule s
   assert.ok(initPremiumDaily(db as any)); assert.ok(initPremiumDaily(db as any), "a second start is harmless");
   const reader = createPremiumReader(db as any);
   assert.equal(await keepFinishedDays(db as any, reader as any, "SPY", NOW, 0), 1);
-  assert.deepEqual(readPremiumDays(db as any, "SPY").map((d) => [d.day, d.netCall, d.close]), [["2026-10-01", 1_000_000, 688], ["2026-12-21", -1_000_000, 688]]);
+  assert.deepEqual(readPremiumDays(db as any, "SPY").map((d) => [d.day, d.netCall, d.close]), [["2026-12-21", -1_000_000, 688]]);
+  assert.deepEqual(earlierRuleDays(db as any, "SPY"), ["2026-10-01"], "kept, but not in the views");
   assert.deepEqual(db.prepare("SELECT side_rule AS r FROM premium_daily ORDER BY day").all().map((x: any) => x.r), [null, SIDE_RULE_VERSION]);
   assert.equal(await keepFinishedDays(db as any, reader as any, "SPY", NOW, 0), 0, "summed again once only");
 });
@@ -84,9 +86,9 @@ function chainAt(S: number) {
   const key = "2026-12-22:0", T = 300 / 525_600; let net = 0;
   const c: any = { symbol: "$SPX", underlying: { last: S, symbol: "$SPX" }, callExpDateMap: { [key]: {} }, putExpDateMap: { [key]: {} } };
   for (const t of ["C", "P"] as const) for (let K = 6700; K <= 7100; K += 25) {
-    const v = 0.15 - 0.3 * Math.log(K / S), oi = Math.round(500 + 4000 * Math.exp(-(((K - (t === "C" ? 6975 : 6825)) / 60) ** 2))), m = bsPrice(S, K, v, T, 0.05, 0.013, t);
+    const v = 0.15 - 0.3 * Math.log(K / S), oi = Math.round(500 + 4000 * Math.exp(-(((K - (t === "C" ? 6975 : 6825)) / 60) ** 2))), m = bsPrice(S, K, v, T, PRICING_RATE, SP500_YIELD, t);
     (t === "C" ? c.callExpDateMap : c.putExpDateMap)[key][K.toFixed(1)] = [{ symbol: `SPXW  261222${t}0${K}000`, strikePrice: K, daysToExpiration: 0, openInterest: oi, totalVolume: 100, volatility: v * 100, bid: m, ask: m, last: m, mark: m }];
-    net += (t === "C" ? 1 : -1) * gamma(S, K, v, T, 0.05, 0.013) * oi * S * S;
+    net += (t === "C" ? 1 : -1) * gamma(S, K, v, T, PRICING_RATE, SP500_YIELD) * oi * S * S;
   }
   return { c, net };
 }
@@ -98,7 +100,7 @@ test("F3: Heatseeker's net gamma and turning point equal Signals' and the chain'
   }
 });
 test("F3: the exposure rows recover the volatility the quotes were made with; every other place passes the carry", () => {
-  const { c } = chainAt(6900), { rows } = exposureRowsFromSchwabChain(c, { spot: 6900, r: 0.05, q: 0.013, nowMs: NOW });
+  const { c } = chainAt(6900), { rows } = exposureRowsFromSchwabChain(c, { spot: 6900, r: PRICING_RATE, q: SP500_YIELD, nowMs: NOW });
   for (const r of rows.filter((x) => Math.abs(x.strike - 6900) <= 50)) assert.ok(Math.abs(r.iv - (0.15 - 0.3 * Math.log(r.strike / 6900))) < 2e-4, `${r.type}${r.strike} ${r.iv}`);
   for (const f of ["server/odteForward.ts", "server/routes.ts", "server/heatseeker.ts", "server/schwabChainRows.ts", "server/thermalHeatmap.ts"]) {
     const calls = src(f).split("ivForClock({").slice(1).map((x) => x.slice(0, x.indexOf("})")));

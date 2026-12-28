@@ -147,17 +147,26 @@ export interface PremiumHistoryView {
   netCall: number;
   netPut: number;
   record: GapRecord;
+  /** Kept sessions of this view's span left out because they were summed under an earlier side rule (shared/printSide.ts). */
+  earlierRule?: number;
 }
 
+/** "3 left out: earlier rule." or "": five words, so the face line keeps to 20. Details says it in full. */
+export const earlierRuleLine = (n: number | null | undefined): string => (n ? `${n} left out: earlier rule.` : "");
+
 /** The longer view from the kept rows: the latest `wanted` sessions, their sums and the gap record. */
-export function historyView(symbol: string, range: HistoryRange, all: readonly PremiumDay[], sample = false, reason: string | null = null): PremiumHistoryView {
+export function historyView(symbol: string, range: HistoryRange, all: readonly PremiumDay[], sample = false, reason: string | null = null, earlier: readonly string[] = []): PremiumHistoryView {
   const sorted = all.slice().sort((a, b) => a.day.localeCompare(b.day));
   const wanted = HISTORY_SESSIONS[range];
-  const days = sorted.slice(-wanted);
+  // The span is the latest `wanted` kept sessions, those under the earlier rule included; they are then left out.
+  const out = new Set(earlier.filter((d) => !sorted.some((x) => x.day === d)));
+  const span = [...sorted.map((d) => d.day), ...out].sort().slice(-wanted);
+  const earlierRule = span.filter((d) => out.has(d)).length;
+  const days = sorted.filter((d) => span.includes(d.day));
   const record = gapRecord(days);
   const base = { symbol, range, sample, days, wanted, held: days.length, from: days[0]?.day ?? null, to: days[days.length - 1]?.day ?? null,
-    netCall: days.reduce((a, d) => a + d.netCall, 0), netPut: days.reduce((a, d) => a + d.netPut, 0), record };
-  if (!days.length) return { ...base, state: "not_read", reason: reason ?? `no finished session of ${symbol} has been kept yet` };
+    netCall: days.reduce((a, d) => a + d.netCall, 0), netPut: days.reduce((a, d) => a + d.netPut, 0), record, earlierRule };
+  if (!days.length) return { ...base, state: "not_read", reason: earlierRule ? `every kept session of ${symbol} was summed under an earlier side rule` : reason ?? `no finished session of ${symbol} has been kept yet` };
   if (days.length < wanted) return { ...base, state: "thin", reason: `${days.length} of ${wanted} sessions kept so far; the history began on ${fullDate(days[0].day)} and has no backfill` };
   return { ...base, state: "ok", reason: null };
 }
@@ -169,13 +178,15 @@ export function historyChip(v: Pick<PremiumHistoryView, "state" | "held" | "want
 }
 
 /** The face line under the chart, at most 20 words in every state. */
-export function gapFaceLine(v: Pick<PremiumHistoryView, "record" | "state">): string {
-  if (v.state === "not_read") return "Gap record: not read until a finished session is kept.";
+export function gapFaceLine(v: Pick<PremiumHistoryView, "record" | "state" | "earlierRule">): string {
+  if (v.state === "not_read") return v.earlierRule ? `Not read. ${earlierRuleLine(v.earlierRule)}` : "Gap record: not read until a finished session is kept.";
   const { narrowed, widened, pending, partial } = v.record;
   const n = narrowed.n + widened.n;
+  const old = earlierRuleLine(v.earlierRule);
   const cut = partial ? `${partial} partial day${partial === 1 ? "" : "s"} left out.` : "";
-  if (n === 0) return [`Gap record: not read yet (n=0${pending ? `, ${pending} waiting` : ""}); it needs ${GAP_MIN_PRIOR + 2} full sessions.`, cut].filter(Boolean).join(" ");
+  if (n === 0) return [`Gap record: not read yet (n=0${pending ? `, ${pending} waiting` : ""}); it needs ${GAP_MIN_PRIOR + 2} full sessions.`, old || cut].filter(Boolean).join(" ");
   const part = (t: GapTally) => (t.n ? `${t.up} up, ${t.down} down (n=${t.n})` : "n=0");
+  if (old) return [`Narrower gap: ${part(narrowed)}; wider: ${part(widened)}.`, n < GAP_MIN_N ? "Too few." : "", old].filter(Boolean).join(" ");
   return [`After a narrower gap: ${part(narrowed)}; wider: ${part(widened)}.`, n < GAP_MIN_N ? "Too few to read." : "", cut].filter(Boolean).join(" ");
 }
 
@@ -185,6 +196,7 @@ export function historyDetailLines(v: PremiumHistoryView): string[] {
   if (v.sample) out.push("Sample data: made-up sessions for the demo edition, summed by the same code as the live record. Not real trades.");
   if (v.state === "not_read") out.push(`Not read: ${v.reason}. This is not zero premium.`);
   else out.push(`Net premium for ${v.symbol}, ${HISTORY_RANGE_WORDS[v.range]} view: ${v.held} session${v.held === 1 ? "" : "s"}, ${fullDate(v.from!)} to ${fullDate(v.to!)}; net call ${money(v.netCall)}, net put ${money(v.netPut)} (each session's premium at the ask minus at the bid, added up). An estimate.`);
+  if (v.earlierRule) out.push(`${v.earlierRule} kept session${v.earlierRule === 1 ? " is" : "s are"} left out of this view: ${v.earlierRule === 1 ? "it was" : "they were"} summed under an earlier side rule that put some trades on one- and two-cent quotes on the wrong side, and the five-minute record no longer holds ${v.earlierRule === 1 ? "it" : "them"}. Nothing was deleted.`);
   if (v.state === "thin") out.push(`Thin history: ${v.reason}. A longer view fills in one session a day.`);
   out.push(`How the history is kept: after each session ends, its sums from the five-minute contract record are saved as one row (net call, net put, premium added, share classified, steps) with the underlying's close from Schwab's daily bar. The five-minute record itself keeps about ten sessions.`);
   out.push(`Gap rule: a session's gap is the size of net call minus net put. It widened when above the average gap of the sessions before it (up to ${GAP_LOOKBACK} full sessions of the last ${GAP_WINDOW_DAYS} days, at least ${GAP_MIN_PRIOR}), narrowed when below. The next trading day's close is then compared with that session's close.`);

@@ -53,9 +53,14 @@ export function setCloses(db: HistoryDb, symbol: string, closes: ReadonlyMap<str
   for (const [day, c] of closes) if (Number.isFinite(c) && c > 0) up.run(c, symbol, day);
 }
 
-/** The kept rows of `symbol`, oldest first, at most `limit` of the newest. */
+/** Sessions kept with an earlier side rule that the five-minute record no longer holds: not in the views, never deleted. */
+export function earlierRuleDays(db: HistoryDb, symbol: string): string[] {
+  return (db.prepare(`SELECT day FROM premium_daily WHERE symbol = ? AND (side_rule IS NULL OR side_rule <> ?) ORDER BY day`).all(symbol, SIDE_RULE_VERSION) as Array<{ day: string }>).map((r) => r.day);
+}
+
+/** The kept rows of `symbol` summed with today's side rule, oldest first, at most `limit` of the newest. */
 export function readPremiumDays(db: HistoryDb, symbol: string, limit = 260): PremiumDay[] {
-  const rows = db.prepare(`SELECT day, net_call AS netCall, net_put AS netPut, total, classified_pct AS classifiedPct, steps, close, first_ms AS firstMs, last_ms AS lastMs, covered_pct AS coveredPct FROM premium_daily WHERE symbol = ? ORDER BY day DESC LIMIT ?`).all(symbol, limit) as PremiumDay[];
+  const rows = db.prepare(`SELECT day, net_call AS netCall, net_put AS netPut, total, classified_pct AS classifiedPct, steps, close, first_ms AS firstMs, last_ms AS lastMs, covered_pct AS coveredPct FROM premium_daily WHERE symbol = ? AND side_rule = ? ORDER BY day DESC LIMIT ?`).all(symbol, SIDE_RULE_VERSION, limit) as PremiumDay[];
   return rows.reverse();
 }
 

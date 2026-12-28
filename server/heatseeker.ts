@@ -260,7 +260,7 @@ export function buildHeatseeker(
   // flip's rate and this underlying's dividend yield (S&P 500 index yield for
   // SPX/SPY/XSP, 0 for anything else unless known).
   const r = FLIP_RATE;
-  const q = dividendYieldFor(symbol);
+  const q = dividendYieldFor(symbol, spot);
 
   // 2. Aggregate per-strike
   const strikeMap = new Map<number, HeatseekerStrike>();

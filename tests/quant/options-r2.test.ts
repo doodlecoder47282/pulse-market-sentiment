@@ -3,6 +3,7 @@
 // Round-2 options math and volatility (workstream R2-B). Each test names its
 // reference next to the expected value. Deterministic: seeded RNG only.
 
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -188,7 +189,7 @@ test("chain audit: settlement probability per strike = lognormal N(d2(K-w/2)) - 
   // The quotes are undiscounted Black-76 prices; the fit treats them as
   // discounted at r = FLIP_RATE and divides by D = e^(-rT), so its parity
   // forward is F/D and the implied lognormal is centred there.
-  const D = Math.exp(-0.05 * T);
+  const D = Math.exp(-PRICING_RATE * T);
   const Ffit = F / D;
   const w = sigma * sigma * T;
   const P = (K: number) => normCdf((Math.log(Ffit / K) - w / 2) / Math.sqrt(w)); // P(S_T > K)
@@ -470,8 +471,8 @@ test("fix 4: Heatseeker on an empty chain returns null totals and dataState unav
 test("fix 11: one r/q basis; q = 0 for single names; carry-aware vanna and charm vs finite differences", () => {
   const nowMs = Date.UTC(2026, 9, 8, 15, 0);
   const chain: any = chainFor0dte("2026-10-08", [{ K: 6700, side: "C", oi: 1000, iv: 0.12, vendorGamma: 0.001 }]);
-  assert.deepEqual(buildHeatseeker(chain, "$SPX", 6700, null, nowMs).totals.basis, { r: 0.05, q: 0.013 });
-  assert.deepEqual(buildHeatseeker(chain, "AAPL", 6700, null, nowMs).totals.basis, { r: 0.05, q: 0 });
+  assert.deepEqual(buildHeatseeker(chain, "$SPX", 6700, null, nowMs).totals.basis, { r: PRICING_RATE, q: SP500_YIELD });
+  assert.deepEqual(buildHeatseeker(chain, "AAPL", 6700, null, nowMs).totals.basis, { r: PRICING_RATE, q: (4 * 0.27) / 6700 });
   // Vanna = d(delta)/d(sigma) with carry; check against a central difference of deltaRQ.
   const S = 100, K = 105, sig = 0.25, T = 0.5, r = 0.05, q = 0.02, n = 10, m = 100;
   const x = contractExposure({ spot: S, strike: K, sigma: sig, T, contracts: n, r, q, type: "C" });
@@ -504,7 +505,7 @@ test("fix 8/10: pin fit uses one settlement style (PM over AM); strikes ranked p
   }
   const a = buildChainAudit(pm, 6700, nowMs);
   assert.equal(a.pinningMeta?.settlementStyle, "PM");
-  const D = Math.exp(-0.05 * T), w = 0.16 * 0.16 * T;
+  const D = Math.exp(-PRICING_RATE * T), w = 0.16 * 0.16 * T;
   const P = (K: number) => normCdf((Math.log(6700 / D / K) - w / 2) / Math.sqrt(w));
   const top = a.pinning[0];
   near(top.prob, (P(top.strike - 2.5) - P(top.strike + 2.5)) * 100, 0.02, "PM-only fit (AM quotes at 40% vol ignored)");

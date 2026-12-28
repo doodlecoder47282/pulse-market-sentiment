@@ -62,7 +62,7 @@ import { briefReadLine, derivedTouchNote, flagPastMove, noSpreadLine, pastMoveTe
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "./eodEnhancer";
 import { moveReadAt, timeLeftGate, triggerGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
-import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
+import { dividendYieldFor, dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT, killboxWeightMode } from "../shared/gammaBasis";
 
@@ -4460,7 +4460,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // sigma valid for our T (re-solved from the mid inside 3 days)
               const sigma = ivForClock({
                 vendorIv: ivPct > 0 && ivPct < 500 ? ivPct / 100 : 0,
-                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: FLIP_DIV_YIELD,
+                bid: Number(c.bid), ask: Number(c.ask), spot, strike, T, type: side, r: FLIP_RATE, q: dividendYieldFor(symbol, spot),
               });
               // Gamma on the same basis as the flip (Black-Scholes, our T).
               // Without a usable sigma the contract is counted as unpriced and
@@ -4469,7 +4469,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               // exposure on one strike, which set the walls, stability and
               // regime. A vendor gamma is used only when it is in (0, 1].
               const rawGamma = schwabNum(c.gamma);
-              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, FLIP_DIV_YIELD)
+              const gamma = sigma > 0 ? bsGammaOurClock(spot, strike, sigma, T, FLIP_RATE, dividendYieldFor(symbol, spot))
                 : rawGamma != null && rawGamma > 0 && rawGamma <= 1 ? rawGamma : 0;
               if (side === "C") { row.callOI += oi; row.callVol += vol; }
               else { row.putOI += oi; row.putVol += vol; }
@@ -4490,7 +4490,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
               if (sigma > 0) {
                 // Dollar exposures in the units the Killbox lenses print
                 // ($/1%vol, $/day): server/greekExposure.ts, same as chainAudit.
-                const x = contractExposure({ spot, strike, sigma, T, contracts: weight });
+                const x = contractExposure({ spot, strike, sigma, T, contracts: weight, r: FLIP_RATE, q: dividendYieldFor(symbol, spot), type: side }); // the carry sigma was solved with
                 row.vanna += sign * x.vannaPerVolPt;
                 row.charm += sign * x.charmPerDay;
                 row.vomma += sign * x.vommaPerVolPt;
@@ -4529,7 +4529,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         // strike (cum starts at 0), so it always returned the lowest strike.
         gammaFlip = repricedFlipFromChain(chain, spot, {
           r: FLIP_RATE,
-          q: FLIP_DIV_YIELD,
+          q: dividendYieldFor(symbol, spot),
           weight: (c: any) => weightMode === "oi" ? (Number(c?.openInterest) || 0)
             : weightMode === "volume" ? (Number(c?.totalVolume) || 0)
             : (Number(c?.openInterest) || 0) + (Number(c?.totalVolume) || 0) * HYBRID_VOLUME_WEIGHT,

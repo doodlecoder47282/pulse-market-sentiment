@@ -6,6 +6,7 @@
 //   dDelta/dT(to expiry) = -phi(d1) d2 / (2T)  =>  charm dDelta/dt = +phi(d1) d2 / (2T)
 //   vanna = -phi(d1) d2 / sigma, vomma = vega d1 d2 / sigma, zomma = gamma (d1 d2 - 1) / sigma.
 // Contract multiplier 100 (Cboe SPX/SPXW/XSP specs, OCC standard equity option).
+import { PRICING_RATE, SP500_YIELD } from "../../shared/pricingInputs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -214,8 +215,8 @@ test("heatseeker: a -999 vendor gamma contributes $0 GEX, a valid one gamma x OI
   const s6750 = h.strikes.find((s) => s.strike === 6750)!;
   const s6800 = h.strikes.find((s) => s.strike === 6800)!;
   const T = yearsToExpiry("2027-12-17", nowMs, "PM");
-  const d1 = (Math.log(6700 / 6750) + (0.05 - 0.013 + 0.5 * 0.15 * 0.15) * T) / (0.15 * Math.sqrt(T));
-  const g = Math.exp(-0.013 * T) * Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (6700 * 0.15 * Math.sqrt(T));
+  const d1 = (Math.log(6700 / 6750) + (PRICING_RATE - SP500_YIELD + 0.5 * 0.15 * 0.15) * T) / (0.15 * Math.sqrt(T));
+  const g = Math.exp(-SP500_YIELD * T) * Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (6700 * 0.15 * Math.sqrt(T));
   near(s6750.netGex, g * 500 * 100 * 6700 * 6700 * 0.01, 1e-3, "valid GEX $/1%");
   near(h.totals.netGex, h.totals.gexAtSpotRepriced!, 1e-3, "Net GEX = re-priced GEX at spot");
   assert.equal(s6800.netGex, 0);
@@ -354,8 +355,8 @@ test("gexByStrikeFromChain: missing last price is no_spot (old: spot = 1); with 
   // not the vendor gamma: GEX = gamma_BS x OI x 100 x S^2 x 0.01.
   const T = yearsToExpiry("2026-10-16", nowMs, "PM");
   const gBs = (K: number, sig: number) => {
-    const d1 = (Math.log(6700 / K) + (0.05 - 0.013 + 0.5 * sig * sig) * T) / (sig * Math.sqrt(T));
-    return Math.exp(-0.013 * T) * Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (6700 * sig * Math.sqrt(T));
+    const d1 = (Math.log(6700 / K) + (PRICING_RATE - SP500_YIELD + 0.5 * sig * sig) * T) / (sig * Math.sqrt(T));
+    return Math.exp(-SP500_YIELD * T) * Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (6700 * sig * Math.sqrt(T));
   };
   near(g.profile.find((p) => p.strike === 6750)!.netGex, gBs(6750, 0.15) * 500 * 100 * 6700 * 6700 * 0.01, 1e-3, "call GEX");
   near(g.profile.find((p) => p.strike === 6600)!.netGex, -gBs(6600, 0.16) * 1000 * 100 * 6700 * 6700 * 0.01, 1e-3, "put GEX");
@@ -375,7 +376,7 @@ test("whaleFireSnapshot: premium = volume x mark x 100 for the same fire", () =>
 
 test("0DTE forward GEX basis: Black-Scholes gamma with r 5%, q 1.3%, our T (same as Killbox)", () => {
   // ATM SPXW, S = K = 6,700, sigma 15%, 180 min to the PM settlement:
-  //   T = 180 / 525,600; v = 0.15 sqrt(T) = 0.00277587; d1 = (0.05 - 0.013 + 0.01125) T / v = 0.0059527
+  //   T = 180 / 525,600; v = 0.15 sqrt(T) = 0.00277587; d1 = (PRICING_RATE - SP500_YIELD + 0.01125) T / v = 0.0059527
   //   gamma = e^{-qT} phi(d1) / (S v) = 0.0214499; weight 1,000:
   //   $GEX = 0.0214499 x 1,000 x 100 x 6,700^2 x 0.01 = $962.89M per 1% move.
   const T = 180 / 525_600;
