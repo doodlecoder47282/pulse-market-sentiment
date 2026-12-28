@@ -24,6 +24,12 @@ test("T4: the crossings that matter are on the face, every other one a tap away,
   assert.deepEqual(new Set([...face, ...rest]).size, log.length, "each line once");
   assert.ok(face.every(hitMatters));
   assert.deepEqual(splitHits([h("open")]), { face: [], rest: [h("open")] });
+  // Six newer crossings of another ticker cannot push out the one a rule watches.
+  const nvda = [...Array(6)].map(() => ({ ...h("pdh"), symbol: "NVDA" })), spx = { ...h("open", ["Sweep under a level and reclaim"]), symbol: "$SPX" };
+  const w = splitHits([...nvda, spx]);
+  assert.ok(w.face.includes(spx)); assert.equal(w.face.length, HIT_FACE_MAX); assert.deepEqual(w.rest, [nvda[5]]);
+  const many = [...Array(8)].map(() => h("open", ["a rule"]));
+  assert.deepEqual(splitHits([h("pdh"), ...many]).face, many, "more than six watched: all of them, and nothing else");
   const ui = read("client/src/components/DeskProtocols.tsx");
   assert.match(ui, /hits\.face\.map\(hitLine\)/); assert.match(ui, /<details[^>]*data-testid="desk-level-hits-rest">[\s\S]{0,420}hits\.rest\.map\(hitLine\)/);
 });
@@ -66,10 +72,20 @@ test("X8: the catch-up total is the sum of four measured inputs, unchanged, and 
   const note = constituentNote({ role: "laggard", rank: 9, of: 9, rocPct: -4, rsi: 33, pctFrom20DMA: -3, pctFrom52WHigh: -12, gapToLeader: 9, catchupScore: 75, catchupCandidate: true } as never, "1M" as never);
   assert.match(note, /^Catch-up candidate\. /); assert.doesNotMatch(note, /of 100/);
   const panel = read("client/src/components/RegimePanel.tsx");
-  assert.doesNotMatch(panel, /catchupScore\}\/100/); assert.match(panel, /Total \{p\.catchupScore\} of 100; named here from 55/);
+  assert.doesNotMatch(panel, /catchupScore\}\/100/); assert.match(panel, /Total \{c\.catchupScore\} of 100; marked catch-up from 55/);
+  // On every laggard's row, whatever its score or place, and in the strip.
+  assert.match(panel, /\{tone === "laggard" && <CatchupPoints c=\{c\}/); assert.match(panel, /<CatchupPoints c=\{p\} where="strip" \/>/);
   const now = read("client/src/components/RegimePredictPanel.tsx");
   assert.doesNotMatch(now, /badge-regime-confidence|\/100</);
   assert.ok(now.indexOf('data-testid="regime-scores"') > now.indexOf("{showWhy && ("), "the scores are inside Why");
+  assert.match(now, /Scores of all \{data\.candidates\.length\} regimes[^\n]*\{data\.candidates\.map\(/, "every regime's score is listed, not three of them");
+  assert.doesNotMatch(now, /together make 100/);
+});
+
+test("the sizer's inputs and result use none of the house's banned words", () => {
+  const ui = read("client/src/components/PositionSizer.tsx");
+  for (const m of ui.matchAll(/<span className="text-xs text-muted-foreground">([^<]+)<\/span>/g)) assert.doesNotMatch(m[1], HOUSE, m[1]);
+  assert.match(ui, /first level \+\{r\.expectedPayoffPct\}%/);
 });
 
 test("X14, T2: inputs with working values are folded, all of them still there", () => {

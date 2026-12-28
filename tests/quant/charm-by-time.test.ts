@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { charmByTime, type CharmContract } from "../../server/charmByTime";
-import { CHARM_LIMITS, CHARM_WHAT, charmBasis, charmMarks, charmMoney, charmPeak, charmShortLine, charmWindowLines, type CharmByTime } from "../../shared/charmByTime";
+import { CHARM_LIMITS, CHARM_WHAT, charmBasis, charmMarks, charmMoney, charmNoLine, charmPeak, charmShortLine, charmState, charmWindowLines, type CharmByTime } from "../../shared/charmByTime";
 import { contractExposure } from "../../server/greekExposure";
 import { etWallToEpochMs, sessionCloseMs, sessionOpenMs } from "../../shared/exchangeCalendar";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
@@ -106,6 +106,35 @@ test("wiring: the map carries it only when priced, and the Signals line makes no
   assert.match(read("shared/odteMap.ts"), /charmByTime: gexOk \? f\.charmByTime \?\? null : null,/);
   const card = read("client/src/components/CharmLineCard.tsx");
   assert.match(card, /useOdteMapRead<OdteMap>\("\$SPX"/); assert.doesNotMatch(card, /useQuery|apiRequest/);
-  assert.match(card, /if \(!m \|\| !c\) return null;/);
+  assert.doesNotMatch(card, /return null/, "it always says something");
+  assert.match(card, /charmState\(m, q\.isError, now,/); assert.match(card, /data-testid="today-charm-why"/);
+  assert.match(read("client/src/pages/dashboard.tsx"), /const SIGNALS_AI_EXPECTED = \[\n  \{ id: "today-charm", title: "Time-decay hedging by hour"/);
   assert.match(read("client/src/pages/dashboard.tsx"), /<CharmLineCard active=\{activeTab === "signals"\} \/>/);
+});
+
+test("no hours to show: a failed map, an unpriced one, an older server and a finished session each say which", () => {
+  const noon = at(12 * 60), c = run(noon)!, map = { expiry: DAY, dataState: "ok", charmByTime: c };
+  assert.equal(charmState(map, false, noon).kind, "ok");
+  assert.equal(charmState(undefined, false, noon).kind, "reading");
+  const why = (m: Parameters<typeof charmState>[0], failed = false, w: string | null = null) => { const s = charmState(m, failed, noon, w); assert.equal(s.kind, "not-read"); return s.kind === "not-read" ? s.reason : ""; };
+  assert.equal(why(undefined, true), "the 0DTE map could not be read");
+  assert.equal(why(null, true, "Schwab is not connected"), "the 0DTE map could not be read (Schwab is not connected)");
+  assert.match(why({ ...map, dataState: "no_gex", charmByTime: null }), /not priced/);
+  assert.match(why({ expiry: DAY, dataState: "ok" }), /server does not send/);
+  assert.match(why({ ...map, charmByTime: null }), /no contract near the price/);
+  // After the close no hour is left, whether or not the last map still carries that session's hours; they stay for the tap.
+  const after = charmState(map, false, close), unpriced = charmState({ ...map, dataState: "no_gex", charmByTime: null }, false, close);
+  assert.deepEqual([after.kind, unpriced.kind], ["no-hours", "no-hours"]);
+  assert.equal(after.kind === "no-hours" ? after.hours : null, c);
+  assert.equal(charmNoLine({ kind: "no-hours", day: DAY, hours: null }), "Time-decay hedging: no session hours left on Dec 28, 2026");
+  assert.equal(charmNoLine({ kind: "not-read", reason: "x" }), "Time-decay hedging: not read");
+  for (const m of [undefined, { ...map, dataState: "no_gex", charmByTime: null }, { ...map, charmByTime: null }]) assert.ok(wordCount(`Time-decay hedging: not read ${why(m, true)} Details`) <= CARD_WORD_BUDGET);
+});
+
+test("read before the open or the evening before: the sum runs from the open, and the expiry is named by its date", () => {
+  const eve = etWallToEpochMs("2026-12-27", 20 * 60), c = run(eve, chain(eve))!;
+  assert.equal(c.windows[0].fromMs, open);
+  assert.match(charmShortLine(c), /^Time-decay hedging leans (up|down) \$\S+ from the open to the close, /);
+  assert.match(charmShortLine(run(at(12 * 60))!), / to the close, /); assert.doesNotMatch(charmShortLine(run(at(12 * 60))!), /from the open/);
+  assert.match(charmBasis(c), /the Dec 28, 2026 expiry only/); assert.doesNotMatch(charmBasis(c), /today/);
 });

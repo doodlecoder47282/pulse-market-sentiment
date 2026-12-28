@@ -7250,33 +7250,36 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
   return { ctx, p };
 }
 // The parts whose height differs from the base build by design on this branch (feat/signals-desk-tidy). The list is here,
-// in the scan, and nowhere in the product: a part not named here is held to 0.5 px as ever. The entries of #388 (close,
-// protocols and rules as reworded there) are gone: the base build draws those cards now, so they are held again.
+// in the scan, and nowhere in the product. It is used only where every section is open (the cards are not on screen in
+// the tab as it opens, so there nothing may move by 0.5 px), and a part or a width not named here is held to 0.5 px.
+// by: at each width, the least and the most the height may change in px, each a floor and a ceiling on the change.
 // TO BE EMPTIED in the first pull request after this one merges.
-//   protocols, odte, regime, sizer   records, notes, hand-set numbers and inputs with working values moved behind a tap:
-//              each may only be SHORTER than the base; so may the sections that hold them (rules, map, research).
-//   playbook   a scenario's long name puts its weight on a line of its own, where the two printed over each other. It may
-//              grow by at most 40 px (measured on the sample's three scenarios: 10 px at 390, 14 at 1024, 0 at 1440 and
-//              1920), and its summary is one clause shorter (T1), so it may shrink by at most 40 px, two text lines.
-//   squeeze    beside the playbook, as tall as its row; its condition lines are reworded (T1), some a line shorter or
-//              longer: at most 40 px either way. The charts section holds both, one under the other on a phone: 80 px.
+// Measured 2026-12-27 by drawing the old and the new card on the sample's data at the widths of CI's own boxes (cards
+// alone, not a full build; the old card came out at CI's height exactly for the sizer, the regime read and the squeeze
+// dial, and within two text lines for the others). Bounds: the measured change and 20 px, one text line, either way.
+//             390 px     1024 px    1920 px
+//   odte      -54        -69.12     -92.37     the settle record, units and notes behind one tap
+//   sizer     -229       -98.9      -107.75    six inputs with working values behind one tap
+//   regime    -22 or 0   -6.59 or 0 -7.5 or 0  the hand-set scores behind Details; 0 when the sample's read is warming up
+//   playbook  -9.5       +12.62     0          a scenario's weight on its own line; its summary one clause shorter
+//   squeeze   0          the playbook's row    0
+// The sections move with the cards they hold: charts with the playbook, map with odte, research with sizer and regime (at
+// 1920 px the edge loop beside the sizer, 415.5 px against 435.75, sets the row: -20.25). Protocols measured 0: not listed.
 const W8_REWORDED = {
-  protocols: { why: "T4, R-X3", shorter: true, inside: "rules" },
-  rules: { why: "T4, R-X3", shorter: true },
-  odte: { why: "R-X3", shorter: true, inside: "map" },
-  map: { why: "R-X3", shorter: true },
-  regime: { why: "X8", shorter: true, inside: "research" },
-  sizer: { why: "X14", shorter: true, inside: "research" },
-  research: { why: "X8, X14", shorter: true },
-  playbook: { why: "colliding columns, T1", grow: 40, shrink: 40, inside: "charts" },
-  squeeze: { why: "T1, the playbook's row", grow: 40, shrink: 40, inside: "charts" },
-  charts: { why: "holds both", grow: 80, shrink: 80 },
+  odte: { why: "R-X3", inside: "map", by: { 390: [-74, -34], 1024: [-90, -49], 1920: [-113, -72] } },
+  map: { why: "holds odte", by: { 390: [-74, -34], 1024: [-90, -49], 1920: [-113, -72] } },
+  regime: { why: "X8", inside: "research", by: { 390: [-42, 0], 1024: [-27, 0], 1920: [-28, 0] } },
+  sizer: { why: "X14", inside: "research", by: { 390: [-249, -209], 1024: [-119, -79], 1920: [-128, -88] } },
+  research: { why: "holds regime and sizer", by: { 390: [-291, -209], 1024: [-146, -79], 1920: [-49, -19] } },
+  playbook: { why: "colliding columns, T1", inside: "charts", by: { 390: [-30, 11], 1024: [-8, 33] } },
+  squeeze: { why: "the playbook's row", inside: "charts", by: { 1024: [-8, 33] } },
+  charts: { why: "holds the playbook", by: { 390: [-30, 11], 1024: [-8, 33] } },
 };
 // Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
 // first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px,
-// but for the parts in W8_REWORDED, whose heights are bounded as said there; the span must then move by exactly the sum
-// of those parts' changes.
-function w8Compare(anchors, h, bs, width) {
+// but, with every section open, for the parts in W8_REWORDED at the widths given there, whose heights must change by an
+// amount inside their two bounds; the span must then move by exactly the sum of those parts' changes.
+function w8Compare(anchors, h, bs, width, { open = false } = {}) {
   const diffs = [];
   const reworded = [];
   let prevMoved = false;
@@ -7289,16 +7292,15 @@ function w8Compare(anchors, h, bs, width) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
-    const rule = W8_REWORDED[k], delta = x.height - y.height;
+    const rule = open ? W8_REWORDED[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
     let moved = false;
-    if (!rule || Math.abs(delta) < 0.5) note(k, "height", y.height, x.height);
+    if (!by) note(k, "height", y.height, x.height);
     else {
-      moved = true;
-      if (rule.shorter && delta > 0.5) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may only be shorter)`);
-      if (rule.grow != null && (delta < -rule.shrink || delta > rule.grow)) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now (reworded, ${rule.why}: it may grow by at most ${rule.grow} px or shrink by at most ${rule.shrink})`);
+      moved = Math.abs(delta) >= 0.5;
+      if (delta < by[0] - 0.01 || delta > by[1] + 0.01) diffs.push(`${k}: height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px (reworded, ${rule.why}: from ${by[0]} to ${by[1]} px at ${width}px)`);
       // A part inside another listed part moves that part with it: counted once, on the outer one.
-      if (!(rule.inside && anchors.some(([a]) => a === rule.inside))) allowed += delta;
-      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now${rule.grow != null ? `, at most ${rule.grow} px more or ${rule.shrink} less` : ", shorter only"}`);
+      if (!(rule.inside && W8_REWORDED[rule.inside]?.by[width] && anchors.some(([a]) => a === rule.inside))) allowed += delta;
+      reworded.push(`${k} (${rule.why}): height ${f(y.height)} before, ${f(x.height)} now, a change of ${f(delta)} px, allowed ${by[0]} to ${by[1]}`);
     }
     // A part drawn inside the part before (a card in its section) is placed from that section's top when the section's
     // height moved: its bottom moved with the card inside it, its top did not.
@@ -7375,7 +7377,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const nowOpenDiag = await evenDigits(q, () => q.evaluate(cmpDiag, W8_OPEN_ANCHORS)).catch(cmpDiagFailed);
     const dOpen = await w2State(q, "tradedesk");
     const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
-    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes, width) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes, width, { open: true }) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
     if (cmpOpen.diffs.length) cmpDiagPrint(`W8 trade desk, every section open, at ${width}px`, cmpDiagStore.get(`w8open-${width}`), nowOpenDiag);
     await q.evaluate(() => window.scrollTo(0, 0));
     await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});

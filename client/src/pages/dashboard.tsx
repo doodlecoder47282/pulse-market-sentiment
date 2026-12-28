@@ -87,6 +87,7 @@ import QuickDetails from "@/components/QuickDetails";
 
 // Signals sections that mount only when opened: named in the copied AI text when not read.
 const SIGNALS_AI_EXPECTED = [
+  { id: "today-charm", title: "Time-decay hedging by hour", why: "the 0DTE map it is worked out from had not been read yet" },
   { id: "signals-spx-moves", title: "What followed past S&P 500 moves like today's", why: "its section was closed, so its counts were not read on this screen" },
   { id: "signals-flow", title: "Option flow (largest trades, tracked signals, put/call flow)", why: "its section was closed, so its data was not read on this screen" },
   { id: "signals-detail", title: "Breadth, sentiment, gamma, term structure, social, Fear & Greed", why: "its section was closed, so its data was not read on this screen" },

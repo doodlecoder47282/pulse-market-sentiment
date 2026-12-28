@@ -223,7 +223,7 @@ export function PositionSizer() {
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-muted-foreground">target T1 gain (%)</span>
+              <span className="text-xs text-muted-foreground">gain at the first level (%)</span>
               <Input
                 type="number"
                 value={targetPct}
@@ -242,7 +242,7 @@ export function PositionSizer() {
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs text-muted-foreground">bid-ask spread ($/share; buy at ask, stop sells at bid)</span>
+              <span className="text-xs text-muted-foreground">bid-ask spread ($/share; in at the ask, out at the bid)</span>
               <Input
                 type="number"
                 value={spreadDollars}
@@ -324,7 +324,7 @@ export function PositionSizer() {
                 binding: {r.bindingConstraint}
               </Badge>
               <Badge variant="outline" data-testid="badge-payoff">
-                target +{r.expectedPayoffPct}%
+                first level +{r.expectedPayoffPct}%
               </Badge>
             </div>
             {r.perContract && (

@@ -574,7 +574,26 @@ function ConstituentRowCard({
         </div>
       </div>
       <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{c.note}</div>
+      {tone === "laggard" && <CatchupPoints c={c} where={`row-${c.symbol}`} />}
     </div>
+  );
+}
+
+/**
+ * How a laggard is ranked: its hand-set total with the four measured inputs it is built from (master list X8), one tap
+ * away. On every laggard's row, so a score under 55 or past the strip's six funds can still be read.
+ */
+function CatchupPoints({ c, where }: { c: ConstituentRow; where: string }) {
+  const inputs = c.catchupInputs ?? [];
+  return (
+    <details className="mt-1 text-[11px] text-muted-foreground" data-testid={`catchup-points-${where === "strip" ? c.symbol : where}`}>
+      <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[24px]">How it is ranked</summary>
+      <ul className="mt-1 space-y-0.5">
+        {inputs.map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
+      </ul>
+      {inputs.length === 0 && <p>The points of each input were not sent by the server.</p>}
+      <p className="mt-1">Total {c.catchupScore} of 100; marked catch-up from 55. The points are hand-set and not checked against what followed.</p>
+    </details>
   );
 }
 
@@ -650,14 +669,7 @@ function CatchupStrip({
                   )}
                 </div>
                 <div className="mt-1 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{p.note}</div>
-                {/* The hand-set total with the measured inputs it is built from (master list X8), one tap away. */}
-                <details className="mt-1 text-[11px] text-muted-foreground" data-testid={`catchup-points-${p.symbol}`}>
-                  <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-0">How it is ranked</summary>
-                  <ul className="mt-1 space-y-0.5">
-                    {(p.catchupInputs ?? []).map((x) => <li key={x.name} className="flex justify-between gap-2"><span className="min-w-0">{x.name}: <span className="font-mono text-foreground">{x.value}</span></span><span className="shrink-0 font-mono">{x.points} of {x.max}</span></li>)}
-                  </ul>
-                  <p className="mt-1">Total {p.catchupScore} of 100; named here from 55. The points are hand-set and not checked against what followed.</p>
-                </details>
+                <CatchupPoints c={p} where="strip" />
               </div>
             ))}
           </div>

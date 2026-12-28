@@ -372,18 +372,22 @@ export function joinHits(rows: HitRow[], joinMin: number = HIT_JOIN_MIN, cutAtMs
  * The crossings worth a line on the card's face (master list T4: about 35 lines a session, mostly the VIX crossing its
  * open). A line matters when a rule watches it, when it holds an option landmark, or when it is a high or low of the
  * prior day, week or month or of the longer range. Opens, closes, pivots and today's own ranges are crossed on most
- * days: they stay in the log, one tap away. Every line is in exactly one list and nothing is dropped.
+ * days: they stay in the log, one tap away. Every line is in exactly one list and nothing is dropped. A line a rule
+ * watches is always on the face, however many newer lines there are; the others that matter fill what is left of `max`.
  */
 const HIT_FACE_KEYS: readonly string[] = [...OPTION_LEVEL_KEYS, "pdh", "pdl", "pwh", "pwl", "pmh", "pml", "h20", "l20", "hAll", "lAll"];
-/** At most this many lines on the face. */
+/** This many lines on the face; more only when rules watch more than this many. */
 export const HIT_FACE_MAX = 6;
 export function hitMatters(h: { levelKey?: string; watchedBy?: readonly string[] }): boolean {
   if ((h.watchedBy?.length ?? 0) > 0) return true;
   return (h.levelKey ?? "").split("+").some((k) => HIT_FACE_KEYS.includes(k));
 }
 export function splitHits<T extends { levelKey?: string; watchedBy?: readonly string[] }>(hits: readonly T[], max: number = HIT_FACE_MAX): { face: T[]; rest: T[] } {
+  const watched = (h: T) => (h.watchedBy?.length ?? 0) > 0;
+  let room = Math.max(0, max - hits.filter(watched).length);
   const face: T[] = [], rest: T[] = [];
-  for (const h of hits) (face.length < max && hitMatters(h) ? face : rest).push(h);
+  // One pass, so each list keeps the log's order (newest first).
+  for (const h of hits) (watched(h) || (hitMatters(h) && room-- > 0) ? face : rest).push(h);
   return { face, rest };
 }
 
