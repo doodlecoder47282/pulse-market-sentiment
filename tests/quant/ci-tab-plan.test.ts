@@ -469,6 +469,11 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.deepEqual(diffs(-54, { open: true }, 0), [], "one part alike, the others inside their bounds");
   assert.ok(said.some((x) => /same height in both builds: research/.test(x)) && !said.some((x) => /EMPTY THE LIST/.test(x)), "still in use, so not asked for");
   for (const d of [-0.6, -48, -60, 0.6]) assert.ok(diffs(d, { open: true }, 0).some((x: string) => /^odte: height/.test(x)), `${d} px is neither the same nor inside the bounds`);
+  // The rotation chip's width is its words; its place and height, and every other part's width, are held.
+  const chip = (o: object) => ({ ...base, chip: { ...box(0, 44), ...o } }), C = [["chip"], ...A];
+  assert.deepEqual(cmp(C, chip({ width: 135 }), chip({ width: 188 }), 390, {}).diffs, []);
+  for (const o of [{ left: 9 }, { height: 64 }]) assert.ok(cmp(C, chip(o), chip({}), 390, {}).diffs.some((x: string) => /^chip: (left|height)/.test(x)));
+  assert.ok(cmp(A, { ...base, close: { ...base.close, width: 300 } }, base, 390, {}).diffs.some((x: string) => /^close: width/.test(x)));
   // With the empty list, as on main, every part is held to 0.5 px and nothing is asked for.
   said.length = 0;
   assert.ok(diffs(-54, { open: true, list: {} }).some((x: string) => /^odte: height/.test(x))); assert.deepEqual(diffs(0, { open: true, list: {} }, 0), []);

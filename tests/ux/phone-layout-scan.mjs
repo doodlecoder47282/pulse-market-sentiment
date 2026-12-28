@@ -7768,7 +7768,10 @@ function w8Compare(anchors, h, bs, width, { open = false, list = W8_REWORDED } =
   for (const [k] of anchors) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
-    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
+    note(k, "left", y.left, x.left);
+    // The rotation chip is a pill as wide as its words, and the words follow the read: its place and height are held.
+    if (k !== "chip") note(k, "width", y.width, x.width);
+    else if (Math.abs(x.width - y.width) >= 0.5) console.log(`  customize tradedesk at ${width}px: rotation chip ${f(y.width)} px wide before, ${f(x.width)} now (its words; its place and height are compared)`);
     const rule = open ? list[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
     let moved = false;
     if (by && Math.abs(delta) < 0.5) alike.push(k);
