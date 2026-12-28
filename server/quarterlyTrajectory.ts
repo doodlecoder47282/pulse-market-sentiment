@@ -447,7 +447,7 @@ export function buildQuarterlyTrajectory(input: BuildInputs): QuarterlyTrajector
     { level: callWall, label: "Call Wall", kind: "callWall", strength: "primary" },
     { level: putWall,  label: "Put Wall",  kind: "putWall",  strength: "primary" },
     { level: gammaFlip, label: "Gamma Flip", kind: "gammaFlip", strength: "primary" },
-    ...(maxPain != null ? [{ level: maxPain, label: "Max Pain", kind: "maxPain" as const, strength: "secondary" as const }] : []),
+    ...(maxPain != null ? [{ level: maxPain, label: "Max pain, nearest expiry", kind: "maxPain" as const, strength: "secondary" as const }] : []),
   ];
   if (jpmStrikes) {
     if (jpmStrikes.shortPut && Math.abs(jpmStrikes.shortPut - spot) <= jpmRangeLimit) {

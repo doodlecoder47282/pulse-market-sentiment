@@ -88,7 +88,7 @@ test("wiring: the fee note once per tracked group, the short form on open and cl
 test("whale record: plain words with a tap-to-explain line, never unscored, burn or W / L on the table", async () => {
   const { RECORD_TERMS } = await import("../../shared/whaleWords.ts");
   const { readFileSync } = await import("node:fs");
-  assert.deepEqual(Object.values(RECORD_TERMS).map((t) => t.label), ["Up / down", "Gave back", "no quote"]);
+  assert.deepEqual(Object.values(RECORD_TERMS).map((t) => t.label), ["Up / down", "Gave back", "no quote", "no index fee"]);
   for (const t of Object.values(RECORD_TERMS)) {
     assert.ok(t.explain.split(/\s+/).length <= 40, t.label);
     assert.doesNotMatch(t.explain, /\b(buy\w*|bought|sell\w*|sold|take\w*|took|will|target\w*|bias\w*)\b/i);

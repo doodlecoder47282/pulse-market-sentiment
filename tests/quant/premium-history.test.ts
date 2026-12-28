@@ -26,7 +26,8 @@ test("calculation check: net premium recounted from raw rows, a second way, equa
     const rows: PremiumRow[] = sampleRows(sym, now, 5);
     const t = premiumRollup(rows, "5D");
     // The rule written out again here, not imported: a step's premium goes to the ask when its last trade is at or near
-    // the ask or above the middle, to the bid when at or near the bid or below the middle.
+    // the ask (on the ask's side of the middle) or above the middle, to the bid when at or near the bid (on its side) or below
+    // the middle; at the middle exactly it goes to neither (calculation check F1, Dec 27, 2026).
     let nc = 0, np = 0, total = 0, between = 0;
     for (const r of rows) {
       if (!(r.vol > 0)) continue;
@@ -34,7 +35,7 @@ test("calculation check: net premium recounted from raw rows, a second way, equa
       const ok = r.bid != null && r.ask != null && r.last != null && r.ask > 0 && r.ask >= r.bid && r.last > 0;
       if (!ok) { between += r.prem; continue; }
       const eps = Math.max(0.01, 0.02 * (r.ask! - r.bid!)), mid = (r.ask! + r.bid!) / 2;
-      const sign = r.last! >= r.ask! - eps ? 1 : r.last! <= r.bid! + eps ? -1 : r.last! > mid + eps ? 1 : r.last! < mid - eps ? -1 : 0;
+      const sign = r.last! >= r.ask! - eps - 1e-9 && r.last! > mid + 1e-9 ? 1 : r.last! <= r.bid! + eps + 1e-9 && r.last! < mid - 1e-9 ? -1 : r.last! > mid + eps ? 1 : r.last! < mid - eps ? -1 : 0;
       if (sign === 0) between += r.prem;
       else if (r.side === "C") nc += sign * r.prem; else np += sign * r.prem;
     }

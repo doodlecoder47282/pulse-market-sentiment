@@ -299,7 +299,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     drivers: [
       isPositiveGamma ? "Positive total GEX (pin regime)" : "Negative GEX, no catalyst",
       `1σ range ±$${sigma.toFixed(2)}`,
-      maxPain != null ? `Max pain ${maxPain.toFixed(2)}` : "Max pain unavailable (no open interest on the nearest expiry)",
+      maxPain != null ? `Max pain of the nearest expiry ${maxPain.toFixed(2)}` : "Max pain unavailable (no open interest on the nearest expiry)",
     ],
   };
 
@@ -338,7 +338,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     { level: callWall,  label: "Call Wall",  kind: "callWall",  strength: "primary"   },
     { level: putWall,   label: "Put Wall",   kind: "putWall",   strength: "primary"   },
     { level: gammaFlip, label: "Gamma Flip", kind: "gammaFlip", strength: "primary"   },
-    ...(maxPain != null ? [{ level: maxPain,   label: "Max Pain",   kind: "maxPain",   strength: "secondary" }] : []),
+    ...(maxPain != null ? [{ level: maxPain,   label: "Max pain, nearest expiry", kind: "maxPain",   strength: "secondary" }] : []),
     { level: spot,      label: "Spot",       kind: "spot",      strength: "secondary" },
   ] as LevelMagnet[]).sort((a, b) => a.level - b.level);
 
@@ -362,7 +362,7 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     { key: "callWall",  label: "Call Wall",       value: callWall,            source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top call OI strike` },
     { key: "putWall",   label: "Put Wall",        value: putWall,             source: "Schwab",        asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Top put OI strike` },
     { key: "gammaFlip", label: "Gamma Flip",      value: gammaFlip,           source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: `Zero-gamma level (Perfiliev)` },
-    { key: "maxPain",   label: "Max Pain",        value: maxPain ?? "unavailable", source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf },
+    { key: "maxPain",   label: "Max pain, nearest expiry", value: maxPain ?? "unavailable", source: "Computed",     asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf },
     { key: "totalGex",  label: "Total GEX",       value: `${(totalGex / 1e9).toFixed(2)}B`, source: "Computed", asOf: chainAsOf, freshSeconds: nowSec() - chainAsOf, calibration: isPositiveGamma ? "Positive (pin)" : "Negative (momentum)" },
     { key: "composite", label: "Composite (market blocks)", value: compScore ?? "unavailable", source: "Computed", asOf: snap.capturedAt, freshSeconds: nowSec() - snap.capturedAt, calibration: compScore != null ? (composite?.label ?? "") : "unavailable: no implied-vol / positioning gauge; scenario tilt skipped" },
   ];

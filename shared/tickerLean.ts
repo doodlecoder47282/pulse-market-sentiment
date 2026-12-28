@@ -25,6 +25,8 @@ export interface Vote { key: VoteKey; name: string; weight: number; vote: number
 export const LEAN_WEIGHTS: Record<VoteKey, number> = {
   trend: 0.15, momentum: 0.13, rsi: 0.08, volume: 0.1, gammaRoom: 0.1, gammaWeight: 0, pricing: 0, flow: 0.05, strength: 0.09, market: 0.1, sector: 0.07, volRegime: 0.05, charm: 0.04, vanna: 0.04,
 };
+/** Inputs that can vote (weight above zero). Gamma regime and Option pricing are listed with what they read but never vote. */
+export const LEAN_VOTING = Object.values(LEAN_WEIGHTS).filter((w) => w > 0).length;
 /** From this far from 50 the card says "leans"; inside it, "no lean". Hand-set. */
 export const LEAN_BAND = 8;
 
@@ -115,7 +117,7 @@ export interface Lean {
 }
 
 export const LEAN_NOTE =
-  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Charm and vanna vote from the gamma map's own model, which takes dealers as long every call and short every put; nobody outside the dealers knows their real book, so these two carry small weights. The gamma regime does not vote: a net long reading takes weight off trend, momentum and RSI (in the model, dealer hedging then leans against moves) and a net short one adds to it. Option flow votes with a small weight from unusual contracts expiring within 15 days, each filed by its last trade only, which is one print and does not say who traded or why. Option pricing does not vote: option prices sit lower than the stock price for almost every volatile stock, so alone they do not point a direction.";
+  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Two of the fourteen listed never vote: Gamma regime (it only changes how much trend, momentum and RSI count) and Option pricing. So a complete read is 12 of 12. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Charm and vanna vote from the gamma map's own model, which takes dealers as long every call and short every put; nobody outside the dealers knows their real book, so these two carry small weights. The gamma regime does not vote: a net long reading takes weight off trend, momentum and RSI (in the model, dealer hedging then leans against moves) and a net short one adds to it. Option flow votes with a small weight from unusual contracts expiring within 15 days, each filed by its last trade only, which is one print and does not say who traded or why. Option pricing does not vote: option prices sit lower than the stock price for almost every volatile stock, so alone they do not point a direction.";
 
 export function tickerLean(i: LeanInput): Lean {
   const c = i.closes.filter((v) => Number.isFinite(v) && v > 0);
@@ -196,7 +198,7 @@ export function tickerLean(i: LeanInput): Lean {
   const got = v.filter((x) => x.vote != null);
   const w = got.reduce((s, x) => s + x.weight, 0);
   if (got.length < 4 || !(w > 0)) {
-    return { score: 50, direction: "none", grade: null, agreement: null, votes: v, read: got.length, total: v.length, headline: `No call: only ${got.length} of ${v.length} inputs could be read (4 needed).`, note: LEAN_NOTE };
+    return { score: 50, direction: "none", grade: null, agreement: null, votes: v, read: got.length, total: LEAN_VOTING, headline: `No call: only ${got.length} of ${LEAN_VOTING} inputs could be read (4 needed).`, note: LEAN_NOTE };
   }
   const avg = got.reduce((s, x) => s + x.weight * (x.vote as number), 0) / w;
   const score = Math.round(50 + 50 * avg);
@@ -209,9 +211,9 @@ export function tickerLean(i: LeanInput): Lean {
   const grade = capped ? "B" as const : raw;
   const gradeCap = capped ? `Grade held at B (it would be A): ${(stress as { why: string }).why}.` : null;
   const headline = direction === "none"
-    ? `No lean: ${score} of 100 (${got.length} of ${v.length} inputs read).`
-    : `Leans ${direction}: ${score} of 100, grade ${grade} (${Math.round((agree as number) * 100)}% of the read weight agrees; ${got.length} of ${v.length} inputs read).`;
-  return { score, direction, grade, gradeCap, agreement: agree, votes: v, read: got.length, total: v.length, headline, note: LEAN_NOTE };
+    ? `No lean: ${score} of 100 (${got.length} of ${LEAN_VOTING} inputs read).`
+    : `Leans ${direction}: ${score} of 100, grade ${grade} (${Math.round((agree as number) * 100)}% of the read weight agrees; ${got.length} of ${LEAN_VOTING} inputs read).`;
+  return { score, direction, grade, gradeCap, agreement: agree, votes: v, read: got.length, total: LEAN_VOTING, headline, note: LEAN_NOTE };
 }
 
 // ── the record ───────────────────────────────────────────────────────────────────────────────────────────
@@ -294,7 +296,7 @@ export function leanPlain(l: Lean, name: string, live = true): LeanPlain {
 
 /** A live read's price is at most this old. Hand-set (about two quote refreshes), not fitted to data. */
 export const LEAN_LIVE_MAX_AGE_MS = 2 * 60_000;
-/** The strong look needs at least this many inputs read (of 14). Hand-set, not fitted to data. */
+/** The strong look needs at least this many inputs read (of the 12 that vote). Hand-set, not fitted to data. */
 export const LEAN_POSTER_MIN_READ = 8;
 
 // The age our own caching and fetching can add to the price behind a call, so a healthy session never trips the
@@ -318,7 +320,7 @@ export const LEAN_LATENCY_ALLOWANCE_MS = 30_000;
 export const leanCacheAgeWorstMs = (): number => LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS + LEAN_LATENCY_ALLOWANCE_MS;
 /** The tap definition beside the counts: what the strong look needs, and which numbers are hand-set. */
 export const LEAN_STRONG_DEFINITION =
-  `The large headline and the badge need all four: a score 30 points or more from 50; grade A (75% or more of the read weight agreeing); at least ${LEAN_POSTER_MIN_READ} of the 14 inputs read; and a live read, meaning the regular session is open and the price behind the call is no more than ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes old. The ${LEAN_POSTER_MIN_READ} inputs and the ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes are hand-set, not fitted to data or tested against what followed. Any other lean is shown smaller. Either way it is a score from stated rules, not a probability.`;
+  `The large headline and the badge need all four: a score 30 points or more from 50; grade A (75% or more of the read weight agreeing); at least ${LEAN_POSTER_MIN_READ} of the ${LEAN_VOTING} voting inputs read; and a live read, meaning the regular session is open and the price behind the call is no more than ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes old. The ${LEAN_POSTER_MIN_READ} inputs and the ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes are hand-set, not fitted to data or tested against what followed. Any other lean is shown smaller. Either way it is a score from stated rules, not a probability.`;
 
 export type LeanSession = "open" | "before the open" | "after the close" | "no session today";
 /** Where the regular session stands at an instant (New York calendar, holidays and early closes included). */

@@ -140,7 +140,7 @@ export interface RecomputedLevels {
   floor: number | null;
   /** The turning point as the method defines it (volatility solved with the carry r and q). */
   turningPoint: number | null;
-  /** The same search with the exposures' own volatility (solved with no carry): how far that one choice moves it. */
+  /** The same search with the exposures' own volatility (Schwab's figure kept when no quote solves): how far that one choice moves it. */
   turningPointSameVol: number | null;
   /** Every sign change found in the turning-point search. */
   crossings: number[];
@@ -218,8 +218,8 @@ export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
     if (!(c.T > 0) || !Number.isFinite(c.strike)) continue;
     if (!(c.weight > 0)) continue;
     const sign = c.side === "C" ? 1 : -1;
-    // Exposures: volatility solved with no carry (the forward's choice), gamma priced with r and q.
-    const sigma = checkSigma(c, spot, 0, 0);
+    // Exposures: volatility solved and gamma priced with the same r and q.
+    const sigma = checkSigma(c, spot, r, q);
     const g = checkGamma(spot, c.strike, sigma, c.T, r, q);
     if (g > 0 && Number.isFinite(g)) {
       byStrike.set(c.strike, (byStrike.get(c.strike) ?? 0) + sign * exposure(g, c.weight, spot));
