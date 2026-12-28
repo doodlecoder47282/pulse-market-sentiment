@@ -290,6 +290,8 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
   // ─── Category 4: REALTIME TARGETS HIT ──────────────────────────────
   // If SPX has hit / passed the compressed bull (calls) or bear (puts)
   // target → strong exit signal. At 50% of distance → mild.
+  // Parts of the score that could not be worked out, said after the reasons that were.
+  const notRead: string[] = [];
   let targetsScore = 0;
   let targetsReason = "";
   try {
@@ -297,15 +299,11 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
     // stop has fired (it overrides every other category).
     const data: any = hardStop >= 100 ? null : (await callInternal("/api/models?symbol=^GSPC&experimental=1", { timeoutMs: MODELS_CALL_TIMEOUT_MS })).body;
     const daily = data?.horizons?.daily;
-    if (daily) {
+    if (daily && !daily.audit?.scenarioTargets) notRead.push(`close levels: expected move not read (${daily.audit?.moveNotRead ?? "no reason given"})`);
+    else if (daily) {
       const rt = await computeRealtimeTargets({
         spot: daily.spot,
-        scenarioTargets: daily.audit?.scenarioTargets ?? {
-          bull: daily.spot,
-          base: daily.spot,
-          bear: daily.spot,
-          oneDayEM: 0,
-        },
+        scenarioTargets: daily.audit.scenarioTargets,
         audit: daily.audit ?? {},
         symbol: "^GSPC",
       });
@@ -412,6 +410,8 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
       // Counted from the whole minute, as before, so a full day gives the same number it always did.
       const minutesRemaining = Math.max(1, sessionLengthAt(asOf) - nowMod);
       const dayUnit = hz.currentDayUnit();
+      if (dayUnit == null) notRead.push("hazard: not read (no whole session of minute bars is on file)");
+      else {
       const optSide = pos.side === "call" ? "C" as const : "P" as const;
       const absDelta = hz.estimateOdteDelta({ spot, strike: pos.strike, side: optSide, minutesRemaining, dayUnitPts: dayUnit });
       const TGT_PCT = 50, STP_PCT = 20; // matches sizer + hard stop convention
@@ -423,7 +423,8 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
         stopPts,
         direction: underlyingSide === "long" ? "up" : "down",
       });
-      if (!("error" in res)) {
+      if ("error" in res) notRead.push(`hazard: not read (${res.error})`);
+      else {
         const breakeven = STP_PCT / (TGT_PCT + STP_PCT); // ~0.286, then friction pad
         const pad = 0.04; // spread/slippage friction
         const pStar = breakeven + pad;
@@ -442,6 +443,7 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
             hazardReason = `hazard: cond win ${(pWin * 100).toFixed(0)}% — decayed from ${(entryPWin * 100).toFixed(0)}% at entry, breakeven ${(pStar * 100).toFixed(0)}% (${heldMin}min, n=${step.alive})`;
           }
         }
+      }
       }
     }
   } catch {
@@ -508,6 +510,7 @@ async function evaluatePosition(pos: TrackedPosition): Promise<ExitBrainEval> {
   if (vixReason) reasons.push(vixReason);
   if (gammaReason) reasons.push(gammaReason);
   if (hazardReason) reasons.push(hazardReason);
+  reasons.push(...notRead);
 
   mem.lastEvalScore = exitScore;
 

@@ -264,7 +264,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const clipBoxes: ChartCheck["clipBoxes"] = [];
   const edge = (whole: string, color: string, fromTop: boolean) => {
     const texts = [whole, whole.replace(" on ", ", "), whole.replace(/ on [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")].filter((t) => measure(p, t, fs, 600) + 12 <= R - L - 8);
-    const at = placeClipMark(texts.map((t) => measure(p, t, fs, 600) + 12), L + 4, fs + 6, 4, { top: top + 4, bottom: B - 1 }, fromTop, [...tagBoxes, ...clipBoxes]);
+    const at = placeClipMark(texts.map((t) => measure(p, t, fs, 600) + 12), L + 4, fs + 6, 4, { top: top + 4, bottom: B - 1 }, fromTop, [...tagBoxes, ...clipBoxes], o.compact ? 0 : 1.25);
     if (!at) return;
     const { x, y, w, h } = at.box, t = texts[at.text];
     ctx.fillStyle = "rgba(13,17,23,0.92)"; rr(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
@@ -290,7 +290,9 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const lower = (n: string) => (/^(Day|Week|Month) /.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
   // The pill's names: the lead, then as many others as fit, then "+n" for the rest (always kept).
   const namesOf = (g: Group, room: number): string => {
-    const ns = [g.lead, ...g.members.filter((m) => m !== g.lead).sort((a, b) => rankOf(a) - rankOf(b))].map((m, j) => (j ? lower(dateLess(m.name)) : dateLess(m.name)));
+    // A name said once: two readings of max pain a few points apart are one name on the pill.
+    const ns = [g.lead, ...g.members.filter((m) => m !== g.lead).sort((a, b) => rankOf(a) - rankOf(b))].map((m, j) => (j ? lower(dateLess(m.name)) : dateLess(m.name)))
+      .filter((n, j, all) => all.findIndex((q) => q.toLowerCase() === n.toLowerCase()) === j);
     for (let k = ns.length; k >= 1; k--) {
       const more = ns.length - k, t = `${ns.slice(0, k).join(", ")}${more ? ` +${more} more` : ""}`;
       if (measure(p, t, fs) <= room) return t;
@@ -483,7 +485,8 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   const wrap2 = (t: string, room: number): string[] | null => {
     const words = t.split(" "); let a2 = "";
     for (let k = 1; k < words.length; k++) { const l1 = words.slice(0, k).join(" "), l2 = words.slice(k).join(" "); if (measure(p, l1, F) <= room && measure(p, l2, F) <= room) a2 = `${l1}\n${l2}`; }
-    return a2 ? a2.split("\n") : null;
+    // A row never ends on the dot that joined its two parts.
+    return a2 ? a2.split("\n").map((r) => r.replace(/ ·$/, "")) : null;
   };
   /** The words on at most `max` rows, each full before the next; null when they do not fit. */
   const wrapN = (t: string, room: number, max: number): string[] | null => {

@@ -9,7 +9,7 @@
 // panel from the live replies. Pure.
 
 import {
-  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, MODEL_DTE_MAX, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP, SIGMA_VIX_MISSING,
+  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, MODEL_DTE_MAX, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP,
   STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
 } from "./modelLevelRules";
 import { AREAS_RULES_VERSION, CLEAR_PCT, JOIN_SHARE, MAX_AREA_PCT, MIN_OTHER_SESSIONS, STEP_PCT, UNUSUAL_MULTIPLE } from "./volumeAreas";
@@ -38,7 +38,7 @@ export interface Derivation {
 const pct = (x: number) => `${+(x * 100).toFixed(2)}%`;
 const win = `${MODEL_DTE_MAX.daily} days out on the Today view, ${MODEL_DTE_MAX.weekly} on Week, ${MODEL_DTE_MAX.monthly} on Month and ${MODEL_DTE_MAX.quarterly} on 3 months`;
 const CHAIN = `Schwab's SPY option chain for every expiry up to ${win}, its strikes scaled to SPX points by the SPX to SPY price ratio read at the same time (the SPY view uses SPY's own). Each contract is weighted by its open interest, not the day's volume, times how strongly it makes a dealer hedge (its gamma).`;
-const SIGMA = `"Sigma" here is the VIX turned into an at-the-money volatility and scaled to the view (${SIGMA_DAYS.daily}, ${SIGMA_DAYS.weekly}, ${SIGMA_DAYS.monthly} or ${SIGMA_DAYS.quarterly} trading days), with the VIX held between ${SIGMA_VIX_CLAMP[0]} and ${SIGMA_VIX_CLAMP[1]} and ${SIGMA_VIX_MISSING} used when it is missing`;
+const SIGMA = `"Sigma" here is the VIX turned into an at-the-money volatility and scaled to the view (${SIGMA_DAYS.daily}, ${SIGMA_DAYS.weekly}, ${SIGMA_DAYS.monthly} or ${SIGMA_DAYS.quarterly} trading days), with the VIX held between ${SIGMA_VIX_CLAMP[0]} and ${SIGMA_VIX_CLAMP[1]}; with no VIX read, these levels are not named`;
 
 export const DERIVATIONS: Derivation[] = [
   {
@@ -88,7 +88,7 @@ export const DERIVATIONS: Derivation[] = [
   {
     id: "stretch", names: ["STRETCH 1 UP", "STRETCH 2 UP", "STRETCH 1 DOWN", "STRETCH 2 DOWN"], group: "option levels",
     inputs: "The ceiling and the floor.",
-    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance from floor to ceiling (${pct(STRETCH_X.missingSpreadPct)} of the price when either is missing). Listed under the chart, not drawn as lines.`,
+    rule: `The price plus or minus ${STRETCH_X.t1} and ${STRETCH_X.t2} times the distance from floor to ceiling; none is listed when either is missing. Listed under the chart, not drawn as lines.`,
     handSet: `${STRETCH_X.t1} and ${STRETCH_X.t2} are hand-set.`, readFrom: "chain", record: null,
   },
   {

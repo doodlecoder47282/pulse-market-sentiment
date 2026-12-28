@@ -163,7 +163,7 @@ interface DayPath {
 }
 
 let dayCache: DayPath[] | null = null;
-let refUnitCache: number | null = null;
+let refUnitCache: number | null = null; // only a measured unit is kept
 
 function invalidateCaches(): void {
   dayCache = null;
@@ -204,11 +204,12 @@ function loadDays(): DayPath[] {
 /** Reference vol unit = median 1-min unit over the most recent 20 sessions.
  *  Requested thresholds are assumed to be sized for THIS tape; each
  *  historical day's thresholds get scaled by (dayUnit / refUnit). */
-function refUnit(): number {
+function refUnit(): number | null {
   if (refUnitCache != null) return refUnitCache;
   const days = loadDays();
   const recent = days.slice(-20).map((d) => d.unit).sort((a, b) => a - b);
-  refUnitCache = recent.length > 0 ? recent[Math.floor(recent.length / 2)] : 1;
+  // No whole session on file: not measured. (It was 1 point a minute, which nothing had measured.)
+  refUnitCache = recent.length > 0 ? recent[Math.floor(recent.length / 2)] : null;
   return refUnitCache;
 }
 
@@ -270,6 +271,7 @@ export function computeHazard(opts: {
     return { error: `insufficient minute history — ${days.length} days cached (need 20+)`, sampleSize: 0 };
   }
   const ref = refUnit();
+  if (ref == null) return { error: "the size of a usual one-minute move was not read: no whole session of minute bars is on file", sampleSize: 0 };
 
   type Sample = { outcome: "target" | "stop" | "expire"; minutes: number };
   const samples: Sample[] = [];
@@ -371,8 +373,8 @@ export function optionPctToPoints(pct: number, entryPrice: number, absDelta: num
   return (Math.abs(pct) / 100) * entryPrice / Math.max(0.1, absDelta);
 }
 
-/** Current day's vol unit — falls back to reference unit before enough bars print. */
-export function currentDayUnit(): number {
+/** Current day's vol unit: the reference unit before enough bars print, null when no session is on file. */
+export function currentDayUnit(): number | null {
   const days = loadDays();
   const today = etParts(Date.now()).date;
   const d = days.find((x) => x.date === today);

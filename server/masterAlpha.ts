@@ -29,7 +29,7 @@ import { horizonTargetIso } from "./impliedScenario";
 import { yearsToExpiry } from "./timeToExpiry";
 import { etDate, nextTradingDay } from "./exchangeCalendar";
 import { gammaBudgetContracts } from "./sizingMath";
-import { atmContractFrom, contractsFromAsk, lockedTargetAlignment, masterAlphaPromotionGate, promotedForecastBps, resolveMasterAlphaRiskBudget, type MasterAlphaPromotion } from "./masterAlphaFit";
+import { atmContractFrom, contractsFromAsk, lockedTargetAlignment, masterAlphaPromotionGate, promotedForecastBps, resolveMasterAlphaRiskBudget, sizeNeedsVix, type MasterAlphaPromotion } from "./masterAlphaFit";
 import { feeForProduct } from "./feeConfig";
 import { userTargets } from "./gammaLevels";
 import { readFileSync } from "node:fs";
@@ -188,8 +188,8 @@ export interface MasterAlphaOutput {
   charmZero:           number | null;
 
   // GTBR
-  gtbrPoints:          number;
-  gtbrPct:             number;
+  gtbrPoints:          number | null;      // null: VIX or the gamma at the price not read
+  gtbrPct:             number | null;
 
   // pivot proximity (closest classic/fib/camarilla level to spot)
   nearestPivot:        { name: string; value: number; distBps: number } | null;
@@ -425,11 +425,11 @@ function gexRegime(gexTotal_M: number): GexRegimeResult {
 // This approximates the BS-balance re-arrangement without per-contract data.
 function gtbrComponent(
   spot: number, gammaAtSpot_M: number, vix: number | null, horizon: Horizon
-): { component: AlphaComponent; gtbrPoints: number; gtbrPct: number } {
+): { component: AlphaComponent; gtbrPoints: number | null; gtbrPct: number | null } {
   if (!vix || vix <= 0 || gammaAtSpot_M === 0) {
     return {
       component: neutralComponent("GTBR — momentum trigger", "REF §5.4.4 / AFA 2024", W_GTBR),
-      gtbrPoints: 0, gtbrPct: 0,
+      gtbrPoints: null, gtbrPct: null, // not read: never a trigger 0 points away
     };
   }
   // dt scales by horizon
@@ -547,13 +547,13 @@ function horizonOptionYears(horizon: Horizon, nowMs: number = Date.now()): numbe
 }
 
 function sizePosition(
-  spot: number, vix: number | null, dollarGamma_M: number,
+  spot: number, vix: number, dollarGamma_M: number,
   rHat_bps: number, riskBudget_M: number, horizon: Horizon
 ): { contracts: number; pnl_M: number; dg_per_contract: number; premium_per_contract: number; premiumAtRisk_M: number; binding: string } {
   const R = rHat_bps / 10000;
   const pnl_M = 50 * Math.abs(dollarGamma_M) * R * R;
   // ATM-equivalent per-contract $Γ
-  const sigma = Math.max(0.08, vixToAtmPct(vix ?? 20) / 100);
+  const sigma = Math.max(0.08, vixToAtmPct(vix) / 100);
   // T of an option expiring at the horizon's target expiry, on the one clock
   // (timeToExpiry: calendar minutes to the settlement instant / 525,600, the
   // same basis as VIX). After today's close the daily target rolls to the
@@ -629,6 +629,8 @@ WHAT THE NUMBERS MEAN:
 - TW multiplier (1.86×) is applied ONCE, only on 3rd-Thu/Fri of Mar/Jun/Sep/Dec.
 - nearestPivot tells you which PRIOR-DAY classic/fib/camarilla level the spot is nearest to.
 - lockedTargetAlignment maps the composite to the operator's own saved SPX levels; "n/a" means there is no such read, so say that and name no level.
+
+- A null field was not read. Say "not read" and give the reason from its note; never put a number in its place. A null gtbrPoints means there is no GTBR trigger to give.
 
 OUTPUT FORMAT (markdown, concise):
 
@@ -721,7 +723,9 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
 
   // --- Sizing: promoted fit AND the user's own budget input ---
   const budget = resolveMasterAlphaRiskBudget(input);
-  const size = sizePosition(spot, vix, dollarGamma_M, edgeBps, (budget.dollars ?? 0) / 1e6, h);
+  // No VIX, no size: nothing stands in for it.
+  const noVix = sizeNeedsVix(vix);
+  const size = noVix ? null : sizePosition(spot, vix as number, dollarGamma_M, edgeBps, (budget.dollars ?? 0) / 1e6, h);
   // SF-7: the count is priced on the CHOSEN contract (ATM option of the
   // horizon's target expiry on the fitted side) at its Schwab ask plus the
   // fee, whole contracts rounded down, never on a model premium: premium plus
@@ -729,7 +733,7 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
   let chosen: { strike: number; ask: number; symbol: string | null; type: "C" | "P" } | null = null;
   let sizeFromAsk: ReturnType<typeof contractsFromAsk> = null;
   let sizeWhyNot = "";
-  const wantsSize = promoted && budget.dollars != null && budget.dollars > 0 && gatedSignal !== "NEUTRAL" && gatedSignal !== "UNRATED";
+  const wantsSize = !noVix && promoted && budget.dollars != null && budget.dollars > 0 && gatedSignal !== "NEUTRAL" && gatedSignal !== "UNRATED";
   if (wantsSize) {
     try {
       const { getOptionChain } = await import("./schwab");
@@ -752,7 +756,8 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
     }
   }
   const sized = wantsSize && sizeFromAsk != null;
-  const sizingNote = !promoted ? "no size: direction unrated (no promoted fit)"
+  const sizingNote = noVix ? `no size: ${noVix}`
+    : !promoted ? "no size: direction unrated (no promoted fit)"
     : budget.dollars == null ? `no size: ${budget.source}`
     : !wantsSize ? "no size: neutral forecast"
     : !sized ? `no size: ${sizeWhyNot}`
@@ -807,7 +812,7 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
     putWallStrike:   putWallStrike   != null ? Math.round(putWallStrike)   : null,
     charmZero:       audit.charmZero != null ? Math.round(audit.charmZero) : null,
     gtbrPoints: gtbrR.gtbrPoints,
-    gtbrPct: r2(gtbrR.gtbrPct * 100),
+    gtbrPct: gtbrR.gtbrPct != null ? r2(gtbrR.gtbrPct * 100) : null,
     // Size only with a promoted fit and the user's budget; premium at risk
     // <= that budget (the most the size loses if the options expire worthless).
     recommendedContracts: sized ? sizeFromAsk!.contracts : null,
@@ -815,7 +820,7 @@ export async function runMasterAlpha(input: MasterAlphaInput): Promise<MasterAlp
     premiumAtRisk_M: sized ? sizeFromAsk!.premiumAtRisk / 1e6 : null,
     sizeBinding: sized ? sizeFromAsk!.binding : null,
     sizingNote,
-    dollarGamma_per_contract_M: size.dg_per_contract,
+    dollarGamma_per_contract_M: size?.dg_per_contract ?? null,
     dollarGammaAggregate_M: r2(dollarGamma_M),
     gammaPnlAt_r_hat_M: gammaPnlAt_r_hat != null ? r2(gammaPnlAt_r_hat) : null,
     netCharm_M: r2(netCharm_M),

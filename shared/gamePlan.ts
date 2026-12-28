@@ -269,7 +269,6 @@ const SOURCE_WORDS: Record<string, string> = {
   "0dte-straddle": "option-priced: today's at-the-money straddle",
   "implied-atm": "option-priced: the expiry's at-the-money implied volatility",
   "vix-scaled": "an estimate from the VIX, not option-priced",
-  "fixed-fallback": "a fixed stand-in, not option-priced",
 };
 
 /** The plan from its inputs. Pure. */

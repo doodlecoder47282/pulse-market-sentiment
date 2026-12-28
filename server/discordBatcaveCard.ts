@@ -39,6 +39,8 @@ import { dexSlopeSignFromAudit } from "@shared/gammaRegime";
 import { getTodayEventContext } from "./volCalendar";
 import { webhookOrWarn, safeErrorSummary } from "./webhookConfig";
 import { internalJson, isInternalRoute } from "./internalApi";
+import { viewOdds } from "../shared/viewOdds";
+import type { CardResult } from "./cardSlot";
 
 const PORT = Number(process.env.PORT ?? 5000);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -254,19 +256,27 @@ function etDate(): string {
 }
 
 // ─── main poster ─────────────────────────────────────────────────────────
-export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise<{ ok: boolean; preview: string }> {
+export async function postBatcaveDailyCard(opts?: { dryRun?: boolean; /** The scheduled slot this card is for: a daily card tried again at 9:31 is still the daily one. Left out (a card asked for by hand): read off the clock. */ slot?: "daily" | "halfhour" }): Promise<CardResult> {
   const [data, quotes] = await Promise.all([
     fetchJSON("/api/models?symbol=SPX"),
     fetchJSON("/api/quotes"),
   ]);
-  if (!data) return { ok: false, preview: "models endpoint failed" };
+  if (!data) return { ok: false, preview: "models endpoint failed", notSent: "the models read failed" };
   const daily = data?.horizons?.daily;
-  if (!daily) return { ok: false, preview: "daily horizon missing" };
+  if (!daily) return { ok: false, preview: "daily horizon missing", notSent: "the daily model was not built" };
 
   const spot = daily.spot ?? 0;
   const audit = daily.audit ?? {};
-  const sp = audit.scenarioProb ?? { bull: 0, base: 0, bear: 0 };
-  const st = audit.scenarioTargets ?? { bull: spot, base: spot, bear: spot, oneDayEM: spot * 0.005 };
+  // Null: not read (shared/viewOdds.ts, the site's one rule); each line then prints no percent and nothing is recorded.
+  const odds = viewOdds(audit), sp = odds.probs;
+  const oddsPct = (k: "bull" | "base" | "bear") => (sp ? `${sp[k]}%` : "n/r");
+  const st = audit.scenarioTargets;
+  // The card's triggers and close levels all rest on the expected move. Not read: nothing is posted (half a percent of
+  // the price stood in for it, and the price itself for the close levels).
+  if (!(spot > 0) || !st || !(Number(st.oneDayEM) > 0)) {
+    const why = spot > 0 ? `the 1-day expected move was not read${audit.moveNotRead ? ` (${audit.moveNotRead})` : ""}` : "the SPX price was not read";
+    return { ok: false, preview: `not posted: ${why}`, notSent: why };
+  }
   // Sign of the dealer delta-exposure slope. A sign only (the old "DFI +499 (BULLISH)" was this sign at a display ceiling).
   const dexSlope = dexSlopeSignFromAudit(audit);
   const rb = daily.rangeBox;
@@ -420,8 +430,8 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
     supportBelow.find((l) => l.kind === "zeroGamma")?.price ??
     (auditGammaZero != null && auditGammaZero < spot ? auditGammaZero : null);
 
-  // EM-based hard fallback so triggers are NEVER null/0
-  const oneDayEM = (st.oneDayEM ?? spot * 0.005) as number;
+  // Where no level gives a trigger, one expected move from the price.
+  const oneDayEM = st.oneDayEM as number;
 
   // Calls path: γ-zero+ trigger, then 2 ascending resistances above it, then
   // call wall as terminal target — only if wall is genuinely above the last
@@ -506,9 +516,10 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
 
   const close =
     `CLOSE TARGETS\n` +
-    `  BULL ${pad(String(sp.bull) + "%", 4)}  →  ~${fmt0(liveTargets.bull)}  (eod ~${fmt0(st.bull)})\n` +
-    `  BASE ${pad(String(sp.base) + "%", 4)}  →  ~${fmt0(liveTargets.base)}\n` +
-    `  BEAR ${pad(String(sp.bear) + "%", 4)}  →  ~${fmt0(liveTargets.bear)}  (eod ~${fmt0(st.bear)})` +
+    `  BULL ${pad(oddsPct("bull"), 4)}  →  ~${fmt0(liveTargets.bull)}  (eod ~${fmt0(st.bull)})\n` +
+    `  BASE ${pad(oddsPct("base"), 4)}  →  ~${fmt0(liveTargets.base)}\n` +
+    `  BEAR ${pad(oddsPct("bear"), 4)}  →  ~${fmt0(liveTargets.bear)}  (eod ~${fmt0(st.bear)})` +
+    (sp ? "" : `\n  n/r: odds not read, ${odds.why}`) +
     liveDiagLine;
 
   const rangeProse = (() => {
@@ -845,18 +856,18 @@ export async function postBatcaveDailyCard(opts?: { dryRun?: boolean }): Promise
       10,
     );
     const isDailySlot = etHour === 9 && etMin === 30;
-    recordPrediction({
+    if (sp) recordPrediction({
       date: etDate,
       capturedAt: Math.floor(Date.now() / 1000),
       spot,
       targetBull: st.bull as number,
       targetBase: st.base as number,
       targetBear: st.bear as number,
-      probBull: (sp.bull as number) / 100,
-      probBase: (sp.base as number) / 100,
-      probBear: (sp.bear as number) / 100,
+      probBull: sp.bull / 100,
+      probBase: sp.base / 100,
+      probBear: sp.bear / 100,
       oneDayEm: oneDayEM,
-      source: isDailySlot ? "daily" : "halfhour",
+      source: opts?.slot ?? (isDailySlot ? "daily" : "halfhour"),
       probSource: typeof audit.scenarioProbSource === "string" ? audit.scenarioProbSource : null,
     });
   } catch (e: any) {

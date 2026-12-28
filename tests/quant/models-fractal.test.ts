@@ -235,7 +235,7 @@ test("'How these levels are found' is generated from the numbers the code uses, 
   }
   // server/models.ts builds its levels from the same numbers.
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  for (const name of ["WALL_BAND_PCT", "UPSIDE_TARGET_X.pastFlip", "DOWNSIDE_TARGET_X.noFlip", "STRETCH_X.t1", "SIGMA_DAYS[horizon]"]) assert.ok(models.includes(name), name);
+  for (const name of ["WALL_BAND_PCT", "UPSIDE_TARGET_X.pastFlip", "DOWNSIDE_TARGET_X.noFlip", "STRETCH_X.t1", "viewSigma(spot, vix, horizon)"]) assert.ok(models.includes(name), name);
 });
 
 test("wiring: the chart draws the nested horizons, the routes and the boxes; the years zoom and the panel are on the tab", () => {
@@ -412,9 +412,9 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   assert.equal(middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 39, { bull: 7400, bear: 7200 }).overShown, 2);
   // Wiring: the chart's grid is the view's own odds grid, published by /api/models; the fractal route reads none.
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
+  assert.match(panel, /viewOdds\(a\)\.source === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(models, /impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras\.impliedCdf/);
+  assert.match(models, /impliedCdfGrid: scenarioProb && scenarioTargets && horizonEM != null && extras\.impliedCdf/);
   assert.match(models, /\[scenarioTargets\.bull, scenarioTargets\.bear\]/);
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base, bullEnd != null && bearEnd != null \? \{ bull: bullEnd, bear: bearEnd \} : null\)/);
@@ -584,7 +584,7 @@ test("re-review: odds dated to their expiry; every turn named; the phone scan ch
   assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); namesTurn = true; \}/, "phone: the level's name at each turn");
   assert.match(chart, /Turns: \{turnWords\.join\("; "\)\}/, "every turn named in the legend, labels dropped for room included");
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /oddsExpiry=\{a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
+  assert.match(panel, /oddsExpiry=\{odds\.source === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
   const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
   assert.match(scan, /if \(!viewDrawn\) throw new Error\(`the chart did not switch to the \$\{view\} view/);
 });

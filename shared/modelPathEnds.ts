@@ -13,7 +13,7 @@
 //   base path  ends at the price                    = audit.scenarioTargets.base
 //   bear path  ends at the price minus one move     = audit.scenarioTargets.bear
 // "One move" is the view's expected move (shared/horizonExpectedMove.ts): priced from options when they are
-// in, an estimate from the VIX (the fear gauge) when they are not, a fixed stand-in when both are missing.
+// in, an estimate from the VIX (the fear gauge) when they are not. With neither there is no move and no path.
 // The odds beside each line are the odds of the graded event at that same price (server/calibration.ts):
 // bull = a close at or above the bull end, bear = a close at or below the bear end, base = neither, which is
 // a close between the two ends. The base line is drawn flat at the price because that is the centre of that range
@@ -36,7 +36,8 @@ export interface PathWaypoint { label: string; t: number; price: number }
 export interface BuiltPath {
   kind: PathKind;
   name: string;
-  probability: number;
+  /** Null: the odds were not read. */
+  probability: number | null;
   target: number;
   waypoints: PathWaypoint[];
   color: PathKind;
@@ -65,7 +66,7 @@ export function pathsAtPricedMove(i: {
   spot: number;
   targets: PathTargets;
   labels: readonly string[];
-  probs: { bull: number; base: number; bear: number };
+  probs: { bull: number; base: number; bear: number } | null;
 }): BuiltPath[] {
   const n = i.labels.length;
   const line = (kind: PathKind): BuiltPath => {
@@ -77,7 +78,7 @@ export function pathsAtPricedMove(i: {
     return {
       kind,
       name: kind === "base" ? "BASE" : kind === "bull" ? "BULL" : "BEAR",
-      probability: i.probs[kind] / 100,
+      probability: i.probs ? i.probs[kind] / 100 : null,
       target: end,
       waypoints,
       color: kind,

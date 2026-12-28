@@ -19,7 +19,8 @@ export interface OddsTargets { bull: number; base: number; bear: number }
 
 export interface CloseOdds {
   kind: PathKind;
-  pct: number;
+  /** Null: the odds are not read (shared/viewOdds.ts). */
+  pct: number | null;
   /** "UPPER 16%" */
   label: string;
   /** "7,300 or higher" / "7,198 to 7,300" / "7,198 or lower"; empty when the targets are not known. */
@@ -32,14 +33,14 @@ const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinit
 const k = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
 
 /** The odds beside one path: its percent and the close it is the odds of. */
-export function closeOdds(kind: PathKind, probs: { bull: number; base: number; bear: number }, targets: Partial<OddsTargets> | null | undefined): CloseOdds {
-  const pct = probs[kind];
+export function closeOdds(kind: PathKind, probs: { bull: number; base: number; bear: number } | null, targets: Partial<OddsTargets> | null | undefined): CloseOdds {
+  const pct = probs ? probs[kind] : null;
   const name = kind === "bull" ? "UPPER" : kind === "base" ? "BASE" : "LOWER";
   const bull = targets?.bull, bear = targets?.bear;
   const rangeText = kind === "bull" ? (fin(bull) ? `${k(bull)} or higher` : "")
     : kind === "bear" ? (fin(bear) ? `${k(bear)} or lower` : "")
     : fin(bull) && fin(bear) ? `${k(bear)} to ${k(bull)}` : "";
-  return { kind, pct, label: `${name} ${pct}%`, rangeText, chip: `${pct}% ${kind === "bull" ? "at or above" : kind === "bear" ? "at or below" : "in between"}` };
+  return { kind, pct, label: pct == null ? name : `${name} ${pct}%`, rangeText, chip: pct == null ? "odds not read" : `${pct}% ${kind === "bull" ? "at or above" : kind === "bear" ? "at or below" : "in between"}` };
 }
 
 /** One line that says what the three odds are; shown wherever they appear. */

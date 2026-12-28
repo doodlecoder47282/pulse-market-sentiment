@@ -366,7 +366,7 @@ export interface HorizonLike {
   horizon: FractalView; spot: number; targetIso?: string | null;
   audit: { scenarioTargets?: { horizonEM?: number } | null; expectedMove?: { oneSigma?: number; source?: string } | null };
 }
-const SIZE_FROM: Record<string, string> = { "0dte-straddle": "priced by same-day options", "implied-atm": "priced by options", "vix-scaled": "estimate from the VIX", "fixed-fallback": "fixed stand-in" };
+const SIZE_FROM: Record<string, string> = { "0dte-straddle": "priced by same-day options", "implied-atm": "priced by options", "vix-scaled": "estimate from the VIX" };
 
 /** The option-priced envelopes, one per built horizon: the same move the bull and bear paths end on. */
 export function optionEnvelopes(hs: Partial<Record<FractalView, HorizonLike | null>>, nowMs: number): EnvelopeSet {

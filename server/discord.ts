@@ -235,7 +235,7 @@ export async function postDailyModelCard(): Promise<boolean> {
       `base ${String(scen.base).padStart(2)}%  ${bar(scen.base)}\n` +
       `bear ${String(scen.bear).padStart(2)}%  ${bar(scen.bear)}\n` +
       "```\n" + `_${card.scenarioSourceLabel}_`
-    : "_scenario weights unavailable_";
+    : `_${card.scenarioSourceLabel}_`;
 
   const embed: DiscordEmbed = {
     title: `SPX · Daily Model · ${fmtPrice(spot)}`,
