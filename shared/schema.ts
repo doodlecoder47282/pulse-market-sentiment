@@ -218,10 +218,11 @@ export interface SectorNode {
   symbol: string;
   name: string;
   hue: number;
-  r1d: number; r1w: number; r1m: number;      // raw returns (%)
-  rs1d: number; rs1w: number; rs1m: number;    // relative strength vs SPY (%)
-  heat: number;                                 // weighted RS blend (color driver)
-  last: number;                                 // last close
+  // null = not read (no bars, or too few): never 0%
+  r1d: number | null; r1w: number | null; r1m: number | null;    // raw returns (%)
+  rs1d: number | null; rs1w: number | null; rs1m: number | null; // relative strength vs SPY (%)
+  heat: number | null;                          // weighted RS blend (color driver)
+  last: number | null;                          // last close
 }
 
 export interface LeaderNode {
@@ -231,9 +232,9 @@ export interface LeaderNode {
   sectorId: string;
   name: string;
   hue: number;
-  r1d: number; r1w: number; r1m: number;
-  rs1d: number; rs1w: number; rs1m: number;
-  last: number;
+  r1d: number | null; r1w: number | null; r1m: number | null;
+  rs1d: number | null; rs1w: number | null; rs1m: number | null;
+  last: number | null;
 }
 
 export interface SectorEdge {
@@ -247,9 +248,11 @@ export interface SectorGridRow {
   sectorName: string;
   etf: string;
   hue: number;
-  r1d: number; r1w: number; r1m: number;
-  rs1d: number; rs1w: number; rs1m: number;
-  heat: number;
+  r1d: number | null; r1w: number | null; r1m: number | null;
+  rs1d: number | null; rs1w: number | null; rs1m: number | null;
+  heat: number | null;
+  /** false: a list of names beside the sectors (the high-beta names), never counted as a sector */
+  isSector: boolean;
   leaders: LeaderNode[];                        // pre-sorted by rs1w desc
 }
 
@@ -258,9 +261,13 @@ export interface SectorWebResponse {
   spy: SectorNode;
   sectors: SectorNode[];
   leaders: LeaderNode[];
+  /** The links the map draws: correlations of 0.30 or more either way, SPY's included. Not for averaging. */
   edges: SectorEdge[];
+  /** Every pair of the 11 sectors that was read, 55 when none is missing: the average and its spread come from these. */
+  pairs: SectorEdge[];
   grid: SectorGridRow[];
-  breadth: { w1: number; m1: number; total: number };
+  /** Sectors ahead of SPY over 1 week and 1 month, each out of the sectors read for it; `of` = the 11. */
+  breadth: { w1: number; m1: number; total: number; totalM1: number; of: number };
 }
 
 // ----- WEF Theme Mapper -----

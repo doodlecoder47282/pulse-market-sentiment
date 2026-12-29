@@ -26,9 +26,11 @@ const NO_CANDLES: Array<{ t: number }> = [];
 /** The windows and candle sizes in plain words, for labels, Details and Copy for AI. */
 const WINDOW_WORDS: Record<string, string> = { "1D": "today", "5D": "the last 5 sessions", "1M": "the last month" };
 const CANDLE_WORDS: Record<string, string> = { "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "60m": "60-minute", "1d": "daily" };
-/** Around the chart inside the card: the card's border (2 px), 16 px of padding, two 4 px gaps and the chart's own frame
- *  and footer line (43 px, measured at 1920 px), 69 px in all, with 1 px to spare. */
+/** Around the chart inside the card: the card's border (2 px), 16 px of padding, two 4 px gaps, the chart's own frame and
+ *  one line of its key (17 px and 3 px over it), 69 px in all, with 1 px to spare. */
 const CHROME_PX = 70;
+/** A line of the level key with its gap. */
+const KEY_LINE_PX = 20;
 /** The Details row closed: 44 px under 1024 px, about 32 px above, with its rule and padding. */
 const DETAILS_ROW_MAX = 52;
 const SEG = "min-h-[44px] min-w-[44px] px-2 font-mono text-[13px] font-semibold tabular-nums lg:min-h-[28px] lg:min-w-[34px]";
@@ -99,12 +101,16 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   const togglesRef = useRef<HTMLDivElement | null>(null);
   const detailsRef = useRef<HTMLDivElement | null>(null);
   const [toggleH, setToggleH] = useState(72);
+  const [toggleW, setToggleW] = useState(0);
+  // The key under the chart: the tallest it has been for this ticker, so a level leaving the plot does not rebuild the chart.
+  const [key, setKey] = useState<{ symbol: string; px: number }>({ symbol: "", px: 0 });
   const [detailsH, setDetailsH] = useState(DETAILS_ROW_MAX);
   useEffect(() => {
     const top = togglesRef.current, det = detailsRef.current;
     if (!top || !det || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       const h = Math.ceil(top.getBoundingClientRect().height);
+      setToggleW(Math.round(top.getBoundingClientRect().width));
       setToggleH((cur) => (Math.abs(cur - h) > 2 ? h : cur));
       const d = Math.min(DETAILS_ROW_MAX, Math.ceil(det.getBoundingClientRect().height));
       setDetailsH((cur) => (Math.abs(cur - d) > 2 ? d : cur));
@@ -115,7 +121,11 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
   // Under 1024 px the window and candle switches are one menu and the overlay switches carry short names on one row
   // (review of #392: three or four rows of switches left a chart 140 to 170 px tall).
   const narrow = !!size && (size.cls === "phone" || size.cls === "tablet");
-  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - CHROME_PX - toggleH - detailsH) / 10) * 10);
+  // Above 1024 px too the switches carry short names while the panel is under 960 px wide: the line that saves is the key's,
+  // and the plot is as tall as it was.
+  const shortNames = !narrow && toggleW < 960;
+  const moreKey = narrow || key.symbol !== symbol ? 0 : Math.max(0, key.px + 3 - KEY_LINE_PX);
+  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - CHROME_PX - toggleH - detailsH - moreKey) / 10) * 10);
   const candles = ohlc?.candles ?? [];
   // Whale alert markers and off-exchange levels for this panel's ticker (HMDI-4), on the same switches as the Chart tab's.
   const ov = useChartOverlays(symbol, ohlc?.candles ?? NO_CANDLES, true);
@@ -131,11 +141,12 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
     WHALE_MARKER_DELAY,
     gammaSupported ? `${CHART_LEVEL_WORDS.callWall.label}, ${CHART_LEVEL_WORDS.putWall.label.toLowerCase()} and ${CHART_LEVEL_WORDS.zeroGamma.label.toLowerCase()} are the Chart tab's own read: ${levelSetChip("month45", asOfToMs(gamma?.asOf ?? null))}.` : index ? null : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
     ...bookLinesDetails(book, symbol, { bands }, bookQ.isError),
+    `${candles.length} candles, drawn with Lightweight Charts (TradingView, open source).`,
     chartPriceNote(lastBar, ohlc?.interval ?? view.interval, Date.now()),
     "This panel follows the board ticker unless it is pinned; it never changes the Chart tab's ticker.",
     ...ov.details(symbol, ovReport),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [symbol, view.tf, view.interval, readMs, gammaSupported, levelsNote, gammaQuery.isError, book, bands, bookQ.isError, lastBar, ohlc?.interval, ov.markers, ov.lines, ov.states, ov.prefs, ovReport]);
+  ], [symbol, view.tf, view.interval, candles.length, readMs, gammaSupported, levelsNote, gammaQuery.isError, book, bands, bookQ.isError, lastBar, ohlc?.interval, ov.markers, ov.lines, ov.states, ov.prefs, ovReport]);
   const up = (ohlc?.changePct ?? 0) > 0, down = (ohlc?.changePct ?? 0) < 0;
   return (
     <div className="flex flex-col gap-1 p-2" data-card={`${instanceId}-chart`} data-state={state}>
@@ -148,12 +159,12 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
         {bookSets.map((s) => <LevelSetChip key={s!.set} set={s!.set} takenAtMs={s!.takenAtMs} state={s!.state} expiry={s!.expiry} nameOnly testId={`ws-chart-book-${s!.set}-${instanceId}`} />)}
         <ViewPicker id={instanceId} view={view} onPick={pickView} menu={narrow} />
       </div>
-      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : null} extra={
+      <div><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} compact={narrow ? (size!.cls === "phone" ? "phone" : "tablet") : shortNames ? "tablet" : null} extra={
         <button type="button" aria-pressed={bands} onClick={pickBands} data-testid="overlay-toggle-bands" data-on={bands ? "1" : "0"} data-state={bands ? bandSt.kind : "off"} aria-label={`Level bands${!bands ? ", off" : bandSt.chip ? `, ${bandSt.chip}` : ""}`}
           title={bands ? bandSt.text : "Level bands: switched off"}
           className={`inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-md border text-left text-[13px] transition lg:min-h-[32px] ${narrow && size!.cls === "phone" ? "px-2" : "px-2.5"} ${bands ? "border-border/70 bg-background/40 text-foreground" : "border-border/40 text-muted-foreground"}`}>
           <span className={`inline-block w-4 border-t-2 border-dashed border-[#a78bfa] ${bands ? "" : "opacity-40 grayscale"}`} aria-hidden="true" />
-          <span className="min-w-0" data-testid="overlay-label-bands">{`${narrow ? "Bands" : "Level bands"}${!bands ? " · off" : bandSt.chip && (size?.cls !== "phone" || bandSt.kind === "not_read") ? ` · ${bandSt.chip}` : ""}`}</span>
+          <span className="min-w-0" data-testid="overlay-label-bands">{`${narrow || shortNames ? "Bands" : "Level bands"}${!bands ? " · off" : bandSt.chip && (size?.cls !== "phone" || bandSt.kind === "not_read") ? ` · ${bandSt.chip}` : ""}`}</span>
         </button>} /></div>
       </div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}
@@ -168,7 +179,7 @@ export default function PriceChartPanel({ ticker, instanceId, size, view: saved,
           // Keyed by its height: the chart library builds a new chart when the height changes, and the new one must be
           // given the candles again (Fit height drew empty charts before this).
           <LightweightCandlestick key={`${chartH}-${view.tf}-${view.interval}`} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume
-            flowMarkers={ov.markers} levelLines={ov.lines} bookLines={ownLines} onOverlayReport={setOvReport} />
+            flowMarkers={ov.markers} levelLines={ov.lines} bookLines={ownLines} footer={false} onKeyPx={(px) => setKey((k) => (k.symbol !== symbol ? { symbol, px } : px > k.px ? { symbol, px } : k))} onOverlayReport={setOvReport} />
         )}
       </div>
       <div ref={detailsRef} data-testid={`ws-chart-details-${instanceId}`}>

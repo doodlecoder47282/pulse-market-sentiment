@@ -261,7 +261,45 @@ export interface RegimeZTest {
   method: string;
 }
 
-export const REGIME_BOOTSTRAP_REPS = 299;
+/**
+ * Draws per reading. The smallest p is 1 / (draws + 1), and Benjamini-Hochberg over 21 readings multiplies it by up to
+ * 21: 299 draws gave a smallest q of 0.070, so no single reading could ever pass 0.05 (419 is the fewest that can).
+ */
+export const REGIME_BOOTSTRAP_REPS = 1999;
+
+/**
+ * One replicate of the regime null, in one pass: the series b_t = sign_t * e_t, its Newey-West long-run variance, the z
+ * of its last w days and the length of its terminal run. The same figures as neweyWestLRV + horizonZSeries +
+ * terminalRun (tested), without building the z series: the run is walked back from the end only as far as it goes.
+ */
+export function regimeReplicate(b: Float64Array, w: number, lag: number, band: number): { z: number; run: number } | null {
+  const T = b.length;
+  let sum = 0;
+  for (let i = 0; i < T; i++) sum += b[i];
+  const mu = sum / T;
+  // autocovariances about the mean, expanded: sum (b_i - m)(b_{i-k} - m) = sum b_i b_{i-k} - m (2S - head - tail) + (T-k) m^2
+  let v = 0;
+  for (let k = 0; k <= lag; k++) {
+    let g = 0, head = 0, tail = 0;
+    for (let i = k; i < T; i++) g += b[i] * b[i - k];
+    for (let i = 0; i < k; i++) { head += b[i]; tail += b[T - 1 - i]; }
+    v += (k ? 2 * (1 - k / (lag + 1)) : 1) * (g - mu * (2 * sum - head - tail) + (T - k) * mu * mu) / T;
+  }
+  if (!(v > 0)) return null;
+  const sd = Math.sqrt(v * w * (1 - w / T));
+  let s = 0;
+  for (let i = T - w; i < T; i++) s += b[i];
+  const z = (s - w * mu) / sd, sign = z >= 0 ? 1 : -1;
+  let run = 0, zt = z;
+  for (let t = T - 1; sign > 0 ? zt >= band : zt <= -band; ) {
+    run++;
+    if (t - w < 0) break;
+    s += b[t - w] - b[t];
+    t--;
+    zt = (s - w * mu) / sd;
+  }
+  return { z, run };
+}
 
 /**
  * Regime z-score with a bootstrap null. `r` = daily log returns (oldest first).
@@ -304,21 +342,22 @@ export function regimeZTest(
   const bR = politisWhiteBlockLength(r);
   const mu = mean(r);
   const rand = mulberry32(opts.seed ?? 0x5e9e);
-  const buf = new Float64Array(T);
+  const e = new Float64Array(T), buf = new Float64Array(T);
+  for (let t = 0; t < T; t++) e[t] = r[t] - mu;
   const absZ: number[] = [];
   const runs: number[] = [];
   let zAtLeast = 0;
   let runAtLeast = 0;
   for (let rep = 0; rep < reps; rep++) {
-    for (let t = 0; t < T; t++) buf[t] = (rand() < 0.5 ? -1 : 1) * (r[t] - mu);
-    const zs = horizonZSeries(buf, w, neweyWestLRV(buf, lag));
-    if (!zs.length) continue;
-    const zb = Math.abs(zs[zs.length - 1]);
-    const rb = terminalRun(zs, band);
+    // 32 signs from one draw.
+    for (let t = 0, bits = 0; t < T; t++) { if ((t & 31) === 0) bits = (rand() * 4294967296) >>> 0; buf[t] = (bits >>> (t & 31)) & 1 ? e[t] : -e[t]; }
+    const x = regimeReplicate(buf, w, lag, band);
+    if (!x) continue;
+    const zb = Math.abs(x.z);
     absZ.push(zb);
-    runs.push(rb);
+    runs.push(x.run);
     if (zb >= Math.abs(z)) zAtLeast++;
-    if (rb >= persistence) runAtLeast++;
+    if (x.run >= persistence) runAtLeast++;
   }
   const B = absZ.length;
   const q95 = (xs: number[]) => {

@@ -292,6 +292,8 @@ export interface ModelHorizon {
   horizon: Horizon;
   /** Where ceiling, floor and turning point come from when they are the shared map's (server/sharedLevels.ts); null = the model's own. */
   levelSource?: LevelSource | null;
+  /** Whose options audit.gammaZone was counted from: the Signals map's one expiry, or this view's own window. */
+  sideSet?: import("../shared/modelPlainWords").SideSet | null;
   /** The model's own levels and audit when `levels` carry the shared map's ceiling, floor and turning point. Graded alerts read these. */
   own?: { levels: ModelLevel[]; audit: ModelAudit } | null;
   label: string;                           // "SPX DAILY MODEL" etc.
@@ -1262,9 +1264,14 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     };
   }
 
+  // The options the side above was counted from, said wherever the side is said.
+  const sideSet: ModelHorizon["sideSet"] = shared?.turningPoint != null
+    ? (shared.expiry ? { from: "map", expiry: shared.expiry } : null)
+    : { from: "own", days: DTE_MAX[horizon], chain: chainSymbol === "SPX" ? "$SPX" : "SPY" };
   const horizonOut: ModelHorizon = {
     horizon,
     levelSource,
+    sideSet,
     own,
     label: `${symbol === "^GSPC" ? "SPX" : "SPY"} ${horizon.toUpperCase()} MODEL`,
     symbol,

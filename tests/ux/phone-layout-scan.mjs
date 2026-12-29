@@ -401,7 +401,27 @@ async function open(vp, routeFlow, routeModels = false) {
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   return { ctx, p };
 }
-async function gotoTab(p, t) {
+// The Models tab on a phone keeps its tools, its side cards and its records behind a tap (client/src/components/PhoneFold.tsx).
+// The checks measure every card, so each fold is opened as it is drawn, once (a fold closed afterwards stays closed), and
+// the tools too. "models phone layout" (Part W5) looks at the tab as it is first served, with `folds: false`.
+async function openPhoneFolds(p) {
+  await p.evaluate(() => {
+    if (innerWidth >= 640 || window.__phoneFolds) return;
+    const seen = (window.__phoneFolds = new WeakSet());
+    const open = () => {
+      for (const d of document.querySelectorAll("details[data-phone-fold]")) if (!seen.has(d)) { seen.add(d); d.open = true; }
+      const t = document.querySelector('[data-testid="models-tools-toggle"]');
+      if (t && !seen.has(t)) { seen.add(t); if (t.getAttribute("aria-expanded") === "false") t.click(); }
+    };
+    open();
+    new MutationObserver(open).observe(document.body, { childList: true, subtree: true });
+  }).catch(() => {});
+}
+async function gotoTab(p, t, { folds = true } = {}) {
+  await tapTab(p, t);
+  if (t === "models" && folds) await openPhoneFolds(p);
+}
+async function tapTab(p, t) {
   const top = p.locator(`[data-testid="tab-${t}"]`).first(), bottom = p.locator(`[data-testid="bottomnav-${t}"]`).first();
   if (await top.isVisible().catch(() => false)) return top.click({ timeout: 5000 });
   if (await bottom.isVisible().catch(() => false)) return bottom.click({ timeout: 5000 });
@@ -564,10 +584,11 @@ if (PARTS.has("A2")) try {
     const boxes = Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-level-"], [data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"]')).map((el) => {
       const r = el.getBoundingClientRect();
       const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect());
-      return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), text: el.innerText.replace(/\s+/g, " "), nearest: el.getAttribute("data-nearest") === "true", tag: !!el.querySelector('[data-testid="batcave-chart-nearest-tag"]') };
+      return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, left: r.left, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), text: el.innerText.replace(/\s+/g, " "), nearest: el.getAttribute("data-nearest") === "true", tag: !!el.querySelector('[data-testid="batcave-chart-nearest-tag"]') };
     }).sort((a, c) => a.top - c.top);
     let touching = 0, spill = 0;
-    for (let i = 0; i < boxes.length; i++) { if (boxes[i].textBottom > boxes[i].bottom + 1) spill++; if (i && boxes[i].top < boxes[i - 1].bottom + 1) touching++; }
+    // Two labels touch when they share a column: a phone carries the price on the price axis, across the plot from the names.
+    for (let i = 0; i < boxes.length; i++) { if (boxes[i].textBottom > boxes[i].bottom + 1) spill++; if (boxes.slice(0, i).some((x) => x.left < boxes[i].right && boxes[i].left < x.right && boxes[i].top < x.bottom + 1)) touching++; }
     const prices = boxes.filter((x) => x.id.startsWith("batcave-chart-level-")).map((x) => (x.text.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?(?= [+-])/) || [""])[0]);
     const buttons = Array.from(chart.querySelectorAll("button")).map((x) => x.getBoundingClientRect());
     const merged = boxes.filter((x) => x.id.includes("+"));
@@ -1092,7 +1113,7 @@ function signalsWorst({ close = false } = {}) {
     }));
     await guardRoute(ctx, (u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
       d.dataState = "partial";
-      if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].compositeZ = -0.74; d.axes[0].direction = -1; }
+      if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].direction = -1; d.axes[0].stage = "early"; d.axes[0].lead = { id: "spy_tlt", label: "SPY / TLT", z: -3.42 }; }
       SIG.applied.regime = true;
     }));
     await guardRoute(ctx, (u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
@@ -2012,10 +2033,10 @@ function regimeWorst(variant) {
       if (!Array.isArray(d.axes)) return;
       d.capturedAt = Math.floor(Date.parse(`${prev}T21:10:00Z`) / 1000);
       const a = d.axes.find((x) => x.axis === "size") || d.axes[d.axes.length - 1];
-      a.readings = []; a.direction = 0; a.compositeZ = 0; a.conviction = 0; a.narrative = "Insufficient data.";
+      a.readings = []; a.direction = 0; a.lead = null; a.conviction = 0; a.narrative = "Not read: no price history.";
       d.dataState = "partial";
-      d.headline = "No dominant rotation on the measured axes";
-      d.narrative = `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${a.label} could not be measured (missing data).`; // server/regime.ts buildNarrative
+      d.headline = "No clear rotation on the axes read";
+      d.narrative = `No axis passes the test once it is corrected for the 18 readings looked at. What a card shows below is within what chance gives. Not read (missing price history): ${a.label}.`; // server/regime.ts buildNarrative
       d.warnings = [...(d.warnings || []), "Symbols with no data: IWO, IWN", `Not refreshed this read (older stored bars used, expected ${day}): SPY ${prev}, TLT ${prev}, HYG ${prev} [price history request failed (fixture)]`];
       d.missingSymbols = ["IWO", "IWN"];
       REGIME_ST.applied.regime = true;
@@ -2202,7 +2223,7 @@ if (PARTS.has("C5")) try {
       : [["regime-read", /read \d{1,2}:\d{2} [AP]M ET/], ["regime-thermal", /12 nearest expiries/]]; // shared/regimeCompact.ts THERMAL_BASIS_CHIP
     const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
     // Never "balanced" for an axis that was not read (worst): the size axis says not read.
-    const balancedNotRead = tag === "-worst" && /Balanced/i.test(text("regime-axis-size"));
+    const balancedNotRead = tag === "-worst" && /Balanced|No clear rotation/i.test(text("regime-axis-size"));
     const banned = isBase ? [] : r.rows.filter((x) => REGIME_BANNED.test(x.text)).map((x) => x.id);
     const fixtureOk = !fixture || Object.values(REGIME_ST.applied).every(Boolean);
     const smallOk = isBase || vp.width >= 1024 || r.small.length === 0;
@@ -2214,7 +2235,7 @@ if (PARTS.has("C5")) try {
     if (!isBase && least != null && least < 5) console.log(`  NOTE least headroom under 5 words at ${vp.width}px${tag}`);
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
-    if (balancedNotRead) console.log(`  the size axis was not read but reads Balanced at ${vp.width}px${tag}`);
+    if (balancedNotRead) console.log(`  the size axis was not read but reads as no rotation at ${vp.width}px${tag}`);
     if (banned.length) console.log(`  buy, sell, take or will on screen in: ${banned.join(", ")}`);
     if (tag.startsWith("-worst")) {
       const at = r.copy?.dom || "";
@@ -3730,6 +3751,37 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
       } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
     }
 
+    // The GEX Sniper board on a phone, as a reader opens it: the Greek map's price row is in the panel with no scroll
+    // inside it, under one line of controls; every panel's name is level with its buttons; the price charts carry their
+    // level names in the key under the plot, one row a price, none written over the candles.
+    if (width < 600) try {
+      await wsPick(p, "preset-gex-sniper");
+      const at = [];
+      for (const key of ["price-chart", "greek-map"]) {
+        const el = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).first();
+        await el.scrollIntoViewIfNeeded().catch(() => {});
+        await el.locator(key === "greek-map" ? '[data-spot-row="1"]' : '[data-testid="chart-level-key"]').first().waitFor({ state: "attached", timeout: 45000 }).catch(() => {});
+        await p.waitForTimeout(2500);
+        await el.evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 170));
+        await p.waitForTimeout(400);
+        at.push(await el.evaluate((e) => {
+          const r = e.getBoundingClientRect(), q = (s) => e.querySelector(s)?.getBoundingClientRect(), mid = (x) => x.top + x.height / 2;
+          const name = q('header [data-testid^="ws-panel-handle-"] > span'), close = q('header [data-testid^="ws-panel-close-"]');
+          const row = q('[data-spot-row="1"]'), box = q('[data-testid="heatseeker-grid-box"]'), line = q('[data-testid="heat-head-line"]');
+          const names = Array.from(e.querySelectorAll('[data-testid="chart-level-key"] li[data-kind="price"] [data-part="prices"]')).map((x) => x.textContent);
+          const lw = e.querySelector('[data-chart-engine="lightweight"]');
+          return { off: name && close ? Math.round((mid(name) - mid(close)) * 10) / 10 : null, h: Math.round(r.height), row: row ? [Math.round(row.top - r.top), Math.round(row.bottom - r.top)] : null, box: box ? [Math.round(box.top - r.top), Math.round(box.bottom - r.top)] : null, line: line ? Math.round(line.height) : null, scrolled: e.querySelector('[data-testid^="ws-panel-body-"]').scrollTop, keys: names, titles: lw?.hasAttribute("data-plot-titles") ? JSON.parse(lw.getAttribute("data-plot-titles")) : null };
+        }));
+        await shoot(p, el, `${OUT}/31-workspace-phone-open-${key}.png`).catch(() => {});
+      }
+      const [c, g] = at;
+      const okC = c.keys.length > 0 && new Set(c.keys).size === c.keys.length && Array.isArray(c.titles) && c.titles.length > 0 && c.titles.every((t) => t === "");
+      const okG = !!g.row && !!g.box && g.scrolled === 0 && g.row[0] >= g.box[0] && g.row[1] <= Math.min(g.box[1], g.h) && g.line != null && g.line <= 60;
+      const okT = at.every((x) => x.off != null && Math.abs(x.off) <= 1.5);
+      console.log(`${okC && okG && okT ? "PASS" : "FAIL"} workspace GEX Sniper as opened at ${width}px: price row at ${g.row} in a ${g.h} px panel (map box ${g.box}, controls ${g.line} px); chart key ${c.keys.join(", ") || "none"}, names on the plot ${JSON.stringify(c.titles)}; panel names off their buttons' middle by ${at.map((x) => x.off).join(" and ")} px`);
+      if (!(okC && okG && okT)) failed = true;
+    } catch (e) { failed = true; console.log(`FAIL workspace GEX Sniper as opened at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+
     // Ticker linking on GEX Sniper: unpinned board panels follow the box, pinned ones keep their ticker.
     try {
       await wsPick(p, "preset-gex-sniper");
@@ -4760,7 +4812,7 @@ if (PARTS.has("H")) try {
 // marker and label inside the plot (never over the price scale), no two labels or markers on each other (insider
 // ones included), the label texts by width ("$5.5M call flow" on a phone, "$5.5M call flow, whale alert" from 560 px of
 // plot; a whale alert is a day's premium, many trades, so no label says print)
-// and the level labels by source, the Details rule with its n, no house-banned word (nor sweep or block) on the
+// and the key by source, no name on the plot, the Details rule with its n, no house-banned word (nor sweep or block) on the
 // switches, the labels or in Details; a switch off clears its overlay, survives a reload and on again redraws it.
 // Then the row menu on the Active Flow alerts: 44 px button and items inside the screen, the keyboard (Enter opens
 // on the first item, arrows move, Escape closes and gives focus back), isolate contract and back, Copy for AI for
@@ -4839,8 +4891,11 @@ function ovMeasure(sel) {
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   return {
     markersN: Number(w.getAttribute("data-flow-markers") || "0"), markers: J("data-flow-marker-boxes"), flowLabels: J("data-flow-label-boxes"),
-    flowDropped: Number(w.getAttribute("data-flow-labels-dropped") || "0"), levelLabels: J("data-level-label-boxes"), lines: J("data-level-lines"),
-    levelDropped: Number(w.getAttribute("data-level-labels-dropped") || "0"), insLabels: J("data-insider-label-boxes"), insMarkers: J("data-insider-marker-boxes"),
+    flowDropped: Number(w.getAttribute("data-flow-labels-dropped") || "0"), lines: J("data-level-lines"),
+    // The names given to the chart library to write on the plot (null: the chart said nothing), and the key under it.
+    titles: w.hasAttribute("data-plot-titles") ? J("data-plot-titles") : null,
+    key: Array.from(w.querySelectorAll('[data-testid="chart-level-key"] li')).map((li) => { const r = li.getBoundingClientRect(), o = w.getBoundingClientRect(); return { kind: li.getAttribute("data-kind"), names: li.querySelector('[data-part="names"]').textContent, prices: li.querySelector('[data-part="prices"]').textContent.split(" · "), text: li.textContent.trim(), inside: r.left >= o.left && r.right <= o.right + 0.5 && r.bottom <= o.bottom + 0.5 }; }),
+    insLabels: J("data-insider-label-boxes"), insMarkers: J("data-insider-marker-boxes"),
     pane: { w: Number(w.getAttribute("data-overlay-pane-width") || "0"), h: Number(w.getAttribute("data-overlay-pane-height") || "0") },
     contW: cont ? cont.clientWidth : 0, shown: shown(w),
   };
@@ -4852,7 +4907,7 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   if (!(m.pane.w > 50 && m.pane.h > 50)) bad.push(`pane ${m.pane.w}x${m.pane.h}`);
   if (!(m.contW > m.pane.w)) bad.push(`no price scale right of the plot (container ${m.contW}, plot ${m.pane.w})`);
   if (wantMarkers != null && m.markersN !== wantMarkers) bad.push(`${m.markersN} markers (want ${wantMarkers})`);
-  const boxes = [...m.flowLabels.map((b) => ({ ...b, kind: "flow label" })), ...m.levelLabels.map((b) => ({ ...b, kind: "level label" })), ...m.insLabels.map((b) => ({ ...b, kind: "insider label" }))];
+  const boxes = [...m.flowLabels.map((b) => ({ ...b, kind: "flow label" })), ...m.insLabels.map((b) => ({ ...b, kind: "insider label" }))];
   for (const b of boxes) if (b.kind !== "insider label" && !(b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= m.pane.w + 0.5 && b.y + b.h <= m.pane.h + 0.5)) bad.push(`${b.kind} "${b.text}" outside the plot (${b.x},${b.y} ${b.w}x${b.h} in ${m.pane.w}x${m.pane.h})`);
   for (const p of m.markers) if (!(p.x - p.r >= -1 && p.x + p.r <= m.pane.w + 1 && p.y - p.r >= -1 && p.y + p.r <= m.pane.h + 1)) bad.push(`marker at ${p.x},${p.y} outside the plot`);
   const hit = (a, c) => a.x < c.x + c.w - 0.5 && c.x < a.x + a.w - 0.5 && a.y < c.y + c.h - 0.5 && c.y < a.y + a.h - 0.5;
@@ -4865,23 +4920,33 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   // The label names the contract (flow you can read): "$2.6M 710P Dec 14", ", whale alert" from 560 px of plot.
   for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}$/ : /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
   // The basis said plainly (owner review, Dec 20, 2026, R-C2): "FINRA off-exchange volume", "Schwab off-exchange trades".
-  for (const b of m.levelLabels) if (!/^(FINRA off-exchange volume|Schwab off-exchange trades) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
-  for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
+  // Every level is named in the key under the chart and none on the plot, where a name covered the last candles.
+  if (!m.titles) bad.push("the chart did not say what it writes on the plot");
+  else if (m.titles.some((t) => t !== "")) bad.push(`names on the plot ${JSON.stringify(m.titles.filter((t) => t !== ""))}`);
+  for (const [source, name] of [["finra", "FINRA off-exchange volume"], ["schwab", "Schwab off-exchange trades"]]) {
+    const on = m.lines.filter((l) => l.source === source && l.y != null && l.y >= 0 && l.y <= m.pane.h).length, rows = m.key.filter((r) => r.kind === source);
+    if (rows.length !== (on ? 1 : 0) || rows.some((r) => r.names !== name || r.prices.length !== on || !r.prices.every((x) => /^[\d,]+(\.\d{1,2})?$/.test(x)))) bad.push(`key for ${on} ${source} line(s): ${JSON.stringify(rows.map((r) => r.text))}`);
+  }
+  const named = m.key.filter((r) => r.kind === "price").map((r) => r.prices.join());
+  if (new Set(named).size !== named.length) bad.push(`one price on two rows of the key: ${named.join(" ")}`);
+  for (const r of m.key) if (!r.inside || !r.names) bad.push(`key row "${r.text}" cut or unnamed`);
+  for (const t of [...m.flowLabels, ...m.key].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
   return bad;
 }
 async function ovToggles(p, scope) {
   return p.evaluate((s) => Array.from(document.querySelectorAll(`${s} [data-testid^="overlay-toggle-"]`)).map((x) => { const r = x.getBoundingClientRect(); return { key: x.getAttribute("data-testid").replace("overlay-toggle-", ""), pressed: x.getAttribute("aria-pressed"), state: x.getAttribute("data-state"), text: (x.textContent || "").trim(), h: Math.round(r.height), w: Math.round(r.width), right: Math.round(r.right), vw: innerWidth }; }), scope);
 }
-// Waits for the chart's reported overlay state: "drawn" (markers and level labels), "levels", "none" (no marker),
+// Waits for the chart's reported overlay state: "drawn" (markers and off-exchange levels in the key), "levels", "none" (no marker),
 // "six" (six markers), "finraOff" and "finraOn" (FINRA lines gone or back).
 const ovWait = (p, sel, kind, ms = 30000) => p.waitForFunction(([s, k]) => {
   const w = document.querySelector(s);
   if (!w) return false;
   const J = (a) => { try { return JSON.parse(w.getAttribute(a) || "[]"); } catch { return []; } };
   const n = Number(w.getAttribute("data-flow-markers") || 0);
-  if (k === "drawn") return n > 0 && J("data-level-label-boxes").length > 0;
+  const levels = !!w.querySelector('[data-testid="chart-level-key"] li:is([data-kind="finra"], [data-kind="schwab"])');
+  if (k === "drawn") return n > 0 && levels;
   if (k === "markers") return n > 0;
-  if (k === "levels") return J("data-level-label-boxes").length > 0;
+  if (k === "levels") return levels;
   if (k === "none") return w.getAttribute("data-flow-markers") === "0";
   if (k === "six") return n === 6;
   if (k === "finraOff") return !J("data-level-lines").some((l) => l.source === "finra");
@@ -4952,10 +5017,10 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (tg.length !== 3 || !tg.every((x) => x.pressed === "true" && x.h >= floor && x.right <= x.vw + 1 && !OV_BANNED.test(x.text))) bad.push(`switches ${JSON.stringify(tg)}`);
     if (st.errors.length || !st.flow || !st.off) bad.push(`fixture flow ${st.flow} off ${st.off} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
     const ok = bad.length === 0;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} whale alert markers drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.levelLabels.length} level labels (${[...sources].join(", ")}), ${m?.levelDropped} dropped, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} whale alert markers drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.key.length} key rows (${[...sources].join(", ")}), names on the plot ${JSON.stringify(m?.titles)}, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
     if (!ok) failed = true;
     console.log(`  flow labels: ${(m?.flowLabels || []).map((x) => x.text).join(" | ")}`);
-    console.log(`  level labels: ${(m?.levelLabels || []).map((x) => x.text).join(" | ")}`);
+    console.log(`  level key: ${(m?.key || []).map((x) => x.text).join(" | ")}`);
     ovRows.push({ label, m, tg, bad });
     await shoot(p, p.locator(W).first(), `${OUT}/34-overlays-chart-${width}.png`).catch(() => {});
 
@@ -5119,7 +5184,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.key.length} key rows, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}, bands when on "${bandsOn?.state}"${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 
@@ -5297,6 +5362,9 @@ function w3Measure(anchors) {
   const oc = document.querySelector('[data-testid="card-ticker-outlook"]'), of = document.querySelector('[data-testid="quick-details-chart-older-outlook"]'), ob = (of ?? oc)?.getBoundingClientRect();
   boxes.__outlook = ob ? { folded: !!of, top: Math.round(ob.top + scrollY), height: Math.round(ob.height) } : null;
   boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
+  // The key of level names under the plot (its rows and the room above them), when the build draws one.
+  const ky = document.querySelector('[data-testid="lightweight-SPY"] [data-testid="chart-level-key"]'), kyR = ky?.getBoundingClientRect(), kyUp = ky?.previousElementSibling?.getBoundingClientRect();
+  boxes.__key = kyR ? { height: Math.round(kyR.height + Math.max(0, kyUp ? kyR.top - kyUp.bottom : 0)) } : null;
   // The level banner above the chart, and whether it carries the set chip (owner review 2026-12-20, R-X1).
   const gb = document.querySelector('[data-testid="gamma-context-banner"]');
   const chipRow = gb?.querySelector('[data-testid="gamma-banner-set"]');
@@ -5405,7 +5473,11 @@ function w3Compare(h, bs, width) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     if (Math.abs(x.left - y.left) > 2 || Math.abs(x.width - y.width) > 2) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
-    if (structural && Math.abs(x.height - y.height) > 6) diffs.push(`${k}: height ${y.height} before, ${x.height} now`);
+    // The level names moved off the plot into a key under it: while only head has the key, the chart card may be taller by
+    // the key's own height as measured on the page, and by nothing else. With a key in both builds nothing is allowed.
+    const keyRoom = k === "chart" && h.__key && !bs.__key ? h.__key.height : 0;
+    if (keyRoom) console.log(`  chart at ${width}px: ${x.height - y.height} px taller, the key under it is ${keyRoom} px`);
+    if (structural && Math.abs(x.height - y.height - keyRoom) > 6) diffs.push(`${k}: height ${y.height} before, ${x.height} now${keyRoom ? `, the key ${keyRoom}` : ""}`);
     if (k === "rail") continue;
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
@@ -5823,7 +5895,7 @@ for (const width of [390, 1024, 1920]) {
     const fixtureOk = !!st && st.flow > 0 && st.off > 0 && st.errors.length === 0;
     const ok = bad1.length === 0 && bad2.length === 0 && pollOk && fixtureOk && m1?.markersN === m2?.markersN;
     w3Rows[`overlays-${width}`] = { m1, m2, bad1, bad2, open1, shut, gone, ok };
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: before ${m1?.markersN} markers and ${m1?.levelLabels.length} level labels${bad1.length ? ` (problems ${JSON.stringify(bad1.slice(0, 4))})` : ""}; collapsed: chart not mounted ${gone.chart === 0}, header ${gone.header}, candle reads while collapsed ${shut.during} over ${Math.round((shut.ms || 0) / 1000)} s with a focus event (drawn: ${open1.afterFocus} on the focus refetch); expanded: ${m2?.markersN} markers and ${m2?.levelLabels.length} level labels inside the plot${bad2.length ? ` (problems ${JSON.stringify(bad2.slice(0, 4))})` : ""}; fixtures ${fixtureOk ? "applied" : JSON.stringify(st)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: before ${m1?.markersN} markers and ${m1?.key.length} key rows${bad1.length ? ` (problems ${JSON.stringify(bad1.slice(0, 4))})` : ""}; collapsed: chart not mounted ${gone.chart === 0}, header ${gone.header}, candle reads while collapsed ${shut.during} over ${Math.round((shut.ms || 0) / 1000)} s with a focus event (drawn: ${open1.afterFocus} on the focus refetch); expanded: ${m2?.markersN} markers and ${m2?.key.length} key rows inside the plot${bad2.length ? ` (problems ${JSON.stringify(bad2.slice(0, 4))})` : ""}; fixtures ${fixtureOk ? "applied" : JSON.stringify(st)}`);
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
@@ -6010,6 +6082,15 @@ function w5Order(view) {
   const at = rest.indexOf("models-view") + 1;
   return [...rest.slice(0, at), ...inside, ...rest.slice(at)];
 }
+// A phone draws the chart straight after the nearest level (shared/modelsPhone.ts); while customizing, the saved order.
+function w5Drawn(view, width) {
+  const order = w5Order(view), after = ["models-opening", "models-game-plan"];
+  if (width >= 640) return order;
+  const rest = order.filter((id) => !after.includes(id)), framed = [...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED];
+  let at = rest.indexOf("models-view") + 1;
+  while (framed.includes(rest[at])) at++;
+  return [...rest.slice(0, at), ...after, ...rest.slice(at)];
+}
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
 const W5_ANCHORS = [
@@ -6072,7 +6153,7 @@ function w5Measure(anchors) {
     if (k === "bar") { const wl = document.querySelector('[data-testid="models-open-walk-map"]')?.getBoundingClientRect(); boxes[k].walk = wl ? c(wl.bottom - r.bottom) : null; }
     if (k === "opening") boxes[k].levelsRead = !!el.querySelector('[data-testid="opening-read-levels-read"]');
   }
-  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
+  return { boxes, phoneBar: !!document.querySelector('[data-testid="models-phone-bar"]'), overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 async function w5Open(vp, url, setup = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
@@ -6245,12 +6326,16 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const wideNew = wideTierIsNew(`customize models at ${width}px`, width, baseW, await pageWidth(p));
-    const cmp = before && !wideNew ? w5Compare(now.boxes, before.boxes, width) : { diffs: [], max: null };
+    // The phone's own layout (owner, December 28, 2026: the level and the chart first) against a base build without it: the
+    // boxes moved on purpose, so they are not compared; every section must still be there, in the phone's order.
+    const phoneNew = width < 640 && !!before && !before.phoneBar && now.phoneBar;
+    if (phoneNew) console.log(`NOTE customize models at ${width}px: the base build has no phone layout, so the default's boxes are not compared with it; the sections, the card order and every other check stand`);
+    const cmp = before && !wideNew && !phoneNew ? w5Compare(now.boxes, before.boxes, width) : { diffs: [], max: null, parts: [] };
     if (cmp.diffs.length) cmpDiagPrint(`W5 models at ${width}px`, cmpDiagStore.get(`w5-${width}`), nowDiag);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
-    const defOk = d.order.join(",") === w5Order("daily").join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
+    const defOk = d.order.join(",") === w5Drawn("daily", width).join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: `${OUT}/36-customize-models-${width}-default.png`, fullPage: true }).catch(() => {});
     // 2. State over a Customize round trip: the Week view, the record opened, the chain audit's tables opened.
@@ -6372,7 +6457,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     await p.locator('[data-testid="models-game-plan"]').first().waitFor({ timeout: 20000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(() => ({ plan: document.querySelectorAll('[data-testid="models-game-plan"]').length, audit: document.querySelectorAll('[data-testid="chain-audit-section"]').length }));
-    const resetOk = r.order.join(",") === w5Order("daily").join(",") && r.collapsed.length === 0 && after.order.join(",") === w5Order("daily").join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
+    const resetOk = r.order.join(",") === w5Order("daily").join(",") && r.collapsed.length === 0 && after.order.join(",") === w5Drawn("daily", width).join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
     const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
@@ -6392,6 +6477,96 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// The Models tab as a phone is first served it (owner, December 28, 2026): the nearest level, then the chart; one bar for the
+// view and the symbol; the tools, the side cards and the records each behind one tap; "sample data" and "closed" once on the
+// page; at most four level labels on the chart, the rest one tap away in the list; every section still on the page.
+if (PARTS.has("W5")) for (const width of [320, 390]) {
+  const label = `models phone layout at ${width}px`;
+  const ctx = await b.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "models", { folds: false });
+    await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 60000 }).catch(() => {});
+    await p.waitForFunction(() => /sample data/.test(document.querySelector('[data-testid="models-page-state"]')?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const read = () => p.evaluate((anchors) => {
+      const q = (s) => document.querySelector(s), top = (s) => { const r = q(s)?.getBoundingClientRect(); return r && r.height > 0 ? Math.round(r.top + scrollY) : null; };
+      const shown = (el) => !!el && el.checkVisibility({ visibilityProperty: true });
+      const said = { "sample data": 0, closed: 0 };
+      const tw = document.createTreeWalker(q('[data-testid="models-panel"]'), NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.replace(/^[\s·]+|\s+$/g, "").toLowerCase(); if (t in said && shown(n.parentElement) && !n.parentElement.closest('[data-testid="week-day-card"]')) said[t]++; }
+      const bar = q('[data-testid="models-phone-bar"]'), panel = q('[data-testid="models-panel"]').getBoundingClientRect();
+      return { bar: top('[data-testid="models-phone-bar"]'), lead: top('[data-testid="models-lead"]'), chart: top('[data-testid="batcave-chart"]'), opening: top('[data-testid="models-opening-read"]'), plan: top('[data-testid="models-game-plan"]'),
+        fromPanel: Math.round((q('[data-testid="batcave-chart"]')?.getBoundingClientRect().top ?? 0) - panel.top), page: document.documentElement.scrollHeight, said,
+        labels: document.querySelectorAll('[data-testid^="batcave-chart-level-"]').length, ends: document.querySelectorAll('[data-testid="batcave-chart-ends"] [data-testid^="batcave-chart-end-"]').length,
+        tools: shown(q('[data-testid="widgets-toggle-models"]')), folds: Array.from(document.querySelectorAll('[data-testid="models-panel"] details[data-phone-fold]')).map((d) => [d.getAttribute("data-phone-fold"), d.open]),
+        small: Array.from(bar?.querySelectorAll("button") ?? []).filter((x) => { const r = x.getBoundingClientRect(); return r.height < 44 || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.textContent || x.getAttribute("aria-label")),
+        gone: anchors.filter(([, s]) => !q(s.replace("^", ""))).map(([k]) => k), overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, W5_ANCHORS);
+    const m = await read(), bad = [];
+    if (!(m.bar != null && m.bar < m.lead && m.lead < m.chart && m.chart < m.opening && m.opening < m.plan)) bad.push(`order: bar ${m.bar}, lead ${m.lead}, chart ${m.chart}, opening ${m.opening}, plan ${m.plan}`);
+    if (width === 390 && !(m.fromPanel <= 480)) bad.push(`the chart starts ${m.fromPanel} px into the tab's panel (at most 480)`);
+    if (!(m.labels >= 1 && m.labels <= 4)) bad.push(`${m.labels} level labels on the chart`);
+    if (m.ends !== 3) bad.push(`${m.ends} path tiles`);
+    if (m.said["sample data"] !== 1 || m.said.closed > 1) bad.push(`said: ${JSON.stringify(m.said)}`);
+    if (m.tools || !["board", "records"].every((id) => m.folds.some(([k, o]) => k === id && !o))) bad.push(`not folded: tools ${m.tools}, folds ${JSON.stringify(m.folds)}`);
+    if (m.small.length) bad.push(`controls under 44 px or cut: ${m.small.join(", ")}`);
+    if (m.gone.length) bad.push(`missing: ${m.gone.join(", ")}`);
+    if (m.overflowX > 0) bad.push(`sideways scroll ${m.overflowX}`);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-models-phone-${width}.png`, fullPage: true }).catch(() => {});
+    await p.locator('[data-testid="models-tools-toggle"]').click({ timeout: 8000 });
+    for (const id of ["models-week-image-copy", "models-week-image-full", "widgets-image-models", "widgets-toggle-models", "ai-context-copy-models"]) if (!(await p.locator(`[data-testid="${id}"]`).first().isVisible())) bad.push(`the tools do not show ${id}`);
+    if (await p.locator('[data-testid="batcave-chart-more-levels"]').count()) {
+      await p.locator('[data-testid="batcave-chart-more-levels"]').click({ timeout: 8000 });
+      if (!(await p.locator('[data-testid="models-working"]').evaluate((d) => d.open))) bad.push("the rest of the levels did not open");
+    }
+    // Customize with the folds as served: every card's controls are on the page, none behind a closed fold.
+    await p.evaluate(() => { for (const d of document.querySelectorAll("details[data-phone-fold]")) d.open = false; window.scrollTo(0, 0); });
+    await p.waitForTimeout(300);
+    await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+    await p.waitForTimeout(1000);
+    const cust = await p.evaluate(() => { const c = Array.from(document.querySelectorAll('[data-testid="widgets-models"] [data-testid^="widget-controls-"]')); return { all: c.length, behind: c.filter((x) => !x.checkVisibility({ visibilityProperty: true })).map((x) => x.getAttribute("data-testid").slice(16)) }; });
+    if (!cust.all || cust.behind.length) bad.push(`Customize: ${cust.behind.length} of ${cust.all} cards' controls behind a closed fold (${cust.behind.slice(0, 4).join(", ")})`);
+    await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: page ${m.page} px, the chart ${m.fromPanel} px into the panel, ${m.labels} level labels, said ${JSON.stringify(m.said)}, folds ${m.folds.map(([k]) => k).join(", ")}${bad.length ? `; ${bad.join("; ")}` : ""}`);
+    if (bad.length) failed = true;
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
+}
+
+// A closed fold never hides a fault: with the figures board failing, or stale, the fold says so in its own line, and a
+// stale board's cards keep their word (the bar says only how current the model is).
+if (PARTS.has("W5")) for (const [state, want] of [["failed", /^Not read: \S/], ["stale", /^Stale/]]) {
+  const label = `models phone fold says its fault at 390px (${state})`;
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  ctx.errorsMeant = true;
+  try {
+    await ctx.route((u) => u.pathname === "/api/models/horizon-board", async (route) => {
+      if (state === "failed") return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "the option chain did not answer" }) });
+      const r = await route.fetch(), j = await r.json();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...j, state: "stale" }) });
+    });
+    const p = await ctx.newPage();
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "models", { folds: false });
+    const warn = p.locator('[data-testid="phone-fold-warn-board"]');
+    await warn.waitFor({ timeout: 60000 }).catch(() => {});
+    const text = ((await warn.textContent({ timeout: 2000 }).catch(() => "")) || "").trim();
+    // The fold's line comes with the reply; the cards are drawn a moment later (0 of 5 on fb558665, 5 on ad6d91b2). They are
+    // waited for, and none in 20 seconds still fails.
+    if (state === "stale") await p.waitForFunction(() => Array.from(document.querySelectorAll('details[data-phone-fold="board"] [data-testid="week-face-chip"]')).some((x) => x.textContent === "stale"), null, { timeout: 20000 }).catch(() => {});
+    const m = await p.evaluate(() => { const d = document.querySelector('details[data-phone-fold="board"]'); return { closed: !!d && !d.open, chips: Array.from(d?.querySelectorAll('[data-testid="week-face-chip"]') ?? []).filter((x) => x.textContent === "stale").length }; });
+    const ok = m.closed && want.test(text) && (state === "failed" || m.chips > 0);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: closed ${m.closed}, the fold says "${text}", ${m.chips} cards say stale`);
+    if (!ok) failed = true;
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
 }
 
 // Add to a board: a Models card onto a Workspace board, opened there, drawn, and saying it covers the S&P 500 only.
@@ -6656,7 +6831,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
         if (new Set(m.dayTops).size !== 5) place.push(`the day cards are not stacked (tops ${m.dayTops.join(", ")})`);
       }
       // The two columns end where the taller of them ends, and the model's lower sections follow at the full width.
-      if (!(m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1 && m.vix.top >= m.top.bottom - 1 && m.rest.top >= m.vix.bottom - 1 && m.rest.top - m.vix.bottom <= 40)) place.push(`the VIX strip and the lower sections do not follow the two columns (columns end ${m.top.bottom}, VIX ${m.vix.top} to ${m.vix.bottom}, rest top ${m.rest.top})`);
+      if (!(m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1 && (width < 640 ? m.vix.top >= m.odds.bottom - 1 && m.vix.bottom <= m.side.bottom + 1 : m.vix.top >= m.top.bottom - 1) && m.rest.top >= m.vix.bottom - 1 && m.rest.top - m.vix.bottom <= 40)) place.push(`the VIX strip and the lower sections do not follow the two columns (columns end ${m.top.bottom}, VIX ${m.vix.top} to ${m.vix.bottom}, rest top ${m.rest.top})`);
       if (!(m.rest.width >= m.view.width - 4)) place.push(`the model's lower sections are ${m.rest.width} px wide, the model ${m.view.width}`);
       if (!(m.vix.width >= m.view.width - 40)) place.push(`the VIX strip under the chart is ${m.vix.width} px wide, the model ${m.view.width}`);
       if (!(m.days.top >= m.view.bottom)) place.push("the day cards are not beneath the model");
@@ -6756,13 +6931,13 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     await p.waitForFunction((cards) => cards.every((id) => !!document.querySelector(`[data-testid="${id}"][data-week-card]`)), W6_CARDS, { timeout: 30000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(w6Measure, W6_CARDS);
-    const resetOk = after.order.join(",") === w5Order("weekly").join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
+    const resetOk = after.order.join(",") === w5Drawn("weekly", width).join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny])] : [];
     const ctlBanned = [...c0.words, ...c1.words].filter((x) => W6_BANNED.test(x.text)).map((x) => x.id);
     const custOk = keepOk && moved && collapsedOk && hidOk && head === 1 && resetOk && small.length === 0 && tiny.length === 0 && ctlBanned.length === 0 && midOverflow <= 0 && done.overflowX <= 0 && after.overflowX <= 0 && e0.save !== null;
     Object.assign(row, { customize: { kept, moved, collapsedOk, hidOk, resetOrder: after.order, small, tiny } });
-    console.log(`${custOk ? "PASS" : "FAIL"} models week customize at ${width}px: Customize on and Done keeps ${kept.filter(Boolean).length} of ${MARKS.length} card elements; moved models-week-trend down ${moved}; collapsed models-week-range ${collapsedOk} (cards drawn ${rangeCards}, header ${head}); hid models-week-dayodds ${hidOk} (offered ${offered}); reset ${resetOk}; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, banned ${ctlBanned.length}; overflowX ${Math.max(midOverflow, done.overflowX, after.overflowX)}`);
+    console.log(`${custOk ? "PASS" : "FAIL"} models week customize at ${width}px: Customize on and Done keeps ${kept.filter(Boolean).length} of ${MARKS.length} card elements${kept.every(Boolean) ? "" : ` (${MARKS.map((x, i) => (kept[i] ? null : `${x.slice(14, -2)} ${marked[i] ? "drawn again" : "not on the page before"}`)).filter(Boolean).join(", ")})`}; moved models-week-trend down ${moved}; collapsed models-week-range ${collapsedOk} (cards drawn ${rangeCards}, header ${head}); hid models-week-dayodds ${hidOk} (offered ${offered}); reset ${resetOk}; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, banned ${ctlBanned.length}; overflowX ${Math.max(midOverflow, done.overflowX, after.overflowX)}`);
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
     for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
     if (!custOk) failed = true;
@@ -6857,8 +7032,8 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
             if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push("the side column does not start level with the chart block");
             if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
           } else if (!(m.side.top >= m.main.bottom - 1)) place.push("the side cards are not under the chart block");
-          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone after the side cards.
-          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.bottom - 1)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "under the side cards"}`);
+          // From 1024 px the strip sits under the chart block, in its column, inside the two-column part; on a phone last of the side cards, in their fold.
+          if (wide ? !(m.below.top >= m.main.bottom - 1 && Math.abs(m.below.left - m.main.left) <= 1 && Math.abs(m.below.right - m.main.right) <= 1 && m.below.bottom <= m.top.bottom + 1) : !(m.below.top >= m.side.top && m.below.bottom <= m.side.bottom + 1 && m.side.bottom - m.below.bottom <= 24)) place.push(`the strip does not sit ${wide ? "under the chart block in its column" : "last of the side cards"}`);
           if (!(m.rest.top >= Math.max(m.top.bottom, m.below.bottom) - 1)) place.push("the lower sections do not follow the strip");
           if (!(m.periods.top >= m.view.bottom)) place.push("the periods card is not beneath the model");
         }
@@ -7576,10 +7751,6 @@ async function w8Open(vp, url, { open = false, setup = null } = {}) {
 // in the card at each width before the first CI run (103.0, 69.8 and 71.3 px), 5 px either way. From 1920 px the taller Levels
 // card stands beside the map, so the section keeps its height there.
 const W8_REWORDED = {
-  // CI measured -122.14, -69.75 and -90.75 px (run on d81e161b): in its fonts the note is one row longer at 390 and
-  // 1920 than in the local harness these were first taken from. The only text that differs is S4's line and its "(differs by tab)" note.
-  odte: { why: "S4", inside: "map", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-96, -86] } },
-  map: { why: "holds odte", by: { 390: [-127, -117], 1024: [-75, -65], 1920: [-1, 0] } },
 };
 // The parts that stand one under the other at every width; every other part is a card inside the section named before it.
 const W8_STACKED = new Set(["chip", "close", "board", "charts", "rules", "map", "research"]);
@@ -7607,7 +7778,10 @@ function w8Compare(anchors, h, bs, width, { open = false, list = W8_REWORDED } =
   for (const [k] of anchors) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
-    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
+    note(k, "left", y.left, x.left);
+    // The rotation chip is a pill as wide as its words, and the words follow the read: its place and height are held.
+    if (k !== "chip") note(k, "width", y.width, x.width);
+    else if (Math.abs(x.width - y.width) >= 0.5) console.log(`  customize tradedesk at ${width}px: rotation chip ${f(y.width)} px wide before, ${f(x.width)} now (its words; its place and height are compared)`);
     const rule = open ? list[k] : null, by = rule?.by[width] ?? null, delta = x.height - y.height;
     let moved = false;
     if (by && Math.abs(delta) < 0.5) alike.push(k);
@@ -9100,7 +9274,7 @@ async function xState(st, name, { open = false } = {}) {
     await Promise.all(pages.map((p) => p.evaluate(xSweep).catch(() => {})));
     if (open) await xOpenEvery(pages);
     const still = await xSettle(pages, k === 0 ? GLASS_X.settleMs : 5000);
-    const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false) : null]);
+    const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false).catch((e) => { xLose(st, e); return null; }) : null]);
     const cmp = bs ? xCompare(bs, hd) : { total: 0, structural: false, diffs: [] };
     const glassOn = hd.glass.dark && !hd.glass.solid && (!bs || (bs.glass.dark && !bs.glass.solid));
     res = { name, tries: k + 1, still, elements: hd.n, count: hd.count, marked: hd.marked, holders: hd.holders, differences: cmp.total, diffs: cmp.diffs, badMarks: hd.badMarks, badPlates: hd.badPlates, badFades: hd.badFades, wrappers: hd.wrappers, compared: !!bs, glassOn, glass: hd.glass, fonts: hd.fonts, baseCount: bs?.count ?? null };
@@ -9149,7 +9323,20 @@ async function xOpenEvery(pages) {
   }
 }
 const xStopped = (what, e) => ({ name: `stopped${what}: ` + String((e && e.message) || e).split("\n")[0].slice(0, 160), ok: false, tries: 0, still: false, elements: 0, count: { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 }, marked: 0, holders: 0, differences: 0, diffs: [], badMarks: [], badPlates: [], badFades: [], wrappers: 0, compared: false, same: true, glassOn: false, glass: { value: "" }, fonts: "" });
-const xBoth = (st, fn) => Promise.all([st.head, st.base].filter(Boolean).map((o) => fn(o.p)));
+// The base build's page is compared with, never gated on, so when it cannot be used the head is measured alone, and the
+// log says so. It is given the head server's replies: when a branch takes a field out of one, the old app can fall over
+// on it (December 28, 2026: /api/regime without compositeZ blanked the old page, and every tab "stopped" on its click).
+function xLose(st, e) {
+  if (!st.base) return;
+  console.log(`  NOTE glass as before: the base build's page stopped at ${st.tab ?? "the first tab"}, ${st.width ?? "?"}px (${String((e && e.message) || e).split("\n")[0].slice(0, 160)}); from here the head is measured alone at this width`);
+  st.lost = st.base; st.base = null;
+}
+const xBoth = async (st, fn) => {
+  const base = st.base ? fn(st.base.p).then((v) => ({ v }), (e) => ({ e })) : null;
+  const out = [await fn(st.head.p)], bs = base ? await base : null;
+  if (bs && "e" in bs) xLose(st, bs.e); else if (bs) out.push(bs.v);
+  return out;
+};
 const xClick = (st, sel) => xBoth(st, (p) => p.evaluate((s) => { const el = document.querySelector(s); if (el) el.click(); return !!el; }, sel).catch(() => false));
 async function xTab(st, t) {
   await xBoth(st, async (p) => { await gotoTab(p, t); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 20000 }); });
@@ -9196,7 +9383,7 @@ async function xWidth(width, attach) {
     }
   } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
   const withData = st?.byTab ?? {};
-  if (st) { st.pair.closed = true; for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  if (st) { st.pair.closed = true; for (const o of [st.head, st.base, st.lost]) if (o) await closeCtx(o.ctx); }
   // 2. Every tab before its reads answer (loading), then with them failed. Signals is the tab the page opens on: its
   //    reads are the ones answered, so it is drawn as served here.
   const noData = {};
@@ -9222,7 +9409,7 @@ async function xWidth(width, attach) {
       noData[t] = [...(noData[t] ?? []), ...st.states];
     }
   } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px (loading and failed reads) stopped: ` + String((e && e.message) || e).split("\n")[0]); }
-  if (st) { st.pair.closed = true; for (const res of st.pair.held.splice(0)) res(); for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  if (st) { st.pair.closed = true; for (const res of st.pair.held.splice(0)) res(); for (const o of [st.head, st.base, st.lost]) if (o) await closeCtx(o.ctx); }
   for (const t of tabs) lineOf(t, [...(withData[t] ?? []), ...(noData[t] ?? [])]);
 }
 // Not gated: long tasks over GLASS_X.perfMs on a tab at 390 px with the CPU 4x slower, at the top and scrolled half way

@@ -32,6 +32,7 @@ import OpenAI from "openai";
 import { computeIvRvSnapshot } from "./ivRv";
 import { buildGammaCurve } from "./gammaCurve";
 import { buildCrossAssetMatrix } from "./crossAsset";
+import { DAY_PATTERN_WORDS } from "../shared/rotation";
 import { computeSkew } from "./skewEngine";
 import { getFredSnapshot } from "./fredClient";
 import { getCotSnapshot } from "./cotClient";
@@ -106,7 +107,7 @@ Return ONLY valid JSON matching this exact schema (no prose before/after, no cod
   "bullets": ["2-5 short observations"]
 }
 
-Color guidance: emerald = reading leans favorable, rose = reading leans risk-off, amber = mixed, neutral = nothing notable or insufficient data.`;
+Color guidance: emerald = reading leans favorable, rose = reading leans unfavorable, amber = mixed, neutral = nothing notable or insufficient data.`;
 
 function safeJsonParse(text: string): any | null {
   if (!text) return null;
@@ -313,26 +314,26 @@ function deterministicFallback(panel: PanelName, ctx: any): EdgeBrief {
       // regimeVerdict can be either a string or {label, confidence, risk, notes}
       const verdictLabel: string = typeof rv === "string" ? rv : (rv?.label ?? rv?.risk ?? "mixed");
       const rows = ctx?.rows ?? [];
-      const isRisk = /risk-?on/i.test(verdictLabel);
-      const isOff = /risk-?off/i.test(verdictLabel);
       // A leg without data, or with bars that stop early: nothing was read, so no regime sentence is written about it.
       const notRead = /^not read/i.test(verdictLabel);
       const notCurrent = /bars not current/i.test(verdictLabel);
-      base.verdict = verdictLabel;
-      base.verdictColor = isRisk ? "emerald" : isOff ? "rose" : "amber";
+      // One day's closes against hand-set lines, untested: said as what they did, never as a regime.
+      const pattern = DAY_PATTERN_WORDS[verdictLabel] ?? verdictLabel;
+      base.verdict = pattern;
+      base.verdictColor = "amber";
       base.edgeType = "environmental";
       base.summary = notCurrent
         ? "cross-asset matrix not read: the bars for at least one of SPY, TLT, HYG, UUP stop before the last settled session."
         : notRead
         ? "cross-asset matrix not read: a day change is missing for at least one of SPY, TLT, HYG, UUP."
-        : `cross-asset matrix reads ${verdictLabel}. ${isRisk ? "stocks, credit and cyclicals are moving together." : isOff ? "bonds, dollar and gold are bid while equities and credit lag." : "correlations are decoupled: the regime is in transition."}`;
+        : `at the last close: ${pattern.toLowerCase()}. one day, against hand-set lines; not a regime and not checked against what followed.`;
       if (notCurrent) cases("no read until all four legs reach the same close", "no read until all four legs reach the same close", "no read until all four legs reach the same close");
       else if (notRead) cases("no read until all four legs have data", "no read until all four legs have data", "no read until all four legs have data");
-      else cases(`${verdictLabel} regime persists near-term`, "correlations tighten in the current direction", "regime flips on the next macro print or liquidity event");
-      base.actionable = "watch: whether the matrix verdict holds for 3+ sessions.";
-      base.invalidation = "matrix flips verdict and holds 3+ sessions.";
+      else cases("the next close repeats this day's pattern", "stocks and credit both close higher", "stocks and credit both close lower");
+      base.actionable = "watch: whether the next closes repeat the pattern.";
+      base.invalidation = "a later close shows a different pattern.";
       base.counterargument = "correlation is path-dependent. one liquidity event can rewrite the matrix.";
-      base.bullets = [`regime: ${verdictLabel}`, `assets tracked: ${rows.length}`];
+      base.bullets = [`one day: ${pattern}`, `assets tracked: ${rows.length}`];
     } else if (panel === "skew") {
       const sym = ctx?.symbol ?? "";
       const raw = ctx?.skew25 ?? ctx?.skew?.skew25;
@@ -415,12 +416,12 @@ function deterministicFallback(panel: PanelName, ctx: any): EdgeBrief {
       const sym = ctx?.symbol ?? "SPY";
       const total = sigs.length || 1;
       const dominant = conf.bullish > conf.bearish + 1 ? "bullish" : conf.bearish > conf.bullish + 1 ? "bearish" : "mixed";
-      const strong = Math.max(conf.bullish, conf.bearish) >= 4;
+      const strong = Math.max(conf.bullish, conf.bearish) >= 3; // every counted signal: IV against RV, dealer gamma, anomaly
 
       base.verdict = dominant === "mixed" ? "mixed" : `${strong ? "broad" : "partial"} ${dominant === "bullish" ? "bull" : "bear"} agreement`;
       base.verdictColor = dominant === "bullish" ? "emerald" : dominant === "bearish" ? "rose" : "amber";
       base.edgeType = conf.neutral > total / 2 ? "none" : "environmental";
-      base.summary = `${sym} read across ${total} edge panels: ${conf.bullish} bullish, ${conf.bearish} bearish, ${conf.neutral} neutral or mixed. the panels overlap (they share inputs), so agreement is not independent confirmation.`;
+      base.summary = `${sym} read across ${total} edge panels, ${conf.total ?? total} of them counted: ${conf.bullish} bullish, ${conf.bearish} bearish, ${conf.neutral} neutral or mixed. the panels overlap (they share inputs), so agreement is not independent confirmation.`;
       cases(dominant === "mixed" ? "panels stay split" : `${dominant} agreement holds`, "more panels move to the bullish side", "more panels move to the bearish side");
       base.actionable = "watch: which panels flip first; two or more flipping inverts the read.";
       base.invalidation = "two or more panels flip direction.";
@@ -495,7 +496,7 @@ function buildCrossAssetContext(): any {
   const m = buildCrossAssetMatrix();
   return {
     panel: "cross-asset",
-    description: "cross-asset correlation matrix — confirms or breaks the macro regime read. risk-on means stocks/credit/cyclicals rally together. mixed/broken = decorrelation, regime change in motion.",
+    description: "one day's closes of stock, bond, credit, dollar and gold funds, and how closely each has moved with SPY over 20 and 60 sessions. The pattern is one day against hand-set lines: not a regime and not a forecast.",
     rows: m.rows,
     regimeVerdict: m.regimeVerdict,
   };
@@ -595,11 +596,9 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
   try {
     const rv = cross?.regimeVerdict;
     const verdictLabel = typeof rv === "string" ? rv : (rv?.label ?? rv?.risk ?? "mixed");
-    const isRisk = /risk-?on/i.test(verdictLabel);
-    const isOff = /risk-?off/i.test(verdictLabel);
-    const bias = isRisk ? "risk-on" : isOff ? "risk-off" : "mixed";
     const notRead = /^not read/i.test(verdictLabel);
-    signals.push({ key: "cross-asset", label: "cross-asset", bias, value: verdictLabel, note: /bars not current/i.test(verdictLabel) ? "not read: a leg's bars stop before the last settled session" : notRead ? "not read: a leg has no data" : isRisk ? "stocks/credit/cyclicals confirming" : isOff ? "safe-haven bid, equities lagging" : "correlations decoupled — regime in transition" });
+    // Shown, never counted: one untested day is not a lean.
+    signals.push({ key: "cross-asset", label: "cross-asset", bias: "not-counted", value: DAY_PATTERN_WORDS[verdictLabel] ?? verdictLabel, note: /bars not current/i.test(verdictLabel) ? "not read: a leg's bars stop before the last settled session" : notRead ? "not read: a leg has no data" : "one day's closes against hand-set lines; shown, not counted" });
   } catch {}
 
   // 4) Skew — behavioral fear/greed
@@ -630,8 +629,8 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
     if (isFinite(vix)) parts.push(`VIX close (FRED VIXCLS) ${vix.toFixed(1)}`);
     if (isFinite(dgs10)) parts.push(`10y ${dgs10.toFixed(2)}%`);
     if (isFinite(dxy)) parts.push(`DXY ${dxy.toFixed(1)}`);
-    const bias = isFinite(vix) && vix > 22 ? "risk-off" : isFinite(vix) && vix < 14 ? "risk-on" : "mixed";
-    signals.push({ key: "macro-flow", label: "macro", bias, value: parts.join(" · ") || "loading", note: "macro plumbing — regime input only, not standalone signal" });
+    // Levels, shown and never counted: a VIX close over or under a hand-set line is not a regime.
+    signals.push({ key: "macro-flow", label: "macro", bias: "not-counted", value: parts.join(" · ") || "loading", note: "official daily closes; shown, not counted" });
   } catch {}
 
   // 6) Anomaly — timing/regime stability
@@ -645,8 +644,8 @@ async function buildEdgeSynthesisContext(symbol: string): Promise<any> {
   } catch {}
 
   // Confluence scoring. A signal marked "not-counted" is in none of the three counts nor the total.
-  const bullishSignals = signals.filter(s => /iv-below-rv|mean-revert|risk-on/.test(s.bias)).length;
-  const bearishSignals = signals.filter(s => /iv-above-rv|trending|risk-off|anomalous/.test(s.bias)).length;
+  const bullishSignals = signals.filter(s => /iv-below-rv|mean-revert/.test(s.bias)).length;
+  const bearishSignals = signals.filter(s => /iv-above-rv|trending|anomalous/.test(s.bias)).length;
   const neutralSignals = signals.filter(s => /neutral|mixed|balanced|baseline|elevated|insufficient/.test(s.bias)).length;
 
   return {

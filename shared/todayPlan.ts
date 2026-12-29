@@ -81,9 +81,9 @@ export function todayPlan(m: TodayPlanInput): TodayPlan {
     : here === "bigger" ? `For the options that expire ${week} alone, the map has dealer hedging leaning with moves at this price (bigger swings in this model).`
     : here === "calmer" ? `For the options that expire ${week} alone, the map has dealer hedging leaning against moves at this price (smaller swings in this model).`
     : `For the options that expire ${week} alone, the map does not say whether dealer hedging leans with moves or against them.`;
-  const mood = weekMood ?? (here === "bigger" ? `Bigger swings are the setup ${when}: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push ${sym} further in whichever direction it is already going.`
-    : here === "calmer" ? `Smaller swings are the setup ${when}: at this price, the option map has the hedging of big option dealers leaning against moves, which tends to pull ${sym} back toward the middle.`
-    : `The option map does not say ${when} whether dealer hedging leans with moves or against them.`);
+  const mood = weekMood ?? (here === "bigger" ? `Bigger swings are the setup ${when}: at this price, the option map of the nearest expiry has the hedging of big option dealers leaning with moves, which tends to push ${sym} further in whichever direction it is already going.`
+    : here === "calmer" ? `Smaller swings are the setup ${when}: at this price, the option map of the nearest expiry has the hedging of big option dealers leaning against moves, which tends to pull ${sym} back toward the middle.`
+    : `The option map of the nearest expiry does not say ${when} whether dealer hedging leans with moves or against them.`);
   // After the close the map is for the next expiry, read after the close: say when it was read.
   const readOn = fin(m.readAtMs) ? `, with the index last priced ${etDayTimeLabel(m.readAtMs)}` : "";
   const readAt = week ? ""

@@ -864,6 +864,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // expiries to ~5 weeks past the 13-week horizon (ATM strikes only).
           // No chain -> the builder falls back to labelled 20d realized vol.
           let spxIvTerm: import("./tickerConeMath").AtmIvPoint[] = [];
+          let cone: { asOfMs: number | null; stale: boolean; lastSession: boolean } | null = null; // the chain behind the width, for the record
           let conePricedAtMs = chainPricingClock(null); // the volatility and the weeks are measured from one instant
           try {
             const { atmTermAt } = await import("./tickerConeMath");
@@ -871,6 +872,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             const spxLast = "error" in spxChain ? null : spxChain.underlying?.last ?? null;
             if (!("error" in spxChain) && spxLast != null && spxLast > 0) {
               ({ term: spxIvTerm, pricedAtMs: conePricedAtMs } = atmTermAt(spxChain, spxLast, Date.now()));
+              cone = { asOfMs: spxChain.asOfMs ?? null, stale: spxChain.stale === true, lastSession: spxChain.lastSession === true };
             }
           } catch { /* realized-vol fallback below, labelled */ }
 
@@ -898,6 +900,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           }
           // When the SPY chain behind the four levels was read: the chip under the chart says this, not the build's time.
           (traj as any).levelsReadAtMs = snap.gammaAsOf != null ? snap.gammaAsOf * 1000 : null;
+          (traj as any).cone = traj.sigmaSource === "spx_atm_iv_term" ? cone : null;
           q.weeklyTrajectory = traj;
         }
       } catch (err: any) {
@@ -1939,10 +1942,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const web = await buildSectorWeb();
       // Feed WEF mapper a ticker→r1m map built from the sector web's nodes.
       const r1m = new Map<string, number>();
-      for (const n of web.sectors) r1m.set(n.symbol, n.r1m);
-      for (const l of web.leaders) r1m.set(l.symbol, l.r1m);
-      r1m.set("SPY", web.spy.r1m);
-      const data = await buildWefThemes({ r1m, spy1m: web.spy.r1m });
+      const spy1m = web.spy.r1m;
+      if (spy1m == null) return res.status(503).json({ dataState: "unavailable", message: "SPY's daily closes were not read, so nothing can be measured against it." });
+      // Only months that were read; the heatmap's rows hold the sectors' names and the high-beta names beside them.
+      for (const n of [...web.sectors, ...web.grid.flatMap((g) => g.leaders), web.spy]) if (n.r1m != null) r1m.set(n.symbol, n.r1m);
+      const data = await buildWefThemes({ r1m, spy1m });
       res.json(data);
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "Failed to build WEF themes" });

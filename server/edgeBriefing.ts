@@ -206,7 +206,8 @@ function buildRegime(regime: any): BriefingRegime | null {
     headline: String(regime.headline ?? "regime read pending"),
     narrative: String(regime.narrative ?? ""),
     riskAxisLabel: riskAxis?.label ?? null,
-    // riskAxis.direction is numeric (1 = risk-on, -1 = risk-off, 0 = neutral).
+    // riskAxis.direction is numeric: 1 = risk-on, -1 = risk-off, 0 = no clear rotation. It is not 0 only when a pair
+    // passes the corrected test (shared/rotation.ts), so chance moves no longer vote in the tally below.
     // Coerce to a label string for downstream synthesizeVerdict() text matching.
     riskAxisDirection:
       typeof riskAxis?.direction === "number"
@@ -214,7 +215,7 @@ function buildRegime(regime: any): BriefingRegime | null {
           ? "risk-on"
           : riskAxis.direction < 0
             ? "risk-off"
-            : "neutral"
+            : "no clear rotation"
         : (riskAxis?.direction != null ? String(riskAxis.direction) : null),
     notes: Array.isArray(regime.notes) ? regime.notes : [],
   };

@@ -10,7 +10,8 @@
  */
 import LevelSetChip from "@/components/levels/LevelSetChip";
 import LevelSetChips from "@/components/levels/LevelSetChips";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
+import { PageStateSaid } from "./pageStateSaid";
 import CardDetails from "@/components/CardDetails";
 import { Card, CardContent } from "@/components/ui/card";
 import { faceText, gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
@@ -60,6 +61,8 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
     return { ...a, states: [...(kept ? [kept.chip] : []), ...(a.states ?? [])], readAt: readAtText(plan.readAtMs, plan.nowMs) };
   }, [plan, kept]);
 
+  // A phone's Models bar says the page's state once; a word of the plan's own (partial, stale) stays.
+  const said = useContext(PageStateSaid);
   useKeepShape(shapeId("plan", view), plan && !standIn ? plan.state : null);
 
   if (!plan && loading && !failed) return <PlanLoading view={view} viewWord={viewWord} />;
@@ -83,7 +86,7 @@ export default function GamePlanCard({ plan, view, failed, loading, viewWord, st
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="game-plan-sub">{face.sub}</span>
             {kept && <span className={WARN} data-testid="game-plan-kept">{kept.chip}</span>}
-            {face.chips.map((c) => <span key={c} className={c === "partial" || c === "last session" ? QUIET : WARN} data-testid="game-plan-chip">{c}</span>)}
+            {face.chips.filter((c) => !said.includes(c)).map((c) => <span key={c} className={c === "partial" || c === "last session" ? QUIET : WARN} data-testid="game-plan-chip">{c}</span>)}
             {!face.notRead && !!face.sets?.length && <div data-testid="game-plan-set"><LevelSetChips groups={face.sets} nameOnly testId="game-plan-set-chip" /></div>}
           </div>
         </div>

@@ -70,10 +70,10 @@ export function convictionLine(conviction: number): string {
 }
 
 /** The axis reading's statistics behind its line (the row's tooltip before): the bootstrap line and the sample. */
-export function readingStatsLine(label: string, s: { pZ: number; qZ?: number | null; zCrit95: number; independentWindows: number; sampleDays: number; fdrFamily?: number | null } | null | undefined): string | null {
+export function readingStatsLine(label: string, s: { pZ: number; qZ?: number | null; zCrit95: number; independentWindows: number; sampleDays: number; fdrFamily?: number | null; bootstrapReps?: number } | null | undefined): string | null {
   if (!s) return null;
   const q = s.qZ != null && Number.isFinite(s.qZ) ? `, BH q ${s.qZ.toFixed(3)}${s.fdrFamily ? ` of ${s.fdrFamily} readings` : ""}` : "";
-  return `${label}: bootstrap p ${s.pZ.toFixed(3)}${q}; |z| 5% line ${s.zCrit95.toFixed(2)} under a wild-bootstrap null, n = ${s.independentWindows} non-overlapping windows in ${s.sampleDays} days.`;
+  return `${label}: bootstrap p ${s.pZ.toFixed(3)}${q}; |z| 5% line ${s.zCrit95.toFixed(2)} under a wild-bootstrap null${s.bootstrapReps ? ` of ${s.bootstrapReps.toLocaleString("en-US")} draws` : ""}, n = ${s.independentWindows} non-overlapping windows in ${s.sampleDays} days.`;
 }
 
 /**

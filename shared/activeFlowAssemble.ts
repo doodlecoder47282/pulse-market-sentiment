@@ -68,6 +68,33 @@ export interface AssembleInput {
 const norm = (occ: string) => String(occ ?? "").replace(/\s+/g, "");
 const isTerminalExpired = (status: string, expiry: string, nowMs: number) => status === "EXPIRED" || expiryPassed(expiry, nowMs);
 
+/** The dark pool block from FINRA's stored volumes and Schwab's daily bars (Active Flow, and the morning record). */
+export function darkPoolView(d: AssembleInput["dark"]): DarkPoolView {
+  const lastCloseOf = (b: NonNullable<typeof d.bars>) => { const l = b.reduce((m, q) => (q.day > m.day ? q : m), b[0]); return l && l.close > 0 ? { day: l.day, close: l.close } : null; };
+  const darkBase: DarkPoolView = { state: "not_read", reason: null, detail: d.detail ?? null, levels: [], through: d.offEx?.through ?? null, expected: d.expected, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly: d.weekly };
+  let dark: DarkPoolView;
+  if (!d.applicable) dark = { ...darkBase, state: "not_applicable", reason: d.reason ?? "an index has no share volume" };
+  else if (!d.offEx) dark = { ...darkBase, reason: d.reason ?? "stored FINRA files not read" };
+  else if (!d.offEx.filesOk) dark = { ...darkBase, reason: "FINRA files not read yet", detail: d.offEx.lastError ?? darkBase.detail };
+  else if (!d.offEx.days.length || d.offEx.days.every((o) => !(o.totalVol > 0))) dark = { ...darkBase, state: "none", reason: "no off-exchange volume listed" };
+  else if (!d.bars || !d.bars.length) dark = { ...darkBase, reason: "Schwab daily bars not read", detail: d.barsReason ?? darkBase.detail };
+  else {
+    const bars = new Map(d.bars.map((b) => [b.day, b]));
+    const days: DarkDay[] = d.offEx.days.flatMap((o): DarkDay[] => { const b = bars.get(o.day); return b ? [{ day: o.day, offExVolume: o.totalVol, high: b.high, low: b.low, close: b.close, volume: b.volume }] : []; });
+    const levels = darkPoolLevels(days);
+    const last = days[days.length - 1];
+    const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
+    const lagged = !!d.offEx.through && d.offEx.through < d.expected;
+    dark = {
+      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null, lastClose: lastCloseOf(d.bars),
+      state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
+      reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
+      detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
+    };
+  }
+  return dark;
+}
+
 export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
   const today = etDate(x.nowMs);
   const cutoff = x.nowMs - WINDOW_DAYS * 86_400_000;
@@ -147,29 +174,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
 
   // ── Dark pool ──
-  const d = x.dark;
-  const lastCloseOf = (b: NonNullable<typeof d.bars>) => { const l = b.reduce((m, q) => (q.day > m.day ? q : m), b[0]); return l && l.close > 0 ? { day: l.day, close: l.close } : null; };
-  const darkBase: DarkPoolView = { state: "not_read", reason: null, detail: d.detail ?? null, levels: [], through: d.offEx?.through ?? null, expected: d.expected, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly: d.weekly };
-  let dark: DarkPoolView;
-  if (!d.applicable) dark = { ...darkBase, state: "not_applicable", reason: d.reason ?? "an index has no share volume" };
-  else if (!d.offEx) dark = { ...darkBase, reason: d.reason ?? "stored FINRA files not read" };
-  else if (!d.offEx.filesOk) dark = { ...darkBase, reason: "FINRA files not read yet", detail: d.offEx.lastError ?? darkBase.detail };
-  else if (!d.offEx.days.length || d.offEx.days.every((o) => !(o.totalVol > 0))) dark = { ...darkBase, state: "none", reason: "no off-exchange volume listed" };
-  else if (!d.bars || !d.bars.length) dark = { ...darkBase, reason: "Schwab daily bars not read", detail: d.barsReason ?? darkBase.detail };
-  else {
-    const bars = new Map(d.bars.map((b) => [b.day, b]));
-    const days: DarkDay[] = d.offEx.days.flatMap((o): DarkDay[] => { const b = bars.get(o.day); return b ? [{ day: o.day, offExVolume: o.totalVol, high: b.high, low: b.low, close: b.close, volume: b.volume }] : []; });
-    const levels = darkPoolLevels(days);
-    const last = days[days.length - 1];
-    const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
-    const lagged = !!d.offEx.through && d.offEx.through < d.expected;
-    dark = {
-      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null, lastClose: lastCloseOf(d.bars),
-      state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
-      reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
-      detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
-    };
-  }
+  const dark = darkPoolView(x.dark);
 
   return {
     symbol: x.symbol, readAtMs: x.nowMs, sample: x.sample || undefined, sessionOpen: x.sessionOpen, windowDays: WINDOW_DAYS,

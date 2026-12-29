@@ -25,6 +25,8 @@ import { friendlyError } from "@/lib/friendlyError";
 import { RSI_CLAUSE, catchUpBadge, catchupTotalLine, type CatchupInput } from "@shared/regimeCopy";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { axisWord, namedAxes, NO_ROTATION, rotationStage, SIGMA_BASIS, sigmaText, STAGE_RULE, STAGE_WORD, type RotationStage } from "@shared/rotation";
+import { fullDate } from "@shared/fullDate";
 import { convictionLine, evidenceShort, fullDatesIn, readingStatsLine, regimeStateChip, regimeWarningChips } from "@shared/regimeCompact";
 
 type WindowKey = "w4" | "w13" | "w52";
@@ -37,10 +39,12 @@ type AxisReading = {
   roc: number;
   z: number;
   persistenceDays: number;
-  stage: "early" | "mid" | "mature";
+  stage: RotationStage;
   fresh: boolean;
   durable: boolean;
   direction: 1 | -1 | 0;
+  /** The last session both sides hold. */
+  through?: string;
   evidence: string;
   window: WindowKey;
   conviction: number;
@@ -55,15 +59,17 @@ type AxisReading = {
     independentWindows: number;
     sampleDays: number;
     blockLength: number;
+    bootstrapReps?: number;
   };
 };
 
 type AxisSummary = {
   axis: "risk" | "growth" | "cyclical" | "size";
   label: string;
-  compositeZ: number;
   direction: 1 | -1 | 0;
-  stage: "early" | "mid" | "mature";
+  /** The pair the direction rests on; null = no clear rotation (shared/rotation.ts). */
+  lead: { id: string; label: string; z: number } | null;
+  stage: RotationStage;
   conviction: number;
   narrative: string;
   readings: AxisReading[];
@@ -113,6 +119,8 @@ type RegimeResponse = {
   freshThemes: Theme[];
   durableThemes: Theme[];
   leadersLaggards: Record<AxisReading["axis"], LeadersLaggards>;
+  through: string | null;
+  tests: number;
   warnings: string[];
   universeSize: number;
   missingSymbols: string[];
@@ -132,9 +140,11 @@ const METHODOLOGY = "For each axis pair (e.g. SPY/TLT), the ratio's log return o
   "independent observations, so their own spread is not used). Fresh and durable are tested against a " +
   "wild bootstrap of daily returns (random signs at fixed dates, so volatility clustering is kept), the \"no regime\" null: " +
   "fresh = |z| newly beyond the bootstrap 5% critical value; durable = |z|≥1.5 for 30+ sessions and a run that " +
-  "long is unusual under the bootstrap. Both are then corrected for testing 7 pairs × 3 windows at once " +
-  "(Benjamini-Hochberg false discovery rate, q≤0.05). Conviction is a heuristic rank from the q-values, not a probability. " +
-  "Stage: ≤10d early · 11-30d mid · 30+d mature.";
+  "long is unusual under the bootstrap. Both are then corrected for testing every pair over every window at once " +
+  "(Benjamini-Hochberg false discovery rate, q≤0.05). An axis has a direction only when one of its pairs passes that " +
+  "corrected test for z. Baskets hold their funds in equal weight. Returns are price only: dividends are left out. " +
+  `${SIGMA_BASIS} So a pair can show a minus while its first side is still ahead. ` +
+  "Conviction is a heuristic rank from the q-values, not a probability. " + STAGE_RULE;
 
 // Board E (owner-approved): poster capitals for a card's headline and its key number, tabular mono figures, the glass
 // card rim (the shared Card). In the dark themes on glass only (index.css, "Regime, straight alpha"); Solid and the
@@ -144,12 +154,6 @@ const CHIP_QUIET = `${CHIP} border-border/60 text-muted-foreground`;
 const CHIP_WARN = `${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-300`;
 const CHIP_BAD = `${CHIP} border-rose-500/40 bg-rose-500/10 text-rose-300`;
 const warnTone = (c: string) => (/^not read|^refresh failed/.test(c) ? CHIP_BAD : CHIP_WARN);
-
-// An axis's composite z as the card prints it: the direction's sign, else the value's, and none for exactly 0.
-function axisZText(a: AxisSummary): string {
-  const sign = a.direction === 1 ? "+" : a.direction === -1 ? "−" : a.compositeZ > 0 ? "+" : a.compositeZ < 0 ? "−" : "";
-  return `${sign}${Math.abs(a.compositeZ).toFixed(2)}σ`;
-}
 
 /** The market state and the washout check first (they load and fail on their own), then the rotation read. */
 export default function RegimePanel() {
@@ -200,9 +204,10 @@ function RotationRead() {
   const states = [stateChip, ...warnChips].filter((x): x is string => !!x);
   // ── the moved text, word for word (the read card's Details and its AI context) ──
   const readLines = [
-    `Regime rotation tracker: where capital is flowing · ${data.universeSize} symbols · z-scored vs 2-year baseline.`,
+    `Regime rotation tracker: price returns of one group of funds against another · ${data.universeSize} symbols · z-scored vs 2-year baseline.`,
+    data.through ? `Closes through ${fullDate(data.through)}: today's price is not in it.` : null,
     data.narrative,
-    "The four axes: leaders show where money is flowing · laggards (relative) show where it is not (each axis's Details lists them).",
+    "The four axes: leaders are the funds with the largest price return over the window, laggards the smallest (each axis's Details lists them).",
     ...data.warnings.map((w) => `Warning: ${fullDatesIn(w)}`),
     data.missingSymbols?.length ? `No price history for: ${data.missingSymbols.join(", ")}.` : null,
     `Methodology: ${METHODOLOGY}`,
@@ -212,7 +217,7 @@ function RotationRead() {
     ...data.freshThemes.map((t) => `Fresh this week: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
     ...data.durableThemes.map((t) => `Durable trend: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
   ];
-  const axisFigure = (a: AxisSummary) => ({ label: a.label, value: a.readings.length === 0 ? "not read" : `${axisZText(a)}, ${a.direction === 0 ? "balanced" : a.direction > 0 ? axisPositiveCopy(a.axis) : axisNegativeCopy(a.axis)}, ${describeStage(a.stage)}` });
+  const axisFigure = (a: AxisSummary) => ({ label: a.label, value: a.readings.length === 0 ? "not read" : a.lead ? `${axisWord(a.axis, a.direction)}, ${a.lead.label} ${sigmaText(a.lead.z, 2)}, ${STAGE_WORD[a.stage]}` : "no clear rotation" });
 
   return (
     <div className="space-y-6" data-testid="regime-panel">
@@ -245,27 +250,28 @@ function RotationRead() {
             {data.headline}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            {data.axes
-              .filter((a) => a.direction !== 0)
-              .sort((a, b) => b.conviction - a.conviction)
-              .slice(0, 4)
+            {/* The first named axis is the headline itself; any others follow as chips */}
+            {namedAxes(data.axes)
+              .slice(1)
               .map((a) => (
                 <AxisChip key={a.axis} axis={a} />
               ))}
             {states.map((c) => <span key={c} className={warnTone(c)} data-testid="regime-read-state">{c}</span>)}
             {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="regime-read-at" title="when the rotation read was built">{readChip}</span>}
+            {data.through && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="regime-closes-through">closes through {fullDate(data.through)}</span>}
           </div>
           <CardDetails id="regime-read" lines={readLines} aiExtra={themeLines} ai={{
             title: "This week's read", order: 10, read: data.headline, readAt: readText,
             states, figures: data.axes.map(axisFigure),
-            rules: ["Fresh: |z| newly beyond the bootstrap 5% line, BH q≤0.05 across all readings.", "Durable: same-direction |z|≥1.5 for 30+ sessions, longer than a no-regime bootstrap allows (BH q≤0.05).", "Stage: ≤10d early · 11-30d mid · 30+d mature."],
+            rules: ["Fresh: |z| newly beyond the bootstrap 5% line, BH q≤0.05 across all readings.", "Durable: same-direction |z|≥1.5 for 30+ sessions, longer than a no-regime bootstrap allows (BH q≤0.05).", STAGE_RULE],
           }} />
         </CardContent>
       </Card>
 
       {/* Four-axis grid: each card its read, its readings and its stage; leaders and laggards in its Details */}
       <div>
-        <h3 className="mb-3 text-sm font-semibold">The four axes</h3>
+        <h3 className="mb-1 text-sm font-semibold">The four axes</h3>
+        <p className="mb-3 text-[11px] text-muted-foreground" data-testid="axes-sigma-basis">{SIGMA_BASIS}</p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 wide:grid-cols-4">
           {data.axes.map((a, i) => (
             <AxisCard
@@ -273,6 +279,7 @@ function RotationRead() {
               axis={a}
               order={20 + i}
               readText={readText}
+              through={data.through}
               leadersLaggards={data.leadersLaggards[a.axis]}
             />
           ))}
@@ -286,19 +293,19 @@ function RotationRead() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ThemeColumn
             title="Fresh this week"
-            subtitle="New breaches of the bootstrap 5% line in the last 5 trading days (BH q≤0.05 across all 21 readings)"
+            subtitle={`Moves that first passed the line in the last 5 trading days and still pass once corrected for ${data.tests} readings`}
             themes={data.freshThemes}
             tone="fresh"
             icon={<Sparkle className="h-4 w-4" />}
-            emptyText="No fresh significant breaches. Leadership is in continuation mode."
+            emptyText="No new move passes the corrected test."
           />
           <ThemeColumn
-            title="Durable trends"
-            subtitle="Same-direction |z|≥1.5 for 6+ weeks, longer than a no-regime bootstrap allows (BH q≤0.05)"
+            title="Lasting trends"
+            subtitle={`30 or more sessions in a row one way at 1.5σ or more, longer than chance gives once corrected for ${data.tests} readings`}
             themes={data.durableThemes}
             tone="durable"
             icon={<Clock className="h-4 w-4" />}
-            emptyText="No durable regimes. Rotations are all early stage."
+            emptyText={lastingEmpty(data.axes)}
           />
         </div>
 
@@ -374,7 +381,7 @@ function AxisChip({ axis }: { axis: AxisSummary }) {
       <Icon className="h-3 w-3" />
       <span className="font-medium">{label}</span>
       <span className="text-[11px] opacity-70">·</span>
-      <span className="text-[11px] opacity-80">{describeStage(axis.stage)}</span>
+      <span className="text-[11px] opacity-80">{STAGE_WORD[axis.stage]}</span>
     </div>
   );
 }
@@ -384,38 +391,35 @@ function AxisCard({
   leadersLaggards,
   order,
   readText,
+  through,
 }: {
   axis: AxisSummary;
   leadersLaggards?: LeadersLaggards;
   order: number;
   readText: string | null;
+  /** The newest close on the page: a pair that stops earlier prints its own date. */
+  through: string | null;
 }) {
   // An axis with no readings has no data: "not read", never "Balanced" with a +0.00σ (server/regime.ts summarizeAxis).
   const notRead = axis.readings.length === 0;
-  // A balanced axis still has a signed reading: it printed "00.21σ" (a "0" where the sign goes; seen in CI's phone screenshot, 2026-12-07).
-  const dirSign = axis.direction === 1 ? "+" : axis.direction === -1 ? "−" : axis.compositeZ > 0 ? "+" : axis.compositeZ < 0 ? "−" : "";
   const dirColor =
     axis.direction === 1 ? "text-emerald-500"
     : axis.direction === -1 ? "text-red-500"
     : "text-muted-foreground";
   const stageColor =
-    axis.stage === "early" ? "text-sky-400"
+    axis.stage === "early" || axis.stage === "not_started" ? "text-sky-400"
     : axis.stage === "mid" ? "text-amber-400"
     : "text-fuchsia-400";
   const catchupCount = leadersLaggards?.catchupPicks.length ?? 0;
-  const headline = notRead ? "Not read"
-    : axis.direction === 0
-      ? "Balanced"
-      : axis.direction > 0
-        ? titleCaseFromCopy(axisPositiveCopy(axis.axis))
-        : titleCaseFromCopy(axisNegativeCopy(axis.axis));
-  const zText = `${dirSign}${Math.abs(axis.compositeZ).toFixed(2)}σ`;
+  const lead = notRead || axis.direction === 0 ? null : axis.lead;
+  const headline = notRead ? "Not read" : lead ? titleCaseFromCopy(axisWord(axis.axis, axis.direction)) : NO_ROTATION;
+  const zText = lead ? sigmaText(lead.z, 2) : null;
   // ── the moved text (this card's Details and its AI context): the narrative, the conviction with what it is, each
   // reading's whole evidence line and the statistics its tooltip held ──
   const lines = [
-    notRead ? "No reading: this axis's price history could not be loaded, so it is not read (not balanced)." : axis.narrative,
+    notRead ? "No reading: this axis's price history could not be loaded, so it is not read (not the same as no rotation)." : axis.narrative,
     notRead ? null : convictionLine(axis.conviction),
-    ...axis.readings.map((r) => `${r.label}: ${r.evidence}`),
+    ...axis.readings.map((r) => `${r.label}: ${r.evidence}${olderThrough(r, through) ? ` Closes to ${olderThrough(r, through)} only.` : ""}`),
     ...axis.readings.map((r) => readingStatsLine(r.label, r.stats)),
   ];
   const llLines = leadersLaggards ? [
@@ -434,12 +438,12 @@ function AxisCard({
           <div className="shrink-0 text-right">
             {notRead ? (
               <span className={CHIP_BAD} data-testid={`axis-state-${axis.axis}`}>no price history</span>
-            ) : (
+            ) : lead ? (
               <>
-                <div className={`bc-rg-num font-mono text-lg tabular-nums ${dirColor}`}>{zText}</div>
-                <div className={`text-[11px] uppercase tracking-wider ${stageColor}`}>{describeStage(axis.stage)}</div>
+                <div className={`bc-rg-num font-mono text-lg tabular-nums ${dirColor}`} title={`${lead.label}: the pair this axis is named from`}>{zText}</div>
+                <div className={`text-[11px] uppercase tracking-wider ${stageColor}`}>{STAGE_WORD[axis.stage]}</div>
               </>
-            )}
+            ) : null}
           </div>
         </div>
       </CardHeader>
@@ -447,7 +451,7 @@ function AxisCard({
         {/* One line per reading: the pair's move over the window and its z; p, q and the sample are in the Details */}
         {axis.readings.map((r) => (
           <div key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[12px]" data-testid={`axis-reading-${r.id}`}>
-            <span className="min-w-0 break-words font-mono tabular-nums text-foreground/85">{evidenceShort(r.evidence)}</span>
+            <span className="min-w-0 break-words font-mono tabular-nums text-foreground/85">{evidenceShort(r.evidence)}{olderThrough(r, through) && <span className="text-amber-500" data-testid={`axis-reading-through-${r.id}`}> to {olderThrough(r, through)}</span>}</span>
             <span className="flex shrink-0 items-center gap-1.5">
               {r.fresh && (
                 <Badge variant="outline" className="border-primary/50 bg-primary/10 text-[11px] text-primary">
@@ -459,8 +463,8 @@ function AxisCard({
                   durable
                 </Badge>
               )}
-              <span className={`font-mono tabular-nums ${r.z >= 0 ? "text-emerald-500" : "text-red-500"}`}>
-                {r.z >= 0 ? "+" : ""}{r.z.toFixed(2)}σ
+              <span className={`font-mono tabular-nums ${r.direction === 0 ? "text-muted-foreground" : r.z >= 0 ? "text-emerald-500" : "text-red-500"}`}>
+                {sigmaText(r.z, 2)}
               </span>
             </span>
           </div>
@@ -481,11 +485,10 @@ function AxisCard({
           aiExtra={llLines}
           ai={{
             title: `Axis: ${axis.label}`, order, readAt: readText,
-            read: notRead ? `${axis.label}: not read (no price history)` : `${headline}, ${zText} composite z, ${describeStage(axis.stage)}`,
+            read: notRead ? `${axis.label}: not read (no price history)` : lead ? `${headline}, ${lead.label} ${zText}, ${STAGE_WORD[axis.stage]}` : headline,
             states: notRead ? ["not read"] : [],
             figures: notRead ? [] : [
-              { label: "composite z", value: zText },
-              ...axis.readings.map((r) => ({ label: `${r.label} z`, value: `${r.z >= 0 ? "+" : ""}${r.z.toFixed(2)}σ`, tag: r.stats ? `p ${r.stats.pZ.toFixed(3)}${r.stats.qZ != null && Number.isFinite(r.stats.qZ) ? `, q ${r.stats.qZ.toFixed(3)}` : ""}, n=${r.stats.independentWindows} windows${r.fresh ? ", fresh" : ""}${r.durable ? ", durable" : ""}` : null })),
+              ...axis.readings.map((r) => ({ label: `${r.label} z`, value: sigmaText(r.z, 2), tag: r.stats ? `p ${r.stats.pZ.toFixed(3)}${r.stats.qZ != null && Number.isFinite(r.stats.qZ) ? `, q ${r.stats.qZ.toFixed(3)}` : ""}, n=${r.stats.independentWindows} windows${r.fresh ? ", fresh" : ""}${r.durable ? ", durable" : ""}` : null })),
               ...(catchupCount > 0 ? [{ label: "catch-up candidates", value: String(catchupCount) }] : []),
             ],
           }}
@@ -495,6 +498,11 @@ function AxisCard({
       </CardContent>
     </Card>
   );
+}
+
+/** A pair's own last session, in full, when it is older than the newest one on the page. */
+function olderThrough(r: AxisReading, newest: string | null): string | null {
+  return r.through && newest && r.through < newest ? fullDate(r.through) : null;
 }
 
 function LeadersLaggardsTable({ ll }: { ll: LeadersLaggards }) {
@@ -790,28 +798,12 @@ function RegimeSkeleton() {
 
 // ---- helpers ----
 
-function describeStage(s: "early" | "mid" | "mature"): string {
-  if (s === "early") return "early";
-  if (s === "mid") return "mid-cycle";
-  return "mature";
+/** What the empty list of lasting trends says: how long the longest run so far is, from the readings on the page. */
+function lastingEmpty(axes: AxisSummary[]): string {
+  const longest = Math.max(0, ...axes.flatMap((a) => a.readings.map((r) => r.persistenceDays)));
+  return `No lasting trend passes the corrected test. ${rotationStage(longest) === "not_started" ? "None has started in this window." : `The longest run in this window is ${longest} ${longest === 1 ? "session" : "sessions"}.`}`;
 }
 
-function axisPositiveCopy(axis: AxisReading["axis"]): string {
-  switch (axis) {
-    case "risk": return "risk-on";
-    case "growth": return "growth-led";
-    case "cyclical": return "cyclical-led";
-    case "size": return "small-cap-led";
-  }
-}
-function axisNegativeCopy(axis: AxisReading["axis"]): string {
-  switch (axis) {
-    case "risk": return "risk-off";
-    case "growth": return "value-led";
-    case "cyclical": return "defensive-led";
-    case "size": return "large-cap-led";
-  }
-}
 function titleCaseFromCopy(copy: string): string {
   return copy
     .split("-")
@@ -822,7 +814,7 @@ function titleCaseFromCopy(copy: string): string {
 function axisBadgeProps(a: AxisSummary): { tone: string; Icon: typeof TrendingUp; label: string } {
   const pos = a.direction > 0;
   const zero = a.direction === 0;
-  const copy = a.direction > 0 ? axisPositiveCopy(a.axis) : axisNegativeCopy(a.axis);
+  const copy = axisWord(a.axis, a.direction);
   const tone = zero
     ? "border-border/60 bg-card/50 text-muted-foreground"
     : pos

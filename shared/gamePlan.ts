@@ -136,6 +136,8 @@ export interface GamePlanInputs {
     /** Week, Month and 3M (owner review, Sunday, December 20, 2026, R-M11): the 0DTE view's own ceiling, floor and
      *  turning point with their read time, so the view's levels sit beside today's. Null on the 0DTE view or unread. */
     today?: { ceiling: number | null; floor: number | null; hold: number | null; asOfMs: number | null; /** Where they come from, in the words of levelsFrom. */ from?: string | null } | null;
+    /** The view's own hedging side when it is the Signals map's of one expiry (server/models.ts sideSet); null = its own count of many. */
+    side?: { sign: 1 | -1 | null; expiry: string; readAtMs: number | null } | null;
   };
   modelReason: string | null;
   /** The last completed session's close before the window, from Schwab's daily bars. */
@@ -178,7 +180,7 @@ export interface GamePlan {
   floor: { price: number; next: PlanRung | null } | null;
   ladders: { up: PlanRung[]; down: PlanRung[] };
   expiry: { iso: string | null; putWall: number | null; callWall: number | null; maxPain: number | null; wallsWhy: string | null; maxPainWhy: string | null; wallsAtMs: number | null; maxPainAtMs: number | null };
-  dealer: { sign: 1 | -1 | null; atMs: number | null; expiry: string | null; why: string | null };
+  dealer: { sign: 1 | -1 | null; atMs: number | null; expiry: string | null; why: string | null; /** "map": the view's own side, read from the Signals map of this same expiry; else Heatseeker's map of it. */ from?: "map" };
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
   /** When the Signals map's levels were read, and when the view's own chain was: two sets, two times. */
@@ -367,7 +369,12 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
     wallsWhy: h.state === "ok" ? null : h.reason ?? "not read", maxPainWhy: i.maxPain.state === "ok" ? null : i.maxPain.reason ?? "not read",
     wallsAtMs: h.readAtMs, maxPainAtMs: i.maxPain.readAtMs,
   };
-  const dealer = h.state === "ok"
+  // One set, one side: when the view's own side was read from the Signals map of this same expiry, the plan says that
+  // read and does not count the expiry a second time. Another expiry is another set, and the line names it.
+  const side = m.side && m.side.expiry === h.expiry ? m.side : null;
+  const dealer: GamePlan["dealer"] = side
+    ? { sign: side.sign, atMs: side.readAtMs, expiry: side.expiry, why: side.sign == null ? "the Signals map does not say which side the price is on" : null, from: "map" }
+    : h.state === "ok"
     ? { sign: h.sign, atMs: h.readAtMs, expiry: h.expiry, why: h.sign == null ? "no material dealer gamma at the price on Heatseeker's map" : null }
     : { sign: null, atMs: null, expiry: h.expiry, why: h.reason ?? "Heatseeker's map was not read" };
 
@@ -441,6 +448,15 @@ export function readWhen(ms: number | null, nowMs: number, verb = "read"): strin
 
 const STATE_CHIP: Record<GamePlanState, string | null> = { ok: null, partial: "partial", last_session: "last session", closed: "closed", stale: "stale", not_read: "not read" };
 
+/** A board row's side: the plan's, when the plan read it from the Signals map of that expiry, with that map's time; else Heatseeker's. */
+export function rowSide(p: Pick<GamePlan, "dealer">, iso: string, heatSign: 1 | -1 | null): { sign: 1 | -1 | null; signMap?: { atMs: number | null } } {
+  return p.dealer.from === "map" && p.dealer.expiry === iso ? { sign: p.dealer.sign, signMap: { atMs: p.dealer.atMs } } : { sign: heatSign };
+}
+/** The Game plan's own dealer line: the one expiry it counts, by name, so it is not read as the view's every expiry. */
+export function planDealerLine(d: GamePlan["dealer"]): string {
+  if (d.sign == null || !d.expiry) return dealerFace(d.sign);
+  return `${fullDate(d.expiry)} expiry, ${d.sign === -1 ? "short gamma: moves tend faster" : "long gamma: moves tend slower"}`;
+}
 export function dealerFace(sign: 1 | -1 | null): string {
   if (sign === -1) return "Short gamma: moves tend to speed up";
   if (sign === 1) return "Long gamma: moves tend to slow";
@@ -537,7 +553,7 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
     ? [{ t: `${EXPIRY_NAMES.below} ` }, { t: e.putWall != null ? px(e.putWall) : "none", tone: "put" }, { t: ` · ${EXPIRY_WORDS.above} ` }, { t: e.callWall != null ? px(e.callWall) : "none", tone: "call" },
       ...(e.maxPain != null ? [{ t: ` · ${EXPIRY_WORDS.pain} ` }, { t: px(e.maxPain), tone: "pain" as const }] : [])]
     : null;
-  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: dealerFace(p.dealer.sign), notRead: null,
+  return { title, sub, chips, tiles, move, odds, expiry, expiryParts, dealer: planDealerLine(p.dealer), notRead: null,
     sets: planSetGroups(p) };
 }
 
@@ -621,9 +637,9 @@ export function gamePlanDetails(p: GamePlan): string[] {
   out.push(`The sets on this card. The tiles: ${planSetGroups(p).map((g) => `${g.names.join(", ")}: ${levelSetChip(g.set, g.takenAtMs)}`).join("; ")}. The ${EXPIRY_WORDS.below} and ${EXPIRY_WORDS.above}: ${levelSetChip("expiryMap", e.wallsAtMs)}, Heatseeker's map. The ${EXPIRY_WORDS.pain}: ${levelSetChip("expiryMap", e.maxPainAtMs)}, Outlook's read. The ${EXPIRY_WORDS.below} is the opposite kind of level to a floor. Different measures, so they can differ; none is adjusted to match another.`);
   out.push(`Expiry ${e.iso ? fullDate(e.iso) : "not read"}: ${EXPIRY_WORDS.below} ${e.putWall != null ? px(e.putWall) : "n/a"} and ${EXPIRY_WORDS.above} ${e.callWall != null ? px(e.callWall) : "n/a"} on Heatseeker's map of that expiry (${e.wallsWhy ? `not read: ${e.wallsWhy}` : when(e.wallsAtMs, p.nowMs)}); ${EXPIRY_WORDS.pain} ${e.maxPain != null ? px(e.maxPain) : "n/a"} from Outlook's open interest read (${e.maxPainWhy ? `not read: ${e.maxPainWhy}` : when(e.maxPainAtMs, p.nowMs)}).`);
   out.push(p.dealer.sign === -1
-    ? `Dealers short gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
+    ? `Dealers short gamma on ${p.dealer.from === "map" ? "the Signals" : "Heatseeker's"} map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
     : p.dealer.sign === 1
-      ? `Dealers long gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to damp moves. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
+      ? `Dealers long gamma on ${p.dealer.from === "map" ? "the Signals" : "Heatseeker's"} map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to damp moves. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
       : `Dealer gamma unknown: ${p.dealer.why ?? "not read"}.`);
   if (p.view === "weekly") out.push(p.timing ? p.timing.detail : "Day-of-week timing: not read yet.");
   out.push("No conditional close (\"close X if the hold line holds\"): no tested rule for it exists, so none is built.");

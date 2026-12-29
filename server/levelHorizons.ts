@@ -4,10 +4,10 @@
 // read, so it waits behind the screens' own reads, and it is kept out of the five-minute volume record: far-dated
 // contracts recorded once would change that ticker's net premium.
 import type { Express } from "express";
-import { expiryFromChain, horizonFromChain, notRead, pickableExpiries } from "./levelHorizonMath";
+import { expiryFromChain, heldNear, heldYear, horizonFromChain, notRead, pickableExpiries, YEAR_HOLD_MS, type HeldHorizon } from "./levelHorizonMath";
 import { pickedExpirySet } from "../shared/levelBook";
 export { horizonFromChain };
-import { getOptionChain, getOptionChainLadder, schwabRequestContext } from "./schwab";
+import { getOptionChain, getOptionChainLadder, heldSpyChain, schwabRequestContext } from "./schwab";
 import { tickerSpelling } from "../shared/tickerFlow";
 import { HORIZON_DTE, type HorizonKey, type HorizonLevels, type LevelHorizonsResponse, type PickedExpiryResponse } from "../shared/levelHorizons";
 
@@ -15,7 +15,6 @@ const INDEX = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "OEX", "XSP"]);
 /** The wider read, worked out once: the year set, and each expiry alone, so a later date picked costs no second read. */
 interface Wide { at: number; year: HorizonLevels; byExpiry: Map<string, HorizonLevels>; spot: number | null; readAtMs: number | null; state?: "stale" | "last_session" }
 const yearHeld = new Map<string, Wide>();
-const YEAR_HOLD_MS = 15 * 60_000;
 /** A year read that failed is not tried again for this long. */
 const YEAR_FAIL_HOLD_MS = 3 * 60_000;
 
@@ -71,6 +70,14 @@ export async function pickedExpiry(raw: string, expiry: string, nowMs: number = 
   const w = await wideRead(t, wire, nowMs);
   if (w.year.state !== "ok" && !w.byExpiry.size) return answer(notRead("expiry", w.year.reason ?? "the wider Schwab read was not available"), null, null);
   return answer(w.byExpiry.get(expiry) ?? notRead("expiry", "Schwab lists no options for that date with time left"), w.spot, w.readAtMs, w.state);
+}
+
+/**
+ * One of SPY's horizons for the morning record, from what is already held: same day and 1 week from the chain the Chart
+ * banner was just counted from, 1 year from the wider read when somebody picked it. Never asks Schwab.
+ */
+export function heldHorizon(key: "day" | "week" | "year", nowMs: number = Date.now()): HeldHorizon {
+  return key === "year" ? heldYear(yearHeld.get("SPY"), nowMs) : heldNear(heldSpyChain(), key, nowMs);
 }
 
 export function registerLevelHorizonRoutes(app: Express): void {

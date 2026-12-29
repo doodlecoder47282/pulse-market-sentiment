@@ -43,9 +43,9 @@ test("the RSI word follows the number as printed", () => {
 
 test("a laggard's line spells out every measure", () => {
   const s = constituentNote({ role: "laggard", rank: 10, of: 10, rocPct: -1.6, rsi: 31.4, pctFrom20DMA: -3.21, pctFrom52WHigh: -12.44, gapToLeader: 6.63, catchupScore: 62, catchupCandidate: true }, "w4");
-  assert.equal(s, "Catch-up candidate. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its 52-week high · 6.6 points behind the leader over the last 4 weeks.");
+  assert.equal(s, "Catch-up candidate. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its highest close of 52 weeks · 6.6 points behind the leader over the last 4 weeks.");
   const t = constituentNote({ role: "laggard", rank: 9, of: 10, rocPct: 0.2, rsi: 48, pctFrom20DMA: 0.8, pctFrom52WHigh: 0, gapToLeader: 4.8, catchupScore: 8, catchupCandidate: false }, "w13");
-  assert.equal(t, "Laggard. RSI 48 (mid-range) · 0.8% over its 20-day average · at its 52-week high · 4.8 points behind the leader over the last 13 weeks.");
+  assert.equal(t, "Laggard. RSI 48 (mid-range) · 0.8% over its 20-day average · at its highest close of 52 weeks · 4.8 points behind the leader over the last 13 weeks.");
 });
 
 test("no line carries shorthand, a trade instruction, or a claim about who is trading", () => {
@@ -61,9 +61,9 @@ test("no line carries shorthand, a trade instruction, or a claim about who is tr
     assert.ok(!/—/.test(l), "no em dash: " + l);
   }
   const d = cohortDescription("The 11 SPDR sector funds", "w13");
-  assert.match(d, /^The 11 SPDR sector funds, ranked by return over the last 13 weeks \(65 trading days\)\./);
+  assert.match(d, /^The 11 SPDR sector funds, ranked by price return, dividends left out, over the last 13 weeks \(65 trading days\)\./);
   assert.match(d, /20-day average/);
-  assert.match(d, /52-week high/);
+  assert.match(d, /highest close of 52 weeks/);
   assert.match(d, /hand-set and has not been checked against what followed/);
   assert.match(d, /RSI is a 0 to 100 gauge/);
 });
@@ -79,5 +79,4 @@ test("the server builds these lines from the shared words and keeps none of the 
   // The empty catch-up list in plain words (review, 2026-12-07).
   assert.ok(panel.includes("No lagging fund is far enough behind the leader and stretched far enough down to flag right now."));
   assert.ok(!panel.includes("meets the gap and oversold rules"));
-  assert.ok(!/: "0";/.test(panel.split("const dirSign")[1].split("\n")[0]), "a balanced axis prints its sign, not a 0 in the sign's place");
 });

@@ -6,22 +6,25 @@
 //   4. Small / Large           (IWM/SPY)
 //
 // Scoring: HAC (Newey-West) z of the window's ratio log return, built from
-// daily returns over the ~2Y history, tested against a stationary-bootstrap
-// "no regime" null (server/macroStats.ts, finding 5.4):
+// daily returns over the ~2Y history, tested against a wild-bootstrap "no
+// regime" null with 1,999 draws (server/macroStats.ts, finding 5.4):
+//   - Direction     = Benjamini-Hochberg q of z <= 0.05 across every reading of
+//                     the snapshot, else "no clear rotation" (shared/rotation.ts)
 //   - Fresh signal  = |z| beyond the bootstrap 5% critical value (and >= 1.96),
 //                     newly breached within the last 5 trading days, AND
-//                     Benjamini-Hochberg q <= 0.05 across the 21 readings
+//                     Benjamini-Hochberg q <= 0.05 across those readings
 //   - Durable trend = same-sign |z| >= 1.5 for 30+ sessions AND the run's
-//                     bootstrap p-value has BH q <= 0.05 across the 21
+//                     bootstrap p-value has BH q <= 0.05 across them
 // Windows: 4W tactical / 13W quarterly / 52W yearly (all toggleable).
-// Stage: early (<=2w consistent) / mid (3-6w) / mature (8w+)
+// Stage: sessions in a row at |z| >= 1.5 (shared/rotation.ts): 0 not started / 1-10 early / 11-30 mid / 31+ mature
 
 import { SECTOR_FUNDS, readWashout, rsiSeries, type WashoutRead } from "../shared/washout";
 import { weekMoveOf, type WeekMove } from "../shared/marketState";
 import { prevTradingDay } from "../shared/exchangeCalendar";
-import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
+import { axisCall, axisWord, namedAxes, readingDirection, rotationHeadline, rotationStage, STAGE_WORD, NO_ROTATION, type RotationStage } from "../shared/rotation";
+import { oneSplitScale, commonSessions, equalWeightIndex, refreshedRows } from "../shared/sessionAlign";
 import { CATCHUP_CANDIDATE_MIN, catchupInputs, catchupTotal, cohortDescription, constituentNote, type CatchupInput } from "../shared/regimeCopy";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
@@ -32,6 +35,9 @@ const FRESH_LOOKBACK = 5;      // sessions
 const FRESH_Z_FLOOR = 1.96;    // never call a breach below the normal 5% line
 
 // ----- Universe -----
+
+/** The store, opened when it is first read: the counting below imports without a database. */
+const store = async () => (await import("./storage")).storage;
 
 export const REGIME_UNIVERSE = [
   // broad indices
@@ -51,9 +57,10 @@ export const REGIME_UNIVERSE = [
   "SMH", "XRT", "KRE", "ITB", "XBI",
 ];
 
-// Axis definitions — each axis computes a ratio on the fly. Numerator/denominator
-// are groups of ETFs whose equal-weighted avg price is used. Single-symbol
-// groups (typical) just use that symbol's close.
+// Axis definitions: each axis computes a ratio on the fly. Numerator/denominator
+// are groups of ETFs held in equal weight: each session's change is the average
+// of the members' percent changes (it was the average of their share prices, so
+// the dearest fund counted most). Single-symbol groups (typical) are that fund.
 
 export type AxisPair = {
   /** Stable id used in the response & UI */
@@ -64,9 +71,9 @@ export type AxisPair = {
   positiveNarrative: string;
   /** Human copy: when z is negative */
   negativeNarrative: string;
-  /** Numerator symbols (equal-weighted avg) */
+  /** Numerator symbols (equal weight) */
   num: string[];
-  /** Denominator symbols (equal-weighted avg) */
+  /** Denominator symbols (equal weight) */
   den: string[];
   /** Axis group (for synthesizer) */
   axis: "risk" | "growth" | "cyclical" | "size";
@@ -120,54 +127,54 @@ export const AXIS_PAIRS: AxisPair[] = [
   {
     id: "spy_tlt",
     label: "SPY / TLT",
-    positiveNarrative: "stocks outrunning long bonds — pro-risk posture",
-    negativeNarrative: "long bonds leading equities — defensive bid",
+    positiveNarrative: "stocks ahead of long bonds",
+    negativeNarrative: "long bonds ahead of stocks",
     num: ["SPY"], den: ["TLT"], axis: "risk", theme: "risk appetite",
   },
   {
     id: "hyg_lqd",
     label: "HYG / LQD",
-    positiveNarrative: "high-yield credit outperforming investment grade — spreads tightening",
-    negativeNarrative: "IG credit holding up vs junk — credit risk-off",
+    positiveNarrative: "high-yield credit ahead of investment grade",
+    negativeNarrative: "investment-grade credit ahead of high yield",
     num: ["HYG"], den: ["LQD"], axis: "risk", theme: "credit spreads",
   },
   // AXIS 2 — Growth/Value
   {
     id: "iwf_iwd",
     label: "IWF / IWD",
-    positiveNarrative: "large-cap growth leading value",
-    negativeNarrative: "value rotating ahead of growth",
+    positiveNarrative: "large-company growth ahead of value",
+    negativeNarrative: "large-company value ahead of growth",
     num: ["IWF"], den: ["IWD"], axis: "growth", theme: "growth vs value",
   },
   {
     id: "qqq_dia",
     label: "QQQ / DIA",
-    positiveNarrative: "Nasdaq leading Dow — growth/tech bid",
-    negativeNarrative: "Dow leading Nasdaq — old economy bid",
+    positiveNarrative: "the Nasdaq 100 ahead of the Dow",
+    negativeNarrative: "the Dow ahead of the Nasdaq 100",
     num: ["QQQ"], den: ["DIA"], axis: "growth", theme: "tech vs industrials",
   },
   // AXIS 3 — Cyclicals/Defensives
   {
     id: "cyc_def_sectors",
     label: "(XLY+XLF+XLI) / (XLP+XLU+XLV)",
-    positiveNarrative: "cyclicals leading defensives — growth expectations rising",
-    negativeNarrative: "defensives bid over cyclicals — growth scare posture",
+    positiveNarrative: "cyclical sectors ahead of defensive ones",
+    negativeNarrative: "defensive sectors ahead of cyclical ones",
     num: ["XLY", "XLF", "XLI"], den: ["XLP", "XLU", "XLV"],
     axis: "cyclical", theme: "cyclicals vs defensives",
   },
   {
     id: "cper_gld",
     label: "CPER / GLD",
-    positiveNarrative: "copper leading gold — reflation / industrial demand",
-    negativeNarrative: "gold leading copper — recession / safe-haven bid",
+    positiveNarrative: "copper ahead of gold",
+    negativeNarrative: "gold ahead of copper",
     num: ["CPER"], den: ["GLD"], axis: "cyclical", theme: "Dr Copper vs Gold",
   },
   // AXIS 4 — Size
   {
     id: "iwm_spy",
     label: "IWM / SPY",
-    positiveNarrative: "small caps leading — breadth widening, pro-cyclical",
-    negativeNarrative: "large caps leading — breadth narrowing to mega-cap",
+    positiveNarrative: "small companies ahead of large ones",
+    negativeNarrative: "large companies ahead of small ones",
     num: ["IWM"], den: ["SPY"], axis: "size", theme: "small vs large",
   },
 ];
@@ -230,62 +237,40 @@ async function fetchSymbol2Y(symbol: string, retry = false): Promise<FetchedBars
  */
 export async function ensureUniverseCached(): Promise<RefreshResult> {
   // Completed sessions only, and current only once a post-close fetch returned the session (dailyBarsSettled.ts).
-  return refreshSettledDailyBars(REGIME_UNIVERSE, fetchSymbol2Y, storage, Date.now());
+  return refreshSettledDailyBars(REGIME_UNIVERSE, fetchSymbol2Y, await store(), Date.now());
 }
 
 // ----- Settled closes for the market state and the washout read -----
 
 /** SPY's last five completed sessions, for the market state (shared/marketState.ts). One symbol, and the same stored closes and request as the rotation read. */
 export async function readSpyWeek(nowMs = Date.now()): Promise<WeekMove> {
+  const storage = await store();
   const refresh = await refreshSettledDailyBars(["SPY"], fetchSymbol2Y, storage, nowMs);
   return weekMoveOf(storage.getDailyBars("SPY", 10), refresh.expected, prevTradingDay(refresh.expected));
 }
 
 /** The washout read (shared/washout.ts): the 11 sector funds and SPY, from the stored completed-session closes. */
 export async function buildWashoutRead(nowMs = Date.now()): Promise<WashoutRead & { asOf: number }> {
+  const storage = await store();
   const symbols = ["SPY", ...SECTOR_FUNDS];
   const refresh = await refreshSettledDailyBars(symbols, fetchSymbol2Y, storage, nowMs);
-  const bars = Object.fromEntries(symbols.map((s) => [s, storage.getDailyBars(s, 5200)]));
-  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), asOf: nowMs };
+  // Rows older than the last refresh keep their old prices: put on one scale where a split explains the step, and said in Details.
+  const scaled = symbols.map((s) => [s, oneSplitScale(storage.getDailyBars(s, 5200))] as const);
+  const bars = Object.fromEntries(scaled.map(([s, x]) => [s, x.rows]));
+  return { ...readWashout(bars, refresh.expected, prevTradingDay(refresh.expected)), scaled: scaled.flatMap(([s, x]) => x.notes.map((n) => `${s}: ${n}`)), asOf: nowMs };
 }
 
 // ----- Ratio + stats -----
 
-/** Equal-weighted composite of symbols by aligning on common dates. */
-function composite(rowsBySymbol: Map<string, DailyRow[]>, symbols: string[]): DailyRow[] {
-  if (!symbols.length) return [];
-  // For each date, require all symbols present.
-  const maps = symbols.map((s) => {
-    const m = new Map<string, number>();
-    const arr = rowsBySymbol.get(s) || [];
-    for (const r of arr) m.set(r.date, r.close);
-    return m;
-  });
-  const firstArr = rowsBySymbol.get(symbols[0]) || [];
-  const out: DailyRow[] = [];
-  for (const r of firstArr) {
-    let sum = 0; let ok = true;
-    for (const m of maps) {
-      const v = m.get(r.date);
-      if (v == null) { ok = false; break; }
-      sum += v;
-    }
-    if (!ok) continue;
-    out.push({ date: r.date, close: sum / symbols.length, t: r.t });
-  }
-  return out;
-}
-
-function ratioSeries(num: DailyRow[], den: DailyRow[]): DailyRow[] {
-  const dm = new Map<string, number>();
-  for (const r of den) dm.set(r.date, r.close);
-  const out: DailyRow[] = [];
-  for (const r of num) {
-    const d = dm.get(r.date);
-    if (d == null || d === 0) continue;
-    out.push({ date: r.date, close: r.close / d, t: r.t });
-  }
-  return out;
+/** The window tests already run, by the returns they ran on: every window's screen asks for all of them. */
+const _tests = new Map<string, NonNullable<ReturnType<typeof regimeZTest>>>();
+function testOnce(id: string, logRet: number[], w: number) {
+  const key = `${id}|${logRet.length}|${seedFromString(logRet.map((x) => x.toFixed(12)).join())}`;
+  const hit = _tests.get(key);
+  if (hit) return hit;
+  const t = regimeZTest(logRet, w, { band: PERSIST_BAND, seed: seedFromString(id) });
+  if (t) { if (_tests.size >= 84) _tests.delete(_tests.keys().next().value as string); _tests.set(key, t); }
+  return t;
 }
 
 /** Rate-of-change (%) looking back N trading days: (today - N) / N */
@@ -336,6 +321,8 @@ function sma(closes: number[], period: number): number | null {
 export type WindowKey = "w4" | "w13" | "w52";
 const WINDOW_DAYS: Record<WindowKey, number> = { w4: 20, w13: 65, w52: 252 };
 
+const WINDOW_WORDS: Record<WindowKey, string> = { w4: "4 weeks", w13: "13 weeks", w52: "52 weeks" };
+
 export type AxisReading = {
   id: string;
   label: string;
@@ -348,13 +335,15 @@ export type AxisReading = {
   /** Days the |z| has been > 1.5 in the same direction (persistence) */
   persistenceDays: number;
   /** Stage classification */
-  stage: "early" | "mid" | "mature";
+  stage: RotationStage;
   /** True if |z| newly crossed the bootstrap 5% critical value within the last 5 trading days */
   fresh: boolean;
   /** True if |z|>=1.5 has held 30+ sessions and that run length has bootstrap p <= 0.05 */
   durable: boolean;
-  /** Direction: +1 numerator outperforming, -1 numerator lagging, 0 flat */
+  /** +1 numerator ahead, -1 behind, only when the reading passes the corrected test; else 0 (set by applyRegimeFdr) */
   direction: 1 | -1 | 0;
+  /** The last session both sides of the pair hold */
+  through: string;
   /** Evidence sentence with specific numbers */
   evidence: string;
   /** Window for this reading */
@@ -384,27 +373,18 @@ export type AxisReading = {
   };
 };
 
-function classifyStage(persistenceDays: number): "early" | "mid" | "mature" {
-  if (persistenceDays <= 10) return "early";   // 0-2 weeks
-  if (persistenceDays <= 30) return "mid";     // 3-6 weeks
-  return "mature";                              // 8 weeks+
-}
-
 function evaluateAxis(
   pair: AxisPair,
   rowsBySymbol: Map<string, DailyRow[]>,
   window: WindowKey,
 ): AxisReading | null {
-  const num = composite(rowsBySymbol, pair.num);
-  const den = composite(rowsBySymbol, pair.den);
-  if (num.length < 300 || den.length < 300) return null; // need meaningful history
-  const ratio = ratioSeries(num, den);
-  if (ratio.length < WINDOW_DAYS[window] + 60) return null;
-
-  const w = WINDOW_DAYS[window];
-  const roc = rollingRoC(ratio, w);
-  if (roc.length < 60) return null;
-  const curRoc = roc[roc.length - 1].val;
+  // Every fund of both sides on the sessions they all hold, so a missing bar cannot set two different windows beside each other.
+  const { dates, closes } = commonSessions([...pair.num, ...pair.den].map((x) => rowsBySymbol.get(x) ?? []));
+  const w = WINDOW_DAYS[window], n = dates.length - 1;
+  if (dates.length < 300 || dates.length < w + 60) return null; // need meaningful history
+  const num = equalWeightIndex(closes.slice(0, pair.num.length)), den = equalWeightIndex(closes.slice(pair.num.length));
+  const ratio = num.map((x, i) => x / den[i]);
+  const curRoc = pct(ratio[n], ratio[n - w]);
 
   // z-score and persistence with a no-regime null (review finding 5.4).
   // Overlapping w-day rocs over ~2 years hold only floor(T/w) independent
@@ -413,21 +393,13 @@ function evaluateAxis(
   // returns, and "fresh" / "durable" are judged against a wild bootstrap
   // of the demeaned daily returns that keeps the volatility path (see
   // server/macroStats.ts).
-  const logRet: number[] = [];
-  for (let i = 1; i < ratio.length; i++) {
-    const a = ratio[i - 1].close, b = ratio[i].close;
-    if (a > 0 && b > 0) logRet.push(Math.log(b / a));
-  }
-  const test = regimeZTest(logRet, w, { band: PERSIST_BAND, seed: seedFromString(`${pair.id}:${window}`) });
+  const logRet = ratio.slice(1).map((x, i) => Math.log(x / ratio[i]));
+  const test = testOnce(`${pair.id}:${window}`, logRet, w);
   if (!test) return null;
   const z = test.z;
   const zSeries = test.zSeries;
   const persistence = test.persistence;
 
-  // Direction
-  let direction: 1 | -1 | 0 = 0;
-  if (z > 0.3) direction = 1;
-  else if (z < -0.3) direction = -1;
   const sign = z >= 0 ? 1 : -1;
 
   // Fresh: today's |z| is significant against the bootstrap null (two-sided
@@ -452,11 +424,8 @@ function evaluateAxis(
   // durable likewise needs the BH q-value of pPersist (applyRegimeFdr).
 
   // Build evidence. Show raw component % returns over the same window.
-  const nLastIdx = num.length - 1;
-  const dLastIdx = den.length - 1;
-  if (nLastIdx < w || dLastIdx < w) return null;
-  const numPct = pct(num[nLastIdx].close, num[nLastIdx - w].close);
-  const denPct = pct(den[dLastIdx].close, den[dLastIdx - w].close);
+  const numPct = pct(num[n], num[n - w]);
+  const denPct = pct(den[n], den[n - w]);
   const windowLabel = window === "w4" ? "4W" : window === "w13" ? "13W" : "52W";
   const numLabel = pair.num.length === 1 ? pair.num[0] : pair.num.join("+");
   const denLabel = pair.den.length === 1 ? pair.den[0] : pair.den.join("+");
@@ -471,10 +440,11 @@ function evaluateAxis(
     roc: curRoc,
     z,
     persistenceDays: persistence,
-    stage: classifyStage(persistence),
+    stage: rotationStage(persistence),
     fresh: false,
     durable: false,
-    direction,
+    direction: 0,
+    through: dates[n],
     evidence,
     window,
     conviction: 0,
@@ -504,12 +474,12 @@ function evaluateAxis(
 export type AxisSummary = {
   axis: AxisPair["axis"];
   label: string;
-  /** weighted average z across all pairs on this axis, weighted by conviction  */
-  compositeZ: number;
-  /** dominant direction */
+  /** The direction the axis's passing pairs share; 0 = no clear rotation (shared/rotation.ts axisCall) */
   direction: 1 | -1 | 0;
-  /** overall stage (max persistence) */
-  stage: "early" | "mid" | "mature";
+  /** The pair that direction rests on; null without one. (An average of the pairs' z was shown as one sigma: it is not one.) */
+  lead: { id: string; label: string; z: number } | null;
+  /** That pair's stage; "not_started" without one */
+  stage: RotationStage;
   /** conviction 0-100 */
   conviction: number;
   /** narrative copy */
@@ -541,7 +511,7 @@ export type ConstituentRow = {
   close: number;
   /** % distance from 20-day SMA */
   pctFrom20DMA: number | null;
-  /** % distance from trailing 52-week high */
+  /** % distance from the highest close of the last 252 sessions */
   pctFrom52WHigh: number | null;
   /** Role in cohort */
   role: "leader" | "mid" | "laggard";
@@ -591,7 +561,7 @@ function buildConstituents(
     const rsi = rsi14(closes);
     const s20 = sma(closes, 20);
     const pctFrom20DMA = s20 ? ((last - s20) / s20) * 100 : null;
-    // 52-week high over trailing 252 sessions
+    // The highest close of the trailing 252 sessions
     const window252 = closes.slice(Math.max(0, closes.length - 252));
     const hi = window252.reduce((a, b) => (b > a ? b : a), -Infinity);
     const pctFrom52WHigh = hi > 0 ? ((last - hi) / hi) * 100 : null;
@@ -674,6 +644,10 @@ export type RegimeResponse = {
   durableThemes: Theme[];
   /** Per-axis constituent decomposition with leaders/laggards/catch-up picks */
   leadersLaggards: Record<AxisPair["axis"], LeadersLaggards>;
+  /** The last session the pairs' closes reach; null when none was read. */
+  through: string | null;
+  /** How many readings (pairs x windows) the corrected test covers this time. */
+  tests: number;
   warnings: string[];
   // Diagnostics
   universeSize: number;
@@ -689,59 +663,39 @@ const AXIS_LABELS: Record<AxisPair["axis"], string> = {
   size: "Small / Large",
 };
 
-function axisPositiveCopy(axis: AxisPair["axis"]): string {
-  switch (axis) {
-    case "risk": return "risk-on";
-    case "growth": return "growth-led";
-    case "cyclical": return "cyclical-led";
-    case "size": return "small-cap-led";
-  }
-}
-function axisNegativeCopy(axis: AxisPair["axis"]): string {
-  switch (axis) {
-    case "risk": return "risk-off";
-    case "growth": return "value-led";
-    case "cyclical": return "defensive-led";
-    case "size": return "large-cap-led";
-  }
-}
-
 function summarizeAxis(axis: AxisPair["axis"], readings: AxisReading[]): AxisSummary {
   const label = AXIS_LABELS[axis];
-  if (!readings.length) {
-    return { axis, label, compositeZ: 0, direction: 0, stage: "early", conviction: 0, narrative: "Insufficient data.", readings: [] };
-  }
-  // Conviction-weighted z
-  const wSum = readings.reduce((a, r) => a + (r.conviction + 1), 0);
-  const wZ = readings.reduce((a, r) => a + r.z * (r.conviction + 1), 0);
-  const compositeZ = wSum > 0 ? wZ / wSum : 0;
-  const direction: 1 | -1 | 0 = compositeZ > 0.3 ? 1 : compositeZ < -0.3 ? -1 : 0;
-  const maxPersist = Math.max(...readings.map((r) => r.persistenceDays));
-  const stage = classifyStage(maxPersist);
+  if (!readings.length) return { axis, label, direction: 0, lead: null, stage: "not_started", conviction: 0, narrative: "Not read: no price history.", readings: [] };
   const conviction = Math.round(readings.reduce((a, r) => a + r.conviction, 0) / readings.length);
-  // Build narrative: pick most-convicted reading, lead with its narrative copy.
-  const lead = [...readings].sort((a, b) => b.conviction - a.conviction)[0];
+  const call = axisCall(readings.map((r) => ({ ...r, q: r.stats.qZ }))), lead = call.lead;
+  if (!lead) {
+    const why = call.split ? "its two pairs pass the corrected test but point opposite ways" : readings.length > 1 ? "neither pair passes the corrected test" : "its pair does not pass the corrected test";
+    return { axis, label, direction: 0, lead: null, stage: "not_started", conviction, narrative: `${NO_ROTATION}: ${why}.`, readings };
+  }
+  // The sentence comes from a pair that points the axis's way; a pair that does not agree is named as such.
   const pair = AXIS_PAIRS.find((p) => p.id === lead.id)!;
-  const stageCopy = stage === "early" ? "an early-stage" : stage === "mid" ? "a mid-stage" : "a mature";
-  const dirCopy = direction === 0
-    ? "Balanced — no clear rotation on this axis."
-    : direction > 0
-      ? `${stageCopy.charAt(0).toUpperCase() + stageCopy.slice(1)} ${axisPositiveCopy(axis)} rotation: ${pair.positiveNarrative}.`
-      : `${stageCopy.charAt(0).toUpperCase() + stageCopy.slice(1)} ${axisNegativeCopy(axis)} rotation: ${pair.negativeNarrative}.`;
-  return { axis, label, compositeZ, direction, stage, conviction, narrative: dirCopy, readings };
+  const others = readings.filter((r) => r.id !== lead.id).map((r) => r.direction === call.direction ? `${r.label} agrees.` : `${r.label} does not pass the test${r.z * call.direction < 0 ? " and leans the other way" : ""}.`);
+  const word = axisWord(axis, call.direction), stage = STAGE_WORD[lead.stage];
+  return {
+    axis, label, direction: call.direction, lead: { id: lead.id, label: lead.label, z: lead.z }, stage: lead.stage, conviction,
+    narrative: [`${capitalize(word)} rotation, ${stage}: ${call.direction > 0 ? pair.positiveNarrative : pair.negativeNarrative} (${pair.label}).`, ...others].join(" "),
+    readings,
+  };
 }
 
 function buildThemes(readings: AxisReading[]): { fresh: Theme[]; durable: Theme[] } {
   const fresh: Theme[] = [];
   const durable: Theme[] = [];
   for (const r of readings) {
+    // z is against the pair's own average pace: with a return the other way the sentence about who is ahead would be false.
+    if (!(r.z * r.roc > 0)) continue;
     const pair = AXIS_PAIRS.find((p) => p.id === r.id)!;
-    const copy = r.direction >= 0 ? pair.positiveNarrative : pair.negativeNarrative;
+    const copy = r.z > 0 ? pair.positiveNarrative : pair.negativeNarrative;
     if (r.fresh) {
       fresh.push({
         kind: "fresh",
-        headline: `${pair.label} — ${copy}`,
-        body: `Ratio z-score hit ${r.z.toFixed(2)} this week on a ${r.window === "w4" ? "4-week" : r.window === "w13" ? "13-week" : "52-week"} basis, a fresh breach of the bootstrap 5% line (|z| ${r.stats.zCrit95.toFixed(2)}, p ${r.stats.pZ.toFixed(3)}, BH q ${r.stats.qZ.toFixed(3)} across ${r.stats.fdrFamily} readings). ${pair.axis === "risk" ? "Watch for confirmation in credit spreads." : pair.axis === "growth" ? "Style leadership may be shifting." : pair.axis === "cyclical" ? "Growth expectations are being repriced." : "Breadth dynamics are changing."}`,
+        headline: `${pair.label}: ${copy}`,
+        body: `Over ${WINDOW_WORDS[r.window]} the pair moved ${Math.abs(r.z).toFixed(1)}σ against its own two-year average, newly past the line chance crosses 5% of the time (${r.stats.zCrit95.toFixed(1)}σ), and it still stands once corrected for ${r.stats.fdrFamily} readings (p ${r.stats.pZ.toFixed(4)}, q ${r.stats.qZ.toFixed(3)}). What happened, not a forecast.`,
         evidence: [r.evidence],
         axis: r.axis,
         conviction: r.conviction,
@@ -750,8 +704,8 @@ function buildThemes(readings: AxisReading[]): { fresh: Theme[]; durable: Theme[
     if (r.durable) {
       durable.push({
         kind: "durable",
-        headline: `${pair.label} — ${copy}`,
-        body: `This rotation has run ${r.persistenceDays} consecutive trading days with |z|≥${r.stats.persistBand} in the same direction, longer than a no-regime bootstrap produces by chance (p ${r.stats.pPersist.toFixed(3)}, BH q ${r.stats.qPersist.toFixed(3)} across ${r.stats.fdrFamily} readings) — a ${r.stage === "mature" ? "mature trend" : "persistent regime"}. Historical persistence, not a forecast.`,
+        headline: `${pair.label}: ${copy}`,
+        body: `${r.persistenceDays} sessions in a row at ${r.stats.persistBand}σ or more one way over ${WINDOW_WORDS[r.window]}: longer than chance gives, once corrected for ${r.stats.fdrFamily} readings (p ${r.stats.pPersist.toFixed(4)}, q ${r.stats.qPersist.toFixed(3)}). What happened, not a forecast.`,
         evidence: [r.evidence],
         axis: r.axis,
         conviction: r.conviction,
@@ -771,81 +725,17 @@ function buildThemes(readings: AxisReading[]): { fresh: Theme[]; durable: Theme[
   return { fresh: dedupeBy(fresh), durable: dedupeBy(durable) };
 }
 
-function buildNarrative(axes: AxisSummary[]): { headline: string; narrative: string } {
-  // An axis with no readings has no data: it is not "balanced". Never describe
-  // missing data as sitting at baseline.
+export function buildNarrative(axes: AxisSummary[], tests: number): { headline: string; narrative: string } {
+  // An axis with no readings has no data: it is not "no rotation". Never describe missing data as sitting at baseline.
   const measured = axes.filter((a) => a.readings.length > 0);
-  if (!measured.length) {
-    return {
-      headline: "Rotation read unavailable",
-      narrative: "No sector or style price history could be loaded from Schwab, so no rotation read is possible.",
-    };
-  }
-  const active = measured.filter((a) => a.direction !== 0 && a.conviction >= 20);
-  if (!active.length && measured.length < axes.length) {
-    const missing = axes.filter((a) => a.readings.length === 0).map((a) => a.label).join(", ");
-    return {
-      headline: "No dominant rotation on the measured axes",
-      narrative: `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${missing} could not be measured (missing data).`,
-    };
-  }
-  if (!active.length) {
-    return {
-      headline: "No dominant rotation",
-      narrative: "No axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar.",
-    };
-  }
-  // Lead with the highest-conviction axis, then weave in the rest.
-  const sorted = [...active].sort((a, b) => b.conviction - a.conviction);
-  const lead = sorted[0];
-  const supporting = sorted.slice(1);
-
-  const leadCopy = lead.direction > 0 ? axisPositiveCopy(lead.axis) : axisNegativeCopy(lead.axis);
-  const headline = `${capitalize(leadCopy)} leadership — ${describeStage(lead.stage)}`;
-
-  let narrative = `${lead.narrative}`;
-
-  // Coherence check: do the other axes agree?
-  const riskAxis = axes.find((a) => a.axis === "risk");
-  const cyclicalAxis = axes.find((a) => a.axis === "cyclical");
-  const sizeAxis = axes.find((a) => a.axis === "size");
-  const growthAxis = axes.find((a) => a.axis === "growth");
-
-  // Coherent risk-on: risk>0, cyclical>0, small-cap>0 (optional growth tilt)
-  if (riskAxis && cyclicalAxis && riskAxis.direction > 0 && cyclicalAxis.direction > 0) {
-    narrative += " Corroborating signal across credit and cyclicals — this is not an isolated move.";
-  } else if (riskAxis && cyclicalAxis && riskAxis.direction < 0 && cyclicalAxis.direction < 0) {
-    narrative += " Defensives are joining the bid — credit and cyclical data align in a risk-off posture.";
-  } else if (riskAxis && cyclicalAxis && riskAxis.direction !== 0 && cyclicalAxis.direction !== 0 && riskAxis.direction !== cyclicalAxis.direction) {
-    narrative += " Risk appetite and cyclical leadership disagree — likely a sector-specific trade rather than macro regime change.";
-  }
-
-  // Growth/Value commentary
-  if (growthAxis && growthAxis.direction !== 0 && growthAxis.conviction >= 25) {
-    const g = growthAxis.direction > 0 ? "Growth-style leadership" : "Value-style leadership";
-    narrative += ` ${g} is layering on top of this${growthAxis.stage === "mature" ? " and has been running for weeks" : ""}.`;
-  }
-
-  // Size
-  if (sizeAxis && sizeAxis.direction !== 0 && sizeAxis.conviction >= 25) {
-    narrative += sizeAxis.direction > 0
-      ? " Small-caps catching a bid adds breadth conviction."
-      : " Breadth stays narrow — leadership concentrated in mega-cap.";
-  }
-
-  // Add supporting narratives
-  for (const s of supporting) {
-    if (s.conviction < 30) continue;
-    narrative += ` ${s.narrative}`;
-  }
-
-  return { headline, narrative };
-}
-
-function describeStage(stage: "early" | "mid" | "mature"): string {
-  if (stage === "early") return "early innings";
-  if (stage === "mid") return "mid-cycle";
-  return "mature trend, crowded tape";
+  const headline = rotationHeadline(axes);
+  if (!measured.length) return { headline, narrative: "No sector or style price history could be loaded from Schwab, so no rotation read is possible." };
+  const missing = axes.filter((a) => a.readings.length === 0).map((a) => a.label);
+  const notRead = missing.length ? ` Not read (missing price history): ${missing.join(", ")}.` : "";
+  const named = namedAxes(axes);
+  if (!named.length) return { headline, narrative: `No axis passes the test once it is corrected for the ${tests} readings looked at. What a card shows below is within what chance gives.${notRead}` };
+  const rest = measured.filter((a) => a.direction === 0).map((a) => a.label);
+  return { headline, narrative: `${named.map((a) => a.narrative).join(" ")}${rest.length ? ` No clear rotation: ${rest.join(", ")}.` : ""}${notRead}` };
 }
 
 function capitalize(s: string): string {
@@ -855,8 +745,8 @@ function capitalize(s: string): string {
 // ----- Multiple testing across the snapshot -----
 
 /**
- * Benjamini-Hochberg across ALL readings of a snapshot (7 axis pairs x 3
- * windows = 21 tests per family): one family for the z p-values (fresh), one
+ * Benjamini-Hochberg across ALL readings of a snapshot (every axis pair x
+ * window that was read, 21 when none is missing): one family for the z p-values (fresh), one
  * for the persistence p-values (durable). fresh = freshCandidate and
  * qZ <= 0.05; durable = 30+ sessions and qPersist <= 0.05. Conviction (a
  * heuristic rank, not a probability) = 60 (1 - qZ) + 40 (1 - qPersist).
@@ -873,6 +763,7 @@ export function applyRegimeFdr(readings: AxisReading[]): AxisReading[] {
     r.stats.qZ = qz[i];
     r.stats.qPersist = qp[i];
     r.stats.fdrFamily = readings.length;
+    r.direction = readingDirection({ z: r.z, roc: r.roc, q: qz[i] });
     r.fresh = flags[i].fresh;
     r.durable = flags[i].durable;
     const zPoints = 60 * (1 - (Number.isFinite(qz[i]) ? qz[i] : 1));
@@ -887,7 +778,31 @@ export function applyRegimeFdr(readings: AxisReading[]): AxisReading[] {
 
 // ----- Public entry point -----
 
+/** Each test holds the thread for some tens of milliseconds the first time: other requests go between them. */
+const breathe = () => new Promise<void>((done) => setImmediate(done));
+
+/** Every reading, the corrected test over all of them, and the read of the shown window. Pure of the store and the network. */
+export async function rotationFrom(rowsBySymbol: Map<string, DailyRow[]>, window: WindowKey) {
+  // Every pair over every window (fresh and lasting moves are looked for on all three), corrected as one family.
+  const allReadings: AxisReading[] = [];
+  for (const w of ["w4", "w13", "w52"] as WindowKey[]) for (const pair of AXIS_PAIRS) {
+    const r = evaluateAxis(pair, rowsBySymbol, w);
+    if (r) allReadings.push(r);
+    await breathe();
+  }
+  applyRegimeFdr(allReadings);
+  const readings = allReadings.filter((r) => r.window === window);
+  const axes = (["risk", "growth", "cyclical", "size"] as AxisPair["axis"][]).map((axis) => summarizeAxis(axis, readings.filter((r) => r.axis === axis)));
+  const { fresh: freshThemes, durable: durableThemes } = buildThemes(allReadings);
+  return {
+    ...buildNarrative(axes, allReadings.length), axes, freshThemes, durableThemes, tests: allReadings.length,
+    // The newest over every window and pair; a pair that stops earlier carries its own date.
+    through: allReadings.reduce<string | null>((m, r) => (m == null || r.through > m ? r.through : m), null),
+  };
+}
+
 export async function buildRegimeSnapshot(window: WindowKey = "w4"): Promise<RegimeResponse> {
+  const storage = await store();
   const warnings: string[] = [];
   const refresh = await ensureUniverseCached().catch((e) => {
     warnings.push(`Universe refresh error: ${e?.message ?? e}`);
@@ -904,47 +819,12 @@ export async function buildRegimeSnapshot(window: WindowKey = "w4"): Promise<Reg
   // Load all cached data into memory
   const rowsBySymbol = new Map<string, DailyRow[]>();
   for (const sym of REGIME_UNIVERSE) {
-    const rows = storage.getDailyBars(sym, 520);
+    // Only the closes the last refresh rewrote: an older row can hold the price from before a split.
+    const rows = refreshedRows(storage.getDailyBars(sym, 520));
     if (rows.length > 0) rowsBySymbol.set(sym, rows);
   }
 
-  // Evaluate each axis at the requested window
-  const readings: AxisReading[] = [];
-  for (const pair of AXIS_PAIRS) {
-    const r = evaluateAxis(pair, rowsBySymbol, window);
-    if (r) readings.push(r);
-  }
-
-  // Also evaluate ALL windows for each pair (for fresh/durable detection),
-  // then filter themes by combining readings. Fresh is by definition short-term,
-  // Durable tends to appear on 13W/52W. We'll look across windows.
-  const allReadings: AxisReading[] = [...readings];
-  for (const w of ["w4", "w13", "w52"] as WindowKey[]) {
-    if (w === window) continue;
-    for (const pair of AXIS_PAIRS) {
-      const r = evaluateAxis(pair, rowsBySymbol, w);
-      if (r) allReadings.push(r);
-    }
-  }
-
-  // FDR control across the whole snapshot before any flag is read.
-  applyRegimeFdr(allReadings);
-
-  // Group axis summaries from the primary-window readings
-  const byAxis = new Map<AxisPair["axis"], AxisReading[]>();
-  for (const r of readings) {
-    const arr = byAxis.get(r.axis) || [];
-    arr.push(r);
-    byAxis.set(r.axis, arr);
-  }
-  const axes: AxisSummary[] = [];
-  for (const axis of ["risk", "growth", "cyclical", "size"] as AxisPair["axis"][]) {
-    const arr = byAxis.get(axis) || [];
-    axes.push(summarizeAxis(axis, arr));
-  }
-
-  const { fresh: freshThemes, durable: durableThemes } = buildThemes(allReadings);
-  const { headline, narrative } = buildNarrative(axes);
+  const { headline, narrative, axes, freshThemes, durableThemes, tests, through } = await rotationFrom(rowsBySymbol, window);
   const leadersLaggards = buildLeadersLaggards(rowsBySymbol, window);
 
   return {
@@ -956,6 +836,8 @@ export async function buildRegimeSnapshot(window: WindowKey = "w4"): Promise<Reg
     freshThemes,
     durableThemes,
     leadersLaggards,
+    through,
+    tests,
     warnings,
     universeSize: REGIME_UNIVERSE.length,
     missingSymbols: REGIME_UNIVERSE.filter((s) => !rowsBySymbol.has(s)),

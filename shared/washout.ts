@@ -81,6 +81,8 @@ export interface WashoutRead {
   low: string[]; high: string[]; unread: string[];
   from20: number | null; from50: number | null; from200: number | null;
   record: WashoutRecord | null;
+  /** Stored closes put on one price scale, or left out, for a split: one dated line each (shared/sessionAlign.ts). */
+  scaled?: string[];
 }
 
 /**
@@ -165,6 +167,7 @@ export function washoutFace(r: WashoutRead): { word: string; measured: string; f
     rec?.n ? `SPY higher after ${WASHOUT.AFTER_SHORT} sessions: ${rec.up5} of ${rec.n}. After ${WASHOUT.AFTER}: ${rec.up20} of ${rec.n}.${rec.n < WASHOUT_SMALL_N ? ` ${rec.n} ${rec.n === 1 ? "case is" : "cases are"} too few to lean on.` : ""}` : null,
     rec?.open ? `The washout of ${fullDate(rec.open)} is not counted: its ${WASHOUT.AFTER} sessions are not over.` : null,
     rec?.allN ? `For scale: SPY was higher ${WASHOUT.AFTER} sessions later on ${rec.allUp20} of all ${rec.allN} checked sessions (these overlap).` : null,
+    ...(r.scaled ?? []).map((x) => `Split. ${x}`),
     "A count of what happened, not odds of what comes next.",
   ].filter((x): x is string => !!x);
   return { word, measured, followed, details };

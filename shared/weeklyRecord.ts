@@ -67,11 +67,13 @@ export interface Counts {
   /** Different save days among the graded rows, levels and ranges apart: what the gate counts. */
   levelDays: number;
   rangeDays: number;
+  /** Different dates the graded ranges are about: ranges saved on different days for one date share one close. */
+  rangeEnds: number;
 }
 
 export function countRows(rows: readonly RecordRow[]): Counts {
-  const c: Counts = { levels: { saved: 0, low: 0, high: 0, n: 0, held: 0, broke: 0, waiting: 0, leftOut: 0 }, ranges: { saved: 0, inside: 0, n: 0, waiting: 0, leftOut: 0 }, levelDays: 0, rangeDays: 0 };
-  const lv = new Set<string>(), rg = new Set<string>();
+  const c: Counts = { levels: { saved: 0, low: 0, high: 0, n: 0, held: 0, broke: 0, waiting: 0, leftOut: 0 }, ranges: { saved: 0, inside: 0, n: 0, waiting: 0, leftOut: 0 }, levelDays: 0, rangeDays: 0, rangeEnds: 0 };
+  const lv = new Set<string>(), rg = new Set<string>(), ends = new Set<string>();
   for (const r of rows) {
     if (r.kind === "level") {
       const x = c.levels;
@@ -88,10 +90,10 @@ export function countRows(rows: readonly RecordRow[]): Counts {
       x.saved++;
       if (r.outcome == null) x.waiting++;
       else if (r.outcome === "not graded") x.leftOut++;
-      else { x.n++; rg.add(r.savedDay); if (r.outcome === "inside") x.inside++; }
+      else { x.n++; rg.add(r.savedDay); if (r.forDay) ends.add(r.forDay); if (r.outcome === "inside") x.inside++; }
     }
   }
-  c.levelDays = lv.size; c.rangeDays = rg.size;
+  c.levelDays = lv.size; c.rangeDays = rg.size; c.rangeEnds = ends.size;
   return c;
 }
 
@@ -117,10 +119,10 @@ export interface NotRecorded { where: string; why: string }
 export const NOT_RECORDED: readonly NotRecorded[] = [
   { where: "Heatseeker after the morning", why: "its strike map changes with every read, and only the read of 9:45 AM ET is saved. Its path, its level bands and its Killbox are not saved" },
   { where: "Trade Desk level board", why: "its own record counts prior-day, pivot and opening-range levels by kind and keeps no row for each week" },
-  { where: "Chart banner on other tickers, levels by horizon and dark pool levels", why: "they are not saved. The banner's morning read is saved on SPY only" },
+  { where: "Chart levels on other tickers", why: "the banner, the levels by horizon and the dark pool levels are saved on SPY only. The 1 month horizon is the banner's set and is counted there, once" },
   { where: "Regime calls", why: "its trend or chop calls are graded on their own card and are not levels" },
   { where: "Models VIX paths", why: "VIX options settle on a special opening price that the daily bars do not hold, so they could not be graded" },
-  { where: "Models opening re-read, forward cone and 13-week path", why: "the re-reads are saved but not graded, and the other two are not saved" },
+  { where: "Models opening re-read and forward cone", why: "the re-reads are saved but not graded, and the cone is not saved" },
   { where: "Edge Lab", why: "its gamma curve, skew and volatility readings are not saved as levels" },
   { where: "Crypto", why: "it keeps its own graded record, on other markets and other rules" },
 ];
@@ -144,7 +146,7 @@ export interface WeeklyView {
 }
 
 export const WEEKLY_RULE =
-  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save; the pivot card's option levels are S&P 500 options. Held and broke are not one distance: for Signals' morning levels a 1-minute close ${LEVEL_RECORD_RULES.awayPts} index points back from the level or ${LEVEL_RECORD_RULES.throughPts} through it, for those four cards ${(MORNING_DISTANCE * 100).toFixed(2)}% of the level either way, both inside ${LEVEL_RECORD_RULES.horizonMin} minutes of the first touch; for unusual-volume areas, a close beyond the far edge, or back out of the near edge by half the area's width. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. Levels saved together, and windows that overlap, are not independent.`;
+  `Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, levels by horizon, dark pool levels, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save; the pivot card's option levels are S&P 500 options, and dark pool levels come from FINRA's file of the session before. The 13-week path is saved once a week and each range graded on its own date's settled close. Held and broke are not one distance: for Signals' morning levels a 1-minute close ${LEVEL_RECORD_RULES.awayPts} index points back from the level or ${LEVEL_RECORD_RULES.throughPts} through it, for those morning cards ${(MORNING_DISTANCE * 100).toFixed(2)}% of the level either way, both inside ${LEVEL_RECORD_RULES.horizonMin} minutes of the first touch; for unusual-volume areas, a close beyond the far edge, or back out of the near edge by half the area's width. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with ${RATE_MIN_SESSIONS} different save days graded. For ranges it also needs as many separate end dates. Levels saved together, and windows that overlap, are not independent.`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const px = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
@@ -161,7 +163,7 @@ export function setLine(rows: readonly RecordRow[], gate = true): string {
   }
   if (c.ranges.saved) {
     const rest = [c.ranges.waiting ? `${c.ranges.waiting} waiting` : null, c.ranges.leftOut ? `${c.ranges.leftOut} not graded` : null].filter(Boolean).join(", ");
-    out.push(`${plural(c.ranges.saved, "range")} saved, ${rangeText(c.ranges, gate ? c.rangeDays : 0)}${rest ? `; ${rest}` : ""}`);
+    out.push(`${plural(c.ranges.saved, "range")} saved, ${rangeText(c.ranges, gate ? Math.min(c.rangeDays, c.rangeEnds || c.rangeDays) : 0)}${c.rangeEnds && c.rangeEnds < c.ranges.n ? ` on ${c.rangeEnds} separate end ${c.rangeEnds === 1 ? "date" : "dates"}` : ""}${rest ? `; ${rest}` : ""}`);
   }
   return `${out.join(". ")}.`;
 }

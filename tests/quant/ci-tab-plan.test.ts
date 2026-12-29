@@ -355,6 +355,9 @@ test("the phone scan refuses a part it does not know", () => {
   // The gate is the head's own checks; the base comparison is printed.
   assert.ok(scan.includes("res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;"), "what Part X gates on");
   assert.ok(!/res\.ok = [^;]*cmp\.total/.test(scan), "the base comparison does not gate");
+  // A base page that falls over is let go, and the head is still measured and gated.
+  assert.ok(scan.includes('if (bs && "e" in bs) xLose(st, bs.e);') && scan.includes("[st.head, st.base, st.lost]"), "a dead base page never stops the head's checks");
+  assert.match(src("client/src/pages/dashboard.tsx"), /<ErrorBoundary compact label="Rotation"><RegimeChip origin="signals"/);
   assert.ok(scan.includes("differences from the base build (not gated)") && !scan.includes("FAIL glass as before: the base build"), "printed, and no failure when the base is not served");
   assert.ok(scan.includes("glass as before ${t} at ${width}px:") && scan.includes("glass as before, all tabs and widths:"), "the X lines");
   assert.ok(wf.includes('case ",$SCAN_PARTS," in *,X,*)') && wf.includes('grep -q "glass as before $t at ${w}px:" "$SCAN_LOG"'), "the workflow checks the X lines");
@@ -440,9 +443,9 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.ok(scan.includes('missingCore.push("ticker-scan is on Signals (it belongs to the Chart tab)")'));
   // Part W8 against the base build: a reworded part is listed in the scan (not marked in the product) with a floor and a
   // ceiling per width, and the span moves by its change alone. The list holds one branch's own changes and is empty on main.
-  // Now S4's: the "Why levels differ" line leaves the 0DTE map. Empty it in the next pull request once this is on main.
+  // Empty: the last change it allowed (S4's line leaving the 0DTE map) is on main.
   const listed = new Function(`${scan.slice(scan.indexOf("const W8_REWORDED = {"), scan.indexOf("\n};\n", scan.indexOf("const W8_REWORDED = {")) + 4)}\nreturn W8_REWORDED;`)() as Record<string, unknown>;
-  assert.deepEqual(Object.keys(listed), ["odte", "map"], "no other part of the Trade Desk is let off");
+  assert.deepEqual(Object.keys(listed), [], "no other part of the Trade Desk is let off");
   // The function itself, on boxes, with a list of its own (the one #404 used).
   const from = scan.indexOf("const W8_REWORDED = {"), fn = scan.slice(from, scan.indexOf("\nasync function w8Copy", from));
   const said: string[] = [];
@@ -469,6 +472,11 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
   assert.deepEqual(diffs(-54, { open: true }, 0), [], "one part alike, the others inside their bounds");
   assert.ok(said.some((x) => /same height in both builds: research/.test(x)) && !said.some((x) => /EMPTY THE LIST/.test(x)), "still in use, so not asked for");
   for (const d of [-0.6, -48, -60, 0.6]) assert.ok(diffs(d, { open: true }, 0).some((x: string) => /^odte: height/.test(x)), `${d} px is neither the same nor inside the bounds`);
+  // The rotation chip's width is its words; its place and height, and every other part's width, are held.
+  const chip = (o: object) => ({ ...base, chip: { ...box(0, 44), ...o } }), C = [["chip"], ...A];
+  assert.deepEqual(cmp(C, chip({ width: 135 }), chip({ width: 188 }), 390, {}).diffs, []);
+  for (const o of [{ left: 9 }, { height: 64 }]) assert.ok(cmp(C, chip(o), chip({}), 390, {}).diffs.some((x: string) => /^chip: (left|height)/.test(x)));
+  assert.ok(cmp(A, { ...base, close: { ...base.close, width: 300 } }, base, 390, {}).diffs.some((x: string) => /^close: width/.test(x)));
   // With the empty list, as on main, every part is held to 0.5 px and nothing is asked for.
   said.length = 0;
   assert.ok(diffs(-54, { open: true, list: {} }).some((x: string) => /^odte: height/.test(x))); assert.deepEqual(diffs(0, { open: true, list: {} }, 0), []);
@@ -513,6 +521,16 @@ test("R1 (owner review, Signals items): its own shard with no base build, a line
     };
     assert.deepEqual(run(433), []);
     for (const [n, x] of [["taller than measured", run(460)], ["something else under it", run(433, { extra: 12 })], ["the base has it open too", run(433, { baseFolded: false })]] as const) assert.ok(x.length > 0, n);
+  }
+  // The key of level names under the chart: the card may grow by the key's own height, only while the base has none.
+  {
+    const a = scan.indexOf("const W3_ANCHORS = ["), b = scan.indexOf("];", a) + 2, c = scan.indexOf("const W3_OUTLOOK ="), d = scan.indexOf("\n}\n", c) + 2;
+    const run = (grew: number, key: number | null, baseKey: number | null = null, who = "chart") => {
+      const mk = (g: number, ky: number | null) => { const m: Record<string, unknown> = { __key: ky == null ? null : { height: ky } }; let off = 0; for (const [k] of new Function(`${scan.slice(a, b)} return W3_ANCHORS;`)() as string[][]) { const height = 400 + (k === who ? g : 0); m[k] = { top: off, left: 0, width: 366, height }; off += height + 16; } return m; };
+      return new Function("console", "H", "B", `${scan.slice(c, d)}\n${scan.slice(a, b)}\nreturn w3Compare(H, B, 390);`)({ log() {} }, mk(grew, key), mk(0, baseKey)) as string[];
+    };
+    assert.deepEqual([run(80, 80), run(0, 80, 80), run(0, null)], [[], [], []]);
+    for (const [n, x] of [["taller than its key", run(100, 80)], ["the plot shrank under it", run(60, 80)], ["no key", run(80, null)], ["the base has the key too", run(80, 80, 80)], ["another card", run(80, 80, null, "copy")]] as const) assert.ok(x.length > 0, n);
   }
   // Part W7 (Heatseeker): the same allowance for the header's chip alone, and it ends once both builds hold it.
   {

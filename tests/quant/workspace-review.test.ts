@@ -443,7 +443,7 @@ test("polish: rows lead on the board's Unusual activity rows; the chart's own ma
   assert.equal(gateShort(), "Gate: 100+ contracts, 2x open interest, within 90 days.");
   assert.equal(gateShort({ minVolume: 1500, minVolOi: 3, maxDte: 30 }), "Gate: 1,500+ contracts, 3x open interest, within 30 days.");
   const chart = src("client/src/components/LightweightCandlestick.tsx");
-  assert.match(chart, /placeLevelLabels\(lineItems, \{ width, height \}, \[\.\.\.gammaBlocks, \.\.\.insiderBlocks, \.\.\.markerBlocks, \.\.\.logoBlock\]\)/, "a level label never sits on the chart library's mark");
+  assert.doesNotMatch(chart, /placeLevelLabels|lineLabels/, "no level label is written on the plot, so none sits on the chart library's mark");
   const dash = src("client/src/pages/dashboard.tsx");
   assert.match(dash, /flex shrink-0 items-center gap-1\.5 whitespace-nowrap rounded-full border px-2 py-0\.5 \$\{cfg\.cls\}/, "the session pill never wraps");
   assert.match(dash, /<div className="flex flex-col items-end gap-0\.5 whitespace-nowrap">\s*<LiveClock \/>/, "nor the clock");

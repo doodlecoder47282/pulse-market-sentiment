@@ -14,8 +14,23 @@ export const signedDollars = (n: number | null | undefined, unit: "M" | "B"): st
 export function hedgingWords(zone: string | null | undefined): string {
   return zone === "y+" ? "hedging calms moves" : zone === "y-" ? "hedging adds to moves" : "hedging side not read";
 }
-/** The same where it is said about the price now: with the price at which it changes, and how far that is. */
-export const hedgingHere = (zone: string | null | undefined, spot: number | null | undefined, turningPoint: number | null | undefined): string => `${hedgingWords(zone)}${zone === "y+" || zone === "y-" ? `; ${flipNear(spot, turningPoint)}` : ""}`;
+/**
+ * Which options a view's hedging side was counted from (server/models.ts sets it where it decides the side): the Signals
+ * map's one expiry, or this view's own count of every expiry out to so many days on one chain.
+ */
+export type SideSet = { from: "map"; expiry: string } | { from: "own"; days: number; chain: string };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
+/** The set in a few words: "Dec 24, 2026 expiry", "every S&P 500 expiry to 100 days". Null when a stored build does not say. */
+export function sideSetWords(s: SideSet | null | undefined): string | null {
+  if (!s) return null;
+  return s.from === "map" ? `${day(s.expiry)} expiry` : `every ${s.chain === "$SPX" ? "S&P 500" : s.chain} expiry to ${s.days} days`;
+}
+/** The same where it is said about the price now: whose options, the price at which it changes, and how far that is. */
+export const hedgingHere = (zone: string | null | undefined, spot: number | null | undefined, turningPoint: number | null | undefined, set?: SideSet | null): string => {
+  const by = sideSetWords(set);
+  return `${hedgingWords(zone)}${zone === "y+" || zone === "y-" ? `${by ? ` (${by})` : ""}; ${flipNear(spot, turningPoint)}` : ""}`;
+};
 /** The sign of the modelled position's change as the price rises. A sign only, no size. */
 export const positionSlopeWords = (s: DexSlopeSign): string => ({ positive: "moves up", negative: "moves down", flat: "stays about the same", unavailable: "not read" })[s];
 /** Stored path label to words. It is a hand-set rule, so the screen says that beside it. */

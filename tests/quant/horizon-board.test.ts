@@ -622,3 +622,10 @@ test("a clip mark keeps clear of the horizon label, and the price lines hold dig
   assert.match(css, /\.bc-even-digits \{\s+font-family: 'Batcave Even Digits', var\(--font-sans\);/);
   assert.match(plan, /<div className="bc-even-digits [^>]+>\s+\{face\.move/);
 });
+
+test("0DTE board: a side read from the Signals map is named with that map's time in Details, not Heatseeker's", () => {
+  const i = inputs("daily"), iso = i.expiries[0].iso, atMs = etWallToEpochMs("2026-12-14", 10 * 60 + 11);
+  const b = buildHorizonBoard({ ...i, plan: { ...i.plan, dealer: { sign: 1, atMs, expiry: iso, why: null, from: "map" } } });
+  assert.equal(b.expiries.rows[0].sign, 1);
+  assert.match(horizonDetails(b)[cardId("daily", "expiries")].join("\n"), /10:27 AM ET.*; long gamma: moves tend to slow \(the Signals map of this expiry, [^)]*10:11 AM ET[^)]*\)\./);
+});
