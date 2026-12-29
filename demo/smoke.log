@@ -1,0 +1,48 @@
+PASS health edition demo
+PASS open without a key
+PASS status demo
+PASS sign-in link refused (403)
+PASS visitor write refused (403)
+PASS token paste refused (403)
+PASS config change refused (403)
+PASS oauth callback refused
+PASS crypto replay: 0 first signals, would enter 0
+PASS live verify blocked on sample data
+--- data endpoints on sample data (status, first 300 bytes) ---
+/api/schwab/selftest -> 200 {"version":1,"connected":false,"realDataChecked":false,"marketInputsValid":false,"checkedAt":1798477872999,"expiresAt":1798477902999,"cached":false,"scope":"Sampled Schwab input checks only. Not a calibration, execution, full-chain or prediction-accuracy certificate.","items":[{"name":"Real-data val
+/api/snapshot -> 200 {"capturedAt":1798477873,"spy":{"price":742.75,"prevClose":743.46,"changePct":-0.09549942162322604,"stale":false,"ageMs":53,"prevCloseSource":"schwab_quote_net_change"},"vol":{"vix":{"symbol":"^VIX","name":"VIX (30-day implied vol)","value":9.5,"prev":9.5,"changePct":0,"stale":false},"vvix":{"symbol
+/api/trade-environment -> 200 {"state":"LOADED","score":77,"headline":"several conditions associated with larger moves are present at once (heuristic composite).","instructions":["the drivers below name the levels involved (flip, walls); check them against your own plan","context only: hand-set points, not a forecast; no entry o
+/api/regime -> 200 {"capturedAt":1798477875,"window":"w4","headline":"No clear rotation","narrative":"No axis passes the test once it is corrected for the 21 readings looked at. What a card shows below is within what chance gives.","axes":[{"axis":"risk","label":"Risk-on / Risk-off","direction":0,"lead":null,"stage":"
+/api/gamma-levels -> 200 {"symbol":"SPY","supported":true,"spot":742.75,"levels":{"callWall":760,"callWallGex":14324466442.486393,"putWall":740,"putWallGex":-13799685236.743818,"zeroGamma":743.8366629443937,"flip":743.8366629443937,"maxPain":742,"maxPainScope":"nearest","maxPainExpiry":"2026-12-28","totalGex":-8414230261.16
+/api/models -> 200 {"asOf":1798477805,"session":"live","horizons":{"daily":{"horizon":"daily","levelSource":{"view":"today","expiry":"2026-12-28","shared":["ceiling","turning point"],"own":["floor"],"readAtMs":1798477805000},"sideSet":{"from":"map","expiry":"2026-12-28"},"own":{"levels":[{"label":"UPSIDE PIVOT 7,521",
+/api/heatseeker -> 200 {"symbol":"$SPX","spot":7449.01,"expiry":"2026-12-28","dte":0,"asOf":1798477875398,"strikes":[{"strike":7080,"distancePct":-4.953812654299031,"netGex":-0.000006799235338528016,"callGex":0.000006075912430173977,"putGex":0.000012875147768701993,"netDex":31285684.057100557,"dexMissingContracts":0,"netV
+/api/iv-rv -> 200 {"symbol":"SPY","asOf":"2026-12-28","rv":{"rv5":0.12638497084616623,"rv10":0.13904598569311089,"rv20":0.1321319507438649,"rv30":0.1381668816627682,"rv60":0.1362711515564854},"iv":{"iv30":null,"iv60":null,"iv90":null},"ratio":{"iv30_rv20":null,"iv30_rv30":null,"iv60_rv60":null},"verdict":"insufficien
+/api/chain-audit -> 200 {"symbol":"$SPX","requestedSymbol":"$SPX","spot":7449.01,"asOf":1798477875000,"chainAsOfMs":1798477875000,"chainStale":false,"chainLastSession":false,"chainMaxAgeMs":180000,"chainSource":"schwab","audit":{"dex":{"profile":[{"strike":6700,"callDex":17349685844.864,"putDex":-1715233624.333,"netDex":15
+/api/edgelab/briefing -> 200 {"asOf":1798477880104,"symbol":"SPY","spot":742.75,"verdict":"lean bull","verdictColor":"emerald","confidence":60,"oneLiner":"Rule tally: 0 of 5 inputs lean down, 1 lean up (3 of 5 inputs counted) · no clear rotation · vix 9.5 · spy 5 sessions to Dec 24 -0.58%","regime":{"headline":"No clear rota
+/api/heatmap/thermal?symbol=%24SPX&greek=gex -> 200 {"symbol":"$SPX","asOf":1798477880000,"pricedAtMs":1798477880171,"spot":7449.08,"greek":"gex","weightMode":"oi","strikes":[6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,6775,6780,6785,6790,6795,6800,6805,6810,6815,6820,6825,6830,6835,6840,6845,6850,6855,6860,6865,6870,68
+/api/heatmap/thermal?symbol=%24SPX&greek=charm -> 200 {"symbol":"$SPX","asOf":1798477880000,"pricedAtMs":1798477880703,"spot":7449.08,"greek":"charm","weightMode":"oi","strikes":[6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,6775,6780,6785,6790,6795,6800,6805,6810,6815,6820,6825,6830,6835,6840,6845,6850,6855,6860,6865,6870,
+PASS thermal heatmap: state ok, 3600 cells, 19200 priced, 0 no IV, put wall 7300 < spot 7449.08 < call wall 7550, flip 7468.077919236572
+PASS community watch: 3 sample rows, reclaimed dips 1/1/0, $1k trips 2.69/3.12/5.21%, top-10 18.4/31.2/, mint active false/false/true
+PASS crypto expectancy: graded n=0 INSUFFICIENT DATA, hold n=0, peak n=0, desk risk on (BTC +0.88% vs its Kraken 24 h VWAP (Kraken mid)), 0 rows
+PASS 0DTE map: state ok, spot 7449.08, 11 strikes, labels shelf/pin/shelf/pocket above/pocket/pocket below/pocket/pocket/pocket, straddle 12.5, band [null,7466.18], zones null, ledger demo edition keeps no ledger
+PASS level book agreement, sample edition: 39 levels read from 15 tab replies; 35 the book's number, 2 from another read (named below), 0 at fault
+INFO tab replies read: Signals Today card | Signals, this week's levels | Models Today view | Models Today view (model's own count) | Models Week view | Models Month view | Models 3 Months view | Models opening re-read (the map as read now) | Models Game plan tiles | Models Game plan tiles (model's own count) | Models Game plan expiry line | Heatseeker header | Chart level banner | The 12-expiry map (GEX heatmap, Chart gamma map, Regime) | Edge Lab key levels
+INFO two reads: Chart level banner: Turning point (45-day set, SPY) is 743.8486516604019 on the tab and 743.8366629443937 in the book: two reads (the tab read 12:12 PM ET, Dec 28, 2026, the book 12:11 PM ET, Dec 28, 2026)
+INFO two reads: Edge Lab key levels: Turning point (45-day set, SPY) is 743.8486516604019 on the tab and 743.8366629443937 in the book: two reads (the tab read 12:12 PM ET, Dec 28, 2026, the book 12:11 PM ET, Dec 28, 2026)
+PASS every tab reply answered
+INFO level book sets: Session set · 12:12 PM ET, Dec 28, 2026, 3 levels | Week set · 12:12 PM ET, Dec 28, 2026, 3 levels | 45-day set · not read (not built for this ticker) | Single-expiry set · 12:12 PM ET, Dec 28, 2026, 7 levels | Off-exchange sample · not read (off in the demo edition: its quotes are made up, so there are no trades to sample) | 12-expiry set · 12:12 PM ET, Dec 28, 2026, 3 levels | Month set · 12:10 PM ET, Dec 28, 2026, 5 levels | 3-month set · 12:10 PM ET, Dec 28, 2026, 5 levels | 45-day set · 12:11 PM ET, Dec 28, 2026, 4 levels
+PASS level set chips: every set read names its time, Eastern with the full date
+PASS 0DTE plan board against the book: 10 lines, 12 levels, price 7450.27, 1 set(s) apart in their own prices
+PASS 0DTE plan board words: 29 words on the face (budget 40), VIX ok
+PASS decision support: 200, 5 lines, spot 7452.84
+PASS whale flow preview: state ok, 15 tickers, 7 contracts, 7 whales, e.g. SPX SPXW  261231P07425000 $9.86M premium (volume x mid, first scan) • volume 37.0x open interest • AT_ASK last print • 3DTE • Δ -0.35
+PASS ticker scan: SPY states unavailable/ok/ok/ok/ok last 742.9 rel 0.29 contracts 4; ZZZZQ states unavailable/ok/ok/ok/ok last 520.69; bad symbol 400
+PASS research events rejects a bad symbol (400)
+PASS research: events state partial, 252 bars, 24/25 past sessions priced, NFP n=11 FOMC n=8 PCE n=3 CPI n=2; snapshots no_data
+PASS setup log: edition demo, state no_data, 28 rules v2026.10.21-1, calendar known, next NFP 2027-01-08 08:30 ET
+PASS opening re-read: state now chain_not_read (no read was kept in the opening window), kept in memory; example rereading mark 3 of 6, ceiling 7465, flags contested-ceiling/flow-level/vix-up/yield-up; unknown example answered 404
+PASS game plan: weekly now ok (week of Dec 28–Jan 1, 2027, hold 7463, missing ); example ok hold 7023; unknown example answered 404; sample scorecard Ours|SPECTR over 5 windows; paste preview true (18 lines); save answered 403
+PASS security headers
+PASS rate limit: 7 x 400 then 7 x 429 in a 14-call scan burst (Retry-After: 5)
+PASS community write refused (403)
+schwab network lines in log: 4

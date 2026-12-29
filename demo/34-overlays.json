@@ -1,0 +1,454 @@
+[
+ {
+  "label": "chart overlays at 390px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 53.8,
+     "y": 264.9,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 53.8,
+     "y": 249.9,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 138.2,
+     "y": 179.2,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 188.8,
+     "y": 167.9,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 214.2,
+     "y": 182.8,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 239.5,
+     "y": 163,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1798470061000",
+     "x": 65,
+     "y": 256,
+     "w": 128,
+     "h": 18,
+     "text": "$5.5M 741P Dec 29"
+    },
+    {
+     "key": "flow:902:1798470062000",
+     "x": 65,
+     "y": 221,
+     "w": 129,
+     "h": 18,
+     "text": "$3.1M 746C Dec 29"
+    },
+    {
+     "key": "flow:906:1798474866000",
+     "x": 50,
+     "y": 139,
+     "w": 129,
+     "h": 18,
+     "text": "$4.4M 750C Dec 29"
+    },
+    {
+     "key": "flow:907:1798475767000",
+     "x": 76,
+     "y": 114,
+     "w": 128,
+     "h": 18,
+     "text": "$2.7M 735P Dec 29"
+    },
+    {
+     "key": "flow:908:1798476668000",
+     "x": 100,
+     "y": 94,
+     "w": 129,
+     "h": 18,
+     "text": "$9.9M 752C Dec 29"
+    }
+   ],
+   "flowDropped": 1,
+   "lines": [
+    {
+     "key": "finra:0:739.97",
+     "source": "finra",
+     "y": 267.1
+    },
+    {
+     "key": "finra:1:741.21",
+     "source": "finra",
+     "y": 211.2
+    },
+    {
+     "key": "finra:2:742.45",
+     "source": "finra",
+     "y": 155.2
+    },
+    {
+     "key": "finra:3:966.8",
+     "source": "finra",
+     "y": -9962.3
+    },
+    {
+     "key": "schwab:0:740.22",
+     "source": "schwab",
+     "y": 255.8
+    },
+    {
+     "key": "schwab:1:741.23",
+     "source": "schwab",
+     "y": 210.3
+    },
+    {
+     "key": "schwab:2:742.7",
+     "source": "schwab",
+     "y": 144
+    }
+   ],
+   "titles": [
+    "",
+    "",
+    "",
+    ""
+   ],
+   "key": [
+    {
+     "kind": "price",
+     "names": "Turning point",
+     "prices": [
+      "743.86"
+     ],
+     "text": "Turning point 743.86",
+     "inside": true
+    },
+    {
+     "kind": "price",
+     "names": "Expiry max pain (nearest expiry)",
+     "prices": [
+      "742"
+     ],
+     "text": "Expiry max pain (nearest expiry) 742",
+     "inside": true
+    },
+    {
+     "kind": "price",
+     "names": "Put wall",
+     "prices": [
+      "740"
+     ],
+     "text": "Put wall 740",
+     "inside": true
+    },
+    {
+     "kind": "schwab",
+     "names": "Schwab off-exchange trades",
+     "prices": [
+      "742.7",
+      "741.23",
+      "740.22"
+     ],
+     "text": "Schwab off-exchange trades 742.7 · 741.23 · 740.22",
+     "inside": true
+    },
+    {
+     "kind": "finra",
+     "names": "FINRA off-exchange volume",
+     "prices": [
+      "742.45",
+      "741.21",
+      "739.97"
+     ],
+     "text": "FINRA off-exchange volume 742.45 · 741.21 · 739.97",
+     "inside": true
+    }
+   ],
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 270,
+    "h": 432
+   },
+   "contW": 322,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 44,
+    "w": 120,
+    "right": 145,
+    "vw": 390
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange volume",
+    "h": 44,
+    "w": 208,
+    "right": 359,
+    "vw": 390
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab off-exchange trades",
+    "h": 44,
+    "w": 214,
+    "right": 239,
+    "vw": 390
+   }
+  ],
+  "bad": []
+ },
+ {
+  "label": "chart overlays at 1232px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 163.7,
+     "y": 264.7,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 163.7,
+     "y": 249.7,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 417,
+     "y": 178.7,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 569,
+     "y": 167.4,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 670.3,
+     "y": 207.2,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 746.3,
+     "y": 176.5,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1798470061000",
+     "x": 175,
+     "y": 256,
+     "w": 202,
+     "h": 18,
+     "text": "$5.5M 741P Dec 29, whale alert"
+    },
+    {
+     "key": "flow:902:1798470062000",
+     "x": 175,
+     "y": 221,
+     "w": 203,
+     "h": 18,
+     "text": "$3.1M 746C Dec 29, whale alert"
+    },
+    {
+     "key": "flow:904:1798473064000",
+     "x": 203,
+     "y": 170,
+     "w": 203,
+     "h": 18,
+     "text": "$7.2M 748C Dec 29, whale alert"
+    },
+    {
+     "key": "flow:906:1798474866000",
+     "x": 580,
+     "y": 138,
+     "w": 203,
+     "h": 18,
+     "text": "$4.4M 750C Dec 29, whale alert"
+    },
+    {
+     "key": "flow:907:1798476067000",
+     "x": 458,
+     "y": 198,
+     "w": 202,
+     "h": 18,
+     "text": "$2.7M 735P Dec 29, whale alert"
+    },
+    {
+     "key": "flow:908:1798476968000",
+     "x": 532,
+     "y": 107,
+     "w": 203,
+     "h": 18,
+     "text": "$9.9M 752C Dec 29, whale alert"
+    }
+   ],
+   "flowDropped": 0,
+   "lines": [
+    {
+     "key": "finra:0:739.97",
+     "source": "finra",
+     "y": 266.9
+    },
+    {
+     "key": "finra:1:741.21",
+     "source": "finra",
+     "y": 210.7
+    },
+    {
+     "key": "finra:2:742.45",
+     "source": "finra",
+     "y": 154.6
+    },
+    {
+     "key": "finra:3:966.8",
+     "source": "finra",
+     "y": -10001.2
+    },
+    {
+     "key": "schwab:0:740.22",
+     "source": "schwab",
+     "y": 255.6
+    },
+    {
+     "key": "schwab:1:741.23",
+     "source": "schwab",
+     "y": 209.8
+    },
+    {
+     "key": "schwab:2:742.7",
+     "source": "schwab",
+     "y": 143.3
+    }
+   ],
+   "titles": [
+    "",
+    "",
+    "",
+    ""
+   ],
+   "key": [
+    {
+     "kind": "price",
+     "names": "Turning point",
+     "prices": [
+      "743.84"
+     ],
+     "text": "Turning point 743.84",
+     "inside": true
+    },
+    {
+     "kind": "price",
+     "names": "Expiry max pain (nearest expiry)",
+     "prices": [
+      "742"
+     ],
+     "text": "Expiry max pain (nearest expiry) 742",
+     "inside": true
+    },
+    {
+     "kind": "price",
+     "names": "Put wall",
+     "prices": [
+      "740"
+     ],
+     "text": "Put wall 740",
+     "inside": true
+    },
+    {
+     "kind": "schwab",
+     "names": "Schwab off-exchange trades",
+     "prices": [
+      "742.7",
+      "741.23",
+      "740.22"
+     ],
+     "text": "Schwab off-exchange trades 742.7 · 741.23 · 740.22",
+     "inside": true
+    },
+    {
+     "kind": "finra",
+     "names": "FINRA off-exchange volume",
+     "prices": [
+      "742.45",
+      "741.21",
+      "739.97"
+     ],
+     "text": "FINRA off-exchange volume 742.45 · 741.21 · 739.97",
+     "inside": true
+    }
+   ],
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 836,
+    "h": 432
+   },
+   "contW": 888,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 24,
+    "w": 124,
+    "right": 405,
+    "vw": 1232
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange volume",
+    "h": 24,
+    "w": 221,
+    "right": 632,
+    "vw": 1232
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab off-exchange trades",
+    "h": 24,
+    "w": 232,
+    "right": 870,
+    "vw": 1232
+   }
+  ],
+  "bad": []
+ }
+]

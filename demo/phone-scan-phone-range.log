@@ -1,0 +1,10 @@
+phone scan parts: R
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS range picture outlook at 390px: narrow picture 332 x 340 px, 16 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 3 set chips, "as of 9:31 AM ET"
+PASS range picture outlook at 768px: wide picture 670 x 380 px, 44 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 3 set chips, "as of 9:31 AM ET"
+PASS range picture outlook at 834px: wide picture 736 x 380 px, 44 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 3 set chips, "as of 9:32 AM ET"
+PASS range picture outlook at 1024px: wide picture 657 x 380 px, 44 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 3 set chips, "as of 9:32 AM ET"
+PASS range picture outlook at 1440px: wide picture 1058 x 380 px, 44 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 2 set chips, "as of 9:33 AM ET"
+PASS range picture outlook at 1920px: wide picture 1521 x 380 px, 44 candles, 1 band, 2 dated marks, 5 level tags (0 off the scale), 2 set chips, "as of 9:33 AM ET"
+PASS range picture chart at 390px: narrow picture 288 x 340 px, 16 candles, 2 bands, 2 dated marks, 5 level tags (0 off the scale)
+PASS range picture chart at 1440px: wide picture 1034 x 380 px, 44 candles, 2 bands, 3 dated marks, 5 level tags (0 off the scale)

@@ -1,0 +1,41 @@
+phone scan parts: R2
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS rule labels at 390px (today-long): 24 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 390px (today-pocket): 28 words, 4 rows (want 4), heights 52/52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 390px (today-short): 22 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050
+PASS rule labels at 390px (week-long): 24 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels Copy for AI at 390px: 31685 characters, no label in the text
+PASS rule labels Copy image at 390px: card 366x442 with the labels on the page, 366x442 without; nothing wrong
+PASS rule labels at 390px (week-short): 22 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels at 390px (week-none): 7 words, 0 rows (want 0), heights none, cut 0, overflowX 0, taps open
+  No rule labels dealer sign not read
+PASS rule labels at 768px (today-long): 24 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 768px (today-pocket): 28 words, 4 rows (want 4), heights 52/52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 768px (today-short): 22 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050
+PASS rule labels at 768px (week-long): 24 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels at 768px (week-short): 22 words, 3 rows (want 3), heights 52/52/52, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels at 768px (week-none): 7 words, 0 rows (want 0), heights none, cut 0, overflowX 0, taps open
+  No rule labels dealer sign not read
+PASS rule labels at 1440px (today-long): 24 words, 3 rows (want 3), heights 57/57/57, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 1440px (today-pocket): 28 words, 4 rows (want 4), heights 57/57/57/57, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930
+PASS rule labels at 1440px (today-short): 22 words, 3 rows (want 3), heights 57/57/57, cut 0, overflowX 0, taps open
+  Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050
+PASS rule labels at 1440px (week-long): 24 words, 3 rows (want 3), heights 57/57/57, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels at 1440px (week-short): 22 words, 3 rows (want 3), heights 57/57/57, cut 0, overflowX 0, taps open
+  Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023
+PASS rule labels at 1440px (week-none): 7 words, 0 rows (want 0), heights none, cut 0, overflowX 0, taps open
+  No rule labels dealer sign not read
+PASS rule labels sample edition: 8 of 8 replies without labels, 0 drawn

@@ -1,0 +1,130 @@
+phone scan parts: C2
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS signals Today card whole at 390px: 56 words (at most 60)
+PASS signals heat card under the folded line at 390x844: folded line 118-189 px, heat card top 206 px (17 px under the line, at most 300), SNIPR card 585-657 px, first screen ends at 775 px
+PASS signals card words at 390px, word budget 40 per card, every Details closed: 11 cards, 166 words on the tab (47 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    14 words   18 tokens  headroom  26  Details  [shell-fold] SPY 740.37 · No clear setup · VIX 9.5 · read 9:31 AM ET PARTIAL degraded Sample 6 not ok AI
+  ok    13 words   18 tokens  headroom  27  no Details  [today-hero] S&P 500 7,425 gap -0.39 % ok · Sample 15s Below the turning point 7,467 42 points above the price
+  ok    18 words   19 tokens  headroom  22  Details  [today-card] Below 7,467, swings tend to run bigger. Clear it and the tape tends to calm down. Session set Details
+  ok    25 words   34 tokens  headroom  15  no Details  [today-levels] SNIPR No level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +42 7,467 ceiling +40 7,465 floor below none within 2% n/a Out of range · 6 more levels
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 9.00–10.00 fetched 9:31 AM ET Details
+  ok    17 words   20 tokens  headroom  23  Details  [today-charm] Time-decay hedging leans down $818M to the close, most 1:00 PM to 2:00 PM ET read 9:31 AM ET Details
+  ok    11 words   14 tokens  headroom  29  Details  [today-calendar] Today: 2 releases, first 10:00 AM · no tracked earnings read 9:31 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     6 words    7 tokens  headroom  34  no Details  [signals-rotation] Rotation: none clear read 9:31 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  outside cards: 47 words: More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale flow in less than 1 min of complete scans. More detail · option flow: largest trades, tracked signals, put/call flow Mor
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in less than 1 min of complete scans.
+  group   56 words  [today card (whole)] S&P 500 7,425 gap -0.39 % ok · Sample 15s Below the turning point 7,467 42 points above the price Below 7,467, swings tend to run bigger. Cl
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 9.00–10.00 fetched 9:31 AM ET Details
+  group   17 words  [time-decay line] Time-decay hedging leans down $818M to the close, most 1:00 PM to 2:00 PM ET read 9:31 AM ET Details
+  group   11 words  [calendar] Today: 2 releases, first 10:00 AM · no tracked earnings read 9:31 AM ET Details
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    3 words  [rotation chip] Rotation: none clear
+  group    7 words  [alert banner] Near-term fear is above 30-day fear Details
+  group   14 words  [shell: folded line (phone)] SPY 740.37 · No clear setup · VIX 9.5 · read 9:31 AM ET PARTIAL degraded Sample 6 not ok AI
+PASS signals Copy for AI at 390px: 13469 characters, 12 cards, missing [], copied by copy-command (button reads "Copied")
+PASS signals Today card whole at 1232px: 60 words (at most 60)
+PASS signals card words at 1232px, word budget 40 per card, every Details closed: 11 cards, 189 words on the tab (66 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    12 words   15 tokens  headroom  28  Details  [shell-fold] No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok
+  ok    13 words   18 tokens  headroom  27  no Details  [today-hero] S&P 500 7,425 gap -0.39 % ok · Sample 21s Below the turning point 7,466 41 points above the price
+  ok    18 words   19 tokens  headroom  22  Details  [today-card] Below 7,466, swings tend to run bigger. Clear it and the tape tends to calm down. Session set Details
+  ok    29 words   37 tokens  headroom  11  no Details  [today-levels] SNIPR No level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +41 7,466 ceiling above none within 2% n/a floor below none within 2% n/a Out of range · 6 more levels
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 9.00–10.00 fetched 9:32 AM ET Details
+  ok    17 words   20 tokens  headroom  23  Details  [today-charm] Time-decay hedging leans down $855M to the close, most 1:00 PM to 2:00 PM ET read 9:32 AM ET Details
+  ok    11 words   14 tokens  headroom  29  Details  [today-calendar] Today: 2 releases, first 10:00 AM · no tracked earnings read 9:31 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     6 words    7 tokens  headroom  34  no Details  [signals-rotation] Rotation: none clear read 9:31 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  outside cards: 66 words: Signals Workspace Outlook Chart Models Heatseeker Trade Desk Regime Cosmos News Take Five Edge Lab Crypto Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale fl
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in less than 1 min of complete scans.
+  group   60 words  [today card (whole)] S&P 500 7,425 gap -0.39 % ok · Sample 21s Below the turning point 7,466 41 points above the price Below 7,466, swings tend to run bigger. Cl
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 9.00–10.00 fetched 9:32 AM ET Details
+  group   17 words  [time-decay line] Time-decay hedging leans down $855M to the close, most 1:00 PM to 2:00 PM ET read 9:32 AM ET Details
+  group   11 words  [calendar] Today: 2 releases, first 10:00 AM · no tracked earnings read 9:31 AM ET Details
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    3 words  [rotation chip] Rotation: none clear
+  group    7 words  [alert banner] Near-term fear is above 30-day fear Details
+  group   12 words  [shell: folded line (phone)] No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok
+PASS signals Today card whole at 390px-worst: 67 words (at most 75)
+INFO signals heat card under the folded line at 390x844-worst: folded line 118-189 px, heat card top 206 px (17 px under the line, at most 300), SNIPR card 642-712 px, first screen ends at 775 px
+PASS signals card words at 390px-worst, word budget 40 per card, every Details closed: 12 cards, 199 words on the tab (47 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 11 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok    14 words   18 tokens  headroom  26  Details  [shell-fold] SPY 740.23 · No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok AI
+  ok    14 words   19 tokens  headroom  26  no Details  [today-hero] S&P 500 7,425 gap -0.39 % last session · Sample 39s Below the turning point 7,466 41 points above the price
+  ok    29 words   31 tokens  headroom  11  Details  [today-card] On the last session's map: below 7,466, swings tend to run bigger. Clear it and the tape tends to calm down. Session set levels check failed blended count 400 unpriced Details
+  ok    24 words   29 tokens  headroom  16  no Details  [today-levels] SNIPR Not ranked: option data from the last session turning point +41 7,466 ceiling above none within 2% n/a floor below none within 2% n/a Full ladder · 9 levels
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 9:32 AM ET Details
+  ok    17 words   20 tokens  headroom  23  Details  [today-charm] Time-decay hedging leans down $855M to the close, most 1:00 PM to 2:00 PM ET read 9:32 AM ET Details
+  ok    20 words   23 tokens  headroom  20  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq calendar (fixture) (in part) read 9:31 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −3.4σ (early, partial) read 9:31 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  outside cards: 47 words: More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale flow in less than 1 min of complete scans. More detail · option flow: largest trades, tracked signals, put/call flow Mor
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in less than 1 min of complete scans.
+  group   67 words  [today card (whole)] S&P 500 7,425 gap -0.39 % last session · Sample 39s Below the turning point 7,466 41 points above the price On the last session's map: below
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 9:32 AM ET Details
+  group   17 words  [time-decay line] Time-decay hedging leans down $855M to the close, most 1:00 PM to 2:00 PM ET read 9:32 AM ET Details
+  group   20 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq calendar (fixture) (in part) read 9:31 AM ET Detail
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    5 words  [rotation chip] Rotation: risk-off −3.4σ (early, partial)
+  group   16 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details
+  group   14 words  [shell: folded line (phone)] SPY 740.23 · No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok AI
+PASS signals Today card whole at 390px-worst-close: 62 words (at most 75)
+INFO signals heat card under the folded line at 390x844-worst-close: folded line 118-189 px, heat card top 206 px (17 px under the line, at most 300), SNIPR card 619-756 px, first screen ends at 775 px
+PASS signals card words at 390px-worst-close, word budget 40 per card, every Details closed: 12 cards, 196 words on the tab (47 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 15 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok    14 words   18 tokens  headroom  26  Details  [shell-fold] SPY 740.15 · No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok AI
+  ok    13 words   18 tokens  headroom  27  no Details  [today-hero] S&P 500 7,423 gap -0.39 % ok · Sample 15s Below the turning point 7,466 43 points above the price
+  ok    24 words   26 tokens  headroom  16  Details  [today-card] Below 7,466, swings tend to run bigger. Clear it and the tape tends to calm down. Session set levels check failed blended count 400 unpriced Details
+  ok    25 words   35 tokens  headroom  15  no Details  [today-levels] SNIPR 1 level inside the priced move (±20) 2 in 5 outside · priced, not counted close magnet −4 7,419 turning point +43 7,466 ceiling above none within 2% n/a Out of range · 4 more levels
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 9:32 AM ET Details
+  ok    19 words   22 tokens  headroom  21  Details  [today-charm] Time-decay hedging leans down $478M to the close, largest hour up 3:00 PM to 4:00 PM ET read 9:32 AM ET Details
+  ok    20 words   23 tokens  headroom  20  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq calendar (fixture) (in part) read 9:31 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −3.4σ (early, partial) read 9:31 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  outside cards: 47 words: More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale flow in less than 1 min of complete scans. More detail · option flow: largest trades, tracked signals, put/call flow Mor
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in less than 1 min of complete scans.
+  group   62 words  [today card (whole)] S&P 500 7,423 gap -0.39 % ok · Sample 15s Below the turning point 7,466 43 points above the price Below 7,466, swings tend to run bigger. Cl
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 9:32 AM ET Details
+  group   19 words  [time-decay line] Time-decay hedging leans down $478M to the close, largest hour up 3:00 PM to 4:00 PM ET read 9:32 AM ET Details
+  group   20 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq calendar (fixture) (in part) read 9:31 AM ET Detail
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    5 words  [rotation chip] Rotation: risk-off −3.4σ (early, partial)
+  group   16 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details
+  group   14 words  [shell: folded line (phone)] SPY 740.15 · No clear setup · VIX 9.5 · read 9:32 AM ET PARTIAL degraded Sample 6 not ok AI
+INFO signals Today card whole at 390px-base: 56 words (at most 60)
+INFO signals card words at 390px-base, word budget 40 per card, every Details closed: 11 cards, 168 words on the tab (47 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 47 words: More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale flow in the last 2 min of complete scans. More detail · option flow: largest trades, tracked signals, put/call flow More
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in the last 2 min of complete scans.
+  group   56 words  [today card (whole)] S&P 500 7,422 gap -0.39 % ok · Sample 16s Below the turning point 7,467 45 points above the price Below 7,467, swings tend to run bigger. Cl
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 9.00–10.00 fetched 9:33 AM ET Details
+  group   19 words  [time-decay line] Time-decay hedging leans down $312M to the close, largest hour up 3:00 PM to 4:00 PM ET read 9:33 AM ET Details
+  group   11 words  [calendar] Today: 2 releases, first 10:00 AM · no tracked earnings read 9:31 AM ET Details
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    3 words  [rotation chip] Rotation: none clear
+  group    7 words  [alert banner] Near-term fear is above 30-day fear Details
+  group   14 words  [shell: folded line (phone)] SPY 740.09 · No clear setup · VIX 9.5 · read 9:33 AM ET PARTIAL degraded Sample 6 not ok AI
+INFO signals Today card whole at 390px-base-worst: 63 words (at most 60)
+INFO signals card words at 390px-base-worst, word budget 40 per card, every Details closed: 12 cards, 197 words on the tab (47 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 47 words: More detail · what followed past S&P 500 moves like today's (counts, ten years) Market state: No clear setup · No whale flow in the last 2 min of complete scans. More detail · option flow: largest trades, tracked signals, put/call flow More
+  group   15 words  [tab-headline] Market state: No clear setup · No whale flow in the last 2 min of complete scans.
+  group   63 words  [today card (whole)] S&P 500 7,422 gap -0.39 % last session · Sample 33s Below the turning point 7,467 45 points above the price On the last session's map: below
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 9:33 AM ET Details
+  group   19 words  [time-decay line] Time-decay hedging leans down $312M to the close, largest hour up 3:00 PM to 4:00 PM ET read 9:33 AM ET Details
+  group   20 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq calendar (fixture) (in part) read 9:31 AM ET Detail
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    5 words  [rotation chip] Rotation: risk-off −3.4σ (early, partial)
+  group   16 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details
+  group   14 words  [shell: folded line (phone)] SPY 740.11 · No clear setup · VIX 9.5 · read 9:33 AM ET PARTIAL degraded Sample 6 not ok AI

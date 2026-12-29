@@ -1,0 +1,62 @@
+{
+ "scorecard": {
+  "tablet-portrait": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 135,
+    "answerMs": 253
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 13
+  },
+  "tablet-landscape": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 1,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 128,
+    "answerMs": 195
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 13
+  },
+  "tablet-13-landscape": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 1,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 126,
+    "answerMs": 219
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 13
+  }
+ },
+ "failures": []
+}

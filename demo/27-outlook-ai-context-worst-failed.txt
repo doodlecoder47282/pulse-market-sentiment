@@ -1,0 +1,75 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Outlook. Copied at 9:33 AM ET on 2026-12-28. Cards: 6.
+
+## Outlook header
+Read: No read: the option chain request failed. SPX 7,422
+Read at: time not stated
+Data state: unavailable; not a forecast
+Figures:
+- SPX: 7,422 [the level board's quote]
+Details (closed on screen):
+- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.
+- SPX 7,422 from the level board's quote.
+
+## Price and time
+Read: The option chain could not be read (the request failed), so there is no time axis to draw.
+Read at: time not stated
+Data state: events not read
+
+## Stretch check
+Read: Washout: Not washed out, after washouts: not enough cases (n=1). VIX curve: Not read, reason in Details. Expiry week: Quarter-end options, past cases not read. What SPY did 20 sessions after similar past cases.
+Read at: 9:33 AM ET
+Data state: a count of past cases, not a forecast
+Details (closed on screen):
+- Washout: Not washed out. RSI 30 or lower in 0 of 11 sector funds; SPY 1.9% over its 50-day average. The Regime tab's washout check has the rule.
+- Earlier washouts: 1 finished case, closes of Mar 18, 2025 to Dec 23, 2026. SPY 5 sessions later: higher in 1 of 1; 20 sessions later: higher in 1 of 1. Under 20 finished cases is not enough to read. The count is of washouts, whatever the state is now.
+- By date, SPY after 5 and 20 sessions: May 1, 2026 +2.3%, +4.2%.
+- VIX curve: not read, because the sample edition's prices are made up, so no history is counted.
+- The bands: upside down when the VIX is at or over the three-month VIX, nearly flat within 8% under it, the usual slope below that. Hand-set lines, the ticker read's own.
+- Expiry week: Quarter-end options. Quarter-end options, last on Dec 31, 2026, in the week of Dec 28, 2026.
+- Expiry week, past cases: not read, because the sample edition's prices are made up, so no history is counted.
+- Order when more than one falls in a week: quarterly, monthly, quarter-end, VIX, weekly. Dates are from the exchange's rules, not from an option chain.
+- The three factors are a default until the owner names his. Closes only: today's price is not in them. A count of what happened, not odds of what comes next.
+
+## Every mapped level, highest first
+Read: 18 mapped levels, 10 above the price, 1 at it, 7 below
+Read at: 9:33 AM ET (when the level board was composed)
+Data state: collar not on file
+Details (closed on screen):
+- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.
+- 7,557 20-session high + 62-session high · level board · +134 (1.8%)
+- 7,532 prior-week high · level board · +109 (1.5%)
+- 7,516 prior-day high · level board · +94 (1.3%)
+- 7,505 resistance from yesterday's pivot (R1) · level board · +82 (1.1%)
+- 7,467 yesterday's pivot (average of high, low and close) · level board · +45 (0.6%)
+- 7,467 yesterday's pivot (average of high, low and close) 7,467 + turning point 7,467 · option map, joined with board levels within a few points · +45 (0.6%)
+- 7,460 close magnet 7,460 + ceiling above 7,460 + prior-month high 7,457 · option map, joined with board levels within a few points · +38 (0.5%)
+- 7,457 prior-month high 7,457 + prior-day close 7,456 + prior-week close 7,456 · level board · +34 (0.5%)
+- 7,439 top of the priced move · option map · +17 (0.2%)
+- 7,430 prior-day low 7,430 + week open 7,427 + today's open 7,427 · level board · +8 (0.1%)
+- 7,419 support from yesterday's pivot (S1) · level board · at the price
+- -- SPX now 7,422: 10 above, 1 at the price, 7 below --
+- 7,405 bottom of the priced move · option map · -17 (-0.2%)
+- 7,380 prior-week low · level board · -42 (-0.6%)
+- 7,304 month open · level board · -118 (-1.6%)
+- 7,279 prior-month close · level board · -143 (-1.9%)
+- 7,114 20-session low · level board · -308 (-4.2%)
+- 7,101 prior-month low · level board · -321 (-4.3%)
+- 6,749 62-session low · level board · -674 (-9.1%)
+- Distances are from SPX 7,422. A level is a mapped price, not a target.
+- Prior quarter, Jul 1, 2026 to Sep 30, 2026: Prior-quarter high 7,062, Prior-quarter close 6,807, Prior-quarter pivot 6,748, Prior-quarter low 6,375.
+- Prior year, Jan 1, 2025 to Dec 31, 2025: not read, its daily bars have a gap from Jan 1, 2025 to Jan 8, 2025.
+
+## Option expiries ahead
+Read: The option chain could not be read (the request failed). This is not a list of no expiries.
+Read at: time not stated
+
+## Windows ahead
+Read: No window with an event or an expiry in this read.
+Read at: time not stated
+Data state: events not read
+Details (closed on screen):
+- The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it.
+- Record, week by week: not read: no weeks recorded yet (the sample edition saves nothing)
+- Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, whose set or expiry is not known, or that had expired before the save, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.

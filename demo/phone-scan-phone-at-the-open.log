@@ -1,0 +1,10 @@
+phone scan parts: O
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), held there
+PASS at the open signals at 390px: page clock 9:31 AM ET, 44 lines
+PASS at the open outlook at 390px: page clock 9:31 AM ET, 98 lines
+PASS at the open chart at 390px: page clock 9:31 AM ET, 609 lines, Net premium: "NET PREMIUM SPY AI estimate sample data · Dec 28, 2026 1D 5D 1M 3M 1Y Contracts recorded; none added since their first r"
+PASS at the open models at 390px: page clock 9:31 AM ET, 334 lines, opening re-read: "Pre-market map before 9:35 AM ET Re-read starts 9:35 AM ET Session set CEILING 7,465 FLOOR none TURNING POINT 7,468 CLOS"
+PASS at the open heatseeker at 390px: page clock 9:31 AM ET, 297 lines
+PASS at the open tradedesk at 390px: page clock 9:31 AM ET, 38 lines
+PASS at the open regime at 390px: page clock 9:31 AM ET, 105 lines, order flow: "SIGNED TICK VOLUME · 1M (SPY PROXY) OK warming up: 0 of 5 minute bars Details"
+PASS at the open workspace at 390px: page clock 9:32 AM ET, 108 lines

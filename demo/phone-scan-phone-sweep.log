@@ -1,0 +1,17 @@
+phone scan parts: B; Part B tabs: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS phone sweep signals: opened 3 sections, 15 expanders and 2 details, 663 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep outlook: opened 0 sections, 6 expanders and 1 details, 491 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep chart: opened 6 sections, 22 expanders and 11 details, 1261 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep models: opened 3 sections, 15 expanders and 10 details, 1536 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker: opened 4 sections, 11 expanders and 0 details, 1134 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk: opened 4 sections, 14 expanders and 8 details, 817 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep regime: opened 3 sections, 13 expanders and 13 details, 1107 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep cosmos: opened 0 sections, 1 expanders and 0 details, 170 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep news: opened 0 sections, 2 expanders and 84 details, 953 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep takefive: opened 0 sections, 1 expanders and 0 details, 75 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep edgelab: opened 0 sections, 2 expanders and 0 details, 270 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep crypto: opened 3 sections, 3 expanders and 3 details, 385 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep workspace: opened 0 sections, 4 expanders and 0 details, 58 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker at 320px: opened 4 sections, 11 expanders and 0 details, 947 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk at 320px: opened 4 sections, 16 expanders and 8 details, 814 texts, starved 0, overlaps 0, overflowX 0

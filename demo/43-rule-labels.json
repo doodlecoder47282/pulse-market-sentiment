@@ -1,0 +1,353 @@
+{
+ "390-today-long": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,030–7,040 rule: sell zone fails over 7,061"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,061. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "390-today-pocket": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,030–7,040 rule: watch changes under 6,930"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 52,
+    "text": "POCKET 7,015–7,045 rule: watch changes under 6,930"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 28,
+  "opened": "A short-gamma strike sits in this zone, so moves through it tend to speed up. The reading changes under 6,930, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "390-today-short": {
+  "text": "Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050",
+  "rows": [
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: watch changes over 7,050"
+   },
+   {
+    "h": 52,
+    "text": "POCKET 6,995–7,025 rule: watch changes over 7,050"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,050 rule: watch changes through 7,050"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes over 7,050, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 6,984; held when no close from then on is under 6,959. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "390-week-long": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,195 rule: sell zone fails over 7,217"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 7,045 rule: buy zone fails under 7,024"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,217. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "390-week-short": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,195 rule: watch changes under 7,023"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,883 rule: watch changes under 7,023"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes under 7,023, where dealer gamma changes sign. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "390-week-none": {
+  "text": "No rule labels dealer sign not read",
+  "rows": [],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 7,
+  "opened": ""
+ },
+ "768-today-long": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,030–7,040 rule: sell zone fails over 7,061"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,061. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "768-today-pocket": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,030–7,040 rule: watch changes under 6,930"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 52,
+    "text": "POCKET 7,015–7,045 rule: watch changes under 6,930"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 28,
+  "opened": "A short-gamma strike sits in this zone, so moves through it tend to speed up. The reading changes under 6,930, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "768-today-short": {
+  "text": "Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050",
+  "rows": [
+   {
+    "h": 52,
+    "text": "FLOOR 6,980–6,984 rule: watch changes over 7,050"
+   },
+   {
+    "h": 52,
+    "text": "POCKET 6,995–7,025 rule: watch changes over 7,050"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,050 rule: watch changes through 7,050"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes over 7,050, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 6,984; held when no close from then on is under 6,959. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "768-week-long": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,195 rule: sell zone fails over 7,217"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 7,045 rule: buy zone fails under 7,024"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,217. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "768-week-short": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 52,
+    "text": "CEILING 7,195 rule: watch changes under 7,023"
+   },
+   {
+    "h": 52,
+    "text": "FLOOR 6,883 rule: watch changes under 7,023"
+   },
+   {
+    "h": 52,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes under 7,023, where dealer gamma changes sign. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "768-week-none": {
+  "text": "No rule labels dealer sign not read",
+  "rows": [],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 7,
+  "opened": ""
+ },
+ "1440-today-long": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: sell zone fails over 7,061 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 57,
+    "text": "CEILING 7,030–7,040 rule: sell zone fails over 7,061"
+   },
+   {
+    "h": 57,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 57,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,061. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "1440-today-pocket": {
+  "text": "Rule labels 0DTE map 10:30 AM ET CEILING 7,030–7,040 rule: watch changes under 6,930 FLOOR 6,980–6,984 rule: buy zone fails under 6,949 POCKET 7,015–7,045 rule: watch changes under 6,930 TURNING POINT 6,930 rule: watch changes through 6,930",
+  "rows": [
+   {
+    "h": 57,
+    "text": "CEILING 7,030–7,040 rule: watch changes under 6,930"
+   },
+   {
+    "h": 57,
+    "text": "FLOOR 6,980–6,984 rule: buy zone fails under 6,949"
+   },
+   {
+    "h": 57,
+    "text": "POCKET 7,015–7,045 rule: watch changes under 6,930"
+   },
+   {
+    "h": 57,
+    "text": "TURNING POINT 6,930 rule: watch changes through 6,930"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 28,
+  "opened": "A short-gamma strike sits in this zone, so moves through it tend to speed up. The reading changes under 6,930, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 7,030; held when no close from then on is over 7,061. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "1440-today-short": {
+  "text": "Rule labels 0DTE map 10:30 AM ET FLOOR 6,980–6,984 rule: watch changes over 7,050 POCKET 6,995–7,025 rule: watch changes over 7,050 TURNING POINT 7,050 rule: watch changes through 7,050",
+  "rows": [
+   {
+    "h": 57,
+    "text": "FLOOR 6,980–6,984 rule: watch changes over 7,050"
+   },
+   {
+    "h": 57,
+    "text": "POCKET 6,995–7,025 rule: watch changes over 7,050"
+   },
+   {
+    "h": 57,
+    "text": "TURNING POINT 7,050 rule: watch changes through 7,050"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes over 7,050, where dealer gamma changes sign. Counted from settled 1-minute bars: reached at 6,984; held when no close from then on is under 6,959. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "1440-week-long": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: sell zone fails over 7,217 FLOOR 7,045 rule: buy zone fails under 7,024 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 57,
+    "text": "CEILING 7,195 rule: sell zone fails over 7,217"
+   },
+   {
+    "h": 57,
+    "text": "FLOOR 7,045 rule: buy zone fails under 7,024"
+   },
+   {
+    "h": 57,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 24,
+  "opened": "Dealers are long gamma here, so hedging leans against a rise into this level. The rule fails on a close over 7,217. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "1440-week-short": {
+  "text": "Rule labels Signals map 10:26 AM ET CEILING 7,195 rule: watch changes under 7,023 FLOOR 6,883 rule: watch changes under 7,023 TURNING POINT 7,023 rule: watch changes through 7,023",
+  "rows": [
+   {
+    "h": 57,
+    "text": "CEILING 7,195 rule: watch changes under 7,023"
+   },
+   {
+    "h": 57,
+    "text": "FLOOR 6,883 rule: watch changes under 7,023"
+   },
+   {
+    "h": 57,
+    "text": "TURNING POINT 7,023 rule: watch changes through 7,023"
+   }
+  ],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 22,
+  "opened": "Dealers are short gamma here, so hedging adds to moves and levels hold less often. The reading changes under 7,023, where dealer gamma changes sign. Counted from settled daily bars: reached at 7,195; held when no close from then on is over 7,217. Which side dealer hedging is on comes from the Signals map of the week's expiry, the map the level itself comes from. Rules version 3 (December 28, 2026) changed this: before it the side was Heatseeker's own count of the plan's expiry. Labels saved under earlier versions are left out of this count. No record yet. A rule about a level, not an instruction. The terminal places no orders."
+ },
+ "1440-week-none": {
+  "text": "No rule labels dealer sign not read",
+  "rows": [],
+  "cut": 0,
+  "overflowX": 0,
+  "words": 7,
+  "opened": ""
+ }
+}

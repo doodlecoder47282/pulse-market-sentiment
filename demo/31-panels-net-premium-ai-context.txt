@@ -1,0 +1,41 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Chart · Net premium SPY. Copied at 12:11 PM ET on 2026-12-28. Cards: 1.
+
+## Net premium · SPY
+Read: Net premium SPY, 5D: net call +$158M, net put -$21.9M (estimate).
+Read at: 12:10 PM ET
+Data state: sample data · 5 sessions, Dec 21 to Dec 28, 2026; estimate
+Figures:
+- Net call: +$158M
+- Net put: -$21.9M
+- Classified share of premium: 73% · n=9,032
+- Unclassified premium: $311M
+- Contracts before first read: 71,624
+Details (closed on screen):
+- Sample data: made-up contract steps for the demo edition, summed by the same code as the live record. Not real trades.
+- Net premium for SPY, 5 sessions, Dec 21 to Dec 28, 2026: net call +$158M, net put -$21.9M (premium at the ask minus premium at the bid). An estimate.
+- Calls: at the ask $340M, at the bid $182M, between $35.7M, no quote or no last price $21.1M.
+- Puts: at the ask $145M, at the bid $167M, between $224M, no quote or no last price $29.9M.
+- Classified: 73% of $1.1B of premium was classified (n=9,032 contract steps, 6,545 of them at the ask or the bid).
+- Unclassified: $311M, kept apart from both sides.
+- Before first read: 71,624 contracts (calls 35,111, puts 36,513): no timing, no side, not counted as premium.
+- Coverage: 184 contracts, 16 expiries from Dec 21, 2026 to Feb 1, 2027, strikes 645 to 725.
+- Dec 21, 2026: first step (starts 9:30 AM ET), last step (starts 4:00 PM ET), net call +$50.7M, net put -$7.8M, classified 73% of $311M (n=2,274 steps).
+- Dec 22, 2026: first step (starts 9:30 AM ET), last step (starts 4:00 PM ET), net call +$42.2M, net put +$525K, classified 74% of $259M (n=2,302 steps).
+- Dec 23, 2026: first step (starts 9:30 AM ET), last step (starts 4:00 PM ET), net call +$31.6M, net put -$8.2M, classified 73% of $294M (n=2,304 steps).
+- Dec 24, 2026: first step (starts 9:30 AM ET), last step (starts 1:00 PM ET), net call +$20.1M, net put -$6.3M, classified 71% of $153M (n=1,230 steps).
+- Dec 28, 2026: first step (starts 9:30 AM ET), last step (starts 12:10 PM ET), net call +$13.5M, net put -$156K, classified 70% of $127M (n=922 steps).
+- Sessions in the record: 5 of at most 10; summed here: Dec 21, Dec 22, Dec 23, Dec 24, Dec 28, 2026.
+- Step spacing: as often as the server reads this ticker's chain. SPY, SPX and QQQ every 5 minutes (the option-activity collector); IWM and the seven largest stocks every 10 minutes (the put/call recorder); any other ticker only while someone has it open.
+- Times are the starts of five-minute steps: a step starting 9:30 AM ET holds what was read from 9:30 to 9:35 AM ET.
+- Read time: the server restarted or added nothing since, so the time shown is the start of the newest step, not the time of the last read.
+- Price line: SPY from Schwab bars (5-minute in 1D, 30-minute in 5D).
+- Side of a step: its last trade against the quote at the same read. At or near the ask (and nearer to it than to the bid), or above the middle of the quote, counts as at the ask; at or near the bid, or below the middle, counts as at the bid; within a hair of the middle counts as between (the hair is one fiftieth of the spread, at least 1 cent). It is one trade standing for the whole step: an estimate, not trade by trade.
+- Source: the terminal's own five-minute record of each option contract's volume (contract_vol_5m), built from the Schwab option chains the server reads. No other source.
+- Premium of a step: contracts added since the previous read, times the last price at each read, times 100.
+- Net premium: premium at the ask minus premium at the bid, for calls and for puts apart. It is an estimate: each step is given the side of its last trade against the quote at that read, so one trade stands for the whole step.
+- Unclassified: premium whose step traded between the bid and ask, or had no quote or no last price. It is shown apart, never added to either side.
+- Before first read: contracts already traded when a contract was first recorded that day. The record keeps a contract only once it has traded 250 contracts that day, so this also holds what traded before it reached 250. It has no timing and no side, and is counted in contracts, never as premium.
+- The record keeps about 10 sessions; 1D and 5D are read from it. For one ticker, 1M, 3M and 1Y are drawn from one saved row for each finished session.
+- Contracts are counted only while their chain is read: a ticker whose chain nobody reads that day is not read, never zero.

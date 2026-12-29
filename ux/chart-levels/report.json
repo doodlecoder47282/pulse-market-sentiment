@@ -1,0 +1,303 @@
+{
+ "base": "http://127.0.0.1:5071",
+ "startedAt": "2026-12-29T00:23:15.168Z",
+ "commit": "c5bbcc4d37463ee8f102789fd02f8f8f5760595a",
+ "checks": [
+  {
+   "name": "desktop/lightweight SPY: SPY call wall drawn on SPY candles",
+   "ok": true,
+   "detail": "wall 690, last close 685.2"
+  },
+  {
+   "name": "desktop/lightweight SPY: banner distance uses SPY price (+4.80 · +0.70%)",
+   "ok": true,
+   "detail": "Positive gamma model: dealer hedging leans against moves SPY · 1D Net gamma (model, per 1% move) +$2.00B Spot 685.20 45-day set · 7:23 PM ET, Dec 28, 2026 Call "
+  },
+  {
+   "name": "desktop/lightweight index: candles present",
+   "ok": true,
+   "detail": "last close 6834.4"
+  },
+  {
+   "name": "desktop/lightweight index: the Session set is drawn and no SPY level is",
+   "ok": true,
+   "detail": "wall \"\", book \"6850,6830,6835,6825\""
+  },
+  {
+   "name": "desktop/lightweight index: the strip names the set, the four levels and their distances",
+   "ok": true,
+   "detail": "Session set · 7:23 PM ET, Dec 28, 2026 ^GSPC · 1D Spot 6834.40 Ceiling 6850.00 +15.60 · +0.23% Close magnet 6835.00 +0.60 · +0.01% Turning point 6830.00 -4.40 · -0.06% Floor 6825.00 -9.40 · -0.14% Wha"
+  },
+  {
+   "name": "desktop/lightweight rapid switch: no level ever shown on another symbol",
+   "ok": true,
+   "detail": "70 samples, 0 wrong"
+  },
+  {
+   "name": "desktop/lightweight rapid switch: settles on NVDA's own levels",
+   "ok": true,
+   "detail": "wall 190"
+  },
+  {
+   "name": "desktop/svg SPY: SPY call wall drawn on SPY candles",
+   "ok": true,
+   "detail": "wall 690, last close 685.2"
+  },
+  {
+   "name": "desktop/svg SPY: banner distance uses SPY price (+4.80 · +0.70%)",
+   "ok": true,
+   "detail": "Positive gamma model: dealer hedging leans against moves SPY · 1D Net gamma (model, per 1% move) +$2.00B Spot 685.20 45-day set · 7:23 PM ET, Dec 28, 2026 Call "
+  },
+  {
+   "name": "desktop/svg index: candles present",
+   "ok": true,
+   "detail": "last close 6834.4"
+  },
+  {
+   "name": "desktop/svg index: the Session set is drawn and no SPY level is",
+   "ok": true,
+   "detail": "wall \"\", book \"6850,6830,6835,6825\""
+  },
+  {
+   "name": "desktop/svg index: the strip names the set, the four levels and their distances",
+   "ok": true,
+   "detail": "Session set · 7:23 PM ET, Dec 28, 2026 ^GSPC · 1D Spot 6834.40 Ceiling 6850.00 +15.60 · +0.23% Close magnet 6835.00 +0.60 · +0.01% Turning point 6830.00 -4.40 · -0.06% Floor 6825.00 -9.40 · -0.14% Wha"
+  },
+  {
+   "name": "desktop/svg rapid switch: no level ever shown on another symbol",
+   "ok": true,
+   "detail": "70 samples, 0 wrong"
+  },
+  {
+   "name": "desktop/svg rapid switch: settles on NVDA's own levels",
+   "ok": true,
+   "detail": "wall 190"
+  },
+  {
+   "name": "desktop: no page errors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "phone-402/lightweight SPY: SPY call wall drawn on SPY candles",
+   "ok": true,
+   "detail": "wall 690, last close 685.2"
+  },
+  {
+   "name": "phone-402/lightweight SPY: banner distance uses SPY price (+4.80 · +0.70%)",
+   "ok": true,
+   "detail": "Positive gamma model: dealer hedging leans against moves SPY · 1D Net gamma (model, per 1% move) +$2.00B Spot 685.20 45-day set · 7:23 PM ET, Dec 28, 2026 Call "
+  },
+  {
+   "name": "phone-402/lightweight index: candles present",
+   "ok": true,
+   "detail": "last close 6834.4"
+  },
+  {
+   "name": "phone-402/lightweight index: the Session set is drawn and no SPY level is",
+   "ok": true,
+   "detail": "wall \"\", book \"6850,6830,6835,6825\""
+  },
+  {
+   "name": "phone-402/lightweight index: the strip names the set, the four levels and their distances",
+   "ok": true,
+   "detail": "Session set · 7:23 PM ET, Dec 28, 2026 ^GSPC · 1D Spot 6834.40 Ceiling 6850.00 +15.60 · +0.23% Close magnet 6835.00 +0.60 · +0.01% Turning point 6830.00 -4.40 · -0.06% Floor 6825.00 -9.40 · -0.14% Wha"
+  },
+  {
+   "name": "phone-402/lightweight 402px: no sideways page scroll",
+   "ok": true,
+   "detail": "overflow 0px"
+  },
+  {
+   "name": "phone-402/lightweight 402px: strip inside the screen",
+   "ok": true,
+   "detail": "x 25 w 352"
+  },
+  {
+   "name": "phone-402/lightweight rapid switch: no level ever shown on another symbol",
+   "ok": true,
+   "detail": "68 samples, 0 wrong"
+  },
+  {
+   "name": "phone-402/lightweight rapid switch: settles on NVDA's own levels",
+   "ok": true,
+   "detail": "wall 190"
+  },
+  {
+   "name": "phone-402/svg SPY: SPY call wall drawn on SPY candles",
+   "ok": true,
+   "detail": "wall 690, last close 685.2"
+  },
+  {
+   "name": "phone-402/svg SPY: banner distance uses SPY price (+4.80 · +0.70%)",
+   "ok": true,
+   "detail": "Positive gamma model: dealer hedging leans against moves SPY · 1D Net gamma (model, per 1% move) +$2.00B Spot 685.20 45-day set · 7:23 PM ET, Dec 28, 2026 Call "
+  },
+  {
+   "name": "phone-402/svg index: candles present",
+   "ok": true,
+   "detail": "last close 6834.4"
+  },
+  {
+   "name": "phone-402/svg index: the Session set is drawn and no SPY level is",
+   "ok": true,
+   "detail": "wall \"\", book \"6850,6830,6835,6825\""
+  },
+  {
+   "name": "phone-402/svg index: the strip names the set, the four levels and their distances",
+   "ok": true,
+   "detail": "Session set · 7:23 PM ET, Dec 28, 2026 ^GSPC · 1D Spot 6834.40 Ceiling 6850.00 +15.60 · +0.23% Close magnet 6835.00 +0.60 · +0.01% Turning point 6830.00 -4.40 · -0.06% Floor 6825.00 -9.40 · -0.14% Wha"
+  },
+  {
+   "name": "phone-402/svg 402px: no sideways page scroll",
+   "ok": true,
+   "detail": "overflow 0px"
+  },
+  {
+   "name": "phone-402/svg 402px: strip inside the screen",
+   "ok": true,
+   "detail": "x 25 w 352"
+  },
+  {
+   "name": "phone-402/svg rapid switch: no level ever shown on another symbol",
+   "ok": true,
+   "detail": "67 samples, 0 wrong"
+  },
+  {
+   "name": "phone-402/svg rapid switch: settles on NVDA's own levels",
+   "ok": true,
+   "detail": "wall 190"
+  },
+  {
+   "name": "phone-402: no page errors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "server: index route answers unsupported with no levels and a reason",
+   "ok": true,
+   "detail": "{\"symbol\":\"^GSPC\",\"supported\":false,\"spot\":null,\"levels\":null,\"reason\":\"The S&P 500's levels are the Session set, read from S&P 500 options in index points (the level book). This address serves the 45"
+  }
+ ],
+ "replies": [
+  {
+   "viewport": 1280,
+   "url": "/api/gamma-levels?symbol=SPY&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "SPY",
+    "supported": true,
+    "spot": 685.2,
+    "levels": {
+     "callWall": 690,
+     "callWallGex": 1000000000,
+     "putWall": 680,
+     "putWallGex": -1000000000,
+     "zeroGamma": 684.9,
+     "flip": 684.9,
+     "maxPain": 684.9,
+     "totalGex": 2000000000,
+     "regime": "positive",
+     "profile": []
+    },
+    "asOf": 1798503795
+   }
+  },
+  {
+   "viewport": 1280,
+   "url": "/api/gamma-levels?symbol=%5EGSPC&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "^GSPC",
+    "supported": false,
+    "spot": null,
+    "levels": null,
+    "reason": "The S&P 500's levels are the Session set, read from S&P 500 options in index points (the level book). This address serves the 45-day set, which is not built for the index; SPY's is never converted.",
+    "asOf": null
+   }
+  },
+  {
+   "viewport": 1280,
+   "url": "/api/gamma-levels?symbol=NVDA&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "NVDA",
+    "supported": true,
+    "spot": 186,
+    "levels": {
+     "callWall": 190,
+     "callWallGex": 1000000000,
+     "putWall": 180,
+     "putWallGex": -1000000000,
+     "zeroGamma": 185,
+     "flip": 185,
+     "maxPain": 185,
+     "totalGex": 2000000000,
+     "regime": "positive",
+     "profile": []
+    },
+    "asOf": "2026-12-29T00:23:15.168Z"
+   }
+  },
+  {
+   "viewport": 402,
+   "url": "/api/gamma-levels?symbol=SPY&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "SPY",
+    "supported": true,
+    "spot": 685.2,
+    "levels": {
+     "callWall": 690,
+     "callWallGex": 1000000000,
+     "putWall": 680,
+     "putWallGex": -1000000000,
+     "zeroGamma": 684.9,
+     "flip": 684.9,
+     "maxPain": 684.9,
+     "totalGex": 2000000000,
+     "regime": "positive",
+     "profile": []
+    },
+    "asOf": 1798503795
+   }
+  },
+  {
+   "viewport": 402,
+   "url": "/api/gamma-levels?symbol=%5EGSPC&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "^GSPC",
+    "supported": false,
+    "spot": null,
+    "levels": null,
+    "reason": "The S&P 500's levels are the Session set, read from S&P 500 options in index points (the level book). This address serves the 45-day set, which is not built for the index; SPY's is never converted.",
+    "asOf": null
+   }
+  },
+  {
+   "viewport": 402,
+   "url": "/api/gamma-levels?symbol=NVDA&tf=1D",
+   "status": 200,
+   "body": {
+    "symbol": "NVDA",
+    "supported": true,
+    "spot": 186,
+    "levels": {
+     "callWall": 190,
+     "callWallGex": 1000000000,
+     "putWall": 180,
+     "putWallGex": -1000000000,
+     "zeroGamma": 185,
+     "flip": 185,
+     "maxPain": 185,
+     "totalGex": 2000000000,
+     "regime": "positive",
+     "profile": []
+    },
+    "asOf": "2026-12-29T00:23:15.168Z"
+   }
+  }
+ ],
+ "finishedAt": "2026-12-29T00:23:33.704Z"
+}

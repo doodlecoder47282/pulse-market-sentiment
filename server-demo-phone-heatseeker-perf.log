@@ -1,0 +1,400 @@
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7421.2 spxPct=0.003% breakdown=false dir=null
+[sdZones] detectSDZones: 1 live zones (62 candles)
+[wickTiming] computeWickTiming: bars=62 last3=MIXED strongCount15m=13 strongDir=BALANCED
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7421.2 spxPct=0.003% breakdown=false dir=null
+[wire16:score] FAILED_BREAK/put rejected: SCORE_BELOW_B_MINUS score=19 < 72
+[discordScheduler] 0DTE rejects: {"SCORE_BELOW_B_MINUS 19 < 72":1}
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7421.2 spxPct=0.003% breakdown=false dir=null
+3:32:01 PM [express] GET /api/heatseeker 200 in 95ms
+3:32:02 PM [express] GET /api/quotes 200 in 2ms
+3:32:02 PM [express] GET /api/odte-tracker 200 in 2ms
+3:32:05 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:06 PM [express] GET /api/heatseeker 200 in 99ms
+3:32:07 PM [express] GET /api/macro 200 in 9ms
+3:32:07 PM [express] GET /api/quotes 200 in 1ms
+3:32:08 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:11 PM [express] GET /api/heatseeker 200 in 85ms
+3:32:11 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:12 PM [express] GET /api/quotes 200 in 2ms
+3:32:14 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:16 PM [express] GET /api/heatseeker 200 in 91ms
+3:32:17 PM [express] GET /api/macro 200 in 1ms
+3:32:17 PM [express] GET /api/quotes 200 in 1ms
+3:32:17 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:20 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:21 PM [express] GET /api/heatseeker 200 in 191ms
+3:32:22 PM [express] GET /api/quotes 200 in 1ms
+3:32:23 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:26 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:26 PM [express] GET /api/heatseeker 200 in 83ms
+3:32:27 PM [express] GET /api/macro 200 in 9ms
+3:32:27 PM [express] GET /api/quotes 200 in 2ms
+3:32:29 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:31 PM [express] GET /api/heatseeker 200 in 81ms
+3:32:32 PM [express] GET /api/quotes 200 in 1ms
+3:32:32 PM [express] GET /api/odte-tracker 200 in 0ms
+3:32:35 PM [express] GET /api/odte-tracker 200 in 0ms
+3:32:36 PM [express] GET /api/regime/headline 200 in 432ms
+3:32:36 PM [express] GET /api/heatseeker 200 in 107ms
+3:32:37 PM [express] GET /api/macro 200 in 0ms
+3:32:37 PM [express] GET /api/quotes 200 in 1ms
+3:32:38 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:39 PM [express] GET /api/schwab/status 200 in 1ms
+3:32:40 PM [express] GET /api/headline 200 in 169ms
+3:32:41 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:42 PM [express] GET /api/heatseeker 200 in 87ms
+3:32:42 PM [express] GET /api/quotes 200 in 1ms
+3:32:44 PM [express] GET /api/odte/forward 200 in 84ms
+3:32:44 PM [express] GET /api/odte-tracker 200 in 1ms
+[signedTickVolume] computeOfiTrend: bars=61 cum=-799030 slope15m=-145352 slope5m=-85117 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+3:32:46 PM [express] GET /api/trade-environment 200 in 16ms
+3:32:47 PM [express] GET /api/snapshot 200 in 944ms
+3:32:47 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:48 PM [express] GET /api/heatseeker 200 in 84ms
+3:32:48 PM [express] GET /api/alerts 200 in 1ms
+3:32:48 PM [express] GET /api/level-alerts 200 in 1ms
+3:32:48 PM [express] GET /api/macro 200 in 7ms
+3:32:48 PM [express] GET /api/quotes 200 in 1ms
+3:32:51 PM [express] GET /api/odte-tracker 200 in 0ms
+3:32:53 PM [express] GET /api/heatseeker 200 in 78ms
+3:32:53 PM [express] GET /api/quotes 200 in 1ms
+3:32:54 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:57 PM [express] GET /api/odte-tracker 200 in 1ms
+3:32:58 PM [express] GET /api/macro 200 in 0ms
+3:32:58 PM [express] GET /api/heatseeker 200 in 85ms
+3:32:58 PM [express] GET /api/quotes 200 in 1ms
+3:33:00 PM [express] GET /api/odte-tracker 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7419.0 spxPct=0.032% breakdown=false dir=null
+[sdZones] detectSDZones: 1 live zones (63 candles)
+[wickTiming] computeWickTiming: bars=63 last3=BEARISH strongCount15m=13 strongDir=BALANCED
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7419.0 spxPct=0.032% breakdown=false dir=null
+[wire16:score] FAILED_BREAK/put rejected: SCORE_BELOW_B_MINUS score=14 < 72
+[discordScheduler] 0DTE rejects: {"SCORE_BELOW_B_MINUS 14 < 72":1}
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7421.4 spx5mAgo=7419.0 spxPct=0.032% breakdown=false dir=null
+3:33:03 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:03 PM [express] GET /api/heatseeker 200 in 92ms
+3:33:04 PM [express] GET /api/quotes 200 in 1ms
+3:33:06 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:08 PM [express] GET /api/macro 200 in 6ms
+3:33:08 PM [express] GET /api/heatseeker 200 in 96ms
+3:33:09 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:09 PM [express] GET /api/quotes 200 in 1ms
+3:33:12 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:13 PM [express] GET /api/heatseeker 200 in 84ms
+[oiCapture] ok=$SPX,SPY,QQQ,IWM failed=-
+3:33:15 PM [express] GET /api/regime/headline 200 in 412ms
+3:33:15 PM [express] GET /api/headline 200 in 3ms
+3:33:15 PM [express] GET /api/odte/into-close 200 in 1ms
+3:33:15 PM [express] GET /api/desk/board 200 in 87ms
+3:33:15 PM [express] GET /api/layout/tradedesk 200 in 0ms
+3:33:15 PM [express] GET /api/quotes 200 in 1ms
+3:33:18 PM [express] GET /api/schwab/status 200 in 4ms
+3:33:18 PM [express] GET /api/layout/heatseeker 200 in 1ms
+3:33:18 PM [express] GET /api/headline 200 in 188ms
+3:33:18 PM [express] GET /api/odte/forward 200 in 179ms
+3:33:19 PM [express] GET /api/heatseeker 200 in 259ms
+3:33:19 PM [express] GET /api/macro 200 in 1ms
+3:33:19 PM [express] GET /api/heatseeker/levels 200 in 244ms
+3:33:19 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:20 PM [express] GET /api/quotes 200 in 1ms
+3:33:23 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:25 PM [express] GET /api/heatseeker 200 in 148ms
+3:33:25 PM [express] GET /api/quotes 200 in 1ms
+3:33:26 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:29 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:30 PM [express] GET /api/macro 200 in 8ms
+3:33:30 PM [express] GET /api/desk/board 200 in 1ms
+3:33:30 PM [express] GET /api/quotes 200 in 1ms
+3:33:34 PM [express] GET /api/heatseeker 200 in 105ms
+3:33:34 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:35 PM [express] GET /api/quotes 200 in 1ms
+3:33:37 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:39 PM [express] GET /api/heatseeker 200 in 72ms
+3:33:40 PM [express] GET /api/macro 200 in 1ms
+3:33:40 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:40 PM [express] GET /api/quotes 200 in 1ms
+3:33:43 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:44 PM [express] GET /api/heatseeker 200 in 84ms
+3:33:45 PM [express] GET /api/quotes 200 in 2ms
+[signedTickVolume] computeOfiTrend: bars=62 cum=-890009 slope15m=-343810 slope5m=-270371 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+3:33:46 PM [express] GET /api/trade-environment 200 in 14ms
+3:33:48 PM [express] GET /api/regime/headline 200 in 451ms
+3:33:48 PM [express] GET /api/odte-tracker 200 in 2ms
+3:33:49 PM [express] GET /api/snapshot 200 in 886ms
+3:33:49 PM [express] GET /api/alerts 200 in 1ms
+3:33:49 PM [express] GET /api/level-alerts 200 in 2ms
+3:33:50 PM [express] GET /api/macro 200 in 6ms
+3:33:50 PM [express] GET /api/quotes 200 in 1ms
+3:33:52 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:53 PM [express] GET /api/heatseeker 200 in 100ms
+3:33:55 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:55 PM [express] GET /api/quotes 200 in 2ms
+3:33:58 PM [express] GET /api/heatseeker 200 in 80ms
+3:33:58 PM [express] GET /api/odte-tracker 200 in 1ms
+3:33:59 PM [express] GET /api/health 200 in 1ms
+3:33:59 PM [express] GET /api/health 200 in 1ms
+3:33:59 PM [express] GET /api/quotes 200 in 1ms
+3:33:59 PM [express] GET /api/schwab/status 200 in 0ms
+3:33:59 PM [express] GET /api/level-alerts 200 in 1ms
+3:33:59 PM [express] GET /api/alerts 200 in 0ms
+3:34:00 PM [express] GET /api/regime/headline 200 in 290ms
+3:34:00 PM [express] GET /api/trade-environment 200 in 0ms
+3:34:00 PM [express] GET /api/macro 200 in 0ms
+3:34:00 PM [express] GET /api/odte/into-close 200 in 1ms
+3:34:00 PM [express] GET /api/odte/level-record 200 in 0ms
+3:34:00 PM [express] GET /api/scoreboard 200 in 1ms
+3:34:00 PM [express] GET /api/regime 200 in 1ms
+3:34:00 PM [express] GET /api/snapshot 200 in 1ms
+3:34:00 PM [express] GET /api/watchlist 200 in 0ms
+3:34:00 PM [express] GET /api/econ-week 200 in 0ms
+3:34:00 PM [express] GET /api/odte/map 200 in 157ms
+3:34:00 PM [express] GET /api/headline 200 in 1ms
+3:34:00 PM [express] GET /api/schwab/status 200 in 1ms
+3:34:00 PM [express] GET /api/quotes 200 in 1ms
+3:34:00 PM [express] GET /api/health 200 in 0ms
+3:34:00 PM [express] GET /api/alerts 200 in 1ms
+3:34:00 PM [express] GET /api/level-alerts 200 in 1ms
+3:34:06 PM [express] GET /api/quotes 200 in 1ms
+[crypto:scanner] geckoterminal unreachable: fetch failed
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7420.4 spx5mAgo=7421.5 spxPct=-0.014% breakdown=false dir=null
+[sdZones] detectSDZones: 1 live zones (64 candles)
+[wickTiming] computeWickTiming: bars=64 last3=BEARISH strongCount15m=13 strongDir=BEARISH
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7420.4 spx5mAgo=7421.5 spxPct=-0.014% breakdown=false dir=null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7420.4 spx5mAgo=7421.5 spxPct=-0.014% breakdown=false dir=null
+[wire16:score] FAILED_BREAK/put rejected: SCORE_BELOW_B_MINUS score=14 < 72
+[discordScheduler] 0DTE rejects: {"SCORE_BELOW_B_MINUS 14 < 72":1}
+3:34:10 PM [express] GET /api/macro 200 in 5ms
+3:34:11 PM [express] GET /api/health 200 in 0ms
+3:34:11 PM [express] GET /api/layout/heatseeker 200 in 1ms
+3:34:11 PM [express] GET /api/headline 200 in 163ms
+3:34:11 PM [express] GET /api/quotes 200 in 1ms
+3:34:11 PM [express] GET /api/odte/forward 200 in 99ms
+3:34:11 PM [express] GET /api/odte/map/ledger 200 in 2ms
+3:34:11 PM [express] GET /api/heatseeker 200 in 108ms
+3:34:12 PM [express] GET /api/weekly-record/mornings 200 in 1ms
+3:34:12 PM [express] GET /api/heatseeker/levels 200 in 1ms
+3:34:12 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:15 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:16 PM [express] GET /api/quotes 200 in 1ms
+3:34:16 PM [express] GET /api/heatseeker 200 in 80ms
+3:34:18 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:20 PM [express] GET /api/macro 200 in 1ms
+3:34:21 PM [express] GET /api/quotes 200 in 2ms
+3:34:21 PM [express] GET /api/odte-tracker 200 in 0ms
+3:34:21 PM [express] GET /api/heatseeker 200 in 85ms
+3:34:24 PM [express] GET /api/odte-tracker 200 in 0ms
+3:34:26 PM [express] GET /api/quotes 200 in 1ms
+3:34:27 PM [express] GET /api/heatseeker 200 in 151ms
+3:34:27 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:30 PM [express] GET /api/macro 200 in 6ms
+3:34:30 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:31 PM [express] GET /api/quotes 200 in 1ms
+3:34:32 PM [express] GET /api/heatseeker 200 in 79ms
+3:34:33 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:36 PM [express] GET /api/quotes 200 in 1ms
+3:34:36 PM [express] GET /api/odte-tracker 200 in 0ms
+3:34:37 PM [express] GET /api/heatseeker 200 in 79ms
+3:34:39 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:40 PM [express] GET /api/macro 200 in 1ms
+3:34:43 PM [express] GET /api/quotes 200 in 1ms
+3:34:43 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:43 PM [express] GET /api/heatseeker 200 in 109ms
+3:34:46 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:48 PM [express] GET /api/quotes 200 in 1ms
+3:34:48 PM [express] GET /api/heatseeker 200 in 78ms
+3:34:49 PM [express] GET /api/odte-tracker 200 in 0ms
+3:34:50 PM [express] GET /api/macro 200 in 5ms
+3:34:52 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:53 PM [express] GET /api/quotes 200 in 1ms
+3:34:53 PM [express] GET /api/heatseeker 200 in 77ms
+3:34:55 PM [express] GET /api/odte-tracker 200 in 0ms
+3:34:58 PM [express] GET /api/quotes 200 in 1ms
+3:34:58 PM [express] GET /api/odte-tracker 200 in 1ms
+3:34:58 PM [express] GET /api/heatseeker 200 in 87ms
+3:35:00 PM [express] GET /api/regime/headline 200 in 429ms
+[signedTickVolume] computeOfiTrend: bars=64 cum=-887450 slope15m=-320599 slope5m=-297391 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+3:35:00 PM [express] GET /api/trade-environment 200 in 15ms
+3:35:00 PM [express] GET /api/level-alerts 200 in 1ms
+3:35:00 PM [express] GET /api/macro 200 in 3ms
+3:35:01 PM [express] GET /api/snapshot 200 in 955ms
+3:35:01 PM [express] GET /api/schwab/status 200 in 1ms
+[killbox-seed] $SPX +1500 rows @ 2026-12-28T15:35:02.925Z
+3:35:03 PM [express] GET /api/quotes 200 in 0ms
+3:35:03 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:03 PM [express] GET /api/alerts 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+[wickTiming] computeWickTiming: bars=65 last3=BEARISH strongCount15m=13 strongDir=BEARISH
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+[wire16:score] FAILED_BREAK/put rejected: SCORE_BELOW_B_MINUS score=14 < 72
+[discordScheduler] 0DTE rejects: {"SCORE_BELOW_B_MINUS 14 < 72":1}
+3:35:03 PM [express] GET /api/heatseeker 200 in 104ms
+[dbBackup] snapshot saved: /home/runner/work/pulse-market-sentiment/pulse-market-sentiment/backups/data.2026-12-28T15-35-01-502Z.db (19.87MB)
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+[opening-read] watch 635 2026-12-28: ok
+3:35:06 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:07 PM [express] GET /api/headline 200 in 8ms
+3:35:07 PM [express] GET /api/layout/tradedesk 200 in 1ms
+3:35:07 PM [express] GET /api/odte/into-close 200 in 0ms
+3:35:07 PM [express] GET /api/desk/board 200 in 81ms
+3:35:08 PM [express] GET /api/quotes 200 in 1ms
+3:35:10 PM [express] GET /api/macro 200 in 8ms
+3:35:12 PM [express] GET /api/layout/heatseeker 200 in 1ms
+3:35:12 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:12 PM [express] GET /api/headline 200 in 161ms
+3:35:12 PM [express] GET /api/odte/forward 200 in 136ms
+3:35:12 PM [express] GET /api/heatseeker 200 in 202ms
+3:35:14 PM [express] GET /api/quotes 200 in 2ms
+3:35:15 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:17 PM [express] GET /api/heatseeker 200 in 93ms
+3:35:18 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:18 PM [express] GET /api/demo/clock 200 in 0ms
+3:35:19 PM [express] GET /api/health 200 in 1ms
+3:35:19 PM [express] GET /api/health 200 in 0ms
+3:35:19 PM [express] GET /api/quotes 200 in 1ms
+3:35:19 PM [express] GET /api/schwab/status 200 in 0ms
+3:35:19 PM [express] GET /api/level-alerts 200 in 1ms
+3:35:19 PM [express] GET /api/regime/headline 200 in 381ms
+3:35:19 PM [express] GET /api/alerts 200 in 1ms
+3:35:19 PM [express] GET /api/trade-environment 200 in 1ms
+3:35:19 PM [express] GET /api/macro 200 in 0ms
+3:35:19 PM [express] GET /api/odte/into-close 200 in 1ms
+3:35:19 PM [express] GET /api/odte/map 200 in 77ms
+3:35:19 PM [express] GET /api/odte/level-record 200 in 0ms
+3:35:19 PM [express] GET /api/econ-week 200 in 0ms
+3:35:19 PM [express] GET /api/scoreboard 200 in 0ms
+3:35:19 PM [express] GET /api/regime 200 in 0ms
+3:35:19 PM [express] GET /api/snapshot 200 in 1ms
+3:35:19 PM [express] GET /api/schwab/status 200 in 0ms
+3:35:19 PM [express] GET /api/health 200 in 1ms
+3:35:19 PM [express] GET /api/watchlist 200 in 0ms
+3:35:19 PM [express] GET /api/quotes 200 in 1ms
+3:35:19 PM [express] GET /api/level-alerts 200 in 2ms
+3:35:19 PM [express] GET /api/headline 200 in 3ms
+3:35:24 PM [express] GET /api/quotes 200 in 1ms
+3:35:28 PM [express] GET /api/health 200 in 1ms
+3:35:28 PM [express] GET /api/gamma-levels 200 in 1ms
+3:35:29 PM [express] GET /api/ohlc 200 in 900ms
+3:35:29 PM [express] GET /api/active-flow 200 in 10ms
+3:35:29 PM [express] GET /api/gamma-levels 200 in 0ms
+3:35:29 PM [express] GET /api/active-flow 200 in 6ms
+3:35:29 PM [express] GET /api/level-book 200 in 975ms
+3:35:29 PM [express] GET /api/ohlc 200 in 77ms
+3:35:29 PM [express] GET /api/weekly-record/mornings 200 in 1ms
+3:35:29 PM [express] GET /api/volume-areas 200 in 45ms
+3:35:29 PM [express] GET /api/offexchange/levels 200 in 1ms
+3:35:30 PM [express] GET /api/heatmap/thermal 200 in 752ms
+3:35:30 PM [express] GET /api/heatmap/thermal 200 in 1032ms
+3:35:30 PM [express] GET /api/volume-areas 200 in 39ms
+3:35:30 PM [express] GET /api/macro 200 in 8ms
+3:35:30 PM [express] GET /api/quotes 200 in 1ms
+3:35:30 PM [express] GET /api/heatseeker 200 in 1ms
+3:35:30 PM [express] GET /api/heatseeker/levels 200 in 1ms
+3:35:30 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:33 PM [express] GET /api/odte-tracker 200 in 0ms
+3:35:35 PM [express] GET /api/quotes 200 in 1ms
+3:35:35 PM [express] GET /api/heatseeker 200 in 116ms
+3:35:36 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:39 PM [express] GET /api/ohlc 200 in 1ms
+3:35:39 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:40 PM [express] GET /api/macro 200 in 2ms
+3:35:40 PM [express] GET /api/quotes 200 in 4ms
+3:35:40 PM [express] GET /api/heatseeker 200 in 93ms
+3:35:42 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:45 PM [express] GET /api/quotes 200 in 1ms
+3:35:46 PM [express] GET /api/heatseeker 200 in 96ms
+3:35:46 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:49 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:49 PM [express] GET /api/ohlc 200 in 16ms
+3:35:50 PM [express] GET /api/macro 200 in 6ms
+3:35:50 PM [express] GET /api/quotes 200 in 1ms
+3:35:51 PM [express] GET /api/heatseeker 200 in 67ms
+3:35:52 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:55 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:55 PM [express] GET /api/quotes 200 in 0ms
+3:35:56 PM [express] GET /api/heatseeker 200 in 63ms
+3:35:58 PM [express] GET /api/odte-tracker 200 in 1ms
+3:35:59 PM [express] GET /api/ohlc 200 in 1ms
+3:36:00 PM [express] GET /api/macro 200 in 1ms
+3:36:00 PM [express] GET /api/quotes 200 in 2ms
+3:36:01 PM [express] GET /api/active-flow 200 in 7ms
+3:36:01 PM [express] GET /api/offexchange/levels 200 in 3ms
+3:36:01 PM [express] GET /api/ohlc 200 in 16ms
+3:36:01 PM [express] GET /api/heatseeker 200 in 60ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] computeJumpRegime: score=0/4 regime=false gap=null% range=null% gexFlip=null vix1d=0.00%
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+[sdZones] detectSDZones: 1 live zones (66 candles)
+[signedTickVolume] computeOfiTrend: bars=65 cum=-795187 slope15m=-331563 slope5m=-116155 trend=NEUTRAL accel=FLAT method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=66 last3=MIXED strongCount15m=13 strongDir=BEARISH
+3:36:02 PM [express] GET /api/odte-tracker 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+3:36:02 PM [express] GET /api/heatseeker 200 in 344ms
+[wire16:score] FAILED_BREAK/put rejected: SCORE_BELOW_B_MINUS score=26 < 72
+[discordScheduler] 0DTE rejects: {"SCORE_BELOW_B_MINUS 26 < 72":1}
+3:36:02 PM [express] GET /api/schwab/status 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=9.50 vixPct=0.00% spxNow=7420.4 spx5mAgo=7421.4 spxPct=-0.014% breakdown=false dir=null
+3:36:06 PM [express] GET /api/odte-tracker 200 in 0ms
+3:36:07 PM [express] GET /api/quotes 200 in 1ms
+3:36:07 PM [express] GET /api/heatseeker 200 in 58ms
+3:36:08 PM [express] GET /api/heatseeker 200 in 95ms
+3:36:09 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:12 PM [express] GET /api/macro 200 in 6ms
+3:36:12 PM [express] GET /api/quotes 200 in 2ms
+3:36:12 PM [express] GET /api/ohlc 200 in 1ms
+3:36:12 PM [express] GET /api/heatseeker 200 in 43ms
+3:36:12 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:13 PM [express] GET /api/heatseeker 200 in 68ms
+3:36:15 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:17 PM [express] GET /api/quotes 200 in 2ms
+3:36:17 PM [express] GET /api/heatseeker 200 in 49ms
+3:36:18 PM [express] GET /api/heatseeker 200 in 101ms
+3:36:18 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:20 PM [express] GET /api/regime/headline 200 in 484ms
+3:36:20 PM [express] GET /api/alerts 200 in 0ms
+3:36:20 PM [express] GET /api/trade-environment 200 in 0ms
+3:36:20 PM [express] GET /api/snapshot 200 in 0ms
+3:36:20 PM [express] GET /api/level-alerts 200 in 1ms
+3:36:21 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:22 PM [express] GET /api/macro 200 in 2ms
+3:36:22 PM [express] GET /api/quotes 200 in 1ms
+3:36:22 PM [express] GET /api/ohlc 200 in 16ms
+3:36:22 PM [express] GET /api/heatseeker 200 in 39ms
+3:36:23 PM [express] GET /api/heatseeker 200 in 105ms
+3:36:24 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:27 PM [express] GET /api/quotes 200 in 1ms
+3:36:27 PM [express] GET /api/heatseeker 200 in 37ms
+3:36:27 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:28 PM [express] GET /api/heatseeker 200 in 91ms
+3:36:30 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:32 PM [express] GET /api/macro 200 in 8ms
+3:36:32 PM [express] GET /api/ohlc 200 in 0ms
+3:36:32 PM [express] GET /api/quotes 200 in 1ms
+3:36:32 PM [express] GET /api/heatseeker 200 in 56ms
+3:36:33 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:34 PM [express] GET /api/heatseeker 200 in 155ms
+3:36:36 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:37 PM [express] GET /api/quotes 200 in 1ms
+3:36:37 PM [express] GET /api/heatseeker 200 in 44ms
+3:36:39 PM [express] GET /api/heatseeker 200 in 113ms
+3:36:39 PM [express] GET /api/odte-tracker 200 in 1ms
+3:36:42 PM [express] GET /api/macro 200 in 1ms
+3:36:42 PM [express] GET /api/ohlc 200 in 17ms
+3:36:42 PM [express] GET /api/quotes 200 in 1ms
+3:36:42 PM [express] GET /api/heatseeker 200 in 38ms

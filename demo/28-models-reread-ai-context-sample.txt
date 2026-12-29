@@ -1,0 +1,241 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Models. Copied at 9:31 AM ET on 2026-12-28. Cards: 12.
+
+## Opening re-read
+Read: Pre-market map before 9:35 AM ET Re-read starts 9:35 AM ET Ceiling 7,465 Floor none Turning point 7,468 Close magnet 7,465 Levels: live map 9:31 AM ET In testing · not graded
+Read at: 9:31 AM ET
+Data state: before; before 9:35 AM ET; Re-read starts 9:35 AM ET
+Figures:
+- Ceiling: 7,465 [pre-market map]
+- Floor: none [pre-market map]
+- Turning point: 7,468 [pre-market map]
+- Close magnet: 7,465 [pre-market map]
+Details (closed on screen):
+- Before 9:35 AM ET on Dec 28, 2026: the levels shown are the pre-market map. The re-read reads the map at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM ET, then locks the 10:00 map for the day.
+- The 0DTE map as read at 9:31 AM ET (expiry Dec 28, 2026): ceiling 7,465, floor none, turning point 7,468, close magnet 7,465; the same map the Signals card and Heatseeker show.
+- No pre-market map was kept today (9:00 to 9:29 AM ET); the comparison, if shown, is against the map the Models tab reads now.
+- How the locked levels held is not graded here: the demo edition keeps no bars or record. In testing.
+- Demo edition: reads are kept in memory only, on sample data, and lost on restart.
+- Rule, levels: The ceiling, floor, turning point and close magnet are the 0DTE map's own, from the same SPX chain gamma Heatseeker and the Signals card read. The re-read uses them as they are; it never moves or recomputes them.
+- Rule, marks: The map is read at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM Eastern on trading days (half days too). A mark not read within 4 minutes is missed and said so.
+- Rule, lock: The 10:00 AM read is locked as the day's map. When 10:00 was not read, the last good read before it is locked and the card says which.
+- Rule, wall-move threshold: After the lock the map is read every 5 minutes and is shown as moved only when the ceiling or the floor moves at least the wall-move threshold: the larger of 2 strikes and 0.3% of the price at the lock. Hand-set. A wall that appears or disappears also counts as moved. The moved read is then the map later reads are compared with.
+- Rule, ceiling contested: Ceiling contested: put volume since the open at the ceiling's strike is at least 1 times its call volume there and at least 1,000 contracts. Hand-set.
+- Rule, floor contested: Floor contested: call volume since the open at the floor's strike is at least 1 times its put volume there and at least 1,000 contracts. Hand-set.
+- Rule, flow level: Flow level: the strike within 2% of the price with the most option premium since the open in today's expiry (calls plus puts, volume times last price times 100, the flow code's measure), named when it holds at least $1,000,000 and at least 10% of the premium within that band. Hand-set.
+- Rule, vix up: VIX up 1 point or more since the prior close: wider ranges. Context only.
+- Rule, vix down: VIX down 1 point or more since the prior close: narrower ranges. Context only.
+- Rule, 10-year up: 10-year yield up 5 basis points or more since the prior close: rates rising. Context only.
+- Rule, 10-year down: 10-year yield down 5 basis points or more since the prior close: rates falling. Context only.
+- Rule, vix and 10-year: VIX is Schwab's $VIX quote and the 10-year yield Schwab's $TNX quote read by range: above 0 and up to 15 it is the yield in percent, above 15 and up to 150 it is ten times the yield and is divided by 10, and any other figure is not read. Each is shown with its quote time; a quote older than 15 minutes is shown as not current, and a quote with no time is shown as "time not stated"; neither raises a flag. Schwab is the only source.
+- Rule, stale: A read is stale when its chain was more than 5 minutes old when read or Schwab re-served it after a failed refresh. In the re-read window the card is stale when the newest read is more than 11 minutes old.
+- Rule, no score: No score: the flags are context beside the map's levels. Nothing is weighted, added together or turned into odds, and none of it says where the price goes.
+- Rule, record: Every read is kept with its time, levels, flags and inputs. The locked 10:00 levels are graded by the option-level record's touch rule against stored 1-minute bars; the re-read is in testing until that record has touches, and n is always shown.
+- Rules version 1 (2026-12-12).
+
+## Game plan (Today (0DTE))
+Read: Game plan · Dec 28, 2026 Prior close 7,456 · VIX 9.50 · 9:31 AM ET Hold 7,468 turning point · above ceiling Ceiling 7,465 Put wall 7,421 Priced move: 7,406–7,448 Option-priced odds: 50% 7,415–7,441 · 80% 7,401–7,452 Session set put wall View set Dec 28, 2026 expiry, short gamma: moves tend faster · Up 7,430 → 7,441 → 7,461 → 7,467 → 7,472 → 7,505 → 7,516 Down 7,421 → 7,414 → 7,390 → 7,382 → 7,371 Swing below 7,420 · calming above 7,465 · expiry max pain 7,455 Single-expiry set
+Read at: 9:31 AM ET
+Data state: ok
+Figures:
+- Hold line (turning point): 7,468
+- Priced move: 7,406 to 7,448 [option-priced]
+- Central 50% of the close: 7,415 to 7,441 [option-priced]
+- Central 80% of the close: 7,401 to 7,452 [option-priced]
+- Ceiling: 7,465
+- Put wall: 7,421
+Rules:
+- The Game plan lays out levels the Models tab already has: its turning point, the levels above and below the price, the priced move, the option-implied distribution behind its odds, the chart's pivots, recent highs and lows and unusual-volume areas, Heatseeker's map of the view's expiry and Outlook's max pain. It computes nothing new. Schwab is the only market data source.
+- Hold line: the view's turning point (the price where the model's net gamma changes sign); with none, the view's pivot (the prior period's high, low and close averaged). Its record shows only when the option-level record grades that level (the 0DTE morning map).
+- Odds bands: the central 50% and 80% of the view's option-implied distribution of the close (the CDF grid /api/models publishes, the one the view's odds come from), read off the same grid. Option-priced: what the options pay for, not a forecast.
+- Ladders: every level the view's chart draws (option levels, pivots, recent highs and lows, the near edge of each unusual-volume area), above and below the price, nearest first, up to 7 each way; two within 0.05% of the price are one rung. Stretch levels are left out, as on the chart.
+- Expiry line: the calming above and swing below of the view's expiry as Heatseeker maps it, and that expiry's max pain from Outlook's read of open interest (expiries to 60 days).
+- Dealer line: the sign of net dealer gamma at the price for the one expiry it names, on Heatseeker's map of the view's expiry, or on the Signals map when the view reads its side from that same expiry (re-priced; a model convention: calls dealer-long, puts dealer-short). Short gamma: hedging tends to speed moves both ways. Long gamma: hedging tends to damp them. Unknown when it was not read or is not material.
+- No conditional close ("close X if the hold line holds"): no tested rule for it exists, so none is built.
+- Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from 15 minutes after the monthly expiry's close until the next open; 3M from 15 minutes after a calendar quarter's last close until the next open. A window with no save is not graded.
+- Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than 0.2% of the level.
+- High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on.
+- Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds).
+- Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within 10 points of the start price is at the price and not graded.
+- Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within 10 points of the start price is not counted).
+- Each plan is graded once its window's last session has closed and Schwab's daily bar for it is in, on Schwab's daily $SPX bars (0DTE: the stored 1-minute bars from the minute after the save, else the day's bar, said so). Both plans of a window are graded by the same rules on the same bars.
+- Our past 0DTE plans are rebuilt only from rows stored by 9:45 AM ET that session (the morning map and the morning priced move); nothing later is used. Week, Month and 3M plans start from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+- Day-of-week timing: the weekday of each week's high and low from Schwab's daily bars (20-year window), against uniform chance over the week's trading days and against the same days in shuffled order. Shown on the Week plan only when a group's top day (the weekday with the most weeks over what the shuffled order gives, picked on the first two thirds of the weeks, p under 0.01 against both, at least 200 weeks) beats both on the last third too (p under 0.01 divided by the number of groups, at least 100 weeks).
+Details (closed on screen):
+- SPX session of Dec 28, 2026 · prior close 7,456 (Dec 24, 2026) · VIX 9.50 · read 9:31 AM ET. Laid out like an outside weekly plan from the Models tab's own Today (0DTE) numbers; nothing here is new math.
+- State: live, every part read.
+- Levels from the Signals map of today's expiry; floor: the model's own count, read 9:31 AM ET. Another tab's level of the same name may be another read time; compare the times.
+- Hold line: turning point 7,468, from the Signals map of today's expiry; floor: the model's own count. No record shown: the option-level record is off in the demo edition: it keeps no map ledger.
+- The hold line sits above the price (7,427): "held" means no daily close above it by more than 0.2% of the level in the window, so the price stayed under it; a close above it loses it. A line above the price is a lid, not a floor.
+- The hold line (7,468) sits above the ceiling (7,465): the hold line is the view's turning point, where dealer gamma changes sign, and the ceiling is one strike, two different reads of the same chain. Shown as read, not moved.
+- Priced move to the close: 7,406 to 7,448, the price now plus and minus one standard deviation of this view's close (option-priced: today's at-the-money straddle). Not a forecast of the high or the low.
+- Odds bands, option-priced (risk-neutral, not a forecast): 50% of the distribution of the close between 7,415 and 7,441, 80% between 7,401 and 7,452; both read off the same option-implied grid (83 points, expiry Dec 28, 2026) the view's odds come from.
+- Ceiling 7,465; next level up 7,472 (Second pin). Put wall 7,421; next level down 7,414 (Shelf below). No line says how often a close past either has gone on to the next level: the level record counts only held and broke within 30 minutes of the first touch.
+- Ladder up, nearest first: 7,430 Prior-day low (also Faster above); 7,441 Fast-move zone (also Max pain); 7,461 Strongest pin (also Top level above, Ceiling); 7,467 Day pivot (also Turning point); 7,472 Second pin (also Far level above); 7,505 Day R1; 7,516 Prior-day high.
+- Ladder down, nearest first: 7,421 Put wall (also Day S1); 7,414 Shelf below; 7,390 Second level below; 7,382 Day S2; 7,371 Far level below.
+- The sets on this card. The tiles: turning point, ceiling: Session set · 9:31 AM ET, Dec 28, 2026; put wall: View set · 9:31 AM ET, Dec 28, 2026. The swing below and calming above: Single-expiry set · 9:31 AM ET, Dec 28, 2026, Heatseeker's map. The expiry max pain: Single-expiry set · 9:31 AM ET, Dec 28, 2026, Outlook's read. The swing below is the opposite kind of level to a floor. Different measures, so they can differ; none is adjusted to match another.
+- Expiry Dec 28, 2026: swing below 7,420 and calming above 7,465 on Heatseeker's map of that expiry (read 9:31 AM ET); expiry max pain 7,455 from Outlook's open interest read (read 9:31 AM ET).
+- Dealers short gamma on the Signals map of Dec 28, 2026 (read 9:31 AM ET): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+- No conditional close ("close X if the hold line holds"): no tested rule for it exists, so none is built.
+- Rules version 1 (2026-12-13) (shared/gamePlanRules.ts).
+
+## Plans vs outcome (Today (0DTE))
+Read: No session graded yet
+Read at: time not stated
+Data state: kept in memory
+Figures:
+- Ours: hold line held: 0 of 0 · n=0
+Rules:
+- Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from 15 minutes after the monthly expiry's close until the next open; 3M from 15 minutes after a calendar quarter's last close until the next open. A window with no save is not graded.
+- Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than 0.2% of the level.
+- High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on.
+- Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds).
+- Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within 10 points of the start price is at the price and not graded.
+- Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within 10 points of the start price is not counted).
+- Each plan is graded once its window's last session has closed and Schwab's daily bar for it is in, on Schwab's daily $SPX bars (0DTE: the stored 1-minute bars from the minute after the save, else the day's bar, said so). Both plans of a window are graded by the same rules on the same bars.
+- Our past 0DTE plans are rebuilt only from rows stored by 9:45 AM ET that session (the morning map and the morning priced move); nothing later is used. Week, Month and 3M plans start from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+Details (closed on screen):
+- Every session of the Today (0DTE) view, ours (the Game plan saved at the start of the window) beside each pasted plan, graded by the same rules on the same bars. The face shows ours and at most 2 pasted sources, each by the first word of its name; the line "Hold held, all sessions" gives held of graded in the same column order. A plan pasted or edited after its window's first session opened is still graded and is marked late ("pasted after the window opened"). A window with no plan of ours says "Ours: not saved (no save in its slot)". Kept in memory only (sample edition).
+- Ours, 0 sessions graded: hold line held 0 of 0; close inside the inner range 0 of 0; close inside the outer range 0 of 0; high vs stated high n=0; low vs stated low n=0; close vs stated close n=0; breakout level reached 0 of 0; next level up reached 0 of 0; breakdown level reached 0 of 0; next level down reached 0 of 0; ladder levels reached n=0.
+- Past 0DTE plans rebuilt from rows stored by 9:45 AM ET each session: 0 on the last pass. Odds bands and unusual-volume areas were not stored then, so rebuilt plans state none.
+- No plan saved for this view yet.
+
+## Weekly record (every tab's saved levels and ranges, and the forecast)
+Read: Nothing is recorded: the sample edition saves nothing. Forecast: no model is running here. 0 of 60 sessions recorded.
+Read at: 9:31 AM ET
+Details (closed on screen):
+- Forecast: no model is set up for this card's forecast (the SPX close, from the morning's read). The ML lab is a separate service, and nothing here describes it. A model needs about 60 recorded sessions first. 0 of about 60 sessions are recorded (an SPX morning read and its settled close). No path is drawn, and none is estimated in its place. The priced paths on this tab are option prices, not a model.
+- A model is drawn only if, on sessions it never saw, it beats both the option-priced range and no change by more than luck. The sessions are split by time: the first 40 to learn from, at least 20 later ones to judge it. A model that sees later prices is refused.
+- Not recorded, Heatseeker after the morning: its strike map changes with every read, and only the read of 9:45 AM ET is saved. Its path, its level bands and its Killbox are not saved.
+- Not recorded, Trade Desk level board: its own record counts prior-day, pivot and opening-range levels by kind and keeps no row for each week.
+- Not recorded, Chart levels on other tickers: the banner, the levels by horizon and the dark pool levels are saved on SPY only. The 1 month horizon is the banner's set and is counted there, once.
+- Not recorded, Regime calls: its trend or chop calls are graded on their own card and are not levels.
+- Not recorded, Models VIX paths: VIX options settle on a special opening price that the daily bars do not hold, so they could not be graded.
+- Not recorded, Models opening re-read and forward cone: the re-reads are saved but not graded, and the cone is not saved.
+- Not recorded, Edge Lab: its gamma curve, skew and volatility readings are not saved as levels.
+- Not recorded, Crypto: it keeps its own graded record, on other markets and other rules.
+- Each row keeps the grade its own record gave it; nothing is graded a second time. Models paths and levels are saved at the first read between 9:35 AM and noon ET and graded only from settled daily bars. The Chart banner, levels by horizon, dark pool levels, 12-expiry map, strike map and pivot card are saved once a trading day at 9:45 AM ET, by 10:00 AM ET at the latest, and graded only from that session's 1-minute bars after the save; the pivot card's option levels are S&P 500 options, and dark pool levels come from FINRA's file of the session before. The 13-week path is saved once a week and each range graded on its own date's settled close. Held and broke are not one distance: for Signals' morning levels a 1-minute close 10 index points back from the level or 10 through it, for those morning cards 0.15% of the level either way, both inside 30 minutes of the first touch; for unusual-volume areas, a close beyond the far edge, or back out of the near edge by half the area's width. A count given between two numbers means the bars cannot say whether some touches came before the save. Rows not graded are left out of n and counted apart. A percentage shows only for one source with 30 different save days graded. For ranges it also needs as many separate end dates. Levels saved together, and windows that overlap, are not independent.
+
+## VIX and VIX1D (0DTE board)
+Read: VIX and VIX1D · Daily closes to Dec 28, 2026 · VIX · 9.50 · Change · +0.00 · 30-session range · 9.50–12.15 · VIX1D · 10.38 · VIX3M over VIX · 1.24
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Schwab's daily $VIX closes, the last 30 sessions, from Nov 13, 2026 to Dec 28, 2026.
+- VIX3M over VIX is 1.243: above 1, three-month volatility is priced over one-month volatility, the usual calm shape; under 1, near-term fear is priced higher.
+- VIX1D 10.38 (Schwab $VIX1D, read 9:31 AM ET): the market's one-day volatility gauge.
+- Not built: a forward band for the VIX or VIX1D, because the desk has no model of where either goes next; only their reads are shown.
+
+## Intraday trend (0DTE board)
+Read: Intraday trend · SPX 7,427, read 9:31 AM ET · sample data · 60 min · Mixed · Line 7,459 · 15 min · Mixed · Line 7,465 · 5 min · Mixed · Line 7,468 · Day · Below · Pivot 7,467
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Figures:
+- 60 min 13-bar average: 7,459 [mixed]
+- 15 min 13-bar average: 7,465 [mixed]
+- 5 min 13-bar average: 7,468 [mixed]
+- Day pivot: 7,467 [below]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- 60 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,459.
+- 15 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,465.
+- 5 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,468.
+- Day: the price is below the day's floor pivot 7,467 (the prior day's high, low and close averaged, from Schwab's daily bars).
+- Each row names its own measure (a pivot or a moving-average stack); they are not blended into one score and can disagree. A description of where the price sits now, not a forecast.
+
+## Today's levels and odds (0DTE board)
+Read: Today's levels and odds · Chance of the close, option-priced, Dec 28, 2026 · sample data · Session set put wall View set · Hold line · 7,468 · 2% above · Ceiling · 7,465 · 3% above · Prior-day low · 7,430 · 46% above · Put wall · 7,421 · 36% below · Shelf below · 7,414 · 24% below · Pre-market map; re-read from 9:35 AM ET
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Figures:
+- Hold line 7,468, close at or above: 2% [option-priced, expiry Dec 28, 2026]
+- Ceiling 7,465, close at or above: 3% [option-priced, expiry Dec 28, 2026]
+- Prior-day low 7,430, close at or above: 46% [option-priced, expiry Dec 28, 2026]
+- Put wall 7,421, close at or below: 36% [option-priced, expiry Dec 28, 2026]
+- Shelf below 7,414, close at or below: 24% [option-priced, expiry Dec 28, 2026]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close on Dec 28, 2026 at or beyond each level, on its far side from the price, read off the same 83-point grid the 0DTE view's odds come from. They carry an expiry, not an n.
+- Hold line 7,468: 2% of the distribution closes at or above it.
+- Ceiling 7,465: 3% of the distribution closes at or above it.
+- Prior-day low 7,430: 46% of the distribution closes at or above it.
+- Put wall 7,421: 36% of the distribution closes at or below it.
+- Shelf below 7,414: 24% of the distribution closes at or below it.
+- Ceiling, put wall and hold line come from the Signals map of today's expiry; floor: the model's own count. The other rows are the nearest ladder level each way.
+- Opening re-read: not in charge (before); the levels are the pre-market map's until 9:35 AM ET.
+- The hold line sits above the price.
+- The hold line sits above the ceiling: it is the view's turning point (where dealer gamma changes sign) and the ceiling is one strike, two different reads of the same chain, shown as read.
+- Not built: odds that a level is touched today, because the grid prices today's close only; a touch needs the path, which is not priced.
+
+## Today's priced range (0DTE board)
+Read: Today's priced range · Share of closes inside, option-priced, Dec 28, 2026 · sample data · By the close · 7,406–7,448 · Middle half · 7,413–7,441 · 50% · 7,415–7,441 · 75% · 7,404–7,449 · 90% · 7,390–7,459
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Figures:
+- Central 50% of the close: 7,415 to 7,441 [option-priced]
+- Central 75% of the close: 7,404 to 7,449 [option-priced]
+- Central 90% of the close: 7,390 to 7,459 [option-priced]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close on Dec 28, 2026. 50% between 7,415 and 7,441; 75% between 7,404 and 7,449; 90% between 7,390 and 7,459.
+- By the close 7,406 to 7,448: the price now plus and minus one standard deviation of today's close from today's expiry's at-the-money straddle (21 points); middle half 7,413 to 7,441 (0.6745 of it).
+- Priced move 7,406 to 7,448: the price now plus and minus one standard deviation of the view's close (option-priced).
+- These are ranges for the close, not for the high or the low.
+
+## Today's expiry (0DTE board)
+Read: Today's expiry · Mon Dec 28, 2026 · sample data · Single-expiry set · Calming above · 7,465 · Swing below · 7,420 · Expiry max pain · 7,455 · Dealer gamma · short · Short gamma: moves tend to speed up
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Figures:
+- Calming above Dec 28, 2026: 7,465 [Heatseeker]
+- Swing below Dec 28, 2026: 7,420 [Heatseeker]
+- Expiry max pain Dec 28, 2026: 7,455 [Outlook]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Calming above, swing below and the dealer gamma sign are Heatseeker's, for that one expiry, except where a row says its sign is the Signals map's; the swing below is the opposite kind of level to a floor. Expiry max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The ceiling and put wall are the view's levels, a third measure.
+- Mon Dec 28, 2026: swing below 7,420, calming above 7,465 (read 9:31 AM ET); expiry max pain 7,455; short gamma: moves tend to speed up (the Signals map of this expiry, read 9:31 AM ET).
+- Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+
+## Today's events (0DTE board)
+Read: Today's events · Mon Dec 28, 2026 · sample data · 10:00 AM ET ISM Mfg · 10:00 AM ET Construction
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Events: Mon Dec 28, 2026 ISM Mfg 10:00 10:00 AM ET; Mon Dec 28, 2026 Construction 10:00 10:00 AM ET.
+- Events come from the official BLS and BEA calendars, the Federal Reserve's schedule, an exchange calendar and the earnings calendar for the large companies the desk tracks; an estimated date says so.
+- The Fed calls each meeting date tentative until the meeting before it confirms it.
+
+## Path to the close (0DTE board)
+Read: 10:00 AM ET · Path · 7,426 · Upside 7,430 (range top 7,433) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,420 (range bottom 7,420) · 10:00 AM ET, ISM Mfg (+1 more) | 11:00 AM ET · Path · 7,426 · Upside 7,430 (range top 7,438) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,420 (range bottom 7,414) · No scheduled event | 12:00 PM ET · Path · 7,426 · Upside 7,430 (range top 7,441) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,419 → 7,414 (range bottom 7,411) · No scheduled event | 1:00 PM ET · Path · 7,426 · Upside 7,430 → 7,441 (range top 7,443) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,419 → 7,414 (range bottom 7,408) · No scheduled event | 2:00 PM ET · Path · 7,425 · Upside 7,430 → 7,441 (range top 7,446) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,419 → 7,414 (range bottom 7,405) · No scheduled event | 3:00 PM ET · Path · 7,425 · Upside 7,430 → 7,441 (range top 7,447) · Chop zone 7,421–7,430 (Put wall to Prior-day low) · Downside 7,421 → 7,419 → 7,414 (range bottom 7,403) · No scheduled event | 4:00 PM ET · Path · 7,425 · Upside 7,430 → 7,441 (range top 7,449) · Chop zone 7,421–7,430 (Put wall to Prior-day low), 18% chance of a close inside · Downside 7,421 → 7,419 → 7,414 (range bottom 7,401) · No scheduled event
+Read at: 9:31 AM ET
+Data state: ok; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 28, 2026. Read 9:31 AM Eastern, Monday, December 28, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Heatseeker's 0DTE path to the close (server/odteForward.ts), dealer overlay (heuristic, untested): pin pull up to 60% toward the pin, charm tilt, cone 15% wider in short gamma. The middle line is the price now moved by those rules; the band is one standard deviation either side from today's at-the-money implied volatility. A drawing of the rules, not a forecast.
+- 10:00 AM ET: middle line 7,426, one standard deviation 7,420 to 7,433.
+- 11:00 AM ET: middle line 7,426, one standard deviation 7,414 to 7,438.
+- 12:00 PM ET: middle line 7,426, one standard deviation 7,411 to 7,441.
+- 1:00 PM ET: middle line 7,426, one standard deviation 7,408 to 7,443.
+- 2:00 PM ET: middle line 7,425, one standard deviation 7,405 to 7,446.
+- 3:00 PM ET: middle line 7,425, one standard deviation 7,403 to 7,447.
+- 4:00 PM ET: middle line 7,425, one standard deviation 7,401 to 7,449.
+- Not built: hold and fail levels for each hour, because the hold line is graded for the 0DTE morning map only; no tested rule names one per hour.
+
+## Rotation chip (sector and style rotation, 4-week window)
+Read: Rotation: none clear
+Read at: 9:31 AM ET
+Figures:
+- Risk-on / Risk-off: no clear rotation
+- Growth / Value: no clear rotation
+- Cyclicals / Defensives: no clear rotation
+- Small / Large: no clear rotation
+Details (closed on screen):
+- Regime tab headline: No clear rotation
+- A rotation is named only when a pair passes the test corrected for every reading looked at. +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: its pair does not pass the corrected test.

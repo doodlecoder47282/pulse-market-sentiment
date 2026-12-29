@@ -1,0 +1,184 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Outlook. Copied at 9:32 AM ET on 2026-12-28. Cards: 6.
+
+## Outlook header
+Read: Between bottom of the priced move 7,408 and top of the priced move 7,441, of those read. If above 7,441: 7,450 is next. If below 7,408: 7,380 is next. SPX 7,425; the page runs from now to Feb 26, 2027, the last expiry read
+Read at: 9:32 AM ET (when the option chain was read)
+Data state: ok · option chain 2s; not a forecast
+Figures:
+- SPX: 7,425 [the level board's quote]
+Details (closed on screen):
+- Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.
+- SPX 7,425 from the level board's quote.
+
+## Price and time
+Read: The price is between top of the priced move (17 points up) and bottom of the priced move (17 points down). It is sitting on a mapped level now.
+Read at: 9:32 AM ET
+Figures:
+- expiry max pain, Dec 29 (and 5 more within a few points): 7,450 (+25 points) [open interest]
+- top of the priced move: 7,441 (+17 points) [option map]
+- prior-day low 7,430 + week open 7,427 + today's open 7,427 (and 3 more within a few points): 7,430, at the price [level board]
+- bottom of the priced move: 7,408 (-17 points) [option map]
+- prior-week low: 7,380 (-44 points) [level board]
+- Price now: 7,425
+- Implied range to Feb 26, 2027 (one standard deviation, from option prices): 7,088 to 7,762 (±337) [priced, not a forecast]
+- Next scheduled events: Jan Jobs Report (NFP) Jan 8, 2027; CPI Release Jan 13, 2027
+Details (closed on screen):
+- Blue band: priced range: about two closes in three land inside it (one standard deviation, from option prices); its dated marks give the two prices on that date. Candles: Schwab's daily bars. Each coloured line runs from now to the date its level belongs to and ends in a tag with its price.
+- Set "option map": the option map of the nearest expiry, from the Schwab chain: ceiling, floor, turning point, pin and the priced move. Read 9:32 AM ET.
+- Set "past bars": a high, low, close or pivot of a finished day, week or month, from Schwab's bars (the level board). Read 9:32 AM ET.
+- Set "open interest": max pain of one expiry: the strike where that expiry's options pay holders least, from open interest alone. Read 9:32 AM ET.
+- expiry max pain, Dec 29: no record kept for this kind of level. Basis: max pain of one expiry: the strike where that expiry's options pay holders least, from open interest alone.
+- top of the priced move: no record kept for this kind of level. Basis: the option map of the nearest expiry, from the Schwab chain: ceiling, floor, turning point, pin and the priced move.
+- prior-day low: record not read: off in the demo edition: its bars are simulated.
+- bottom of the priced move: no record kept for this kind of level. Basis: the option map of the nearest expiry, from the Schwab chain: ceiling, floor, turning point, pin and the priced move.
+- prior-week low: record not read: off in the demo edition: its bars are simulated.
+- Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow ticks on the time axis, option expiry: taller, more open interest (grey: open interest not read); violet lines, scheduled event.
+- time: today to Feb 26 · price axis: 7,037 to 7,812
+- The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All 20 are in the list below.
+- Events: Jan Jobs Report (NFP) Jan 8 · CPI Release Jan 13 · Jan OPEX Jan 15 · VIX Jan Exp Jan 20 · FOMC Decision Jan 27 · Feb Jobs Report (NFP) Feb 5 · CPI Release Feb 11 · VIX Feb Exp Feb 17 · Feb OPEX Feb 19
+- Definition, prior-day low: A price the index actually traded at: the lowest low of the prior session. Where the number comes from: The lowest low of the prior session, from Schwab's completed daily bars. What it is not: A reference mark, not a forecast that price turns there.
+- Definition, prior-week low: A price the index actually traded at: the lowest low of the prior Monday-to-Friday week. Where the number comes from: The lowest low of the prior Monday-to-Friday week, from Schwab's completed daily bars. What it is not: A reference mark, not a forecast that price turns there.
+
+## Stretch check
+Read: Washout: Not washed out, after washouts: not enough cases (n=1). VIX curve: Not read, reason in Details. Expiry week: Quarter-end options, past cases not read. What SPY did 20 sessions after similar past cases.
+Read at: 9:32 AM ET
+Data state: a count of past cases, not a forecast
+Details (closed on screen):
+- Washout: Not washed out. RSI 30 or lower in 0 of 11 sector funds; SPY 1.9% over its 50-day average. The Regime tab's washout check has the rule.
+- Earlier washouts: 1 finished case, closes of Mar 18, 2025 to Dec 23, 2026. SPY 5 sessions later: higher in 1 of 1; 20 sessions later: higher in 1 of 1. Under 20 finished cases is not enough to read. The count is of washouts, whatever the state is now.
+- By date, SPY after 5 and 20 sessions: May 1, 2026 +2.3%, +4.2%.
+- VIX curve: not read, because the sample edition's prices are made up, so no history is counted.
+- The bands: upside down when the VIX is at or over the three-month VIX, nearly flat within 8% under it, the usual slope below that. Hand-set lines, the ticker read's own.
+- Expiry week: Quarter-end options. Quarter-end options, last on Dec 31, 2026, in the week of Dec 28, 2026.
+- Expiry week, past cases: not read, because the sample edition's prices are made up, so no history is counted.
+- Order when more than one falls in a week: quarterly, monthly, quarter-end, VIX, weekly. Dates are from the exchange's rules, not from an option chain.
+- The three factors are a default until the owner names his. Closes only: today's price is not in them. A count of what happened, not odds of what comes next.
+
+## Every mapped level, highest first
+Read: 20 mapped levels, 11 above the price, 2 at it, 7 below
+Read at: 9:32 AM ET (when the level board was composed)
+Data state: collar not on file
+Details (closed on screen):
+- JPM collar: the strikes on file expired at the Jun 30, 2026 roll, and the current collar's strikes are not on file (no reputable source was found for them), so no collar level is listed or drawn.
+- 7,557 20-session high + 62-session high · level board · +132 (1.8%)
+- 7,532 prior-week high · level board · +107 (1.4%)
+- 7,516 prior-day high · level board · +91 (1.2%)
+- 7,505 resistance from yesterday's pivot (R1) · level board · +80 (1.1%)
+- 7,467 yesterday's pivot (average of high, low and close) · level board · +43 (0.6%)
+- 7,467 yesterday's pivot (average of high, low and close) 7,467 + turning point 7,466 · option map, joined with board levels within a few points · +43 (0.6%)
+- 7,457 prior-month high 7,457 + prior-day close 7,456 + prior-week close 7,456 · level board · +32 (0.4%)
+- 7,455 expiry max pain, Dec 28 · open interest · +30 (0.4%)
+- 7,455 expiry max pain, Dec 30 · open interest · +30 (0.4%)
+- 7,450 expiry max pain, Dec 29 · open interest · +25 (0.3%)
+- 7,441 top of the priced move · option map · +17 (0.2%)
+- 7,430 prior-day low 7,430 + week open 7,427 + today's open 7,427 · level board · at the price
+- 7,419 support from yesterday's pivot (S1) · level board · at the price
+- -- SPX now 7,425: 11 above, 2 at the price, 7 below --
+- 7,408 bottom of the priced move · option map · -17 (-0.2%)
+- 7,380 prior-week low · level board · -44 (-0.6%)
+- 7,304 month open · level board · -121 (-1.6%)
+- 7,279 prior-month close · level board · -146 (-2.0%)
+- 7,114 20-session low · level board · -310 (-4.2%)
+- 7,101 prior-month low · level board · -324 (-4.4%)
+- 6,749 62-session low · level board · -676 (-9.1%)
+- Distances are from SPX 7,425. A level is a mapped price, not a target.
+- Prior quarter, Jul 1, 2026 to Sep 30, 2026: Prior-quarter high 7,062, Prior-quarter close 6,807, Prior-quarter pivot 6,748, Prior-quarter low 6,375.
+- Prior year, Jan 1, 2025 to Dec 31, 2025: not read, its daily bars have a gap from Jan 1, 2025 to Jan 8, 2025.
+
+## Option expiries ahead
+Read: 35 expiries read, Dec 28, 2026 to Feb 26, 2027; the largest by open interest is Feb 19, 2027 (9% of the 48,262,202 open contracts read)
+Read at: 9:32 AM ET
+Details (closed on screen):
+- Dec 28, 2026 (0 days): share of open interest under 1% (179,972 contracts); expiry max pain 7,455; implied move ±21
+- Dec 29, 2026 (1 days): share of open interest 1% (328,791 contracts); expiry max pain 7,450; implied move ±45
+- Dec 30, 2026 (2 days): share of open interest 1% (416,913 contracts); expiry max pain 7,455; implied move ±61
+- Dec 31, 2026 (3 days): share of open interest 1% (455,899 contracts); expiry max pain 7,455; implied move ±73
+- Jan 4, 2027 (7 days): share of open interest 1% (687,174 contracts); expiry max pain 7,450; implied move ±107
+- Jan 5, 2027 (8 days): share of open interest 1% (718,637 contracts); expiry max pain 7,455; implied move ±114
+- Jan 6, 2027 (9 days): share of open interest 2% (780,143 contracts); expiry max pain 7,455; implied move ±121
+- Jan 7, 2027 (10 days): share of open interest 2% (788,086 contracts); expiry max pain 7,460; implied move ±127
+- Jan 8, 2027 (11 days): share of open interest 3% (1,481,177 contracts); expiry max pain 7,455; implied move ±132
+- Jan 11, 2027 (14 days): share of open interest 2% (898,489 contracts); expiry max pain 7,455; implied move ±147
+- Jan 12, 2027 (15 days): share of open interest 2% (922,057 contracts); expiry max pain 7,455; implied move ±152
+- Jan 13, 2027 (16 days): share of open interest 2% (976,621 contracts); expiry max pain 7,465; implied move ±156
+- Jan 14, 2027 (17 days): share of open interest 2% (990,490 contracts); expiry max pain 7,455; implied move ±160
+- Jan 15, 2027 (18 days): share of open interest 6% (3,085,204 contracts); expiry max pain 7,455; implied move ±164
+- Jan 19, 2027 (22 days): share of open interest 2% (1,080,346 contracts); expiry max pain 7,460; implied move ±180
+- Jan 20, 2027 (23 days): share of open interest 2% (1,134,705 contracts); expiry max pain 7,455; implied move ±183
+- Jan 21, 2027 (24 days): share of open interest 2% (1,134,961 contracts); expiry max pain 7,455; implied move ±187
+- Jan 22, 2027 (25 days): share of open interest 4% (2,012,362 contracts); expiry max pain 7,455; implied move ±190
+- Jan 25, 2027 (28 days): share of open interest 2% (1,197,364 contracts); expiry max pain 7,460; implied move ±200
+- Jan 26, 2027 (29 days): share of open interest 2% (1,175,570 contracts); expiry max pain 7,460; implied move ±203
+- Jan 27, 2027 (30 days): share of open interest 2% (1,188,401 contracts); expiry max pain 7,475; implied move ±207
+- Jan 28, 2027 (31 days): share of open interest 2% (1,187,508 contracts); expiry max pain 7,460; implied move ±212
+- Jan 29, 2027 (32 days): share of open interest 4% (2,171,328 contracts); expiry max pain 7,455; implied move ±217
+- Feb 1, 2027 (35 days): share of open interest 3% (1,262,046 contracts); expiry max pain 7,455; implied move ±231
+- Feb 2, 2027 (36 days): share of open interest 3% (1,324,404 contracts); expiry max pain 7,450; implied move ±236
+- Feb 3, 2027 (37 days): share of open interest 3% (1,312,274 contracts); expiry max pain 7,455; implied move ±240
+- Feb 4, 2027 (38 days): share of open interest 3% (1,326,519 contracts); expiry max pain 7,460; implied move ±245
+- Feb 5, 2027 (39 days): share of open interest 5% (2,391,468 contracts); expiry max pain 7,465; implied move ±249
+- Feb 8, 2027 (42 days): share of open interest 3% (1,406,648 contracts); expiry max pain 7,455; implied move ±263
+- Feb 9, 2027 (43 days): share of open interest 3% (1,438,992 contracts); expiry max pain 7,465; implied move ±267
+- Feb 10, 2027 (44 days): share of open interest 3% (1,427,469 contracts); expiry max pain 7,460; implied move ±271
+- Feb 11, 2027 (45 days): share of open interest 3% (1,405,629 contracts); expiry max pain 7,450; implied move ±276
+- Feb 12, 2027 (46 days): share of open interest 5% (2,566,335 contracts); expiry max pain 7,450; implied move ±280
+- Feb 19, 2027 (53 days): share of open interest 9% (4,560,797 contracts), largest; expiry max pain 7,450; implied move ±309
+- Feb 26, 2027 (60 days): share of open interest 6% (2,847,423 contracts); expiry max pain 7,450; implied move ±337
+- Dec 28, 2026: 179,972 contracts end, under 1% of those read. 48,082,230 are left.
+- Dec 29, 2026: 328,791 contracts end, 1% of those read. 47,753,439 are left.
+- Dec 30, 2026: 416,913 contracts end, 1% of those read. 47,336,526 are left.
+- Dec 31, 2026: 455,899 contracts end, 1% of those read. 46,880,627 are left.
+- Jan 4, 2027: 687,174 contracts end, 1% of those read. 46,193,453 are left.
+- Jan 5, 2027: 718,637 contracts end, 1% of those read. 45,474,816 are left.
+- Jan 6, 2027: 780,143 contracts end, 2% of those read. 44,694,673 are left.
+- Jan 7, 2027: 788,086 contracts end, 2% of those read. 43,906,587 are left.
+- Jan 8, 2027: 1,481,177 contracts end, 3% of those read. 42,425,410 are left.
+- Jan 11, 2027: 898,489 contracts end, 2% of those read. 41,526,921 are left.
+- Jan 12, 2027: 922,057 contracts end, 2% of those read. 40,604,864 are left.
+- Jan 13, 2027: 976,621 contracts end, 2% of those read. 39,628,243 are left.
+- Jan 14, 2027: 990,490 contracts end, 2% of those read. 38,637,753 are left.
+- Jan 15, 2027: 3,085,204 contracts end, 6% of those read. 35,552,549 are left.
+- Jan 19, 2027: 1,080,346 contracts end, 2% of those read. 34,472,203 are left.
+- Jan 20, 2027: 1,134,705 contracts end, 2% of those read. 33,337,498 are left.
+- Jan 21, 2027: 1,134,961 contracts end, 2% of those read. 32,202,537 are left.
+- Jan 22, 2027: 2,012,362 contracts end, 4% of those read. 30,190,175 are left.
+- Jan 25, 2027: 1,197,364 contracts end, 2% of those read. 28,992,811 are left.
+- Jan 26, 2027: 1,175,570 contracts end, 2% of those read. 27,817,241 are left.
+- Jan 27, 2027: 1,188,401 contracts end, 2% of those read. 26,628,840 are left.
+- Jan 28, 2027: 1,187,508 contracts end, 2% of those read. 25,441,332 are left.
+- Jan 29, 2027: 2,171,328 contracts end, 4% of those read. 23,270,004 are left.
+- Feb 1, 2027: 1,262,046 contracts end, 3% of those read. 22,007,958 are left.
+- Feb 2, 2027: 1,324,404 contracts end, 3% of those read. 20,683,554 are left.
+- Feb 3, 2027: 1,312,274 contracts end, 3% of those read. 19,371,280 are left.
+- Feb 4, 2027: 1,326,519 contracts end, 3% of those read. 18,044,761 are left.
+- Feb 5, 2027: 2,391,468 contracts end, 5% of those read. 15,653,293 are left.
+- Feb 8, 2027: 1,406,648 contracts end, 3% of those read. 14,246,645 are left.
+- Feb 9, 2027: 1,438,992 contracts end, 3% of those read. 12,807,653 are left.
+- Feb 10, 2027: 1,427,469 contracts end, 3% of those read. 11,380,184 are left.
+- Feb 11, 2027: 1,405,629 contracts end, 3% of those read. 9,974,555 are left.
+- Feb 12, 2027: 2,566,335 contracts end, 5% of those read. 7,408,220 are left.
+- Feb 19, 2027: 4,560,797 contracts end, 9% of those read. 2,847,423 are left.
+- Feb 26, 2027: 2,847,423 contracts end, 6% of those read. None read are left.
+- When an expiry ends, its contracts leave the open interest, and every level counted from them is worked out again without them. The count is of open contracts, not of dollars or of hedging.
+- Share: of the 48,262,202 open contracts in the 35 expiries read (next 60 days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.
+
+## Windows ahead
+Read: Dec 28–Jan 3 · 7,352–7,497 (±73) by Dec 31; Jan 4–10 · 7,293–7,557 (±132) · Jobs report Jan 8; Jan 11–17 · 7,260–7,589 (±164) · CPI Jan 13 +1 more; Jan 18–31 · 7,208–7,641 (±217) · FOMC Jan 27 +1 more; Feb 1–26 · 7,088–7,762 (±337) · CPI Feb 11 +3 more
+Read at: 9:32 AM ET (the option chain the ranges come from)
+Figures:
+- Dec 28, 2026 to Jan 3, 2027: 7,352 to 7,497 (±73) by Dec 31, 2026 [no event listed]
+- Jan 4, 2027 to Jan 10, 2027: 7,293 to 7,557 (±132) by Jan 8, 2027 [Jan Jobs Report (NFP) Jan 8, 2027]
+- Jan 11, 2027 to Jan 17, 2027: 7,260 to 7,589 (±164) by Jan 15, 2027 [CPI Release Jan 13, 2027; Jan OPEX Jan 15, 2027]
+- Jan 18, 2027 to Jan 31, 2027: 7,208 to 7,641 (±217) by Jan 29, 2027 [VIX Jan Exp Jan 20, 2027; FOMC Decision Jan 27, 2027]
+- Feb 1, 2027 to Feb 26, 2027: 7,088 to 7,762 (±337) by Feb 26, 2027 [Feb Jobs Report (NFP) Feb 5, 2027; CPI Release Feb 11, 2027; VIX Feb Exp Feb 17, 2027; Feb OPEX Feb 19, 2027]
+Details (closed on screen):
+- Now to Jan 3: Largest expiry: Dec 31, 1% of open interest read (455,899 contracts), expiry max pain 7,455; Implied range by Dec 31: 7,352 to 7,497 (±73)
+- Jan 4 to Jan 10: Events: Jan Jobs Report (NFP) Jan 8; Largest expiry: Jan 8, 3% of open interest read (1,481,177 contracts), expiry max pain 7,455; Implied range by Jan 8: 7,293 to 7,557 (±132)
+- Jan 11 to Jan 17: Events: CPI Release Jan 13, Jan OPEX Jan 15; Largest expiry: Jan 15, 6% of open interest read (3,085,204 contracts), expiry max pain 7,455; Implied range by Jan 15: 7,260 to 7,589 (±164)
+- Jan 18 to Jan 31: Events: VIX Jan Exp Jan 20, FOMC Decision Jan 27; Largest expiry: Jan 29, 4% of open interest read (2,171,328 contracts), expiry max pain 7,455; Implied range by Jan 29: 7,208 to 7,641 (±217)
+- Feb 1 to Feb 26: Events: Feb Jobs Report (NFP) Feb 5, CPI Release Feb 11, VIX Feb Exp Feb 17, Feb OPEX Feb 19; Largest expiry: Feb 19, 9% of open interest read (4,560,797 contracts), expiry max pain 7,450; Implied range by Feb 26: 7,088 to 7,762 (±337)
+- Implied range: one standard deviation from option prices. Priced in, not a forecast.
+- Record, week by week: not read: no weeks recorded yet (the sample edition saves nothing)
+- Saved once a week at the first read of a regular session from 9:35 AM ET. A range is graded on its expiry's settled close. A level is reached when the save day's close, or a later session, got to it (a level gapped over between two sessions counts that day). If only the save day's high or low got to it, it is not graded: its touch may have come before the save. If neither did, it is not reached. A level is followed no further than the last expiry it was worked out from and that week's last session; for levels worked out from the save day's own options, no later session is asked. The number reached is given between two counts: the low one is what the bars prove, the high one adds the levels not graded because of a save-day touch. Levels at the price when saved, whose set or expiry is not known, or that had expired before the save, are left out and counted apart. The save waits for the option map until 10:30 AM ET. A one-standard-deviation range holds about two closes in three when option prices are fair. Weeks overlap, so rows are not independent. Counts only.

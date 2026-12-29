@@ -1,0 +1,1950 @@
+{
+ "models-390": {
+  "width": 390,
+  "order": [
+   "models-lead",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-opening",
+   "models-game-plan",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "before": {
+   "copy": {
+    "top": 556.5,
+    "left": 21,
+    "width": 109,
+    "height": 44,
+    "chips": []
+   },
+   "bar": {
+    "top": 438.5,
+    "left": 17,
+    "width": 356,
+    "height": 44,
+    "chips": [],
+    "walk": 197.63
+   },
+   "lead": {
+    "top": 753.13,
+    "left": 12,
+    "width": 366,
+    "height": 316.34,
+    "chips": [
+     26
+    ]
+   },
+   "opening": {
+    "top": 3821.47,
+    "left": 12,
+    "width": 366,
+    "height": 335.13,
+    "chips": [
+     32
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 4168.59,
+    "left": 12,
+    "width": 366,
+    "height": 507.88,
+    "chips": [
+     26,
+     26,
+     30
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1081.47,
+    "left": 12,
+    "width": 366,
+    "height": 2728,
+    "chips": [
+     26,
+     26,
+     26,
+     26,
+     30,
+     26,
+     26
+    ],
+    "strip": {
+     "height": 88.5,
+     "method": false,
+     "price": true
+    },
+    "topPart": 2681,
+    "folded": true,
+    "legend": 133,
+    "chartH": 440,
+    "sideH": 1578.13,
+    "stripH": 290.38,
+    "legendPaths": 0,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 4688.47,
+    "left": 12,
+    "width": 366,
+    "height": 1275.5,
+    "chips": []
+   },
+   "score": {
+    "top": 6054.22,
+    "left": 12,
+    "width": 366,
+    "height": 195.13,
+    "chips": []
+   },
+   "weekly": {
+    "top": 6261.34,
+    "left": 12,
+    "width": 366,
+    "height": 209.5,
+    "chips": []
+   },
+   "engine": {
+    "top": 6482.84,
+    "left": 12,
+    "width": 366,
+    "height": 59.89,
+    "chips": []
+   },
+   "record": {
+    "top": 6554.73,
+    "left": 12,
+    "width": 366,
+    "height": 58,
+    "chips": []
+   },
+   "longer": {
+    "top": 6624.73,
+    "left": 12,
+    "width": 366,
+    "height": 58,
+    "chips": []
+   },
+   "audit": {
+    "top": 6694.73,
+    "left": 12,
+    "width": 366,
+    "height": 124,
+    "chips": [
+     26
+    ]
+   },
+   "after": {
+    "top": 6826.73,
+    "left": 12,
+    "width": 366,
+    "height": 873,
+    "chips": []
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 556.5,
+    "left": 21,
+    "width": 109,
+    "height": 44,
+    "chips": []
+   },
+   "bar": {
+    "top": 438.5,
+    "left": 17,
+    "width": 356,
+    "height": 44,
+    "chips": [],
+    "walk": 197.63
+   },
+   "lead": {
+    "top": 753.13,
+    "left": 12,
+    "width": 366,
+    "height": 316.34,
+    "chips": [
+     26
+    ]
+   },
+   "opening": {
+    "top": 3821.47,
+    "left": 12,
+    "width": 366,
+    "height": 335.13,
+    "chips": [
+     32
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 4168.59,
+    "left": 12,
+    "width": 366,
+    "height": 507.88,
+    "chips": [
+     26,
+     26,
+     30
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1081.47,
+    "left": 12,
+    "width": 366,
+    "height": 2728,
+    "chips": [
+     26,
+     26,
+     26,
+     26,
+     30,
+     26,
+     26
+    ],
+    "strip": {
+     "height": 88.5,
+     "method": false,
+     "price": true
+    },
+    "topPart": 2681,
+    "folded": true,
+    "legend": 133,
+    "chartH": 440,
+    "sideH": 1578.13,
+    "stripH": 290.38,
+    "legendPaths": 0,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 4688.47,
+    "left": 12,
+    "width": 366,
+    "height": 1275.5,
+    "chips": []
+   },
+   "score": {
+    "top": 6054.22,
+    "left": 12,
+    "width": 366,
+    "height": 195.13,
+    "chips": []
+   },
+   "weekly": {
+    "top": 6261.34,
+    "left": 12,
+    "width": 366,
+    "height": 209.5,
+    "chips": []
+   },
+   "engine": {
+    "top": 6482.84,
+    "left": 12,
+    "width": 366,
+    "height": 59.89,
+    "chips": []
+   },
+   "record": {
+    "top": 6554.73,
+    "left": 12,
+    "width": 366,
+    "height": 58,
+    "chips": []
+   },
+   "longer": {
+    "top": 6624.73,
+    "left": 12,
+    "width": 366,
+    "height": 58,
+    "chips": []
+   },
+   "audit": {
+    "top": 6694.73,
+    "left": 12,
+    "width": 366,
+    "height": 124,
+    "chips": [
+     26
+    ]
+   },
+   "after": {
+    "top": 6826.73,
+    "left": 12,
+    "width": 366,
+    "height": 873,
+    "chips": []
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "shift": 0,
+  "copy": {
+   "words": 3668,
+   "notRead": "- Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab\n- Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "kept": {
+    "kept": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "view": "weekly",
+    "record": "1",
+    "audit": true
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": {
+   "planCards": 0,
+   "planReads": 0,
+   "scoreReads": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Game plan Expand",
+   "btnW": 89,
+   "btnH": 44
+  },
+  "resetOrder": [
+   "models-lead",
+   "models-opening",
+   "models-game-plan",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-models",
+    "words": 7,
+    "text": "demo: not saved Reset One card Done"
+   },
+   {
+    "id": "widget-controls-models-lead",
+    "words": 4,
+    "text": "Nearest level from Models"
+   },
+   {
+    "id": "widget-controls-models-opening",
+    "words": 4,
+    "text": "Opening re-read from Models"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 4,
+    "text": "Game plan from Models"
+   },
+   {
+    "id": "widget-controls-models-view",
+    "words": 4,
+    "text": "Batcave model from Models"
+   },
+   {
+    "id": "widget-controls-models-today-trend",
+    "words": 5,
+    "text": "0DTE intraday trend from Models"
+   },
+   {
+    "id": "widget-controls-models-today-levels",
+    "words": 6,
+    "text": "0DTE levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-today-range",
+    "words": 5,
+    "text": "0DTE priced range from Models"
+   },
+   {
+    "id": "widget-controls-models-today-expiries",
+    "words": 5,
+    "text": "0DTE expiry levels from Models"
+   },
+   {
+    "id": "widget-controls-models-today-events",
+    "words": 4,
+    "text": "0DTE events from Models"
+   },
+   {
+    "id": "widget-controls-models-today-strip",
+    "words": 6,
+    "text": "0DTE VIX and VIX1D from Models"
+   },
+   {
+    "id": "widget-controls-models-week-trend",
+    "words": 5,
+    "text": "Trend by timeframe from Models"
+   },
+   {
+    "id": "widget-controls-models-week-levels",
+    "words": 6,
+    "text": "Week levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-range",
+    "words": 4,
+    "text": "Week range from Models"
+   },
+   {
+    "id": "widget-controls-models-week-expiries",
+    "words": 5,
+    "text": "This week's expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-week-dayodds",
+    "words": 7,
+    "text": "Low and high day odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-vix",
+    "words": 4,
+    "text": "VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-month-trend",
+    "words": 4,
+    "text": "Month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-month-levels",
+    "words": 6,
+    "text": "Month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-month-range",
+    "words": 4,
+    "text": "Month range from Models"
+   },
+   {
+    "id": "widget-controls-models-month-expiries",
+    "words": 4,
+    "text": "Month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-month-events",
+    "words": 4,
+    "text": "Month events from Models"
+   },
+   {
+    "id": "widget-controls-models-month-strip",
+    "words": 5,
+    "text": "Month VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-trend",
+    "words": 4,
+    "text": "3-month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-levels",
+    "words": 6,
+    "text": "3-month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-range",
+    "words": 4,
+    "text": "3-month range from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-expiries",
+    "words": 4,
+    "text": "3-month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-events",
+    "words": 4,
+    "text": "3-month events from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-strip",
+    "words": 5,
+    "text": "Years context strip from Models"
+   },
+   {
+    "id": "widget-controls-models-week-days",
+    "words": 5,
+    "text": "Day by day from Models"
+   },
+   {
+    "id": "widget-controls-models-today-periods",
+    "words": 7,
+    "text": "0DTE path to the close from Models"
+   },
+   {
+    "id": "widget-controls-models-month-periods",
+    "words": 6,
+    "text": "Month week by week from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-periods",
+    "words": 6,
+    "text": "3-month month by month from Models"
+   },
+   {
+    "id": "widget-controls-models-scorecard",
+    "words": 5,
+    "text": "Plans vs outcome from Models"
+   },
+   {
+    "id": "widget-controls-models-weekly-record",
+    "words": 4,
+    "text": "Weekly record from Models"
+   },
+   {
+    "id": "widget-controls-models-engine",
+    "words": 4,
+    "text": "Physics engine from Models"
+   },
+   {
+    "id": "widget-controls-models-record",
+    "words": 4,
+    "text": "Model record from Models"
+   },
+   {
+    "id": "widget-controls-models-longer",
+    "words": 4,
+    "text": "Longer range from Models"
+   },
+   {
+    "id": "widget-controls-models-chain-audit",
+    "words": 5,
+    "text": "Full chain audit from Models"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 5,
+    "text": "Game plan from Models , collapsed"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 189,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-models",
+    "words": 6,
+    "text": "demo: not saved One card Customize"
+   },
+   {
+    "id": "widget-collapsed-models-game-plan",
+    "words": 3,
+    "text": "Game plan Expand"
+   }
+  ],
+  "ok": true
+ },
+ "models-1024": {
+  "width": 1024,
+  "order": [
+   "models-lead",
+   "models-opening",
+   "models-game-plan",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "before": {
+   "copy": {
+    "top": 418.88,
+    "left": 883.75,
+    "width": 110.25,
+    "height": 24,
+    "chips": []
+   },
+   "bar": {
+    "top": 454.75,
+    "left": 30,
+    "width": 964,
+    "height": 79.5,
+    "chips": [],
+    "walk": 48.55
+   },
+   "lead": {
+    "top": 594.05,
+    "left": 30,
+    "width": 964,
+    "height": 308.61,
+    "chips": [
+     34.05
+    ]
+   },
+   "opening": {
+    "top": 913.91,
+    "left": 30,
+    "width": 964,
+    "height": 226.83,
+    "chips": [
+     31.67
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 1151.98,
+    "left": 30,
+    "width": 964,
+    "height": 396.52,
+    "chips": [
+     26.05,
+     26.05,
+     29.8
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1559.75,
+    "left": 30,
+    "width": 964,
+    "height": 1596.97,
+    "chips": [
+     26.05,
+     26.05,
+     26.05,
+     26.05,
+     29.8,
+     26.05,
+     26.05
+    ],
+    "strip": {
+     "height": 41.25,
+     "method": false,
+     "price": true
+    },
+    "topPart": 1403.67,
+    "folded": true,
+    "legend": 220.09,
+    "chartH": 820,
+    "sideH": 1306.09,
+    "stripH": 283.33,
+    "legendPaths": 3,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 3167.97,
+    "left": 30,
+    "width": 964,
+    "height": 461.63,
+    "chips": []
+   },
+   "score": {
+    "top": 3640.84,
+    "left": 30,
+    "width": 964,
+    "height": 159.42,
+    "chips": []
+   },
+   "weekly": {
+    "top": 3811.52,
+    "left": 30,
+    "width": 964,
+    "height": 172.59,
+    "chips": []
+   },
+   "engine": {
+    "top": 3995.36,
+    "left": 30,
+    "width": 964,
+    "height": 64.84,
+    "chips": []
+   },
+   "record": {
+    "top": 4071.45,
+    "left": 30,
+    "width": 964,
+    "height": 38.75,
+    "chips": []
+   },
+   "longer": {
+    "top": 4121.45,
+    "left": 30,
+    "width": 964,
+    "height": 38.75,
+    "chips": []
+   },
+   "audit": {
+    "top": 4171.45,
+    "left": 30,
+    "width": 964,
+    "height": 78.84,
+    "chips": [
+     26.05
+    ]
+   },
+   "after": {
+    "top": 4272.8,
+    "left": 30,
+    "width": 964,
+    "height": 669.23,
+    "chips": []
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 418.88,
+    "left": 883.75,
+    "width": 110.25,
+    "height": 24,
+    "chips": []
+   },
+   "bar": {
+    "top": 454.75,
+    "left": 30,
+    "width": 964,
+    "height": 79.5,
+    "chips": [],
+    "walk": 48.55
+   },
+   "lead": {
+    "top": 594.05,
+    "left": 30,
+    "width": 964,
+    "height": 308.61,
+    "chips": [
+     34.05
+    ]
+   },
+   "opening": {
+    "top": 913.91,
+    "left": 30,
+    "width": 964,
+    "height": 226.83,
+    "chips": [
+     31.67
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 1151.98,
+    "left": 30,
+    "width": 964,
+    "height": 396.52,
+    "chips": [
+     26.05,
+     26.05,
+     29.8
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1559.75,
+    "left": 30,
+    "width": 964,
+    "height": 1596.97,
+    "chips": [
+     26.05,
+     26.05,
+     26.05,
+     26.05,
+     29.8,
+     26.05,
+     26.05
+    ],
+    "strip": {
+     "height": 41.25,
+     "method": false,
+     "price": true
+    },
+    "topPart": 1403.67,
+    "folded": true,
+    "legend": 220.09,
+    "chartH": 820,
+    "sideH": 1306.09,
+    "stripH": 283.33,
+    "legendPaths": 3,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 3167.97,
+    "left": 30,
+    "width": 964,
+    "height": 461.63,
+    "chips": []
+   },
+   "score": {
+    "top": 3640.84,
+    "left": 30,
+    "width": 964,
+    "height": 159.42,
+    "chips": []
+   },
+   "weekly": {
+    "top": 3811.52,
+    "left": 30,
+    "width": 964,
+    "height": 172.59,
+    "chips": []
+   },
+   "engine": {
+    "top": 3995.36,
+    "left": 30,
+    "width": 964,
+    "height": 64.84,
+    "chips": []
+   },
+   "record": {
+    "top": 4071.45,
+    "left": 30,
+    "width": 964,
+    "height": 38.75,
+    "chips": []
+   },
+   "longer": {
+    "top": 4121.45,
+    "left": 30,
+    "width": 964,
+    "height": 38.75,
+    "chips": []
+   },
+   "audit": {
+    "top": 4171.45,
+    "left": 30,
+    "width": 964,
+    "height": 78.84,
+    "chips": [
+     26.05
+    ]
+   },
+   "after": {
+    "top": 4272.8,
+    "left": 30,
+    "width": 964,
+    "height": 669.23,
+    "chips": []
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "shift": 0,
+  "orderAcrossClasses": {
+   "390": "models-opening,models-lead,models-game-plan,models-view,models-today-trend,models-today-levels,models-today-range,models-today-expiries,models-today-events,models-today-strip,models-week-trend,models-week-levels,models-week-range,models-week-expiries,models-week-dayodds,models-week-vix,models-month-trend,models-month-levels,models-month-range,models-month-expiries,models-month-events,models-month-strip,models-quarter-trend,models-quarter-levels,models-quarter-range,models-quarter-expiries,models-quarter-events,models-quarter-strip,models-week-days,models-today-periods,models-month-periods,models-quarter-periods,models-scorecard,models-weekly-record,models-engine,models-record,models-longer,models-chain-audit",
+   "1920": "models-opening,models-lead,models-game-plan,models-view,models-today-trend,models-today-levels,models-today-range,models-today-expiries,models-today-events,models-today-strip,models-week-trend,models-week-levels,models-week-range,models-week-expiries,models-week-dayodds,models-week-vix,models-month-trend,models-month-levels,models-month-range,models-month-expiries,models-month-events,models-month-strip,models-quarter-trend,models-quarter-levels,models-quarter-range,models-quarter-expiries,models-quarter-events,models-quarter-strip,models-week-days,models-today-periods,models-month-periods,models-quarter-periods,models-scorecard,models-weekly-record,models-engine,models-record,models-longer,models-chain-audit"
+  },
+  "copy": {
+   "words": 3668,
+   "notRead": "- Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab\n- Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "kept": {
+    "kept": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "view": "weekly",
+    "record": "1",
+    "audit": true
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": {
+   "planCards": 0,
+   "planReads": 0,
+   "scoreReads": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Game plan Expand",
+   "btnW": 92,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "models-lead",
+   "models-opening",
+   "models-game-plan",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-models",
+    "words": 7,
+    "text": "demo: not saved Reset One card Done"
+   },
+   {
+    "id": "widget-controls-models-lead",
+    "words": 4,
+    "text": "Nearest level from Models"
+   },
+   {
+    "id": "widget-controls-models-opening",
+    "words": 4,
+    "text": "Opening re-read from Models"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 4,
+    "text": "Game plan from Models"
+   },
+   {
+    "id": "widget-controls-models-view",
+    "words": 4,
+    "text": "Batcave model from Models"
+   },
+   {
+    "id": "widget-controls-models-today-trend",
+    "words": 5,
+    "text": "0DTE intraday trend from Models"
+   },
+   {
+    "id": "widget-controls-models-today-levels",
+    "words": 6,
+    "text": "0DTE levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-today-range",
+    "words": 5,
+    "text": "0DTE priced range from Models"
+   },
+   {
+    "id": "widget-controls-models-today-expiries",
+    "words": 5,
+    "text": "0DTE expiry levels from Models"
+   },
+   {
+    "id": "widget-controls-models-today-events",
+    "words": 4,
+    "text": "0DTE events from Models"
+   },
+   {
+    "id": "widget-controls-models-today-strip",
+    "words": 6,
+    "text": "0DTE VIX and VIX1D from Models"
+   },
+   {
+    "id": "widget-controls-models-week-trend",
+    "words": 5,
+    "text": "Trend by timeframe from Models"
+   },
+   {
+    "id": "widget-controls-models-week-levels",
+    "words": 6,
+    "text": "Week levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-range",
+    "words": 4,
+    "text": "Week range from Models"
+   },
+   {
+    "id": "widget-controls-models-week-expiries",
+    "words": 5,
+    "text": "This week's expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-week-dayodds",
+    "words": 7,
+    "text": "Low and high day odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-vix",
+    "words": 4,
+    "text": "VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-month-trend",
+    "words": 4,
+    "text": "Month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-month-levels",
+    "words": 6,
+    "text": "Month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-month-range",
+    "words": 4,
+    "text": "Month range from Models"
+   },
+   {
+    "id": "widget-controls-models-month-expiries",
+    "words": 4,
+    "text": "Month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-month-events",
+    "words": 4,
+    "text": "Month events from Models"
+   },
+   {
+    "id": "widget-controls-models-month-strip",
+    "words": 5,
+    "text": "Month VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-trend",
+    "words": 4,
+    "text": "3-month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-levels",
+    "words": 6,
+    "text": "3-month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-range",
+    "words": 4,
+    "text": "3-month range from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-expiries",
+    "words": 4,
+    "text": "3-month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-events",
+    "words": 4,
+    "text": "3-month events from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-strip",
+    "words": 5,
+    "text": "Years context strip from Models"
+   },
+   {
+    "id": "widget-controls-models-week-days",
+    "words": 5,
+    "text": "Day by day from Models"
+   },
+   {
+    "id": "widget-controls-models-today-periods",
+    "words": 7,
+    "text": "0DTE path to the close from Models"
+   },
+   {
+    "id": "widget-controls-models-month-periods",
+    "words": 6,
+    "text": "Month week by week from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-periods",
+    "words": 6,
+    "text": "3-month month by month from Models"
+   },
+   {
+    "id": "widget-controls-models-scorecard",
+    "words": 5,
+    "text": "Plans vs outcome from Models"
+   },
+   {
+    "id": "widget-controls-models-weekly-record",
+    "words": 4,
+    "text": "Weekly record from Models"
+   },
+   {
+    "id": "widget-controls-models-engine",
+    "words": 4,
+    "text": "Physics engine from Models"
+   },
+   {
+    "id": "widget-controls-models-record",
+    "words": 4,
+    "text": "Model record from Models"
+   },
+   {
+    "id": "widget-controls-models-longer",
+    "words": 4,
+    "text": "Longer range from Models"
+   },
+   {
+    "id": "widget-controls-models-chain-audit",
+    "words": 5,
+    "text": "Full chain audit from Models"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 5,
+    "text": "Game plan from Models , collapsed"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 189,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-models",
+    "words": 6,
+    "text": "demo: not saved One card Customize"
+   },
+   {
+    "id": "widget-collapsed-models-game-plan",
+    "words": 3,
+    "text": "Game plan Expand"
+   }
+  ],
+  "ok": true
+ },
+ "models-1920": {
+  "width": 1920,
+  "order": [
+   "models-lead",
+   "models-opening",
+   "models-game-plan",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "before": {
+   "copy": {
+    "top": 446.81,
+    "left": 1761.75,
+    "width": 115.75,
+    "height": 24,
+    "chips": []
+   },
+   "bar": {
+    "top": 492.94,
+    "left": 42.5,
+    "width": 1835,
+    "height": 50.75,
+    "chips": [],
+    "walk": 60.55
+   },
+   "lead": {
+    "top": 625.48,
+    "left": 42.5,
+    "width": 1835,
+    "height": 309.11,
+    "chips": [
+     34.55
+    ]
+   },
+   "opening": {
+    "top": 955.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 243.36,
+    "chips": [
+     32.92
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 1220.45,
+    "left": 42.5,
+    "width": 1835,
+    "height": 273.08,
+    "chips": [
+     26.55,
+     26.55,
+     30.8
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1514.78,
+    "left": 42.5,
+    "width": 1835,
+    "height": 1663.17,
+    "chips": [
+     26.55,
+     26.55,
+     26.55,
+     26.55,
+     30.8,
+     26.55,
+     26.55
+    ],
+    "strip": {
+     "height": 43.75,
+     "method": false,
+     "price": true
+    },
+    "topPart": 1446.08,
+    "folded": true,
+    "legend": 118.75,
+    "chartH": 880,
+    "sideH": 1420.58,
+    "stripH": 299.98,
+    "legendPaths": 3,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 3199.2,
+    "left": 42.5,
+    "width": 1835,
+    "height": 367.88,
+    "chips": []
+   },
+   "score": {
+    "top": 3588.33,
+    "left": 42.5,
+    "width": 1835,
+    "height": 168.42,
+    "chips": []
+   },
+   "weekly": {
+    "top": 3778,
+    "left": 42.5,
+    "width": 1835,
+    "height": 186.59,
+    "chips": []
+   },
+   "engine": {
+    "top": 3985.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 68.5,
+    "chips": []
+   },
+   "record": {
+    "top": 4075.59,
+    "left": 42.5,
+    "width": 904.75,
+    "height": 41.5,
+    "chips": []
+   },
+   "longer": {
+    "top": 4075.59,
+    "left": 972.75,
+    "width": 904.75,
+    "height": 41.5,
+    "chips": []
+   },
+   "audit": {
+    "top": 4138.34,
+    "left": 42.5,
+    "width": 1835,
+    "height": 104,
+    "chips": [
+     26.55
+    ]
+   },
+   "after": {
+    "top": 4267.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 674.17,
+    "chips": []
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 446.81,
+    "left": 1761.75,
+    "width": 115.75,
+    "height": 24,
+    "chips": []
+   },
+   "bar": {
+    "top": 492.94,
+    "left": 42.5,
+    "width": 1835,
+    "height": 50.75,
+    "chips": [],
+    "walk": 60.55
+   },
+   "lead": {
+    "top": 625.48,
+    "left": 42.5,
+    "width": 1835,
+    "height": 309.11,
+    "chips": [
+     34.55
+    ]
+   },
+   "opening": {
+    "top": 955.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 243.36,
+    "chips": [
+     32.92
+    ],
+    "levelsRead": true
+   },
+   "plan": {
+    "top": 1220.45,
+    "left": 42.5,
+    "width": 1835,
+    "height": 273.08,
+    "chips": [
+     26.55,
+     26.55,
+     30.8
+    ],
+    "holdPlace": false,
+    "setWord": false
+   },
+   "view": {
+    "top": 1514.78,
+    "left": 42.5,
+    "width": 1835,
+    "height": 1663.17,
+    "chips": [
+     26.55,
+     26.55,
+     26.55,
+     26.55,
+     30.8,
+     26.55,
+     26.55
+    ],
+    "strip": {
+     "height": 43.75,
+     "method": false,
+     "price": true
+    },
+    "topPart": 1446.08,
+    "folded": true,
+    "legend": 118.75,
+    "chartH": 880,
+    "sideH": 1420.58,
+    "stripH": 299.98,
+    "legendPaths": 3,
+    "notesFolded": true,
+    "notes": [
+     "batcave-chart-band-note",
+     "batcave-chart-candle-note",
+     "batcave-chart-envelope-note",
+     "batcave-chart-route-note"
+    ]
+   },
+   "periods": {
+    "top": 3199.2,
+    "left": 42.5,
+    "width": 1835,
+    "height": 367.88,
+    "chips": []
+   },
+   "score": {
+    "top": 3588.33,
+    "left": 42.5,
+    "width": 1835,
+    "height": 168.42,
+    "chips": []
+   },
+   "weekly": {
+    "top": 3778,
+    "left": 42.5,
+    "width": 1835,
+    "height": 186.59,
+    "chips": []
+   },
+   "engine": {
+    "top": 3985.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 68.5,
+    "chips": []
+   },
+   "record": {
+    "top": 4075.59,
+    "left": 42.5,
+    "width": 904.75,
+    "height": 41.5,
+    "chips": []
+   },
+   "longer": {
+    "top": 4075.59,
+    "left": 972.75,
+    "width": 904.75,
+    "height": 41.5,
+    "chips": []
+   },
+   "audit": {
+    "top": 4138.34,
+    "left": 42.5,
+    "width": 1835,
+    "height": 104,
+    "chips": [
+     26.55
+    ]
+   },
+   "after": {
+    "top": 4267.84,
+    "left": 42.5,
+    "width": 1835,
+    "height": 674.17,
+    "chips": []
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "shift": 0,
+  "copy": {
+   "words": 3668,
+   "notRead": "- Game plan (Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line): collapsed to its header in Customize on this tab\n- Full chain audit (exposure by strike, skew, term structure and volatility premium): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "kept": {
+    "kept": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "view": "weekly",
+    "record": "1",
+    "audit": true
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": {
+   "planCards": 0,
+   "planReads": 0,
+   "scoreReads": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Game plan Expand",
+   "btnW": 98,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "models-lead",
+   "models-opening",
+   "models-game-plan",
+   "models-view",
+   "models-today-trend",
+   "models-today-levels",
+   "models-today-range",
+   "models-today-expiries",
+   "models-today-events",
+   "models-today-strip",
+   "models-week-trend",
+   "models-week-levels",
+   "models-week-range",
+   "models-week-expiries",
+   "models-week-dayodds",
+   "models-week-vix",
+   "models-month-trend",
+   "models-month-levels",
+   "models-month-range",
+   "models-month-expiries",
+   "models-month-events",
+   "models-month-strip",
+   "models-quarter-trend",
+   "models-quarter-levels",
+   "models-quarter-range",
+   "models-quarter-expiries",
+   "models-quarter-events",
+   "models-quarter-strip",
+   "models-week-days",
+   "models-today-periods",
+   "models-month-periods",
+   "models-quarter-periods",
+   "models-scorecard",
+   "models-weekly-record",
+   "models-engine",
+   "models-record",
+   "models-longer",
+   "models-chain-audit"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-models",
+    "words": 7,
+    "text": "demo: not saved Reset One card Done"
+   },
+   {
+    "id": "widget-controls-models-lead",
+    "words": 4,
+    "text": "Nearest level from Models"
+   },
+   {
+    "id": "widget-controls-models-opening",
+    "words": 4,
+    "text": "Opening re-read from Models"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 4,
+    "text": "Game plan from Models"
+   },
+   {
+    "id": "widget-controls-models-view",
+    "words": 4,
+    "text": "Batcave model from Models"
+   },
+   {
+    "id": "widget-controls-models-today-trend",
+    "words": 5,
+    "text": "0DTE intraday trend from Models"
+   },
+   {
+    "id": "widget-controls-models-today-levels",
+    "words": 6,
+    "text": "0DTE levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-today-range",
+    "words": 5,
+    "text": "0DTE priced range from Models"
+   },
+   {
+    "id": "widget-controls-models-today-expiries",
+    "words": 5,
+    "text": "0DTE expiry levels from Models"
+   },
+   {
+    "id": "widget-controls-models-today-events",
+    "words": 4,
+    "text": "0DTE events from Models"
+   },
+   {
+    "id": "widget-controls-models-today-strip",
+    "words": 6,
+    "text": "0DTE VIX and VIX1D from Models"
+   },
+   {
+    "id": "widget-controls-models-week-trend",
+    "words": 5,
+    "text": "Trend by timeframe from Models"
+   },
+   {
+    "id": "widget-controls-models-week-levels",
+    "words": 6,
+    "text": "Week levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-range",
+    "words": 4,
+    "text": "Week range from Models"
+   },
+   {
+    "id": "widget-controls-models-week-expiries",
+    "words": 5,
+    "text": "This week's expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-week-dayodds",
+    "words": 7,
+    "text": "Low and high day odds from Models"
+   },
+   {
+    "id": "widget-controls-models-week-vix",
+    "words": 4,
+    "text": "VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-month-trend",
+    "words": 4,
+    "text": "Month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-month-levels",
+    "words": 6,
+    "text": "Month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-month-range",
+    "words": 4,
+    "text": "Month range from Models"
+   },
+   {
+    "id": "widget-controls-models-month-expiries",
+    "words": 4,
+    "text": "Month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-month-events",
+    "words": 4,
+    "text": "Month events from Models"
+   },
+   {
+    "id": "widget-controls-models-month-strip",
+    "words": 5,
+    "text": "Month VIX strip from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-trend",
+    "words": 4,
+    "text": "3-month trend from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-levels",
+    "words": 6,
+    "text": "3-month levels and odds from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-range",
+    "words": 4,
+    "text": "3-month range from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-expiries",
+    "words": 4,
+    "text": "3-month expiries from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-events",
+    "words": 4,
+    "text": "3-month events from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-strip",
+    "words": 5,
+    "text": "Years context strip from Models"
+   },
+   {
+    "id": "widget-controls-models-week-days",
+    "words": 5,
+    "text": "Day by day from Models"
+   },
+   {
+    "id": "widget-controls-models-today-periods",
+    "words": 7,
+    "text": "0DTE path to the close from Models"
+   },
+   {
+    "id": "widget-controls-models-month-periods",
+    "words": 6,
+    "text": "Month week by week from Models"
+   },
+   {
+    "id": "widget-controls-models-quarter-periods",
+    "words": 6,
+    "text": "3-month month by month from Models"
+   },
+   {
+    "id": "widget-controls-models-scorecard",
+    "words": 5,
+    "text": "Plans vs outcome from Models"
+   },
+   {
+    "id": "widget-controls-models-weekly-record",
+    "words": 4,
+    "text": "Weekly record from Models"
+   },
+   {
+    "id": "widget-controls-models-engine",
+    "words": 4,
+    "text": "Physics engine from Models"
+   },
+   {
+    "id": "widget-controls-models-record",
+    "words": 4,
+    "text": "Model record from Models"
+   },
+   {
+    "id": "widget-controls-models-longer",
+    "words": 4,
+    "text": "Longer range from Models"
+   },
+   {
+    "id": "widget-controls-models-chain-audit",
+    "words": 5,
+    "text": "Full chain audit from Models"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-models-game-plan",
+    "words": 5,
+    "text": "Game plan from Models , collapsed"
+   },
+   {
+    "id": "widgets-addbox-models",
+    "words": 189,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-models",
+    "words": 6,
+    "text": "demo: not saved One card Customize"
+   },
+   {
+    "id": "widget-collapsed-models-game-plan",
+    "words": 3,
+    "text": "Game plan Expand"
+   }
+  ],
+  "ok": true
+ },
+ "board-390": {
+  "key": "models-game-plan",
+  "resText": "Game plan is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmy7dkq5f",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "scope": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 16,
+  "ok": true
+ },
+ "board-1024": {
+  "key": "models-view",
+  "resText": "Batcave model is on Confluence for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-confluence",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "scope": "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below). It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ },
+ "board-1920": {
+  "key": "models-scorecard",
+  "resText": "Plans vs outcome is on Flow for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-flow",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "scope": "The Models tab covers the S&P 500 only (SPX, the Today view). It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 11,
+  "resultWords": 16,
+  "ok": true
+ },
+ "board-1024-own": {
+  "key": "models-record",
+  "resText": "Model record is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmy7dkqb7",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "scope": "The Models tab covers the S&P 500 only (SPX). It does not follow the board ticker.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 16,
+  "ok": true
+ }
+}

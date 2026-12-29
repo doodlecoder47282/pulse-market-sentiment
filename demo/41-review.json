@@ -1,0 +1,207 @@
+{
+ "terms-390": {
+  "term": "The trade's termgamma flip (zero gamma)",
+  "inScreen": true,
+  "ok": true
+ },
+ "lookup-390": {
+  "left": 12,
+  "right": 378,
+  "top": 480,
+  "bottom": 643,
+  "height": 163,
+  "symTop": 1135,
+  "input": 44,
+  "chart": 44,
+  "scan": 44,
+  "text": "Look up a ticker Chart Scan Details",
+  "overflowX": 0,
+  "words": 7,
+  "small": [],
+  "onSignals": 0,
+  "opened": true,
+  "view": {
+   "top": 134,
+   "bottom": 166,
+   "head": 118,
+   "screen": 844
+  },
+  "chartInView": true,
+  "scanned": true,
+  "missingPairs": [],
+  "tall": [],
+  "after": {
+   "right": 378,
+   "overflowX": 0
+  },
+  "folded": {
+   "height": 247,
+   "reads": 0,
+   "small": 0
+  },
+  "foldCap": 300,
+  "cleared": true,
+  "ok": true
+ },
+ "lookup-768": {
+  "left": 32,
+  "right": 736,
+  "top": 446,
+  "bottom": 581,
+  "height": 135,
+  "symTop": 1019,
+  "input": 44,
+  "chart": 44,
+  "scan": 44,
+  "text": "Look up a ticker Chart Scan Details",
+  "overflowX": 0,
+  "words": 7,
+  "small": [],
+  "onSignals": 0,
+  "opened": true,
+  "view": {
+   "top": 135,
+   "bottom": 167,
+   "head": 118,
+   "screen": 1024
+  },
+  "chartInView": true,
+  "scanned": true,
+  "missingPairs": [],
+  "tall": [],
+  "after": {
+   "right": 736,
+   "overflowX": 0
+  },
+  "folded": {
+   "height": 195,
+   "reads": 0,
+   "small": 0
+  },
+  "foldCap": 240,
+  "cleared": true,
+  "ok": true
+ },
+ "lookup-1024": {
+  "left": 30,
+  "right": 994,
+  "top": 443,
+  "bottom": 555,
+  "height": 112,
+  "symTop": 586,
+  "input": 44,
+  "chart": 44,
+  "scan": 44,
+  "text": "Look up a ticker Chart Scan Details",
+  "overflowX": 0,
+  "words": 7,
+  "small": [],
+  "onSignals": 0,
+  "opened": true,
+  "view": {
+   "top": 137,
+   "bottom": 167,
+   "head": 121,
+   "screen": 900
+  },
+  "chartInView": true,
+  "scanned": true,
+  "missingPairs": [],
+  "tall": [],
+  "after": {
+   "right": 994,
+   "overflowX": 0
+  },
+  "folded": {
+   "height": 171,
+   "reads": 0,
+   "small": 0
+  },
+  "foldCap": null,
+  "cleared": true,
+  "ok": true
+ },
+ "terms-1440": {
+  "term": "The trade's termgamma flip (zero gamma)",
+  "inScreen": true,
+  "ok": true
+ },
+ "lookup-1440": {
+  "left": 38,
+  "right": 1403,
+  "top": 410,
+  "bottom": 522,
+  "height": 112,
+  "symTop": 553,
+  "input": 44,
+  "chart": 44,
+  "scan": 44,
+  "text": "Look up a ticker Chart Scan Details",
+  "overflowX": 0,
+  "words": 7,
+  "small": [],
+  "onSignals": 0,
+  "opened": true,
+  "view": {
+   "top": 118,
+   "bottom": 148,
+   "head": 102,
+   "screen": 900
+  },
+  "chartInView": true,
+  "scanned": true,
+  "missingPairs": [],
+  "tall": [],
+  "after": {
+   "right": 1403,
+   "overflowX": 0
+  },
+  "folded": {
+   "height": 171,
+   "reads": 0,
+   "small": 0
+  },
+  "foldCap": null,
+  "cleared": true,
+  "ok": true
+ },
+ "lookup-1920": {
+  "left": 43,
+  "right": 1878,
+  "top": 462,
+  "bottom": 580,
+  "height": 118,
+  "symTop": 615,
+  "input": 44,
+  "chart": 44,
+  "scan": 44,
+  "text": "Look up a ticker Chart Scan Details",
+  "overflowX": 0,
+  "words": 7,
+  "small": [],
+  "onSignals": 0,
+  "opened": true,
+  "view": {
+   "top": 124,
+   "bottom": 158,
+   "head": 107,
+   "screen": 900
+  },
+  "chartInView": true,
+  "scanned": true,
+  "missingPairs": [],
+  "tall": [],
+  "after": {
+   "right": 1878,
+   "overflowX": 0
+  },
+  "folded": {
+   "height": 179,
+   "reads": 0,
+   "small": 0
+  },
+  "foldCap": null,
+  "cleared": true,
+  "ok": true
+ }
+}

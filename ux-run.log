@@ -1,0 +1,22 @@
+=== rep/ux-run-ux-desktop.log
+UX audit: laptop, wide x signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+laptop tabs visible after gates: true
+wide tabs visible after gates: true
+ux audit done 28
+UX scorecard: {"laptop":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0.051,"clsLoad":0,"tabSwitchMs":174,"answerMs":407},"tabsWithoutAnswer":[],"tabsMeasured":13},"wide":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0,"clsLoad":0,"tabSwitchMs":151,"answerMs":221},"tabsWithoutAnswer":[],"tabsMeasured":13}}
+UX budget: all checks pass
+=== rep/ux-run-ux-phones.log
+UX audit: phone-se, phone-15 x signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+phone-se tabs visible after gates: true
+phone-15 tabs visible after gates: true
+ux audit done 28
+UX scorecard: {"phone-se":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":2,"cls":0,"clsLoad":0,"tabSwitchMs":119,"answerMs":187},"tabsWithoutAnswer":[],"tabsMeasured":13},"phone-15":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":2,"cls":0,"clsLoad":0,"tabSwitchMs":127,"answerMs":191},"tabsWithoutAnswer":[],"tabsMeasured":13}}
+UX budget: all checks pass
+=== rep/ux-run-ux-tablets.log
+UX audit: tablet-portrait, tablet-landscape, tablet-13-landscape x signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+tablet-portrait tabs visible after gates: true
+tablet-landscape tabs visible after gates: true
+tablet-13-landscape tabs visible after gates: true
+ux audit done 42
+UX scorecard: {"tablet-portrait":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":2,"cls":0,"clsLoad":0,"tabSwitchMs":135,"answerMs":253},"tabsWithoutAnswer":[],"tabsMeasured":13},"tablet-landscape":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":1,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0,"clsLoad":0,"tabSwitchMs":128,"answerMs":195},"tabsWithoutAnswer":[],"tabsMeasured":13},"tablet-13-landscape":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":1,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0,"clsLoad":0,"tabSwitchMs":126,"answerMs":219},"tabsWithoutAnswer":[],"tabsMeasured":13}}
+UX budget: all checks pass

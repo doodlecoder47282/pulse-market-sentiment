@@ -1,0 +1,166 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Signals. Copied at 9:32 AM ET on 2026-12-28. Cards: 11.
+
+## Tab headline
+Read: Market state: No clear setup. No whale flow in less than 1 min of complete scans.
+Read at: 9:31 AM ET
+Details (closed on screen):
+- Whale flow: fresh large option trades, tracked positions and recent closes.
+- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.
+- Dealer hedging in the daily model adds to moves, in either direction (a separate measure from the market state).
+- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate repeat-volume scanner for repeated heavy trading in any one contract.
+
+## Market state strip (above every tab)
+Read: No clear setup
+Read at: 9:31 AM ET
+Figures:
+- VIX: 9.5
+Details (closed on screen):
+- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).
+- VIX (the fear gauge): 9-day 10.2 · 30-day 9.5 · 3-month 11.8
+- 30-day options: 11% net leaning with moves
+- SPY down 0.6% over 5 sessions to Dec 24, 2026
+- Fixed rule with hand-set lines, not a forecast: every input was read and none of the six named rules matched.
+
+## Trade environment strip (above every tab; heuristic composite)
+Read: PARTIAL
+Read at: 9:31 AM ET
+Data state: degraded: some drivers unavailable, the index is a lower bound
+Figures:
+- Heuristic convexity index (hand-set points, not fitted to outcomes): 40/100+ [rule of thumb]
+- dealer gamma: +20/28
+- vol term structure: +12/22
+- range expansion: n/a
+- tick-volume impulse: n/a
+- cross-asset canaries: +0/12
+- whale conflux: +0/10
+- wall proximity: +8/8
+Details (closed on screen):
+- partial read: range, ofi unavailable, so the index (40) is a lower bound and no quiet state is claimed.
+- a core driver is unavailable: index is a lower bound, no quiet state claimed
+- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.
+- vol term structure: 9-day vol above 30-day — near-term event stress is priced. expect bigger swings this week.
+- range expansion: range data unavailable (not scored).
+- tick-volume impulse: signed tick volume stale (last SPY minute bar older than 5 min in the session) — not scored.
+- cross-asset canaries: cross-asset canaries quiet.
+- whale conflux: no meaningful heavy-contract clustering in the last hour.
+- wall proximity: price is sitting ON the put wall (7420) while short gamma — if it gives, the flush accelerates. watch for a break below it.
+- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)
+- context only: hand-set points, not a forecast; no entry or size comes from this index
+- some drivers are unavailable and score 0, so the index is understated
+
+## Today · SPX · 2026-12-28 chain
+Read: Below the turning point · turning point 7,467, 42 points above the price. Below 7,467, swings tend to run bigger. Clear it and the tape tends to calm down.
+Read at: 9:31 AM ET
+Data state: state chip: ok · Sample 0s; session: intraday; level check: cross-checked · 600 contracts; SNIPR: No level inside the priced move (±17); Morning levels: not kept in the demo edition; Record: off in the demo edition
+Figures:
+- Price: 7,425
+- Gap: -0.39%
+- Ceiling: 7,465 (+40)
+- Turning point: 7,467 (+42)
+- Floor: none within 2%
+- Priced move by the close (straddle): ±17 [priced]
+Details (closed on screen):
+- In plain words: Bigger swings are the setup today: at this price, the option map of the nearest expiry has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. That changes above 7,467, 42 points away. Options are priced for a move of about 17 points either way by today's close: roughly 7,408 to 7,442.
+- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the turning point) is 7,467, 42 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,465. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,408 to 7,442. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.
+- Session intraday · 2026-12-28 chain.
+- SNIPR: No level is inside the move options price for the rest of today (±17)
+- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.
+- Turning point 7,467: 42 points above the price · outside the priced move.
+- Ceiling 7,465: 40 points above the price · outside the priced move · 2% of the option map nearby.
+- Floor below: none within 2% on this expiry.
+- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.
+- Checked: a second, separate calculation from the same 600 priced contracts gives the same ceiling, floor, close magnet and turning point.
+- This morning's levels: not kept in the demo edition.
+- Record of these levels: off in the demo edition: it keeps no map ledger.
+- Above the price: Ceiling 7,465, 40 points up. On the way to it: 7,426 (today's low), 7,427 (today's high). None beyond it among the 8 nearest levels the map keeps on this side; further ones are not listed here.
+- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,408, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,420 (thin spot), 7,404 (one typical move down).
+- Levels are listed by distance from the price. The order is not a forecast.
+- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.
+- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.
+- What to watch, step 1: If SPX gets above 7,467, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).
+- What to watch, step 2: While it stays below 7,467, it is on the bigger-swing side.
+- What to watch, step 3: The largest level overhead on the option map is 7,465, where the model has hedging leaning against rallies.
+- What to watch, step 4: The ceiling (7,465) is below the turning point (7,467): a rally meets the ceiling first, and the map only switches sides above 7,467.
+- What to watch, step 5: No level stands out underneath within 2%; the low end of the priced move is 7,408.
+
+## Into the close
+Read: Into-close read at 3:00 PM ET
+Read at: 9:31 AM ET
+Data state: before the card's hour
+Details (closed on screen):
+- Into the close: the close magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.
+
+## VIX and its one-day band
+Read: VIX 9.50 · 1-day band 9.00–10.00
+Read at: 9:31 AM ET (when the snapshot was fetched; no quote time)
+Figures:
+- VIX: 9.50
+- One-day band (VVIX scaled to one trading day): 9.00 to 10.00 (±0.50) [rough one standard deviation]
+Details (closed on screen):
+- VIX 9.50. VVIX 84.2 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 0.50 points: roughly 9.00 to 10.00. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more.
+
+## Time-decay hedging by hour
+Read: Time-decay hedging leans down $818M to the close, most 1:00 PM to 2:00 PM ET
+Read at: 9:31 AM ET
+Details (closed on screen):
+- 9:31 AM to 10:00 AM: down $51M
+- 10:00 AM to 11:00 AM: down $124M
+- 11:00 AM to 12:00 PM: down $146M
+- 12:00 PM to 1:00 PM: down $166M
+- 1:00 PM to 2:00 PM: down $172M
+- 2:00 PM to 3:00 PM: down $139M
+- 3:00 PM to 4:00 PM: down $20M
+- As the session passes, an option's delta moves even if the price does not. A dealer who keeps a hedge moves it by the same amount. This is that modelled amount for each hour, in dollars of the index: up means the hedging adds to a rise, down means it adds to a fall.
+- A model, not measured flow and not a forecast. It holds the price and the volatility where they are now, and it assumes dealers are long the calls and short the puts, as the 0DTE map does. The price moving changes these figures by more than the clock does.
+- Counted on 178 contract lines within 3% of the price, the Dec 28, 2026 expiry only, with the 0DTE map's own weights and volatility.
+
+## Today's calendar
+Read: Today: 2 releases, first 10:00 AM · no tracked earnings
+Read at: 9:31 AM ET
+Details (closed on screen):
+- Scheduled today (ET): 10:00 AM ISM Manufacturing PMI; 10:00 AM Construction Spending (MoM).
+- None of the 18 large companies the desk tracks (the Mag 7 and 11 others) report today. Other companies are not listed here.
+
+## Scoreboard (every graded record the desk keeps)
+Read: No record is kept in this edition.
+Read at: 9:31 AM ET
+Figures:
+- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)
+- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)
+- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)
+- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)
+- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)
+- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)
+- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)
+Details (closed on screen):
+- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.
+
+## Rotation chip (sector and style rotation, 4-week window)
+Read: Rotation: none clear
+Read at: 9:31 AM ET
+Figures:
+- Risk-on / Risk-off: no clear rotation
+- Growth / Value: no clear rotation
+- Cyclicals / Defensives: no clear rotation
+- Small / Large: no clear rotation
+Details (closed on screen):
+- Regime tab headline: No clear rotation
+- A rotation is named only when a pair passes the test corrected for every reading looked at. +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: neither pair passes the corrected test.
+- No clear rotation: its pair does not pass the corrected test.
+
+## Alert: Near-term fear is above 30-day fear
+Read: Near-term fear is above 30-day fear
+Read at: time not stated
+Data state: hand-set line, no record
+Details (closed on screen):
+- The 9-day fear gauge (VIX9D) is 1.068 times the 30-day gauge (VIX): options covering the next 9 days are priced for bigger day-to-day swings than options covering the next 30 days.
+
+## Not read on this screen
+- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen
+- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen
+- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen

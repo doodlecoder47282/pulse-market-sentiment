@@ -1,0 +1,400 @@
+[crypto] desk risk unknown -> on: BTC +0.86% vs its Kraken 24 h VWAP (Kraken mid)
+[discordScheduler] firing daily SPX card (Batcave format) at 2026-12-28 09:31 ET (target 09:30)
+[playbook] locked SPY for 2026-12-28 @ 740.53
+[playbookScheduler] catch-up lock fired (server booted post-9:00 ET)
+[backtest] boot rebuild (empty)…
+[backtest] boot backfill: {
+  status: 'ok',
+  datesProcessed: 677,
+  observations: 29788,
+  aggregates: 44
+}
+[killbox-seed] $SPX +1500 rows @ 2026-12-28T14:31:12.414Z
+[crypto:derivs] no perpetual-futures read from Bybit or OKX
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] computeJumpRegime: score=0/4 regime=false gap=null% range=null% gexFlip=null vix1d=0.00%
+[auditEnrich] computeJumpRegime: score=0/4 regime=false gap=null% range=null% gexFlip=null vix1d=0.00%
+[schwab] fetchVixSpot: 9.5
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[sdZones] detectSDZones: 0 live zones (1 candles)
+[sdZones] detectSDZones: 0 live zones (1 candles)
+[discord:model] Discord webhook disabled: set PULSE_DISCORD_MODEL_WEBHOOK to enable this card.
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+2:31:50 PM [express] GET /api/health 200 in 2ms
+2:31:51 PM [express] GET /api/snapshot 200 in 2ms
+2:31:51 PM [express] GET /api/trade-environment 200 in 113ms
+2:31:52 PM [express] GET /api/regime 200 in 1480ms
+2:31:52 PM [express] GET /api/gamma-levels 200 in 0ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+2:31:52 PM [express] GET /api/models 200 in 20ms
+2:31:52 PM [express] GET /api/models/opening-read 200 in 44ms
+2:31:52 PM [express] GET /api/heatseeker 200 in 2ms
+2:31:52 PM [express] GET /api/iv-rv 200 in 38ms
+2:31:54 PM [express] GET /api/chain-audit 200 in 1369ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=740.4 spx5mAgo=null spxPct=null% breakdown=false dir=null
+2:31:56 PM [express] GET /api/edgelab/briefing 200 in 2614ms
+2:31:57 PM [express] GET /api/heatmap/thermal 200 in 560ms
+2:31:57 PM [express] GET /api/odte/map 200 in 93ms
+2:31:57 PM [express] GET /api/flow/preview 200 in 59ms
+2:31:57 PM [express] GET /api/demo/clock 200 in 0ms
+2:31:58 PM [express] GET /api/health 200 in 0ms
+2:31:58 PM [express] GET /api/regime/headline 200 in 281ms
+2:31:58 PM [express] GET /api/health 200 in 0ms
+2:31:58 PM [express] GET /api/quotes 200 in 1ms
+2:31:58 PM [express] GET /api/schwab/status 200 in 1ms
+2:31:58 PM [express] GET /api/level-alerts 200 in 2ms
+2:31:58 PM [express] GET /api/alerts 200 in 2ms
+2:31:58 PM [express] GET /api/macro 200 in 35ms
+2:31:58 PM [express] GET /api/odte/into-close 200 in 1ms
+2:31:58 PM [express] GET /api/odte/level-record 200 in 1ms
+2:31:58 PM [express] GET /api/trade-environment 200 in 0ms
+2:31:58 PM [express] GET /api/scoreboard 200 in 1ms
+2:31:58 PM [express] GET /api/regime 200 in 1ms
+2:31:58 PM [express] GET /api/snapshot 200 in 1ms
+2:31:58 PM [express] GET /api/watchlist 200 in 1ms
+2:31:58 PM [express] GET /api/econ-week 200 in 0ms
+2:31:59 PM [express] GET /api/odte/map 200 in 119ms
+2:31:59 PM [express] GET /api/headline 200 in 3ms
+2:31:59 PM [express] GET /api/health 200 in 0ms
+2:31:59 PM [express] GET /api/schwab/status 304 in 1ms
+2:31:59 PM [express] GET /api/quotes 304 in 0ms
+2:31:59 PM [express] GET /api/regime/headline 200 in 193ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+2:32:04 PM [express] GET /api/quotes 200 in 1ms
+2:32:07 PM [express] GET /api/outlook/stretch 200 in 16ms
+2:32:07 PM [express] GET /api/health 200 in 0ms
+2:32:07 PM [express] GET /api/layout/outlook 200 in 2ms
+2:32:07 PM [express] GET /api/chain-audit 200 in 1ms
+[schwab] no quote entry for /ES; answer keys: $SPX,SPY,QQQ,$VIX; invalidSymbols: none
+2:32:07 PM [express] GET /api/vol-calendar 200 in 0ms
+2:32:07 PM [express] GET /api/desk/board 200 in 88ms
+2:32:07 PM [express] GET /api/market/price-history/%24SPX 200 in 19ms
+2:32:07 PM [express] GET /api/desk/level-record 200 in 1ms
+2:32:07 PM [express] GET /api/outlook/window-record 200 in 0ms
+2:32:07 PM [express] GET /api/jpm-collar 200 in 2ms
+2:32:08 PM [express] GET /api/macro 304 in 1ms
+2:32:09 PM [express] GET /api/quotes 200 in 1ms
+2:32:11 PM [express] GET /api/health 200 in 0ms
+2:32:12 PM [express] GET /api/regime/headline 200 in 346ms
+2:32:12 PM [express] GET /api/trade-environment 200 in 1ms
+2:32:12 PM [express] GET /api/health 200 in 0ms
+2:32:12 PM [express] GET /api/quotes 200 in 0ms
+2:32:12 PM [express] GET /api/schwab/status 200 in 1ms
+2:32:12 PM [express] GET /api/level-alerts 200 in 2ms
+2:32:12 PM [express] GET /api/alerts 200 in 1ms
+2:32:12 PM [express] GET /api/macro 200 in 1ms
+2:32:12 PM [express] GET /api/odte/into-close 200 in 1ms
+2:32:12 PM [express] GET /api/odte/level-record 200 in 0ms
+2:32:12 PM [express] GET /api/econ-week 200 in 0ms
+2:32:12 PM [express] GET /api/scoreboard 200 in 1ms
+2:32:12 PM [express] GET /api/regime 200 in 1ms
+2:32:12 PM [express] GET /api/watchlist 200 in 1ms
+2:32:12 PM [express] GET /api/headline 200 in 0ms
+2:32:12 PM [express] GET /api/odte/map 200 in 199ms
+2:32:13 PM [express] GET /api/snapshot 200 in 888ms
+2:32:13 PM [express] GET /api/regime/headline 200 in 1101ms
+2:32:13 PM [express] GET /api/health 200 in 0ms
+2:32:13 PM [express] GET /api/level-alerts 200 in 1ms
+2:32:13 PM [express] GET /api/schwab/status 304 in 1ms
+2:32:13 PM [express] GET /api/quotes 200 in 1ms
+2:32:13 PM [express] GET /api/alerts 200 in 1ms
+2:32:13 PM [express] GET /api/macro 304 in 0ms
+2:32:13 PM [express] GET /api/odte/into-close 304 in 0ms
+2:32:13 PM [express] GET /api/odte/level-record 304 in 1ms
+2:32:13 PM [express] GET /api/econ-week 304 in 0ms
+2:32:13 PM [express] GET /api/scoreboard 304 in 0ms
+2:32:13 PM [express] GET /api/trade-environment 304 in 1ms
+2:32:18 PM [express] GET /api/quotes 200 in 1ms
+2:32:22 PM [express] GET /api/outlook/stretch 200 in 8ms
+2:32:22 PM [express] GET /api/health 200 in 0ms
+2:32:22 PM [express] GET /api/layout/outlook 200 in 0ms
+2:32:22 PM [express] GET /api/chain-audit 200 in 1ms
+2:32:22 PM [express] GET /api/desk/board 200 in 0ms
+2:32:22 PM [express] GET /api/vol-calendar 200 in 1ms
+2:32:22 PM [express] GET /api/market/price-history/%24SPX 200 in 8ms
+2:32:22 PM [express] GET /api/desk/level-record 200 in 0ms
+2:32:22 PM [express] GET /api/jpm-collar 200 in 0ms
+2:32:22 PM [express] GET /api/outlook/window-record 200 in 1ms
+2:32:23 PM [express] GET /api/quotes 200 in 1ms
+2:32:23 PM [express] GET /api/macro 200 in 6ms
+2:32:25 PM [express] GET /api/health 200 in 0ms
+2:32:26 PM [express] GET /api/regime/headline 200 in 220ms
+2:32:26 PM [express] GET /api/health 200 in 0ms
+2:32:26 PM [express] GET /api/quotes 200 in 0ms
+2:32:26 PM [express] GET /api/schwab/status 200 in 1ms
+2:32:26 PM [express] GET /api/level-alerts 200 in 2ms
+2:32:26 PM [express] GET /api/alerts 200 in 1ms
+2:32:26 PM [express] GET /api/macro 200 in 1ms
+2:32:26 PM [express] GET /api/trade-environment 200 in 1ms
+2:32:26 PM [express] GET /api/odte/into-close 200 in 0ms
+2:32:26 PM [express] GET /api/odte/map 200 in 54ms
+2:32:26 PM [express] GET /api/odte/level-record 200 in 1ms
+2:32:26 PM [express] GET /api/econ-week 200 in 1ms
+2:32:26 PM [express] GET /api/scoreboard 200 in 0ms
+2:32:26 PM [express] GET /api/regime 200 in 0ms
+2:32:26 PM [express] GET /api/snapshot 200 in 0ms
+2:32:26 PM [express] GET /api/headline 200 in 3ms
+2:32:26 PM [express] GET /api/schwab/status 304 in 1ms
+2:32:26 PM [express] GET /api/watchlist 200 in 0ms
+2:32:26 PM [express] GET /api/regime/headline 200 in 208ms
+2:32:26 PM [express] GET /api/health 200 in 0ms
+2:32:26 PM [express] GET /api/quotes 304 in 1ms
+2:32:31 PM [express] GET /api/quotes 200 in 1ms
+2:32:35 PM [express] GET /api/outlook/stretch 200 in 9ms
+2:32:35 PM [express] GET /api/health 200 in 0ms
+2:32:35 PM [express] GET /api/layout/outlook 200 in 1ms
+2:32:35 PM [express] GET /api/vol-calendar 200 in 1ms
+2:32:36 PM [express] GET /api/chain-audit 200 in 1453ms
+2:32:36 PM [express] GET /api/desk/board 200 in 1382ms
+2:32:36 PM [express] GET /api/market/price-history/%24SPX 200 in 8ms
+2:32:36 PM [express] GET /api/desk/level-record 200 in 0ms
+2:32:36 PM [express] GET /api/macro 304 in 1ms
+2:32:36 PM [express] GET /api/quotes 200 in 1ms
+2:32:36 PM [express] GET /api/outlook/window-record 200 in 1ms
+2:32:36 PM [express] GET /api/jpm-collar 200 in 0ms
+2:32:40 PM [express] GET /api/health 200 in 1ms
+2:32:40 PM [express] GET /api/regime/headline 200 in 221ms
+2:32:40 PM [express] GET /api/health 200 in 1ms
+2:32:40 PM [express] GET /api/quotes 200 in 1ms
+2:32:40 PM [express] GET /api/schwab/status 200 in 1ms
+2:32:40 PM [express] GET /api/level-alerts 200 in 1ms
+2:32:40 PM [express] GET /api/alerts 200 in 1ms
+2:32:40 PM [express] GET /api/macro 200 in 5ms
+2:32:40 PM [express] GET /api/odte/into-close 200 in 1ms
+2:32:40 PM [express] GET /api/odte/level-record 200 in 0ms
+2:32:40 PM [express] GET /api/econ-week 200 in 0ms
+2:32:40 PM [express] GET /api/trade-environment 200 in 1ms
+2:32:40 PM [express] GET /api/regime 200 in 0ms
+2:32:40 PM [express] GET /api/scoreboard 200 in 0ms
+2:32:40 PM [express] GET /api/snapshot 200 in 1ms
+2:32:40 PM [express] GET /api/watchlist 200 in 0ms
+2:32:40 PM [express] GET /api/headline 200 in 0ms
+2:32:41 PM [express] GET /api/odte/map 200 in 123ms
+2:32:41 PM [express] GET /api/schwab/status 304 in 2ms
+2:32:41 PM [express] GET /api/health 200 in 0ms
+2:32:41 PM [express] GET /api/quotes 304 in 1ms
+2:32:41 PM [express] GET /api/alerts 200 in 1ms
+2:32:41 PM [express] GET /api/regime/headline 200 in 226ms
+2:32:41 PM [express] GET /api/level-alerts 200 in 1ms
+2:32:46 PM [express] GET /api/quotes 200 in 0ms
+2:32:49 PM [express] GET /api/outlook/stretch 200 in 9ms
+2:32:49 PM [express] GET /api/health 200 in 1ms
+2:32:49 PM [express] GET /api/layout/outlook 200 in 0ms
+2:32:49 PM [express] GET /api/chain-audit 200 in 1ms
+2:32:49 PM [express] GET /api/desk/board 200 in 0ms
+2:32:49 PM [express] GET /api/vol-calendar 200 in 1ms
+2:32:49 PM [express] GET /api/market/price-history/%24SPX 200 in 5ms
+2:32:49 PM [express] GET /api/desk/level-record 200 in 0ms
+2:32:49 PM [express] GET /api/outlook/window-record 200 in 0ms
+2:32:49 PM [express] GET /api/jpm-collar 200 in 1ms
+2:32:50 PM [express] GET /api/macro 304 in 1ms
+2:32:51 PM [express] GET /api/quotes 200 in 2ms
+2:32:52 PM [express] GET /api/health 200 in 0ms
+2:32:52 PM [express] GET /api/regime/headline 200 in 218ms
+2:32:52 PM [express] GET /api/health 200 in 0ms
+2:32:52 PM [express] GET /api/quotes 200 in 0ms
+2:32:52 PM [express] GET /api/schwab/status 200 in 0ms
+2:32:52 PM [express] GET /api/level-alerts 200 in 2ms
+2:32:52 PM [express] GET /api/alerts 200 in 1ms
+2:32:52 PM [express] GET /api/macro 200 in 1ms
+2:32:52 PM [express] GET /api/odte/into-close 200 in 1ms
+2:32:52 PM [express] GET /api/odte/map 200 in 59ms
+2:32:52 PM [express] GET /api/scoreboard 200 in 0ms
+2:32:52 PM [express] GET /api/regime 200 in 1ms
+2:32:52 PM [express] GET /api/snapshot 200 in 1ms
+2:32:52 PM [express] GET /api/odte/level-record 200 in 0ms
+2:32:52 PM [express] GET /api/econ-week 200 in 0ms
+[signedTickVolume] computeOfiTrend: bars=1 cum=-403727 slope15m=-403727 slope5m=-403727 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+2:32:52 PM [express] GET /api/trade-environment 200 in 245ms
+2:32:52 PM [express] GET /api/watchlist 200 in 0ms
+2:32:52 PM [express] GET /api/headline 200 in 2ms
+2:32:52 PM [express] GET /api/health 200 in 0ms
+2:32:52 PM [express] GET /api/schwab/status 304 in 1ms
+2:32:53 PM [express] GET /api/regime/headline 200 in 258ms
+2:32:53 PM [express] GET /api/quotes 304 in 0ms
+2:32:53 PM [express] GET /api/alerts 200 in 1ms
+2:32:53 PM [express] GET /api/macro 304 in 0ms
+2:32:53 PM [express] GET /api/level-alerts 200 in 1ms
+2:32:58 PM [express] GET /api/quotes 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+[sdZones] detectSDZones: 0 live zones (3 candles)
+[wickTiming] computeWickTiming: bars=3 last3=BEARISH strongCount15m=1 strongDir=BALANCED
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7426.5 spx5mAgo=null spxPct=null% breakdown=false dir=null
+2:33:01 PM [express] GET /api/outlook/stretch 200 in 11ms
+2:33:01 PM [express] GET /api/jpm-collar 200 in 0ms
+2:33:01 PM [express] GET /api/health 200 in 0ms
+2:33:01 PM [express] GET /api/layout/outlook 200 in 1ms
+2:33:01 PM [express] GET /api/chain-audit 200 in 2ms
+2:33:01 PM [express] GET /api/vol-calendar 200 in 1ms
+2:33:01 PM [express] GET /api/desk/board 200 in 87ms
+2:33:01 PM [express] GET /api/desk/level-record 200 in 1ms
+2:33:01 PM [express] GET /api/market/price-history/%24SPX 200 in 8ms
+2:33:01 PM [express] GET /api/outlook/window-record 200 in 0ms
+2:33:03 PM [express] GET /api/macro 200 in 7ms
+2:33:03 PM [express] GET /api/quotes 200 in 1ms
+2:33:04 PM [express] GET /api/health 200 in 0ms
+2:33:04 PM [express] GET /api/regime/headline 200 in 266ms
+2:33:04 PM [express] GET /api/health 200 in 0ms
+2:33:04 PM [express] GET /api/quotes 200 in 2ms
+2:33:04 PM [express] GET /api/schwab/status 200 in 0ms
+2:33:04 PM [express] GET /api/level-alerts 200 in 2ms
+2:33:04 PM [express] GET /api/alerts 200 in 1ms
+2:33:04 PM [express] GET /api/macro 200 in 1ms
+2:33:04 PM [express] GET /api/odte/into-close 200 in 1ms
+2:33:04 PM [express] GET /api/odte/level-record 200 in 0ms
+2:33:04 PM [express] GET /api/trade-environment 200 in 0ms
+2:33:04 PM [express] GET /api/scoreboard 200 in 0ms
+2:33:04 PM [express] GET /api/regime 200 in 1ms
+2:33:04 PM [express] GET /api/snapshot 200 in 1ms
+2:33:04 PM [express] GET /api/watchlist 200 in 0ms
+2:33:04 PM [express] GET /api/econ-week 200 in 1ms
+2:33:04 PM [express] GET /api/odte/map 200 in 117ms
+2:33:04 PM [express] GET /api/headline 200 in 0ms
+2:33:04 PM [express] GET /api/health 200 in 0ms
+2:33:04 PM [express] GET /api/schwab/status 304 in 0ms
+2:33:04 PM [express] GET /api/quotes 304 in 1ms
+2:33:04 PM [express] GET /api/regime/headline 200 in 229ms
+2:33:04 PM [express] GET /api/level-alerts 200 in 1ms
+2:33:04 PM [express] GET /api/odte/into-close 304 in 0ms
+2:33:04 PM [express] GET /api/trade-environment 304 in 0ms
+2:33:04 PM [express] GET /api/macro 304 in 1ms
+2:33:04 PM [express] GET /api/alerts 200 in 1ms
+2:33:04 PM [express] GET /api/odte/level-record 304 in 0ms
+2:33:09 PM [express] GET /api/quotes 200 in 1ms
+2:33:13 PM [express] GET /api/outlook/stretch 200 in 11ms
+2:33:13 PM [express] GET /api/health 200 in 0ms
+2:33:13 PM [express] GET /api/layout/outlook 200 in 0ms
+2:33:13 PM [express] GET /api/desk/board 200 in 0ms
+2:33:13 PM [express] GET /api/vol-calendar 200 in 1ms
+2:33:14 PM [express] GET /api/chain-audit 200 in 1274ms
+2:33:14 PM [express] GET /api/market/price-history/%24SPX 200 in 6ms
+2:33:14 PM [express] GET /api/desk/level-record 200 in 1ms
+2:33:14 PM [express] GET /api/outlook/window-record 200 in 0ms
+2:33:14 PM [express] GET /api/quotes 200 in 1ms
+2:33:14 PM [express] GET /api/jpm-collar 200 in 0ms
+2:33:14 PM [express] GET /api/macro 304 in 0ms
+2:33:17 PM [express] GET /api/health 200 in 1ms
+2:33:17 PM [express] GET /api/regime/headline 200 in 211ms
+2:33:17 PM [express] GET /api/health 200 in 0ms
+2:33:17 PM [express] GET /api/quotes 200 in 0ms
+2:33:17 PM [express] GET /api/schwab/status 200 in 1ms
+2:33:17 PM [express] GET /api/level-alerts 200 in 1ms
+2:33:17 PM [express] GET /api/alerts 200 in 1ms
+2:33:17 PM [express] GET /api/macro 200 in 1ms
+2:33:17 PM [express] GET /api/odte/into-close 200 in 1ms
+2:33:17 PM [express] GET /api/trade-environment 200 in 1ms
+2:33:18 PM [express] GET /api/odte/map 200 in 48ms
+2:33:18 PM [express] GET /api/scoreboard 200 in 0ms
+2:33:18 PM [express] GET /api/regime 200 in 0ms
+2:33:18 PM [express] GET /api/odte/level-record 200 in 1ms
+2:33:18 PM [express] GET /api/econ-week 200 in 0ms
+2:33:18 PM [express] GET /api/snapshot 200 in 618ms
+2:33:18 PM [express] GET /api/headline 200 in 2ms
+2:33:18 PM [express] GET /api/schwab/status 304 in 1ms
+2:33:18 PM [express] GET /api/health 200 in 0ms
+2:33:18 PM [express] GET /api/watchlist 200 in 0ms
+2:33:18 PM [express] GET /api/regime/headline 200 in 206ms
+2:33:18 PM [express] GET /api/alerts 200 in 1ms
+2:33:18 PM [express] GET /api/level-alerts 200 in 1ms
+2:33:18 PM [express] GET /api/quotes 200 in 1ms
+2:33:23 PM [express] GET /api/quotes 200 in 1ms
+2:33:27 PM [express] GET /api/headline 200 in 106ms
+2:33:27 PM [express] GET /api/watchlist/quotes 200 in 2ms
+2:33:27 PM [express] GET /api/flow/history 200 in 2ms
+2:33:27 PM [express] GET /api/weekly-record/mornings 200 in 1ms
+2:33:27 PM [express] GET /api/ticker-lean 200 in 1ms
+2:33:27 PM [express] GET /api/level-horizons 200 in 377ms
+2:33:28 PM [express] GET /api/alpha-news 200 in 27ms
+2:33:28 PM [express] GET /api/insiders 200 in 2ms
+2:33:28 PM [express] GET /api/ticker-calendar 200 in 1ms
+2:33:28 PM [express] GET /api/ticker-projection 200 in 181ms
+2:33:28 PM [express] GET /api/ohlc 200 in 184ms
+2:33:28 PM [express] GET /api/active-flow 200 in 9ms
+2:33:28 PM [express] GET /api/offexchange/levels 200 in 1ms
+2:33:28 PM [express] GET /api/flow/big-orders 200 in 5ms
+2:33:28 PM [express] GET /api/gamma-levels 200 in 1ms
+2:33:28 PM [express] GET /api/flow/unusual 200 in 149ms
+2:33:28 PM [express] GET /api/heatmap/thermal 200 in 343ms
+2:33:28 PM [express] GET /api/ticker-play-record 200 in 1ms
+2:33:28 PM [express] GET /api/volume-areas 200 in 32ms
+2:33:28 PM [express] GET /api/net-premium 200 in 2ms
+2:33:28 PM [express] GET /api/ticker-context 200 in 0ms
+2:33:28 PM [express] GET /api/ticker-range 200 in 0ms
+2:33:28 PM [express] GET /api/net-premium/contracts 200 in 1ms
+2:33:28 PM [express] GET /api/layout/chart 200 in 0ms
+2:33:28 PM [express] GET /api/macro 200 in 5ms
+2:33:28 PM [express] GET /api/health 200 in 0ms
+2:33:29 PM [express] GET /api/ticker-outlook 200 in 528ms
+2:33:29 PM [express] GET /api/net-premium/contract 200 in 10ms
+2:33:29 PM [express] GET /api/quotes 200 in 1ms
+2:33:29 PM [express] GET /api/signals/tracked 200 in 1ms
+2:33:31 PM [express] GET /api/health 200 in 0ms
+2:33:31 PM [express] GET /api/regime/headline 200 in 278ms
+2:33:31 PM [express] GET /api/health 200 in 0ms
+2:33:31 PM [express] GET /api/quotes 200 in 0ms
+2:33:31 PM [express] GET /api/schwab/status 200 in 1ms
+2:33:31 PM [express] GET /api/level-alerts 200 in 1ms
+2:33:31 PM [express] GET /api/alerts 200 in 1ms
+2:33:31 PM [express] GET /api/macro 200 in 1ms
+2:33:31 PM [express] GET /api/odte/into-close 200 in 1ms
+2:33:31 PM [express] GET /api/odte/level-record 200 in 0ms
+2:33:31 PM [express] GET /api/trade-environment 200 in 1ms
+2:33:31 PM [express] GET /api/regime 200 in 1ms
+2:33:31 PM [express] GET /api/scoreboard 200 in 0ms
+2:33:31 PM [express] GET /api/snapshot 200 in 0ms
+2:33:31 PM [express] GET /api/watchlist 200 in 0ms
+2:33:31 PM [express] GET /api/econ-week 200 in 0ms
+2:33:31 PM [express] GET /api/odte/map 200 in 111ms
+2:33:31 PM [express] GET /api/headline 200 in 0ms
+2:33:31 PM [express] GET /api/health 200 in 0ms
+2:33:31 PM [express] GET /api/schwab/status 304 in 0ms
+2:33:31 PM [express] GET /api/level-alerts 200 in 1ms
+2:33:32 PM [express] GET /api/regime/headline 200 in 216ms
+2:33:32 PM [express] GET /api/macro 304 in 1ms
+2:33:32 PM [express] GET /api/odte/into-close 304 in 0ms
+2:33:32 PM [express] GET /api/alerts 200 in 0ms
+2:33:32 PM [express] GET /api/quotes 304 in 0ms
+2:33:37 PM [express] GET /api/quotes 200 in 1ms
+2:33:40 PM [express] GET /api/headline 200 in 0ms
+2:33:40 PM [express] GET /api/watchlist/quotes 200 in 1ms
+2:33:40 PM [express] GET /api/flow/history 200 in 2ms
+2:33:40 PM [express] GET /api/weekly-record/mornings 200 in 1ms
+2:33:40 PM [express] GET /api/ticker-lean 200 in 1ms
+2:33:40 PM [express] GET /api/ticker-calendar 200 in 1ms
+2:33:41 PM [express] GET /api/level-horizons 200 in 489ms
+2:33:41 PM [express] GET /api/insiders 200 in 1ms
+2:33:41 PM [express] GET /api/flow/unusual 200 in 0ms
+2:33:41 PM [express] GET /api/ohlc 200 in 0ms
+2:33:41 PM [express] GET /api/gamma-levels 200 in 1ms
+2:33:41 PM [express] GET /api/alpha-news 200 in 0ms
+2:33:41 PM [express] GET /api/ticker-projection 200 in 34ms
+2:33:41 PM [express] GET /api/active-flow 200 in 6ms
+2:33:41 PM [express] GET /api/offexchange/levels 200 in 2ms
+2:33:41 PM [express] GET /api/flow/big-orders 200 in 1ms
+2:33:41 PM [express] GET /api/volume-areas 200 in 0ms
+2:33:41 PM [express] GET /api/heatmap/thermal 200 in 408ms
+2:33:41 PM [express] GET /api/ticker-context 200 in 1ms
+2:33:41 PM [express] GET /api/ticker-range 200 in 0ms
+2:33:41 PM [express] GET /api/ticker-play-record 200 in 0ms
+2:33:41 PM [express] GET /api/net-premium/contracts 200 in 1ms
+2:33:41 PM [express] GET /api/net-premium 200 in 0ms
+2:33:41 PM [express] GET /api/health 200 in 1ms
+2:33:41 PM [express] GET /api/layout/chart 200 in 0ms
+2:33:41 PM [express] GET /api/ticker-outlook 200 in 4ms
+2:33:41 PM [express] GET /api/signals/tracked 200 in 1ms
+2:33:41 PM [express] GET /api/net-premium/contract 200 in 9ms
+2:33:42 PM [express] GET /api/macro 304 in 1ms
+2:33:42 PM [express] GET /api/quotes 200 in 1ms

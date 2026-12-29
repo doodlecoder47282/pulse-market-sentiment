@@ -1,0 +1,115 @@
+phone scan parts: C5
+run clock: midday (Monday, December 28, 2026 at 12:10:00 PM ET), running from there
+PASS regime card words at 390px, word budget 40 per card, every Details closed: 11 cards, 291 words on the tab (77 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 7 words
+  ok    16 words   19 tokens  headroom  24  no Details  [regime-headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  ok    32 words   40 tokens  headroom   8  Details  [regime-washout] Market state No clear setup Washout check read 12:11 PM ET Not washed out RSI 30 or lower: 0 of 11 sectors. SPY 1.9% over its 50-day average. Higher 20 sessions after earlier washouts: 1 of 1. few cases Details
+  ok    15 words   21 tokens  headroom  25  Details  [regime-read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation read 12:10 PM ET closes through Dec 24, 2026 Details
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.03σ Details · 11 names
+  ok    13 words   17 tokens  headroom  27  Details  [regime-axis-size] Small / Large No clear rotation IWM +4.0% vs SPY +4.2% over 4 weeks +0.08σ Details · 9 names
+  ok    25 words   38 tokens  headroom  15  Details  [regime-canary] Early warnings Some stress showing read 12:10 PM ET +0.89 combined stress SPY -0.06% Aussie / yen +0.54% -0.23× Copper / gold +1.14% — Oil -1% +0.79× US dollar +0.42% +2.22× Junk bonds -0.13% — Gold -0.41% — 1× = a usual
+  ok    33 words   41 tokens  headroom   7  Details  [regime-thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility read 12:11 PM ET 12 nearest expiries model 12-expiry set · 12:11 PM ET, Dec 28, 2026 calming above 7550 swing be
+  ok     4 words    4 tokens  headroom  36  Details  [regime-map-words] What each button means
+  ok    19 words   20 tokens  headroom  21  Details  [order-flow] Signed tick volume · 1m (SPY proxy) ok · Sample 1m read 12:10 PM ET NEUTRAL steady 15m 130K · 5m 100K Details
+  outside cards: 77 words: Copy for AI Image Customize The four axes +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it. More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and th
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  group   15 words  [this week's read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation read 12:10 PM ET closes through Dec 24, 2026 Details
+  group   19 words  [axis risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  group   19 words  [axis growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  group   19 words  [axis cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.
+  group   13 words  [axis size] Small / Large No clear rotation IWM +4.0% vs SPY +4.2% over 4 weeks +0.08σ Details · 9 names
+  group   25 words  [canary] Early warnings Some stress showing read 12:10 PM ET +0.89 combined stress SPY -0.06% Aussie / yen +0.54% -0.23× Copper / gold +1.14% — Oil -
+  group   33 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility read 12:11 PM ET 12 nearest expi
+  group   19 words  [order flow] Signed tick volume · 1m (SPY proxy) ok · Sample 1m read 12:10 PM ET NEUTRAL steady 15m 130K · 5m 100K Details
+  group  291 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min). Copy for AI Image Customize Market
+PASS regime every Details open at 390px: {"vw":390,"open":10,"toggles":10,"cards":[{"id":"regime-headline","right":378},{"id":"regime-washout","right":378},{"id":"regime-read","right":378},{"id":"regime-axis-risk","right":378},{"id":"regime-axis-growth","right":378},{"id":"regime-axis-cyclical","right":378},{"id":"regime-axis-size","right":378},{"id":"regime-canary","right":378},{"id":"regime-thermal","right":378},{"id":"regime-map-words","right":378},{"id":"order-flow","right":378}],"overflowX":0,"past":[],"starved":[]}
+PASS regime Copy for AI at 390px: 24073 characters, 12 cards (4 axes for 4 on screen), missing [], buy/sell/take/will [], copied by copy-command (button reads "Copied"), clipboard not readable here
+PASS regime card words at 1232px, word budget 40 per card, every Details closed: 11 cards, 292 words on the tab (77 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 7 words
+  ok    16 words   19 tokens  headroom  24  no Details  [regime-headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  ok    32 words   40 tokens  headroom   8  Details  [regime-washout] Market state No clear setup Washout check read 12:11 PM ET Not washed out RSI 30 or lower: 0 of 11 sectors. SPY 1.9% over its 50-day average. Higher 20 sessions after earlier washouts: 1 of 1. few cases Details
+  ok    15 words   21 tokens  headroom  25  Details  [regime-read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation read 12:10 PM ET closes through Dec 24, 2026 Details
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.03σ Details · 11 names
+  ok    13 words   17 tokens  headroom  27  Details  [regime-axis-size] Small / Large No clear rotation IWM +4.0% vs SPY +4.2% over 4 weeks +0.08σ Details · 9 names
+  ok    26 words   48 tokens  headroom  14  Details  [regime-canary] Early warnings Warning, stocks hold read 12:11 PM ET +0.6 combined stress SPY -0.09% Aussie / yen 0.7952 +0.51% -0.21× Copper / gold 0.0845 +1.15% -1.06× Oil 77.12 -1.05% +0.83× US dollar 26.7 +0.43% +2.27× warns Junk bo
+  ok    33 words   41 tokens  headroom   7  Details  [regime-thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility read 12:11 PM ET 12 nearest expiries model 12-expiry set · 12:11 PM ET, Dec 28, 2026 calming above 7550 swing be
+  ok     4 words    4 tokens  headroom  36  Details  [regime-map-words] What each button means
+  ok    19 words   20 tokens  headroom  21  Details  [order-flow] Signed tick volume · 1m (SPY proxy) ok · Sample 1m read 12:10 PM ET NEUTRAL steady 15m 130K · 5m 100K Details
+  outside cards: 77 words: Copy for AI Image Customize The four axes +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it. More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and th
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  group   15 words  [this week's read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation read 12:10 PM ET closes through Dec 24, 2026 Details
+  group   19 words  [axis risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  group   19 words  [axis growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  group   19 words  [axis cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.
+  group   13 words  [axis size] Small / Large No clear rotation IWM +4.0% vs SPY +4.2% over 4 weeks +0.08σ Details · 9 names
+  group   26 words  [canary] Early warnings Warning, stocks hold read 12:11 PM ET +0.6 combined stress SPY -0.09% Aussie / yen 0.7952 +0.51% -0.21× Copper / gold 0.0845 
+  group   33 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility read 12:11 PM ET 12 nearest expi
+  group   19 words  [order flow] Signed tick volume · 1m (SPY proxy) ok · Sample 1m read 12:10 PM ET NEUTRAL steady 15m 130K · 5m 100K Details
+  group  292 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min). Copy for AI Image Customize Market
+PASS regime card words at 390px-worst, word budget 40 per card, every Details closed: 11 cards, 325 words on the tab (77 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 0 words (fixture applied {"regime":true,"canary":true,"thermal":true,"ofi":true})
+  NOTE least headroom under 5 words at 390px-worst
+PASS regime Copy for AI at 390px-worst: 24995 characters, 12 cards, buy/sell/take/will []
+  ok    16 words   19 tokens  headroom  24  no Details  [regime-headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  ok    32 words   40 tokens  headroom   8  Details  [regime-washout] Market state No clear setup Washout check read 12:11 PM ET Not washed out RSI 30 or lower: 0 of 11 sectors. SPY 1.9% over its 50-day average. Higher 20 sessions after earlier washouts: 1 of 1. few cases Details
+  ok    29 words   41 tokens  headroom  11  Details  [regime-read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation on the axes read partial: 3 of 4 axes not read: 2 symbols stale: 3 symbols read 4:10 PM ET on Dec 27, 2026 closes through Dec 24, 2026 Details
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  ok    19 words   26 tokens  headroom  21  Details  [regime-axis-cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.03σ Details · 11 names
+  ok     9 words   10 tokens  headroom  31  Details  [regime-axis-size] Small / Large Not read no price history Details · 9 names
+  ok    36 words   50 tokens  headroom   4  Details  [regime-canary] Early warnings Warning, stocks hold outside regular hours read 4:00 PM ET on Dec 27, 2026 +0.6 combined stress SPY -0.09% Aussie / yen not read — Copper / gold not read — Oil -1.05% +0.83× warns US dollar +0.43% +2.27× w
+  ok    40 words   51 tokens  headroom   0  Details  [regime-thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility stale read 11:54 AM ET 12 nearest expiries model OI held from Dec 27, 2026 partial: 12 unpriced 12-expiry set · 
+  ok     4 words    4 tokens  headroom  36  Details  [regime-map-words] What each button means
+  ok    25 words   28 tokens  headroom  15  Details  [order-flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 12:10 PM ET line stops at a gap trend withheld: 3 of last 15 bars missing volume Details
+  outside cards: 77 words: Copy for AI Image Customize The four axes +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it. More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and th
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  group   29 words  [this week's read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation on the axes read partial: 3 of 4 axes not read: 2 symbols stale: 3 symbols read 
+  group   19 words  [axis risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  group   19 words  [axis growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  group   19 words  [axis cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.
+  group    9 words  [axis size] Small / Large Not read no price history Details · 9 names
+  group   36 words  [canary] Early warnings Warning, stocks hold outside regular hours read 4:00 PM ET on Dec 27, 2026 +0.6 combined stress SPY -0.09% Aussie / yen not r
+  group   40 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility stale read 11:54 AM ET 12 neares
+  group   25 words  [order flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 12:10 PM ET line stops at a gap trend withheld: 3 of last 15 bars missing volum
+  group  325 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min). Copy for AI Image Customize Market
+PASS regime card words at 390px-worst-failed, word budget 40 per card, every Details closed: 7 cards, 107 words on the tab (5 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 8 words (fixture applied {"regime":true,"canary":true,"thermal":true,"ofi":true})
+PASS regime Copy for AI at 390px-worst-failed: 10188 characters, 8 cards, buy/sell/take/will []
+  ok    16 words   19 tokens  headroom  24  no Details  [regime-headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  ok    32 words   40 tokens  headroom   8  Details  [regime-washout] Market state No clear setup Washout check read 12:11 PM ET Not washed out RSI 30 or lower: 0 of 11 sectors. SPY 1.9% over its 50-day average. Higher 20 sessions after earlier washouts: 1 of 1. few cases Details
+  ok     8 words    8 tokens  headroom  32  Details  [regime-read] regime data offline — rotation snapshot failed unavailable Details
+  ok     6 words    6 tokens  headroom  34  Details  [regime-canary] Early warnings unavailable snapshot unavailable Details
+  ok    19 words   19 tokens  headroom  21  Details  [regime-thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility heatmap unavailable unavailable Details
+  ok     4 words    4 tokens  headroom  36  Details  [regime-map-words] What each button means
+  ok    17 words   17 tokens  headroom  23  Details  [order-flow] Signed tick volume · 1m (SPY proxy) request failed request failed; nothing shown in place of flow Details
+  outside cards: 5 words: Copy for AI Image Customize
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+  group    8 words  [this week's read] regime data offline — rotation snapshot failed unavailable Details
+  group    6 words  [canary] Early warnings unavailable snapshot unavailable Details
+  group   19 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility heatmap unavailable unavailable 
+  group   17 words  [order flow] Signed tick volume · 1m (SPY proxy) request failed request failed; nothing shown in place of flow Details
+  group  107 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min). Copy for AI Image Customize Market
+INFO regime card words at 390px-base, word budget 40 per card, every Details closed: 11 cards, 292 words on the tab (77 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 7 words
+  outside cards: 77 words: Copy for AI Image Customize The four axes +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it. More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and th
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 2 min).
+  group   15 words  [this week's read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation read 12:10 PM ET closes through Dec 24, 2026 Details
+  group   19 words  [axis risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  group   19 words  [axis growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  group   19 words  [axis cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.
+  group   13 words  [axis size] Small / Large No clear rotation IWM +4.0% vs SPY +4.2% over 4 weeks +0.08σ Details · 9 names
+  group   26 words  [canary] Early warnings Warning, stocks hold read 12:12 PM ET +0.62 combined stress SPY -0.09% Aussie / yen +0.44% -0.18× Copper / gold +1.17% -1.08×
+  group   33 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility read 12:12 PM ET 12 nearest expi
+  group   19 words  [order flow] Signed tick volume · 1m (SPY proxy) ok · Sample 1m read 12:11 PM ET NEUTRAL steady 15m 139K · 5m 84K Details
+  group  292 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 2 min). Copy for AI Image Customize Market
+INFO regime card words at 390px-base-worst, word budget 40 per card, every Details closed: 11 cards, 325 words on the tab (77 outside cards), over budget 0, Details open 0, overflowX 0, under 44 px [], least headroom 0 words
+  outside cards: 77 words: Copy for AI Image Customize The four axes +σ: the pair's ratio beat its own two-year average pace. −σ: it fell short of it. More detail · what is new this week, what has lasted, and laggards that may catch up More detail · sector map and th
+  group   16 words  [tab headline] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 2 min).
+  group   29 words  [this week's read] Sector rotation 4 weeks 13 weeks 52 weeks No clear rotation on the axes read partial: 3 of 4 axes not read: 2 symbols stale: 3 symbols read 
+  group   19 words  [axis risk] Risk-on / Risk-off No clear rotation SPY +4.2% vs TLT -0.3% over 4 weeks +0.86σ HYG -0.5% vs LQD -2.1% over 4 weeks +1.16σ Details · 7 names
+  group   19 words  [axis growth] Growth / Value No clear rotation IWF +2.9% vs IWD +5.9% over 4 weeks −0.15σ QQQ +3.9% vs DIA +4.7% over 4 weeks −0.45σ Details · 10 names
+  group   19 words  [axis cyclical] Cyclicals / Defensives No clear rotation XLY+XLF+XLI +5.3% vs XLP+XLU+XLV +2.8% over 4 weeks +0.77σ CPER +0.2% vs GLD +0.8% over 4 weeks −0.
+  group    9 words  [axis size] Small / Large Not read no price history Details · 9 names
+  group   36 words  [canary] Early warnings Warning, stocks hold outside regular hours read 4:00 PM ET on Dec 27, 2026 +0.62 combined stress SPY -0.09% Aussie / yen not 
+  group   40 words  [thermal] Thermal · dealer exposure map Table 3D Tilted Price move Volatility Time Volatility pace Price + volatility stale read 11:55 AM ET 12 neares
+  group   25 words  [order flow] Signed tick volume · 1m (SPY proxy) partial · Sample 1m read 12:11 PM ET line stops at a gap trend withheld: 3 of last 15 bars missing volum
+  group  325 words  [whole tab] Market state: No clear setup · 7 whales this hour, calls leading 5-2 (complete scans for the last 2 min). Copy for AI Image Customize Market

@@ -1,0 +1,99 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Regime. Copied at 12:12 PM ET on 2026-12-28. Cards: 7.
+
+## Tab headline
+Read: Market state: No clear setup. 7 whales this hour, calls leading 5-2 (complete scans for the last 1 min).
+Read at: 12:11 PM ET
+Details (closed on screen):
+- Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.
+- The sector map shows each sector's price return against SPY, and how closely the sectors move together.
+- Canary panel compares cross-asset moves against their own 20-day volatility.
+- WEF themes map narratives to ticker baskets and compare each one's month with SPY's.
+- Macro context — sector rotation, cross-asset canaries, narrative themes.
+
+## Market state and washout check
+Read: Market state: No clear setup. Washout check: Not washed out. RSI 30 or lower: 0 of 11 sectors. SPY 1.9% over its 50-day average. Higher 20 sessions after earlier washouts: 1 of 1.
+Read at: 12:11 PM ET
+Details (closed on screen):
+- Market state: No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).
+- VIX (the fear gauge): 9-day 9.9 · 30-day 9.5 · 3-month 11.8
+- 30-day options: 6% net leaning with moves
+- SPY down 0.6% over 5 sessions to Dec 24, 2026
+- Fixed rule with hand-set lines, not a forecast: every input was read and none of the six named rules matched.
+- Rule: washed out needs 6 or more of the 11 S&P sector funds at a 14-day RSI of 30 or lower and SPY 5% or more under its 50-day average. One of the two is "partly". The lines are hand-set.
+- RSI compares recent gains with recent losses on a scale of 0 to 100: 30 or lower means the falls have dominated, 70 or higher the gains.
+- The row of marks is the 11 sectors: amber at RSI 30 or lower, blue at 70 or higher, grey between, dashed when not read.
+- Daily closes to Dec 24, 2026. Today's price is not in it.
+- SPY: 1.0% over its 20-day average; 1.9% over its 50-day average; 8.4% over its 200-day average.
+- Record: the same rule on 453 earlier sessions, Mar 18, 2025 to Dec 23, 2026. A new washout is counted only after the last one's 20 sessions are over.
+- May 1, 2026: SPY +2.3% after 5 sessions, +4.2% after 20.
+- SPY higher after 5 sessions: 1 of 1. After 20: 1 of 1. 1 case is too few to lean on.
+- For scale: SPY was higher 20 sessions later on 233 of all 434 checked sessions (these overlap).
+- A count of what happened, not odds of what comes next.
+
+## This week's read
+Read: Rotation read unavailable: the rotation snapshot failed
+Read at: time not stated
+Data state: unavailable
+Details (closed on screen):
+- Request failed (fixture)
+
+## Canary (cross-asset)
+Read: Early warnings unavailable (the request failed)
+Read at: time not stated
+Data state: unavailable
+Details (closed on screen):
+- The request failed, so none of the six markets is shown. This is not a quiet read.
+- Six markets outside stocks. Each one's move today is divided by its own usual daily move over the last 20 sessions: 1× is a usual day.
+- Plus is stress: the Australian dollar against the yen, copper against gold, oil or junk bonds against Treasuries falling; the US dollar or gold rising. Oil rising 2 usual days or more also counts as stress, as an inflation shock.
+- A market is under stress at 1.5 usual days or more. "Warns" marks one under stress while SPY is flat or up (not below 0.3 of its own usual day).
+- Read from exchange-traded funds in regular hours only. It compares other markets with stocks; it is not a forecast.
+
+## Thermal dealer exposure map
+Read: Heatmap unavailable (the request failed)
+Read at: time not stated
+Data state: unavailable
+Rules:
+- Basis: the calming above and swing below levels are from the 12 nearest expiries read (of those within 45 days), strikes within 15% of spot, weighted by open interest; the turning point is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+Details (closed on screen):
+- Heatmap unavailable: 500: {"error":"internal","message":"request failed (fixture)"}
+- Basis: the calming above and swing below levels are from the 12 nearest expiries read (of those within 45 days), strikes within 15% of spot, weighted by open interest; the turning point is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+- Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.
+- Field manual, what it is: Estimated dealer gamma at every strike and expiry: for each contract, Black-Scholes gamma from Schwab's implied vol, times open interest, times 100, times spot squared, times 1%. That is the dollar delta hedge dealers would need per 1% move. Calls count as dealer-long (green), puts as dealer-short (red): the SqueezeMetrics convention, an assumption about who holds what, not observed positioning. Open interest is the prior close's (OCC posts it once a day), so positions opened today are not in the map. Volume is never blended in.
+- Field manual, how to use it: Green near spot: dealers who are long gamma hedge against the move (selling as price rises, buying as it falls), which tends to damp moves. Red: short gamma, hedging goes with the move and tends to amplify it. Each date is shaded to its own max by default; the max is printed under the date so a dim far column is not mistaken for a heavy one. Switch to one scale to compare dates. Tap a cell for the exact dollars, open interest and today's volume.
+- Field manual, what it does and does not show: Published evidence is about volatility, not direction: large negative dealer gamma goes with intraday momentum and bigger moves (Barbon and Buraschi, Gamma Fragility; Baltussen, Da, Lammers and Martens, J. Financial Economics 2021), and hedging clusters closes near heavy strikes on expiry days (Ni, Pearson and Poteshman 2005). After controlling for VIX, GEX adds little next-day volatility information. Batcave claims no edge from this map and grades no trades off it.
+- Field manual, what breaks it: The dealer-side assumption can be wrong for a given strike (Cboe's tagged 0DTE data found market-maker flow close to balanced). Open interest lags a day. A headline moves price through any wall.
+- Record of these levels on the S&P 500: not kept, because the sample edition saves nothing.
+- Read at time not stated; chain state not stated.
+
+## What the hedging map's codes mean
+Read: The words behind the buttons of the dealer exposure map: its five measures (GEX, Vanna, Charm, Vomma, Zomma) and its views.
+Read at: time not stated
+Details (closed on screen):
+- Each cell is one strike on one expiry date. The brighter the cell, the larger the modelled hedge there.
+- Price move (GEX): dollars dealers would trade to stay hedged if the price moves 1%. Green leans against moves, red adds to them.
+- Volatility (Vanna): how the dealers' hedge changes if implied volatility, the market's expected swing, rises one point.
+- Time (Charm): how the dealers' hedge changes as one day passes, with the price unchanged.
+- Volatility pace (Vomma): how much the options' own sensitivity to volatility changes if volatility rises one point.
+- Price + volatility (Zomma): how much the Price move reading changes if volatility rises one point.
+- Calming above: at or above the price, the strike with the largest positive Price move reading. Swing below: at or below the price, the strike with the most negative one. Turning point: the price where the modelled hedging changes from leaning against moves to adding to them.
+- Table: one row for each strike, one column for each expiry date, with the dollars in every cell.
+- 3D: the same numbers as a surface: drag to turn it, pinch to zoom. It needs a device with 3D graphics.
+- Tilted: the same numbers as a tilted surface (2.5D), for devices without 3D graphics.
+- Each date (per-date) shades every date against its own largest cell, so a bright cell on one date can be smaller than a dim one on another. Whole map uses one scale for all.
+- The model assumes dealers hold every call and are short every put. Nobody publishes their real positions.
+
+## Signed tick volume (order flow)
+Read: Signed tick volume · 1m (SPY proxy): request failed; nothing shown in place of flow
+Read at: time not stated
+Data state: request failed
+Details (closed on screen):
+- Signed tick volume: tick rule on 1-minute SPY closes; each bar's whole volume gets the sign of its close-to-close change (zero change keeps the last sign). Not Lee-Ready trade classification and not order-book OFI.
+- Field manual, what it is: Each 1-minute SPY bar's whole volume signed by its close-to-close change (tick rule): green if the bar closed up, red if down, with a cumulative line. It does not see individual trades or the bid/ask, so it is not Lee-Ready and not order-book imbalance.
+- Field manual, how to use it: Read the cumulative slope against price. Rising price + rising cumulative = healthy. Rising price + falling cumulative = the move is running on fumes.
+- Field manual, what it does and does not show: A divergence between the cumulative line and price is a prompt to look closer. Because the sign comes from price itself, this read partly restates price.
+- Field manual, what breaks it: Overnight and lunch hours print thin — don't read conviction into low-volume bars.
+
+## Not read on this screen
+- Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes: closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)

@@ -1,0 +1,73 @@
+phone scan parts: C
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS heatseeker card words at 390px, word budget 40 per card, every Details closed: 9 cards, 267 words on the tab (72 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 1s $SPX · 0DTE · exp Dec 28 7424.54 9:32 AM ET Single-expiry set Calming above 7465 Turning 
+  ok    11 words   11 tokens  Details  [heat-grid] Greek heatmap Single-expiry set traded only Whole map OI · Vol Details
+  ok     9 words   10 tokens  Details  [heat-odds] Level odds S&P 500 Session set untested · n=0 days Details
+  ok    20 words   39 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:32 AM ET, Dec 28, 2026 EXHAUST 7474.2 + 0.67 % FLIP 7464.6
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:32 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7424.54
+  ok    26 words   31 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:32 AM ET flag at ≥ $15.4K notional Price 7424.54 minimi
+  ok    10 words   10 tokens  Details  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.21 % 87 SCORE GEX 99 OI 61 Charm 100 # 2 7445 above price · + 
+  ok    35 words   48 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 388m left chain 9:32 AM ET · 8s bigger-swing side Random-walk close 50%: 7
+PASS heatseeker Copy for AI at 390px: 37941 characters, 10 cards, missing [], copied by copy-command (button reads "Copied"), secure page false, clipboard not readable here
+PASS heatseeker card words at 1232px, word budget 40 per card, every Details closed: 9 cards, 266 words on the tab (72 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain ~0s $SPX · 0DTE · exp Dec 28 7423.30 9:32 AM ET Single-expiry set Calming above 7465 Turning
+  ok    10 words   11 tokens  Details  [heat-grid] Greek heatmap Single-expiry set traded only · 96 hidden Whole map Details
+  ok     9 words   10 tokens  Details  [heat-odds] Level odds S&P 500 Session set untested · n=0 days Details
+  ok    20 words   39 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:32 AM ET, Dec 28, 2026 EXHAUST 7474.3 + 0.69 % FLIP 7464.6
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:32 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7423.30
+  ok    26 words   31 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:32 AM ET flag at ≥ $15.4K notional Price 7424.54 minimi
+  ok    10 words   10 tokens  Details  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.22 % 88 SCORE GEX 100 OI 61 Charm 100 # 2 7445 above price · +
+  ok    35 words   48 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 388m left chain 9:32 AM ET · 32s bigger-swing side Random-walk close 50%: 
+PASS heatseeker worst live state at 390px (session), word budget 40: heat-header 37 words (headroom 3), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    37 words   43 tokens  [heat-header] stale stale · chain 3m $SPX · 0DTE · exp Dec 28 OI pending sign assumption-dependent 7422.27 9:33 AM ET Single-expiry set Calming above 7460 Turning point 7467 from Signals Swing below 7420 GEX -16.08B flat at price DEX 49.89B partial Vanna
+  ok    11 words   11 tokens  [heat-grid] Greek heatmap Single-expiry set traded only Whole map OI · Vol Details
+  ok    12 words   13 tokens  [heat-odds] Level odds S&P 500 Session set beats the base rate · n=60 days Details
+  ok    21 words   41 tokens  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:29 AM ET, Dec 28, 2026 EXHAUST 7474.3 + 0.70 % 2 bands, 7,474.3 to 7,499.4 ACCEL 7430.5 + 0.11 % 2 bands, 7,430.5 to 7,441.3 PRICE 7422.3 ACCEL 7419.7 -0.04 % 2 bands, 7,409.9 to 7,419.7 D
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:33 AM ET · 2 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7422.27 Details
+  ok    26 words   31 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:32 AM ET flag at ≥ $15.4K notional Price 7424.54 minimize Min size to flag 5 cons ≈ $15.4K notional ALL CALL PUT Details
+  ok    10 words   10 tokens  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.24 % 88 SCORE GEX 100 OI 61 Charm 97 # 2 7445 above price · + 0.31 % 80 SCORE GEX 98 OI 52 Charm 79 # 3 7450 above price · + 0.37 % 76 SCORE GEX 72 OI 100 Charm 48 # 4 7430 above price · + 0.1
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 389m left chain stale 9:20 AM ET · 12m side undetermined Random-walk close 50%: 7408.85 – 7436.97 · 80%: 7396.2 – 7449.62 typical move ± 20.84 · high 7439.54 · low 7406.28 left Centres options 7424 priced
+PASS heatseeker worst live state at 390px (closed), word budget 40: heat-header 40 words (headroom 0), odte-forward 38 words (headroom 2); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    40 words   46 tokens  [heat-header] closed last session · chain 11h 43m $SPX · 0DTE · exp Dec 28 OI date unknown sign assumption-dependent 7422.32 9:33 AM ET Single-expiry set Calming above 7465 Turning point ≈7467 this map Swing below 7420 GEX -16.22B flat at price DEX 49.88
+  ok    11 words   11 tokens  [heat-grid] Greek heatmap Single-expiry set traded only Whole map OI · Vol Details
+  ok    12 words   13 tokens  [heat-odds] Level odds S&P 500 Session set beats the base rate · n=60 days Details
+  ok    20 words   39 tokens  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:50 PM ET, Dec 27, 2026 EXHAUST 7474.3 + 0.70 % FLIP 7464.6 + 0.57 % ACCEL 7430.5 + 0.11 % 3 bands, 7,430.5 to 7,449.5 PRICE 7422.3 ACCEL 7419.7 -0.04 % 2 bands, 7,409.9 to 7,419.7 Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:33 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7422.32 Details
+  ok    26 words   31 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:33 AM ET flag at ≥ $14.7K notional Price 7422.34 minimize Min size to flag 5 cons ≈ $14.7K notional ALL CALL PUT Details
+  ok    10 words   10 tokens  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.24 % 87 SCORE GEX 100 OI 61 Charm 94 # 2 7445 above price · + 0.31 % 81 SCORE GEX 98 OI 52 Charm 82 # 3 7450 above price · + 0.37 % 78 SCORE GEX 75 OI 100 Charm 54 # 4 7430 above price · + 0.1
+  ok    38 words   54 tokens  [odte-forward] 0DTE Wiener map next session $SPX · exp Dec 28 · closed chain 8:33 AM ET Dec 27 · 1d side undetermined Random-walk close 50%: 7407.98 – 7436.7 · 80%: 7395.06 – 7449.62 typical move ± 21.29 · high 7439.33 · low 7405.35 left Centres options 7
+PASS heatseeker worst live state at 390px (stale1h), word budget 40: heat-header 38 words (headroom 2), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    38 words   44 tokens  [heat-header] stale stale · chain 1h 12m $SPX · 0DTE · exp Dec 28 OI pending sign assumption-dependent 7422.69 9:33 AM ET Single-expiry set Calming above 7465 Turning point 7467 from Signals Swing below 7420 GEX -16.20B flat at price DEX 49.82B partial V
+  ok    11 words   11 tokens  [heat-grid] Greek heatmap Single-expiry set traded only Whole map OI · Vol Details
+  ok    12 words   13 tokens  [heat-odds] Level odds S&P 500 Session set beats the base rate · n=60 days Details
+  ok    22 words   44 tokens  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 8:21 AM ET, Dec 28, 2026 EXHAUST 7474.3 + 0.70 % 2 bands, 7,474.3 to 7,499.4 FLIP 7464.5 + 0.56 % ACCEL 7430.5 + 0.11 % 2 bands, 7,430.5 to 7,441.3 PRICE 7422.7 ACCEL 7419.7 -0.04 % 2 bands,
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:33 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7422.69 Details
+  ok    26 words   31 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:33 AM ET flag at ≥ $14.7K notional Price 7422.34 minimize Min size to flag 5 cons ≈ $14.7K notional ALL CALL PUT Details
+  ok    10 words   10 tokens  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.23 % 88 SCORE GEX 100 OI 61 Charm 99 # 2 7445 above price · + 0.30 % 80 SCORE GEX 98 OI 52 Charm 79 # 3 7450 above price · + 0.37 % 76 SCORE GEX 72 OI 100 Charm 48 # 4 7430 above price · + 0.1
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 389m left chain stale 8:21 AM ET · 1.2h side undetermined Random-walk close 50%: 7408.64 – 7436.72 · 80%: 7396 – 7449.36 typical move ± 20.82 · high 7439.29 · low 7406.07 left Centres options 7424 priced 
+INFO heatseeker card words at 390px (base, origin/main), word budget 40 per card, every Details closed: 9 cards, 269 words on the tab (72 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain ~0s $SPX · 0DTE · exp Dec 28 7423.56 9:34 AM ET Single-expiry set Calming above 7465 Turning
+  ok    11 words   11 tokens  Details  [heat-grid] Greek heatmap Single-expiry set traded only Whole map OI · Vol Details
+  ok     9 words   10 tokens  Details  [heat-odds] Level odds S&P 500 Session set untested · n=0 days Details
+  ok    22 words   44 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:34 AM ET, Dec 28, 2026 EXHAUST 7474.3 + 0.68 % 2 bands, 7,
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:34 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7423.56
+  ok    26 words   31 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:34 AM ET flag at ≥ $14.1K notional Price 7423.33 minimi
+  ok    10 words   10 tokens  Details  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.22 % 88 SCORE GEX 100 OI 61 Charm 100 # 2 7445 above price · +
+  ok    35 words   48 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 386m left chain 9:34 AM ET · 8s bigger-swing side Random-walk close 50%: 7
+INFO heatseeker card words at 1232px (base, origin/main), word budget 40 per card, every Details closed: 9 cards, 266 words on the tab (74 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 12s $SPX · 0DTE · exp Dec 28 7423.93 9:34 AM ET Single-expiry set Calming above 7465 Turning
+  ok    10 words   11 tokens  Details  [heat-grid] Greek heatmap Single-expiry set traded only · 89 hidden Whole map Details
+  ok     9 words   10 tokens  Details  [heat-odds] Level odds S&P 500 Session set untested · n=0 days Details
+  ok    20 words   39 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 28 Single-expiry set · 9:34 AM ET, Dec 28, 2026 EXHAUST 7474.3 + 0.68 % FLIP 7464.6
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 9:34 AM ET · 1 s ago depth skew flow Call OI 81K Put OI 82K PCR (OI) 1.02 Price 7423.93
+  ok    26 words   31 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-28 tick 9:34 AM ET flag at ≥ $14.1K notional Price 7423.33 minimi
+  ok    10 words   10 tokens  Details  [heat-profile] Greek profile Saved levels: not read (none are saved). Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7440 above price · + 0.22 % 88 SCORE GEX 99 OI 61 Charm 100 # 2 7445 above price · + 
+  ok    33 words   45 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 28 · 386m left chain 9:34 AM ET · 17s bigger-swing side Random-walk close 50%: 

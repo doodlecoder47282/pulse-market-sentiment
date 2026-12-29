@@ -1,0 +1,40 @@
+[2m../dist/public/[22m[2massets/[22m[36mWeekBoardCards-ByOsVU0q.js       [39m[1m[2m 48.12 kB[22m[1m[22m[2m │ gzip:  18.00 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36museGamePlan-MWB5mxEF.js          [39m[1m[2m 60.88 kB[22m[1m[22m[2m │ gzip:  21.48 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mTickerDesk-CmXvadmU.js           [39m[1m[2m 69.23 kB[22m[1m[22m[2m │ gzip:  20.06 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mHeatseeker-DNlH0bUF.js           [39m[1m[2m 77.41 kB[22m[1m[22m[2m │ gzip:  24.28 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mChartPriceCard-B6fHVhgp.js       [39m[1m[2m 78.82 kB[22m[1m[22m[2m │ gzip:  23.81 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mModelsCards-dyqxvxa0.js          [39m[1m[2m 81.60 kB[22m[1m[22m[2m │ gzip:  21.79 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-radix-CWL3SbzX.js         [39m[1m[2m 99.98 kB[22m[1m[22m[2m │ gzip:  29.59 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mRegimePanel-BHl5mc84.js          [39m[1m[2m131.65 kB[22m[1m[22m[2m │ gzip:  32.60 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-markdown-BVpNUwmX.js      [39m[1m[2m141.60 kB[22m[1m[22m[2m │ gzip:  41.66 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mModelsPanel-C7J0p0u1.js          [39m[1m[2m164.04 kB[22m[1m[22m[2m │ gzip:  53.24 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mCryptoPanel-DUE0RE6T.js          [39m[1m[2m176.82 kB[22m[1m[22m[2m │ gzip:  52.32 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mTradeDesk-rrF6oRSc.js            [39m[1m[2m181.00 kB[22m[1m[22m[2m │ gzip:  46.56 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-charts-xpFBxGOI.js        [39m[1m[2m272.92 kB[22m[1m[22m[2m │ gzip:  62.76 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-three-D3dLVpBC.js         [39m[1m[2m493.34 kB[22m[1m[22m[2m │ gzip: 123.93 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-DEQGm0ZY.js               [39m[1m[2m598.73 kB[22m[1m[22m[2m │ gzip: 198.54 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mindex-CRM0wNH9.js                [39m[1m[33m803.36 kB[39m[22m[2m │ gzip: 240.93 kB[22m
+[33m
+(!) Some chunks are larger than 600 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 10.00s[39m
+building server...
+▲ [WARNING] Duplicate key "target" in object literal [duplicate-object-key]
+
+    tsconfig.json:11:4:
+      11 │     "target": "ES2022",
+         ╵     ~~~~~~~~
+
+  The original key "target" is here:
+
+    tsconfig.json:8:4:
+      8 │     "target": "ES2022",
+        ╵     ~~~~~~~~
+
+1 warning
+
+  dist/index.cjs  3.7mb ⚠️
+
+⚡ Done in 311ms

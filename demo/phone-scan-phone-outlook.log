@@ -1,0 +1,82 @@
+phone scan parts: C3
+run clock: open (Monday, December 28, 2026 at 9:31:00 AM ET), running from there
+PASS outlook card words at 390px, word budget 40 per card, every Details closed: 7 cards, 221 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    40 words   48 tokens  headroom   0  Details  [outlook-header] Outlook · SPX Copy for AI Between bottom of the priced move 7,408 and top of the priced move 7,441, of those read. If above 7,441 : 7,450 is next If below 7,408 : 7,380 is next ok · option chain 0s not a forecast read 9:
+  ok    10 words   12 tokens  headroom  30  Details  [outlook-chart] Price and time Next: Jobs report Jan 8 · CPI Jan 13 Details
+  ok    35 words   44 tokens  headroom   5  no Details  [outlook-nearest] Nearest levels option map past bars open interest as of 9:32 AM ET expiry max pain, Dec 29 +5 more 7,450 top of the priced move 7,441 Price now · on prior-day low +3 more 7,425 bottom of the priced move 7,408 prior-week 
+  ok    36 words   37 tokens  headroom   4  Details  [outlook-stretch] Stretch check Washout Not washed out after washouts: not enough cases (n=1) VIX curve Not read reason in Details Expiry week Quarter-end options past cases not read What SPY did 20 sessions after similar past cases. Deta
+  ok    37 words   39 tokens  headroom   3  Details  [outlook-levels] Every mapped level, highest first collar not on file read 9:32 AM ET Every level the desk maps for SPX, with its set. The picture above draws the nearest; the list marks where the price sits. Details · 20 levels
+  ok    25 words   35 tokens  headroom  15  Details  [outlook-expiries] Option expiries ahead read 9:32 AM ET Single-expiry set Next, Dec 28, 2026: 179,972 contracts end, under 1% of those read. Largest, Feb 19, 2027: 4,560,797 contracts end, 9% of those read. Details · 35 expiries
+  ok    36 words   59 tokens  headroom   4  Details  [outlook-windows] Windows ahead Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,352–7,497 (±73) by Dec 31 Jan 4–10 · 7,293–7,557 (±132) · Jobs report Jan 8 Jan 11–17 · 7,260–7,589 (±164) 
+  outside cards: 2 words: Image Customize
+  group   40 words  [header] Outlook · SPX Copy for AI Between bottom of the priced move 7,408 and top of the priced move 7,441, of those read. If above 7,441 : 7,450 is
+  group   45 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 Nearest levels option map past bars open interest as of 9:32 AM ET expiry max pain, Dec 
+  group   37 words  [every mapped level] Every mapped level, highest first collar not on file read 9:32 AM ET Every level the desk maps for SPX, with its set. The picture above draw
+  group   25 words  [option expiries] Option expiries ahead read 9:32 AM ET Single-expiry set Next, Dec 28, 2026: 179,972 contracts end, under 1% of those read. Largest, Feb 19, 
+  group   36 words  [windows] Windows ahead Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,352–7,497 (±73) by Dec 31 J
+  group  221 words  [whole tab] Image Customize Outlook · SPX Copy for AI Between bottom of the priced move 7,408 and top of the priced move 7,441, of those read. If above 
+PASS outlook expiry table at 390px: inside the card and the screen, last column reachable: {"found":true,"vw":390,"cardRight":378,"levelsRight":378,"boxRight":361,"scrollWidth":420,"clientWidth":332,"lastHead":"implied move","lastHeadReachable":true,"overflowX":0,"allOpen":{"vw":390,"open":6,"toggles":6,"cards":[{"id":"outlook-header","right":378},{"id":"outlook-chart","right":378},{"id":"outlook-nearest","right":361},{"id":"outlook-stretch","right":378},{"id":"outlook-levels","right":378},{"id":"outlook-expiries","right":378},{"id":"outlook-windows","right":378}],"overflowX":0,"past":[],"starved":[]}}
+PASS outlook Copy for AI at 390px: 19234 characters, 6 cards, missing [], buy/sell/take/will [], copied by copy-command (button reads "Copied"), clipboard not readable here
+PASS outlook card words at 1232px, word budget 40 per card, every Details closed: 7 cards, 224 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    40 words   48 tokens  headroom   0  Details  [outlook-header] Outlook · SPX Copy for AI Between bottom of the priced move 7,407 and top of the priced move 7,441, of those read. If above 7,441 : 7,450 is next If below 7,407 : 7,380 is next ok · option chain 25s not a forecast read 9
+  ok    10 words   12 tokens  headroom  30  Details  [outlook-chart] Price and time Next: Jobs report Jan 8 · CPI Jan 13 Details
+  ok    38 words   47 tokens  headroom   2  no Details  [outlook-nearest] Nearest levels option map past bars open interest as of 9:32 AM ET expiry max pain, Dec 29 +5 more 7,450 top of the priced move 7,441 Price now · on support from yesterday's pivot (S1) +3 more 7,424 bottom of the priced 
+  ok    36 words   37 tokens  headroom   4  Details  [outlook-stretch] Stretch check Washout Not washed out after washouts: not enough cases (n=1) VIX curve Not read reason in Details Expiry week Quarter-end options past cases not read What SPY did 20 sessions after similar past cases. Deta
+  ok    37 words   39 tokens  headroom   3  Details  [outlook-levels] Every mapped level, highest first collar not on file read 9:32 AM ET Every level the desk maps for SPX, with its set. The picture above draws the nearest; the list marks where the price sits. Details · 20 levels
+  ok    25 words   35 tokens  headroom  15  Details  [outlook-expiries] Option expiries ahead read 9:32 AM ET Single-expiry set Next, Dec 28, 2026: 179,972 contracts end, under 1% of those read. Largest, Feb 19, 2027: 4,560,797 contracts end, 9% of those read. Details · 35 expiries
+  ok    36 words   59 tokens  headroom   4  Details  [outlook-windows] Windows ahead Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,351–7,496 (±73) by Dec 31 Jan 4–10 · 7,292–7,556 (±132) · Jobs report Jan 8 Jan 11–17 · 7,259–7,588 (±164) 
+  outside cards: 2 words: Image Customize
+  group   40 words  [header] Outlook · SPX Copy for AI Between bottom of the priced move 7,407 and top of the priced move 7,441, of those read. If above 7,441 : 7,450 is
+  group   48 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 Nearest levels option map past bars open interest as of 9:32 AM ET expiry max pain, Dec 
+  group   37 words  [every mapped level] Every mapped level, highest first collar not on file read 9:32 AM ET Every level the desk maps for SPX, with its set. The picture above draw
+  group   25 words  [option expiries] Option expiries ahead read 9:32 AM ET Single-expiry set Next, Dec 28, 2026: 179,972 contracts end, under 1% of those read. Largest, Feb 19, 
+  group   36 words  [windows] Windows ahead Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,351–7,496 (±73) by Dec 31 J
+  group  224 words  [whole tab] Image Customize Outlook · SPX Copy for AI Between bottom of the priced move 7,407 and top of the priced move 7,441, of those read. If above 
+PASS outlook card words at 390px-worst, word budget 40 per card, every Details closed: 7 cards, 218 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 1 words (fixture applied {"audit":true,"board":true,"calendar":true,"collar":true})
+PASS outlook Copy for AI at 390px-worst: 14270 characters, 6 cards, buy/sell/take/will []
+  ok    39 words   49 tokens  headroom   1  Details  [outlook-header] Outlook · SPX Copy for AI Between 7,380 and 7,450. If above 7,450 : 7,467 is next of those read If below 7,380 : 7,304 is next of those read last session · option chain 17h 03m not a forecast read 4:28 PM ET on Dec 27, 2
+  ok    10 words   10 tokens  headroom  30  Details  [outlook-chart] Price and time no events listed · calendar in part Details
+  ok    31 words   42 tokens  headroom   9  no Details  [outlook-nearest] Nearest levels past bars open interest as of 4:28 PM ET, Dec 27, 2026 yesterday's pivot 7,467 expiry max pain, Dec 29 +5 more 7,450 Price now · on support from yesterday's pivot (S1) +3 more 7,424 prior-week low 7,380 mo
+  ok    36 words   37 tokens  headroom   4  Details  [outlook-stretch] Stretch check Washout Not washed out after washouts: not enough cases (n=1) VIX curve Not read reason in Details Expiry week Quarter-end options past cases not read What SPY did 20 sessions after similar past cases. Deta
+  ok    33 words   37 tokens  headroom   7  Details  [outlook-levels] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 28, 2026 session read 9:32 AM ET Every mapped level. The picture above draws the nearest ones. Details · 17 levels
+  ok    39 words   54 tokens  headroom   1  Details  [outlook-expiries] Option expiries ahead open interest held from Dec 27, 2026 next 21 days only strike range read in part read 4:28 PM ET on Dec 27, 2026 Single-expiry set Next, Dec 28, 2026: 179,972 contracts end, 1% of those read. Larges
+  ok    28 words   38 tokens  headroom  12  Details  [outlook-windows] Windows ahead no events listed · calendar in part Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,351–7,496 (±72) by Dec 31 Jan 4–10 · 7,292–7,555 (±132) Jan 11–15 · 7,2
+  outside cards: 2 words: Image Customize
+  group   39 words  [header] Outlook · SPX Copy for AI Between 7,380 and 7,450. If above 7,450 : 7,467 is next of those read If below 7,380 : 7,304 is next of those read
+  group   41 words  [price and time] Price and time no events listed · calendar in part Nearest levels past bars open interest as of 4:28 PM ET, Dec 27, 2026 yesterday's pivot 7
+  group   33 words  [every mapped level] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 28, 2026 session read 9:32 AM ET Eve
+  group   39 words  [option expiries] Option expiries ahead open interest held from Dec 27, 2026 next 21 days only strike range read in part read 4:28 PM ET on Dec 27, 2026 Singl
+  group   28 words  [windows] Windows ahead no events listed · calendar in part Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–J
+  group  218 words  [whole tab] Image Customize Outlook · SPX Copy for AI Between 7,380 and 7,450. If above 7,450 : 7,467 is next of those read If below 7,380 : 7,304 is ne
+PASS outlook card words at 390px-worst-failed, word budget 40 per card, every Details closed: 6 cards, 144 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 3 words (fixture applied {"audit":true,"calendar":true})
+PASS outlook Copy for AI at 390px-worst-failed: 6421 characters, 6 cards, buy/sell/take/will []
+  ok    18 words   19 tokens  headroom  22  Details  [outlook-header] Outlook · SPX Copy for AI No read: the option chain request failed. unavailable not a forecast SPX 7,422 Details
+  ok    24 words   24 tokens  headroom  16  no Details  [outlook-chart] Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw.
+  ok    36 words   37 tokens  headroom   4  Details  [outlook-stretch] Stretch check Washout Not washed out after washouts: not enough cases (n=1) VIX curve Not read reason in Details Expiry week Quarter-end options past cases not read What SPY did 20 sessions after similar past cases. Deta
+  ok    37 words   39 tokens  headroom   3  Details  [outlook-levels] Every mapped level, highest first collar not on file read 9:33 AM ET Every level the desk maps for SPX, with its set. The picture above draws the nearest; the list marks where the price sits. Details · 18 levels
+  ok    21 words   21 tokens  headroom  19  no Details  [outlook-expiries] Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries.
+  ok     6 words    6 tokens  headroom  34  Details  [outlook-windows] Windows ahead events not read Details
+  outside cards: 2 words: Image Customize
+  group   18 words  [header] Outlook · SPX Copy for AI No read: the option chain request failed. unavailable not a forecast SPX 7,422 Details
+  group   24 words  [price and time] Price and time events not read The option chain could not be read (the request failed), so there is no time axis to draw.
+  group   37 words  [every mapped level] Every mapped level, highest first collar not on file read 9:33 AM ET Every level the desk maps for SPX, with its set. The picture above draw
+  group   21 words  [option expiries] Option expiries ahead The option chain could not be read (the request failed). This is not a list of no expiries.
+  group    6 words  [windows] Windows ahead events not read Details
+  group  144 words  [whole tab] Image Customize Outlook · SPX Copy for AI No read: the option chain request failed. unavailable not a forecast SPX 7,422 Details Price and t
+INFO outlook card words at 390px-base, word budget 40 per card, every Details closed: 7 cards, 219 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 2 words: Image Customize
+  group   40 words  [header] Outlook · SPX Copy for AI Between bottom of the priced move 7,405 and prior-day low 7,430. If above 7,430 : 7,439 is next of those read If b
+  group   43 words  [price and time] Price and time Next: Jobs report Jan 8 · CPI Jan 13 Nearest levels option map past bars as of 9:33 AM ET top of the priced move 7,439 prior-
+  group   37 words  [every mapped level] Every mapped level, highest first collar not on file read 9:33 AM ET Every level the desk maps for SPX, with its set. The picture above draw
+  group   25 words  [option expiries] Option expiries ahead read 9:33 AM ET Single-expiry set Next, Dec 28, 2026: 180,006 contracts end, under 1% of those read. Largest, Feb 19, 
+  group   36 words  [windows] Windows ahead Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–Jan 3 · 7,349–7,496 (±73) by Dec 31 J
+  group  219 words  [whole tab] Image Customize Outlook · SPX Copy for AI Between bottom of the priced move 7,405 and prior-day low 7,430. If above 7,430 : 7,439 is next of
+INFO outlook expiry table at 390px-base (base, origin/main): inside the card and the screen, last column reachable: {"found":true,"vw":390,"cardRight":378,"levelsRight":378,"boxRight":361,"scrollWidth":420,"clientWidth":332,"lastHead":"implied move","lastHeadReachable":true,"overflowX":0,"allOpen":{"vw":390,"open":6,"toggles":6,"cards":[{"id":"outlook-header","right":378},{"id":"outlook-chart","right":378},{"id":"outlook-nearest","right":361},{"id":"outlook-stretch","right":378},{"id":"outlook-levels","right":378},{"id":"outlook-expiries","right":378},{"id":"outlook-windows","right":378}],"overflowX":0,"past":[],"starved":[]}}
+INFO outlook card words at 390px-base-worst, word budget 40 per card, every Details closed: 7 cards, 219 words on the tab (2 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 2 words: Image Customize
+  group   40 words  [header] Outlook · SPX Copy for AI Between prior-week low 7,380 and prior-day low 7,430, of those read. If above 7,430 : 7,450 is next If below 7,380
+  group   41 words  [price and time] Price and time no events listed · calendar in part Nearest levels past bars open interest as of 4:29 PM ET, Dec 27, 2026 expiry max pain, De
+  group   33 words  [every mapped level] Every mapped level, highest first levels partial option-map levels left out collar not read for the Dec 28, 2026 session read 9:33 AM ET Eve
+  group   39 words  [option expiries] Option expiries ahead open interest held from Dec 27, 2026 next 21 days only strike range read in part read 4:29 PM ET on Dec 27, 2026 Singl
+  group   28 words  [windows] Windows ahead no events listed · calendar in part Ranges are implied volatility only: what option prices allow for, not a forecast. Dec 28–J
+  group  219 words  [whole tab] Image Customize Outlook · SPX Copy for AI Between prior-week low 7,380 and prior-day low 7,430, of those read. If above 7,430 : 7,450 is nex
